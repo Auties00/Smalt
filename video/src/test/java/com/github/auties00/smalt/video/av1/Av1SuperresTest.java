@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.av1.internal.Av1Context;
@@ -86,7 +87,7 @@ class Av1SuperresTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("decodes every frame like libaom")
-    void decoder(Vector vector) {
+    void decoder(Vector vector) throws IOException, InterruptedException {
         var data = vector.stream();
         var frames = new int[1];
         var decoded = decodeInternal(data, frames);
@@ -98,13 +99,13 @@ class Av1SuperresTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("eightBitVectors")
     @DisplayName("decodes every frame like libaom with several frames in flight through the public decoder")
-    void frameThreaded(Vector vector) {
+    void frameThreaded(Vector vector) throws Exception {
         var out = new ByteArrayOutputStream();
         try (var source = MediaSource.of(vector.stream());
              var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().maxFrameDelay(4).build())) {
-                Consumer<VideoFrame> sink = frame -> {
+                Throwing.Consumer<VideoFrame> sink = frame -> {
                     var picture = (YuvPicture) frame.picture();
                     write8(out, picture.y(), picture.yStride(), picture.width(), picture.height());
                     write8(out, picture.u(), picture.uvStride(), picture.chromaWidth(), picture.chromaHeight());
@@ -124,7 +125,7 @@ class Av1SuperresTest {
     }
 
     /** Decodes a stream with the internal decoder into the layout of aomdec's raw output. */
-    private static byte[] decodeInternal(byte[] data, int[] frames) {
+    private static byte[] decodeInternal(byte[] data, int[] frames) throws IOException, InterruptedException {
         var out = new ByteArrayOutputStream();
         try (var source = MediaSource.of(data);
              var demuxer = Containers.openDemuxer(source)) {

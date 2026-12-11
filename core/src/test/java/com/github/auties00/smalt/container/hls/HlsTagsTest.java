@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.container.PresentationSamples;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,7 @@ class HlsTagsTest {
     private record Read(List<Track> tracks, List<Packet> packets) {
     }
 
-    private static Read read(HlsDemuxer demuxer) {
+    private static Read read(HlsDemuxer demuxer) throws IOException, InterruptedException {
         try (demuxer) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -81,7 +82,8 @@ class HlsTagsTest {
         }
     }
 
-    private static Read read(String master, Map<String, byte[]> files, HlsDemuxerOptions options) {
+    private static Read read(String master, Map<String, byte[]> files, HlsDemuxerOptions options) throws IOException,
+            InterruptedException {
         return read(HlsDemuxer.open(master, DemuxerOptions.builder().dataReferences(new Files(files)).build(), options));
     }
 
@@ -170,7 +172,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("read a presentation whose playlists name their files through variables, as the plain one")
-        void presentation() {
+        void presentation() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = files(sample);
             var plain = read("master.m3u8", files, HlsDemuxerOptions.defaults());
@@ -193,7 +195,7 @@ class HlsTagsTest {
     class Master {
         @Test
         @DisplayName("read the session keys before the media playlists, each key once")
-        void sessionKeys() {
+        void sessionKeys() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("hls-aes", Long.MAX_VALUE);
             var files = files(sample);
             var plain = read("master.m3u8", files, HlsDemuxerOptions.defaults());
@@ -224,7 +226,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("read one rendition of a group in the preferred language, or the default one")
-        void languages() {
+        void languages() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("hls-cmaf", Long.MAX_VALUE);
             var files = files(sample);
             var master = text(files, "master.m3u8");
@@ -255,7 +257,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("fail when a variant selector returns no variant of the playlist")
-        void foreignVariant() {
+        void foreignVariant() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = files(sample);
             var options = HlsDemuxerOptions.builder().variantSelector(variants -> new HlsVariant("x.m3u8", 1,
@@ -272,7 +274,7 @@ class HlsTagsTest {
         @ParameterizedTest(name = "TIME-OFFSET={0}, PRECISE={1}")
         @CsvSource({"0.9, NO", "0.9, YES", "-0.5, NO", "-0.5, YES", "100, NO", "-100, NO"})
         @DisplayName("seek to the start of the segment that holds the offset, or to the offset itself when precise")
-        void start(double offset, String precise) {
+        void start(double offset, String precise) throws IOException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = files(sample);
             var playlist = media(text(files, "clip.m3u8"));
@@ -400,7 +402,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("refuse to follow a live media playlist read from a source, which cannot be reloaded")
-        void sourceLive() {
+        void sourceLive() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = files(sample);
             var live = text(files, "clip.m3u8").replace("#EXT-X-ENDLIST\n", "").replace("#EXT-X-PLAYLIST-TYPE:VOD\n",
@@ -440,7 +442,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("merge the ranges of one ID across the playlists of a presentation")
-        void merged() {
+        void merged() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("hls-cmaf", Long.MAX_VALUE);
             var files = files(sample);
             var range = "#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z\n#EXT-X-DATERANGE:ID=\"ad\",START-DATE="

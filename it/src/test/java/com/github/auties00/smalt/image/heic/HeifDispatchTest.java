@@ -24,6 +24,8 @@ import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -79,7 +81,7 @@ class HeifDispatchTest {
 
     /** The AV1 payload and av1C record of the primary item of an AVIF file. */
     private record Av1Item(byte[] payload, byte[] config, int width, int height) {
-        static Av1Item of(byte[] avif) {
+        static Av1Item of(byte[] avif) throws IOException, InterruptedException {
             var source = MediaSource.of(avif);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             var primary = file.primaryItem();
@@ -97,7 +99,7 @@ class HeifDispatchTest {
         }
 
         /** Decodes the item alone, with the same properties, as the primary item of an AVIF file. */
-        DecodedImage alone() {
+        DecodedImage alone() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             builder.primary(add(builder));
             return AvifDecoder.decode(MediaSource.of(builder.build()));
@@ -142,7 +144,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"mif1", "miaf", "heic"})
         @DisplayName("decode in every entry point exactly as under the avif brand, and report AVIF")
-        void same(String brand) {
+        void same(String brand) throws IOException, InterruptedException {
             var avif = avif(1);
             var other = rebrand(avif, brand);
             assertEquals(ImageFormat.AVIF, Images.detect(MediaSource.of(other)).orElseThrow());
@@ -168,7 +170,7 @@ class HeifDispatchTest {
 
         @Test
         @DisplayName("the AVIF decoder reads a HEIC-family file as leniently as the HEIC decoder does")
-        void lenient() {
+        void lenient() throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             // a rotation not marked essential breaks a rule the AVIF container enforces
             builder.primary(builder.item("jpeg", JpegEncoder.encode(pattern(40, 24, 3)),
@@ -182,7 +184,7 @@ class HeifDispatchTest {
 
         @Test
         @DisplayName("a JPEG image in a file with the avif brand decodes as HEIC")
-        void jpegUnderAvifBrand() {
+        void jpegUnderAvifBrand() throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("avif", "avif", "mif1", "miaf");
             builder.primary(jpeg(builder, 2));
             var data = builder.build();
@@ -198,7 +200,7 @@ class HeifDispatchTest {
     @Nested
     @DisplayName("derived images mixing AV1 and JPEG inputs")
     class Derivations {
-        private static DecodedImage alone(boolean av1, int seed) {
+        private static DecodedImage alone(boolean av1, int seed) throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             if (av1) {
                 return Av1Item.of(avif(seed)).alone();
@@ -217,7 +219,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "AV1 input first: {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("an overlay reconstructs each input with the artifact of its coding, whichever decoder opens it")
-        void overlay(boolean av1First) {
+        void overlay(boolean av1First) throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             var av1 = Av1Item.of(avif(6));
             int first;
@@ -280,7 +282,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "AV1 tile first: {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("a grid stitches each tile reconstructed with the artifact of its coding, whichever decoder opens it")
-        void grid(boolean av1First) {
+        void grid(boolean av1First) throws IOException, InterruptedException {
             var av1 = Av1Item.of(AvifEncoder.encode(pattern(64, 64, 8), AvifEncoderOptions.lossy(70)));
             var jpegPayload = JpegEncoder.encode(pattern(64, 64, 9),
                     JpegEncoderOptions.builder().chromaFormat(ChromaFormat.YUV420).build());
@@ -333,10 +335,10 @@ class HeifDispatchTest {
             builder.reference("dimg", overlay, jpeg, transform).reference("dimg", transform, overlay);
             builder.primary(overlay);
             var data = builder.build();
-            for (var operation : List.<Runnable>of(() -> Images.decode(MediaSource.of(data)),
+            for (var operation : List.<org.junit.jupiter.api.function.Executable>of(() -> Images.decode(MediaSource.of(data)),
                     () -> HeicDecoder.decode(MediaSource.of(data)), () -> AvifDecoder.decode(MediaSource.of(data)))) {
                 assertTimeoutPreemptively(Duration.ofSeconds(30),
-                        () -> assertThrows(MediaException.class, operation::run));
+                        () -> assertThrows(MediaException.class, operation));
             }
         }
     }
@@ -345,7 +347,7 @@ class HeifDispatchTest {
     @DisplayName("collections mixing AV1 and JPEG images")
     class Collections {
         private record Mixed(byte[] data, byte[] av1, int jpegSeed1, int jpegSeed2) {
-            static Mixed of(boolean av1Primary) {
+            static Mixed of(boolean av1Primary) throws IOException, InterruptedException {
                 var av1 = avif(3);
                 var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
                 int first;
@@ -366,13 +368,14 @@ class HeifDispatchTest {
             }
         }
 
-        private static DecodedImage jpegAlone(int seed) {
+        private static DecodedImage jpegAlone(int seed) throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             builder.primary(jpeg(builder, seed));
             return HeicDecoder.decode(MediaSource.of(builder.build()));
         }
 
-        private static void assertPages(Mixed mixed, boolean av1Primary, PageReader reader) {
+        private static void assertPages(Mixed mixed, boolean av1Primary, PageReader reader) throws IOException,
+                InterruptedException {
             assertEquals(3, reader.pageCount());
             assertEquals(List.of(new PageGroup("ster", List.of(1, 0)), new PageGroup("brst", List.of(0, 1, 2))),
                     reader.groups());
@@ -389,11 +392,11 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "AV1 primary: {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("read each page with the artifact of its coding, from every entry point")
-        void pages(boolean av1Primary) {
+        void pages(boolean av1Primary) throws Exception {
             var mixed = Mixed.of(av1Primary);
             assertEquals(av1Primary ? ImageFormat.AVIF : ImageFormat.HEIC,
                     Images.detect(MediaSource.of(mixed.data())).orElseThrow());
-            List<Supplier<PageReader>> openers = List.of(() -> Images.openPages(MediaSource.of(mixed.data())),
+            List<Throwing.Supplier<PageReader>> openers = List.of(() -> Images.openPages(MediaSource.of(mixed.data())),
                     () -> HeicDecoder.openPages(MediaSource.of(mixed.data())),
                     () -> AvifDecoder.openPages(MediaSource.of(mixed.data())));
             for (var opener : openers) {
@@ -405,7 +408,7 @@ class HeifDispatchTest {
 
         @Test
         @DisplayName("decode the AV1 view of a stereo pair through the HEIC decoder")
-        void stereoView() {
+        void stereoView() throws IOException, InterruptedException {
             var mixed = Mixed.of(false);
             assertSame(Av1Item.of(mixed.av1()).alone(),
                     HeicDecoder.decodeStereoView(MediaSource.of(mixed.data()), 0).orElseThrow());
@@ -419,7 +422,8 @@ class HeifDispatchTest {
                 essential(HeifBuilder.auxC("urn:mpeg:mpegB:cicp:systems:auxiliary:alpha"));
 
         /** Adds a 64x64 image, the smallest an AV1 grid tile may be, coded with AV1 or JPEG. */
-        private static int image(HeifBuilder builder, boolean av1, int seed, HeifBuilder.Property... extra) {
+        private static int image(HeifBuilder builder, boolean av1, int seed, HeifBuilder.Property... extra)
+                throws IOException, InterruptedException {
             if (av1) {
                 return Av1Item.of(AvifEncoder.encode(pattern(64, 64, seed), AvifEncoderOptions.lossy(70)))
                         .add(builder, extra);
@@ -431,7 +435,7 @@ class HeifDispatchTest {
         }
 
         /** The luma plane of an image decoded alone, which an alpha image of the same payload gives. */
-        private static byte[] luma(boolean av1, int seed) {
+        private static byte[] luma(boolean av1, int seed) throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             builder.primary(image(builder, av1, seed));
             var picture = (YuvPicture) Images.decode(MediaSource.of(builder.build())).picture();
@@ -447,7 +451,8 @@ class HeifDispatchTest {
          * Builds an image of one family whose alpha images are of the other: a single image, or a grid of two
          * tiles with an alpha image per tile.
          */
-        private static byte[] file(boolean av1Color, boolean grid, boolean withAlpha) {
+        private static byte[] file(boolean av1Color, boolean grid, boolean withAlpha) throws IOException,
+                InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             var tiles = grid ? 2 : 1;
             var ids = new int[tiles];
@@ -474,7 +479,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "AV1 color: {0}, grid: {1}")
         @CsvSource({"false,false", "true,false", "false,true", "true,true"})
         @DisplayName("attach the alpha with the artifact of its coding, whichever decoder opens the file")
-        void attached(boolean av1Color, boolean grid) {
+        void attached(boolean av1Color, boolean grid) throws IOException, InterruptedException {
             var data = file(av1Color, grid, true);
             var opaque = ImageOps.toRgba(Images.decode(MediaSource.of(file(av1Color, grid, false))).picture());
             var width = grid ? 128 : 64;

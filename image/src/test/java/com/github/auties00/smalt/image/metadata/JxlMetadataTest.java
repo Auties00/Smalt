@@ -142,7 +142,7 @@ class JxlMetadataTest {
                 .with(ExifData.Directory.IFD0, ExifData.ORIENTATION, ExifValue.ofShort(1));
     }
 
-    static void assertSamePixels(byte[] expected, byte[] actual) {
+    static void assertSamePixels(byte[] expected, byte[] actual) throws IOException, InterruptedException {
         Tolerance.exact().assertWithin("decoded pixels", Images.decode(MediaSource.of(expected)).picture(),
                 Images.decode(MediaSource.of(actual)).picture());
     }
@@ -153,7 +153,7 @@ class JxlMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"valid-grayscale.jxl", "valid-alpha-triangles.jxl", "valid-blendmodes.jxl"})
         @DisplayName("are wrapped in a container that carries the new EXIF and XMP boxes and the codestream unchanged")
-        void wrap(String name) {
+        void wrap(String name) throws IOException, InterruptedException {
             var bare = seed(name);
             var xmp = XmpPacket.empty().with(XmpPacket.DC, "title", "Wrapped");
             var edited = ImageMetadataEditor.apply(bare, ImageMetadataEdit.keepAll().toBuilder().exif(exif("Ada")).xmp(xmp)
@@ -172,7 +172,7 @@ class JxlMetadataTest {
 
         @Test
         @DisplayName("stay bare when an edit adds nothing")
-        void identity() {
+        void identity() throws IOException, InterruptedException {
             var bare = seed("valid-grayscale.jxl");
             assertSame(bare, ImageMetadataEditor.apply(bare, ImageMetadataEdit.stripAll()));
             assertArrayEquals(bare, ImageMetadataEditor.apply(bare, ImageMetadataEdit.keepAll().toBuilder().removeExif()
@@ -199,7 +199,7 @@ class JxlMetadataTest {
         @ParameterizedTest(name = "brob={0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("read plain and Brotli-compressed metadata boxes")
-        void read(boolean compressed) {
+        void read(boolean compressed) throws IOException, InterruptedException {
             var read = ImageMetadata.read(MediaSource.of(container(compressed)));
             assertEquals(new ExifValue.Ascii("Grace"), read.exif().orElseThrow().ifd0().get(0x013B));
             assertEquals("Original", read.xmp().orElseThrow().text(XmpPacket.DC, "title").orElseThrow());
@@ -208,7 +208,7 @@ class JxlMetadataTest {
         @ParameterizedTest(name = "brob={0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("replace a changed kind with one plain box in place and copy a kept one byte for byte")
-        void replace(boolean compressed) {
+        void replace(boolean compressed) throws IOException, InterruptedException {
             var original = container(compressed);
             var before = boxes(original);
             var edited = ImageMetadataEditor.apply(original, ImageMetadataEdit.keepAll().toBuilder()
@@ -233,7 +233,7 @@ class JxlMetadataTest {
         @ParameterizedTest(name = "brob={0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("remove every metadata box, and the other metadata when asked")
-        void remove(boolean compressed) {
+        void remove(boolean compressed) throws IOException, InterruptedException {
             var original = container(compressed);
             var stripped = ImageMetadataEditor.apply(original, ImageMetadataEdit.stripAll());
             assertEquals(List.of("JXL ", "ftyp", "jxlc"), types(stripped));
@@ -245,7 +245,7 @@ class JxlMetadataTest {
 
         @Test
         @DisplayName("insert a new box before the codestream and replace an existing one where it is")
-        void placement() {
+        void placement() throws IOException, InterruptedException {
             var bare = seed("valid-grayscale.jxl");
             var late = concat(SIGNATURE, box("ftyp", new byte[]{'j', 'x', 'l', ' ', 0, 0, 0, 0, 'j', 'x', 'l', ' '}),
                     box("jxlp", concat(new byte[]{0, 0, 0, 0}, Arrays.copyOf(bare, 100))),
@@ -261,7 +261,7 @@ class JxlMetadataTest {
 
         @Test
         @DisplayName("edit a file in place on disk")
-        void file(@TempDir Path directory) throws IOException {
+        void file(@TempDir Path directory) throws IOException, InterruptedException {
             var path = directory.resolve("image.jxl");
             Files.write(path, container(false));
             ImageMetadataEditor.apply(path, ImageMetadataEdit.keepAll().toBuilder().exif(exif("Turing")).build());
@@ -290,7 +290,7 @@ class JxlMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"valid-grayscale.jxl", "valid-alpha-triangles.jxl", "valid-blendmodes.jxl"})
         @DisplayName("removing the ICC profile changes nothing when the codestream embeds none and is refused otherwise")
-        void iccRemoval(String name) {
+        void iccRemoval(String name) throws IOException, InterruptedException {
             var edit = ImageMetadataEdit.keepAll().toBuilder().removeIccProfile().build();
             var bare = seed(name);
             var container = concat(SIGNATURE, box("ftyp", new byte[]{'j', 'x', 'l', ' ', 0, 0, 0, 0, 'j', 'x', 'l', ' '}),
@@ -306,7 +306,7 @@ class JxlMetadataTest {
 
         @Test
         @DisplayName("corrupt box structures fail as malformed input")
-        void malformed() {
+        void malformed() throws IOException, InterruptedException {
             var file = Containers.container(false);
             var truncated = Arrays.copyOf(file, 60);
             assertThrows(MediaException.class, () -> ImageMetadataEditor.apply(truncated,
@@ -331,7 +331,7 @@ class JxlMetadataTest {
     class Reconstruction {
         @Test
         @DisplayName("a file whose JPEG had no EXIF gains one and still rebuilds the same JPEG")
-        void addExif() {
+        void addExif() throws IOException, InterruptedException {
             var file = seed("valid-jpeg-reconstruction.jxl");
             var jpeg = JxlDecoder.reconstructJpeg(MediaSource.of(file)).orElseThrow();
             var edited = ImageMetadataEditor.apply(file, ImageMetadataEdit.keepAll().toBuilder().exif(exif("Noether")).build());
@@ -357,7 +357,7 @@ class JxlMetadataTest {
 
         @Test
         @DisplayName("the fixture rebuilds its JPEG byte for byte, comment and APP13 segments included")
-        void rebuild() {
+        void rebuild() throws IOException, InterruptedException {
             var file = fixture("tagged.jxl");
             assertEquals(List.of("JXL ", "ftyp", "jxlp", "jbrd", "brob:Exif", "brob:xml ", "jxlp"), types(file));
             assertArrayEquals(fixture("tagged.jpg"), JxlDecoder.reconstructJpeg(MediaSource.of(file)).orElseThrow());
@@ -365,7 +365,7 @@ class JxlMetadataTest {
 
         @Test
         @DisplayName("an EXIF edit that keeps the length rebuilds the JPEG an edit of the JPEG gives, with Smalt and djxl")
-        void sameLength() {
+        void sameLength() throws IOException, InterruptedException {
             var file = fixture("tagged.jxl");
             var edit = ImageMetadataEdit.keepAll().toBuilder().orientation(Orientation.ROTATE_270).build();
             var edited = ImageMetadataEditor.apply(file, edit);
@@ -410,7 +410,7 @@ class JxlMetadataTest {
         @ParameterizedTest(name = "compress_boxes={0}")
         @ValueSource(ints = {0, 1})
         @DisplayName("cjxl files edited by Smalt are read by exiftool and decode to the same pixels with djxl")
-        void cjxl(int compressBoxes) {
+        void cjxl(int compressBoxes) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             Oracle.assume(Oracle.Tool.DJXL);
             var png = MetadataSupport.save("cjxl-src-" + compressBoxes + ".png", MetadataSupport.png());

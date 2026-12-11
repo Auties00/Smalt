@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -323,35 +324,40 @@ public final class SmaltImageWriter extends ImageWriter {
      * @throws IllegalArgumentException if the source region selects no pixel, or a raster has no band, more
      * than four or signed 16-bit samples
      * @throws IIOException if the metadata's ICC profile or EXIF block is invalid, or encoding fails
+     * @throws IOException if writing the sink fails
      */
     @Override
     public void write(IIOMetadata streamMetadata, IIOImage image, ImageWriteParam param) throws IOException {
-        if (output == null) {
-            throw new IllegalStateException("no output set");
-        }
-        Objects.requireNonNull(image, "image");
-        clearAbortRequest();
-        processImageStarted(0);
-        var picture = picture(image, param);
-        var options = withThumbnail(withMetadata(SmaltImageWriteParam.toOptions(param), metadataOf(image), true),
-                image);
-        if (abortRequested()) {
-            processWriteAborted();
-            return;
-        }
-        byte[] encoded;
         try {
-            encoded = Images.encode(picture, format, options);
-        } catch (MediaException exception) {
-            throw new IIOException(exception.getMessage(), exception);
+            if (output == null) {
+                throw new IllegalStateException("no output set");
+            }
+            Objects.requireNonNull(image, "image");
+            clearAbortRequest();
+            processImageStarted(0);
+            var picture = picture(image, param);
+            var options = withThumbnail(withMetadata(SmaltImageWriteParam.toOptions(param), metadataOf(image), true),
+                    image);
+            if (abortRequested()) {
+                processWriteAborted();
+                return;
+            }
+            byte[] encoded;
+            try {
+                encoded = Images.encode(picture, format, options);
+            } catch (MediaException exception) {
+                throw new IIOException(exception.getMessage(), exception);
+            }
+            if (abortRequested()) {
+                processWriteAborted();
+                return;
+            }
+            ((ImageOutputStream) output).write(encoded);
+            processImageProgress(100.0f);
+            processImageComplete();
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        if (abortRequested()) {
-            processWriteAborted();
-            return;
-        }
-        ((ImageOutputStream) output).write(encoded);
-        processImageProgress(100.0f);
-        processImageComplete();
     }
 
     /**
@@ -373,6 +379,7 @@ public final class SmaltImageWriter extends ImageWriter {
      * @throws IllegalStateException if no output is set or a sequence is already being
      * written
      * @throws UnsupportedOperationException if the format has no animation or multi-page encoder
+     * @throws IOException if writing the sink fails
      */
     @Override
     public void prepareWriteSequence(IIOMetadata streamMetadata) throws IOException {
@@ -399,50 +406,55 @@ public final class SmaltImageWriter extends ImageWriter {
      * <p>The image becomes the next frame of the animation, shown for the delay of its metadata, or the
      * next page of the file.
      *
-     * @throws IllegalStateException if no sequence is being written
      * @throws IllegalArgumentException if the source region selects no pixel, a raster is not one the class
      * documents, the frame size differs from the first frame's, or the format cannot hold the page
+     * @throws IllegalStateException if no sequence is being written
      * @throws IIOException if the metadata's ICC profile or EXIF block is invalid, or encoding fails
+     * @throws IOException if writing the sink fails
      */
     @Override
     public void writeToSequence(IIOImage image, ImageWriteParam param) throws IOException {
-        if (sequenceSink == null) {
-            throw new IllegalStateException("no sequence is being written");
-        }
-        Objects.requireNonNull(image, "image");
-        clearAbortRequest();
-        processImageStarted(pageSequence != null ? pageSequence.pageCount() : 0);
-        var picture = picture(image, param);
-        if (abortRequested()) {
-            processWriteAborted();
-            return;
-        }
-        var metadata = metadataOf(image);
-        if (image.getNumThumbnails() > 0) {
-            processWarningOccurred(pageSequence != null ? pageSequence.pageCount() : 0,
-                    "the thumbnails of a sequence image are not written");
-        }
         try {
-            if (Images.isAnimationEncodable(format)) {
-                if (sequence == null) {
-                    var loops = sequenceLoopCount >= 0 ? sequenceLoopCount : loopCount(image.getMetadata());
-                    var options = withMetadata(SmaltImageWriteParam.toOptions(param), metadata, false).toBuilder()
-                            .loopCount(loops).build();
-                    sequence = Images.openAnimationWriter(format, picture.width(), picture.height(), options,
-                            sequenceSink);
-                }
-                sequence.write(BufferedImages.toEightBitRgba(picture), delayMillis(image.getMetadata()) * 1000L);
-            } else {
-                if (pageSequence == null) {
-                    pageSequence = Images.openPageWriter(format, SmaltImageWriteParam.toOptions(param), sequenceSink);
-                }
-                pageSequence.write(page(picture, metadata));
+            if (sequenceSink == null) {
+                throw new IllegalStateException("no sequence is being written");
             }
-        } catch (MediaException exception) {
-            throw new IIOException(exception.getMessage(), exception);
+            Objects.requireNonNull(image, "image");
+            clearAbortRequest();
+            processImageStarted(pageSequence != null ? pageSequence.pageCount() : 0);
+            var picture = picture(image, param);
+            if (abortRequested()) {
+                processWriteAborted();
+                return;
+            }
+            var metadata = metadataOf(image);
+            if (image.getNumThumbnails() > 0) {
+                processWarningOccurred(pageSequence != null ? pageSequence.pageCount() : 0,
+                        "the thumbnails of a sequence image are not written");
+            }
+            try {
+                if (Images.isAnimationEncodable(format)) {
+                    if (sequence == null) {
+                        var loops = sequenceLoopCount >= 0 ? sequenceLoopCount : loopCount(image.getMetadata());
+                        var options = withMetadata(SmaltImageWriteParam.toOptions(param), metadata, false).toBuilder()
+                                .loopCount(loops).build();
+                        sequence = Images.openAnimationWriter(format, picture.width(), picture.height(), options,
+                                sequenceSink);
+                    }
+                    sequence.write(BufferedImages.toEightBitRgba(picture), delayMillis(image.getMetadata()) * 1000L);
+                } else {
+                    if (pageSequence == null) {
+                        pageSequence = Images.openPageWriter(format, SmaltImageWriteParam.toOptions(param), sequenceSink);
+                    }
+                    pageSequence.write(page(picture, metadata));
+                }
+            } catch (MediaException exception) {
+                throw new IIOException(exception.getMessage(), exception);
+            }
+            processImageProgress(100.0f);
+            processImageComplete();
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        processImageProgress(100.0f);
-        processImageComplete();
     }
 
     /**
@@ -452,37 +464,42 @@ public final class SmaltImageWriter extends ImageWriter {
      *
      * @throws IllegalStateException if no sequence is being written
      * @throws IIOException if no image was written or encoding fails
+     * @throws IOException if writing the sink fails
      */
     @Override
     public void endWriteSequence() throws IOException {
-        if (sequenceSink == null) {
-            throw new IllegalStateException("no sequence is being written");
-        }
-        var animation = sequence;
-        var pages = pageSequence;
-        var sink = sequenceSink;
-        sequence = null;
-        pageSequence = null;
-        sequenceSink = null;
-        if (animation == null && pages == null) {
-            throw new IIOException("the sequence holds no image");
-        }
         try {
-            if (animation != null) {
-                animation.finish();
-            } else {
-                pages.finish();
+            if (sequenceSink == null) {
+                throw new IllegalStateException("no sequence is being written");
             }
-        } catch (MediaException exception) {
-            throw new IIOException(exception.getMessage(), exception);
-        } finally {
-            if (animation != null) {
-                animation.close();
-            } else {
-                pages.close();
+            var animation = sequence;
+            var pages = pageSequence;
+            var sink = sequenceSink;
+            sequence = null;
+            pageSequence = null;
+            sequenceSink = null;
+            if (animation == null && pages == null) {
+                throw new IIOException("the sequence holds no image");
             }
+            try {
+                if (animation != null) {
+                    animation.finish();
+                } else {
+                    pages.finish();
+                }
+            } catch (MediaException exception) {
+                throw new IIOException(exception.getMessage(), exception);
+            } finally {
+                if (animation != null) {
+                    animation.close();
+                } else {
+                    pages.close();
+                }
+            }
+            ((ImageOutputStream) output).write(sink.toByteArray());
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        ((ImageOutputStream) output).write(sink.toByteArray());
     }
 
     /**
@@ -600,8 +617,9 @@ public final class SmaltImageWriter extends ImageWriter {
      * @param image the image to write
      * @return the options
      * @throws IIOException if encoding the thumbnail fails or the EXIF block is invalid
+     * @throws IOException if writing the sink fails
      */
-    private ImageEncoderOptions withThumbnail(ImageEncoderOptions options, IIOImage image) throws IIOException {
+    private ImageEncoderOptions withThumbnail(ImageEncoderOptions options, IIOImage image) throws IOException {
         var count = image.getNumThumbnails();
         if (count == 0) {
             return options;
@@ -629,6 +647,8 @@ public final class SmaltImageWriter extends ImageWriter {
             throw new IIOException("the thumbnail could not be encoded: " + exception.getMessage(), exception);
         } catch (IllegalArgumentException exception) {
             throw new IIOException("the EXIF block is invalid: " + exception.getMessage(), exception);
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
     }
 

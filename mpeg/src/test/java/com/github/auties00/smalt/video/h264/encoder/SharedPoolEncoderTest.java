@@ -63,7 +63,7 @@ class SharedPoolEncoderTest {
         return EncoderHarness.sequence(WIDTH, HEIGHT, 8, 17, 2.0);
     }
 
-    static byte[][] encode(H264Setup config, List<YuvPicture> pictures, int forcedHelpers) {
+    static byte[][] encode(H264Setup config, List<YuvPicture> pictures, int forcedHelpers) throws Exception {
         var packets = new ArrayList<byte[]>();
         try (var encoder = config.encoder()) {
             encoder.core().setForcedHelpers(forcedHelpers);
@@ -103,7 +103,7 @@ class SharedPoolEncoderTest {
     @ParameterizedTest(name = "{0}, {1} helpers")
     @CsvSource({"BALANCED, 1", "BALANCED, 2", "BALANCED, 4", "BALANCED, 9", "FASTEST, 1", "FASTEST, 3"})
     @DisplayName("the stream is the same whichever participants decide the rows")
-    void participantsIndependence(H264EncoderSpeed speed, int helpers) {
+    void participantsIndependence(H264EncoderSpeed speed, int helpers) throws Exception {
         var pictures = pictures();
         var expected = encode(config(speed, 1), pictures, -1);
         assertSameStream(expected, encode(config(speed, 4), pictures, helpers), helpers + " helpers");

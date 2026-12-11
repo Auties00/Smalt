@@ -82,7 +82,7 @@ class RealtimeEncoderTest {
     class AnnexB {
         @Test
         @DisplayName("every packet is an access unit with 4-byte start codes, and every IDR, requested ones included, starts with SPS and PPS")
-        void framing() {
+        void framing() throws Exception {
             var config = H264Setup.realtime(320, 240, FPS, 300_000).withKeyframeInterval(10);
             var packets = new ArrayList<Packet>();
             try (var encoder = config.encoder()) {
@@ -111,7 +111,7 @@ class RealtimeEncoderTest {
 
         @Test
         @DisplayName("ffmpeg and Smalt decode the stream to exactly the encoder's reconstruction")
-        void bitExact() {
+        void bitExact() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var config = H264Setup.realtime(352, 288, FPS, 400_000).withKeyframeInterval(12);
             var stream = new ByteArrayOutputStream();
@@ -164,7 +164,7 @@ class RealtimeEncoderTest {
 
         @Test
         @DisplayName("the stream signals Constrained Baseline, POC type 2, no reordering and BT.601 limited color")
-        void streamProperties() {
+        void streamProperties() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var config = H264Setup.realtime(640, 480, FPS, 600_000);
             var stream = new ByteArrayOutputStream();
@@ -191,7 +191,7 @@ class RealtimeEncoderTest {
 
         @Test
         @DisplayName("RGB input is converted with the BT.601 limited-range matrix")
-        void rgbConversion() {
+        void rgbConversion() throws Exception {
             var width = 64;
             var height = 64;
             var pixels = new byte[width * height * 4];
@@ -218,7 +218,7 @@ class RealtimeEncoderTest {
     class Bitrate {
         @Test
         @DisplayName("steps 350k -> 1.02M -> 128k -> 600k are tracked within 5% every second after the first, without skipping frames")
-        void steps() {
+        void steps() throws Exception {
             var schedule = new int[]{350_000, 1_020_000, 128_000, 600_000};
             var seconds = 3;
             // 480x360 synthetic content stays inside the quantizer window at every rate of the schedule
@@ -265,7 +265,7 @@ class RealtimeEncoderTest {
 
         @Test
         @DisplayName("a target above the level's maximum is capped to it")
-        void levelCap() {
+        void levelCap() throws Exception {
             try (var encoder = H264Setup.realtime(176, 144, FPS, 60_000).encoder()) {
                 encoder.setTargetBitrate(50_000_000);
                 Codecs.encode(encoder, frame(EncoderHarness.synthetic(176, 144, 0, 1, 1.0), 0), packet -> {
@@ -280,7 +280,7 @@ class RealtimeEncoderTest {
     class Keyframes {
         @Test
         @DisplayName("requests from another thread while frames are encoded are never lost")
-        void asynchronous() throws InterruptedException {
+        void asynchronous() throws Exception {
             var frames = 900;
             var config = H264Setup.realtime(320, 240, FPS, 300_000);
             var starts = new long[frames];
@@ -348,7 +348,7 @@ class RealtimeEncoderTest {
     class Timestamps {
         @Test
         @DisplayName("real-time mode accepts timestamps that do not increase and keeps packet timestamps increasing")
-        void lenient() {
+        void lenient() throws Exception {
             var inputs = new long[]{0, 3000, 3000, 2000, Packet.NO_TIMESTAMP, 9000};
             var outputs = new ArrayList<Long>();
             try (var encoder = H264Setup.realtime(64, 64, FPS, 100_000).encoder()) {
@@ -362,7 +362,7 @@ class RealtimeEncoderTest {
 
         @Test
         @DisplayName("without timestamps, packets are stamped one nominal frame apart")
-        void absent() {
+        void absent() throws Exception {
             var outputs = new ArrayList<Long>();
             try (var encoder = H264Setup.realtime(64, 64, FPS, 100_000).encoder()) {
                 for (var i = 0; i < 4; i++) {
@@ -375,7 +375,7 @@ class RealtimeEncoderTest {
 
         @Test
         @DisplayName("outside real-time mode a timestamp that does not increase is rejected")
-        void strict() {
+        void strict() throws Exception {
             var config = H264Setup.realtime(64, 64, FPS, 100_000).withRealtime(false);
             try (var encoder = config.encoder()) {
                 Codecs.encode(encoder, frame(EncoderHarness.synthetic(64, 64, 0, 1, 1.0), 3000), packet -> {
@@ -394,7 +394,7 @@ class RealtimeEncoderTest {
         @ParameterizedTest(name = "{0} bps")
         @ValueSource(ints = {20_000, 8_000_000})
         @DisplayName("every frame and macroblock quantizer stays inside the window")
-        void bounded(int bitrate) {
+        void bounded(int bitrate) throws Exception {
             var config = H264Setup.realtime(320, 240, FPS, bitrate).withQuantizerWindow(24, 36)
                     .withKeyframeInterval(15);
             try (var encoder = config.encoder()) {
@@ -425,7 +425,7 @@ class RealtimeEncoderTest {
     class KeyframeSize {
         @Test
         @DisplayName("IDR access units approach the real-time cap as the size model learns, and are larger without it")
-        void capped() {
+        void capped() throws Exception {
             var bitrate = 600_000;
             var cap = KEYFRAME_BUDGET * bitrate / 30.0 / 8;
             var capped = keyframeSizes(H264Setup.realtime(640, 480, FPS, bitrate).withKeyframeInterval(30));
@@ -456,7 +456,7 @@ class RealtimeEncoderTest {
         @ParameterizedTest(name = "{0} at {3} bps")
         @MethodSource("naturalClips")
         @DisplayName("the first IDR access unit of natural video lands within 40 percent of its budget")
-        void firstOnNaturalVideo(String clip, int width, int height, int bitrate) throws IOException {
+        void firstOnNaturalVideo(String clip, int width, int height, int bitrate) throws Exception {
             var file = Conformance.clips().resolve(clip);
             assertTrue(Files.isRegularFile(file), "clip " + clip + " is missing from " + Conformance.clips());
             var luma = width * height;
@@ -481,7 +481,7 @@ class RealtimeEncoderTest {
                     "first IDR is " + size[0] + " bytes, budget " + budget);
         }
 
-        private static List<Integer> keyframeSizes(H264Setup config) {
+        private static List<Integer> keyframeSizes(H264Setup config) throws Exception {
             var sizes = new ArrayList<Integer>();
             try (var encoder = config.encoder()) {
                 for (var i = 0; i < 150; i++) {

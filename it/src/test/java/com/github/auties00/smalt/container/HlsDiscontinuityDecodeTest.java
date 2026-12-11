@@ -106,7 +106,7 @@ class HlsDiscontinuityDecodeTest {
         }
     }
 
-    private static Read read(Path playlist) {
+    private static Read read(Path playlist) throws IOException, InterruptedException {
         try (var source = MediaSource.of(playlist); var demuxer = new HlsDemuxer(source, DemuxerOptions.builder()
                 .dataReferences(DataReferenceResolver.directory(playlist.getParent())).build())) {
             var packets = new ArrayList<Packet>();
@@ -118,7 +118,7 @@ class HlsDiscontinuityDecodeTest {
     }
 
     /** Writes the packets of one track into an MP4 file, its codec configuration changes as sample descriptions. */
-    private static byte[] remux(Track track, List<Packet> packets) {
+    private static byte[] remux(Track track, List<Packet> packets) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink)) {
             muxer.addTrack(switch (track) {
@@ -152,7 +152,7 @@ class HlsDiscontinuityDecodeTest {
     }
 
     /** Decodes a video track through an MP4 copy with the reader, which recreates its decoder on a change. */
-    private static List<String> frames(Track track, List<Packet> packets) {
+    private static List<String> frames(Track track, List<Packet> packets) throws Exception {
         var result = new ArrayList<String>();
         try (var source = MediaSource.of(remux(track, packets)); var reader = VideoReader.open(source)) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {
@@ -229,7 +229,7 @@ class HlsDiscontinuityDecodeTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"ts", "fmp4"})
     @DisplayName("decodes a change of picture size and channel count as its sections decoded alone")
-    void configurationChange(String segments) {
+    void configurationChange(String segments) throws Exception {
         var fragmented = segments.equals("fmp4");
         var directory = Scratch.directory("hls-discontinuity-decode").resolve("config-" + segments);
         try {
@@ -298,7 +298,7 @@ class HlsDiscontinuityDecodeTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"ts", "fmp4"})
     @DisplayName("decodes a change from H.264 to HEVC as a second video track")
-    void codecChange(String segments) {
+    void codecChange(String segments) throws Exception {
         var fragmented = segments.equals("fmp4");
         var directory = Scratch.directory("hls-discontinuity-decode").resolve("codec-" + segments);
         try {
@@ -331,7 +331,7 @@ class HlsDiscontinuityDecodeTest {
 
     @Test
     @DisplayName("reads the sections' packets on one increasing timeline per track")
-    void increasing() {
+    void increasing() throws IOException, InterruptedException {
         var directory = Scratch.directory("hls-discontinuity-decode").resolve("increasing");
         try {
             Files.createDirectories(directory);

@@ -51,7 +51,7 @@ public class ContainerBenchmark {
         output.toFile().deleteOnExit();
     }
 
-    private static long drain(Demuxer demuxer) {
+    private static long drain(Demuxer demuxer) throws IOException, InterruptedException {
         var total = 0L;
         Packet packet;
         while ((packet = demuxer.read()) != null) {
@@ -61,21 +61,21 @@ public class ContainerBenchmark {
     }
 
     @Benchmark
-    public long demuxMp4() {
+    public long demuxMp4() throws IOException, InterruptedException {
         try (var source = MediaSource.of(mp4); var demuxer = new Mp4Demuxer(source)) {
             return drain(demuxer);
         }
     }
 
     @Benchmark
-    public long demuxMkv() {
+    public long demuxMkv() throws IOException, InterruptedException {
         try (var source = MediaSource.of(mkv); var demuxer = new MatroskaDemuxer(source)) {
             return drain(demuxer);
         }
     }
 
     @Benchmark
-    public long remuxMp4FastStart() throws IOException {
+    public long remuxMp4FastStart() throws IOException, InterruptedException {
         try (var source = MediaSource.of(mp4); var channel = FileChannel.open(output, StandardOpenOption.WRITE,
                 StandardOpenOption.TRUNCATE_EXISTING)) {
             return Mp4Remuxer.remux(source, MediaSink.of(channel), RemuxOptions.video()).outputSize();
@@ -83,7 +83,7 @@ public class ContainerBenchmark {
     }
 
     @Benchmark
-    public long remuxMkvFastStart() throws IOException {
+    public long remuxMkvFastStart() throws IOException, InterruptedException {
         try (var source = MediaSource.of(mkv); var channel = FileChannel.open(output, StandardOpenOption.WRITE,
                 StandardOpenOption.TRUNCATE_EXISTING)) {
             return Mp4Remuxer.remux(source, MediaSink.of(channel), RemuxOptions.video()).outputSize();

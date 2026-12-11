@@ -22,6 +22,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.image.heic.HeicReference.Planes;
 import com.github.auties00.smalt.image.heic.internal.StillDecoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -54,11 +55,12 @@ class HeicConformanceTest {
         return MediaSource.of(HeicVectors.read(path));
     }
 
-    private static HeifFile parse(MediaSource source) {
+    private static HeifFile parse(MediaSource source) throws IOException, InterruptedException {
         return HeifFile.parse(source, MediaLimits.DEFAULT, false);
     }
 
-    private static Picture reconstruct(MediaSource source, HeifFile file, int item) {
+    private static Picture reconstruct(MediaSource source, HeifFile file, int item) throws IOException,
+            InterruptedException {
         return StillDecoder.decode(source, file, file.item(item), MediaLimits.DEFAULT, false).picture();
     }
 
@@ -107,7 +109,8 @@ class HeicConformanceTest {
         return out;
     }
 
-    private static Planes reference(MediaSource source, HeifFile file, int item, DecodedImage decoded) {
+    private static Planes reference(MediaSource source, HeifFile file, int item, DecodedImage decoded)
+            throws IOException, InterruptedException {
         var planes = Planes.of(decoded.picture());
         return HeicReference.item(source, file, file.item(item), planes.width(), planes.height(), planes.format(),
                 planes.depth());
@@ -126,7 +129,7 @@ class HeicConformanceTest {
                 "multilayer005.heic, 20003"
         })
         @DisplayName("Nokia files")
-        void nokia(String name, int item) {
+        void nokia(String name, int item) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia(name));
             var decoded = HeicDecoder.decode(source);
@@ -138,7 +141,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a 10-bit Main 10 image matches at its depth, and its 8-bit decode is the reduced deep one")
-        void tenBit() {
+        void tenBit() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("MIAF002.heic"));
             var deep = HeicDecoder.decode(source, ImageDecoderOptions.builder().highBitDepth(true).build());
@@ -151,7 +154,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a reduced-size hint decodes the smallest thumbnail that is large enough")
-        void thumbnail() {
+        void thumbnail() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("MIAF001.heic"));
             var decoded = HeicDecoder.decode(source, ImageDecoderOptions.ofMinimumSize(100, 50));
@@ -171,7 +174,7 @@ class HeicConformanceTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"C007.heic, 1009", "C022.heic, 1009", "C024.heic, 1003", "C025.heic, 1021"})
         @DisplayName("Nokia files")
-        void nokia(String name, int item) {
+        void nokia(String name, int item) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia(name));
             var file = parse(source);
@@ -187,7 +190,8 @@ class HeicConformanceTest {
                 "tests/images/heif_other/spatial_photo.heic, NORMAL, true, true"
         })
         @DisplayName("phone photos")
-        void phones(String path, Orientation orientation, boolean icc, boolean profile) {
+        void phones(String path, Orientation orientation, boolean icc, boolean profile) throws IOException,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow(path));
             var decoded = HeicDecoder.decode(source);
@@ -203,7 +207,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a 10-bit grid with an alpha grid, cropped by the grid output size")
-        void tenBitAlpha() {
+        void tenBitAlpha() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow("tests/images/heif/RGBA_10__29x100.heif"));
             var file = parse(source);
@@ -220,7 +224,7 @@ class HeicConformanceTest {
     class Transforms {
         @Test
         @DisplayName("an identity derivation with a quarter turn reports the turn")
-        void identityRotation() {
+        void identityRotation() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("C008.heic"));
             var decoded = HeicDecoder.decode(source);
@@ -230,7 +234,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a clean aperture crops the center")
-        void cleanAperture() {
+        void cleanAperture() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("C013.heic"));
             var file = parse(source);
@@ -242,7 +246,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("an identity derivation with a clean aperture and a quarter turn")
-        void identityCropRotation() {
+        void identityCropRotation() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("C014.heic"));
             var file = parse(source);
@@ -254,7 +258,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("nested identity derivations apply the inner transforms to the pixels")
-        void nestedIdentity() {
+        void nestedIdentity() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("C039.heic"));
             var file = parse(source);
@@ -268,7 +272,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a vertical mirror is reported as a vertical flip")
-        void mirror() {
+        void mirror() throws IOException, InterruptedException {
             var decoded = HeicDecoder.decode(source(HeicVectors.nokia("C042.heic")));
             assertEquals(Orientation.FLIP_VERTICAL, decoded.orientation());
             assertEquals(1280, decoded.picture().width());
@@ -276,7 +280,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a crop, a quarter turn and a mirror compose into a transpose")
-        void composed() {
+        void composed() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("MIAF007.heic"));
             var file = parse(source);
@@ -291,7 +295,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a clean aperture with a half-sample offset on a monochrome image")
-        void monochromeCrop() {
+        void monochromeCrop() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow("tests/images/heif/L_8__29x100.heif"));
             var file = parse(source);
@@ -307,7 +311,7 @@ class HeicConformanceTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"C006.heic, 1002, 1005", "C052.heic, 1002, 1005"})
         @DisplayName("Nokia alpha auxiliary images")
-        void nokia(String name, int color, int alpha) {
+        void nokia(String name, int color, int alpha) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia(name));
             var file = parse(source);
@@ -322,7 +326,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("an 8-bit image with a monochrome alpha item")
-        void pillow() {
+        void pillow() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow("tests/images/heif/RGBA_8__128x128.heif"));
             var file = parse(source);
@@ -339,7 +343,7 @@ class HeicConformanceTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"C015.heic", "C016.heic", "C017.heic", "C018.heic", "C019.heic", "C020.heic", "C021.heic"})
         @DisplayName("Nokia files")
-        void nokia(String name) {
+        void nokia(String name) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia(name));
             var file = parse(source);
@@ -373,7 +377,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("an overlay whose input has an alpha plane blends it over the canvas")
-        void alphaInput() {
+        void alphaInput() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow("tests/images/heif_other/nokia/alpha.heic"));
             var file = parse(source);
@@ -491,7 +495,7 @@ class HeicConformanceTest {
                 "C048.heic, 8, false", "MIAF005.heic, 8, false", "MIAF006.heic, 3, false"
         })
         @DisplayName("Nokia files")
-        void nokia(String name, int frames, boolean editList) {
+        void nokia(String name, int frames, boolean editList) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = HeicVectors.nokia(name);
             var source = source(path);
@@ -530,7 +534,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("probing a sequence reports its frame count")
-        void probe() {
+        void probe() throws IOException, InterruptedException {
             var info = HeicDecoder.probe(source(HeicVectors.nokia("C026.heic")));
             assertTrue(info.animated());
             assertEquals(8, info.frameCount());
@@ -543,7 +547,7 @@ class HeicConformanceTest {
     class Camera {
         @Test
         @DisplayName("a 10-bit 4:2:2 grid matches ffmpeg at its depth and in its chroma format")
-        void canon() {
+        void canon() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow("tests/images/heif_other/cat.hif"));
             var decoded = HeicDecoder.decode(source, ImageDecoderOptions.builder().highBitDepth(true).build());
@@ -560,7 +564,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a 4:4:4 image matches ffmpeg in its chroma format")
-        void fourFourFour() {
+        void fourFourFour() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("MIAF003.heic"));
             var decoded = HeicDecoder.decode(source);
@@ -572,7 +576,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("the 4:2:0 thumbnail of a 4:2:2 image decodes under a size hint")
-        void canonThumbnail() {
+        void canonThumbnail() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow("tests/images/heif_other/cat.hif"));
             var thumbnail = HeicDecoder.decode(source, ImageDecoderOptions.ofMinimumSize(300, 200).toBuilder().highBitDepth(true).build());
@@ -618,7 +622,7 @@ class HeicConformanceTest {
                 "mei-heic-Issue_487.heic", "mei-heif-Sony_ILCE-7M4_A7M4.HIF"
         })
         @DisplayName("the primary image matches ffmpeg's decode of its coded items")
-        void primary(String name) {
+        void primary(String name) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(Conformance.vector(name));
             // the 200 megapixel grid exceeds the default pixel area limit, which the decoder must then be given
@@ -660,7 +664,7 @@ class HeicConformanceTest {
         @ValueSource(strings = {"heic-mpeg-iff_hevc_tile_multiple_items_tbas.heic",
                 "heic-pillow-tests-images-heif_special-unsupported_depth_image.heic"})
         @DisplayName("files with unsupported features decode their primary image or are refused as unsupported")
-        void unsupported(String name) {
+        void unsupported(String name) throws IOException, InterruptedException {
             var source = source(Conformance.vector(name));
             try {
                 var decoded = HeicDecoder.decode(source);
@@ -704,7 +708,7 @@ class HeicConformanceTest {
     class Metadata {
         @Test
         @DisplayName("the EXIF item is returned as a TIFF structure")
-        void exif() {
+        void exif() throws IOException, InterruptedException {
             for (var path : List.of(HeicVectors.nokia("C034.heic"),
                     HeicVectors.pillow("tests/images/heif_other/L_exif_xmp_iptc.heic"))) {
                 var exif = HeicDecoder.decode(source(path)).exif().orElseThrow();
@@ -714,7 +718,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("Images recognizes, probes and decodes HEIC through the registry")
-        void registry() {
+        void registry() throws IOException, InterruptedException {
             assertTrue(Images.isDecodable(ImageFormat.HEIC));
             var bytes = HeicVectors.read(HeicVectors.pillow("tests/images/heif_other/pug.heic"));
             assertEquals(Optional.of(ImageFormat.HEIC), Images.detect(MediaSource.of(bytes)));
@@ -728,7 +732,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("an ICC profile is the color profile and converts to sRGB on request")
-        void colorProfile() {
+        void colorProfile() throws IOException, InterruptedException {
             var source = source(HeicVectors.pillow("tests/images/heif_other/pug.heic"));
             var decoded = HeicDecoder.decode(source);
             assertNotNull(decoded.colorProfile().orElseThrow());

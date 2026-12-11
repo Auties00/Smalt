@@ -19,6 +19,7 @@ import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
 import com.github.auties00.smalt.video.av1.internal.encoder.StillTesting;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -60,7 +61,7 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("write the color and alpha images, ICC profile, orientation, Exif and XMP in a mini box")
-    void transparentWithMetadata() {
+    void transparentWithMetadata() throws IOException, InterruptedException {
         var options = AvifEncoderOptions.builder().quality(70).speed(9).orientation(Orientation.ROTATE_270)
                 .colorProfile(ColorProfile.displayP3()).exif(EXIF).xmp(XMP).premultipliedAlpha(true).build();
         var regular = AvifEncoder.encode(transparent(), options);
@@ -77,7 +78,7 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("write a 12-bit monochrome image and a 10-bit HDR image with explicit CICP values")
-    void depthsAndHdr() {
+    void depthsAndHdr() throws IOException, InterruptedException {
         var gray = AvifEncoderCompositionTest.picture(StillTesting.synthetic(120, 90, SequenceHeader.LAYOUT_I400, 12,
                 4), new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.FULL, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB));
@@ -102,7 +103,7 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("fall back to a meta box for what the mini box cannot describe")
-    void fallsBack() {
+    void fallsBack() throws IOException, InterruptedException {
         var picture = AvifEncoderCompositionTest.picture(StillTesting.foreman(0), ColorInfo.JPEG);
         var base = AvifEncoderOptions.builder().speed(9).lowOverhead(true);
         var cases = List.of(base.build().toBuilder().thumbnails(64).build(),

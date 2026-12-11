@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.packaging;
 import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -164,11 +165,13 @@ public final class LowLatencyPlaylists implements PackageOutput {
     /**
      * {@inheritDoc}
      *
-     * <p>A playlist ({@code .m3u8}) is written to the wrapped output when closed, and becomes the version requests
+     * <p>A playlist ({@code .m3u8}) is written to the wrapped output when finished, and becomes the version requests
      * are answered from.
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public MediaSink open(String name) {
+    public MediaSink open(String name) throws IOException, InterruptedException {
         Objects.requireNonNull(name, "name");
         if (!name.endsWith(".m3u8")) {
             return output.open(name);
@@ -177,7 +180,7 @@ public final class LowLatencyPlaylists implements PackageOutput {
     }
 
     @Override
-    public void delete(String name) {
+    public void delete(String name) throws IOException, InterruptedException {
         output.delete(name);
     }
 
@@ -278,7 +281,7 @@ public final class LowLatencyPlaylists implements PackageOutput {
     }
 
     /**
-     * Collects a playlist, and on close writes it to the wrapped output and publishes it.
+     * Collects a playlist, and when finished writes it to the wrapped output and publishes it.
      */
     private final class PlaylistSink implements MediaSink {
         /**
@@ -292,9 +295,9 @@ public final class LowLatencyPlaylists implements PackageOutput {
         private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 
         /**
-         * Whether the sink was closed.
+         * Whether the sink was finished.
          */
-        private boolean closed;
+        private boolean finished;
 
         /**
          * Constructs a sink.
@@ -335,20 +338,30 @@ public final class LowLatencyPlaylists implements PackageOutput {
             bytes.writeBytes(copy);
         }
 
+        /**
+         * Writes the playlist to the wrapped output and publishes it.
+         */
         @Override
-        public void close() {
-            if (closed) {
+        public void finish() throws IOException, InterruptedException {
+            if (finished) {
                 return;
             }
-            closed = true;
+            finished = true;
             var content = bytes.toByteArray();
             var sink = output.open(name);
             try {
                 sink.write(ByteBuffer.wrap(content));
+                sink.finish();
             } finally {
                 sink.close();
             }
             publish(name, new String(content, StandardCharsets.UTF_8));
         }
-    }
+
+        /**
+         * Releases nothing: a playlist that is not finished is dropped.
+         */
+        @Override
+        public void close() {
+        }    }
 }

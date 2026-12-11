@@ -148,7 +148,7 @@ class EditListDecodeTest {
     record Frame(String digest, long pts, long duration) {
     }
 
-    static List<Frame> frames(byte[] data) {
+    static List<Frame> frames(byte[] data) throws Exception {
         var result = new ArrayList<Frame>();
         try (var source = MediaSource.of(data); var reader = VideoReader.open(source)) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {
@@ -160,7 +160,7 @@ class EditListDecodeTest {
 
     @Test
     @DisplayName("shows the frames the edits select, decode-only pre-roll hidden")
-    void videoEdits() {
+    void videoEdits() throws Exception {
         var original = read(video());
         var reference = frames(original);
         assertEquals(30, reference.size());
@@ -190,7 +190,7 @@ class EditListDecodeTest {
         }
     }
 
-    static float[] samples(byte[] data) {
+    static float[] samples(byte[] data) throws IOException, InterruptedException {
         var out = new float[0];
         try (var source = MediaSource.of(data); var reader = AudioReader.open(source)) {
             AudioBuffer block;
@@ -205,7 +205,7 @@ class EditListDecodeTest {
 
     @Test
     @DisplayName("plays the samples the edits select and silence for the empty edit, with one packet of AAC pre-roll per jump")
-    void audioEdits() {
+    void audioEdits() throws IOException, InterruptedException {
         var original = read(audio());
         var reference = samples(original);
         // the encoder priming of ffmpeg's AAC encoder, which the clip's own edit list skips
@@ -270,7 +270,7 @@ class EditListDecodeTest {
      * edit going back in the media), and returns the decoded result and the reference samples
      * those edits select, both at the decoder's output rate.
      */
-    static float[][] editedAndExpected(byte[] original, int outputRate) {
+    static float[][] editedAndExpected(byte[] original, int outputRate) throws IOException, InterruptedException {
         return editedAndExpected(original, outputRate, new long[][]{{10_000, 30}, {-1, 5}, {5_000, 20}, {60_000, 17}});
     }
 
@@ -281,7 +281,8 @@ class EditListDecodeTest {
      * @param segments the edits: each the offset of its first sample in output samples ({@code -1}
      * for an empty edit) and its length in units of 20 ms, exact in every timescale used
      */
-    static float[][] editedAndExpected(byte[] original, int outputRate, long[][] segments) {
+    static float[][] editedAndExpected(byte[] original, int outputRate, long[][] segments) throws IOException,
+            InterruptedException {
         var reference = samples(original);
         var priming = firstMediaTime(original);
         var movie = movieTimescale(original);
@@ -329,7 +330,7 @@ class EditListDecodeTest {
 
     @Test
     @DisplayName("plays the samples MP3 edits select bit-exactly, its pre-roll reaching the main data of the bit reservoir")
-    void mp3Edits() {
+    void mp3Edits() throws IOException, InterruptedException {
         // at 32 kbit/s a frame holds about 60 bytes of main data, so main_data_begin reaches back several frames
         for (var bitrate : List.of("32k", "128k")) {
             var result = editedAndExpected(sine("libmp3lame", "-b:a", bitrate), 48_000);
@@ -339,7 +340,7 @@ class EditListDecodeTest {
 
     @Test
     @DisplayName("plays the samples Opus edits select, with 80 ms of pre-roll per jump and the pre-skip applied once")
-    void opusEdits() {
+    void opusEdits() throws IOException, InterruptedException {
         var result = editedAndExpected(sine("libopus", "-b:a", "64k"), 48_000);
         var actual = result[0];
         var expected = result[1];
@@ -358,7 +359,7 @@ class EditListDecodeTest {
 
     @Test
     @DisplayName("plays the samples HE-AAC edits select bit-exactly, its pre-roll rebuilding the SBR state")
-    void heAacEdits() {
+    void heAacEdits() throws IOException, InterruptedException {
         var explicit = Fixtures.read(Mpeg4AudioStreams.file("al_sbr_sig_48_2_sig0.mp4"));
         var result = editedAndExpected(explicit, 48_000);
         assertArrayEquals(result[1], result[0], mismatches(result[0], result[1]));

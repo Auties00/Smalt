@@ -10,6 +10,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -104,10 +105,12 @@ final class GifFile implements ImageFile {
      *
      * @param source the GIF file
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is invalid, a block is unknown or the file
      *                                  ends inside a block
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    GifFile(MediaSource source, MediaLimits limits) {
+    GifFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var header = ImageFiles.readAvailable(source, 0, 13);
@@ -150,9 +153,11 @@ final class GifFile implements ImageFile {
      *
      * @param position the offset
      * @return the byte, from 0 to 255
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file ends there
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private int byteAt(long position) {
+    private int byteAt(long position) throws IOException, InterruptedException {
         if (position < bufferStart || position >= bufferStart + bufferLength) {
             if (buffer == null) {
                 buffer = new byte[BUFFER];
@@ -174,7 +179,7 @@ final class GifFile implements ImageFile {
      * @param length   the number of bytes
      * @return the bytes
      */
-    private byte[] bytes(long position, int length) {
+    private byte[] bytes(long position, int length) throws IOException, InterruptedException {
         return ImageFiles.read(source, position, length, limits);
     }
 
@@ -184,7 +189,7 @@ final class GifFile implements ImageFile {
      * @param position the offset of the first sub-block's length byte
      * @return the offset after the block terminator
      */
-    private long skipSubBlocks(long position) {
+    private long skipSubBlocks(long position) throws IOException, InterruptedException {
         while (true) {
             var length = byteAt(position);
             position += 1 + length;
@@ -200,7 +205,7 @@ final class GifFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() {
+    public ImageMetadata metadata() throws IOException, InterruptedException {
         var comments = new ArrayList<String>();
         var jumbf = new ArrayList<JumbfBox>();
         XmpPacket xmp = null;
@@ -235,7 +240,7 @@ final class GifFile implements ImageFile {
      * @param end      the end of the block
      * @return the data
      */
-    private byte[] subBlockData(long position, long end) {
+    private byte[] subBlockData(long position, long end) throws IOException, InterruptedException {
         var out = new ByteArrayOutputStream();
         while (position < end) {
             var length = byteAt(position);

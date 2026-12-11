@@ -49,7 +49,7 @@ class WavAtrac3Test {
     record Read(AudioTrack track, List<Packet> packets) {
     }
 
-    static Read demux(byte[] file) {
+    static Read demux(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             return new Read(track, AudioPipeline.packets(demuxer, track.id()));
@@ -102,7 +102,8 @@ class WavAtrac3Test {
                 "wav-samples-atrac3p-bgm01.at3, ATRAC3PLUS, atrac3p, 376, 2048",
         })
         @DisplayName("reads the codec ffprobe names, the format structure, and the frames ffmpeg reads")
-        void reads(String vector, Codec codec, String ffmpegName, int frameBytes, int frameSamples) {
+        void reads(String vector, Codec codec, String ffmpegName, int frameBytes, int frameSamples) throws IOException,
+                InterruptedException {
             var file = bytes(vector);
             var read = demux(file);
             var track = read.track();
@@ -127,7 +128,7 @@ class WavAtrac3Test {
 
         @Test
         @DisplayName("takes the duration and the encoder delay from the fact chunk of a PSP file")
-        void fact() {
+        void fact() throws IOException, InterruptedException {
             var vector = "wav-samples-atrac3p-SND0.at3";
             var read = demux(bytes(vector));
             // fact: 564736 samples, 2192 samples of encoder delay
@@ -139,7 +140,7 @@ class WavAtrac3Test {
 
         @Test
         @DisplayName("counts the frames' samples, a truncated last frame included, without a fact chunk")
-        void noFact() {
+        void noFact() throws IOException, InterruptedException {
             var read = demux(bytes("wav-fate-atrac3-mc_sich_at3_132_small.wav"));
             // 49940 bytes of data: 130 frames of 384 bytes and 20 bytes of a truncated one
             assertEquals(131, read.packets().size());
@@ -150,7 +151,7 @@ class WavAtrac3Test {
 
         @Test
         @DisplayName("seeks to the frame holding the target sample")
-        void seek() {
+        void seek() throws IOException, InterruptedException {
             var file = bytes("wav-samples-atrac3p-SND0.at3");
             var all = demux(file).packets();
             try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
@@ -191,7 +192,7 @@ class WavAtrac3Test {
                 "wav-samples-atrac3p-bgm01.at3",
         })
         @DisplayName("carries the format structure as A_MS/ACM, which Smalt and ffmpeg read back")
-        void remux(String vector) {
+        void remux(String vector) throws Exception {
             var source = demux(bytes(vector));
             var file = MuxSupport.toMemory(List.of(source.track()), source.packets(), MatroskaMuxer::new);
             try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
@@ -217,7 +218,7 @@ class WavAtrac3Test {
 
         @Test
         @DisplayName("keeps A_REAL/ATRC for ATRAC3 of a RealAudio configuration")
-        void realAudio() {
+        void realAudio() throws Exception {
             var config = new byte[]{0x2E, 0x72, 0x61, (byte) 0xFD, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                     0, 0, 0};
             var track = AudioTrack.builder().codec(Codec.ATRAC3).timeBase(Rational.timeBaseOf(44100)).sampleRate(44100)

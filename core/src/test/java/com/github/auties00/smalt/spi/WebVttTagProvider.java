@@ -7,6 +7,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 
@@ -42,7 +43,7 @@ public final class WebVttTagProvider implements ContainerProvider {
     }
 
     @Override
-    public MediaTags readTags(MediaSource source, MediaLimits limits) {
+    public MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         var tags = MediaTags.builder();
         for (var line : text(source).split("\n")) {
             if (line.startsWith(PREFIX)) {
@@ -59,7 +60,8 @@ public final class WebVttTagProvider implements ContainerProvider {
     }
 
     @Override
-    public TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) {
+    public TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) throws IOException,
+            InterruptedException {
         var text = text(source);
         var signatureEnd = text.indexOf('\n');
         if (signatureEnd < 0) {
@@ -80,7 +82,7 @@ public final class WebVttTagProvider implements ContainerProvider {
     }
 
     /** {@return the whole file as UTF-8 text} */
-    private static String text(MediaSource source) {
+    private static String text(MediaSource source) throws IOException, InterruptedException {
         var bytes = new byte[(int) Math.min(source.size(), MAX_FILE)];
         source.readFully(0, bytes, 0, bytes.length);
         return new String(bytes, StandardCharsets.UTF_8);

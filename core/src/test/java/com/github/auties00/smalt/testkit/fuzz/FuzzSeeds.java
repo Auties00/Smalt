@@ -179,7 +179,8 @@ public final class FuzzSeeds {
      * @return the input
      * @throws IllegalArgumentException if the file has no track of {@code codec}
      */
-    public static byte[] packets(Path file, Codec codec, int options, int maxPackets) {
+    public static byte[] packets(Path file, Codec codec, int options, int maxPackets) throws IOException,
+            InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             Track track = null;
             for (var candidate : demuxer.tracks()) {
@@ -210,7 +211,7 @@ public final class FuzzSeeds {
      * @param maxPackets the most packets to keep, from the start of the track
      * @return the input
      */
-    public static byte[] alphaPackets(Path file, int maxPackets) {
+    public static byte[] alphaPackets(Path file, int maxPackets) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             var track = demuxer.tracks().stream().filter(VideoTrack.class::isInstance).findFirst().orElseThrow();
             var parts = new ArrayList<FuzzPackets.Part>();

@@ -15,6 +15,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -173,12 +174,13 @@ abstract sealed class CueFileDemuxer implements Demuxer
      * @param source the input
      * @param options the limits bounding the file size and the text encoding
      * @return the text, with line feeds only and without a byte order mark
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow or than an
      * array can hold
      * @throws MediaException.Malformed if the source ends before its declared size
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static String readText(MediaSource source, DemuxerOptions options) {
+    static String readText(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
         return TextFiles.decode(readBytes(source, options), options.charset().orElse(null));
     }
 
@@ -188,12 +190,13 @@ abstract sealed class CueFileDemuxer implements Demuxer
      * @param source the input
      * @param options the limits bounding the file size
      * @return the bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow or than an
      * array can hold
      * @throws MediaException.Malformed if the source ends before its declared size
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] readBytes(MediaSource source, DemuxerOptions options) {
+    static byte[] readBytes(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var size = source.size();

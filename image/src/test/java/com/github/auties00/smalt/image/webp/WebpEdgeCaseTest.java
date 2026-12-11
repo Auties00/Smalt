@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -93,7 +94,7 @@ class WebpEdgeCaseTest {
         return Arrays.copyOfRange(file, 12, file.length);
     }
 
-    static RgbaPicture decode(byte[] file) {
+    static RgbaPicture decode(byte[] file) throws IOException, InterruptedException {
         return (RgbaPicture) WebpDecoder.decode(MediaSource.of(file), ImageDecoderOptions.defaults()).picture();
     }
 
@@ -103,7 +104,7 @@ class WebpEdgeCaseTest {
         @ParameterizedTest(name = "alpha={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("decode 1x1 images in simple and extended containers")
-        void onePixel(boolean alpha) {
+        void onePixel(boolean alpha) throws IOException, InterruptedException {
             var image = vp8lChunk(1, 1, alpha, 1);
             var simple = riff(image);
             var extended = riff(vp8x(alpha ? 0x10 : 0, 1, 1), image);
@@ -115,7 +116,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("probe a 16383x16383 canvas but refuse to decode it under the default pixel limit")
-        void maximal() {
+        void maximal() throws IOException, InterruptedException {
             var header = new byte[]{0x2F, (byte) 0xFE, (byte) 0xBF, (byte) 0xFF, 0x0F, 0, 0, 0, 0, 0};
             var file = riff(vp8x(0, 16383, 16383), chunk("VP8L", header));
             var info = WebpDecoder.probe(MediaSource.of(file));
@@ -142,7 +143,7 @@ class WebpEdgeCaseTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"3x1", "1x3", "5x7", "129x2", "2x129"})
         @DisplayName("round-trip odd sizes")
-        void odd(String size) {
+        void odd(String size) throws IOException, InterruptedException {
             var parts = size.split("x");
             var width = Integer.parseInt(parts[0]);
             var height = Integer.parseInt(parts[1]);
@@ -166,7 +167,7 @@ class WebpEdgeCaseTest {
     class Container {
         @Test
         @DisplayName("skip unknown chunks and odd-sized padded metadata before and after the image")
-        void unknownAndPadding() {
+        void unknownAndPadding() throws IOException, InterruptedException {
             var image = vp8lChunk(6, 5, true, 4);
             var file = riff(vp8x(0x10 | 0x20 | 0x04, 6, 5), chunk("ICCP", new byte[]{1, 2, 3}), chunk("ZZZZ", new byte[5]),
                     image, chunk("XMP ", new byte[]{'<', 'x', '/', '>', ' '}), chunk("QQQQ", new byte[1]));
@@ -178,7 +179,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("tolerate trailing bytes after the RIFF payload")
-        void trailing() {
+        void trailing() throws IOException, InterruptedException {
             var file = riff(vp8lChunk(6, 5, true, 5));
             var padded = Arrays.copyOf(file, file.length + 100);
             Arrays.fill(padded, file.length, padded.length, (byte) 0x55);
@@ -228,7 +229,7 @@ class WebpEdgeCaseTest {
     class Animation {
         @Test
         @DisplayName("composite frames at even offsets with blending and disposal")
-        void offsets() {
+        void offsets() throws IOException, InterruptedException {
             var red = solid(4, 2, 0xFF0000FF);
             var file = riff(vp8x(0x02 | 0x10, 10, 6), anim(0, 0),
                     anmf(0, 0, 10, 6, 40, 0x02, solid(10, 6, 0x000000FF)),
@@ -265,7 +266,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("treat a one-frame animation as a still image in probe and decode it")
-        void singleFrame() {
+        void singleFrame() throws IOException, InterruptedException {
             var file = riff(vp8x(0x02, 4, 2), anim(0, 0), anmf(0, 0, 4, 2, 40, 0, solid(4, 2, 0xFF0000FF)));
             var info = WebpDecoder.probe(MediaSource.of(file));
             assertFalse(info.animated());

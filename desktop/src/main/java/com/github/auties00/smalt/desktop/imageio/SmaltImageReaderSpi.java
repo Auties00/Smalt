@@ -106,6 +106,7 @@ public final class SmaltImageReaderSpi extends ImageReaderSpi {
      * <p>Recognizes the format from the leading bytes, never from a file name, and accepts it when
      * this provider serves it; a PNG is accepted only when an {@code acTL} chunk precedes its first
      * {@code IDAT} chunk. The stream's position is restored.
+     * @throws IOException if reading the source fails
      */
     @Override
     public boolean canDecodeInput(Object source) throws IOException {

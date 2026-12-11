@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,14 +65,16 @@ public final class PackageWriter implements AutoCloseable {
      * @param packet the packet, carrying the identifier of one of the rendition's tracks
      * @throws IllegalArgumentException if no rendition has that name
      * @throws IllegalStateException if the writer is finished or closed
+     * @throws IOException if writing a segment or a manifest fails
      * @throws MediaException.Malformed if the packet cannot be packaged, for example a timestamp going backwards
      * @throws MediaException.Unsupported if the packet changes its track's codec configuration and the segment
      * format cannot store the change
      * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent
-     * @throws MediaException.Io if writing a segment or a manifest fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public void writePacket(String rendition, Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(rendition, "rendition");
         Objects.requireNonNull(packet, "packet");
         checkOpen();
@@ -106,13 +109,15 @@ public final class PackageWriter implements AutoCloseable {
      *
      * @return the description of what was written
      * @throws IllegalStateException if the writer is finished or closed
+     * @throws IOException if writing fails
      * @throws MediaException.Malformed if what was written cannot be packaged
      * @throws MediaException.LimitExceeded if data the segment muxers parse exceeds the default limits
      * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent
-     * @throws MediaException.Io if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public PackagingResult finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         checkOpen();
         result = presentation.finish();
         return result;

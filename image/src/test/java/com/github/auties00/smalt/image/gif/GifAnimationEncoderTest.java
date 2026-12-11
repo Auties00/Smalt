@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSink;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -88,7 +89,7 @@ class GifAnimationEncoderTest {
     class Writer {
         @Test
         @DisplayName("writes the file of the native API with the rounded delays on finish")
-        void matchesNative() {
+        void matchesNative() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = GifAnimationEncoder.openAnimationWriter(8, 8, GifEncoderOptions.defaults(), sink)) {
                 writer.write(solid(8, 8, 0xFF0000), 33_000);

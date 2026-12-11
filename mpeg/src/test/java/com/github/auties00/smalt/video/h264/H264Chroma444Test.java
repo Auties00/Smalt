@@ -215,14 +215,14 @@ class H264Chroma444Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma444Test#conformance")
         @DisplayName("decodes every frame bit-exactly")
-        void bitExact(Vector vector) {
+        void bitExact(Vector vector) throws Exception {
             assertGolden(vector.name(), H264HighBitDepthTest.decodeHashes(bitstream(vector), wide(1)));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma444Test#threadedConformance")
         @DisplayName("decodes bit-exactly with four frame threads")
-        void threaded(Vector vector) {
+        void threaded(Vector vector) throws Exception {
             assertGolden(vector.name(), H264HighBitDepthTest.decodeHashes(bitstream(vector), wide(4)));
         }
     }
@@ -233,14 +233,14 @@ class H264Chroma444Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma444Test#encoded")
         @DisplayName("decodes every frame bit-exactly")
-        void bitExact(String name) {
+        void bitExact(String name) throws Exception {
             assertGolden(name, H264HighBitDepthTest.decodeHashes(resource(name), wide(1)));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma444Test#encoded")
         @DisplayName("decodes bit-exactly with four frame threads")
-        void threaded(String name) {
+        void threaded(String name) throws Exception {
             assertGolden(name, H264HighBitDepthTest.decodeHashes(resource(name), wide(4)));
         }
     }
@@ -269,7 +269,7 @@ class H264Chroma444Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma444Test#losslessSettings")
         @DisplayName("decode to their source exactly, with one and four threads")
-        void equalsSource(String name, String pixelFormat, String encoder, String parameters) {
+        void equalsSource(String name, String pixelFormat, String encoder, String parameters) throws Exception {
             var input = List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25,noise=alls=20:allf=t+u");
             var sourceFile = Fixtures.ffmpeg("yuv", input, List.of("-frames:v", "6", "-pix_fmt", pixelFormat,
                     "-f", "rawvideo"));
@@ -359,19 +359,19 @@ class H264Chroma444Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma444Test#x264Settings")
         @DisplayName("decodes every frame as FFmpeg does, with one and four threads")
-        void matchesFfmpeg(String name, String pixelFormat, String parameters) {
+        void matchesFfmpeg(String name, String pixelFormat, String parameters) throws Exception {
             assertMatchesFfmpeg(name, pixelFormat, parameters, 192, 128);
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma444Test#croppedSettings")
         @DisplayName("decodes cropped pictures as FFmpeg does, with one and four threads")
-        void croppedMatchesFfmpeg(String name, String pixelFormat, String parameters) {
+        void croppedMatchesFfmpeg(String name, String pixelFormat, String parameters) throws Exception {
             assertMatchesFfmpeg(name, pixelFormat, parameters, 202, 116);
         }
 
         private static void assertMatchesFfmpeg(String name, String pixelFormat, String parameters, int width,
-                                                int height) {
+                                                int height) throws Exception {
             var stream = H264HighBitDepthTest.x264(pixelFormat, parameters, width, height);
             var expected = oracleFrames(stream, pixelFormat, width, height);
             assertEquals(12, expected.size(), "frames FFmpeg decoded");
@@ -395,7 +395,7 @@ class H264Chroma444Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma444Test#chroma444Formats")
         @DisplayName("crops on every side, at odd rows and columns, the frames FFmpeg decodes uncropped")
-        void croppedEverySide(String pixelFormat) {
+        void croppedEverySide(String pixelFormat) throws Exception {
             var uncropped = Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25"),
                     List.of("-frames:v", "6", "-pix_fmt", pixelFormat, "-c:v", "libx264", "-bf", "2", "-f", "h264"));
             // the same slices under a sequence parameter set that crops; the 4:4:4 crop unit is 1 luma column
@@ -431,7 +431,7 @@ class H264Chroma444Test {
 
         @Test
         @DisplayName("decodes libx264rgb GBR streams as FFmpeg does, the planes in G, B, R order with the identity matrix")
-        void rgbMatchesFfmpeg() {
+        void rgbMatchesFfmpeg() throws Exception {
             var input = List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25,noise=alls=8:allf=t");
             var stream = Fixtures.ffmpeg("h264", input, List.of("-frames:v", "8", "-pix_fmt", "gbrp", "-c:v",
                     "libx264rgb", "-x264-params", "qp=24:bframes=2:weightp=2:8x8dct=1", "-f", "h264"));
@@ -447,7 +447,7 @@ class H264Chroma444Test {
 
         @Test
         @DisplayName("rounds 10-bit 4:4:4 samples to 8 bits by default as min((v + 2) >> 2, 255)")
-        void roundsToEightBits() {
+        void roundsToEightBits() throws Exception {
             var stream = H264HighBitDepthTest.x264("yuv444p10le", "bframes=2:qp=12");
             var deep = H264HighBitDepthTest.decodePictures(stream, wide(1));
             var narrow = H264HighBitDepthTest.decodePictures(stream, H264DecoderOptions.defaults());
@@ -474,7 +474,7 @@ class H264Chroma444Test {
     class Output {
         @Test
         @DisplayName("hands out 4:4:4 pictures with full-size chroma planes, for planes coded together or apart")
-        void pictureFormat() {
+        void pictureFormat() throws Exception {
             for (var name : List.of("c8-cabac-pcm", "c10-8-cabac", "m8-cavlc-sep", "m12-fields-wp-sep")) {
                 var pictures = H264HighBitDepthTest.decodePictures(resource(name), wide(1));
                 assertFalse(pictures.isEmpty(), name);
@@ -523,7 +523,7 @@ class H264Chroma444Test {
 
         @Test
         @DisplayName("follows a stream that switches between 4:2:0, 4:4:4 and separately coded planes at IDR pictures")
-        void formatSwitch() {
+        void formatSwitch() throws Exception {
             var input = List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25");
             var yuv420 = Fixtures.read(Fixtures.ffmpeg("h264", input, List.of("-frames:v", "6", "-pix_fmt", "yuv420p",
                     "-c:v", "libx264", "-bf", "2", "-f", "h264")));
@@ -533,7 +533,9 @@ class H264Chroma444Test {
             var lossless = resource("l8-420-cabac");
             var parts = List.of(yuv420, yuv444, separate, yuv444, lossless, separate);
             var joined = new ByteArrayOutputStream();
-            parts.forEach(joined::writeBytes);
+            for (var element : parts) {
+                joined.writeBytes(element);
+            }
             for (var threads : new int[]{1, 3}) {
                 var options = H264DecoderOptions.builder().threads(threads).build();
                 var expected = new ArrayList<Picture>();
@@ -568,7 +570,7 @@ class H264Chroma444Test {
 
         @Test
         @DisplayName("conceals the missing color plane of a picture from the previous picture and flags the damage")
-        void missingPlane() {
+        void missingPlane() throws Exception {
             var nals = H264TestStreams.nalUnits(resource("m8-cavlc-sep"));
             // the second picture in decoding order, a P picture, loses its Cr slices
             var pictures = 0;
@@ -612,7 +614,7 @@ class H264Chroma444Test {
 
         @Test
         @DisplayName("rejects colour_plane_id 3 as malformed and conceals the slice's plane like a lost one")
-        void colorPlaneOutOfRange() {
+        void colorPlaneOutOfRange() throws Exception {
             var nals = H264TestStreams.nalUnits(resource("m8-cavlc-sep"));
             var pictures = 0;
             var dropped = new ArrayList<byte[]>();
@@ -690,7 +692,7 @@ class H264Chroma444Test {
 
         @Test
         @DisplayName("a slice repeated within a color plane of a picture is dropped, with one and four threads")
-        void repeatedPlaneSlice() {
+        void repeatedPlaneSlice() throws Exception {
             var nals = H264TestStreams.nalUnits(resource("m8-cabac-slices-sep"));
             var repeated = new ArrayList<byte[]>();
             var duplicated = false;
@@ -731,7 +733,7 @@ class H264Chroma444Test {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("orders")
         @DisplayName("decodes the slices of the three planes in any order, interleaved or not, with one and four threads")
-        void anyOrder(String name, String order) {
+        void anyOrder(String name, String order) throws Exception {
             var nals = H264TestStreams.nalUnits(resource(name));
             var reordered = new ArrayList<byte[]>();
             var picture = new ArrayList<byte[]>();

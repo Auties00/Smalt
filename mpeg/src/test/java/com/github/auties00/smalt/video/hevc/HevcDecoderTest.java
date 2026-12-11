@@ -15,6 +15,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -59,10 +60,11 @@ class HevcDecoderTest {
                 "testsrc2=size=" + size + ":rate=25:duration=" + seconds), output);
     }
 
-    private static byte[] decodeAll(byte[] stream, HevcDecoderOptions options, List<VideoFrame> frames) {
+    private static byte[] decodeAll(byte[] stream, HevcDecoderOptions options, List<VideoFrame> frames)
+            throws Exception {
         var raw = new ByteArrayOutputStream();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            java.util.function.Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 raw.writeBytes(HevcTestStreams.raw(frame.picture()));
                 if (frames != null) {
                     frames.add(frame);
@@ -99,7 +101,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("hands out 16-bit frames when the registry options ask for high bit depth")
-        void registryHighBitDepth() {
+        void registryHighBitDepth() throws Exception {
             var stream = Fixtures.read(x265("hevc", "64x48", 0.12, "yuv420p10le", "", List.of("-f", "hevc")));
             var options = VideoDecoderOptions.builder().highBitDepth(true).build();
             var pictures = new ArrayList<Object>();
@@ -120,7 +122,7 @@ class HevcDecoderTest {
     class Containers1 {
         @Test
         @DisplayName("decodes length-prefixed access units with an hvcC record like Annex B")
-        void lengthPrefixed() {
+        void lengthPrefixed() throws Exception {
             var stream = Fixtures.read(x265("hevc", "96x64", 0.4, "yuv420p", "bframes=3", List.of("-f", "hevc")));
             var expected = decodeAll(stream, HevcDecoderOptions.defaults(), null);
             var nals = HevcTestStreams.nalUnits(stream);
@@ -205,7 +207,8 @@ class HevcDecoderTest {
     @Nested
     @DisplayName("single pictures")
     class Stills {
-        private static List<VideoFrame> decodeStill(byte[] configuration, byte[] data, HevcDecoderOptions options) {
+        private static List<VideoFrame> decodeStill(byte[] configuration, byte[] data, HevcDecoderOptions options)
+                throws Exception {
             var track = configuration.length == 0 ? HevcTestStreams.track() : HevcTestStreams.track(configuration);
             var frames = new ArrayList<VideoFrame>();
             try (var decoder = new HevcDecoder(track, options.toBuilder().threads(1).build())) {
@@ -217,7 +220,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("decodes one intra picture from an hvcC record and length-prefixed data")
-        void intraPicture() {
+        void intraPicture() throws Exception {
             var stream = Fixtures.read(x265("hevc", "120x80", 0.04, "yuv420p", "keyint=1", List.of("-frames:v", "1", "-f", "hevc")));
             var nals = HevcTestStreams.nalUnits(stream);
             var config = HevcTestStreams.hvcC(nals.stream().filter(nal -> HevcTestStreams.type(nal) >= 32 && HevcTestStreams.type(nal) <= 34).toList());
@@ -232,7 +235,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("decodes a 10-bit still at its depth on request")
-        void decodePictureHighBitDepth() {
+        void decodePictureHighBitDepth() throws Exception {
             var stream = Fixtures.read(x265("hevc", "64x64", 0.04, "yuv420p10le", "keyint=1", List.of("-frames:v", "1", "-f", "hevc")));
             var frames = decodeStill(new byte[0], stream, HevcDecoderOptions.builder().highBitDepth(true).build());
             var wide = assertInstanceOf(Yuv16Picture.class, frames.getFirst().picture());
@@ -241,7 +244,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("outputs nothing for data without a picture")
-        void noPicture() {
+        void noPicture() throws Exception {
             assertTrue(decodeStill(new byte[0], new byte[]{0, 0, 1, 0x40, 1, 0x0c}, HevcDecoderOptions.defaults()).isEmpty());
         }
     }
@@ -251,7 +254,7 @@ class HevcDecoderTest {
     class Color {
         @Test
         @DisplayName("rounds 10-bit samples to 8 bits exactly like ImageOps.toEightBit")
-        void eightBitRounding() {
+        void eightBitRounding() throws Exception {
             var stream = Fixtures.read(x265("hevc", "96x48", 0.2, "yuv420p10le", "", List.of("-f", "hevc")));
             var wide = new ArrayList<VideoFrame>();
             var narrow = new ArrayList<VideoFrame>();
@@ -266,14 +269,16 @@ class HevcDecoderTest {
             }
             var narrowRaw = decodeAll(stream, HevcDecoderOptions.defaults(), narrow);
             var joined = new ByteArrayOutputStream();
-            wideRaw.forEach(joined::writeBytes);
+            for (var element : wideRaw) {
+                joined.writeBytes(element);
+            }
             assertArrayEquals(joined.toByteArray(), narrowRaw);
             assertTrue(narrow.stream().allMatch(frame -> frame.picture() instanceof YuvPicture));
         }
 
         @Test
         @DisplayName("reports the VUI color description and the HDR SEI metadata")
-        void hdrMetadata() {
+        void hdrMetadata() throws Exception {
             var stream = Fixtures.read(x265("hevc", "64x48", 0.12, "yuv420p10le",
                     "colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:range=full"
                             + ":master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1)"
@@ -298,7 +303,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("defaults unspecified color to BT.601 limited range for small pictures")
-        void defaults() {
+        void defaults() throws Exception {
             var stream = Fixtures.read(x265("hevc", "64x48", 0.08, "yuv420p", "", List.of("-f", "hevc")));
             var frames = new ArrayList<VideoFrame>();
             decodeAll(stream, HevcDecoderOptions.defaults(), frames);
@@ -309,7 +314,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("decodes monochrome video")
-        void monochrome() {
+        void monochrome() throws Exception {
             var file = x265("hevc", "64x48", 0.2, "gray", "", List.of("-f", "hevc"));
             var frames = new ArrayList<VideoFrame>();
             var raw = decodeAll(Fixtures.read(file), HevcDecoderOptions.defaults(), frames);
@@ -324,7 +329,7 @@ class HevcDecoderTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"yuv422p, YUV422", "yuv444p, YUV444"})
         @DisplayName("hands out 8-bit pictures in the stream's chroma format")
-        void chromaFormats(String pixelFormat, ChromaFormat format) {
+        void chromaFormats(String pixelFormat, ChromaFormat format) throws Exception {
             var file = x265("hevc", "64x48", 0.2, pixelFormat, "", List.of("-f", "hevc"));
             var frames = new ArrayList<VideoFrame>();
             var raw = decodeAll(Fixtures.read(file), HevcDecoderOptions.defaults(), frames);
@@ -334,7 +339,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("rounds 10-bit 4:2:2 samples to 8 bits unless high bit depth is requested")
-        void deep422() {
+        void deep422() throws Exception {
             var file = x265("hevc", "64x48", 0.2, "yuv422p10le", "", List.of("-f", "hevc"));
             var narrow = new ArrayList<VideoFrame>();
             decodeAll(Fixtures.read(file), HevcDecoderOptions.defaults(), narrow);
@@ -373,7 +378,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("ignores NAL units of the reserved VCL types")
-        void reservedVclTypes() {
+        void reservedVclTypes() throws Exception {
             var stream = Fixtures.read(x265("hevc", "128x96", 0.2, "yuv420p", "", List.of("-f", "hevc")));
             var expected = decodeAll(stream, HevcDecoderOptions.defaults(), null);
             var padded = new ByteArrayOutputStream();
@@ -391,7 +396,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("ignores empty packets and stray bytes")
-        void empty() {
+        void empty() throws Exception {
             try (var decoder = new HevcDecoder(HevcTestStreams.track())) {
                 Codecs.decode(decoder, new Packet(1, new byte[0], 0, 0, 0, false), frame -> {
                 });

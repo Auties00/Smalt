@@ -54,11 +54,11 @@ class PresetStabilityTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("presets")
     @DisplayName("configurations without real-time options produce exactly the recorded stream")
-    void unchanged(String name, H264Setup config, int frames, int keyframeAt, String expected) {
+    void unchanged(String name, H264Setup config, int frames, int keyframeAt, String expected) throws Exception {
         assertEquals(expected, digest(config, frames, keyframeAt), name);
     }
 
-    static String digest(H264Setup config, int frames, int keyframeAt) {
+    static String digest(H264Setup config, int frames, int keyframeAt) throws Exception {
         MessageDigest sha;
         try {
             sha = MessageDigest.getInstance("SHA-256");

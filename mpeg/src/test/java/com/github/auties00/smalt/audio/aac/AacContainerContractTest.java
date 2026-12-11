@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * WAVE-ordered layouts, and untrimmed output.
  */
 class AacContainerContractTest {
-    static List<AudioBuffer> decodePacket(AacDecoder decoder, byte[] packet, List<float[][]> sink) {
+    static List<AudioBuffer> decodePacket(AacDecoder decoder, byte[] packet, List<float[][]> sink) throws Exception {
         var buffers = new ArrayList<AudioBuffer>();
         Codecs.decode(decoder, new Packet(1, packet, 0, 0, 0, true), buffer -> {
             buffers.add(buffer);
@@ -50,7 +50,7 @@ class AacContainerContractTest {
     @ParameterizedTest(name = "{0} blocks per packet")
     @ValueSource(ints = {2, 3, 4})
     @DisplayName("decodes every raw data block of a multi-block ADTS packet, one buffer each")
-    void multipleBlocks(int blocks) {
+    void multipleBlocks(int blocks) throws Exception {
         var stream = stereo();
         var separate = new ArrayList<float[][]>();
         var reference = new AacDecoder(stream.track());
@@ -76,7 +76,7 @@ class AacContainerContractTest {
 
     @Test
     @DisplayName("ignores zero padding after a block and rejects packets with too many blocks")
-    void paddingAndLimit() {
+    void paddingAndLimit() throws Exception {
         var stream = stereo();
         var decoder = new AacDecoder(stream.track());
         var padded = Arrays.copyOf(stream.frames().getFirst(), stream.frames().getFirst().length + 5);
@@ -91,7 +91,7 @@ class AacContainerContractTest {
 
     @Test
     @DisplayName("takes the layout of ADTS channel configuration 0 from the PCE copied into the AudioSpecificConfig")
-    void adtsProgramConfiguration() {
+    void adtsProgramConfiguration() throws Exception {
         var file = AacDecoderDifferentialTest.fixture("tones", 6, 48000, 2, "aac", "-b:a", "384000", "-aac_pce", "1");
         var stream = AacTestSupport.parseAdts(Fixtures.read(file));
         var first = stream.frames().getFirst();
@@ -140,7 +140,7 @@ class AacContainerContractTest {
 
     @Test
     @DisplayName("outputs the WAVE-ordered layouts a container declares (mono, stereo, 5.0, 5.1, and 2.1 from a PCE)")
-    void waveOrder() {
+    void waveOrder() throws Exception {
         for (var channels : new int[]{1, 2, 5, 6}) {
             var stream = AacTestSupport.parseAdts(Fixtures.read(AacDecoderDifferentialTest.fixture("tones", channels, 48000, 1, "aac",
                     "-b:a", Integer.toString(64000 * channels))));
@@ -156,7 +156,7 @@ class AacContainerContractTest {
 
     @Test
     @DisplayName("outputs every sample, including the first frame's priming, leaving trimming to the reader")
-    void untrimmed() {
+    void untrimmed() throws Exception {
         var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, 2, 1);
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000));
         var frames = new ArrayList<byte[]>();

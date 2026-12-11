@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -30,7 +31,7 @@ public class Mp3DecoderBenchmark {
     private List<Packet> packets;
 
     @Setup
-    public void setup() {
+    public void setup() throws IOException, InterruptedException {
         var file = Mp3Fixtures.lame(44100, 2, 60, "-b:a", "320k");
         System.out.println("fixture: " + file.toAbsolutePath());
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(Fixtures.read(file)))) {
@@ -40,7 +41,7 @@ public class Mp3DecoderBenchmark {
     }
 
     @Benchmark
-    public double decode() {
+    public double decode() throws Exception {
         var sum = new double[1];
         try (var decoder = new Mp3Decoder(track)) {
             for (var packet : packets) {

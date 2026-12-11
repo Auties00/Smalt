@@ -36,7 +36,7 @@ class LegacyAudioCodecsTest {
     private record Demuxed(AudioTrack track, List<Packet> packets) {
     }
 
-    private static Demuxed demux(byte[] file) {
+    private static Demuxed demux(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().stream().filter(candidate -> candidate instanceof AudioTrack)
                     .findFirst().orElseThrow();
@@ -103,7 +103,7 @@ class LegacyAudioCodecsTest {
             "fate-qdmc-rumcoke.mov, QDMC, 44100, 2"
     })
     @DisplayName("QuickTime: reads QDesign Music with its wave atom and ffprobe's packets")
-    void quickTimeQDesign(String name, Codec codec, int rate, int channels) {
+    void quickTimeQDesign(String name, Codec codec, int rate, int channels) throws IOException, InterruptedException {
         var file = Conformance.vector(name);
         var demuxed = demux(read(file));
         var track = demuxed.track();

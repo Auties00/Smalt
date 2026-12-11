@@ -19,6 +19,7 @@ import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -201,11 +202,13 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * @param dataStart the offset of the first byte of the data
      * @param dataEnd the offset of the end of the data, or {@code -1} when unknown
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no frame with a supported configuration starts the data
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public LoasPayloadDemuxer(ContainerFormat format, MediaSource source, long dataStart, long dataEnd,
-                              MediaLimits limits) {
+                              MediaLimits limits) throws IOException, InterruptedException {
         this.format = format;
         this.source = source;
         this.dataStart = dataStart;
@@ -271,7 +274,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * @param confirm whether the frame must be followed by another frame or by the end of the data
      * @return the length, or {@code -1} when no frame starts there
      */
-    private int frameAt(long at, boolean confirm) {
+    private int frameAt(long at, boolean confirm) throws IOException, InterruptedException {
         if (cache.readUpTo(at, frame, 0, 3) < 3) {
             return -1;
         }
@@ -295,7 +298,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * @param limit the largest number of bytes searched
      * @return the offset, or {@code -1} when none is found
      */
-    private long findFrame(long from, long limit) {
+    private long findFrame(long from, long limit) throws IOException, InterruptedException {
         for (var at = from; at < dataEnd && at - from < limit; at++) {
             if (frameAt(at, true) > 0) {
                 return at;
@@ -310,7 +313,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
      *
      * @return {@code false} at the end of the data
      */
-    private boolean nextFrame() {
+    private boolean nextFrame() throws IOException, InterruptedException {
         payloads = NO_PAYLOADS;
         payloadIndex = 0;
         var length = frameAt(position, false);
@@ -368,7 +371,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
      *
      * @param first the offset of the first frame
      */
-    private void walk(long first) {
+    private void walk(long first) throws IOException, InterruptedException {
         var walkIndex = new SeekIndex();
         configs.clear();
         position = first;
@@ -458,10 +461,12 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * <p>Every raw data block is a key frame for this demuxer; the next packet is the one that holds the
      * sample presented at {@code micros}, with its exact timestamp.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the end of the data is unknown
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("a LOAS stream of unknown size cannot seek");
         }
@@ -480,7 +485,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         try {
             while (true) {
                 while (payloadIndex < payloads.length) {

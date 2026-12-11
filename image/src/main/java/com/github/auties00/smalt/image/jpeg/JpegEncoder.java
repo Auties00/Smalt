@@ -17,6 +17,7 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -109,11 +110,12 @@ public final class JpegEncoder {
      * @param sink the output; not closed
      * @throws IllegalArgumentException if the picture is wider or taller than 65535 pixels, or the settings
      * do not fit it as {@link #encode(Picture, JpegEncoderOptions)} describes
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, JpegEncoderOptions options, MediaSink sink)
-            throws MediaException.CapacityExceeded {
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -145,13 +147,14 @@ public final class JpegEncoder {
      * @throws IllegalArgumentException if a picture is wider or taller than 65535 pixels, the settings do not
      * fit a picture, a metadata value is too large for a 32-bit fraction, or an XMP packet of the options does
      * not parse
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments, or an XMP
      * packet cannot be split into Extended XMP segments
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
                               JpegEncoderOptions gainMapOptions, MediaSink sink)
-            throws MediaException.CapacityExceeded {
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, gainMap, options, gainMapOptions));
     }

@@ -92,7 +92,7 @@ class ImageIoTileTest {
         return bytes.toByteArray();
     }
 
-    private static byte[] smaltTiled(boolean bigTiff, boolean bigEndian) {
+    private static byte[] smaltTiled(boolean bigTiff, boolean bigEndian) throws IOException, InterruptedException {
         var picture = RgbaPicture.allocate(300, 200, true);
         new Random(7).nextBytes(picture.pixels());
         return TiffEncoder.encode(picture, TiffEncoderOptions.builder().tiles(64, 48).bigTiff(bigTiff)
@@ -210,7 +210,7 @@ class ImageIoTileTest {
     @ParameterizedTest(name = "bigEndian={0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("Smalt's tiled TIFF has the JDK reader's grid and tiles, edge tiles clipped")
-    void smaltWritten(boolean bigEndian) throws IOException {
+    void smaltWritten(boolean bigEndian) throws IOException, InterruptedException {
         assertLikeJdk(smaltTiled(false, bigEndian));
     }
 
@@ -225,7 +225,7 @@ class ImageIoTileTest {
     @ParameterizedTest(name = "bigEndian={0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("a BigTIFF has the grid and the tiles the JDK reader gives the same picture as a classic TIFF")
-    void bigTiff(boolean bigEndian) throws IOException {
+    void bigTiff(boolean bigEndian) throws IOException, InterruptedException {
         var big = smaltTiled(true, bigEndian);
         var classic = smaltTiled(false, bigEndian);
         assertEquals(43, big[2] + big[3], "a BigTIFF");
@@ -252,7 +252,7 @@ class ImageIoTileTest {
 
     @Test
     @DisplayName("images of other formats are one tile, the whole image")
-    void otherFormats() throws IOException {
+    void otherFormats() throws IOException, InterruptedException {
         var picture = RgbaPicture.allocate(40, 30, false);
         new Random(5).nextBytes(picture.pixels());
         var webp = Images.encode(picture, ImageFormat.WEBP, ImageEncoderOptions.lossless());

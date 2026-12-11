@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.exif.ExifWriter;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -76,7 +77,7 @@ class JpegMetadataTest {
         @ParameterizedTest
         @EnumSource(Orientation.class)
         @DisplayName("reads the orientation in probe and decode, and returns the TIFF block")
-        void orientation(Orientation orientation) {
+        void orientation(Orientation orientation) throws IOException, InterruptedException {
             var tiff = orientationTiff(orientation);
             var jpeg = withSegments(exif(tiff));
             var info = JpegDecoder.probe(MediaSource.of(jpeg));
@@ -90,7 +91,7 @@ class JpegMetadataTest {
 
         @Test
         @DisplayName("uses only the first Exif segment, skipping XMP and later Exif segments")
-        void firstOnly() {
+        void firstOnly() throws IOException, InterruptedException {
             var xmp = segment(0xE1, "http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>".getBytes(StandardCharsets.ISO_8859_1));
             var jpeg = withSegments(xmp, exif(orientationTiff(Orientation.ROTATE_180)), exif(orientationTiff(Orientation.ROTATE_90)));
             assertEquals(Orientation.ROTATE_180, JpegDecoder.probe(MediaSource.of(jpeg)).orientation());
@@ -99,7 +100,7 @@ class JpegMetadataTest {
 
         @Test
         @DisplayName("treats a garbage Exif block as normal orientation but still returns it")
-        void garbage() {
+        void garbage() throws IOException, InterruptedException {
             var garbage = new byte[50];
             new Random(4).nextBytes(garbage);
             var jpeg = withSegments(exif(garbage));
@@ -128,7 +129,7 @@ class JpegMetadataTest {
 
         @Test
         @DisplayName("reassembles chunks in sequence order even when stored out of order")
-        void reassembles() {
+        void reassembles() throws IOException, InterruptedException {
             var jpeg = withSegments(icc(2, 3, chunk(1)), icc(1, 3, chunk(0)), icc(3, 3, chunk(2)));
             assertArrayEquals(profile, JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults()).iccProfile().orElseThrow());
             var single = withSegments(icc(1, 1, profile));
@@ -137,7 +138,7 @@ class JpegMetadataTest {
 
         @Test
         @DisplayName("drops a profile with a missing, duplicated or inconsistent chunk")
-        void inconsistent() {
+        void inconsistent() throws IOException, InterruptedException {
             for (var jpeg : new byte[][]{
                     withSegments(icc(1, 3, chunk(0)), icc(3, 3, chunk(2))),
                     withSegments(icc(1, 2, chunk(0)), icc(1, 2, chunk(1))),

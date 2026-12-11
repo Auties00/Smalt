@@ -11,6 +11,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Skip;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -48,7 +49,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 @DisplayName("ALAC encoder output decoded by other decoders")
 class AlacEncoderInteropTest {
     /** Encodes samples in the decoder's speaker order and writes them to a file with a muxer. */
-    static Path write(String name, int[][] samples, int bits, int rate, Function<MediaSink, Muxer> muxer) {
+    static Path write(String name, int[][] samples, int bits, int rate, Throwing.Function<MediaSink, Muxer> muxer)
+            throws Exception {
         var channels = samples.length;
         var layout = new AlacDecoder(AudioTrack.builder().codec(Codec.ALAC).timeBase(Rational.timeBaseOf(rate))
                 .sampleRate(rate).codecConfig(new AlacEncoder(AlacEncoderOptions.builder()
@@ -107,7 +109,7 @@ class AlacEncoderInteropTest {
     @ParameterizedTest(name = "{0}-bit {1} ch {2}")
     @MethodSource("ffmpegCases")
     @DisplayName("ffmpeg decodes the file to every input sample, and the file validates")
-    void ffmpeg(int bits, int channels, String container) {
+    void ffmpeg(int bits, int channels, String container) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var samples = AlacSignals.samples(Shape.MUSIC, channels, 30_000, bits, bits * 10L + channels);
         // a noise burst, which escapes, inside the music; ffmpeg 7.1 rejects an escaped pair of 32-bit samples (it
@@ -117,7 +119,7 @@ class AlacEncoderInteropTest {
                 System.arraycopy(AlacSignals.samples(Shape.NOISE, 1, 4096, bits, c)[0], 0, samples[c], 8192, 4096);
             }
         }
-        Function<MediaSink, Muxer> muxer = container.equals("m4a")
+        Throwing.Function<MediaSink, Muxer> muxer = container.equals("m4a")
                 ? sink -> new Mp4Muxer(sink, Mp4MuxerOptions.m4a()) : MatroskaMuxer::new;
         var file = write(bits + "-" + channels + "." + container, samples, bits, 48000, muxer);
         Oracle.assertDecodesCleanly(file);
@@ -135,7 +137,7 @@ class AlacEncoderInteropTest {
 
     @Test
     @DisplayName("Core Audio decodes M4A files to every input sample, escaped elements and 5.1 included")
-    void afconvert() {
+    void afconvert() throws Exception {
         var os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         Skip.unless(os.startsWith("mac"), "platform:macos", "afconvert is part of macOS");
         var afconvert = Oracle.find("afconvert").orElseThrow(() -> new AssertionError("macOS without afconvert"));
@@ -220,10 +222,10 @@ class AlacEncoderInteropTest {
 
     @Test
     @DisplayName("the muxed configuration is the final one, with the largest packet size")
-    void finalConfig() {
+    void finalConfig() throws Exception {
         var samples = AlacSignals.samples(Shape.MUSIC, 2, 50_000, 16, 1);
         for (var container : List.of("m4a", "mkv")) {
-            Function<MediaSink, Muxer> muxer = container.equals("m4a")
+            Throwing.Function<MediaSink, Muxer> muxer = container.equals("m4a")
                     ? sink -> new Mp4Muxer(sink, Mp4MuxerOptions.m4a()) : MatroskaMuxer::new;
             var file = write("final." + container, samples, 16, 44100, muxer);
             var source = com.github.auties00.smalt.io.MediaSource.of(file);

@@ -19,7 +19,7 @@ class OpusTargetBitrateTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = OpusBitrateMode.class, names = {"CBR", "CONSTRAINED_VBR"})
     @DisplayName("follows a schedule of targets within 10% after 200 ms")
-    void schedule(OpusBitrateMode mode) {
+    void schedule(OpusBitrateMode mode) throws Exception {
         var options = OpusEncoderOptions.defaults().toBuilder().format(48000, 2).application(OpusApplication.AUDIO)
                 .bitrate(96000).bitrateMode(mode).frameDurationMicros(20_000).build();
         try (var encoder = new OpusEncoder(options)) {

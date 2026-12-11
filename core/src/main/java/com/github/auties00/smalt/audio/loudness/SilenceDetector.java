@@ -121,8 +121,8 @@ public final class SilenceDetector {
      * @param count  the number of samples per channel
      * @throws NullPointerException      if {@code planes} or a plane is {@code null}
      * @throws IllegalArgumentException  if there is no plane
-     * @throws IndexOutOfBoundsException if the range exceeds a plane
      * @throws IllegalStateException     if the detector is finished
+     * @throws IndexOutOfBoundsException if the range exceeds a plane
      */
     public void accept(float[][] planes, int offset, int count) {
         Objects.requireNonNull(planes, "planes");

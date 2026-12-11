@@ -105,7 +105,7 @@ class FrameEncoderFormatTest {
     @ParameterizedTest(name = "{0} {1}-bit good {2}")
     @MethodSource("formats")
     @DisplayName("every frame decodes to the encoder's reconstruction")
-    void bitExact(ChromaFormat format, int depth, boolean good) {
+    void bitExact(ChromaFormat format, int depth, boolean good) throws Exception {
         var width = 136;
         var height = 72;
         var layout = SequenceHeader.layoutOf(format);

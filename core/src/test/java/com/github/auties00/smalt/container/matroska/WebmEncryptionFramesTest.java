@@ -6,6 +6,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -108,7 +109,7 @@ class WebmEncryptionFramesTest {
                 MatroskaDemuxerTest.pcmTrack(1, 0, encryption), master(EbmlIds.CLUSTER, blocks));
     }
 
-    private static List<Packet> demux(byte[] data, DecryptionKeys keys) {
+    private static List<Packet> demux(byte[] data, DecryptionKeys keys) throws IOException, InterruptedException {
         try (var source = MediaSource.of(data);
              var demuxer = new MatroskaDemuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             var packets = new ArrayList<Packet>();

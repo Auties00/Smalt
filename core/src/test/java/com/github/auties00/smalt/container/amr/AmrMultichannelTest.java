@@ -25,6 +25,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -93,17 +94,19 @@ class AmrMultichannelTest {
     static byte[] file(boolean wideband, int description, List<byte[]> blocks) {
         var out = new ByteArrayOutputStream();
         out.writeBytes(header(wideband, description));
-        blocks.forEach(out::writeBytes);
+        for (var element : blocks) {
+            out.writeBytes(element);
+        }
         return out.toByteArray();
     }
 
-    static List<Packet> packets(byte[] data) {
+    static List<Packet> packets(byte[] data) throws IOException, InterruptedException {
         try (var demuxer = new AmrDemuxer(MediaSource.of(data))) {
             return AudioPipeline.packets(demuxer, 0);
         }
     }
 
-    static AudioTrack track(byte[] data) {
+    static AudioTrack track(byte[] data) throws IOException, InterruptedException {
         try (var demuxer = new AmrDemuxer(MediaSource.of(data))) {
             return (AudioTrack) demuxer.tracks().getFirst();
         }
@@ -130,7 +133,7 @@ class AmrMultichannelTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 15})
         @DisplayName("reads the channel count and the RFC 3551 layout of AMR-NB and AMR-WB files")
-        void layouts(int channels) {
+        void layouts(int channels) throws IOException, InterruptedException {
             for (var wideband : new boolean[]{false, true}) {
                 var data = file(wideband, channels, blocks(wideband, channels, 20));
                 var track = track(data);
@@ -158,7 +161,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("ignores the reserved bits of the channel description")
-        void reservedBits() {
+        void reservedBits() throws IOException, InterruptedException {
             var blocks = blocks(false, 2, 5);
             assertEquals(2, track(file(false, 0xFFFFFFF2, blocks)).layout().orElseThrow().channels());
             assertEquals(packets(file(false, 2, blocks)).stream().map(Packet::data).map(Arrays::toString).toList(),
@@ -168,7 +171,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("rejects a file without channels or with a cut header as malformed")
-        void malformed() {
+        void malformed() throws IOException, InterruptedException {
             assertThrows(MediaException.Malformed.class, () -> new AmrDemuxer(MediaSource.of(header(false, 0))));
             assertThrows(MediaException.Malformed.class, () -> new AmrDemuxer(MediaSource.of(header(true, 0xF0))));
             var cut = Arrays.copyOf(header(true, 2), 17);
@@ -178,7 +181,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("enforces the channel limit")
-        void limit() {
+        void limit() throws IOException, InterruptedException {
             var limits = MediaLimits.builder().maxChannels(2).build();
             var options = DemuxerOptions.builder().limits(limits).build();
             var data = file(false, 3, blocks(false, 3, 2));
@@ -193,7 +196,7 @@ class AmrMultichannelTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {2, 3, 6, 15})
         @DisplayName("returns one packet per frame-block of hand-built frames of every type")
-        void handBuilt(int channels) {
+        void handBuilt(int channels) throws IOException, InterruptedException {
             for (var wideband : new boolean[]{false, true}) {
                 var blocks = blocks(wideband, channels, 40);
                 var packets = packets(file(wideband, channels, blocks));
@@ -209,7 +212,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("de-interleaves to the frames of the single-channel encodes it was interleaved from")
-        void interleavedEncodes() {
+        void interleavedEncodes() throws IOException, InterruptedException {
             for (var wideband : new boolean[]{false, true}) {
                 var rate = wideband ? 16000 : 8000;
                 var encoder = wideband ? "libvo_amrwbenc" : "libopencore_amrnb";
@@ -239,7 +242,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("drops a final frame-block cut short in any of its frames")
-        void truncated() {
+        void truncated() throws IOException, InterruptedException {
             var blocks = blocks(false, 3, 10);
             var full = file(false, 3, blocks);
             var last = blocks.getLast();
@@ -252,7 +255,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("seeks to the frame-block holding the target")
-        void seek() {
+        void seek() throws IOException, InterruptedException {
             var blocks = blocks(true, 3, 70);
             var data = file(true, 3, blocks);
             try (var demuxer = new AmrDemuxer(MediaSource.of(data))) {
@@ -269,7 +272,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("reads a source that is not in memory like an in-memory one, under any memory budget")
-        void readOnce() {
+        void readOnce() throws IOException, InterruptedException {
             var data = file(false, 2, blocks(false, 2, 300));
             for (var maxBytes : new long[]{1, 500, 3000, 1L << 30}) {
                 var limits = MediaLimits.builder().maxBytes(maxBytes).build();
@@ -309,7 +312,7 @@ class AmrMultichannelTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {2, 4, 6, 15})
         @DisplayName("writes the multichannel header and the frame-blocks, which demux back unchanged")
-        void roundTrip(int channels) {
+        void roundTrip(int channels) throws Exception {
             for (var wideband : new boolean[]{false, true}) {
                 var blocks = blocks(wideband, channels, 25);
                 var expected = file(wideband, channels, blocks);
@@ -334,7 +337,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("writes the single-channel magic for one channel, and rejects more than 15 channels")
-        void bounds() {
+        void bounds() throws Exception {
             var frame = frame(false, 7, 0, 0);
             var output = MuxSupport.toStream(List.of(amr(Codec.AMR_NB, ChannelLayout.MONO)),
                     List.of(new Packet(0, frame, 0, 0, 160, true)), RawMuxer::new);
@@ -346,7 +349,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("keeps multichannel AMR out of the MP4 sample entries and Matroska, which carry one channel")
-        void mp4() {
+        void mp4() throws IOException {
             var stereo = amr(Codec.AMR_NB, ChannelLayout.STEREO);
             assertThrows(IllegalArgumentException.class, () -> new Mp4Muxer(MediaSink.memory()).addTrack(stereo));
             assertThrows(IllegalArgumentException.class,
@@ -358,7 +361,7 @@ class AmrMultichannelTest {
 
         @Test
         @DisplayName("copies a multichannel file into an AMR file unchanged, and into no other container")
-        void transcode() {
+        void transcode() throws Exception {
             var input = file(false, 2, blocks(false, 2, 25));
             var output = MediaSink.memory();
             Transcoder.transcode(MediaSource.of(input), output, TranscodeOptions.remux(OutputContainer.AMR));
@@ -372,7 +375,7 @@ class AmrMultichannelTest {
 
     @Test
     @DisplayName("demuxes random frame-blocks of random channel counts back to their frames")
-    void randomized() {
+    void randomized() throws IOException, InterruptedException {
         var random = new Random(0x4867);
         for (var round = 0; round < 50; round++) {
             var wideband = random.nextBoolean();

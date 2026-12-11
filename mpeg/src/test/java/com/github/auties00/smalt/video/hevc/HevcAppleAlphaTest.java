@@ -8,6 +8,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -47,7 +48,7 @@ class HevcAppleAlphaTest {
 
     @Test
     @DisplayName("attaches the alpha layer of an AVFoundation HEVC with alpha file, its color matching ffmpeg's")
-    void avconvert() throws IOException {
+    void avconvert() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         Oracle.assume("avconvert");
         var directory = Scratch.directory("apple-alpha");
@@ -73,7 +74,7 @@ class HevcAppleAlphaTest {
                     .filter(candidate -> candidate.codec() == Codec.HEVC).findFirst().orElseThrow();
             try (var decoder = new HevcDecoder(track)) {
                 // the decoder recycles the samples of a frame once the consumer returns
-                Consumer<VideoFrame> sink = frame -> frames.add(new VideoFrame(
+                Throwing.Consumer<VideoFrame> sink = frame -> frames.add(new VideoFrame(
                         HevcMultilayerVectorTest.snapshot(frame.picture()), frame.pts(), frame.duration(),
                         frame.keyframe(), frame.sideData()));
                 Packet packet;

@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.ProbeOptions;
 
+import java.io.IOException;
 import java.util.Locale;
 
 /**
@@ -28,10 +29,13 @@ public final class TagIo {
      * @param length the number of bytes
      * @param limits the resource bounds
      * @return the bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if {@code length} exceeds the allocation limit
      * @throws MediaException.Malformed if the source ends before the range does
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] read(MediaSource source, long position, long length, MediaLimits limits) {
+    public static byte[] read(MediaSource source, long position, long length, MediaLimits limits) throws IOException,
+            InterruptedException {
         LimitChecks.checkAllocation(limits, length);
         if (position < 0 || position + length > source.size()) {
             throw new MediaException.Malformed("range " + position + "+" + length + " runs past the end of the "
@@ -49,8 +53,11 @@ public final class TagIo {
      * @param position the offset of the first byte
      * @param length the largest number of bytes
      * @return the bytes read, possibly fewer than requested
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] readAvailable(MediaSource source, long position, int length) {
+    public static byte[] readAvailable(MediaSource source, long position, int length) throws IOException,
+            InterruptedException {
         var available = (int) Math.max(0, Math.min(length, source.size() - position));
         var bytes = new byte[available];
         if (available > 0) {
@@ -98,8 +105,10 @@ public final class TagIo {
      *
      * @param picture the picture to describe
      * @return width, height, bits per pixel and palette size, in this order
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static int[] geometry(AttachedPicture picture) {
+    public static int[] geometry(AttachedPicture picture) throws IOException, InterruptedException {
         var data = picture.data();
         try {
             var info = Media.probe(MediaSource.of(data), ProbeOptions.headersOnly());

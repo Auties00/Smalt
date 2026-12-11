@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.webp.internal.alpha.AlphaDecoder;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -132,7 +133,7 @@ class WebpRobustnessTest {
         OUTCOMES.computeIfAbsent(key, _ -> new LongAdder()).increment();
     }
 
-    static void attempt(String operation, Runnable action) {
+    static void attempt(String operation, Throwing.Runnable action) {
         try {
             action.run();
             record(operation, null);

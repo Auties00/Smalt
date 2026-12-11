@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.webp.WebpDecoder;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -67,7 +68,7 @@ class DecodedXmpTest {
 
         @Test
         @DisplayName("return the first XMP APP1 segment's packet exactly, through every decode path")
-        void exact() {
+        void exact() throws IOException, InterruptedException {
             var id = "http://ns.adobe.com/xap/1.0/\0".getBytes(StandardCharsets.ISO_8859_1);
             var jpeg = withApp1(withApp1(MetadataSupport.jpeg(), id, "<second/>".getBytes(StandardCharsets.UTF_8)), id,
                     PACKET);
@@ -82,7 +83,7 @@ class DecodedXmpTest {
 
         @Test
         @DisplayName("merge an Extended XMP packet as ImageMetadata does, and keep the main packet when it is incomplete")
-        void extended() {
+        void extended() throws IOException, InterruptedException {
             var large = packet("Extended").with(XmpPacket.DC, "description", "x".repeat(150_000))
                     .with(XmpPacket.PHOTOSHOP, "City", "Roma");
             var edited = ImageMetadataEditor.apply(MetadataSupport.jpeg(), ImageMetadataEdit.keepAll().toBuilder()
@@ -193,7 +194,7 @@ class DecodedXmpTest {
 
         @Test
         @DisplayName("return the packet of the first XMP iTXt chunk, plain or compressed, before or after the image data")
-        void chunks() {
+        void chunks() throws IOException, InterruptedException {
             var png = MetadataSupport.png();
             var other = itxt("Comment", "<other/>".getBytes(StandardCharsets.UTF_8), false);
             assertArrayEquals(PACKET, PngDecoder.decode(MediaSource.of(insert(insert(png, itxt("XML:com.adobe.xmp", PACKET,
@@ -210,7 +211,7 @@ class DecodedXmpTest {
 
         @Test
         @DisplayName("tolerate a corrupt or truncated chunk after the image data, and leave a bad-CRC packet out")
-        void damaged() {
+        void damaged() throws IOException, InterruptedException {
             var png = MetadataSupport.png();
             var late = insert(png, itxt("XML:com.adobe.xmp", PACKET, false), false);
             var truncated = Arrays.copyOf(late, late.length - 40);
@@ -237,7 +238,7 @@ class DecodedXmpTest {
 
         @Test
         @DisplayName("read the packet the metadata editor writes, and only before the frames of an animation")
-        void editorAndAnimation() {
+        void editorAndAnimation() throws IOException, InterruptedException {
             var edited = ImageMetadataEditor.apply(MetadataSupport.png(), ImageMetadataEdit.keepAll().toBuilder()
                     .xmp(packet("Png")).build());
             assertEquals(packet("Png"), XmpPacket.parse(PngDecoder.decode(MediaSource.of(edited)).xmp().orElseThrow()));
@@ -267,7 +268,7 @@ class DecodedXmpTest {
     class Others {
         @Test
         @DisplayName("return the XMP chunk of a lossy, lossless and edited WebP file exactly")
-        void webp() {
+        void webp() throws IOException, InterruptedException {
             for (var webp : List.of(MetadataSupport.webp(), MetadataSupport.webpLossless())) {
                 var withXmp = WebpContainer.withXmp(webp, PACKET);
                 assertArrayEquals(PACKET, WebpDecoder.decode(MediaSource.of(withXmp)).xmp().orElseThrow());
@@ -363,7 +364,7 @@ class DecodedXmpTest {
 
         @Test
         @DisplayName("return the XMLPacket tag of a TIFF page exactly, in either byte order")
-        void tiff() {
+        void tiff() throws IOException, InterruptedException {
             for (var bigEndian : new boolean[]{false, true}) {
                 var decoded = TiffDecoder.decode(MediaSource.of(tiff(PACKET, bigEndian)));
                 assertArrayEquals(PACKET, decoded.xmp().orElseThrow());

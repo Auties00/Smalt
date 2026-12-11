@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.exif;
 
 import com.github.auties00.smalt.image.Orientation;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -86,7 +87,7 @@ class ExifValueTest {
 
         @Test
         @DisplayName("toBytes() writes the block ExifWriter.write writes, and parse reads it back")
-        void roundTrip() {
+        void roundTrip() throws IOException, InterruptedException {
             var data = sample();
             assertArrayEquals(ExifWriter.write(data), data.toBytes());
             assertArrayEquals(ExifWriter.write(data, ByteOrder.LITTLE_ENDIAN), data.toBytes(ByteOrder.LITTLE_ENDIAN));

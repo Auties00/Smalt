@@ -160,7 +160,7 @@ class NaturalContentEncodeTest {
     @ParameterizedTest(name = "{0} as {1}")
     @MethodSource("encodings")
     @DisplayName("ffmpeg decodes the encoded clip close to the source")
-    void encodes(Clip clip, Codec codec) throws IOException {
+    void encodes(Clip clip, Codec codec) throws Exception {
         var raw = source(clip);
         var size = frameBytes(clip);
         var frames = raw.length / size;
@@ -179,7 +179,9 @@ class NaturalContentEncodeTest {
         var sink = MediaSink.memory();
         var muxer = new MatroskaMuxer(sink);
         muxer.addTrack(track);
-        packets.forEach(muxer::writePacket);
+        for (var element : packets) {
+            muxer.writePacket(element);
+        }
         muxer.finish();
         var file = Scratch.directory("natural-content").resolve(clip.vector() + "." + codec.name().toLowerCase()
                 + ".mkv");
@@ -206,7 +208,7 @@ class NaturalContentEncodeTest {
     @org.junit.jupiter.params.provider.CsvSource({"niklas_1857_167_30.y4m,VP9", "niklas_1857_167_30.y4m,AV1",
             "4x2.y4m,VP9", "4x2.y4m,AV1"})
     @DisplayName("odd and tiny natural frames decode with ffmpeg close to the source")
-    void oddSizes(String vector, Codec codec) throws IOException {
+    void oddSizes(String vector, Codec codec) throws Exception {
         var file = Conformance.vector(vector);
         var pictures = new ArrayList<Picture>();
         try (var source = com.github.auties00.smalt.io.MediaSource.of(file);
@@ -235,7 +237,9 @@ class NaturalContentEncodeTest {
         var sink = MediaSink.memory();
         var muxer = new MatroskaMuxer(sink);
         muxer.addTrack(track);
-        packets.forEach(muxer::writePacket);
+        for (var element : packets) {
+            muxer.writePacket(element);
+        }
         muxer.finish();
         var encoded = Scratch.directory("natural-content").resolve(vector + "." + codec.name().toLowerCase() + ".mkv");
         Files.write(encoded, sink.toByteArray());

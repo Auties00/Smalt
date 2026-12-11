@@ -47,7 +47,7 @@ class PcmDitherTest {
     }
 
     /** Encodes mono float samples in blocks of the given sizes, cycled, and returns the bytes. */
-    private static byte[] encode(PcmEncoder encoder, float[] samples, int... blocks) {
+    private static byte[] encode(PcmEncoder encoder, float[] samples, int... blocks) throws Exception {
         var bytes = new ByteArrayOutputStream();
         var offset = 0;
         var index = 0;
@@ -71,7 +71,7 @@ class PcmDitherTest {
     }
 
     /** Returns the requantization error in 16-bit LSB: code minus the scaled input. */
-    private static double[] error(float[] samples, PcmDither dither) {
+    private static double[] error(float[] samples, PcmDither dither) throws Exception {
         var codes = s16(encode(encoder(Codec.PCM_S16LE, dither), samples, 4096));
         var error = new double[codes.length];
         for (var i = 0; i < codes.length; i++) {
@@ -192,7 +192,7 @@ class PcmDitherTest {
 
         @Test
         @DisplayName("triangular dither gives an error of power 1/4 LSB^2 independent of the signal")
-        void triangular() {
+        void triangular() throws Exception {
             var error = error(sine, PcmDither.TRIANGULAR);
             assertEquals(0, mean(error), 0.01);
             assertEquals(0.25, variance(error), 0.01);
@@ -203,7 +203,7 @@ class PcmDitherTest {
 
         @Test
         @DisplayName("triangular dither keeps the fundamental and removes the odd harmonics of rounding")
-        void harmonics() {
+        void harmonics() throws Exception {
             var dithered = Arrays.stream(s16(encode(encoder(Codec.PCM_S16LE, PcmDither.TRIANGULAR), sine, 4096)))
                     .asDoubleStream().toArray();
             var rounded = Arrays.stream(s16(encode(encoder(Codec.PCM_S16LE, PcmDither.NONE), sine, 4096)))
@@ -222,7 +222,7 @@ class PcmDitherTest {
 
         @Test
         @DisplayName("high-pass triangular dither has the same power with less of it at low frequencies")
-        void highPass() {
+        void highPass() throws Exception {
             var white = error(sine, PcmDither.TRIANGULAR);
             var error = error(sine, PcmDither.TRIANGULAR_HIGH_PASS);
             assertEquals(0.25, variance(error), 0.01);
@@ -235,7 +235,7 @@ class PcmDitherTest {
 
         @Test
         @DisplayName("noise shaping lowers the noise by at least 12 dB from 2 to 5 kHz and raises it near Nyquist")
-        void noiseShaped() {
+        void noiseShaped() throws Exception {
             var white = error(sine, PcmDither.TRIANGULAR);
             var error = error(sine, PcmDither.NOISE_SHAPED);
             assertEquals(0, mean(error), 0.02);
@@ -250,7 +250,7 @@ class PcmDitherTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = PcmDither.class, names = "NONE", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("is deterministic and independent of the block split")
-    void deterministic(PcmDither dither) {
+    void deterministic(PcmDither dither) throws Exception {
         var sine = quietSine();
         var whole = encode(encoder(Codec.PCM_S16LE, dither), sine, FRAMES);
         assertArrayEquals(whole, encode(encoder(Codec.PCM_S16LE, dither), sine, 1000, 1, 37));
@@ -259,7 +259,7 @@ class PcmDitherTest {
 
     @Test
     @DisplayName("dithers 8 and 24-bit codes in their own LSB")
-    void otherSizes() {
+    void otherSizes() throws Exception {
         var random = new java.util.SplittableRandom(2);
         var samples = new float[50_000];
         for (var i = 0; i < samples.length; i++) {
@@ -284,7 +284,7 @@ class PcmDitherTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = Codec.class, names = {"PCM_S32LE", "PCM_F32LE", "PCM_F64BE", "PCM_S64LE"})
     @DisplayName("leaves 32 and 64-bit integer and float formats undithered")
-    void undithered(Codec codec) {
+    void undithered(Codec codec) throws Exception {
         var sine = Arrays.copyOf(quietSine(), 10_000);
         for (var i = 0; i < sine.length; i++) {
             sine[i] *= 3000;
@@ -295,7 +295,7 @@ class PcmDitherTest {
 
     @Test
     @DisplayName("recovers from clipped full-scale input without the noise-shaping loop running away")
-    void clipping() {
+    void clipping() throws Exception {
         var samples = new float[40_000];
         for (var i = 0; i < 20_000; i++) {
             samples[i] = (i / 50) % 2 == 0 ? 1.5f : -1.5f;
@@ -313,7 +313,7 @@ class PcmDitherTest {
 
     @Test
     @DisplayName("dithers integer input wider than the format and double input like float input")
-    void integerAndDouble() {
+    void integerAndDouble() throws Exception {
         var random = new java.util.SplittableRandom(4);
         var frames = 60_000;
         var integers = new int[frames];

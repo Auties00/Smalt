@@ -197,7 +197,8 @@ class AacDynamicRangeTest {
         return out;
     }
 
-    static AacTestSupport.Decoded decode(AacTestSupport.Stream stream, List<byte[]> frames, AacDecoderOptions options) {
+    static AacTestSupport.Decoded decode(AacTestSupport.Stream stream, List<byte[]> frames, AacDecoderOptions options)
+            throws Exception {
         var track = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(RATE))
                 .codecConfig(stream.config()).sampleRate(0).build();
         return AacTestSupport.decodeAll(new AacDecoder(track, options), frames);
@@ -220,7 +221,7 @@ class AacDynamicRangeTest {
     }
 
     /** The two-tone AAC LC stereo stream (750 Hz and 12 kHz, the right channel at half level). */
-    static AacTestSupport.Stream tones() {
+    static AacTestSupport.Stream tones() throws Exception {
         var seconds = 2.0;
         var samples = (int) (RATE * seconds);
         var planes = new float[2][samples];
@@ -234,7 +235,7 @@ class AacDynamicRangeTest {
     }
 
     /** A transient-rich AAC LC mono stream, which the encoder codes with short windows. */
-    static AacTestSupport.Stream transients() {
+    static AacTestSupport.Stream transients() throws Exception {
         var planes = TestSignals.generate(TestSignals.Kind.TRANSIENTS, RATE, 1, 2);
         var encoded = AacEncoderTest.encode(AacEncoderOptions.of(RATE, ChannelLayout.MONO, 96000), planes);
         return new AacTestSupport.Stream(encoded.config(), encoded.frames(), RATE, 1);
@@ -261,7 +262,7 @@ class AacDynamicRangeTest {
     class LowComplexity {
         @Test
         @DisplayName("ignores the gains without compression or normalization")
-        void ignored() {
+        void ignored() throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> fill(drc(-1, null, 0, 80, -60)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -275,7 +276,7 @@ class AacDynamicRangeTest {
         @CsvSource({"-40, 1, 1", "-40, 0.5, 1", "-40, 0, 1", "30, 1, 1", "30, 1, 0.25", "30, 1, 0", "-127, 1, 1",
                 "127, 1, 1"})
         @DisplayName("scale the output by 2^(scale * gain / 24) from the first frame")
-        void constant(int gain, float cut, float boost) {
+        void constant(int gain, float cut, float boost) throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> fill(drc(-1, null, 0, -1, gain)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -288,7 +289,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("keep a channel's gains until the stream overwrites them")
-        void persistence() {
+        void persistence() throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> i == 0 ? fill(drc(-1, null, 0, -1, -24))
                     : i == 40 ? fill(drc(-1, null, 0, -1, 12)) : null);
@@ -304,7 +305,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("apply each band's gain to its spectral lines")
-        void bands() {
+        void bands() throws Exception {
             var stream = tones();
             // lines 0 to 255 (up to 6 kHz) cut by 6 dB, the rest boosted by 3 dB
             var injected = inject(stream.frames(), i -> fill(drc(-1, new int[]{63, 255}, 0, -1, -24, 12)));
@@ -321,7 +322,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("leave the spectral lines above the last band unchanged")
-        void aboveLastBand() {
+        void aboveLastBand() throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> fill(drc(-1, new int[]{63}, 0, -1, -48)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -334,7 +335,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("skip the channels the exclusion mask names")
-        void excluded() {
+        void excluded() throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> fill(drc(0b0100000, null, 0, -1, -24)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -345,7 +346,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("apply every payload of a fill element, a program tag and a multi-byte exclusion mask included")
-        void payloads() {
+        void payloads() throws Exception {
             var stream = tones();
             // the first payload cuts channel 0 (channel 1 excluded); the second, whose mask spans two bytes,
             // boosts channel 1 (channel 0 excluded), so each channel keeps the gains of the payload that names it
@@ -359,7 +360,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("scale eight short windows like a long frame")
-        void shortWindows() {
+        void shortWindows() throws Exception {
             var stream = transients();
             var injected = inject(stream.frames(), i -> fill(drc(-1, null, 0, -1, -36)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -370,7 +371,7 @@ class AacDynamicRangeTest {
         @ParameterizedTest(name = "program level {0}, target {1}")
         @CsvSource({"100, 124", "124, 100", "92, 92", "0, 127"})
         @DisplayName("normalize the program reference level to the target level")
-        void normalization(int level, int target) {
+        void normalization(int level, int target) throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> fill(drc(-1, null, 0, level, 0)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -384,7 +385,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("keep the stream's level until it transmits a program reference level")
-        void noReferenceLevel() {
+        void noReferenceLevel() throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> fill(drc(-1, null, 0, -1, 0)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -395,7 +396,7 @@ class AacDynamicRangeTest {
         @ParameterizedTest(name = "compression value {0}")
         @ValueSource(ints = {0x80, 0x93, 0x6F, 0xC0, 0x00})
         @DisplayName("apply the heavy compression value instead of the light gains")
-        void heavy(int value) {
+        void heavy(int value) throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> append(fill(drc(-1, null, 0, -1, -24)), ancillary(true, value)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -408,7 +409,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("fall back to the light gains while the heavy compression is switched off")
-        void heavyOff() {
+        void heavyOff() throws Exception {
             var stream = tones();
             var injected = inject(stream.frames(), i -> append(fill(drc(-1, null, 0, -1, -24)), ancillary(false, 0)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -418,7 +419,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("survive truncated and arbitrary dynamic range payloads")
-        void robustness() {
+        void robustness() throws Exception {
             var stream = tones();
             var random = new Random(11);
             var injected = inject(stream.frames(), i -> {
@@ -444,7 +445,7 @@ class AacDynamicRangeTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"al_sbr_e_48_2", "al_sbr_ps_01", "al960_sbr_e_48_1"})
         @DisplayName("scale the QMF subbands, look-ahead included, by a constant gain")
-        void constant(String name) {
+        void constant(String name) throws Exception {
             var stream = conformance(name);
             var injected = inject(stream.frames(), i -> fill(drc(-1, null, 0, -1, -24)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -457,7 +458,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("ignore the gains without compression or normalization")
-        void ignored() {
+        void ignored() throws Exception {
             var stream = conformance("al_sbr_e_48_2");
             var injected = inject(stream.frames(), i -> fill(drc(-1, new int[]{20, 255}, 3, 100, -60, 30)));
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -483,7 +484,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("step to new gains at the slot each interpolation scheme selects")
-        void schemes() {
+        void schemes() throws Exception {
             var stream = conformance("al_sbr_e_48_2");
             var step = 60;
             var plain = decode(stream, stream.frames(), AacDecoderOptions.defaults());
@@ -507,7 +508,7 @@ class AacDynamicRangeTest {
 
         @Test
         @DisplayName("align the gain step with the core's frame")
-        void alignment() {
+        void alignment() throws Exception {
             var stream = conformance("al_sbr_e_48_2");
             var step = 60;
             var injected = inject(stream.frames(), i -> fill(i < step ? drc(-1, new int[]{255}, 0, -1, 0)
@@ -589,7 +590,7 @@ class AacDynamicRangeTest {
                 "al_sbr_gen_32_6.1Sur, compr1_level080", "al_sbr_gen_48_7.1Sur, compr1_level080",
                 "al_sbr_gen_32_6.1Sur, cut1_boost1_level092", "al_sbr_gen_48_7.1Sur, cut1_boost1_level092"})
         @DisplayName("every channel matches its reference waveform under each setting")
-        void references(String stream, String setting) {
+        void references(String stream, String setting) throws Exception {
             var options = switch (setting) {
                 case "plain" -> AacDecoderOptions.builder().compression(AacCompression.NONE).noTargetLevel().build();
                 case "compr1_level080" -> AacDecoderOptions.builder().compression(AacCompression.HEAVY).targetLevel(80)

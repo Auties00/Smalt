@@ -27,6 +27,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.MediaLimits;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -93,11 +94,12 @@ public final class JxlEncoder {
      * @param options the encoder settings
      * @param sink the output, written from its position and not closed
      * @throws IllegalArgumentException if the color profile does not describe the picture's channels
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, JxlEncoderOptions options, MediaSink sink)
-            throws MediaException.CapacityExceeded {
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -300,10 +302,11 @@ public final class JxlEncoder {
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #recompressJpeg(MediaSource, JxlEncoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] recompressJpeg(MediaSource jpeg) throws MediaException {
+    public static byte[] recompressJpeg(MediaSource jpeg) throws IOException, MediaException, InterruptedException {
         return recompressJpeg(jpeg, JxlEncoderOptions.defaults());
     }
 
@@ -325,13 +328,15 @@ public final class JxlEncoder {
      * @param jpeg the JPEG file
      * @param options the encoder settings
      * @return the JPEG XL file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the JPEG file is invalid or truncated
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options) throws MediaException {
+    public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         return recompressJpeg(jpeg, options, MediaLimits.DEFAULT);
     }
 
@@ -343,14 +348,15 @@ public final class JxlEncoder {
      * @param options the encoder settings
      * @param limits the bounds of the file size, the image size and the memory the coefficients take
      * @return the JPEG XL file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the JPEG file is invalid or truncated
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
      * @throws MediaException.LimitExceeded if the file or the image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options, MediaLimits limits)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(jpeg, "jpeg");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(limits, "limits");

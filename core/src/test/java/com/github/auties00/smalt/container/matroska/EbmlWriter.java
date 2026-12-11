@@ -155,7 +155,9 @@ final class EbmlWriter {
             }
             out.write(size);
         }
-        frames.forEach(out::writeBytes);
+        for (var element : frames) {
+            out.writeBytes(element);
+        }
         return out.toByteArray();
     }
 
@@ -172,7 +174,9 @@ final class EbmlWriter {
             }
             out.writeBytes(signedSize(difference, width));
         }
-        frames.forEach(out::writeBytes);
+        for (var element : frames) {
+            out.writeBytes(element);
+        }
         return out.toByteArray();
     }
 
@@ -180,7 +184,9 @@ final class EbmlWriter {
     static byte[] fixedLace(List<byte[]> frames) {
         var out = new ByteArrayOutputStream();
         out.write(frames.size() - 1);
-        frames.forEach(out::writeBytes);
+        for (var element : frames) {
+            out.writeBytes(element);
+        }
         return out.toByteArray();
     }
 

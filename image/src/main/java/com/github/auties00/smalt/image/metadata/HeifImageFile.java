@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,9 +49,11 @@ final class HeifImageFile implements ImageFile {
      * @param source the HEIF file
      * @param limits the resource bounds
      * @param format the format detected
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the boxes are corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    HeifImageFile(MediaSource source, MediaLimits limits, ImageFormat format) {
+    HeifImageFile(MediaSource source, MediaLimits limits, ImageFormat format) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         this.format = format;
@@ -68,7 +71,7 @@ final class HeifImageFile implements ImageFile {
      *
      * @return the superbox in a list, or an empty list when the file has none
      */
-    private List<JumbfBox> jumbf() {
+    private List<JumbfBox> jumbf() throws IOException, InterruptedException {
         var size = source.size();
         var position = 0L;
         for (var count = 0; count < limits.maxEntries() && size - position >= 8; count++) {
@@ -94,7 +97,7 @@ final class HeifImageFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() {
+    public ImageMetadata metadata() throws IOException, InterruptedException {
         var primary = file.hasMeta() ? file.primaryItem() : null;
         if (primary == null) {
             return new ImageMetadata(format, null, null, null, null, List.of(), Map.of(), jumbf());
@@ -122,7 +125,7 @@ final class HeifImageFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) {
+    public EditPlan plan(Resolved target) throws IOException, InterruptedException {
         if ((target.iptc() instanceof ImageMetadataEdit.Change.Replace && target.iptcData() != null && !target.iptcData().isEmpty())
                 || (target.comments() instanceof ImageMetadataEdit.Change.Replace && !target.commentList().isEmpty())
                 || (target.text() instanceof ImageMetadataEdit.Change.Replace && !target.textEntries().isEmpty())) {

@@ -37,7 +37,7 @@ class VorbisReferenceTest {
     @ParameterizedTest(name = "seed {0}")
     @MethodSource("seeds")
     @DisplayName("decodes random streams like the literal specification decoder")
-    void random(int seed) {
+    void random(int seed) throws Exception {
         var random = new Random(0xC0BA17L * (seed + 1));
         var stream = randomStream(random);
         var decoder = new VorbisDecoder(stream.track());
@@ -64,7 +64,7 @@ class VorbisReferenceTest {
     @ParameterizedTest(name = "seed {0}")
     @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 3})
     @DisplayName("decodes random streams with 4096 and 8192 sample blocks like the literal decoder")
-    void largeBlocks(int seed) {
+    void largeBlocks(int seed) throws Exception {
         var random = new Random(0xB10CL * seed);
         var stream = randomStream(random);
         stream.blocksize0Exponent = 12;
@@ -105,7 +105,7 @@ class VorbisReferenceTest {
                 floor0 + " " + residue0 + " " + residue2Wide + " " + submaps + " " + longCodes + " " + lattice);
     }
 
-    private static float[][] decode(VorbisDecoder decoder, byte[] packet) {
+    private static float[][] decode(VorbisDecoder decoder, byte[] packet) throws Exception {
         var result = new float[1][][];
         Codecs.decode(decoder, new Packet(0, packet, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true),
                 (AudioBuffer buffer) -> {

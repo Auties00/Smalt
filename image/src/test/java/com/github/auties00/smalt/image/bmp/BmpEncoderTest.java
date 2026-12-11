@@ -24,6 +24,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -133,7 +134,7 @@ class BmpEncoderTest {
         };
     }
 
-    static RgbaPicture decode(byte[] bmp) {
+    static RgbaPicture decode(byte[] bmp) throws IOException, InterruptedException {
         return (RgbaPicture) BmpDecoder.decode(MediaSource.of(bmp)).picture();
     }
 
@@ -156,7 +157,7 @@ class BmpEncoderTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.bmp.BmpEncoderTest#layouts")
         @DisplayName("decodes every pixel format under every header, both row orders and odd sizes, to the picture")
-        void layouts(PixelFormat format, HeaderVersion version) {
+        void layouts(PixelFormat format, HeaderVersion version) throws IOException, InterruptedException {
             for (var size : new int[][]{{1, 1}, {7, 3}, {33, 17}, {130, 5}}) {
                 for (var topDown : new boolean[]{false, true}) {
                     var alpha = format == PixelFormat.ARGB_8888;
@@ -189,7 +190,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("writes an ARGB pixel's stored color under alpha and declares the V5 alpha mask")
-        void alpha() {
+        void alpha() throws IOException, InterruptedException {
             var picture = picture(9, 4, 0, 5, true);
             var bmp = BmpEncoder.encode(picture);
             assertEquals(124, ByteArrays.i32le(bmp, 14));
@@ -203,7 +204,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("keeps the color of every pixel when a palette holds the picture's colors, in first appearance order")
-        void exactPalette() {
+        void exactPalette() throws IOException, InterruptedException {
             var picture = picture(40, 30, 200, 9, false);
             var bmp = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(PixelFormat.PALETTE_8).build());
             var used = ByteArrays.i32le(bmp, 46);
@@ -218,7 +219,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("writes the full color table of 1- and 4-bit palettes")
-        void smallTables() {
+        void smallTables() throws IOException, InterruptedException {
             var picture = picture(5, 5, 1, 2, false);
             for (var format : new PixelFormat[]{PixelFormat.PALETTE_1, PixelFormat.PALETTE_4}) {
                 var bmp = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(format).build());
@@ -232,7 +233,7 @@ class BmpEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = PixelFormat.class, names = {"PALETTE_1", "PALETTE_4", "PALETTE_8"})
         @DisplayName("quantizes a picture with more colors than its palette holds")
-        void quantizes(PixelFormat format) {
+        void quantizes(PixelFormat format) throws IOException, InterruptedException {
             var picture = gradient(64, 48);
             for (var dithering : Dithering.values()) {
                 for (var method : QuantizeMethod.values()) {
@@ -260,7 +261,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("narrows 16-bit pictures and through Images.encode keeps lossless requests exact or rejects them")
-        void deepPictures() {
+        void deepPictures() throws IOException, InterruptedException {
             var narrow = picture(6, 4, 0, 4, true);
             var deep = new short[6 * 4 * 4];
             for (var i = 0; i < deep.length; i++) {
@@ -333,7 +334,7 @@ class BmpEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = PixelFormat.class, names = {"PALETTE_4", "PALETTE_8"})
         @DisplayName("codes every pixel of structured and random pictures and decodes them exactly")
-        void exact(PixelFormat format) {
+        void exact(PixelFormat format) throws IOException, InterruptedException {
             var four = format == PixelFormat.PALETTE_4;
             for (var size : new int[][]{{1, 1}, {2, 3}, {3, 1}, {255, 2}, {256, 2}, {517, 13}}) {
                 for (var seed = 0; seed < 4; seed++) {
@@ -352,7 +353,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("compresses runs and alternating pairs below the uncompressed size and chooses 4 or 8 bits")
-        void compresses() {
+        void compresses() throws IOException, InterruptedException {
             var picture = structured(400, 40, 12, 7);
             var plain = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(PixelFormat.PALETTE_8).build());
             var rle = BmpEncoder.encode(picture, BmpEncoderOptions.builder().runLength(true).build());
@@ -372,7 +373,7 @@ class BmpEncoderTest {
     class Headers {
         @Test
         @DisplayName("chooses the smallest lossless layout automatically")
-        void automatic() {
+        void automatic() throws IOException, InterruptedException {
             assertEquals(1, bits(BmpEncoder.encode(picture(8, 8, 2, 1, false))));
             assertEquals(4, bits(BmpEncoder.encode(picture(8, 8, 16, 1, false))));
             assertEquals(8, bits(BmpEncoder.encode(picture(30, 30, 256, 1, false))));
@@ -392,7 +393,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("writes the 5-6-5 masks after a BITMAPINFOHEADER and inside a V4 header")
-        void masks() {
+        void masks() throws IOException, InterruptedException {
             var picture = picture(3, 2, 0, 3, false);
             var info = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(PixelFormat.RGB_565).build());
             assertEquals(3, ByteArrays.i32le(info, 30));
@@ -409,7 +410,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("embeds the color profile after the pixel data under a V5 header with its rendering intent")
-        void profile() {
+        void profile() throws IOException, InterruptedException {
             var profile = ColorProfile.displayP3();
             var picture = picture(11, 7, 0, 6, false);
             var bmp = BmpEncoder.encode(picture, BmpEncoderOptions.builder().colorProfile(profile).build());
@@ -434,7 +435,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("writes the resolution and the same bytes to a sink as to an array")
-        void fieldsAndSink() {
+        void fieldsAndSink() throws IOException, InterruptedException {
             var picture = picture(13, 9, 0, 8, false);
             var options = BmpEncoderOptions.builder().density(PixelDensity.ofDotsPerMeter(3780, 2835)).build();
             var bmp = BmpEncoder.encode(picture, options);
@@ -506,7 +507,7 @@ class BmpEncoderTest {
                 "3abfef2f767d0ec3304e807407a774c1b5271d1124d6ec65bb0d17869eb6113c");
     }
 
-    static Map<String, byte[]> goldenFiles() {
+    static Map<String, byte[]> goldenFiles() throws IOException, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         for (var format : PixelFormat.values()) {
             var picture = picture(29, 11, colorsOf(format), 77, format == PixelFormat.ARGB_8888);
@@ -526,7 +527,7 @@ class BmpEncoderTest {
 
     @Test
     @DisplayName("writes the pinned bytes for every layout")
-    void golden() throws NoSuchAlgorithmException {
+    void golden() throws IOException, NoSuchAlgorithmException, InterruptedException {
         var actual = new LinkedHashMap<String, String>();
         for (var entry : goldenFiles().entrySet()) {
             actual.put(entry.getKey(), HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(entry.getValue())));
@@ -537,7 +538,7 @@ class BmpEncoderTest {
     @Nested
     @DisplayName("independent readers")
     class Readers {
-        private static List<byte[]> files() {
+        private static List<byte[]> files() throws IOException, InterruptedException {
             var files = new ArrayList<byte[]>();
             for (var format : PixelFormat.values()) {
                 for (var version : new HeaderVersion[]{HeaderVersion.INFO, HeaderVersion.V5}) {
@@ -560,7 +561,8 @@ class BmpEncoderTest {
             return files;
         }
 
-        private static void compare(String reader, List<byte[]> files, List<byte[]> decoded) {
+        private static void compare(String reader, List<byte[]> files, List<byte[]> decoded) throws IOException,
+                InterruptedException {
             for (var i = 0; i < files.size(); i++) {
                 var bmp = files.get(i);
                 var what = reader + " file " + i + " (" + ByteArrays.u16le(bmp, 28) + " bits, compression "
@@ -598,7 +600,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("the JDK's ImageIO reader reads every layout to the pixels BmpDecoder reads")
-        void imageIo() {
+        void imageIo() throws IOException, InterruptedException {
             Skip.unless(BmpOracles.hasImageIo(), "env:java-launcher", "no JDK launcher to run ImageIoBmpDump");
             var files = files();
             compare("ImageIO", files, BmpOracles.imageIo(files));
@@ -606,7 +608,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("Pillow reads every layout to the pixels BmpDecoder reads")
-        void pillow() {
+        void pillow() throws IOException, InterruptedException {
             var files = files();
             var decoded = BmpOracles.pillow(files);
             Skip.unless(decoded != null, "oracle:pillow", "Pillow is not installed");
@@ -615,7 +617,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("ffmpeg reads every layout to the pixels BmpDecoder reads")
-        void ffmpeg() {
+        void ffmpeg() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var files = files();
             var decoded = new ArrayList<byte[]>();

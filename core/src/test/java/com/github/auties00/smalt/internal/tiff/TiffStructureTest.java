@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -95,7 +96,7 @@ class TiffStructureTest {
     class Headers {
         @Test
         @DisplayName("reads classic and BigTIFF headers and rejects other bytes")
-        void headers() {
+        void headers() throws IOException, InterruptedException {
             assertEquals(new TiffHeader(true, false, 8), TiffHeader.parse(new byte[]{'I', 'I', 42, 0, 8, 0, 0, 0}, 0, 8));
             assertEquals(new TiffHeader(false, false, 16), TiffHeader.read(TiffInput.of(new byte[]{1, 'M', 'M', 0, 42, 0, 0, 0, 16}), 1));
             var big = new byte[]{'I', 'I', 43, 0, 8, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0};
@@ -119,7 +120,7 @@ class TiffStructureTest {
         @ParameterizedTest(name = "little endian {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("reads inline and out-of-line values of every integer and numeric type")
-        void values(boolean little) {
+        void values(boolean little) throws IOException, InterruptedException {
             var bytes = new Builder(little)
                     .entry(256, TiffTypes.SHORT, 1, little ? 640 : 640L << 16)
                     .entry(257, TiffTypes.LONG, 1, 480)
@@ -151,7 +152,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("the strict policy hides entries of an unknown type, the lenient one reads them as bytes")
-        void unknownTypes() {
+        void unknownTypes() throws IOException, InterruptedException {
             var bytes = new Builder(true).entry(700, 99, 3, 0x00030201L).build(1);
             var input = TiffInput.of(bytes);
             var header = TiffHeader.read(input, 0);
@@ -166,7 +167,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("the strict policy rejects a truncated directory, the lenient one keeps its whole entries")
-        void truncated() {
+        void truncated() throws IOException, InterruptedException {
             var bytes = new Builder(true).entry(1, TiffTypes.SHORT, 1, 5).entry(2, TiffTypes.SHORT, 1, 6)
                     .entry(3, TiffTypes.SHORT, 1, 7).next(8).build(3);
             var cut = Arrays.copyOf(bytes, 8 + 2 + 12 * 2 + 5);
@@ -182,7 +183,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("bounds the declared entry count by the limits")
-        void entryCap() {
+        void entryCap() throws IOException, InterruptedException {
             var bytes = new Builder(true).build(5000);
             var input = TiffInput.of(Arrays.copyOf(bytes, bytes.length + 5000 * 12));
             var header = TiffHeader.read(input, 0);
@@ -197,7 +198,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("rejects directories and values outside the input and values over the byte limit")
-        void bounds() {
+        void bounds() throws IOException, InterruptedException {
             var bytes = new Builder(false).entry(1, TiffTypes.BYTE, 100, 4000).build(1);
             var input = TiffInput.of(bytes);
             var header = TiffHeader.read(input, 0);
@@ -223,7 +224,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("resolves offsets against a base, as an EXIF block inside a file is read")
-        void base() {
+        void base() throws IOException, InterruptedException {
             var structure = new Builder(true).entry(1, TiffTypes.BYTE, 6, new byte[]{1, 2, 3, 4, 5, 6}).build(1);
             var file = new byte[100 + structure.length];
             System.arraycopy(structure, 0, file, 100, structure.length);

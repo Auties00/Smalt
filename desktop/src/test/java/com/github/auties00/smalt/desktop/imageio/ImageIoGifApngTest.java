@@ -62,7 +62,7 @@ class ImageIoGifApngTest {
         return bytes.toByteArray();
     }
 
-    private static int frameCount(byte[] data) {
+    private static int frameCount(byte[] data) throws IOException, InterruptedException {
         try (var reader = Images.openAnimation(MediaSource.of(data))) {
             var count = 0;
             while (reader.read() != null) {
@@ -75,7 +75,7 @@ class ImageIoGifApngTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"apng, PNG", "smalt-gif, GIF", "SMALT-GIF, GIF", "APNG, PNG"})
     @DisplayName("sequences are written as animations")
-    void sequences(String name, ImageFormat format) throws IOException {
+    void sequences(String name, ImageFormat format) throws IOException, InterruptedException {
         var data = sequence(name);
         assertEquals(format, Images.detect(MediaSource.of(data)).orElseThrow());
         assertEquals(4, frameCount(data));
@@ -99,7 +99,7 @@ class ImageIoGifApngTest {
 
     @Test
     @DisplayName("ImageIO.write writes still images under the Smalt names")
-    void stills() throws IOException {
+    void stills() throws IOException, InterruptedException {
         var image = frames().getFirst();
         for (var name : List.of("smalt-gif", "apng")) {
             var bytes = new ByteArrayOutputStream();

@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -140,10 +141,12 @@ public final class HeifSequence {
     /**
      * {@return the next sample of the color track, or {@code null} at its end}
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} samples
      * would be held back
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet nextColor() {
+    public Packet nextColor() throws IOException, InterruptedException {
         return next(colorPackets);
     }
 
@@ -151,20 +154,24 @@ public final class HeifSequence {
      * {@return the next sample of the alpha track, or {@code null} at its end or without an alpha
      * track}
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} samples
      * would be held back
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet nextAlpha() {
+    public Packet nextAlpha() throws IOException, InterruptedException {
         return alphaTrack < 0 ? null : next(alphaPackets);
     }
 
     /**
      * {@return the next sample of the color track without taking it, or {@code null} at its end}
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} samples
      * would be held back
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet peekColor() {
+    public Packet peekColor() throws IOException, InterruptedException {
         var packet = next(colorPackets);
         if (packet != null) {
             colorPackets.addFirst(packet);
@@ -176,10 +183,12 @@ public final class HeifSequence {
      * {@return the next sample of the alpha track without taking it, or {@code null} at its end or without an
      * alpha track}
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} samples
      * would be held back
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet peekAlpha() {
+    public Packet peekAlpha() throws IOException, InterruptedException {
         if (alphaTrack < 0) {
             return null;
         }
@@ -203,9 +212,11 @@ public final class HeifSequence {
      * are the ones the demuxer restarts at (see {@link Demuxer#seek(long)}).
      *
      * @param micros the presentation time the demuxer seeks to, in microseconds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         demuxer.seek(micros);
         clear();
         drained = false;
@@ -217,7 +228,7 @@ public final class HeifSequence {
      * @param queue the samples held back for the track
      * @return the sample, or {@code null} at the end of the file
      */
-    private Packet next(ArrayDeque<Packet> queue) {
+    private Packet next(ArrayDeque<Packet> queue) throws IOException, InterruptedException {
         while (queue.isEmpty() && !drained) {
             var packet = demuxer.read();
             if (packet == null) {

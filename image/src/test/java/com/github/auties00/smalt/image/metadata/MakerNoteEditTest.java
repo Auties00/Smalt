@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.metadata;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -93,7 +94,7 @@ class MakerNoteEditTest {
             "Nintendo", "Olympus", "Panasonic", "Pentax", "Reconyx", "Ricoh", "Samsung", "Sanyo", "Sigma", "Sony",
             "Xiaomi"})
     @DisplayName("stripLocation keeps every model's maker note at its offset, byte for byte")
-    void stripLocation(String make) {
+    void stripLocation(String make) throws IOException, InterruptedException {
         var files = RasterTesting.untarGz(Conformance.vector("exiftool-samples-" + make + ".tar.gz"));
         var notes = 0;
         for (var file : files.entrySet()) {

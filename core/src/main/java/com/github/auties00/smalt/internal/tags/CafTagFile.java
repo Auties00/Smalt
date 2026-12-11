@@ -11,6 +11,7 @@ import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -87,10 +88,12 @@ final class CafTagFile implements TagFile {
      *
      * @param source the CAF file; not closed
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or a chunk is corrupt
      * @throws MediaException.Unsupported if the file is not CAF version 1
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    CafTagFile(MediaSource source, MediaLimits limits) {
+    CafTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         var size = source.size();
         if (size < FILE_HEADER + CHUNK_HEADER) {

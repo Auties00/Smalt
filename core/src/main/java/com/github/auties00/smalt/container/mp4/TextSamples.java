@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -49,7 +50,8 @@ final class TextSamples {
          * @param duration the sample duration in track time-base units, positive
          * @param subsamples the sizes of the sample's sub-samples, or {@code null} when it has none
          */
-        void sample(int trackId, byte[] data, long time, long duration, int[] subsamples);
+        void sample(int trackId, byte[] data, long time, long duration, int[] subsamples)
+                throws IOException, InterruptedException;
     }
 
     /**
@@ -115,8 +117,10 @@ final class TextSamples {
      * @param packet the packet, in start order
      * @throws IllegalArgumentException if the packet of a TTML track starts before zero or before
      * the previous one ends
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void offer(Packet packet) {
+    void offer(Packet packet) throws IOException, InterruptedException {
         var start = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         if (start == Packet.NO_TIMESTAMP) {
             start = codec == Codec.TTML ? position : segmenter.position();
@@ -135,7 +139,7 @@ final class TextSamples {
     /**
      * Emits the remaining samples.
      */
-    void finish() {
+    void finish() throws IOException, InterruptedException {
         open = null;
         segmenter.finish();
     }
@@ -157,7 +161,7 @@ final class TextSamples {
      * @param start the cue start
      * @param end the cue end
      */
-    private void add(Packet packet, long start, long end) {
+    private void add(Packet packet, long start, long end) throws IOException, InterruptedException {
         if (codec == Codec.TTML) {
             addDocument(packet, start, end);
         } else if (codec == Codec.MOV_TEXT) {
@@ -182,8 +186,10 @@ final class TextSamples {
      * @param end the document end
      * @throws IllegalArgumentException if the document starts before zero or before the previous
      * sample ends
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void addDocument(Packet packet, long start, long end) {
+    private void addDocument(Packet packet, long start, long end) throws IOException, InterruptedException {
         if (start < 0) {
             throw new IllegalArgumentException("a TTML packet of track " + trackId + " starts at " + start
                     + ", before the start of the track");

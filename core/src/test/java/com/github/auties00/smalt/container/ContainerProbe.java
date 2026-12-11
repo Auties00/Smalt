@@ -2,10 +2,12 @@ package com.github.auties00.smalt.container;
 
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -209,14 +211,14 @@ public final class ContainerProbe {
     }
 
     /** Opens a file with a demuxer and reads every packet. */
-    public static Demuxed demux(Path file, Function<MediaSource, Demuxer> factory) {
+    public static Demuxed demux(Path file, Throwing.Function<MediaSource, Demuxer> factory) throws Exception {
         try (var source = MediaSource.of(file); var demuxer = factory.apply(source)) {
             return demuxAll(demuxer);
         }
     }
 
     /** Reads every packet of an open demuxer. */
-    public static Demuxed demuxAll(Demuxer demuxer) {
+    public static Demuxed demuxAll(Demuxer demuxer) throws IOException, InterruptedException {
         var packets = new LinkedHashMap<Integer, List<Packet>>();
         var order = new ArrayList<Packet>();
         for (var track : demuxer.tracks()) {

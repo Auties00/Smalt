@@ -38,7 +38,7 @@ final class Av1Streams {
     }
 
     /** Returns the AV1 track of a container file, read by its demuxer. */
-    static VideoTrack track(byte[] file) {
+    static VideoTrack track(byte[] file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = Containers.openDemuxer(source)) {
             return (VideoTrack) demuxer.tracks().getFirst();
@@ -46,7 +46,7 @@ final class Av1Streams {
     }
 
     /** Returns the packets of the first track of a container file, in order. */
-    static List<Unit> units(byte[] file) {
+    static List<Unit> units(byte[] file) throws IOException, InterruptedException {
         var units = new ArrayList<Unit>();
         try (var source = MediaSource.of(file);
              var demuxer = Containers.openDemuxer(source)) {

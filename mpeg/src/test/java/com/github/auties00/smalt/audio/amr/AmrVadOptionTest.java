@@ -44,7 +44,7 @@ class AmrVadOptionTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = AmrMode.class, names = "NB_.*", mode = EnumSource.Mode.MATCH_ALL)
     @DisplayName("codes the frames of the conformance-tested frame coder in every AMR-NB mode")
-    void matchesFrameCoder(AmrMode mode) {
+    void matchesFrameCoder(AmrMode mode) throws Exception {
         var pcm = AmrTestSupport.signal(8000);
         var options = AmrEncoderOptions.builder().mode(mode).dtx(true).vad(AmrVad.OPTION_2).build();
         var packets = AmrTestSupport.encode(options, pcm);
@@ -61,7 +61,7 @@ class AmrVadOptionTest {
 
     @Test
     @DisplayName("takes other DTX decisions than option 1, and replaces the background by comfort noise")
-    void decisions() {
+    void decisions() throws Exception {
         var pcm = AmrTestSupport.signal(8000);
         var first = AmrTestSupport.encode(AmrEncoderOptions.builder().mode(AmrMode.NB_7_40).dtx(true).build(), pcm);
         var second = AmrTestSupport.encode(AmrEncoderOptions.builder().mode(AmrMode.NB_7_40).dtx(true)
@@ -87,7 +87,7 @@ class AmrVadOptionTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = AmrMode.class, names = {"NB_4_75", "NB_10_2", "NB_12_2"})
     @DisplayName("decodes like the reference decoder of ffmpeg, comfort noise included")
-    void referenceDecoder(AmrMode mode, @TempDir Path directory) {
+    void referenceDecoder(AmrMode mode, @TempDir Path directory) throws Exception {
         var pcm = AmrTestSupport.signal(8000);
         var packets = AmrTestSupport.encode(AmrEncoderOptions.builder().mode(mode).dtx(true).vad(AmrVad.OPTION_2)
                 .build(), pcm);
@@ -99,7 +99,7 @@ class AmrVadOptionTest {
 
     @Test
     @DisplayName("has no effect on AMR-WB, which has a single detector")
-    void wideband() {
+    void wideband() throws Exception {
         var pcm = AmrTestSupport.signal(16000);
         var first = AmrTestSupport.encode(AmrEncoderOptions.builder().mode(AmrMode.WB_12_65).dtx(true).build(), pcm);
         var second = AmrTestSupport.encode(AmrEncoderOptions.builder().mode(AmrMode.WB_12_65).dtx(true)

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FieldOrder;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -96,7 +97,8 @@ final class FadeStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) {
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+            InterruptedException {
         var gain = Fade.gain(fades, timeBase.toMicros(time), outputMicros);
         if (gain >= 1) {
             next.accept(picture, time, duration, scan);
@@ -108,7 +110,7 @@ final class FadeStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) {
+    public void finish(long end) throws IOException, InterruptedException {
         next.finish(end);
     }
 

@@ -105,7 +105,7 @@ class AmrReferenceCodingTest {
     @ParameterizedTest(name = "{0} {1} {2}")
     @MethodSource("cases")
     @DisplayName("codes and decodes saturating signals like the 3GPP reference coders")
-    void reference(Signal signal, Detector detector, String mode) {
+    void reference(Signal signal, Detector detector, String mode) throws Exception {
         var pcm = signal(signal);
         var modes = schedule(mode, pcm.length / 160);
         var stream = AmrTestSupport.storage(Codec.AMR_NB, encode(pcm, modes, detector));
@@ -201,7 +201,7 @@ class AmrReferenceCodingTest {
         return modes;
     }
 
-    private static List<Packet> encode(short[] pcm, AmrMode[] modes, Detector detector) {
+    private static List<Packet> encode(short[] pcm, AmrMode[] modes, Detector detector) throws Exception {
         var options = AmrEncoderOptions.builder().mode(modes[0]).dtx(detector != Detector.NONE)
                 .vad(detector == Detector.VAD2 ? AmrVad.OPTION_2 : AmrVad.OPTION_1).build();
         var packets = new ArrayList<Packet>();

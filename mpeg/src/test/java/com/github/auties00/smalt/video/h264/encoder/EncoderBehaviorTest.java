@@ -140,7 +140,7 @@ class EncoderBehaviorTest {
     class Contract {
         @Test
         @DisplayName("rejects pictures of the wrong size, non-increasing timestamps and use after close")
-        void misuse() {
+        void misuse() throws Exception {
             var encoder = cq(32, 32, H264Profile.MAIN, H264EncoderSpeed.FAST, 26).encoder();
             var packets = new ArrayList<Packet>();
             assertThrows(IllegalArgumentException.class,
@@ -156,7 +156,7 @@ class EncoderBehaviorTest {
 
         @Test
         @DisplayName("emits one packet per frame with equal timestamps, keeps gaps and flushes nothing")
-        void timestamps() {
+        void timestamps() throws Exception {
             var config = H264Setup.of(64, 48, FPS, new Rational(1, 90_000), H264Profile.MAIN, 0,
                     H264RateControl.AVERAGE_BITRATE, 200_000, 0, 0, 26, 30, H264EncoderSpeed.FAST, ColorInfo.BT709_LIMITED, 1);
             var packets = new ArrayList<Packet>();
@@ -181,7 +181,7 @@ class EncoderBehaviorTest {
 
         @Test
         @DisplayName("requestKeyframe makes the next frame an IDR picture")
-        void requestKeyframe() {
+        void requestKeyframe() throws Exception {
             var config = H264Setup.realtime(96, 64, FPS, 200_000);
             var packets = new ArrayList<Packet>();
             var pictures = EncoderHarness.sequence(96, 64, 12, 4, 1.0);
@@ -201,7 +201,7 @@ class EncoderBehaviorTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(H264EncoderSpeed.class)
         @DisplayName("every thread count produces the same stream as one thread")
-        void threadCountIndependence(H264EncoderSpeed speed) {
+        void threadCountIndependence(H264EncoderSpeed speed) throws Exception {
             var pictures = EncoderHarness.sequence(208, 144, 8, 17, 2.0);
             byte[][] expected = null;
             for (var threads : new int[]{1, 2, 3, 5, 9}) {
@@ -226,7 +226,7 @@ class EncoderBehaviorTest {
 
         @Test
         @DisplayName("parallel analysis gives the same stream on every run and decodes bit-exactly")
-        void deterministicThreads() {
+        void deterministicThreads() throws Exception {
             var config = H264Setup.of(320, 240, FPS, FPS.invert(), H264Profile.HIGH, 0,
                     H264RateControl.AVERAGE_BITRATE, 300_000, 0, 0, 26, 30, H264EncoderSpeed.BALANCED, ColorInfo.BT709_LIMITED, 4);
             var pictures = EncoderHarness.sequence(320, 240, 12, 21, 3.0);
@@ -261,7 +261,7 @@ class EncoderBehaviorTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = MatrixCoefficients.class, names = {"BT709", "BT601", "BT2020_NCL"})
         @DisplayName("RGBA input is converted with the configured matrix and decodes close to the source colors")
-        void rgbaInput(MatrixCoefficients matrix) {
+        void rgbaInput(MatrixCoefficients matrix) throws Exception {
             var color = ColorInfo.BT709_LIMITED.withMatrix(matrix);
             var config = H264Setup.of(48, 34, FPS, FPS.invert(), H264Profile.HIGH, 0, H264RateControl.CONSTANT_QUALITY,
                     0, 0, 0, 12, 30, H264EncoderSpeed.FAST, color, 1);
@@ -294,7 +294,7 @@ class EncoderBehaviorTest {
         @EnumSource(value = MatrixCoefficients.class, names = {"BT2020_CL", "CHROMA_DERIVED_CL", "ICTCP", "SMPTE2085",
                 "YCGCO", "YCGCO_RE", "YCGCO_RO", "IPT_C2"})
         @DisplayName("RGBA input in a matrix weighted luma does not define is coded as its core conversion")
-        void exactMatrices(MatrixCoefficients matrix) {
+        void exactMatrices(MatrixCoefficients matrix) throws Exception {
             var color = new ColorInfo(matrix, com.github.auties00.smalt.image.ColorRange.LIMITED,
                     com.github.auties00.smalt.image.ColorPrimaries.BT2020,
                     com.github.auties00.smalt.image.TransferCharacteristics.PQ);
@@ -324,7 +324,7 @@ class EncoderBehaviorTest {
 
         @Test
         @DisplayName("a channel picture is coded as its RGBA conversion")
-        void channelInput() {
+        void channelInput() throws Exception {
             var config = H264Setup.of(48, 34, FPS, FPS.invert(), H264Profile.HIGH, 0, H264RateControl.CONSTANT_QUALITY,
                     0, 0, 0, 12, 30, H264EncoderSpeed.FAST, ColorInfo.BT709_LIMITED, 1);
             var cmyk = com.github.auties00.smalt.image.Channel16Picture.allocate(48, 34,
@@ -341,7 +341,7 @@ class EncoderBehaviorTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class)
         @DisplayName("every Y'CbCr layout is accepted at odd sizes and keeps its luma")
-        void yuvLayouts(ChromaFormat format) {
+        void yuvLayouts(ChromaFormat format) throws Exception {
             var width = 37;
             var height = 23;
             var picture = YuvPicture.allocate(width, height, format, true, ColorInfo.BT709_LIMITED);
@@ -372,7 +372,7 @@ class EncoderBehaviorTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(H264Profile.class)
         @DisplayName("uniform, noisy, single and wildly moving pictures all decode bit-exactly")
-        void awkwardContent(H264Profile profile) {
+        void awkwardContent(H264Profile profile) throws Exception {
             List<Picture> pictures = new ArrayList<>();
             pictures.add(uniform(80, 48, 0));
             pictures.add(uniform(80, 48, 0));
@@ -394,7 +394,7 @@ class EncoderBehaviorTest {
 
         @Test
         @DisplayName("a tiny bitrate saturates the quantizer at 51 and still decodes")
-        void tinyBitrate() {
+        void tinyBitrate() throws Exception {
             var config = H264Setup.of(640, 368, FPS, FPS.invert(), H264Profile.MAIN, 0,
                     H264RateControl.AVERAGE_BITRATE, 5_000, 0, 0, 26, 30, H264EncoderSpeed.FASTEST, ColorInfo.BT709_LIMITED, 1);
             var pictures = new ArrayList<YuvPicture>();
@@ -413,7 +413,7 @@ class EncoderBehaviorTest {
 
         @Test
         @DisplayName("a huge bitrate settles at the quantizer floor")
-        void hugeBitrate() {
+        void hugeBitrate() throws Exception {
             var config = H264Setup.of(64, 64, FPS, FPS.invert(), H264Profile.CONSTRAINED_BASELINE, 0,
                     H264RateControl.AVERAGE_BITRATE, 50_000_000, 0, 0, 26, 30, H264EncoderSpeed.FAST, ColorInfo.BT709_LIMITED, 1);
             var pictures = EncoderHarness.sequence(64, 64, 20, 8, 2.0);
@@ -429,7 +429,7 @@ class EncoderBehaviorTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(H264Profile.class)
         @DisplayName("macroblocks over the size limit after analysis are coded as I_PCM on a second pass")
-        void secondPassPcm(H264Profile profile) {
+        void secondPassPcm(H264Profile profile) throws Exception {
             var pictures = EncoderHarness.sequence(96, 64, 4, 23, 6.0);
             var single = EncoderHarness.encode(cq(96, 64, profile, H264EncoderSpeed.BALANCED, 18), pictures, 0, 700);
             var parallel = EncoderHarness.encode(H264Setup.of(96, 64, FPS, FPS.invert(), profile, 0,
@@ -445,7 +445,7 @@ class EncoderBehaviorTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(H264Profile.class)
         @DisplayName("the I_PCM fallback gives the same stream with parallel analysis")
-        void pcmFallbackThreads(H264Profile profile) {
+        void pcmFallbackThreads(H264Profile profile) throws Exception {
             var pictures = List.of(noise(48, 48, 5), noise(48, 48, 6));
             var single = EncoderHarness.encode(cq(48, 48, profile, H264EncoderSpeed.FAST, 0), pictures, 0);
             var parallel = EncoderHarness.encode(H264Setup.of(48, 48, FPS, FPS.invert(), profile, 0,
@@ -461,7 +461,7 @@ class EncoderBehaviorTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(H264Profile.class)
         @DisplayName("noise at quantizer 0 exceeds the macroblock size limit and falls back to I_PCM losslessly")
-        void pcmFallback(H264Profile profile) {
+        void pcmFallback(H264Profile profile) throws Exception {
             var pictures = List.of(noise(48, 32, 3), noise(48, 32, 4));
             var encoded = EncoderHarness.encode(cq(48, 32, profile, H264EncoderSpeed.FAST, 0), pictures, 0);
             EncoderHarness.assertBitExact("pcm-" + profile, encoded);

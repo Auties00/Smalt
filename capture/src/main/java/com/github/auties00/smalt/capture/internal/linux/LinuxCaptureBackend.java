@@ -86,6 +86,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @implNote This implementation lists the Video4Linux2 cameras, then the PipeWire cameras that
      * Video4Linux2 does not reach, such as those of {@code libcamera} or, in a sandbox, those the camera
      * portal shares.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public List<CaptureDevice.Camera> cameras() throws InterruptedException {
@@ -100,6 +101,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      *
      * @implNote This implementation queries the nodes in order up to the first camera, and lists the
      * PipeWire cameras only when there is none.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public Optional<CaptureDevice.Camera> defaultCamera() throws InterruptedException {
@@ -115,6 +117,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      *
      * @implNote This implementation queries only the node the identifier resolves to, or the PipeWire
      * node of a PipeWire camera's identifier.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public Optional<CaptureDevice.Camera> camera(String id) throws InterruptedException {
@@ -189,6 +192,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      *
      * @implNote This implementation lists the cameras again as soon as a {@code video} node appears in or
      * disappears from {@code /dev}, and every ten seconds besides.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public AutoCloseable watch(Consumer<VideoDeviceEvent> sink) throws InterruptedException {
@@ -207,6 +211,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      *
      * @implNote This implementation captures a Video4Linux2 camera with memory-mapped streaming I/O and
      * a PipeWire camera through a PipeWire stream.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
@@ -221,6 +226,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      *
      * @implNote This implementation streams the camera's {@code MJPG}, {@code JPEG}, {@code H264} or
      * {@code HEVC} buffers through Video4Linux2 as the driver fills them.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
@@ -260,6 +266,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * MIT-SHM or {@code XGetImage}. The sound is the monitor source of the sound server's default
      * sink, or, leaving the calling process out, the sound server's playback streams of every other
      * process ({@link PulseRecorder}); neither X11 nor the portal can leave a window out.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
@@ -301,6 +308,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @implNote This implementation shares a window through the screen cast portal, whose dialog lists
      * the windows of the session, Wayland and X11 alike, and captures it through PipeWire. The portal
      * does not say which process owns the picked window, so its sound cannot be recorded.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) throws InterruptedException {
@@ -317,6 +325,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      *
      * @implNote This implementation records, as the sound of an X11 window, the sound server's playback
      * streams of the process tree its {@code _NET_WM_PID} names ({@link PulseRecorder}).
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {

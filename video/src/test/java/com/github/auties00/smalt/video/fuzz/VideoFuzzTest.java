@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.avif.AvifDecoder;
 import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.FuzzGainMaps;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -33,6 +34,7 @@ import com.github.auties00.smalt.video.av1.Av1FirstPassStatistics;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.testkit.Codecs;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.function.Consumer;
@@ -55,22 +57,22 @@ import java.util.Optional;
  */
 class VideoFuzzTest {
     @FuzzTest
-    void vp9(byte[] data) {
+    void vp9(byte[] data) throws Exception {
         FuzzMedia.video(Codec.VP9, data);
     }
 
     @FuzzTest
-    void vp9Alpha(byte[] data) {
+    void vp9Alpha(byte[] data) throws Exception {
         FuzzMedia.videoAlpha(Codec.VP9, data);
     }
 
     @FuzzTest
-    void av1(byte[] data) {
+    void av1(byte[] data) throws Exception {
         FuzzMedia.video(Codec.AV1, data);
     }
 
     @FuzzTest
-    void av1AnnexB(byte[] data) {
+    void av1AnnexB(byte[] data) throws Exception {
         var run = Fuzz.start("AV1 Annex B");
         var input = FuzzPackets.parse(data, FuzzPackets.VIDEO_FIELDS);
         var options = input.header().options();
@@ -82,7 +84,7 @@ class VideoFuzzTest {
             return;
         }
         var frames = new int[1];
-        Consumer<VideoFrame> sink = frame -> touch(run, frame.picture(), frames[0]++ == 0);
+        Throwing.Consumer<VideoFrame> sink = frame -> touch(run, frame.picture(), frames[0]++ == 0);
         try (var opened = decoder.get()) {
             for (var index = 0; index < input.packets().size(); index++) {
                 var packet = packet(input.packets().get(index), index);
@@ -93,7 +95,7 @@ class VideoFuzzTest {
     }
 
     @FuzzTest
-    void av1Metadata(byte[] data) {
+    void av1Metadata(byte[] data) throws Exception {
         var run = Fuzz.start("AV1 metadata");
         var input = FuzzPackets.parse(data, FuzzPackets.VIDEO_FIELDS);
         var options = input.header().options();
@@ -106,7 +108,7 @@ class VideoFuzzTest {
         }
         try (var opened = decoder.get()) {
             var frames = new int[1];
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 touch(run, frame.picture(), frames[0]++ == 0);
                 var info = opened.frameInfo().orElseThrow();
                 info.itutT35().forEach(message -> message.payload());
@@ -123,7 +125,7 @@ class VideoFuzzTest {
     }
 
     @FuzzTest
-    void av1TileList(byte[] data) {
+    void av1TileList(byte[] data) throws Exception {
         var run = Fuzz.start("AV1 tile list");
         var input = FuzzPackets.parse(data, FuzzPackets.VIDEO_FIELDS);
         var options = input.header().options();
@@ -159,37 +161,41 @@ class VideoFuzzTest {
     }
 
     @FuzzTest
-    void avif(byte[] data) {
+    void avif(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.AVIF, data);
     }
 
     @FuzzTest
-    void avifGainMap(byte[] data) {
+    void avifGainMap(byte[] data) throws Exception {
         FuzzGainMaps.run("avifGainMap", data, new FuzzGainMaps.Decoder() {
             @Override
-            public DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+            public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+                    InterruptedException {
                 return AvifDecoder.decode(source, options);
             }
 
             @Override
-            public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) {
+            public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
+                    InterruptedException {
                 return AvifDecoder.decodeGainMap(source, options);
             }
 
             @Override
-            public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) {
+            public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+                    InterruptedException {
                 return AvifDecoder.auxiliaryImages(source, limits);
             }
 
             @Override
-            public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) {
+            public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
+                    throws IOException, InterruptedException {
                 return AvifDecoder.decodeAuxiliaryImage(source, index, options);
             }
         });
     }
 
     @FuzzTest
-    void av1FilmGrainTable(byte[] data) {
+    void av1FilmGrainTable(byte[] data) throws Exception {
         var run = Fuzz.start("AV1 film grain table");
         Av1FilmGrainTable table;
         try {
@@ -241,7 +247,7 @@ class VideoFuzzTest {
     }
 
     @FuzzTest
-    void av1FirstPassStatistics(byte[] data) {
+    void av1FirstPassStatistics(byte[] data) throws Exception {
         var run = Fuzz.start("AV1 first pass statistics");
         Av1FirstPassStatistics statistics;
         try {

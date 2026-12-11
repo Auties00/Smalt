@@ -123,9 +123,10 @@ public final class Containers {
      *
      * @param source the input
      * @return the recognized format, or empty when the content matches no known container
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Optional<ContainerFormat> detect(MediaSource source) {
+    public static Optional<ContainerFormat> detect(MediaSource source) throws IOException, InterruptedException {
         return Optional.ofNullable(recognize(source)).map(Detection::format);
     }
 
@@ -138,9 +139,10 @@ public final class Containers {
      *
      * @param source the input
      * @return the name, for example {@code "mp4"}, or empty when the content matches no known container
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Optional<String> detectName(MediaSource source) {
+    public static Optional<String> detectName(MediaSource source) throws IOException, InterruptedException {
         return Optional.ofNullable(recognize(source)).map(Detection::name);
     }
 
@@ -149,9 +151,10 @@ public final class Containers {
      *
      * @param source the input
      * @return the recognized container, or {@code null}
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static Detection recognize(MediaSource source) {
+    private static Detection recognize(MediaSource source) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         var header = read(source, 0, HEADER_LENGTH);
         var magic = detectMagic(header);
@@ -199,10 +202,11 @@ public final class Containers {
      * @param offset the offset of {@code header}: zero, or the size of a leading ID3v2 tag
      * @param header the {@value #HEADER_LENGTH} bytes at {@code offset}, or fewer at the end of the input
      * @return the container of the first provider that recognizes the bytes, or {@code null}
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static Detection detectProvided(List<ContainerProvider> providers, MediaSource source, long offset,
-                                            byte[] header) {
+                                            byte[] header) throws IOException, InterruptedException {
         if (providers.isEmpty()) {
             return null;
         }
@@ -258,12 +262,13 @@ public final class Containers {
      *
      * @param source the input, read by the returned demuxer and not closed by it
      * @return the demuxer, which the caller closes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt
      * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.LimitExceeded if a size, count or nesting the container declares exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Demuxer openDemuxer(MediaSource source) throws MediaException {
+    public static Demuxer openDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openDemuxer(source, DemuxerOptions.defaults());
     }
 
@@ -274,12 +279,14 @@ public final class Containers {
      * @param source the input, read by the returned demuxer and not closed by it
      * @param options the demuxing options
      * @return the demuxer, which the caller closes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt
      * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.LimitExceeded if a size, count or nesting the container declares exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public static Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(options, "options");
         return open(source, options);
     }
@@ -290,9 +297,11 @@ public final class Containers {
      * @param source the input
      * @param options the demuxing options
      * @return the demuxer
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the content is not a recognized container
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static Demuxer open(MediaSource source, DemuxerOptions options) {
+    private static Demuxer open(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
         var detection = recognize(source);
         if (detection == null) {
             if (isTak(source)) {
@@ -322,9 +331,10 @@ public final class Containers {
      *
      * @param source the input
      * @return {@code true} for a TAK file
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static boolean isTak(MediaSource source) {
+    private static boolean isTak(MediaSource source) throws IOException, InterruptedException {
         var header = read(source, 0, HEADER_LENGTH);
         var tagSize = Id3v2Tag.size(header, 0);
         if (tagSize > 0 && tagSize <= MAX_ID3_SKIP) {
@@ -341,7 +351,8 @@ public final class Containers {
      * @param options the demuxing options
      * @return the demuxer, or {@code null} when core reads no file of {@code format}
      */
-    private static Demuxer openBuiltIn(ContainerFormat format, MediaSource source, DemuxerOptions options) {
+    private static Demuxer openBuiltIn(ContainerFormat format, MediaSource source, DemuxerOptions options)
+            throws IOException, InterruptedException {
         return switch (format) {
             case MP4 -> new Mp4Demuxer(source, options);
             case MATROSKA -> new MatroskaDemuxer(source, options);
@@ -464,9 +475,9 @@ public final class Containers {
      * {@link ContainerFormat#DASH}, presentations of many files that
      * {@link com.github.auties00.smalt.container.packaging.Packager} writes, or {@link ContainerFormat#OTHER}, which
      * names no single container
-     * @throws MediaException.Io if the sink position cannot be read
+     * @throws IOException if the sink position cannot be read
      */
-    public static Muxer openMuxer(ContainerFormat format, MediaSink output) {
+    public static Muxer openMuxer(ContainerFormat format, MediaSink output) throws IOException {
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(output, "output");
         return switch (format) {
@@ -502,11 +513,11 @@ public final class Containers {
      * @return the muxer, which the caller finishes and closes
      * @throws IllegalArgumentException if {@code name} is {@code "hls"}, {@code "dash"} or
      * {@code "other"}, as for {@link #openMuxer(ContainerFormat, MediaSink)}
+     * @throws IOException if the sink position cannot be read
      * @throws MediaException.Unsupported if no container of that name is written by core or a provider on the
      * module or class path
-     * @throws MediaException.Io if the sink position cannot be read
      */
-    public static Muxer openMuxer(String name, MediaSink output) throws MediaException.Unsupported {
+    public static Muxer openMuxer(String name, MediaSink output) throws IOException, MediaException.Unsupported {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(output, "output");
         var format = ContainerFormat.ofShortName(name).orElse(null);
@@ -565,10 +576,11 @@ public final class Containers {
      * @param container the output container profile
      * @param output the sink, written from its position and not closed by the muxer
      * @return the muxer, which the caller finishes and closes
+     * @throws IOException if the sink position cannot be read
      * @throws MediaException.Unsupported if the sink cannot hold the file
-     * @throws MediaException.Io if the sink position cannot be read
      */
-    public static Muxer openMuxer(OutputContainer container, MediaSink output) throws MediaException.Unsupported {
+    public static Muxer openMuxer(OutputContainer container, MediaSink output) throws IOException,
+            MediaException.Unsupported {
         Objects.requireNonNull(container, "container");
         Objects.requireNonNull(output, "output");
         return switch (container) {
@@ -619,7 +631,7 @@ public final class Containers {
          * @throws IllegalArgumentException if the format cannot carry the track's codec
          */
         @Override
-        public void addTrack(Track track) {
+        public void addTrack(Track track) throws IOException, InterruptedException {
             Objects.requireNonNull(track, "track");
             if (!accepts.test(track.codec())) {
                 throw new IllegalArgumentException(name + " cannot carry " + track.codec().displayName());
@@ -643,25 +655,27 @@ public final class Containers {
         }
 
         /**
+         * @throws IOException if writing the sink fails
          * @throws MediaException.Unsupported {@inheritDoc}
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         @Override
-        public void setTags(MediaTags tags) {
+        public void setTags(MediaTags tags) throws IOException, InterruptedException {
             raw.setTags(tags);
         }
 
         @Override
-        public void writePacket(Packet packet) {
+        public void writePacket(Packet packet) throws IOException, InterruptedException {
             raw.writePacket(packet);
         }
 
         @Override
-        public void updateCodecConfig(int trackId, byte[] config) {
+        public void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
             raw.updateCodecConfig(trackId, config);
         }
 
         @Override
-        public void finish() {
+        public void finish() throws IOException, InterruptedException {
             raw.finish();
         }
 
@@ -871,10 +885,11 @@ public final class Containers {
      * @param offset the absolute offset
      * @param length the maximum number of bytes
      * @return the bytes read, possibly fewer than requested at the end of the input
-     * @throws MediaException.Io if reading fails or, against its contract, the source returns no
+     * @throws IOException if reading fails or, against its contract, the source returns no
      * bytes before its end
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static byte[] read(MediaSource source, long offset, int length) {
+    private static byte[] read(MediaSource source, long offset, int length) throws IOException, InterruptedException {
         var size = source.size();
         var available = size < 0 ? length : (int) Math.max(0, Math.min(length, size - offset));
         var buffer = new byte[available];
@@ -885,8 +900,7 @@ public final class Containers {
                 break;
             }
             if (read == 0) {
-                var message = "the source returned no bytes at offset " + (offset + done) + " before its end";
-                throw new MediaException.Io(message, new IOException(message));
+                throw new IOException("the source returned no bytes at offset " + (offset + done) + " before its end");
             }
             done += read;
         }

@@ -18,6 +18,7 @@ import com.github.auties00.smalt.image.tiff.TiffPredictor;
 import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -124,7 +125,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#deepFormats")
         @DisplayName("returns every sample of every layout and depth")
-        void identity(ImageFormat format, Case test) {
+        void identity(ImageFormat format, Case test) throws IOException, InterruptedException {
             var picture = picture(test);
             assertIdentity(format + " " + test, picture, Images.encode(picture, format, ImageEncoderOptions.lossless()),
                     true);
@@ -134,7 +135,7 @@ class LosslessImageTest {
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#allDepths")
         @DisplayName("TIFF in separate planes returns every sample of every layout and depth, under every lossless "
                 + "compression")
-        void tiffPlanar(Case test) {
+        void tiffPlanar(Case test) throws IOException, InterruptedException {
             var picture = picture(test);
             var compressions = List.of(TiffCompression.NONE, TiffCompression.PACKBITS, TiffCompression.LZW,
                     TiffCompression.DEFLATE);
@@ -157,7 +158,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#opaqueCases")
         @DisplayName("returns every sample of every opaque layout and depth")
-        void identity(Case test) {
+        void identity(Case test) throws IOException, InterruptedException {
             var picture = picture(test);
             assertIdentity("JPEG " + test, picture, Images.encode(picture, ImageFormat.JPEG,
                     ImageEncoderOptions.lossless()), true);
@@ -174,7 +175,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#eightBitFormats")
         @DisplayName("returns every 8-bit sample")
-        void identity(ImageFormat format, Case test) {
+        void identity(ImageFormat format, Case test) throws IOException, InterruptedException {
             var picture = picture(test);
             assertIdentity(format + " " + test, picture, Images.encode(picture, format, ImageEncoderOptions.lossless()),
                     false);
@@ -183,7 +184,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#eightBit")
         @DisplayName("WebP returns every visible sample and every alpha, and with exact coding every sample")
-        void webp(Case test) {
+        void webp(Case test) throws IOException, InterruptedException {
             var picture = picture(test);
             var generic = Images.encode(picture, ImageFormat.WEBP, ImageEncoderOptions.lossless());
             var source = ImageOps.toRgba16(picture);
@@ -205,7 +206,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#eightBit")
         @DisplayName("GIF returns every sample of a picture with at most 256 colors and binary alpha")
-        void gif(Case test) {
+        void gif(Case test) throws IOException, InterruptedException {
             var picture = paletted(test);
             assertIdentity("GIF " + test, picture, Images.encode(picture, ImageFormat.GIF, ImageEncoderOptions.lossless()),
                     false);
@@ -218,7 +219,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#shallowFormats")
         @DisplayName("is rejected, unless its samples are exactly 8-bit, which then round-trip")
-        void rejected(ImageFormat format, Case test) {
+        void rejected(ImageFormat format, Case test) throws IOException, InterruptedException {
             var deep = picture(test);
             var exception = assertThrows(MediaException.Unsupported.class,
                     () -> Images.encode(deep, format, ImageEncoderOptions.lossless()), format + " " + test);
@@ -241,7 +242,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#referenceCases")
         @DisplayName("JPEG XL encoded losslessly by libjxl decodes to every sample")
-        void jxl(Case test) {
+        void jxl(Case test) throws IOException, InterruptedException {
             var picture = picture(test);
             var jxl = OracleEncoders.jxl(picture, "lossless-" + test.seed());
             assertIdentity("JPEG XL " + test, picture, jxl, true);
@@ -250,7 +251,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#cjpegCases")
         @DisplayName("lossless JPEG encoded by libjpeg-turbo decodes to every sample, every predictor")
-        void cjpeg(Case test) {
+        void cjpeg(Case test) throws IOException, InterruptedException {
             OracleEncoders.assumeCjpegLossless();
             var picture = picture(test);
             var predictor = 1 + (int) (test.seed() % 7);
@@ -261,7 +262,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#cjpegScanCases")
         @DisplayName("lossless RGB JPEG encoded by libjpeg-turbo in a scan per component decodes to every sample")
-        void cjpegScans(Case test) {
+        void cjpegScans(Case test) throws IOException, InterruptedException {
             OracleEncoders.assumeCjpegLossless();
             var picture = picture(test);
             var predictor = 1 + (int) (test.seed() % 7);
@@ -275,7 +276,7 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0} {1}x{2}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#ffmpegLjpegCases")
         @DisplayName("lossless YCbCr JPEG encoded by ffmpeg decodes to every plane sample")
-        void ffmpegYcbcr(String pixelFormat, int width, int height) {
+        void ffmpegYcbcr(String pixelFormat, int width, int height) throws IOException, InterruptedException {
             OracleEncoders.assumeFfmpegEncoder("ljpeg");
             var random = new Random(width * 31L + height);
             var subsampled = pixelFormat.equals("yuvj420p");
@@ -377,7 +378,8 @@ class LosslessImageTest {
                 ImageEncoderOptions.lossless()));
     }
 
-    static void assertIdentity(String what, Picture source, byte[] encoded, boolean keepsDepth) {
+    static void assertIdentity(String what, Picture source, byte[] encoded, boolean keepsDepth) throws IOException,
+            InterruptedException {
         var decoded = decode(encoded);
         assertEquals(source.width(), decoded.width(), what + " width");
         assertEquals(source.height(), decoded.height(), what + " height");
@@ -394,7 +396,7 @@ class LosslessImageTest {
         }
     }
 
-    static Picture decode(byte[] encoded) {
+    static Picture decode(byte[] encoded) throws IOException, InterruptedException {
         return Images.decode(MediaSource.of(encoded), ImageDecoderOptions.builder().highBitDepth(true).keepChannels(true)
                 .build()).picture();
     }

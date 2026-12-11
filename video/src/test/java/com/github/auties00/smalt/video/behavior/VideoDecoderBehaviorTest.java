@@ -32,14 +32,14 @@ class VideoDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"matroska/vp9-vorbis.webm", "matroska/vp9-alpha.webm"})
     @DisplayName("video samples: identical frames under every source behavior and clean faults")
-    void sample(String sample) throws IOException {
+    void sample(String sample) throws Exception {
         ReaderAsserts.video(sample, Files.readAllBytes(SAMPLES.resolve(sample))).run();
     }
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"vp90-2-02-size-64x64.webm", "av1-av1-1-b8-03-sizeup.mkv"})
     @DisplayName("video smoke vectors: identical frames under every source behavior and clean faults")
-    void video(String name) throws IOException {
+    void video(String name) throws Exception {
         ReaderAsserts.video("vectors/" + name, Files.readAllBytes(Conformance.vector(name))).run();
     }
 
@@ -49,7 +49,7 @@ class VideoDecoderBehaviorTest {
             "avif-Microsoft-Tomsk_with_thumbnails.avif", "avif-Netflix-avis-alpha_video.avif",
             "avif-libavif-weld_sato_12B_8B_q0.avif"})
     @DisplayName("AVIF smoke vectors: identical pictures under every source behavior and clean faults")
-    void avif(String name) throws IOException {
+    void avif(String name) throws Exception {
         ImageDecoderAsserts.of("vectors/" + name, Files.readAllBytes(Conformance.vector(name))).run();
     }
 
@@ -62,7 +62,7 @@ class VideoDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"avif/derived.avif", "avif/sato.avif"})
     @DisplayName("AVIF samples decoded by region: identical pictures under every source behavior")
-    void avifSampleRegion(String sample) throws IOException {
+    void avifSampleRegion(String sample) throws Exception {
         RegionAsserts.behaviors("region/" + sample,
                 Files.readAllBytes(MODULE_SAMPLES.resolve(sample)));
     }
@@ -70,14 +70,14 @@ class VideoDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"avif/derived.avif", "avif/sato.avif"})
     @DisplayName("AVIF samples: identical pictures under every source behavior and clean faults")
-    void avifSample(String sample) throws IOException {
+    void avifSample(String sample) throws Exception {
         ImageDecoderAsserts.of(sample, Files.readAllBytes(MODULE_SAMPLES.resolve(sample))).run();
     }
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"valid-generic-brand.avif"})
     @DisplayName("AVIF fuzz seeds with only the generic HEIF brands: identical pictures under every source behavior")
-    void avifSeed(String name) throws IOException {
+    void avifSeed(String name) throws Exception {
         ImageDecoderAsserts.of("avif/" + name, Files.readAllBytes(Path.of("src", "test", "resources", "com", "github",
                 "auties00", "smalt", "video", "fuzz", "VideoFuzzTestInputs", "avif").resolve(name))).run();
     }
@@ -86,7 +86,7 @@ class VideoDecoderBehaviorTest {
     @ValueSource(strings = {"libavif-seine_sdr_gainmap_srgb.avif", "libavif-color_grid_alpha_grid_gainmap_nogrid.avif",
             "valid-tmap-multichannel.avif"})
     @DisplayName("AVIF gain maps: identical pictures, gain maps and auxiliary images under every source behavior")
-    void avifGainMap(String name) throws IOException {
+    void avifGainMap(String name) throws Exception {
         var data = name.startsWith("libavif-") ? Files.readAllBytes(Conformance.vector(name))
                 : Files.readAllBytes(Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video",
                 "fuzz", "VideoFuzzTestInputs", "avifGainMap").resolve(name));

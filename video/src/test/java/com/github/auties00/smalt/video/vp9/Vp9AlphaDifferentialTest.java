@@ -8,6 +8,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Skip;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.image.AlphaClips;
 import com.github.auties00.smalt.track.Codec;
@@ -24,6 +25,7 @@ import com.github.auties00.smalt.video.VideoReader;
 import com.github.auties00.smalt.video.VideoWriter;
 import com.github.auties00.smalt.video.VideoWriterOptions;
 import com.github.auties00.smalt.video.support.RawVideo;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -89,7 +91,7 @@ class Vp9AlphaDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("ffmpegStreams")
     @DisplayName("decodes libvpx's alpha WebM files to the frames and alpha planes of ffmpeg's libvpx-vp9 decoder")
-    void decodesFfmpeg(String label, int width, int height, List<String> options) {
+    void decodesFfmpeg(String label, int width, int height, List<String> options) throws Exception {
         var file = ffmpegClip(width, height, 16, options);
         var smalt = AlphaClips.read(file);
         assertEquals(16, smalt.size());
@@ -101,13 +103,14 @@ class Vp9AlphaDifferentialTest {
 
     @Test
     @DisplayName("the core sample made by tools/testdata/behavior decodes like ffmpeg's libvpx-vp9 decoder")
-    void coreSample() {
+    void coreSample() throws Exception {
         var file = Path.of("..", "core", "src", "test", "resources", "samples", "matroska", "vp9-alpha.webm");
         DECODE.assertFrames("vp9-alpha.webm", AlphaClips.ffmpegYuva(file, "libvpx-vp9"), concat(AlphaClips.read(file)),
                 AlphaClips.yuvaFrameSize(64, 48));
     }
 
-    private static Path write(String name, int width, int height, int frames, VideoWriterOptions.Builder options) {
+    private static Path write(String name, int width, int height, int frames, VideoWriterOptions.Builder options)
+            throws IOException, InterruptedException {
         var file = Scratch.directory("media-fixtures/vp9-alpha").resolve(name + ".webm");
         try (var sink = MediaSink.of(file);
              var writer = VideoWriter.open(sink, OutputContainer.WEBM, options.codec(Codec.VP9).alpha(true)
@@ -120,7 +123,8 @@ class Vp9AlphaDifferentialTest {
         return file;
     }
 
-    private static void assertMatchesFfmpeg(String label, Path file, int width, int height, int frames) {
+    private static void assertMatchesFfmpeg(String label, Path file, int width, int height, int frames)
+            throws Exception {
         Oracle.assertDecodesCleanly(file);
         var smalt = AlphaClips.read(file);
         assertEquals(frames, smalt.size(), label);
@@ -138,7 +142,7 @@ class Vp9AlphaDifferentialTest {
         @ParameterizedTest(name = "realtime={0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("decode in ffmpeg's libvpx-vp9 decoder to Smalt's frames, with the source alpha, real time or not")
-        void writer(boolean realtime) {
+        void writer(boolean realtime) throws Exception {
             var file = write("writer-" + realtime, 70, 42, 24, VideoWriterOptions.builder().realtime(realtime)
                     .bitrate(1_000_000).keyframeInterval(8));
             try (var source = MediaSource.of(file); var reader = VideoReader.open(source)) {
@@ -149,7 +153,7 @@ class Vp9AlphaDifferentialTest {
 
         @Test
         @DisplayName("seeking decodes from a key frame of both streams to the frames of a linear decode")
-        void seek() {
+        void seek() throws Exception {
             var file = write("seek", 48, 32, 30, VideoWriterOptions.builder().keyframeInterval(5));
             var linear = AlphaClips.read(file);
             try (var source = MediaSource.of(file); var reader = VideoReader.open(source)) {
@@ -165,7 +169,7 @@ class Vp9AlphaDifferentialTest {
 
         @Test
         @DisplayName("a 10-bit stream carries an 8-bit alpha stream, rescaled to 10 bits by a high bit depth decode")
-        void highBitDepth() {
+        void highBitDepth() throws Exception {
             var width = 40;
             var height = 24;
             var options = Vp9EncoderOptions.ofQuality(20).toBuilder().speed(Vp9EncoderSpeed.SPEED_4)
@@ -184,12 +188,12 @@ class Vp9AlphaDifferentialTest {
             assertEquals(8, packets.size());
             var narrow = new ArrayList<byte[]>();
             try (var decoder = VideoDecoders.create(track)) {
-                packets.forEach(packet -> Codecs.decode(decoder, packet,
+                Throwing.forEach(packets, packet -> Codecs.decode(decoder, packet,
                         frame -> narrow.add(AlphaClips.alpha(frame.picture()))));
             }
             var deep = new ArrayList<byte[]>();
             try (var decoder = VideoDecoders.create(track, VideoDecoderOptions.builder().highBitDepth(true).build())) {
-                packets.forEach(packet -> Codecs.decode(decoder, packet, frame -> {
+                Throwing.forEach(packets, packet -> Codecs.decode(decoder, packet, frame -> {
                     var picture = assertInstanceOf(Yuv16Picture.class, frame.picture());
                     assertEquals(10, picture.bitDepth());
                     deep.add(AlphaClips.alpha(picture));
@@ -215,7 +219,7 @@ class Vp9AlphaDifferentialTest {
                             .build()));
         }
 
-        private static List<Packet> encode(Vp9EncoderOptions options, int frames) {
+        private static List<Packet> encode(Vp9EncoderOptions options, int frames) throws Exception {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp9Encoder(64, 48, options)) {
                 for (var index = 0; index < frames; index++) {
@@ -230,7 +234,7 @@ class Vp9AlphaDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("mainStreams")
         @DisplayName("the alpha stream leaves the main stream byte for byte as it is without alpha")
-        void mainStreamUnchanged(String label, Vp9EncoderOptions options) {
+        void mainStreamUnchanged(String label, Vp9EncoderOptions options) throws Exception {
             var opaque = encode(options, 24);
             var transparent = encode(options.toBuilder().alpha(true).build(), 24);
             assertEquals(opaque.size(), transparent.size(), label);
@@ -243,7 +247,7 @@ class Vp9AlphaDifferentialTest {
 
         @Test
         @DisplayName("frames the real-time rate control drops take their alpha frames with them")
-        void droppedFrames() {
+        void droppedFrames() throws Exception {
             var width = 64;
             var height = 48;
             var options = Vp9EncoderOptions.forRealtime().toBuilder().frameRate(new Rational(10, 1)).bitrate(8_000)
@@ -323,7 +327,7 @@ class Vp9AlphaDifferentialTest {
             "chromium-bear-vp9a-444.webm,yuv444p", "chromium-bear-vp9a-420-10bit.webm,yuv420p10le",
             "chromium-bear-vp9a-422-10bit.webm,yuv422p10le", "chromium-bear-vp9a-444-10bit.webm,yuv444p10le"})
     @DisplayName("decodes Chromium's alpha files to libvpx-vp9's frames and alpha planes")
-    void chromiumFiles(String name, String pixelFormat) throws java.io.IOException {
+    void chromiumFiles(String name, String pixelFormat) throws Exception {
         Oracle.assumeEncoder("libvpx-vp9");
         var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
         var stream = RawVideo.demux(file);

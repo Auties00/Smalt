@@ -9,10 +9,12 @@ import com.github.auties00.smalt.audio.DoubleAudioBuffer;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxerOptions;
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.transcode.OutputContainer;
 
+import java.io.IOException;
 import javax.sound.sampled.AudioFileFormat;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
@@ -262,7 +264,7 @@ final class EncodedFiles {
          * @param sink the output, not closed by the encoder
          * @return the encoder, which the caller finishes and closes
          */
-        PcmEncoder open(AudioFormat input, MediaSink sink) {
+        PcmEncoder open(AudioFormat input, MediaSink sink) throws IOException {
             return open(input, AudioSystem.NOT_SPECIFIED, AudioSystem.NOT_SPECIFIED, sink);
         }
 
@@ -278,33 +280,38 @@ final class EncodedFiles {
          * @param sink the output, not closed by the encoder
          * @return the encoder, which the caller finishes and closes
          * @throws IllegalArgumentException if the codec cannot code the input, or the coded format asked for
+         * @throws IOException if writing the sink fails
          */
-        PcmEncoder open(AudioFormat input, int outputRate, int outputChannels, MediaSink sink) {
-            var rate = Math.round(input.getSampleRate());
-            var layout = SampledAudio.layoutOf(input);
-            var builder = AudioWriterOptions.of(rate, layout).toBuilder().codec(codec);
-            var integer = PcmEncoder.isInteger(input);
-            if (codec == Codec.FLAC || codec == Codec.ALAC) {
-                builder.bitsPerSample(integer ? input.getSampleSizeInBits()
-                        : AudioFormat.Encoding.PCM_FLOAT.equals(input.getEncoding()) ? 24 : 16);
-            }
-            fixedFormat(codec, builder);
-            if (outputRate != AudioSystem.NOT_SPECIFIED) {
-                builder.outputSampleRate(outputRate);
-            }
-            if (outputChannels != AudioSystem.NOT_SPECIFIED) {
-                builder.outputLayout(ChannelLayout.defaultFor(outputChannels));
-            }
-            var options = builder.build();
-            if (!rf64) {
-                return new PcmEncoder(AudioWriter.open(sink, container, options), input);
-            }
-            var muxer = new WavMuxer(sink, WavMuxerOptions.rf64());
+        PcmEncoder open(AudioFormat input, int outputRate, int outputChannels, MediaSink sink) throws IOException {
             try {
-                return new PcmEncoder(AudioWriter.open(muxer, options), input);
-            } catch (RuntimeException exception) {
-                muxer.close();
-                throw exception;
+                var rate = Math.round(input.getSampleRate());
+                var layout = SampledAudio.layoutOf(input);
+                var builder = AudioWriterOptions.of(rate, layout).toBuilder().codec(codec);
+                var integer = PcmEncoder.isInteger(input);
+                if (codec == Codec.FLAC || codec == Codec.ALAC) {
+                    builder.bitsPerSample(integer ? input.getSampleSizeInBits()
+                            : AudioFormat.Encoding.PCM_FLOAT.equals(input.getEncoding()) ? 24 : 16);
+                }
+                fixedFormat(codec, builder);
+                if (outputRate != AudioSystem.NOT_SPECIFIED) {
+                    builder.outputSampleRate(outputRate);
+                }
+                if (outputChannels != AudioSystem.NOT_SPECIFIED) {
+                    builder.outputLayout(ChannelLayout.defaultFor(outputChannels));
+                }
+                var options = builder.build();
+                if (!rf64) {
+                    return new PcmEncoder(AudioWriter.open(sink, container, options), input);
+                }
+                var muxer = new WavMuxer(sink, WavMuxerOptions.rf64());
+                try {
+                    return new PcmEncoder(AudioWriter.open(muxer, options), input);
+                } catch (RuntimeException exception) {
+                    muxer.close();
+                    throw exception;
+                }
+            } catch (InterruptedException exception) {
+                throw Interruptions.restore(exception);
             }
         }
     }
@@ -392,30 +399,38 @@ final class EncodedFiles {
          * @param offset the index of the first byte
          * @param frames the number of frames, at most {@link #BLOCK_FRAMES}
          */
-        void write(byte[] data, int offset, int frames) {
-            if (frames == 0) {
-                return;
-            }
-            if (integers != null) {
-                SampledAudio.readIntegers(data, offset, frames, format, integers.planes(), 0);
-                integers.setFrames(frames);
-                writer.write(integers);
-            } else if (doubles != null) {
-                SampledAudio.readDoubles(data, offset, frames, format, doubles.planes(), 0);
-                doubles.setFrames(frames);
-                writer.write(doubles);
-            } else {
-                SampledAudio.read(data, offset, frames, format, floats.planes(), 0);
-                floats.setFrames(frames);
-                writer.write(floats);
+        void write(byte[] data, int offset, int frames) throws IOException {
+            try {
+                if (frames == 0) {
+                    return;
+                }
+                if (integers != null) {
+                    SampledAudio.readIntegers(data, offset, frames, format, integers.planes(), 0);
+                    integers.setFrames(frames);
+                    writer.write(integers);
+                } else if (doubles != null) {
+                    SampledAudio.readDoubles(data, offset, frames, format, doubles.planes(), 0);
+                    doubles.setFrames(frames);
+                    writer.write(doubles);
+                } else {
+                    SampledAudio.read(data, offset, frames, format, floats.planes(), 0);
+                    floats.setFrames(frames);
+                    writer.write(floats);
+                }
+            } catch (InterruptedException exception) {
+                throw Interruptions.restore(exception);
             }
         }
 
         /**
          * Encodes the rest and completes the file.
          */
-        void finish() {
-            writer.finish();
+        void finish() throws IOException {
+            try {
+                writer.finish();
+            } catch (InterruptedException exception) {
+                throw Interruptions.restore(exception);
+            }
         }
 
         @Override

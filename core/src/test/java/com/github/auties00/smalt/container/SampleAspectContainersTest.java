@@ -9,6 +9,7 @@ import com.github.auties00.smalt.Media;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Interlacing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -70,7 +71,7 @@ class SampleAspectContainersTest {
     record Demuxed(VideoTrack video, List<Packet> packets) {
     }
 
-    static Demuxed demux(byte[] bytes) {
+    static Demuxed demux(byte[] bytes) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(bytes))) {
             var video = demuxer.tracks().stream().filter(VideoTrack.class::isInstance).map(VideoTrack.class::cast)
                     .findFirst().orElseThrow();
@@ -84,14 +85,14 @@ class SampleAspectContainersTest {
         }
     }
 
-    static Demuxed demux(Path file) {
+    static Demuxed demux(Path file) throws IOException, InterruptedException {
         return demux(Fixtures.read(file));
     }
 
     /**
      * The base clip with a track that declares neither a sample aspect ratio nor a scan.
      */
-    static Demuxed plain() {
+    static Demuxed plain() throws IOException, InterruptedException {
         var base = demux(base());
         return new Demuxed(base.video().toBuilder().noSampleAspectRatio().noInterlacing().build(), base.packets());
     }
@@ -109,16 +110,16 @@ class SampleAspectContainersTest {
         FRAGMENTED_MP4(sink -> new FragmentedMp4Muxer(sink), "mp4"),
         MATROSKA(sink -> new MatroskaMuxer(sink), "mkv");
 
-        final Function<MediaSink, Muxer> factory;
+        final Throwing.Function<MediaSink, Muxer> factory;
         final String extension;
 
-        Target(Function<MediaSink, Muxer> factory, String extension) {
+        Target(Throwing.Function<MediaSink, Muxer> factory, String extension) {
             this.factory = factory;
             this.extension = extension;
         }
     }
 
-    static byte[] mux(Target target, VideoTrack track, List<Packet> packets) {
+    static byte[] mux(Target target, VideoTrack track, List<Packet> packets) throws Exception {
         var sink = MediaSink.memory();
         try (var muxer = target.factory.apply(sink)) {
             muxer.addTrack(track);
@@ -191,7 +192,7 @@ class SampleAspectContainersTest {
         @CsvSource({"mp4, 16:9, 16/11", "mov, 16:9, 16/11", "mkv, 16:9, 16/11", "mkv, 4:3, 12/11", "mp4, 2.35, -",
                 "mkv, 2.35, -"})
         @DisplayName("reads the sample aspect ratio ffprobe reports")
-        void aspect(String extension, String aspect, String expected) {
+        void aspect(String extension, String aspect, String expected) throws IOException, InterruptedException {
             var file = remuxed(extension, "-aspect", aspect);
             var video = demux(file).video();
             var ratio = video.sampleAspectRatio().orElseThrow();
@@ -205,7 +206,7 @@ class SampleAspectContainersTest {
 
         @Test
         @DisplayName("reads the square samples ffmpeg declares in MP4, and none from Matroska without a display size")
-        void square() {
+        void square() throws IOException, InterruptedException {
             assertEquals(Optional.of(new Rational(1, 1)), demux(base()).video().sampleAspectRatio());
             assertEquals(Optional.empty(), demux(remuxed("mkv")).video().sampleAspectRatio());
         }
@@ -214,7 +215,7 @@ class SampleAspectContainersTest {
         @CsvSource({"tt, TOP_FIELD_FIRST_SEPARATED", "bb, BOTTOM_FIELD_FIRST_SEPARATED", "tb, TOP_FIELD_FIRST",
                 "bt, BOTTOM_FIELD_FIRST", "progressive, PROGRESSIVE"})
         @DisplayName("reads the Matroska field order ffprobe reports")
-        void matroskaFieldOrder(String order, Interlacing expected) {
+        void matroskaFieldOrder(String order, Interlacing expected) throws IOException, InterruptedException {
             var file = remuxed("mkv", "-field_order", order);
             assertEquals(Optional.of(expected), demux(file).video().interlacing());
             assertEquals(order, probe(file).get("field_order"));
@@ -222,7 +223,7 @@ class SampleAspectContainersTest {
 
         @Test
         @DisplayName("reads the field order of Matroska and MP4 files")
-        void fields() {
+        void fields() throws IOException, InterruptedException {
             // ffmpeg's Matroska muxer always writes FlagInterlaced, its MP4 muxer writes no fiel for H.264
             assertEquals(Optional.of(Interlacing.PROGRESSIVE), demux(remuxed("mkv")).video().interlacing());
             assertEquals(Optional.empty(), demux(base()).video().interlacing());
@@ -231,7 +232,7 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "ProRes top {0}")
         @CsvSource({"1, tb, TOP_FIELD_FIRST", "0, bt, BOTTOM_FIELD_FIRST"})
         @DisplayName("reads the QuickTime fiel box of interlaced ProRes")
-        void quickTimeFields(int top, String order, Interlacing expected) {
+        void quickTimeFields(int top, String order, Interlacing expected) throws IOException, InterruptedException {
             var file = Fixtures.ffmpeg("mov", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.2"),
                     List.of("-c:v", "prores_ks", "-flags", "+ildct", "-top", Integer.toString(top), "-field_order", order));
             var video = demux(file).video();
@@ -243,7 +244,7 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "Theora -aspect {0}")
         @CsvSource({"16:9, 16/11", "4:3, 12/11", "11:9, -"})
         @DisplayName("reads the pixel aspect ratio of an Ogg Theora identification header")
-        void theora(String aspect, String expected) {
+        void theora(String aspect, String expected) throws IOException, InterruptedException {
             var file = Fixtures.ffmpeg("ogv", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.2"),
                     List.of("-c:v", "libtheora", "-aspect", aspect));
             var ratio = demux(file).video().sampleAspectRatio();
@@ -259,7 +260,7 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "setsar {0}")
         @CsvSource({"10/11, 10, 11", "64/45, 64, 45", "1/1, 1, 1"})
         @DisplayName("reads the ratio the H.264 sequence parameter set signals in MPEG-TS")
-        void transportStream(String sar, long numerator, long denominator) {
+        void transportStream(String sar, long numerator, long denominator) throws IOException, InterruptedException {
             var file = Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.4"),
                     List.of("-vf", "setsar=" + sar, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
             var ratio = demux(file).video().sampleAspectRatio();
@@ -269,7 +270,7 @@ class SampleAspectContainersTest {
 
         @Test
         @DisplayName("reads the pasp of an uncompressed QuickTime movie")
-        void quickTimeAspect() {
+        void quickTimeAspect() throws IOException, InterruptedException {
             var file = Fixtures.ffmpeg("mov", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.2"),
                     List.of("-c:v", "rawvideo", "-pix_fmt", "uyvy422", "-aspect", "4:3"));
             var video = demux(file).video();
@@ -300,7 +301,7 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "{0} sar {1} scan {2}")
         @MethodSource("com.github.auties00.smalt.container.SampleAspectContainersTest#declarations")
         @DisplayName("write what the track declares, read back by Smalt and by ffprobe")
-        void declared(Target target, Rational ratio, Interlacing scan, @TempDir Path directory) {
+        void declared(Target target, Rational ratio, Interlacing scan, @TempDir Path directory) throws Exception {
             var source = plain();
             var builder = source.video().toBuilder();
             if (ratio != null) {
@@ -331,7 +332,7 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Target.class)
         @DisplayName("write no aspect or field metadata for a track that declares none")
-        void undeclared(Target target) {
+        void undeclared(Target target) throws Exception {
             var source = plain();
             var bytes = mux(target, source.video(), source.packets());
             var read = demux(bytes).video();
@@ -353,7 +354,7 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Target.class)
         @DisplayName("write a ratio declared on a track of unknown size, or reject the size as before")
-        void unknownSize(Target target) {
+        void unknownSize(Target target) throws Exception {
             var source = plain();
             var track = source.video().toBuilder().width(0).height(0).sampleAspectRatio(new Rational(16, 11)).build();
             if (target == Target.MATROSKA) {
@@ -367,7 +368,7 @@ class SampleAspectContainersTest {
 
         @Test
         @DisplayName("store an inexact Matroska display width as a display aspect ratio and an exact one in pixels")
-        void matroskaUnits() {
+        void matroskaUnits() throws Exception {
             var source = plain();
             var exact = header(mux(Target.MATROSKA, source.video().toBuilder().sampleAspectRatio(new Rational(12, 11))
                     .build(), source.packets()));
@@ -384,7 +385,7 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "ProRes sar {0} scan {1}")
         @CsvSource({"16/11, BOTTOM_FIELD_FIRST", "8/9, TOP_FIELD_FIRST_SEPARATED", "1/1, PROGRESSIVE"})
         @DisplayName("write the declared ratio and scan into a QuickTime Motion-JPEG entry")
-        void quickTime(String sar, String scan, @TempDir Path directory) {
+        void quickTime(String sar, String scan, @TempDir Path directory) throws IOException, InterruptedException {
             var mjpeg = demux(Fixtures.ffmpeg("mov", List.of("-f", "lavfi", "-i",
                     "testsrc2=size=176x144:rate=25:duration=0.2"), List.of("-c:v", "mjpeg")));
             var builder = mjpeg.video().toBuilder().noSampleAspectRatio().noInterlacing();
@@ -421,7 +422,7 @@ class SampleAspectContainersTest {
     class Chains {
         @Test
         @DisplayName("MP4 -> Matroska -> MP4 keeps the sample aspect ratio and the field order")
-        void mp4Matroska() {
+        void mp4Matroska() throws Exception {
             var source = plain();
             var track = source.video().toBuilder().sampleAspectRatio(new Rational(40, 33))
                     .interlacing(Interlacing.BOTTOM_FIELD_FIRST_SEPARATED).build();
@@ -448,7 +449,7 @@ class SampleAspectContainersTest {
 
         @Test
         @DisplayName("ignores a pasp box with a zero spacing or too short, and a fiel box with another field count")
-        void mp4() {
+        void mp4() throws IOException, InterruptedException {
             var aspect = remuxed("mp4", "-aspect", "16:9");
             assertEquals(Optional.empty(), demux(patched(aspect, "pasp", 4, new byte[4])).video().sampleAspectRatio());
             assertEquals(Optional.empty(), demux(patched(aspect, "pasp", 8, new byte[4])).video().sampleAspectRatio());
@@ -469,7 +470,7 @@ class SampleAspectContainersTest {
 
         @Test
         @DisplayName("survive the ffprobe-checked files truncated at every 97th byte")
-        void truncated() {
+        void truncated() throws IOException, InterruptedException {
             for (var file : List.of(remuxed("mp4", "-aspect", "16:9"), remuxed("mkv", "-aspect", "16:9", "-field_order", "tt"))) {
                 var bytes = Fixtures.read(file);
                 for (var length = 0; length < Math.min(bytes.length, 6000); length += 97) {
@@ -494,7 +495,7 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"mkv", "mp4"})
         @DisplayName("reports the container's ratio and scan as ffprobe does")
-        void probe(String extension) {
+        void probe(String extension) throws IOException, InterruptedException {
             var file = extension.equals("mkv") ? remuxed(extension, "-aspect", "16:9", "-field_order", "tb")
                     : remuxed(extension, "-aspect", "16:9");
             var video = Media.probe(file).videoStreams().getFirst();
@@ -507,7 +508,7 @@ class SampleAspectContainersTest {
 
         @Test
         @DisplayName("falls back to the ratio of the H.264 sequence parameter set when the container declares none")
-        void bitstream(@TempDir Path directory) {
+        void bitstream(@TempDir Path directory) throws Exception {
             var signaled = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.2"),
                     List.of("-vf", "setsar=10/11", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
             var source = demux(signaled);

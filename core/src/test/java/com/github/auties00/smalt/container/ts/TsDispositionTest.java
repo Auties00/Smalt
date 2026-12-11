@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.TrackDisposition;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,7 +49,7 @@ class TsDispositionTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"smalt-dvbsub-hard-of-hearing.ts, true", "fate-sub-dvbsubtest_filter.ts, false"})
     @DisplayName("DVB subtitles for the hard of hearing are hearing impaired, as ffprobe reads them")
-    void dvbSubtitles(String vector, boolean hardOfHearing) {
+    void dvbSubtitles(String vector, boolean hardOfHearing) throws IOException, InterruptedException {
         // the generated stream is the FATE sample with its subtitling_type 0x10 moved to 0x20
         var file = Conformance.vector(vector);
         var probed = ffprobeHearingImpaired(file);
@@ -76,7 +77,7 @@ class TsDispositionTest {
             // 56 05 'rus' 09 00: teletext_type 1, the initial page
             "tsduck-test-150.ts, 1034, false"})
     @DisplayName("a teletext subtitle page for hearing impaired people is hearing impaired, other pages are not")
-    void teletext(String vector, int pid, boolean hearingImpaired) {
+    void teletext(String vector, int pid, boolean hearingImpaired) throws IOException, InterruptedException {
         try (var demuxer = new TsDemuxer(MediaSource.of(Conformance.vector(vector)))) {
             var teletext = demuxer.tracks().stream().filter(track -> track.id() == pid).findFirst().orElseThrow();
             assertEquals(Codec.DVB_TELETEXT, teletext.codec());
@@ -87,7 +88,7 @@ class TsDispositionTest {
 
     @Test
     @DisplayName("the tag editor reports the disposition of a subtitle track for the hard of hearing")
-    void tagEditor() {
+    void tagEditor() throws IOException, InterruptedException {
         var tags = TagEditor.read(Conformance.vector("smalt-dvbsub-hard-of-hearing.ts"));
         assertEquals(1, tags.tracks().stream()
                 .filter(track -> track.disposition().contains(TrackDisposition.HEARING_IMPAIRED)).count());

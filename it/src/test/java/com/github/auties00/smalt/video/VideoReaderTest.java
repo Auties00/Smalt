@@ -6,6 +6,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class VideoReaderTest {
     @Test
     @DisplayName("decodes every frame of a VP8 WebM in presentation order")
-    void vp8() {
+    void vp8() throws Exception {
         var file = Fixtures.testVideo("webm", 160, 120, 1, List.of("-c:v", "libvpx", "-b:v", "300k", "-an"));
         try (var reader = VideoReader.open(MediaSource.of(Fixtures.read(file)))) {
             assertEquals(ContainerFormat.MATROSKA, reader.format());
@@ -41,7 +42,7 @@ class VideoReaderTest {
 
     @Test
     @DisplayName("decodes every frame of VP9 in WebM and MP4 in presentation order")
-    void vp9() {
+    void vp9() throws Exception {
         for (var extension : List.of("webm", "mp4")) {
             var file = Fixtures.testVideo(extension, 160, 120, 1, List.of("-c:v", "libvpx-vp9", "-b:v", "300k", "-an"));
             try (var reader = VideoReader.open(MediaSource.of(Fixtures.read(file)))) {
@@ -62,7 +63,7 @@ class VideoReaderTest {
 
     @Test
     @DisplayName("decodes H.264 with B-frames in MP4 and Matroska in presentation order from time zero")
-    void h264() {
+    void h264() throws Exception {
         for (var extension : List.of("mp4", "mkv")) {
             var file = Fixtures.testVideo(extension, 176, 144, 1, List.of("-c:v", "libx264", "-bf", "3", "-an"));
             try (var reader = VideoReader.open(MediaSource.of(Fixtures.read(file)))) {
@@ -83,7 +84,7 @@ class VideoReaderTest {
 
     @Test
     @DisplayName("pulls frames one at a time until the end, then seeks back into a WebM")
-    void earlyStop() {
+    void earlyStop() throws Exception {
         var file = Fixtures.testVideo("webm", 64, 48, 1, List.of("-c:v", "libvpx", "-an"));
         try (var reader = VideoReader.open(MediaSource.of(Fixtures.read(file)))) {
             var first = reader.read();

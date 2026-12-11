@@ -102,6 +102,7 @@ public final class MacCaptureBackend implements CaptureBackend {
      *
      * @implNote This implementation selects the camera's Motion-JPEG, H.264 or HEVC format and reads
      * its samples in the device's native format.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
@@ -144,6 +145,7 @@ public final class MacCaptureBackend implements CaptureBackend {
      * BT.2100 PQ.
      *
      * @throws CaptureException.Unsupported if this macOS is older than 15
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
@@ -176,6 +178,7 @@ public final class MacCaptureBackend implements CaptureBackend {
      * {@inheritDoc}
      *
      * @throws CaptureException.Unsupported if ScreenCaptureKit is missing (macOS before 12.3)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {

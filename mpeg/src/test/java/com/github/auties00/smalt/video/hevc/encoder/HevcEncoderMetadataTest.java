@@ -65,7 +65,8 @@ class HevcEncoderMetadataTest {
                         .dolbyVisionRpu(rpu(5)).build());
     }
 
-    private static HevcEncoderHarness.Encoded encode(HevcEncoderOptions options, List<FrameSideData> sides) {
+    private static HevcEncoderHarness.Encoded encode(HevcEncoderOptions options, List<FrameSideData> sides)
+            throws Exception {
         var pictures = HevcEncoderHarness.sequence(48, 32, sides.size(), 11);
         var packets = new ArrayList<Packet>();
         try (var encoder = new HevcEncoder(48, 32, options)) {
@@ -81,7 +82,7 @@ class HevcEncoderMetadataTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(HevcPacketFormat.class)
     @DisplayName("every entry comes back from Smalt's decoder and those ffprobe reads from ffprobe")
-    void roundTrip(HevcPacketFormat format) {
+    void roundTrip(HevcPacketFormat format) throws Exception {
         var sides = sides();
         var options = HevcEncoderOptions.builder().packetFormat(format).frameRate(RATE).bFrames(2)
                 .pictureHash(HevcPictureHash.MD5).build();
@@ -130,7 +131,7 @@ class HevcEncoderMetadataTest {
 
     @Test
     @DisplayName("HM's TAppDecoder verifies every picture and parses the time codes as written")
-    void hm() throws IOException {
+    void hm() throws Exception {
         Oracle.assume(Oracle.Tool.HMDEC);
         var sides = sides();
         var options = HevcEncoderOptions.builder().frameRate(RATE).bFrames(2).pictureHash(HevcPictureHash.MD5)
@@ -160,7 +161,7 @@ class HevcEncoderMetadataTest {
 
     @Test
     @DisplayName("an interlaced frame's metadata goes with its first field and comes back on the woven frame")
-    void interlaced() {
+    void interlaced() throws Exception {
         var sides = sides();
         var options = HevcEncoderOptions.builder().frameRate(RATE).bFrames(0).fieldOrder(FieldOrder.TOP_FIRST)
                 .build();

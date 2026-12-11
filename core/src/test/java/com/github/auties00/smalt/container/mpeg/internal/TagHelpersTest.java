@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.mpeg.internal;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -70,7 +71,7 @@ class TagHelpersTest {
         return output.toByteArray();
     }
 
-    static Map<String, String> parse(byte[] data, long[] end) {
+    static Map<String, String> parse(byte[] data, long[] end) throws IOException, InterruptedException {
         var metadata = new LinkedHashMap<String, String>();
         end[0] = Id3v2.skip(MediaSource.of(data), 0, data.length, metadata);
         return metadata;
@@ -82,7 +83,7 @@ class TagHelpersTest {
         @ParameterizedTest(name = "encoding {0}")
         @ValueSource(ints = {0, 1, 2, 3})
         @DisplayName("decodes text frames in every encoding of version 2.3")
-        void encodings(int encoding) {
+        void encodings(int encoding) throws IOException, InterruptedException {
             var value = encoding == 0 ? "Caf\u00e9" : "Caf\u00e9 \u266b";
             var body = frame(3, "TIT2", text(encoding, value), 0);
             var data = tag(3, 0, body, false);
@@ -93,7 +94,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("maps version 2.2 identifiers and skips version 2.4 footers")
-        void versions() {
+        void versions() throws IOException, InterruptedException {
             var v22 = tag(2, 0, frame(2, "TT2", text(0, "Old"), 0), false);
             var v24 = tag(4, 0x10, frame(4, "TPE1", text(3, "Artist\u0000Other"), 0), true);
             var both = new byte[v22.length + v24.length + 4];
@@ -108,7 +109,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("reverses whole-tag unsynchronization of version 2.3 and per-frame unsynchronization of 2.4")
-        void unsynchronization() {
+        void unsynchronization() throws IOException, InterruptedException {
             var payload = text(0, "A\u00ff\u00e0B");
             var v23Body = frame(3, "TALB", payload, 0);
             var unsynced = new ByteArrayOutputStream();
@@ -133,7 +134,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("decodes TXXX and COMM frames and skips an extended header")
-        void userFrames() {
+        void userFrames() throws IOException, InterruptedException {
             var txxx = frame(3, "TXXX", text(3, "REPLAYGAIN\u0000-6.5 dB"), 0);
             var comm = frame(3, "COMM", concat(new byte[]{3, 'e', 'n', 'g'}, "desc\u0000A comment".getBytes(StandardCharsets.UTF_8)), 0);
             var extended = new byte[]{0, 0, 0, 6, 0, 0, 0, 0, 0, 0};
@@ -145,7 +146,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("skips an oversized tag without decoding it and rejects invalid headers")
-        void limits() {
+        void limits() throws IOException, InterruptedException {
             var huge = new byte[(2 << 20) + 100];
             var header = tag(3, 0, new byte[0], false);
             System.arraycopy(header, 0, huge, 0, 6);
@@ -218,7 +219,7 @@ class TagHelpersTest {
             return (content + size + "LYRICS200").getBytes(StandardCharsets.US_ASCII);
         }
 
-        long end(byte[]... parts) {
+        long end(byte[]... parts) throws IOException, InterruptedException {
             var audio = new byte[1000];
             var data = audio;
             for (var part : parts) {
@@ -229,7 +230,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("peels off every combination of trailing tags")
-        void combinations() {
+        void combinations() throws IOException, InterruptedException {
             assertEquals(1000, end());
             assertEquals(1000, end(id3v1(false)));
             assertEquals(1000, end(id3v1(true)));
@@ -243,7 +244,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("probes tags that fit in the tail block with one read and reads again only for larger ones")
-        void tailReads() {
+        void tailReads() throws IOException, InterruptedException {
             var small = concat(concat(new byte[100_000], ape(true, 300)), id3v1(true));
             var source = new CountingSource(small);
             assertEquals(100_000, TrailingTags.audioEnd(source, 0, small.length));
@@ -261,7 +262,7 @@ class TagHelpersTest {
         @ParameterizedTest(name = "chunk {0}")
         @ValueSource(ints = {1, 97, 4096, Integer.MAX_VALUE})
         @DisplayName("finds the same end through a tail block as reading the source directly")
-        void tailEquivalence(int chunk) {
+        void tailEquivalence(int chunk) throws IOException, InterruptedException {
             var random = new java.util.SplittableRandom(chunk);
             for (var round = 0; round < 300; round++) {
                 var data = new byte[1000 + random.nextInt(3000)];
@@ -286,7 +287,7 @@ class TagHelpersTest {
             return ("LYRICSBEGIN" + text + "LYRICSEND").getBytes(StandardCharsets.US_ASCII);
         }
 
-        List<TrailingTags.Region> regions(byte[]... parts) {
+        List<TrailingTags.Region> regions(byte[]... parts) throws IOException, InterruptedException {
             var data = new byte[1000];
             for (var part : parts) {
                 data = concat(data, part);
@@ -296,7 +297,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("reports the kind, offset and size of every trailing tag in file order")
-        void regionLayout() {
+        void regionLayout() throws IOException, InterruptedException {
             var ape = ape(true, 40);
             var lyrics = lyrics();
             var appended = tag(4, 0x10, frame(4, "TIT2", text(0, "t"), 0), true);
@@ -313,7 +314,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("finds a Lyrics3v1 block only right before an ID3v1 tag")
-        void lyrics3v1() {
+        void lyrics3v1() throws IOException, InterruptedException {
             var block = lyrics3v1("[00:01]la la");
             assertEquals(List.of(new TrailingTags.Region(TrailingTags.Kind.LYRICS3, 1000, block.length),
                     new TrailingTags.Region(TrailingTags.Kind.ID3V1, 1000 + block.length, 128)), regions(block, id3v1(false)));
@@ -326,7 +327,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("requires an appended ID3v2 tag to be a version 2.4 tag whose header matches its footer")
-        void appendedValidation() {
+        void appendedValidation() throws IOException, InterruptedException {
             var appended = tag(4, 0x10, frame(4, "TIT2", text(0, "t"), 0), true);
             var noHeader = appended.clone();
             noHeader[0] = 'X';
@@ -351,7 +352,8 @@ class TagHelpersTest {
             return concat(concat(concat(new byte[1000], appended), apeTag), v1);
         }
 
-        static Map<String, String> readMetadata(byte[] data, Id3v2.Merge merge, Map<String, String> leading) {
+        static Map<String, String> readMetadata(byte[] data, Id3v2.Merge merge, Map<String, String> leading)
+                throws IOException, InterruptedException {
             var tail = new TrailingTags.Tail(MediaSource.of(data), 0);
             tail.load(data.length);
             var metadata = new LinkedHashMap<>(leading);
@@ -361,7 +363,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("lets an appended ID3v2 tag replace the leading ID3v2 fields, then adds the missing APE and ID3v1 fields")
-        void metadataReplace() {
+        void metadataReplace() throws IOException, InterruptedException {
             var metadata = readMetadata(metadataFixture(), Id3v2.Merge.REPLACE, Map.of("TPE1", "Leading artist"));
             assertEquals("Appended title", metadata.get("TIT2"));
             assertEquals("Appended album", metadata.get("TALB"));
@@ -374,7 +376,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("lets an appended ID3v2 tag only add missing fields when the main tags are in another format")
-        void metadataFill() {
+        void metadataFill() throws IOException, InterruptedException {
             var leading = new LinkedHashMap<String, String>();
             leading.put("TPE1", "Leading artist");
             leading.put("TIT2", "Vorbis");
@@ -388,7 +390,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("lets an appended ID3v2 tag flagged as an update replace only the values it holds")
-        void updateFlag() {
+        void updateFlag() throws IOException, InterruptedException {
             var extended = new byte[]{0, 0, 0, 6, 1, 0x40};
             var update = tag(4, 0x50, concat(extended, frame(4, "TIT2", text(3, "Updated"), 0)), true);
             var metadata = readMetadata(concat(new byte[1000], update), Id3v2.Merge.REPLACE,
@@ -403,7 +405,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("counts the APE header only when the footer flags it and it is present")
-        void apeHeaderFlag() {
+        void apeHeaderFlag() throws IOException, InterruptedException {
             var withHeader = ape(true, 40);
             assertEquals(1000, end(withHeader));
             var footerOnly = java.util.Arrays.copyOfRange(withHeader, 32, withHeader.length);
@@ -414,7 +416,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("finds a Lyrics3v1 block before an enhanced ID3v1 tag")
-        void lyrics3v1Enhanced() {
+        void lyrics3v1Enhanced() throws IOException, InterruptedException {
             var block = lyrics3v1("[00:01]la la");
             assertEquals(1000, end(block, id3v1(true)));
         }
@@ -426,13 +428,14 @@ class TagHelpersTest {
                 return tag(4, 0, frame(4, "SEEK", ByteBuffer.allocate(4).putInt((int) offset).array(), 0), false);
             }
 
-            List<TrailingTags.Region> located(byte[] data, long target, long end) {
+            List<TrailingTags.Region> located(byte[] data, long target, long end) throws IOException,
+                    InterruptedException {
                 return TrailingTags.seekRegions(new TrailingTags.Tail(MediaSource.of(data), 0), target, 0, end);
             }
 
             @Test
             @DisplayName("follows a chain of SEEK frames through tags inside the audio")
-            void chain() {
+            void chain() throws IOException, InterruptedException {
                 var last = tag(4, 0, frame(4, "TIT2", text(3, "x"), 0), false);
                 var first = seekTag(50);
                 var data = concat(concat(concat(concat(new byte[100], first), new byte[50]), last), new byte[100]);
@@ -444,7 +447,7 @@ class TagHelpersTest {
             @ParameterizedTest(name = "{0} bytes short")
             @ValueSource(ints = {0, 1, 9, 10, 100, 4096, 8192, 8193, 70_000})
             @DisplayName("searches forward from a SEEK target that falls short of the tag (ID3v2.4 4.29: a minimum offset)")
-            void searchesForward(int shortfall) {
+            void searchesForward(int shortfall) throws IOException, InterruptedException {
                 var last = tag(4, 0, frame(4, "TIT2", text(3, "x"), 0), false);
                 var first = seekTag(50);
                 var gap = new byte[50 + shortfall];
@@ -461,7 +464,7 @@ class TagHelpersTest {
 
             @Test
             @DisplayName("finds a tag through a slow source and through the buffered tail alike")
-            void slowSource() {
+            void slowSource() throws IOException, InterruptedException {
                 var last = tag(4, 0, frame(4, "TIT2", text(3, "x"), 0), false);
                 var data = concat(concat(new byte[20_000], last), new byte[100]);
                 var expected = List.of(new TrailingTags.Region(TrailingTags.Kind.ID3V2, 20_000, last.length));
@@ -474,7 +477,7 @@ class TagHelpersTest {
 
             @Test
             @DisplayName("follows every hop of a chain whose SEEK offsets all fall short")
-            void chainForward() {
+            void chainForward() throws IOException, InterruptedException {
                 var third = tag(4, 0, frame(4, "TALB", text(3, "z"), 0), false);
                 var second = tag(4, 0, concat(frame(4, "TIT2", text(3, "y"), 0),
                         frame(4, "SEEK", ByteBuffer.allocate(4).putInt(10).array(), 0)), false);
@@ -491,7 +494,7 @@ class TagHelpersTest {
 
             @Test
             @DisplayName("passes over bytes that only look like a tag between the target and the tag")
-            void falseHeaders() {
+            void falseHeaders() throws IOException, InterruptedException {
                 var last = tag(4, 0, frame(4, "TIT2", text(3, "x"), 0), false);
                 // a header whose flags set an undefined bit, a header of a tag holding no frame, a header of a tag
                 // running past the region, a header with a version no reader knows and a bare "ID3"
@@ -514,7 +517,7 @@ class TagHelpersTest {
 
             @Test
             @DisplayName("searches at most MAX_SEEK_SCAN bytes past each target")
-            void scanBound() {
+            void scanBound() throws IOException, InterruptedException {
                 var last = tag(4, 0, frame(4, "TIT2", text(3, "x"), 0), false);
                 var reach = concat(concat(new byte[TrailingTags.MAX_SEEK_SCAN], last), new byte[10]);
                 assertEquals(1, located(reach, 0, reach.length).size(), "a tag starting at the last byte in reach");
@@ -525,7 +528,7 @@ class TagHelpersTest {
 
             @Test
             @DisplayName("gives up after MAX_SEEK_CANDIDATES headers that are not usable tags")
-            void candidateBound() {
+            void candidateBound() throws IOException, InterruptedException {
                 var last = tag(4, 0, frame(4, "TIT2", text(3, "x"), 0), false);
                 var bogus = tag(4, 0, new byte[16], false);
                 for (var count : new int[]{TrailingTags.MAX_SEEK_CANDIDATES - 1, TrailingTags.MAX_SEEK_CANDIDATES}) {
@@ -541,7 +544,7 @@ class TagHelpersTest {
 
             @Test
             @DisplayName("bounds the work on a region full of tag-like headers")
-            void hostile() {
+            void hostile() throws IOException, InterruptedException {
                 // headers 10 bytes apart, each claiming a 1 MiB body that holds no frame
                 var data = new byte[8 << 20];
                 for (var offset = 1; offset + 10 <= data.length; offset += 10) {
@@ -562,7 +565,7 @@ class TagHelpersTest {
 
             @Test
             @DisplayName("finds version 2.2, 2.3 and extended-header tags past the target, and applies each version's flags")
-            void versionsForward() {
+            void versionsForward() throws IOException, InterruptedException {
                 var v22 = tag(2, 0, frame(2, "TT2", text(0, "x"), 0), false);
                 var v23 = tag(3, 0, frame(3, "TIT2", text(0, "x"), 0), false);
                 var v23Extended = tag(3, 0x40, concat(new byte[]{0, 0, 0, 6, 0, 0, 0, 0, 0, 0},
@@ -617,7 +620,7 @@ class TagHelpersTest {
 
             @Test
             @DisplayName("stops at a target with no tag in reach, at a tag running past the audio and after a tag without SEEK")
-            void stops() {
+            void stops() throws IOException, InterruptedException {
                 var target = tag(4, 0, frame(4, "TIT2", text(3, "x"), 0), false);
                 var data = concat(concat(new byte[100], target), new byte[100]);
                 assertEquals(1, located(data, 99, data.length).size(), "the tag one byte past the target is found");
@@ -636,7 +639,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("ignores tag-like bytes that do not form a valid tag")
-        void falsePositives() {
+        void falsePositives() throws IOException, InterruptedException {
             var broken = ape(false, 10);
             broken[broken.length - 32] = (byte) 'X';
             assertEquals(1000 + broken.length, end(broken));

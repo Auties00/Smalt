@@ -121,7 +121,7 @@ class Vp9OptionsTest {
 
         @Test
         @DisplayName("setTargetBitrate retargets a running encoder like reconfigure")
-        void targetBitrate() {
+        void targetBitrate() throws Exception {
             var frames = Vp9TestVideo.synthesize(64, 48, 20);
             var viaSetter = new ArrayList<Packet>();
             var viaReconfigure = new ArrayList<Packet>();
@@ -149,7 +149,7 @@ class Vp9OptionsTest {
     class Decoder {
         @Test
         @DisplayName("decoding on the calling thread gives the same pictures as the shared pool")
-        void threading() {
+        void threading() throws Exception {
             var frames = Vp9TestVideo.synthesize(640, 360, 4);
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp9Encoder(640, 360, Vp9EncoderOptions.forRealtime().toBuilder().bitrate(800_000)
@@ -166,7 +166,7 @@ class Vp9OptionsTest {
             }
         }
 
-        private static List<byte[]> decode(List<Packet> packets, VideoDecoderOptions options) {
+        private static List<byte[]> decode(List<Packet> packets, VideoDecoderOptions options) throws Exception {
             var pictures = new ArrayList<byte[]>();
             try (var decoder = new Vp9Decoder(Vp9VideoEncoderTest.track(640, 360), options)) {
                 assertEquals(options.threads(), decoder.options().threads());

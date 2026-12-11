@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,20 +64,25 @@ class MatroskaLateTracksTest {
     }
 
     /** Writes the first track's packets, declares the second after them, then writes its packets. */
-    static void lateMux(MediaSink sink, MatroskaMuxerOptions options, List<Packet> first, List<Packet> second) {
+    static void lateMux(MediaSink sink, MatroskaMuxerOptions options, List<Packet> first, List<Packet> second)
+            throws IOException, InterruptedException {
         try (var muxer = new MatroskaMuxer(sink, options)) {
             muxer.addTrack(opus(1, 2));
-            first.forEach(muxer::writePacket);
+            for (var element : first) {
+                muxer.writePacket(element);
+            }
             assertTrue(muxer.supportsLateTracks());
             muxer.addTrack(opus(2, 1));
-            second.forEach(muxer::writePacket);
+            for (var element : second) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
     }
 
     @Test
     @DisplayName("writes a track declared after the header and lists it in the Tracks element after the clusters")
-    void seekable() {
+    void seekable() throws IOException, InterruptedException {
         var first = packets(1, 400, 0, 1);
         var second = packets(2, 300, 400 * 960L, 2);
         var sink = MediaSink.memory();
@@ -102,7 +108,7 @@ class MatroskaLateTracksTest {
 
     @Test
     @DisplayName("puts a track declared after packets but before the header in the header")
-    void beforeHeader() {
+    void beforeHeader() throws IOException, InterruptedException {
         var first = packets(1, 3, 0, 3);
         var second = packets(2, 3, 0, 4);
         var third = packets(3, 3, 0, 7);
@@ -132,7 +138,7 @@ class MatroskaLateTracksTest {
     @ParameterizedTest(name = "configuration updated before the late track: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("keeps the final FLAC configuration of an earlier track in the Tracks element written after the clusters")
-    void finalConfig(boolean beforeLate) {
+    void finalConfig(boolean beforeLate) throws IOException, InterruptedException {
         var source = MatroskaFlacConfigTest.source();
         var flacId = source.track().id();
         var late = opus(flacId + 1, 1);
@@ -141,13 +147,17 @@ class MatroskaLateTracksTest {
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
             muxer.addTrack(source.track());
-            source.packets().forEach(muxer::writePacket);
+            for (var element : source.packets()) {
+                muxer.writePacket(element);
+            }
             if (beforeLate) {
                 // rewritten in place over the CodecPrivate of the header, which the relocation then voids
                 muxer.updateCodecConfig(flacId, source.finalConfig());
             }
             muxer.addTrack(late);
-            latePackets.forEach(muxer::writePacket);
+            for (var element : latePackets) {
+                muxer.writePacket(element);
+            }
             if (!beforeLate) {
                 muxer.updateCodecConfig(flacId, source.finalConfig());
             }
@@ -164,7 +174,7 @@ class MatroskaLateTracksTest {
 
     @Test
     @DisplayName("refuses a track declared after the first packet on a stream and in live output")
-    void refused() {
+    void refused() throws IOException, InterruptedException {
         try (var sink = MediaSink.of(new ByteArrayOutputStream()); var muxer = new MatroskaMuxer(sink)) {
             assertFalse(muxer.supportsLateTracks());
             muxer.addTrack(opus(1, 2));

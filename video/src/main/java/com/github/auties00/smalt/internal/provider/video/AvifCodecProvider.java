@@ -22,6 +22,7 @@ import com.github.auties00.smalt.image.avif.internal.AvifStillEncoder;
 import com.github.auties00.smalt.internal.check.LosslessDepth;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,12 +46,13 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) {
+    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
         return AvifDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return AvifDecoder.decode(source, options);
     }
 
@@ -60,12 +62,14 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return Optional.of(AvifDecoder.openAnimation(source, options));
     }
 
     @Override
-    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) {
+    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return Optional.of(AvifDecoder.openPages(source, options));
     }
 
@@ -75,7 +79,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink) {
+    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
+            throws IOException, InterruptedException {
         var page = page(picture, options);
         AvifEncoder.encode(page.picture(), page.options(), sink);
     }

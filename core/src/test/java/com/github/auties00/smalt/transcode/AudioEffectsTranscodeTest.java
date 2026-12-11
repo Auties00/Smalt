@@ -9,6 +9,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,7 @@ class AudioEffectsTranscodeTest {
     class Filters {
         @Test
         @DisplayName("equal the biquad cascade run over the decoded input, sample for sample")
-        void cascade() {
+        void cascade() throws Exception {
             var low = sine(100, RATE, 2 * RATE);
             var high = sine(6_000, RATE, 2 * RATE);
             var mix = new float[low.length];
@@ -91,7 +92,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("make a copy encode and reject a frequency above half the output rate")
-        void encodeAndReject() {
+        void encodeAndReject() throws Exception {
             var input = wav(RATE, new float[][]{sine(440, RATE, RATE)});
             var result = Transcoder.transcode(MediaSource.of(input), MediaSink.memory(), TranscodeOptions
                     .of(OutputContainer.WAV).toBuilder().audio(AudioTranscodeOptions.builder()
@@ -109,7 +110,7 @@ class AudioEffectsTranscodeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(FadeCurve.class)
         @DisplayName("multiply each sample by the curve at its output time")
-        void curves(FadeCurve curve) {
+        void curves(FadeCurve curve) throws Exception {
             var frames = 3 * RATE;
             var level = new float[frames];
             java.util.Arrays.fill(level, 0.5f);
@@ -128,7 +129,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("give a rising and falling envelope, anchored to the end of the kept range")
-        void envelope() {
+        void envelope() throws Exception {
             var input = wav(RATE, new float[][]{sine(1_000, RATE, 4 * RATE)});
             var options = wavOptions(AudioTranscodeOptions.builder().fades(List.of(Fade.in(250_000, 500_000), Fade.out(1_000_000))))
                     .range(500_000, 3_500_000).build();
@@ -166,7 +167,7 @@ class AudioEffectsTranscodeTest {
     class SpeedAndPitch {
         @Test
         @DisplayName("speed 1.5 keeps the pitch and divides the length exactly")
-        void tempo() {
+        void tempo() throws Exception {
             var input = wav(RATE, new float[][]{sine(440, RATE, 3 * RATE)});
             var result = Transcoder.transcode(MediaSource.of(input), MediaSink.memory(), wavOptions(AudioTranscodeOptions
                     .builder()).speed(1.5).build());
@@ -178,7 +179,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("without pitch preservation plays faster and higher, as a tape does")
-        void tape() {
+        void tape() throws Exception {
             var input = wav(RATE, new float[][]{sine(440, RATE, 3 * RATE)});
             var output = audio(transcode(input, wavOptions(AudioTranscodeOptions.builder().preservePitch(false)).speed(1.5)
                     .build()))[0];
@@ -188,7 +189,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("a pitch change keeps the length and multiplies the frequency")
-        void pitch() {
+        void pitch() throws Exception {
             var input = wav(RATE, new float[][]{sine(440, RATE, 2 * RATE)});
             var output = audio(transcode(input, wavOptions(AudioTranscodeOptions.builder().pitch(Math.pow(2, 7 / 12.0)))
                     .build()))[0];
@@ -198,7 +199,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("a speed change of a range keeps the range on the input timeline")
-        void range() {
+        void range() throws Exception {
             var input = wav(RATE, new float[][]{sine(440, RATE, 3 * RATE)});
             var output = audio(transcode(input, wavOptions(AudioTranscodeOptions.builder()).range(1_000_000, 2_500_000)
                     .speed(0.75).build()))[0];
@@ -207,7 +208,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("rejects speeds and pitches out of range, and keeps the speed to thousandths")
-        void limits() {
+        void limits() throws Exception {
             assertThrows(IllegalArgumentException.class, () -> TranscodeOptions.builder().speed(0.05).build());
             assertThrows(IllegalArgumentException.class, () -> TranscodeOptions.builder().speed(Double.NaN).build());
             assertThrows(IllegalArgumentException.class, () -> AudioTranscodeOptions.builder().pitch(20).build());
@@ -226,7 +227,7 @@ class AudioEffectsTranscodeTest {
         }
         @Test
         @DisplayName("rejects a speed change whose stretcher buffers exceed the byte limit")
-        void bufferLimit() {
+        void bufferLimit() throws Exception {
             var input = wav(RATE, new float[][]{sine(440, RATE, RATE), sine(660, RATE, RATE)});
             var footprint = TimeStretcher.footprint(2, RATE);
             var tight = MediaLimits.builder().maxBytes(footprint - 1).build();
@@ -256,7 +257,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("removes the silence at both ends, every stream following, and keeps the pause")
-        void ends() {
+        void ends() throws Exception {
             var samples = speech();
             var input = wav(RATE, new float[][]{samples});
             var output = audio(transcode(input, wavOptions(AudioTranscodeOptions.builder()).silenceTrim(SilenceTrim.defaults())
@@ -267,7 +268,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("keeps one end when asked and leaves an input silent throughout whole")
-        void options() {
+        void options() throws Exception {
             var samples = speech();
             var input = wav(RATE, new float[][]{samples});
             var leading = audio(transcode(input, wavOptions(AudioTranscodeOptions.builder()).silenceTrim(SilenceTrim.builder()
@@ -280,7 +281,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("shortens a longer pause to the limit by removing its middle")
-        void pauses() {
+        void pauses() throws Exception {
             var samples = speech();
             var input = wav(RATE, new float[][]{samples});
             var output = audio(transcode(input, wavOptions(AudioTranscodeOptions.builder())
@@ -296,7 +297,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("measures a concatenation at the first file's rate, so the trailing silence of a later file goes")
-        void concatenation() {
+        void concatenation() throws Exception {
             var first = cosine(500, RATE);
             var second = new float[44_100];
             for (var index = 0; index < 22_050; index++) {
@@ -307,7 +308,7 @@ class AudioEffectsTranscodeTest {
             assertArrayEquals(first, java.util.Arrays.copyOf(output, RATE), "the first file is untouched");
         }
 
-        byte[] concatenate(float[] first, float[] second) {
+        byte[] concatenate(float[] first, float[] second) throws Exception {
             var sink = MediaSink.memory();
             Transcoder.concat(List.of(MediaSource.of(wav(RATE, new float[][]{first})),
                     MediaSource.of(wav(44_100, new float[][]{second}))), sink, wavOptions(AudioTranscodeOptions
@@ -317,7 +318,7 @@ class AudioEffectsTranscodeTest {
 
         @Test
         @DisplayName("trims with a threshold of its own and rejects jobs it cannot serve")
-        void rejections() {
+        void rejections() throws Exception {
             var noisy = speech();
             for (var index = 0; index < RATE / 2; index++) {
                 noisy[index] = 0.002f;

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.mpeg.FfmpegPcm;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -129,7 +130,7 @@ final class Ac3TestSupport {
     /**
      * Decodes a raw stream; returns the planes and records the layout of the first buffer.
      */
-    static Decoded decode(byte[] stream, Ac3DecoderOptions options) {
+    static Decoded decode(byte[] stream, Ac3DecoderOptions options) throws Exception {
         var units = units(stream);
         var codec = ((stream[5] & 0xFF) >> 3) > 10 ? Codec.EAC3 : Codec.AC3;
         var planes = new ArrayList<float[]>();
@@ -203,7 +204,8 @@ final class Ac3TestSupport {
      * {@link Decoded#interleaved()} with {@link #ffmpeg(Path, String...)}; neither decode is ever held whole, for
      * streams of a feature's length.
      */
-    static Agreement compareStreaming(byte[] stream, Ac3DecoderOptions options, Path input, String... ffmpegOptions) {
+    static Agreement compareStreaming(byte[] stream, Ac3DecoderOptions options, Path input, String... ffmpegOptions)
+            throws Exception {
         var codec = ((stream[5] & 0xFF) >> 3) > 10 ? Codec.EAC3 : Codec.AC3;
         try (var expected = FfmpegPcm.decode(input, input.resolveSibling(input.getFileName() + ".f32"),
                 List.of(ffmpegOptions)); var decoder = new Ac3Decoder(track(codec), options)) {
@@ -211,7 +213,7 @@ final class Ac3TestSupport {
             // the samples compared, the signal energy, the noise energy and the largest difference
             var sums = new double[4];
             var compared = new long[1];
-            java.util.function.Consumer<AudioBuffer> sink = buffer -> {
+            Throwing.Consumer<AudioBuffer> sink = buffer -> {
                 if (layout[0] == null) {
                     layout[0] = buffer.layout();
                 }

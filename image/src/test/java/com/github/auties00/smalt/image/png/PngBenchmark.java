@@ -37,13 +37,13 @@ public class PngBenchmark {
     private RgbaPicture picture;
 
     @Setup(Level.Trial)
-    public void setup() throws IOException {
+    public void setup() throws IOException, InterruptedException {
         data = Files.readAllBytes(RasterBenchmarkInputs.png(kind));
         picture = (RgbaPicture) PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults()).picture();
     }
 
     @Benchmark
-    public Object decode() {
+    public Object decode() throws IOException, InterruptedException {
         return PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults());
     }
 

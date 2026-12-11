@@ -18,6 +18,7 @@ import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoEncoderOptions;
 import com.github.auties00.smalt.video.VideoEncoders;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -53,7 +54,7 @@ class RegistryTest {
 
     @Test
     @DisplayName("decode PCM and name smalt-mpeg for AAC, H.264 and HEVC")
-    void decoders() {
+    void decoders() throws IOException, InterruptedException {
         assertTrue(AudioDecoders.isSupported(Codec.PCM_S16LE));
         assertFalse(AudioDecoders.isSupported(Codec.AAC));
         assertFalse(VideoDecoders.isSupported(Codec.H264));

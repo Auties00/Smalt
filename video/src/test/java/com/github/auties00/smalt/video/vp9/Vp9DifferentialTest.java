@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.vp9.internal.Vp9Frame;
 import com.github.auties00.smalt.video.vp9.internal.Vp9FrameDecoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -53,7 +54,7 @@ class Vp9DifferentialTest {
         return Fixtures.ffmpeg("webm", input, output);
     }
 
-    static List<byte[]> webmPackets(Path file) {
+    static List<byte[]> webmPackets(Path file) throws IOException, InterruptedException {
         var packets = new ArrayList<byte[]>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var track = demuxer.tracks().stream().filter(VideoTrack.class::isInstance).findFirst().orElseThrow();
@@ -120,7 +121,9 @@ class Vp9DifferentialTest {
 
     static void assertSameFrames(byte[] expected, List<byte[]> actual, String label) {
         var out = new ByteArrayOutputStream();
-        actual.forEach(out::writeBytes);
+        for (var element : actual) {
+            out.writeBytes(element);
+        }
         var bytes = out.toByteArray();
         if (expected.length != bytes.length) {
             fail(label + ": ffmpeg produced " + expected.length + " bytes, we produced " + bytes.length + " ("
@@ -170,7 +173,8 @@ class Vp9DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("matches ffmpeg's libvpx and native decoders")
-    void matches(String name, int width, int height, String pixelFormat, List<String> options) {
+    void matches(String name, int width, int height, String pixelFormat, List<String> options) throws IOException,
+            InterruptedException {
         var file = encode(name, width, height, options, 30);
         var packets = webmPackets(file);
         var ours = decodeRaw(packets, false);
@@ -213,7 +217,7 @@ class Vp9DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("realWorld")
     @DisplayName("real-world streams match ffmpeg's libvpx and native decoders")
-    void realWorld(String name, String pixelFormat) {
+    void realWorld(String name, String pixelFormat) throws IOException, InterruptedException {
         var file = Conformance.vector(name);
         // the ladder streams run for minutes, too many raw frames to hold: each side is compared through the MD5 of
         // every shown frame's packed planes, ffmpeg's framemd5 of its rawvideo output
@@ -249,7 +253,7 @@ class Vp9DifferentialTest {
     @org.junit.jupiter.params.provider.CsvSource({"chromium-bear-vp9-bt709.webm,2,false",
             "chromium-gbrp-vp9.mp4,7,true"})
     @DisplayName("reads the color space and range of the uncompressed header (VP9 7.2: CS_BT_709 2, CS_RGB 7)")
-    void colorSpace(String name, int colorSpace, boolean fullRange) {
+    void colorSpace(String name, int colorSpace, boolean fullRange) throws IOException, InterruptedException {
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, false);
         var frames = 0;
         for (var packet : webmPackets(Conformance.vector(name))) {

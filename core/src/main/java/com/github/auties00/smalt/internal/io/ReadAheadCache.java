@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.Objects;
@@ -132,9 +133,10 @@ public final class ReadAheadCache {
      *         {@code -1} at the end of the input
      * @throws IndexOutOfBoundsException if the {@code target} range is invalid or
      *                                   {@code position} is negative
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if the source read fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int read(long position, byte[] target, int offset, int length) {
+    public int read(long position, byte[] target, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, target.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -183,7 +185,7 @@ public final class ReadAheadCache {
      * @param position the offset the window must hold, outside the current window
      * @return {@code false} when the source ends at or before {@code position}
      */
-    private boolean move(long position) {
+    private boolean move(long position) throws IOException, InterruptedException {
         var windowEnd = windowStart + windowLength;
         var start = position;
         var keep = 0;
@@ -215,9 +217,10 @@ public final class ReadAheadCache {
      * @return the number of bytes read, less than {@code length} only at the end of the input
      * @throws IndexOutOfBoundsException if the {@code target} range is invalid or
      *                                   {@code position} is negative
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if the source read fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int readUpTo(long position, byte[] target, int offset, int length) {
+    public int readUpTo(long position, byte[] target, int offset, int length) throws IOException, InterruptedException {
         var done = 0;
         while (done < length) {
             var read = read(position + done, target, offset + done, length - done);

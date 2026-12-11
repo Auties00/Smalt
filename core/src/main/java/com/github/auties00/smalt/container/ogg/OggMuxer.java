@@ -17,6 +17,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -479,11 +480,14 @@ public final class OggMuxer implements Muxer {
      * apply to the current link and to the links {@link #startLink()} starts after it, until replaced before the
      * first packet of a link.
      *
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the {@code VORBIS_COMMENT} block of a declared FLAC stream outgrows
      * the 16 MiB a block holds
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public void setTags(MediaTags tags) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet of a link");
@@ -511,13 +515,15 @@ public final class OggMuxer implements Muxer {
      * key frame and either opens its stream or lies more frames after the last key frame than the granule position
      * counts
      * @throws IllegalStateException if the muxer is finished or no track was declared
+     * @throws IOException if writing fails
      * @throws MediaException.Unsupported if the packet changes the codec configuration, which the
      * headers at the start of the stream fix
-     * @throws MediaException.Io if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         var stream = streams.get(packet.trackId());
@@ -585,9 +591,11 @@ public final class OggMuxer implements Muxer {
      * not start with a 34-byte {@code STREAMINFO} block or describes another sample rate, channel
      * count or sample size than the track's
      * @throws IllegalStateException if the muxer is finished or closed
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void updateCodecConfig(int trackId, byte[] config) {
+    public void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
         Objects.requireNonNull(config, "config");
         checkOpen();
         var stream = allStreams.get(trackId);
@@ -621,11 +629,13 @@ public final class OggMuxer implements Muxer {
      * <p>After {@link #startLink()}, a new link without tracks is not written.
      *
      * @throws IllegalStateException if the muxer is already finished or no track was declared
-     * @throws MediaException.Io if writing fails
+     * @throws IOException if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         checkOpen();
         if (!streams.isEmpty() || links == 0) {
             start();
@@ -642,9 +652,10 @@ public final class OggMuxer implements Muxer {
      * from those of every earlier track, and their serial numbers follow those of the ended link.
      *
      * @throws IllegalStateException if the current link has no track, or the muxer is finished or closed
-     * @throws MediaException.Io if writing fails
+     * @throws IOException if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void startLink() {
+    public void startLink() throws IOException, InterruptedException {
         checkOpen();
         if (streams.isEmpty()) {
             throw new IllegalStateException("the current link has no track");
@@ -657,7 +668,7 @@ public final class OggMuxer implements Muxer {
      * Writes the end-of-stream pages of the current link, completes its Skeleton {@code fishead} and makes the next
      * tracks declared start a new link.
      */
-    private void endLink() {
+    private void endLink() throws IOException, InterruptedException {
         for (var stream : streams.values()) {
             stream.end();
         }
@@ -701,8 +712,10 @@ public final class OggMuxer implements Muxer {
      * Writes the header pages of every stream once.
      *
      * @throws IllegalStateException if no track was declared
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void start() {
+    private void start() throws IOException, InterruptedException {
         if (started) {
             return;
         }
@@ -827,9 +840,10 @@ public final class OggMuxer implements Muxer {
      * @param bytes the array holding the bytes
      * @param offset the index of the first byte
      * @param length the number of bytes
-     * @throws MediaException.Io if writing fails
+     * @throws IOException if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void write(byte[] bytes, int offset, int length) {
+    private void write(byte[] bytes, int offset, int length) throws IOException, InterruptedException {
         output.write(bytes, offset, length);
     }
 
@@ -839,7 +853,7 @@ public final class OggMuxer implements Muxer {
      * @param original the stream's comment header
      * @return the header packet
      */
-    private byte[] vorbisTags(byte[] original) {
+    private byte[] vorbisTags(byte[] original) throws IOException, InterruptedException {
         if (tags == null) {
             return original;
         }
@@ -863,7 +877,7 @@ public final class OggMuxer implements Muxer {
      *
      * @return the header packet
      */
-    private byte[] tags() {
+    private byte[] tags() throws IOException, InterruptedException {
         return prefixed("OpusTags".getBytes(StandardCharsets.US_ASCII), commentBlock(options.vendor()));
     }
 
@@ -889,7 +903,7 @@ public final class OggMuxer implements Muxer {
      * @param vendorString the vendor string
      * @return the block
      */
-    private byte[] commentBlock(String vendorString) {
+    private byte[] commentBlock(String vendorString) throws IOException, InterruptedException {
         if (tags != null) {
             var merged = tags.toBuilder();
             for (var entry : options.comments().entrySet()) {
@@ -1252,9 +1266,10 @@ public final class OggMuxer implements Muxer {
          * sink, rewrites its page in place.
          *
          * @param config the final configuration, starting with {@code STREAMINFO}
-         * @throws MediaException.Io if rewriting the output fails
+         * @throws IOException if rewriting the output fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        private void rewriteStreamInfo(byte[] config) {
+        private void rewriteStreamInfo(byte[] config) throws IOException, InterruptedException {
             var body = FLAC_STREAMINFO_OFFSET + 4;
             System.arraycopy(config, 8, head, body, FLAC_STREAMINFO_SIZE);
             if (headPage == null) {
@@ -1273,9 +1288,11 @@ public final class OggMuxer implements Muxer {
          * {@code VORBIS_COMMENT} block, then the other kept blocks, the last one flagged.
          *
          * @return the packets
+         * @throws IOException if writing the sink fails
          * @throws MediaException.CapacityExceeded if the comment block exceeds the 16 MiB a block holds
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        private List<byte[]> flacHeaders() {
+        private List<byte[]> flacHeaders() throws IOException, InterruptedException {
             var body = flacComment;
             if (tags != null || body == null) {
                 var opusTags = tags();
@@ -1327,7 +1344,7 @@ public final class OggMuxer implements Muxer {
          * @param first whether the stream is the first of its kind in the link, whose role is {@code main}
          * @return the packet
          */
-        private byte[] fisbone(boolean first) {
+        private byte[] fisbone(boolean first) throws IOException, InterruptedException {
             var codec = track.codec();
             var kind = track instanceof VideoTrack ? "video" : "audio";
             var fields = new StringBuilder();
@@ -1368,7 +1385,7 @@ public final class OggMuxer implements Muxer {
         /**
          * Writes the beginning-of-stream page holding the identification header.
          */
-        private void writeHead() {
+        private void writeHead() throws IOException, InterruptedException {
             appendPacket(head);
             var page = buildPage(OggPageReader.FLAG_BOS, 0);
             if (flacParameters != null && output.isSeekable()) {
@@ -1381,7 +1398,7 @@ public final class OggMuxer implements Muxer {
         /**
          * Writes the comment header, finishing its last page.
          */
-        private void writeTags() {
+        private void writeTags() throws IOException, InterruptedException {
             if (flacParameters != null) {
                 var packets = flacHeaders();
                 for (var index = 0; index < packets.size(); index++) {
@@ -1420,7 +1437,7 @@ public final class OggMuxer implements Muxer {
          * @param packet the header
          * @param finish whether to complete the page the header ends on
          */
-        private void writeContinued(byte[] packet, boolean finish) {
+        private void writeContinued(byte[] packet, boolean finish) throws IOException, InterruptedException {
             var offset = 0;
             while (true) {
                 offset = appendSegments(packet, offset);
@@ -1440,7 +1457,7 @@ public final class OggMuxer implements Muxer {
          * @param packet the audio packet
          * @param samples its coded duration in granule units
          */
-        private void add(Packet packet, long samples) {
+        private void add(Packet packet, long samples) throws IOException, InterruptedException {
             var data = packet.data();
             var offset = 0;
             while (true) {
@@ -1532,7 +1549,7 @@ public final class OggMuxer implements Muxer {
          *
          * @param page the buffer holding it
          */
-        private void writeBuilt(byte[] page) {
+        private void writeBuilt(byte[] page) throws IOException, InterruptedException {
             write(page, builtStart, builtLength);
         }
 
@@ -1541,7 +1558,7 @@ public final class OggMuxer implements Muxer {
          *
          * @param pageGranule the granule position of the page, {@code -1} when no packet completes on it
          */
-        private void flush(long pageGranule) {
+        private void flush(long pageGranule) throws IOException, InterruptedException {
             var page = buildPage(0, pageGranule);
             if (pending != null) {
                 write(pending, pendingStart, pendingLength);
@@ -1561,7 +1578,7 @@ public final class OggMuxer implements Muxer {
         /**
          * Writes the final page with the end-of-stream flag and the trimmed granule position.
          */
-        private void end() {
+        private void end() throws IOException, InterruptedException {
             if (segments > 0 || pagePackets > 0) {
                 flush(encodedGranule);
             }

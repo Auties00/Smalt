@@ -8,6 +8,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
 import com.github.auties00.smalt.video.h264.internal.H264BitReader;
@@ -379,10 +380,11 @@ class HevcMultilayerConformanceTest {
     /**
      * Decodes a stream fed one NAL unit per packet and returns the output pictures in order.
      */
-    static List<Output> decode(byte[] stream, HevcDecoderOptions options, Map<Integer, MessageDigest> whole) {
+    static List<Output> decode(byte[] stream, HevcDecoderOptions options, Map<Integer, MessageDigest> whole)
+            throws Exception {
         var result = new ArrayList<Output>();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 var layer = frame.sideData().layer().map(VideoLayer::id).orElse(0);
                 var planes = planes(frame.picture());
                 result.add(new Output(layer, hex(planes[0]), hex(planes[1]), hex(planes[2])));
@@ -570,7 +572,7 @@ class HevcMultilayerConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("unlogged")
     @DisplayName("each layer's whole output matches the reference decoder's MD5")
-    void wholeLayers(Vector vector) throws IOException {
+    void wholeLayers(Vector vector) throws Exception {
         assertWholeLayers(vector, 1);
     }
 
@@ -582,11 +584,11 @@ class HevcMultilayerConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("threadedViews")
     @DisplayName("decodes the views bit-exactly on several threads")
-    void wholeLayersThreaded(Vector vector) throws IOException {
+    void wholeLayersThreaded(Vector vector) throws Exception {
         assertWholeLayers(vector, 4);
     }
 
-    static void assertWholeLayers(Vector vector, int threads) throws IOException {
+    static void assertWholeLayers(Vector vector, int threads) throws Exception {
         byte[] stream;
         var expected = new TreeMap<Integer, String>();
         try (var zip = archive(vector)) {
@@ -701,7 +703,7 @@ class HevcMultilayerConformanceTest {
     class Alpha {
         @Test
         @DisplayName("ALPHA_A attaches the alpha layer, interpreted by its alpha channel information, to the frames")
-        void attached() throws IOException {
+        void attached() throws Exception {
             var vector = vectors().stream().filter(v -> v.name().equals("ALPHA_A_BBC_1")).findFirst().orElseThrow();
             byte[] stream;
             try (var zip = archive(vector)) {
@@ -714,7 +716,7 @@ class HevcMultilayerConformanceTest {
             for (var ols = 0; ols < 2; ols++) {
                 var target = ols == 0 ? null : lumas;
                 try (var decoder = new HevcDecoder(HevcTestStreams.track(), options(ols, 1))) {
-                    Consumer<VideoFrame> sink = frame -> {
+                    Throwing.Consumer<VideoFrame> sink = frame -> {
                         if (target != null) {
                             assertEquals(VideoLayer.Type.ALPHA, frame.sideData().layer().orElseThrow().type());
                             target.add(planes(frame.picture())[0]);
@@ -733,7 +735,7 @@ class HevcMultilayerConformanceTest {
             var colors = new ArrayList<String>();
             var attachOptions = options(0, 1).toBuilder().alpha(true).build();
             try (var decoder = new HevcDecoder(HevcTestStreams.track(), attachOptions)) {
-                Consumer<VideoFrame> sink = frame -> {
+                Throwing.Consumer<VideoFrame> sink = frame -> {
                     var picture = (YuvPicture) frame.picture();
                     assertTrue(picture.hasAlpha(), "the frame carries alpha");
                     assertEquals(VideoLayer.Type.PRIMARY, frame.sideData().layer().map(VideoLayer::type)

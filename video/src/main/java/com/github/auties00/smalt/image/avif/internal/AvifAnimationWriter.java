@@ -20,6 +20,7 @@ import com.github.auties00.smalt.video.av1.Av1EncoderOptions;
 import com.github.auties00.smalt.video.av1.Av1EncoderSpeed;
 import com.github.auties00.smalt.video.av1.internal.Obu;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -259,7 +260,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         if (done) {
             return;
         }

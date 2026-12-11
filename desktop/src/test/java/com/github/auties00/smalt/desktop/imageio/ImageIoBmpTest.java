@@ -78,7 +78,7 @@ class ImageIoBmpTest {
 
     @Test
     @DisplayName("the smalt-bmp writer writes BMP the JDK reads back; the bmp name keeps the JDK writer")
-    void writer() throws IOException {
+    void writer() throws IOException, InterruptedException {
         for (var translucent : new boolean[]{false, true}) {
             var source = image(33, 17, 4, translucent);
             var bytes = new ByteArrayOutputStream();
@@ -95,7 +95,7 @@ class ImageIoBmpTest {
 
     @Test
     @DisplayName("the smalt-bmp reader reads every bitmap of an array; ImageIO.read keeps the JDK reader")
-    void reader() throws IOException {
+    void reader() throws IOException, InterruptedException {
         var small = picture(9, 5, 1);
         var large = picture(20, 11, 2);
         var file = array(BmpEncoder.encode(small), BmpEncoder.encode(large));

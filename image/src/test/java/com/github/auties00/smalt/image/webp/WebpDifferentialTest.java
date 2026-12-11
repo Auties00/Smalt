@@ -8,6 +8,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class WebpDifferentialTest {
     static final int H = 48;
 
     /** Extracts every frame with webpmux and checks that this decoder matches dwebp on each. */
-    static void assertFramesDecodeLikeDwebp(Path animation, int frameCount) {
+    static void assertFramesDecodeLikeDwebp(Path animation, int frameCount) throws Exception {
         for (var i = 1; i <= frameCount; i++) {
             var frame = WebpTestSupport.scratchPath("fr" + WebpTestSupport.SCRATCH_COUNTER.incrementAndGet() + ".webp");
             WebpTestSupport.runTool("webpmux", List.of("-get", "frame", Integer.toString(i), animation.toString(), "-o", frame.toString()));
@@ -80,7 +81,7 @@ class WebpDifferentialTest {
                 "-lossless -exact -m 1", "-lossless -m 6 -q 100 -exact", "-near_lossless 0", "-near_lossless 40",
                 "-near_lossless 60", "-near_lossless 80", "-lossless -alpha_filter none", "-lossless -q 0 -m 0"})
         @DisplayName("decode exactly like dwebp")
-        void lossless(String flags) {
+        void lossless(String flags) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.CWEBP);
             for (var source : List.of(WebpLosslessEncoderTest.Source.ALPHA, WebpLosslessEncoderTest.Source.OPAQUE)) {
                 var out = WebpTestSupport.scratchPath("diff-" + Integer.toHexString(flags.hashCode()) + "-" + source + ".webp");
@@ -96,7 +97,7 @@ class WebpDifferentialTest {
         @ParameterizedTest(name = "cwebp -q {0}")
         @ValueSource(ints = {10, 75, 100})
         @DisplayName("decode lossy files with alpha close to dwebp (needs VP8)")
-        void lossy(int quality) {
+        void lossy(int quality) throws Exception {
             Oracle.assume(Oracle.Tool.CWEBP);
             var source = WebpLosslessEncoderTest.Source.ALPHA;
             var out = WebpTestSupport.scratchPath("diff-lossy-q" + quality + ".webp");
@@ -113,7 +114,7 @@ class WebpDifferentialTest {
     class Metadata {
         @Test
         @DisplayName("exposes ICC, EXIF and XMP inserted by webpmux and reads the EXIF orientation")
-        void metadata() {
+        void metadata() throws IOException, InterruptedException {
             var rgba = new byte[W * H * 4];
             Arrays.fill(rgba, (byte) 0x7F);
             var still = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, rgba, false), WebpEncoderOptions.lossless());
@@ -155,7 +156,7 @@ class WebpDifferentialTest {
         @ParameterizedTest(name = "gif2webp {0}")
         @ValueSource(strings = {"", "-min_size", "-kmin 2 -kmax 3", "-m 6"})
         @DisplayName("lossless conversions composite to ffmpeg's GIF frames")
-        void lossless(String flags) {
+        void lossless(String flags) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var gif = gif();
             var out = WebpTestSupport.scratchPath("gif2webp" + flags.replace(' ', '_') + ".webp");
@@ -176,7 +177,7 @@ class WebpDifferentialTest {
         @ParameterizedTest(name = "gif2webp {0}")
         @ValueSource(strings = {"-lossy", "-mixed"})
         @DisplayName("lossy and mixed conversions composite close to ffmpeg's GIF frames (needs VP8)")
-        void lossy(String flags) {
+        void lossy(String flags) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var gif = gif();
             var out = WebpTestSupport.scratchPath("gif2webp" + flags + ".webp");
@@ -207,7 +208,7 @@ class WebpDifferentialTest {
         @ParameterizedTest(name = "img2webp {0}")
         @ValueSource(strings = {";-lossless", "-min_size;-lossless", "-kmin 1 -kmax 2;-lossless", ";-lossless -exact -m 6"})
         @DisplayName("lossless animations composite to their source frames")
-        void lossless(String flags) {
+        void lossless(String flags) throws IOException, InterruptedException {
             var pngs = pngFrames(4);
             var out = WebpTestSupport.scratchPath("img2webp" + flags.replace(' ', '_').replace(';', '_') + ".webp");
             var parts = flags.split(";");
@@ -235,7 +236,7 @@ class WebpDifferentialTest {
 
         @Test
         @DisplayName("lossy animations composite close to their source frames (needs VP8)")
-        void lossy() {
+        void lossy() throws Exception {
             var pngs = pngFrames(3);
             var out = WebpTestSupport.scratchPath("img2webp-lossy.webp");
             var arguments = new ArrayList<>(List.of("-lossy", "-q", "90"));

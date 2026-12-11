@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import org.junit.jupiter.api.DisplayName;
@@ -30,10 +31,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("AVIF thumbnails")
 class AvifThumbnailTest {
-    private static final AvifStructureTest.Coded FULL = encode("scale=128:96", 128, 96, "yuv420p");
-    private static final AvifStructureTest.Coded HALF = encode("scale=64:48", 64, 48, "yuv420p");
-    private static final AvifStructureTest.Coded QUARTER = encode("scale=32:24", 32, 24, "yuv420p");
-    private static final AvifStructureTest.Coded SQUARE = encode("scale=48:48", 48, 48, "yuv420p");
+    private static final AvifStructureTest.Coded FULL = Throwing.initialized(() -> encode("scale=128:96", 128, 96, "yuv420p"));
+    private static final AvifStructureTest.Coded HALF = Throwing.initialized(() -> encode("scale=64:48", 64, 48, "yuv420p"));
+    private static final AvifStructureTest.Coded QUARTER = Throwing.initialized(() -> encode("scale=32:24", 32, 24, "yuv420p"));
+    private static final AvifStructureTest.Coded SQUARE = Throwing.initialized(() -> encode("scale=48:48", 48, 48, "yuv420p"));
 
     /** Builds the file: the full image and the given thumbnails of it. */
     private static byte[] file(AvifStructureTest.Coded... thumbnails) {
@@ -46,7 +47,7 @@ class AvifThumbnailTest {
         return builder.build();
     }
 
-    private static Picture alone(AvifStructureTest.Coded coded) {
+    private static Picture alone(AvifStructureTest.Coded coded) throws IOException, InterruptedException {
         var builder = new HeifBuilder();
         builder.primary(still(builder, coded));
         return AvifDecoder.decode(MediaSource.of(builder.build())).picture();
@@ -56,7 +57,7 @@ class AvifThumbnailTest {
     @CsvSource({"40, 30, 64, 48", "20, 10, 32, 24", "64, 48, 64, 48", "65, 20, 128, 96", "0, 30, 64, 48",
             "200, 200, 128, 96"})
     @DisplayName("decode the smallest thumbnail at least as large as the hint, and the image otherwise")
-    void smallest(int minWidth, int minHeight, int width, int height) {
+    void smallest(int minWidth, int minHeight, int width, int height) throws IOException, InterruptedException {
         var data = file(HALF, QUARTER);
         var decoded = AvifDecoder.decode(MediaSource.of(data), ImageDecoderOptions.ofMinimumSize(minWidth, minHeight));
         assertEquals(width, decoded.picture().width());
@@ -70,7 +71,7 @@ class AvifThumbnailTest {
 
     @Test
     @DisplayName("skip thumbnails of another aspect ratio or orientation, and corrupt ones")
-    void skipped() {
+    void skipped() throws IOException, InterruptedException {
         var builder = new HeifBuilder();
         var primary = still(builder, FULL);
         builder.reference("thmb", still(builder, SQUARE), primary);
@@ -87,7 +88,7 @@ class AvifThumbnailTest {
 
     @Test
     @DisplayName("decode the thumbnail of Microsoft's Tomsk_with_thumbnails.avif under a hint")
-    void tomsk() throws IOException {
+    void tomsk() throws IOException, InterruptedException {
         var data = Files.readAllBytes(Conformance.vector("avif-Microsoft-Tomsk_with_thumbnails.avif"));
         var full = AvifDecoder.decode(MediaSource.of(data));
         var reduced = AvifDecoder.decode(MediaSource.of(data), ImageDecoderOptions.ofMinimumSize(160, 90));

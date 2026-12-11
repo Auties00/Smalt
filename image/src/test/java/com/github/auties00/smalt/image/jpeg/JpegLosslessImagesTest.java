@@ -16,6 +16,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,7 +75,7 @@ class JpegLosslessImagesTest {
 
     @Test
     @DisplayName("rejects a floating-point picture unless its samples are exactly 8-bit ones")
-    void floatingPoint() {
+    void floatingPoint() throws IOException, InterruptedException {
         var exact = ChannelFloatPicture.allocate(13, 7, PixelLayout.RGB);
         var random = new Random(5);
         for (var i = 0; i < exact.pixels().length; i++) {
@@ -104,7 +105,7 @@ class JpegLosslessImagesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("pictures")
     @DisplayName("decodes to every sample of the picture")
-    void exact(String name, Picture picture) {
+    void exact(String name, Picture picture) throws IOException, InterruptedException {
         var jpeg = Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.lossless());
         var decoded = JpegDecoder.decode(MediaSource.of(jpeg), EXACT).picture();
         assertEquals(picture.width(), decoded.width(), name);

@@ -11,6 +11,7 @@ import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.ScriptedVideoDecoder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRun;
 import com.github.auties00.smalt.track.Codec;
@@ -32,7 +33,7 @@ class DolbyVisionFuzzTest {
     /** Decodes a packet into one 10-bit picture of noise whose content follows the packet. */
     private static final class ScriptedBase extends ScriptedVideoDecoder {
         @Override
-        protected void script(Packet packet, Consumer<VideoFrame> output) {
+        protected void script(Packet packet, Consumer<VideoFrame> output) throws MediaException {
             var seed = Arrays.hashCode(packet.data());
             var picture = Yuv16Picture.allocate(18, 10, ChromaFormat.YUV420, 10, false, ColorInfo.BT709_LIMITED);
             var random = new SplittableRandom(seed);
@@ -50,7 +51,7 @@ class DolbyVisionFuzzTest {
      * an unescaped RPU to wrap in an HEVC NAL unit (bit 0 clear) or an AV1 temporal unit (bit 0 set).
      */
     @FuzzTest
-    void reconstruct(byte[] input) {
+    void reconstruct(byte[] input) throws Exception {
         if (input.length == 0) {
             return;
         }
@@ -71,10 +72,10 @@ class DolbyVisionFuzzTest {
         run.step("hevc undeclared", () -> reconstruct(Codec.HEVC, false, hevc, run));
     }
 
-    private static void reconstruct(Codec codec, boolean declared, byte[] data, FuzzRun run) {
+    private static void reconstruct(Codec codec, boolean declared, byte[] data, FuzzRun run) throws Exception {
         var options = VideoDecoderOptions.builder().threads(1).highBitDepth(data.length % 2 == 0).build();
         try (var decoder = new DolbyVisionVideoDecoder(codec, null, declared, options, ignored -> new ScriptedBase())) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 if (frame.picture().width() != 18 || frame.picture().height() != 10) {
                     throw new AssertionError("picture of " + frame.picture().width() + "x" + frame.picture().height());
                 }
@@ -87,7 +88,7 @@ class DolbyVisionFuzzTest {
     }
 
     @FuzzTest
-    void rpu(byte[] data) {
+    void rpu(byte[] data) throws Exception {
         var run = Fuzz.start("Dolby Vision RPU");
         run.step("parse", () -> {
             var rpu = DolbyVisionRpu.parse(data, 0, data.length);

@@ -124,7 +124,7 @@ class HeAacConformanceTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.HeAacConformanceTest#normative")
         @DisplayName("every channel meets the 16-bit conformance criterion against its reference waveform")
-        void conformant(String name) {
+        void conformant(String name) throws Exception {
             var stream = AacTestSupport.parseMp4(Fixtures.read(file(name)));
             var decoder = new AacDecoder(detectingTrack(stream));
             var decoded = AacTestSupport.decodeAll(decoder, stream.frames()).planes();
@@ -205,7 +205,7 @@ class HeAacConformanceTest {
                 "al_sbr_sr_44_2_fsaac44, 44100, 2", "al_sbr_sr_64_2_fsaac32, 64000, 2"
         })
         @DisplayName("meets the 16-bit conformance criterion")
-        void conformant(String name, int rate, int channels) {
+        void conformant(String name, int rate, int channels) throws Exception {
             var file = file(name);
             var stream = AacTestSupport.parseMp4(Fixtures.read(file));
             var decoder = new AacDecoder(detectingTrack(stream));
@@ -236,7 +236,7 @@ class HeAacConformanceTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"al_sbr_i_32_1_new, 32000, 2", "al_sbr_i_44_1_new, 44100, 2", "al_sbr_i_48_1_new, 48000, 2"})
         @DisplayName("decode every frame with spectral band replication to a finite, non-silent output")
-        void decodes(String name, int rate, int channels) {
+        void decodes(String name, int rate, int channels) throws Exception {
             // TODO: compare these inverse filtering streams with a reference decoder: the suite ships no waveform
             //  for them, and ffmpeg rejects the noise floor values of 31 they code ("noise_facs_q 31 is invalid"),
             //  so its output, which differs from ours by an RMS of about 2^-7, is no reference here
@@ -277,7 +277,7 @@ class HeAacConformanceTest {
                 "al960_sbr_s_44_2, 22050, 2", "al960_sbr_s_48_2, 24000, 2"
         })
         @DisplayName("decode at twice the core rate with the core intact below the crossover")
-        void dualRate(String name, int coreRate, int channels) {
+        void dualRate(String name, int coreRate, int channels) throws Exception {
             var stream = AacTestSupport.parseMp4(Fixtures.read(file(name)));
             var decoder = new AacDecoder(detectingTrack(stream));
             var decoded = AacTestSupport.decodeAll(decoder, stream.frames());

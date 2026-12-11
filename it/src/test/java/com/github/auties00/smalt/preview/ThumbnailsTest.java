@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -81,7 +82,7 @@ class ThumbnailsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("videos")
     @DisplayName("takes the frame ffmpeg's accurate seek shows, full size and scaled")
-    void videoFrames(String name, Path file) {
+    void videoFrames(String name, Path file) throws Exception {
         var bytes = Fixtures.read(file);
         for (var micros : new long[]{0, 1_000_000, 2_360_000, 3_960_000}) {
             var full = Thumbnails.at(MediaSource.of(bytes), micros, ThumbnailOptions.fullSize());
@@ -102,7 +103,7 @@ class ThumbnailsTest {
 
     @Test
     @DisplayName("turns a rotated video upright and gives the last frame past the end")
-    void rotatedAndPastEnd() {
+    void rotatedAndPastEnd() throws Exception {
         var source = video("mp4", List.of("-c:v", "libx264", "-g", "25"));
         var rotated = Fixtures.ffmpeg("mp4", List.of("-display_rotation", "90", "-i", source.toString()), List.of("-c", "copy"));
         var thumbnail = Thumbnails.at(MediaSource.of(Fixtures.read(rotated)), 500_000, ThumbnailOptions.fitting(120, 200));
@@ -114,7 +115,7 @@ class ThumbnailsTest {
 
     @Test
     @DisplayName("spreads pictures evenly over the video")
-    void evenly() {
+    void evenly() throws Exception {
         var thumbnails = Thumbnails.evenly(MediaSource.of(Fixtures.read(video("mp4", List.of("-c:v", "libx264", "-g", "25")))),
                 4, ThumbnailOptions.fitting(80, 80));
         assertEquals(4, thumbnails.size());
@@ -166,7 +167,7 @@ class ThumbnailsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("matroskaVideos")
     @DisplayName("spreads pictures over a video without a declared duration as over the same video with it")
-    void evenlyWithoutDuration(String name, Path file) {
+    void evenlyWithoutDuration(String name, Path file) throws Exception {
         // ffmpeg also writes per-track DURATION tags; a copy through Smalt's muxer declares only the
         // segment Duration, which the test then strips
         var source = Fixtures.read(file);
@@ -208,7 +209,7 @@ class ThumbnailsTest {
 
     @Test
     @DisplayName("measures the video track of a file whose audio outlasts it")
-    void evenlyWithLongerAudio() {
+    void evenlyWithLongerAudio() throws Exception {
         var file = Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", VIDEO, "-f", "lavfi", "-i", "sine=duration=9"),
                 List.of("-c:v", "libx264", "-g", "25", "-pix_fmt", "yuv420p", "-c:a", "flac"));
         var sink = com.github.auties00.smalt.io.MediaSink.memory();
@@ -229,7 +230,7 @@ class ThumbnailsTest {
 
     @Test
     @DisplayName("gives the last frame past the end of a source read once and of a video shorter than the file")
-    void lastFramePastEnd() {
+    void lastFramePastEnd() throws Exception {
         var mkv = video("mkv", List.of("-c:v", "libx264", "-g", "25", "-pix_fmt", "yuv420p"));
         var sink = com.github.auties00.smalt.io.MediaSink.memory();
         com.github.auties00.smalt.transcode.Transcoder.transcode(MediaSource.of(Fixtures.read(mkv)), sink,
@@ -272,7 +273,7 @@ class ThumbnailsTest {
 
     @Test
     @DisplayName("refuses to measure a source read once")
-    void evenlyWithoutDurationOfStream() {
+    void evenlyWithoutDurationOfStream() throws Exception {
         var file = video("mkv", List.of("-c:v", "libx264", "-g", "25", "-pix_fmt", "yuv420p"));
         var sink = com.github.auties00.smalt.io.MediaSink.memory();
         com.github.auties00.smalt.transcode.Transcoder.transcode(MediaSource.of(Fixtures.read(file)), sink,
@@ -289,7 +290,7 @@ class ThumbnailsTest {
 
     @Test
     @DisplayName("takes the same pictures from a file on disk as from a source")
-    void pathOverloads() {
+    void pathOverloads() throws Exception {
         var file = video("mp4", List.of("-c:v", "libx264", "-g", "25"));
         var bytes = Fixtures.read(file);
         var options = ThumbnailOptions.fitting(80, 80);
@@ -310,7 +311,7 @@ class ThumbnailsTest {
 
     @Test
     @DisplayName("skips a black opening when choosing a representative frame")
-    void bestFrame() {
+    void bestFrame() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "color=c=black:s=160x120:r=25:d=1", "-f", "lavfi", "-i",
                 "testsrc2=s=160x120:r=25:d=2"), List.of("-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0", "-c:v", "libx264"));
@@ -323,7 +324,7 @@ class ThumbnailsTest {
 
     @Test
     @DisplayName("scales a still image as ffmpeg does")
-    void stillImage() {
+    void stillImage() throws Exception {
         var file = Fixtures.testImage("jpg", 640, 480, List.of("-q:v", "2"));
         var thumbnail = Thumbnails.at(MediaSource.of(Fixtures.read(file)), 0, ThumbnailOptions.fitting(160, 160));
         assertEquals(160, thumbnail.picture().width());
@@ -346,7 +347,7 @@ class ThumbnailsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.preview.ThumbnailsTest#animations")
         @DisplayName("seeks forwards and backwards to the frame displayed at a time")
-        void seeks(String name, Path file) {
+        void seeks(String name, Path file) throws IOException, InterruptedException {
             var bytes = Fixtures.read(file);
             var frames = new ArrayList<byte[]>();
             var times = new ArrayList<Long>();

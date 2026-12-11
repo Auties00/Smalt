@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 
 /**
  * Turns the packets of one input track into the packets of one output track.
@@ -16,7 +17,7 @@ sealed interface Stage extends TrackReceiver, AutoCloseable
     /**
      * Drains the stage once the input ended or every stage is done.
      */
-    void finish();
+    void finish() throws IOException, InterruptedException;
 
     /**
      * Returns how much of the output timeline the stage wrote.

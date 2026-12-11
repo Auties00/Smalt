@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.subtitle.bitmap;
 
 import com.github.auties00.smalt.subtitle.BitmapRegion;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -22,8 +23,10 @@ public interface BitmapStream {
      * @param data the packet payload
      * @param micros the presentation time of the packet in microseconds
      * @param sink receives the screens the packet shows and clears
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void decode(byte[] data, long micros, Sink sink);
+    void decode(byte[] data, long micros, Sink sink) throws IOException, InterruptedException;
 
     /**
      * Forgets the state built from earlier packets, as after a seek.

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.aot;
 
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -190,7 +191,7 @@ class TrainingApiTest {
     class Media {
         @Test
         @DisplayName("synthesizes deterministic media of the requested shape")
-        void shapes() {
+        void shapes() throws IOException, InterruptedException {
             var video = TrainingMedia.video(64, 32, 3);
             assertEquals(3, video.size());
             assertEquals(64, video.getFirst().width());

@@ -11,6 +11,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.video.vp8.internal.BoolDecoder;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -300,7 +301,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "method {0}, {1} partitions")
         @MethodSource("partitionCases")
         @DisplayName("spread the rows over the token partitions, decoding to the single-partition pixels in Smalt and dwebp")
-        void partitions(int method, int partitions) {
+        void partitions(int method, int partitions) throws IOException, InterruptedException {
             var picture = Image.LARGE.picture();
             var options = WebpEncoderOptions.builder().method(method).autoFilter(method == 2).build();
             var one = WebpEncoder.encode(picture, options);
@@ -497,7 +498,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "{0} level {1}")
         @MethodSource("preprocessingCases")
         @DisplayName("codes noise without a predictor, so the pixel preprocessing runs, and changes the pixels")
-        void preprocessingPath(Image image, int level) {
+        void preprocessingPath(Image image, int level) throws IOException, InterruptedException {
             var picture = image.picture();
             for (var exact : new boolean[]{false, true}) {
                 var options = WebpEncoderOptions.lossless().toBuilder().exact(exact).nearLossless(level).build();
@@ -532,7 +533,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "{0} level {1}")
         @MethodSource("boundCases")
         @DisplayName("bounds every channel's change by the level's step and keeps the border and binary alpha")
-        void errorBound(Image image, int level) {
+        void errorBound(Image image, int level) throws IOException, InterruptedException {
             var picture = image.picture();
             var source = WebpTestSupport.tightRgba(picture);
             var limit = 1 << (5 - level / 20);
@@ -620,7 +621,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("sharp conversion reconstructs saturated edges more faithfully than averaging")
-        void sharpIsSharper() {
+        void sharpIsSharper() throws IOException, InterruptedException {
             var picture = edges();
             var source = WebpTestSupport.tightRgba(picture);
             var options = WebpEncoderOptions.builder().quality(100).method(4).build();
@@ -635,7 +636,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Preset.class)
         @DisplayName("the presets are deterministic and decode cleanly through dwebp")
-        void presetsDecode(Preset preset) {
+        void presetsDecode(Preset preset) throws IOException, InterruptedException {
             var picture = Image.ALPHA.picture();
             var options = WebpEncoderOptions.forPreset(preset);
             var file = WebpEncoder.encode(picture, options);
@@ -674,7 +675,8 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "{0}x{1} cwebp {2}")
         @MethodSource("tinyCases")
         @DisplayName("write cwebp's bytes for random pictures of one to a few macroblocks")
-        void sameAsCwebp(int width, int height, String flags, WebpEncoderOptions options) {
+        void sameAsCwebp(int width, int height, String flags, WebpEncoderOptions options) throws IOException,
+                InterruptedException {
             var picture = WebpLosslessEncoderTest.random(width, height, width * 100L + height, true);
             var input = png("modes-tiny-" + width + "x" + height, picture);
             assertSameAsCwebp(width + "x" + height, input, picture, flags, options);

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.internal.field.Plane;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FieldOrder;
+import java.io.IOException;
 
 /**
  * Applies 2:3 pulldown, top field first: every four frames {@code A B C D} become the five frames
@@ -66,7 +67,8 @@ final class TelecineStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) {
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+            InterruptedException {
         var phase = (int) (received++ % 4);
         switch (phase) {
             case 0 -> emit(picture, false);
@@ -109,7 +111,7 @@ final class TelecineStep implements FrameSink {
      * @param picture the frame
      * @param mixed whether it is the mixed frame {@code BC}
      */
-    private void emit(Picture picture, boolean mixed) {
+    private void emit(Picture picture, boolean mixed) throws IOException, InterruptedException {
         var time = tick.rescale(sent, timeBase);
         var length = Math.max(1, tick.rescale(sent + 1, timeBase) - time);
         next.accept(picture, time, length, FieldOrder.TOP_FIRST);
@@ -118,7 +120,7 @@ final class TelecineStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) {
+    public void finish(long end) throws IOException, InterruptedException {
         if (mixedLast && held != null) {
             emit(held, false);
         }

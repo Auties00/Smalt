@@ -409,13 +409,13 @@ final class AacTestSupport {
         throw new IllegalArgumentException("no data chunk");
     }
 
-    static Decoded decodeAll(Stream stream) {
+    static Decoded decodeAll(Stream stream) throws Exception {
         try (var decoder = new AacDecoder(stream.track())) {
             return decodeAll(decoder, stream.frames());
         }
     }
 
-    static Decoded decodeAll(AacDecoder decoder, List<byte[]> frames) {
+    static Decoded decodeAll(AacDecoder decoder, List<byte[]> frames) throws Exception {
         var collected = new ArrayList<float[][]>();
         var layout = new ChannelLayout[1];
         var rate = new int[1];

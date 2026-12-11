@@ -30,6 +30,7 @@ import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoReader;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -111,14 +112,15 @@ public final class Thumbnails {
      * @param source the video or image, read from offset zero; not closed
      * @param micros the presentation time in microseconds; a negative time means the start
      * @return the thumbnail
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt or holds no frame
      * @throws MediaException.Unsupported if the input is neither a video nor an image, its codec is
      * not decodable, or the time lies past the last frame of a video that declares a longer
      * duration and is read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Thumbnail at(MediaSource source, long micros) throws MediaException {
+    public static Thumbnail at(MediaSource source, long micros) throws IOException, MediaException, InterruptedException {
         return at(source, micros, ThumbnailOptions.defaults());
     }
 
@@ -134,14 +136,15 @@ public final class Thumbnails {
      * @param micros the presentation time in microseconds; a negative time means the start
      * @param options the box, filter, orientation and frame choice
      * @return the thumbnail
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt or holds no frame
      * @throws MediaException.Unsupported if the input is neither a video nor an image, its codec is
      * not decodable, or the time lies past the last frame of a video that declares a longer
      * duration and is read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Thumbnail at(MediaSource source, long micros, ThumbnailOptions options) throws MediaException {
+    public static Thumbnail at(MediaSource source, long micros, ThumbnailOptions options) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         if (Images.detect(source).isPresent()) {
@@ -159,13 +162,14 @@ public final class Thumbnails {
      * @param file the video or image
      * @param micros the presentation time in microseconds; a negative time means the start
      * @return the thumbnail
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the file is corrupt or holds no frame
      * @throws MediaException.Unsupported if the file is neither a video nor an image, or its codec
      * is not decodable
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Thumbnail at(Path file, long micros) throws MediaException {
+    public static Thumbnail at(Path file, long micros) throws IOException, MediaException, InterruptedException {
         return at(file, micros, ThumbnailOptions.defaults());
     }
 
@@ -177,13 +181,14 @@ public final class Thumbnails {
      * @param micros the presentation time in microseconds; a negative time means the start
      * @param options the box, filter, orientation and frame choice
      * @return the thumbnail
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the file is corrupt or holds no frame
      * @throws MediaException.Unsupported if the file is neither a video nor an image, or its codec
      * is not decodable
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Thumbnail at(Path file, long micros, ThumbnailOptions options) throws MediaException {
+    public static Thumbnail at(Path file, long micros, ThumbnailOptions options) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return at(source, micros, options);
@@ -198,14 +203,15 @@ public final class Thumbnails {
      * @param count the number of pictures, positive
      * @return the thumbnails in time order
      * @throws IllegalArgumentException if {@code count} is not positive
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt or holds no frame
      * @throws MediaException.Unsupported if the input is neither a video nor an image, its codec is
      * not decodable, or it declares no duration and either has no timestamps to measure one from or
      * is a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Thumbnail> evenly(MediaSource source, int count) throws MediaException {
+    public static List<Thumbnail> evenly(MediaSource source, int count) throws IOException, MediaException, InterruptedException {
         return evenly(source, count, ThumbnailOptions.defaults());
     }
 
@@ -217,13 +223,14 @@ public final class Thumbnails {
      * @param count the number of pictures, positive
      * @return the thumbnails in time order
      * @throws IllegalArgumentException if {@code count} is not positive
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the file is corrupt or holds no frame
      * @throws MediaException.Unsupported if the file is neither a video nor an image, its codec is
      * not decodable, or it declares no duration and has no timestamps to measure one from
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Thumbnail> evenly(Path file, int count) throws MediaException {
+    public static List<Thumbnail> evenly(Path file, int count) throws IOException, MediaException, InterruptedException {
         return evenly(file, count, ThumbnailOptions.defaults());
     }
 
@@ -237,13 +244,14 @@ public final class Thumbnails {
      * @param options the box, filter, orientation and frame choice
      * @return the thumbnails in time order
      * @throws IllegalArgumentException if {@code count} is not positive
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the file is corrupt or holds no frame
      * @throws MediaException.Unsupported if the file is neither a video nor an image, its codec is
      * not decodable, or it declares no duration and has no timestamps to measure one from
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Thumbnail> evenly(Path file, int count, ThumbnailOptions options) throws MediaException {
+    public static List<Thumbnail> evenly(Path file, int count, ThumbnailOptions options) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         if (count <= 0) {
             throw new IllegalArgumentException("thumbnail count must be positive: " + count);
@@ -270,6 +278,7 @@ public final class Thumbnails {
      * @param options the box, filter, orientation and frame choice
      * @return the thumbnails in time order
      * @throws IllegalArgumentException if {@code count} is not positive
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt or holds no frame
      * @throws MediaException.Unsupported if the input is neither a video nor an image, its codec
      * is not decodable, or it declares no duration and either has no timestamps to measure one from
@@ -278,10 +287,10 @@ public final class Thumbnails {
      * or a picture's time lies past the last frame of a video that declares a longer duration and is
      * read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<Thumbnail> evenly(MediaSource source, int count, ThumbnailOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         if (count <= 0) {
@@ -328,10 +337,13 @@ public final class Thumbnails {
      * @param options the limits applied while demuxing
      * @return the end of the last frame of the track in microseconds, or {@code -1} when no packet
      * of the track has a timestamp
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the source reads its input once, so that measuring it
      * would release the bytes the reader of the video still needs
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static long measureDuration(MediaSource source, int trackId, ThumbnailOptions options) {
+    static long measureDuration(MediaSource source, int trackId, ThumbnailOptions options) throws IOException,
+            InterruptedException {
         if (ForwardOnlySource.isForwardOnly(source)) {
             throw new MediaException.Unsupported.Feature("unknown duration",
                     "the video declares no duration, and a source"
@@ -385,7 +397,7 @@ public final class Thumbnails {
      * @return the end of the last frame of the track read, in microseconds, or {@code -1} when no
      * packet of the track read has a timestamp
      */
-    private static long lastFrameEnd(Demuxer demuxer, Track track) {
+    private static long lastFrameEnd(Demuxer demuxer, Track track) throws IOException, InterruptedException {
         var timeBase = track.timeBase();
         var timed = Long.MIN_VALUE;
         var last = Long.MIN_VALUE;
@@ -424,7 +436,7 @@ public final class Thumbnails {
      * @param demuxer the demuxer, which can seek
      * @param micros the time in microseconds
      */
-    private static boolean readsAfterSeek(Demuxer demuxer, long micros) {
+    private static boolean readsAfterSeek(Demuxer demuxer, long micros) throws IOException, InterruptedException {
         demuxer.seek(micros);
         return demuxer.read() != null;
     }
@@ -460,7 +472,7 @@ public final class Thumbnails {
      * @return the thumbnail
      */
     private static Thumbnail video(VideoReader reader, long micros, long duration, MediaSource source,
-                                   ThumbnailOptions options) {
+                                   ThumbnailOptions options) throws IOException, InterruptedException {
         var track = reader.track();
         var sampleAspect = VideoConfigs.sampleAspect(track);
         var timeBase = track.timeBase();
@@ -533,10 +545,13 @@ public final class Thumbnails {
      * @param forwardOnly whether the source reads its input once, so that it cannot seek back
      * @param options the box, filter and orientation
      * @return the thumbnail of the last frame
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no seek finds a frame
      * @throws MediaException.Unsupported if the source reads its input once
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static Thumbnail lastFrame(VideoReader reader, long micros, boolean forwardOnly, ThumbnailOptions options) {
+    private static Thumbnail lastFrame(VideoReader reader, long micros, boolean forwardOnly, ThumbnailOptions options)
+            throws IOException, InterruptedException {
         if (forwardOnly) {
             throw new MediaException.Unsupported.Feature("seek",
                     "the video ends before its declared duration, and a source"
@@ -586,7 +601,8 @@ public final class Thumbnails {
      * the target
      * @return the frame, or {@code null} at the end
      */
-    private static VideoFrame nextFrame(VideoReader reader, long target, SkippedFrame skipped) {
+    private static VideoFrame nextFrame(VideoReader reader, long target, SkippedFrame skipped)
+            throws IOException, InterruptedException {
         var timeBase = reader.track().timeBase();
         while (true) {
             var frame = reader.read();
@@ -644,7 +660,8 @@ public final class Thumbnails {
      * @param options the box, filter, orientation and frame choice
      * @return the thumbnail
      */
-    private static Thumbnail image(MediaSource source, long micros, ThumbnailOptions options) {
+    private static Thumbnail image(MediaSource source, long micros, ThumbnailOptions options) throws IOException,
+            InterruptedException {
         var decoderOptions = ImageDecoderOptions.builder().limits(options.limits()).build();
         var info = Images.probe(source);
         if (info.animated()) {
@@ -679,7 +696,8 @@ public final class Thumbnails {
      * @param source the image
      * @param options the limits applied while reading the animation
      */
-    private static long animationDuration(MediaSource source, ThumbnailOptions options) {
+    private static long animationDuration(MediaSource source, ThumbnailOptions options) throws IOException,
+            InterruptedException {
         if (!Images.probe(source).animated()) {
             return 0;
         }

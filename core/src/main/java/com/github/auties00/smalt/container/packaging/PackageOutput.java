@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.container.packaging;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.IOException;
@@ -14,7 +13,8 @@ import java.util.Objects;
  * <p>Names are plain file names without directories, such as {@code master.m3u8} or
  * {@code r0_00001.ts}; manifests refer to the segments by those names, so the files must end up
  * side by side wherever they are served from. The packager writes each file in order, never
- * repositions it, and closes it once written. The playlists and the manifest of an event or live presentation
+ * repositions it, and once it is written {@linkplain MediaSink#finish() finishes} and closes it; a file the packager
+ * closes without finishing it, because packaging failed, is abandoned. The playlists and the manifest of an event or live presentation
  * are opened again for every update, and each update replaces the previous content.
  */
 @FunctionalInterface
@@ -23,10 +23,11 @@ public interface PackageOutput {
      * Opens a file for writing.
      *
      * @param name the file name
-     * @return the sink, which the packager closes
-     * @throws MediaException.Io if the file cannot be created
+     * @return the sink, which the packager finishes and closes
+     * @throws IOException if the file cannot be created
+     * @throws InterruptedException if the thread is interrupted while it waits for the file
      */
-    MediaSink open(String name);
+    MediaSink open(String name) throws IOException, InterruptedException;
 
     /**
      * Deletes a file the packager wrote and no longer lists: a segment that left a live window (see
@@ -34,9 +35,10 @@ public interface PackageOutput {
      *
      * @implSpec The default implementation keeps the file.
      * @param name the file name
-     * @throws MediaException.Io if the file cannot be deleted
+     * @throws IOException if the file cannot be deleted
+     * @throws InterruptedException if the thread is interrupted while it waits for the deletion
      */
-    default void delete(String name) {
+    default void delete(String name) throws IOException, InterruptedException {
         Objects.requireNonNull(name, "name");
     }
 
@@ -51,22 +53,14 @@ public interface PackageOutput {
         Objects.requireNonNull(directory, "directory");
         return new PackageOutput() {
             @Override
-            public MediaSink open(String name) {
-                try {
-                    Files.createDirectories(directory);
-                } catch (IOException exception) {
-                    throw new MediaException.Io("cannot create " + directory, exception);
-                }
+            public MediaSink open(String name) throws IOException {
+                Files.createDirectories(directory);
                 return MediaSink.of(directory.resolve(name));
             }
 
             @Override
-            public void delete(String name) {
-                try {
-                    Files.deleteIfExists(directory.resolve(name));
-                } catch (IOException exception) {
-                    throw new MediaException.Io("cannot delete " + name + " in " + directory, exception);
-                }
+            public void delete(String name) throws IOException {
+                Files.deleteIfExists(directory.resolve(name));
             }
         };
     }

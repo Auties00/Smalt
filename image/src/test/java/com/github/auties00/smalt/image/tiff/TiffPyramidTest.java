@@ -66,7 +66,7 @@ class TiffPyramidTest {
 
     @Test
     @DisplayName("levels in the main chain decode in libtiff to the resampled cascade, and serve Smalt's size hint")
-    void mainChain() {
+    void mainChain() throws IOException, InterruptedException {
         LibTiff.assume("tiffcp", "tiff2rgba");
         var picture = TiffEncoderTest.picture(101, 67, false, false, 11);
         var options = TiffEncoderOptions.builder().overviews(3)
@@ -92,7 +92,7 @@ class TiffPyramidTest {
 
     @Test
     @DisplayName("levels in SubIFDs keep the main chain to the pages, and libtiff reads each sub-directory")
-    void subIfds() {
+    void subIfds() throws IOException, InterruptedException {
         LibTiff.assume("tiffinfo");
         var first = TiffEncoderTest.picture(90, 60, true, false, 12);
         var second = TiffEncoderTest.picture(40, 40, false, true, 13);
@@ -124,7 +124,7 @@ class TiffPyramidTest {
 
     @Test
     @DisplayName("the automatic number of levels stops at the first that fits a tile, or 256 pixels for strips")
-    void automaticCount() {
+    void automaticCount() throws IOException, InterruptedException {
         var picture = RgbaPicture.allocate(1000, 600, false);
         var tiled = TiffEncoder.encode(picture, TiffEncoderOptions.builder().tiles(256, 256).automaticOverviews()
                 .overviewPlacement(TiffEncoderOptions.OverviewPlacement.MAIN_CHAIN).build());
@@ -149,7 +149,7 @@ class TiffPyramidTest {
     @ParameterizedTest(name = "bigTiff={0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("a Cloud Optimized GeoTIFF has GDAL's layout and decodes in libtiff level by level")
-    void cloudOptimized(boolean bigTiff) throws IOException {
+    void cloudOptimized(boolean bigTiff) throws IOException, InterruptedException {
         LibTiff.assume("tiffcp", "tiff2rgba", "tiffdump");
         var picture = TiffEncoderTest.picture(300, 200, false, false, 14);
         var geo = TiffDecoder.openPages(MediaSource.of(Files.readAllBytes(Conformance.vector("tiff-gdal-byte.tif"))))
@@ -204,7 +204,7 @@ class TiffPyramidTest {
 
     @Test
     @DisplayName("a cloud-optimized encoder takes one page and tiles strips at 512 pixels")
-    void cloudOptimizedOnePage() {
+    void cloudOptimizedOnePage() throws IOException, InterruptedException {
         var options = TiffEncoderOptions.builder().cloudOptimized(true).build();
         assertEquals(512, options.tileWidth().orElseThrow());
         assertTrue(options.overviews().isEmpty(), "automatic levels");
@@ -225,7 +225,7 @@ class TiffPyramidTest {
     @ValueSource(strings = {"tiff-gdal-byte_little_endian_golden.tif",
             "tiff-gdal-byte_little_endian_blocksize_16_predictor_standard_golden.tif", "tiff-gdal-byte_with_ovr.tif"})
     @DisplayName("GDAL's COG and overview files decode like libtiff, every level")
-    void gdalFiles(String name) throws IOException {
+    void gdalFiles(String name) throws IOException, InterruptedException {
         LibTiff.assume("tiffcp", "tiff2rgba");
         var file = Files.readAllBytes(Conformance.vector(name));
         try (var pages = TiffDecoder.openPages(MediaSource.of(file))) {

@@ -42,7 +42,7 @@ public class TiffBenchmark {
     private TiffEncoderOptions options;
 
     @Setup(Level.Trial)
-    public void setup() throws IOException {
+    public void setup() throws IOException, InterruptedException {
         var png = Files.readAllBytes(RasterBenchmarkInputs.png("rgb-noise"));
         var full = PngDecoder.decode(MediaSource.of(png), ImageDecoderOptions.defaults()).picture();
         picture = (RgbaPicture) ImageOps.crop(full, 0, 0, 2048, 1536);
@@ -62,12 +62,12 @@ public class TiffBenchmark {
     }
 
     @Benchmark
-    public Object decode() {
+    public Object decode() throws IOException, InterruptedException {
         return TiffDecoder.decode(MediaSource.of(data));
     }
 
     @Benchmark
-    public byte[] encode() {
+    public byte[] encode() throws IOException, InterruptedException {
         return TiffEncoder.encode(picture, options);
     }
 }

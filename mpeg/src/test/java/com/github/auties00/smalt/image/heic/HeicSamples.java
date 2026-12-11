@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.validate.Findings;
 import com.github.auties00.smalt.testkit.validate.IsoBmff;
 import com.github.auties00.smalt.video.hevc.encoder.HevcEncoderSpeed;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -56,7 +57,7 @@ final class HeicSamples {
     }
 
     /** Parses a file strictly, enforcing the rules on essential properties and repeated inputs. */
-    static HeifFile parse(byte[] file) {
+    static HeifFile parse(byte[] file) throws IOException, InterruptedException {
         return HeifFile.parse(MediaSource.of(file), MediaLimits.DEFAULT, true);
     }
 

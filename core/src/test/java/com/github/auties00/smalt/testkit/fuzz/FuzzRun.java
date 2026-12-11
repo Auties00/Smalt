@@ -2,6 +2,8 @@ package com.github.auties00.smalt.testkit.fuzz;
 
 import com.github.auties00.smalt.exception.MediaException;
 
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -12,7 +14,8 @@ import java.util.function.Supplier;
  * The run of one fuzz target over one input: the steps it took and the failures they threw.
  *
  * <p>A step that throws a failure of the family the target's entry point reports ({@link MediaException} unless the
- * run was {@linkplain Fuzz#start(String, Class) started} with another) is rejected and the run goes on, unless the
+ * run was {@linkplain Fuzz#start(String, Class) started} with another), or an {@link IOException} such as the
+ * {@link java.io.EOFException} of an input that ends early, is rejected and the run goes on, unless the
  * exception hides an internal failure ({@link Fuzz#check}); any other throwable propagates. Instances are not
  * thread-safe.
  */
@@ -53,13 +56,13 @@ public final class FuzzRun {
      * @param action the step
      * @return {@code true} if the step completed, {@code false} if it threw a failure of the family
      */
-    public boolean step(String name, Runnable action) {
+    public boolean step(String name, Throwing.Runnable action) throws Exception {
         try {
             action.run();
             accepted++;
             return true;
         } catch (Exception exception) {
-            if (!family.isInstance(exception)) {
+            if (!family.isInstance(exception) && !(exception instanceof IOException)) {
                 throw exception;
             }
             rejected(name, exception);
@@ -75,13 +78,13 @@ public final class FuzzRun {
      * @param action the step
      * @return the value, or empty if the step threw a failure of the family or returned {@code null}
      */
-    public <T> Optional<T> value(String name, Supplier<T> action) {
+    public <T> Optional<T> value(String name, Throwing.Supplier<T> action) throws Exception {
         try {
             var value = action.get();
             accepted++;
             return Optional.ofNullable(value);
         } catch (Exception exception) {
-            if (!family.isInstance(exception)) {
+            if (!family.isInstance(exception) && !(exception instanceof IOException)) {
                 throw exception;
             }
             rejected(name, exception);
@@ -98,7 +101,7 @@ public final class FuzzRun {
      * @param action the step
      * @return the value, or empty if the step threw a {@link MediaException} or returned {@code null}
      */
-    public <T> Optional<T> optional(String name, Supplier<T> action) {
+    public <T> Optional<T> optional(String name, Throwing.Supplier<T> action) throws Exception {
         try {
             var value = action.get();
             accepted++;
@@ -106,7 +109,7 @@ public final class FuzzRun {
         } catch (MediaException.Unsupported exception) {
             Fuzz.check(target + ": " + name, exception);
             return Optional.empty();
-        } catch (MediaException exception) {
+        } catch (MediaException | IOException exception) {
             rejected(name, exception);
             return Optional.empty();
         }

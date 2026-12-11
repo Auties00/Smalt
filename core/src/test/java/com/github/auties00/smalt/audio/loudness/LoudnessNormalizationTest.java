@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.loudness;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,7 @@ class LoudnessNormalizationTest {
 
         @Test
         @DisplayName("normalizes a measured file to within 0.1 LU")
-        void measured() {
+        void measured() throws IOException, InterruptedException {
             var planes = Signals.tones(48_000, 2, 5, -30, 5, -15, 5, -24);
             var source = MediaSource.of(Signals.wav(planes, 48_000));
             var gain = Loudness.normalizationGainDb(source, LoudnessNormalization.forPodcast());

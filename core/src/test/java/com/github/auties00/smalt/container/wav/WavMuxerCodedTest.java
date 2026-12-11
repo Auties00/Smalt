@@ -107,14 +107,14 @@ class WavMuxerCodedTest {
     record Stream_(AudioTrack track, List<Packet> packets) {
     }
 
-    static Stream_ demux(byte[] file) {
+    static Stream_ demux(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = AudioPipeline.firstAudio(demuxer);
             return new Stream_(track, AudioPipeline.packets(demuxer, track.id()));
         }
     }
 
-    static Stream_ demuxWav(byte[] file) {
+    static Stream_ demuxWav(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             return new Stream_(track, AudioPipeline.packets(demuxer, track.id()));
@@ -147,13 +147,15 @@ class WavMuxerCodedTest {
         return le(chunks(wav).get("fact")).getInt(0) & 0xFFFFFFFFL;
     }
 
-    static byte[] mux(Stream_ stream) {
+    static byte[] mux(Stream_ stream) throws Exception {
         return MuxSupport.toMemory(List.of(stream.track()), stream.packets(), WavMuxer::new);
     }
 
     static byte[] concatenate(List<byte[]> parts) {
         var out = new ByteArrayOutputStream();
-        parts.forEach(out::writeBytes);
+        for (var element : parts) {
+            out.writeBytes(element);
+        }
         return out.toByteArray();
     }
 
@@ -161,15 +163,19 @@ class WavMuxerCodedTest {
      * Returns the bytes the {@code data} chunk stores for each packet: ADTS framed for AAC, self-delimited (by the
      * independent converter of {@link WavCodedPayloadTest}) for Opus, the packet otherwise.
      */
-    static List<byte[]> stored(Stream_ stream, int tag) {
-        return stream.packets().stream().map(packet -> switch (tag) {
-            case 0x1600 -> adtsFrame(stream.track(), packet);
-            case 0x704F -> WavCodedPayloadTest.Opus.selfDelimited(packet.data());
-            default -> packet.data();
-        }).toList();
+    static List<byte[]> stored(Stream_ stream, int tag) throws IOException, InterruptedException {
+        var stored = new java.util.ArrayList<byte[]>();
+        for (var packet : stream.packets()) {
+            stored.add(switch (tag) {
+                case 0x1600 -> adtsFrame(stream.track(), packet);
+                case 0x704F -> WavCodedPayloadTest.Opus.selfDelimited(packet.data());
+                default -> packet.data();
+            });
+        }
+        return stored;
     }
 
-    static byte[] adtsFrame(AudioTrack track, Packet packet) {
+    static byte[] adtsFrame(AudioTrack track, Packet packet) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new AdtsMuxer(sink)) {
             muxer.addTrack(track);
@@ -185,7 +191,7 @@ class WavMuxerCodedTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.wav.WavMuxerCodedTest#sources")
         @DisplayName("stores each packet so that WavDemuxer and ffprobe return it unchanged and ffmpeg decodes the file")
-        void roundTrip(Source source) {
+        void roundTrip(Source source) throws Exception {
             var input = demux(Fixtures.read(source.file().get()));
             assertEquals(source.codec(), input.track().codec());
             var wav = mux(input);
@@ -229,7 +235,7 @@ class WavMuxerCodedTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.wav.WavMuxerCodedTest#sources")
         @DisplayName("writes a stream to a non-seekable sink with the provisional header, which WavDemuxer reads")
-        void streaming(Source source) {
+        void streaming(Source source) throws Exception {
             var input = demux(Fixtures.read(source.file().get()));
             var wav = MuxSupport.toStream(List.of(input.track()), input.packets(), WavMuxer::new);
             var format = le(chunks(wav).get("fmt "));
@@ -245,7 +251,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("declares E-AC-3 with the DDPLUS sub-format and the layout's channel mask")
-        void eac3Extensible() {
+        void eac3Extensible() throws Exception {
             // the raw stream, whose frames declare the layout the encoder chose
             Stream_ input;
             try (var demuxer = new Ac3FramesDemuxer(MediaSource.of(Fixtures.read(encoded("eac3", "eac3", 48000, 6,
@@ -264,7 +270,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("stores AAC that ADTS cannot express as raw data blocks after an HEAACWAVEINFO")
-        void rawAac() {
+        void rawAac() throws Exception {
             var input = demux(Fixtures.read(encoded("aac", "aac", 48000, 2, "-b:a", "96k").get()));
             // the AAC LC configuration of 48 kHz stereo with the sampling rate coded explicitly (index 15)
             var explicit = new byte[]{0x17, (byte) 0x80, 0x5D, (byte) 0xC0, 0x10};
@@ -290,7 +296,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("describes raw AAC by its core stream and rejects object types without raw data blocks")
-        void rawCoreStream() {
+        void rawCoreStream() throws Exception {
             var input = demux(Fixtures.read(encoded("aac", "aac", 24000, 2, "-b:a", "64k").get()));
             // explicit SBR (object type 5) over AAC LC with the core rate coded explicitly (index 15, 24000 Hz) and
             // an output rate of 48 kHz (index 3): 00101 1111 0x005DC0 0010 0011 00010 000
@@ -317,7 +323,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("stores multichannel AMR after the multichannel magic and channel description")
-        void multichannelAmr() {
+        void multichannelAmr() throws Exception {
             var mono = demux(Fixtures.read(encoded("libopencore_amrnb", "amr", 8000, 1, "-b:a", "7.95k").get()));
             var packets = new ArrayList<Packet>();
             for (var index = 0; index + 1 < mono.packets().size(); index += 2) {
@@ -342,7 +348,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("switches to RF64 with the sample count of the coded audio in ds64")
-        void rf64() {
+        void rf64() throws IOException, InterruptedException {
             var input = demux(Fixtures.read(encoded("libmp3lame", "mp3", 48000, 2, "-b:a", "128k").get()));
             var sink = MediaSink.memory();
             MuxSupport.mux(List.of(input.track()), input.packets(), new WavMuxer(sink, WavMuxerOptions.defaults(), 1000));
@@ -360,7 +366,7 @@ class WavMuxerCodedTest {
     class Mpeg {
         @Test
         @DisplayName("writes MPEGLAYER3WAVEFORMAT with the padding policy, block size and encoder delay of the frames")
-        void layer3() {
+        void layer3() throws Exception {
             var cbr = demux(Fixtures.read(encoded("libmp3lame", "mp3", 48000, 2, "-b:a", "128k").get()));
             var fields = le(chunks(mux(cbr)).get("fmt "));
             assertEquals(0x0055, fields.getShort(0) & 0xFFFF);
@@ -438,7 +444,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("adds the implicit frame length of every packet code, as the reference converter does")
-        void framing() {
+        void framing() throws Exception {
             var packets = packets();
             var stream = new ArrayList<Packet>();
             for (var packet : packets) {
@@ -462,7 +468,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("rejects packets that break the framing rules")
-        void malformed() {
+        void malformed() throws IOException {
             var track = AudioTrack.builder().id(0).codec(Codec.OPUS).timeBase(Rational.timeBaseOf(48000)).sampleRate(48000)
                     .layout(ChannelLayout.MONO).build();
             var bad = List.of(new byte[0], new byte[]{0x79, 1, 2, 3}, new byte[]{0x7A, (byte) 253},
@@ -487,7 +493,7 @@ class WavMuxerCodedTest {
         @EnumSource(value = Codec.class, names = {"PCM_S8", "PCM_S16BE", "PCM_S24BE", "PCM_S32BE", "PCM_S64BE",
                 "PCM_F32BE", "PCM_F64BE"})
         @DisplayName("stores the same samples little-endian or unsigned, as ffmpeg's decode of the raw samples shows")
-        void convert(Codec codec) {
+        void convert(Codec codec) throws Exception {
             var input = PcmPackets.tone(codec, 44_100, ChannelLayout.STEREO, 4410);
             var wav = mux(new Stream_(input.track(), input.packets()));
             var output = demuxWav(wav);
@@ -556,7 +562,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("rejects packets that do not start with a frame of the track's codec")
-        void packets() {
+        void packets() throws IOException, InterruptedException {
             var mp3 = demux(Fixtures.read(encoded("libmp3lame", "mp3", 48000, 2, "-b:a", "128k").get())).packets()
                     .getFirst().data().clone();
             // a Layer II frame header on an MP3 frame
@@ -611,7 +617,7 @@ class WavMuxerCodedTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("streams")
         @DisplayName("decodes the WAVE file exactly as it decodes the frames of its data chunk as an elementary stream")
-        void decodes(String extension, Supplier<Path> file) {
+        void decodes(String extension, Supplier<Path> file) throws Exception {
             var driver = driver();
             var input = demux(Fixtures.read(file.get()));
             var bytes = mux(input);

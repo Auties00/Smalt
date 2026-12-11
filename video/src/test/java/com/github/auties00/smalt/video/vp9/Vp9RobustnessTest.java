@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -45,7 +46,7 @@ class Vp9RobustnessTest {
         return VideoTrack.builder().id(1).codec(Codec.VP9).timeBase(new Rational(1, 30)).build();
     }
 
-    static List<byte[]> packets(String name) {
+    static List<byte[]> packets(String name) throws InterruptedException {
         try {
             return Vp9Vectors.packets(name, Files.readAllBytes(Vp9Vectors.stream(name)));
         } catch (IOException exception) {
@@ -115,7 +116,7 @@ class Vp9RobustnessTest {
         return data;
     }
 
-    static void expectMediaException(Runnable call, String label) {
+    static void expectMediaException(Throwing.Runnable call, String label) {
         try {
             call.run();
         } catch (MediaException expected) {
@@ -131,7 +132,7 @@ class Vp9RobustnessTest {
             "vp90-2-10-show-existing-frame.webm", "vp90-2-09-lf_deltas.webm", "vp91-2-04-yuv440.webm",
             "vp90-2-22-svc_1280x720_3.ivf", "vp90-2-02-size-08x08.webm"})
     @DisplayName("mutated, dropped and duplicated packets only throw media exceptions")
-    void mutants(String name) {
+    void mutants(String name) throws InterruptedException {
         var clean = packets(name);
         var random = new Random(name.hashCode());
         assertTimeoutPreemptively(Duration.ofSeconds(240), () -> {
@@ -173,7 +174,7 @@ class Vp9RobustnessTest {
 
     @Test
     @DisplayName("every truncation of a key frame only throws media exceptions")
-    void truncations() {
+    void truncations() throws InterruptedException {
         var frame = packets("vp90-2-03-size-196x198.webm").getFirst();
         assertTimeoutPreemptively(Duration.ofSeconds(120), () -> {
             for (var length = 0; length < frame.length; length += 1 + length / 64) {
@@ -186,7 +187,7 @@ class Vp9RobustnessTest {
 
     @Test
     @DisplayName("frame sizes beyond the limits are rejected before allocation")
-    void hugeDimensions() {
+    void hugeDimensions() throws InterruptedException {
         var frame = packets("vp90-2-02-size-08x08.webm").getFirst().clone();
         // Profile 0 key frame: marker(2) profile(2) show_existing(1) type(1) show(1) error_res(1),
         // sync code (3 bytes), color (4 bits), then width - 1 and height - 1 in 16 bits each.
@@ -215,7 +216,7 @@ class Vp9RobustnessTest {
 
     @Test
     @DisplayName("rejects inter frames before a key frame and ignores empty packets")
-    void startup() {
+    void startup() throws Exception {
         var packets = packets("vp90-2-03-size-196x198.webm");
         try (var decoder = new Vp9Decoder(track())) {
             var outputs = new ArrayList<Object>();
@@ -231,7 +232,7 @@ class Vp9RobustnessTest {
 
     @Test
     @DisplayName("recovers bit-exactly at the next key frame after a corrupt frame")
-    void recovery() {
+    void recovery() throws IOException, InterruptedException {
         var file = Vp9DifferentialTest.encode("recovery", 160, 96, List.of("-g", "5", "-keyint_min", "5", "-b:v", "200k",
                 "-deadline", "good", "-cpu-used", "4"), 20);
         var packets = Vp9DifferentialTest.webmPackets(file);
@@ -308,7 +309,7 @@ class Vp9RobustnessTest {
     @ParameterizedTest(name = "{0}")
     @org.junit.jupiter.params.provider.FieldSource("INVALID")
     @DisplayName("libvpx's invalid files only throw media exceptions, and frames libvpx decodes decode")
-    void invalidFiles(String name) throws IOException {
+    void invalidFiles(String name) throws IOException, InterruptedException {
         var bytes = Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(name));
         List<byte[]> packets;
         try {

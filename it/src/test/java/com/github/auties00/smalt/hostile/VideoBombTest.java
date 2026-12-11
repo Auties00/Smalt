@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,7 +45,7 @@ class VideoBombTest {
 
     @FunctionalInterface
     interface Forger {
-        Forged forge(int width, int height);
+        Forged forge(int width, int height) throws Exception;
     }
 
     record Bomb(Codec codec, Forger forger, int[] area) {
@@ -99,7 +100,7 @@ class VideoBombTest {
         void apply(byte[] packet);
     }
 
-    private static Forged patched(Codec codec, Patch patch) {
+    private static Forged patched(Codec codec, Patch patch) throws Exception {
         var encoded = Streams.video(codec, 16, 16, 1, options(codec));
         var packet = encoded.packets().getFirst().data().clone();
         patch.apply(packet);
@@ -123,7 +124,7 @@ class VideoBombTest {
         }
     }
 
-    private static void decode(VideoTrack track, List<byte[]> packets, MediaLimits limits) {
+    private static void decode(VideoTrack track, List<byte[]> packets, MediaLimits limits) throws Exception {
         var options = VideoDecoderOptions.builder().limits(limits).threads(1).build();
         try (var decoder = VideoDecoders.create(track, options)) {
             var frames = new int[1];
@@ -151,7 +152,7 @@ class VideoBombTest {
         @ParameterizedTest(name = "{0} over the {1} limit")
         @MethodSource("com.github.auties00.smalt.hostile.VideoBombTest#bombs")
         @DisplayName("is rejected with LimitExceeded before the picture is allocated")
-        void rejected(Bomb bomb, String limit, int[] size) {
+        void rejected(Bomb bomb, String limit, int[] size) throws Exception {
             var forged = bomb.forger().forge(size[0], size[1]);
             assertRejected(bomb + " " + limit, MediaException.LimitExceeded.class,
                     () -> decode(track(bomb.codec(), forged.config(), 16, 16), forged.packets(), LIMITS));
@@ -160,7 +161,7 @@ class VideoBombTest {
         @ParameterizedTest(name = "{0} over the {1} limit")
         @MethodSource("com.github.auties00.smalt.hostile.VideoBombTest#bombs")
         @DisplayName("is rejected with LimitExceeded when the track declares the same size")
-        void declared(Bomb bomb, String limit, int[] size) {
+        void declared(Bomb bomb, String limit, int[] size) throws Exception {
             var forged = bomb.forger().forge(size[0], size[1]);
             assertRejected(bomb + " " + limit, MediaException.LimitExceeded.class,
                     () -> decode(track(bomb.codec(), forged.config(), size[0], size[1]), forged.packets(), LIMITS));
@@ -177,7 +178,7 @@ class VideoBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.VideoBombTest#encodable")
         @DisplayName("is rejected before its buffers are allocated, and decodes once the limit allows it")
-        void rejected(Codec codec) {
+        void rejected(Codec codec) throws Exception {
             var encoded = large(codec);
             var track = (VideoTrack) encoded.track();
             var packets = encoded.packets().stream().map(Packet::data).toList();
@@ -186,14 +187,15 @@ class VideoBombTest {
             decode(track, packets, LIMITS.toBuilder().maxBytes(256L << 20).build());
         }
 
-        private static Streams.Encoded large(Codec codec) {
+        private static Streams.Encoded large(Codec codec) throws Exception {
             return switch (codec) {
                 case HEVC -> ffmpeg(codec, "libx265", "mp4", List.of("-x265-params", "log-level=error"));
                 default -> Streams.video(codec, LARGE, LARGE, 2, options(codec));
             };
         }
 
-        private static Streams.Encoded ffmpeg(Codec codec, String encoder, String extension, List<String> extra) {
+        private static Streams.Encoded ffmpeg(Codec codec, String encoder, String extension, List<String> extra)
+                throws IOException, InterruptedException {
             OracleEncoders.assumeFfmpegEncoder(encoder);
             var output = OracleEncoders.path("large-" + encoder + "." + extension);
             var arguments = new ArrayList<>(List.of("-f", "lavfi", "-i",

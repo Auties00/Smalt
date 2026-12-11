@@ -28,7 +28,7 @@ class LoudnessFacadeTest {
 
     @Test
     @DisplayName("detectSilence finds the same silences with and without default options")
-    void detectSilence() {
+    void detectSilence() throws IOException, InterruptedException {
         var wav = toneSilenceTone();
         var expected = Loudness.detectSilence(MediaSource.of(wav), SilenceDetectorOptions.defaults());
         assertEquals(1, expected.size());
@@ -42,7 +42,7 @@ class LoudnessFacadeTest {
 
     @Test
     @DisplayName("the Path overloads match the MediaSource forms and close the file")
-    void paths(@TempDir Path directory) throws IOException {
+    void paths(@TempDir Path directory) throws IOException, InterruptedException {
         var wav = toneSilenceTone();
         var file = Files.write(directory.resolve("tone.wav"), wav);
         var stats = Loudness.measure(MediaSource.of(wav));
@@ -57,8 +57,8 @@ class LoudnessFacadeTest {
         assertEquals(0, Loudness.detectSilence(file, strict).size());
         // deleting succeeds on every OS only if every call closed the file
         Files.delete(file);
-        assertThrows(MediaException.Io.class, () -> Loudness.measure(file));
-        assertThrows(MediaException.Io.class, () -> Loudness.detectSilence(file));
+        assertThrows(IOException.class, () -> Loudness.measure(file));
+        assertThrows(IOException.class, () -> Loudness.detectSilence(file));
     }
 
     @Test

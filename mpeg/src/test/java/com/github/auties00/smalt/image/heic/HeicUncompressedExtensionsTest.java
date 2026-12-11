@@ -13,6 +13,7 @@ import com.github.auties00.smalt.testkit.UnciWriter.Component;
 import com.github.auties00.smalt.testkit.UnciWriter.Image;
 import com.github.auties00.smalt.testkit.UnciWriter.Layout;
 import com.github.auties00.smalt.testkit.UnciWriter.PaletteComponent;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -66,7 +67,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("a palette of RGBA entries decodes to the entries of its indexes, alpha included")
-    void palette() {
+    void palette() throws IOException, InterruptedException {
         var components = List.of(Component.of(PALETTE, 2));
         var definition = UnciWriter.definition(components, R, G, B, A);
         var planes = UnciWriter.planes();
@@ -94,7 +95,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("a Bayer filter array decodes to its linear 12-bit mosaic")
-    void bayer() {
+    void bayer() throws IOException, InterruptedException {
         var components = List.of(new Component(FILTER_ARRAY, 12, 0, 2));
         var definition = UnciWriter.definition(components, R, G, B);
         var planes = UnciWriter.planes();
@@ -112,7 +113,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("a CMYK item decodes to RGB without color management")
-    void cmyk() {
+    void cmyk() throws IOException, InterruptedException {
         var components = List.of(Component.of(CYAN, 8), Component.of(MAGENTA, 8), Component.of(YELLOW, 8),
                 Component.of(BLACK, 8));
         var planes = UnciWriter.planes();
@@ -135,7 +136,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("floating-point gray and signed RGB decode to 16-bit pictures")
-    void floatAndSigned() {
+    void floatAndSigned() throws IOException, InterruptedException {
         var gray = List.of(new Component(MONO, 32, FLOAT, 0));
         var floats = new float[]{0f, 0.25f, 1f, 2f};
         var planes = UnciWriter.planes();
@@ -165,7 +166,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("Brotli compression in units of rows indexed by an essential icef decodes")
-    void brotliUnits() {
+    void brotliUnits() throws IOException, InterruptedException {
         var components = List.of(Component.of(R, 8), Component.of(G, 8), Component.of(B, 8));
         var planes = UnciWriter.planes();
         planes.put(R, values(12, i -> i * 20));
@@ -194,7 +195,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("a palette item without cpal is malformed and is not mistaken for an image with alpha")
-    void paletteWithoutCpal() {
+    void paletteWithoutCpal() throws IOException, InterruptedException {
         var components = List.of(Component.of(PALETTE, 8));
         var definition = UnciWriter.definition(components, R, G, B);
         var planes = UnciWriter.planes();

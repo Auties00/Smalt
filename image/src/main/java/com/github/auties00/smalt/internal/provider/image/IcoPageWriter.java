@@ -13,6 +13,7 @@ import com.github.auties00.smalt.internal.check.LosslessDepth;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -131,7 +132,7 @@ public final class IcoPageWriter implements PageWriter {
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the icon file is already finished");
         }

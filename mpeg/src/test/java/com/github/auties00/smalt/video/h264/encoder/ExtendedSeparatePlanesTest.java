@@ -79,7 +79,7 @@ class ExtendedSeparatePlanesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("configurations")
     @DisplayName("reconstructs, without the deblocking filter, exactly what Smalt and ffmpeg decode")
-    void bitExact(String name, H264EncoderOptions.Builder builder, boolean interlaced) {
+    void bitExact(String name, H264EncoderOptions.Builder builder, boolean interlaced) throws Exception {
         var options = builder.build();
         var depth = options.bitDepth();
         var pictures = frames(64, 48, ChromaFormat.YUV444, depth, 8, 7, interlaced);
@@ -102,7 +102,7 @@ class ExtendedSeparatePlanesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("configurations")
     @DisplayName("decodes, with the deblocking filter, to the same pictures in Smalt and ffmpeg")
-    void deblocked(String name, H264EncoderOptions.Builder builder, boolean interlaced) {
+    void deblocked(String name, H264EncoderOptions.Builder builder, boolean interlaced) throws Exception {
         var options = builder.build();
         var depth = options.bitDepth();
         var pictures = frames(64, 48, ChromaFormat.YUV444, depth, 6, 11, interlaced);
@@ -124,7 +124,7 @@ class ExtendedSeparatePlanesTest {
     class StreamTests {
         @Test
         @DisplayName("signals separate_colour_plane_flag and the stream info reports separate planes")
-        void signaled() {
+        void signaled() throws Exception {
             var options = options(10).build();
             var run = ExtendedBPicturesTest.run(32, 32, options, frames(32, 32, ChromaFormat.YUV444, 10, 2, 3, false),
                     true);
@@ -140,7 +140,7 @@ class ExtendedSeparatePlanesTest {
 
         @Test
         @DisplayName("codes the planes together without the option, so the flag is clear")
-        void together() {
+        void together() throws Exception {
             var options = ExtendedFormatsTest.options(H264Profile.HIGH_444_PREDICTIVE, ChromaFormat.YUV444, 8).build();
             var run = ExtendedBPicturesTest.run(32, 32, options, frames(32, 32, ChromaFormat.YUV444, 8, 2, 3, false),
                     true);
@@ -149,7 +149,7 @@ class ExtendedSeparatePlanesTest {
 
         @Test
         @DisplayName("codes planes with independent motion in fewer bytes than the planes coded together")
-        void independentMotion() {
+        void independentMotion() throws Exception {
             var pictures = independentlyMoving(64, 64, 10);
             var separate = ExtendedBPicturesTest.run(64, 64, options(8).quality(26).keyframeInterval(10).build(),
                     pictures, true);
@@ -171,7 +171,7 @@ class ExtendedSeparatePlanesTest {
 
         @Test
         @DisplayName("predicts each plane from the same plane of its reference")
-        void perPlaneReference() {
+        void perPlaneReference() throws Exception {
             var pictures = independentlyMoving(64, 64, 4);
             var run = ExtendedBPicturesTest.run(64, 64, options(8).quality(20).keyframeInterval(4).build(), pictures,
                     false);
@@ -187,7 +187,7 @@ class ExtendedSeparatePlanesTest {
     class ToolTests {
         @Test
         @DisplayName("derives the direct motion of each plane from the co-located motion of the same plane")
-        void forcedDirect() {
+        void forcedDirect() throws Exception {
             var width = 128;
             var height = 96;
             var options = options(8).lookahead(4).bFrames(3).keyframeInterval(12).build();
@@ -201,7 +201,7 @@ class ExtendedSeparatePlanesTest {
 
         @Test
         @DisplayName("gives each plane the adaptive quantization offsets of its own samples")
-        void adaptiveQuantization() {
+        void adaptiveQuantization() throws Exception {
             // Y is textured on the left half and flat on the right, Cb the other way round, Cr flat
             var picture = Yuv16Picture.allocate(64, 64, ChromaFormat.YUV444, 8, false, ColorInfo.BT709_LIMITED);
             var random = new Random(9);
@@ -242,7 +242,7 @@ class ExtendedSeparatePlanesTest {
 
         @Test
         @DisplayName("follows a target bitrate with the bits of all three planes, and the stream still decodes")
-        void bitrate() {
+        void bitrate() throws Exception {
             var width = 176;
             var height = 144;
             var options = options(8).rateControl(H264RateControl.AVERAGE_BITRATE).bitrate(600_000)

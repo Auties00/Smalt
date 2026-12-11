@@ -51,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("HLS demuxer")
 class HlsDemuxerTest {
     /** Opens a presentation of in-memory files. */
-    private static HlsDemuxer open(String playlist, Map<String, byte[]> files) {
+    private static HlsDemuxer open(String playlist, Map<String, byte[]> files) throws IOException,
+            InterruptedException {
         return new HlsDemuxer(MediaSource.of(playlist.getBytes(StandardCharsets.UTF_8)), options(files));
     }
 
@@ -61,7 +62,7 @@ class HlsDemuxerTest {
         return DemuxerOptions.builder().dataReferences(resolver).build();
     }
 
-    private static List<Packet> packets(HlsDemuxer demuxer) {
+    private static List<Packet> packets(HlsDemuxer demuxer) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -184,7 +185,7 @@ class HlsDemuxerTest {
 
         @Test
         @DisplayName("are recognized by their first line, and need a resolver for the files they name")
-        void recognition() {
+        void recognition() throws IOException, InterruptedException {
             var playlist = utf8("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\na.ts\n");
             assertEquals(ContainerFormat.HLS, Containers.detect(MediaSource.of(playlist)).orElseThrow());
             assertTrue(Containers.detect(MediaSource.of(utf8("#EXTM3Ux\n"))).isEmpty());
@@ -199,7 +200,7 @@ class HlsDemuxerTest {
     class WebVtt {
         @Test
         @DisplayName("move cue times by the timestamp map and keep a repeated cue once")
-        void timestampMap() {
+        void timestampMap() throws IOException, InterruptedException {
             var files = new LinkedHashMap<String, byte[]>();
             files.put("s1.vtt", utf8("WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:900000\n\n"
                     + "00:00:01.000 --> 00:00:03.000\nspanning\n\n"));
@@ -281,7 +282,7 @@ class HlsDemuxerTest {
 
         @Test
         @DisplayName("times renditions by the MPEG-2 timestamps of their ID3 tags, on one timeline")
-        void timeline() throws IOException {
+        void timeline() throws IOException, InterruptedException {
             var frames = frames();
             var files = new LinkedHashMap<String, byte[]>();
             files.put("a.m3u8", utf8(playlist(files, "a", frames, 900_000)));
@@ -308,7 +309,7 @@ class HlsDemuxerTest {
 
         @Test
         @DisplayName("joins ADTS segments that each open with an ID3 timestamp tag")
-        void adts() throws IOException {
+        void adts() throws IOException, InterruptedException {
             var frames = frames();
             var files = new LinkedHashMap<String, byte[]>();
             var playlist = playlist(files, "audio", frames, 0);
@@ -329,7 +330,7 @@ class HlsDemuxerTest {
     @Nested
     @DisplayName("packaged presentations")
     class Packaged {
-        private Path pack(String name, PackagingOptions options) {
+        private Path pack(String name, PackagingOptions options) throws IOException, InterruptedException {
             var directory = Scratch.directory("hls-demuxer").resolve(name);
             try {
                 if (Files.isDirectory(directory)) {
@@ -350,7 +351,7 @@ class HlsDemuxerTest {
             }
         }
 
-        private List<Packet> read(Path master) {
+        private List<Packet> read(Path master) throws IOException, InterruptedException {
             try (var demuxer = new HlsDemuxer(MediaSource.of(master), DemuxerOptions.builder()
                     .dataReferences(DataReferenceResolver.directory(master.getParent())).build())) {
                 assertEquals(ContainerFormat.HLS, demuxer.format());
@@ -362,7 +363,7 @@ class HlsDemuxerTest {
         @ValueSource(strings = {"hls-byte-ranges", "hls-aes", "hls-aes-sequence", "ts-sample-aes", "cmaf-sample-aes",
                 "cmaf-sample-aes-ctr"})
         @DisplayName("give the packets of the clear presentation, decrypted with the keys the playlists name")
-        void sameAsClear(String layout) {
+        void sameAsClear(String layout) throws IOException, InterruptedException {
             var key = HexFormat.of().parseHex("00112233445566778899aabbccddeeff");
             var keyId = HexFormat.of().parseHex("0f0e0d0c0b0a09080706050403020100");
             var cmaf = layout.startsWith("cmaf");
@@ -394,7 +395,7 @@ class HlsDemuxerTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"hls-byte-ranges", "hls-aes"})
         @DisplayName("read the files a resolver streams without knowing their lengths")
-        void streamed(String layout) {
+        void streamed(String layout) throws IOException, InterruptedException {
             var key = HexFormat.of().parseHex("00112233445566778899aabbccddeeff");
             var options = layout.equals("hls-aes") ? PackagingOptions.hls().toBuilder().encryption(PackagingEncryption
                     .forAes128(key, "k.bin").toBuilder().keyFileName("k.bin").build()).build()
@@ -425,7 +426,7 @@ class HlsDemuxerTest {
 
         @Test
         @DisplayName("decrypt SAMPLE-AES transport stream segments with the key of the options when no key file exists")
-        void sampleAesTransportStream() {
+        void sampleAesTransportStream() throws IOException, InterruptedException {
             var key = HexFormat.of().parseHex("00112233445566778899aabbccddeeff");
             var master = pack("ts-sample-aes-no-file", PackagingOptions.hls().toBuilder().encryption(PackagingEncryption
                     .forSampleAes(new byte[16], key, "k.bin").toBuilder().noKeyId().build()).build());
@@ -444,7 +445,7 @@ class HlsDemuxerTest {
 
         @Test
         @DisplayName("seek every stream to the key frame at or before the target")
-        void seek() {
+        void seek() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("hls-cmaf", Long.MAX_VALUE);
             var master = PresentationSamples.write(sample, Scratch.directory("hls-demuxer").resolve("seek"));
             try (var demuxer = new HlsDemuxer(MediaSource.of(master), DemuxerOptions.builder()

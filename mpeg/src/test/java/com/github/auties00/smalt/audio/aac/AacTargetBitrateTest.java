@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AacTargetBitrateTest {
     @Test
     @DisplayName("averages each target of a constant bitrate schedule within 10%")
-    void constant() {
+    void constant() throws Exception {
         try (var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000))) {
             TargetBitrate.assertFollows(encoder, PacketLoss.signal(48000, 2, 12), 0.5, 0.1,
                     new TargetBitrate.Phase(3, 0), new TargetBitrate.Phase(3, 48000),
@@ -33,7 +33,7 @@ class AacTargetBitrateTest {
 
     @Test
     @DisplayName("moves a variable bitrate stream with its nominal bitrate")
-    void variable() {
+    void variable() throws Exception {
         var options = AacEncoderOptions.of(44100, ChannelLayout.STEREO, 96000).toBuilder()
                 .bitrateMode(AacBitrateMode.VBR).build();
         try (var encoder = new AacEncoder(options)) {
@@ -47,7 +47,7 @@ class AacTargetBitrateTest {
 
     @Test
     @DisplayName("decodes every block of a retargeted stream and rejects targets the format cannot take")
-    void decodesAndRejects() {
+    void decodesAndRejects() throws Exception {
         var encoded = new java.util.ArrayList<com.github.auties00.smalt.track.Packet>();
         var signal = PacketLoss.signal(32000, 1, 2);
         try (var encoder = new AacEncoder(AacEncoderOptions.of(32000, ChannelLayout.MONO, 64000))) {

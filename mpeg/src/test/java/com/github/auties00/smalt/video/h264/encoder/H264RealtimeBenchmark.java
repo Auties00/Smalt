@@ -85,7 +85,7 @@ public class H264RealtimeBenchmark {
      * Encodes the next frame.
      */
     @Benchmark
-    public long encodeFrame() {
+    public long encodeFrame() throws Exception {
         var cycle = index % (2 * FRAMES - 2);
         var picture = pictures[(int) (cycle < FRAMES ? cycle : 2 * FRAMES - 2 - cycle)];
         var frame = new VideoFrame(picture, index * 3000, 3000, false);

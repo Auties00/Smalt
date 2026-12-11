@@ -6,6 +6,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.track.Codec;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,11 +38,12 @@ public final class Loudness {
      * @return the measurements
      * @throws NullPointerException       if {@code source} is {@code null}
      * @throws IllegalArgumentException   if the track's sampling rate is below 8 kHz
+     * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
-     * @throws MediaException.Io          if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static LoudnessStats measure(MediaSource source) throws MediaException {
+    public static LoudnessStats measure(MediaSource source) throws IOException, MediaException, InterruptedException {
         return measure(source, LoudnessMeterOptions.defaults());
     }
 
@@ -54,11 +56,13 @@ public final class Loudness {
      * @throws NullPointerException       if an argument is {@code null}
      * @throws IllegalArgumentException   if the track's sampling rate is below 8 kHz, or the options
      *                                    have explicit weights for another number of channels
+     * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
-     * @throws MediaException.Io          if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static LoudnessStats measure(MediaSource source, LoudnessMeterOptions options) throws MediaException {
+    public static LoudnessStats measure(MediaSource source, LoudnessMeterOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var reader = AudioReader.open(source)) {
@@ -78,12 +82,13 @@ public final class Loudness {
      * @return the gain in decibels ({@link LoudnessNormalization#gainDb(LoudnessStats)})
      * @throws NullPointerException       if an argument is {@code null}
      * @throws IllegalArgumentException   if the track's sampling rate is below 8 kHz
+     * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
-     * @throws MediaException.Io          if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static double normalizationGainDb(MediaSource source, LoudnessNormalization normalization)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(normalization, "normalization");
         return normalization.gainDb(measure(source));
     }
@@ -94,11 +99,12 @@ public final class Loudness {
      * @param file the media file, opened for the call and closed before it returns
      * @return the measurements
      * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
+     * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static LoudnessStats measure(Path file) throws MediaException {
+    public static LoudnessStats measure(Path file) throws IOException, MediaException, InterruptedException {
         return measure(file, LoudnessMeterOptions.defaults());
     }
 
@@ -110,11 +116,13 @@ public final class Loudness {
      * @return the measurements
      * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz, or the options
      * have explicit weights for another number of channels
+     * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static LoudnessStats measure(Path file, LoudnessMeterOptions options) throws MediaException {
+    public static LoudnessStats measure(Path file, LoudnessMeterOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return measure(source, options);
@@ -128,11 +136,13 @@ public final class Loudness {
      * @param normalization the target and the true-peak ceiling
      * @return the gain in decibels ({@link LoudnessNormalization#gainDb(LoudnessStats)})
      * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
+     * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static double normalizationGainDb(Path file, LoudnessNormalization normalization) throws MediaException {
+    public static double normalizationGainDb(Path file, LoudnessNormalization normalization) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(normalization, "normalization");
         try (var source = MediaSource.of(file)) {
             return normalizationGainDb(source, normalization);
@@ -145,11 +155,13 @@ public final class Loudness {
      *
      * @param source the input
      * @return the silences in order, unmodifiable
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<SilenceRange> detectSilence(MediaSource source) throws MediaException {
+    public static List<SilenceRange> detectSilence(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return detectSilence(source, SilenceDetectorOptions.defaults());
     }
 
@@ -161,12 +173,13 @@ public final class Loudness {
      * @param source the input
      * @param options the threshold and the minimum duration
      * @return the silences in order, unmodifiable
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<SilenceRange> detectSilence(MediaSource source, SilenceDetectorOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var reader = AudioReader.open(source)) {
@@ -184,11 +197,12 @@ public final class Loudness {
      *
      * @param file the media file, opened for the call and closed before it returns
      * @return the silences in order, unmodifiable
+     * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<SilenceRange> detectSilence(Path file) throws MediaException {
+    public static List<SilenceRange> detectSilence(Path file) throws IOException, MediaException, InterruptedException {
         return detectSilence(file, SilenceDetectorOptions.defaults());
     }
 
@@ -198,11 +212,13 @@ public final class Loudness {
      * @param file the media file, opened for the call and closed before it returns
      * @param options the threshold and the minimum duration
      * @return the silences in order, unmodifiable
+     * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<SilenceRange> detectSilence(Path file, SilenceDetectorOptions options) throws MediaException {
+    public static List<SilenceRange> detectSilence(Path file, SilenceDetectorOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return detectSilence(source, options);
@@ -219,11 +235,13 @@ public final class Loudness {
      * @return one entry per file in the same order, unmodifiable
      * @throws NullPointerException if a file is {@code null}
      * @throws IllegalArgumentException if a track's sampling rate is below 8 kHz
+     * @throws IOException if a file cannot be opened or read
      * @throws MediaException.Malformed if a file is corrupt
      * @throws MediaException.Unsupported if a file has no decodable audio track
-     * @throws MediaException.Io if a file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<ReplayGain> replayGain(List<Path> album) throws MediaException {
+    public static List<ReplayGain> replayGain(List<Path> album) throws IOException, MediaException,
+            InterruptedException {
         var scanner = new ReplayGainScanner();
         for (var file : List.copyOf(album)) {
             try (var source = MediaSource.of(file)) {
@@ -246,12 +264,14 @@ public final class Loudness {
      * @return one entry per file in the same order, unmodifiable
      * @throws NullPointerException if a file is {@code null}
      * @throws IllegalArgumentException if a track's sampling rate is below 8 kHz
+     * @throws IOException if a file cannot be read or written
      * @throws MediaException.Malformed if a file or its metadata is corrupt
      * @throws MediaException.Unsupported if a file has no decodable audio track or its container's
      * tags cannot be written ({@link TagEditor#isSupported})
-     * @throws MediaException.Io if a file cannot be read or written
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<ReplayGain> writeReplayGain(List<Path> album) throws MediaException {
+    public static List<ReplayGain> writeReplayGain(List<Path> album) throws IOException, MediaException,
+            InterruptedException {
         var files = List.copyOf(album);
         var formats = new ArrayList<ReplayGain.TagFormat>(files.size());
         for (var file : files) {

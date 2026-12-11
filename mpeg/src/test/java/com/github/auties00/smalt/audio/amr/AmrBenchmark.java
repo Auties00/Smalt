@@ -60,7 +60,7 @@ public class AmrBenchmark {
     }
 
     @Benchmark
-    public void decode60s(Media media, Blackhole blackhole) {
+    public void decode60s(Media media, Blackhole blackhole) throws Exception {
         try (var decoder = new AmrDecoder(AmrTestSupport.track(media.mode.codec()))) {
             for (var packet : media.packets) {
                 Codecs.decode(decoder, packet, blackhole::consume);

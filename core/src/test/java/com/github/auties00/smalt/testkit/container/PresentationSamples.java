@@ -75,7 +75,7 @@ public final class PresentationSamples {
      * @param maxMicros the media time at which the input is cut, or {@link Long#MAX_VALUE} for all of it
      * @return the presentation
      */
-    public static Sample of(String name, long maxMicros) {
+    public static Sample of(String name, long maxMicros) throws IOException, InterruptedException {
         if (name.endsWith("-discontinuity")) {
             return discontinuity(name.startsWith("hls-cmaf"), maxMicros);
         }
@@ -158,7 +158,7 @@ public final class PresentationSamples {
      * video segments followed by those of an H.264 4:4:4 clip ({@code samples/mp4/h264-444.mp4}, a change of
      * initialization section and of codec configuration). Only the files the joined playlist names are kept.
      */
-    private static Sample discontinuity(boolean cmaf, long maxMicros) {
+    private static Sample discontinuity(boolean cmaf, long maxMicros) throws IOException, InterruptedException {
         var options = PackagingOptions.hls().toBuilder().segmentMicros(500_000).noTags();
         if (cmaf) {
             options.segmentFormat(PackagingOptions.SegmentFormat.CMAF);
@@ -233,7 +233,7 @@ public final class PresentationSamples {
 
     /** Reads the packets of a demuxer whose decoding times are below a bound. */
     private static List<Packet> cut(com.github.auties00.smalt.container.Demuxer demuxer, List<Track> tracks,
-                                    long maxMicros) {
+                                    long maxMicros) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             if (time(tracks, packet) < maxMicros) {

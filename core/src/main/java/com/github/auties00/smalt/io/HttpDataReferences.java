@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.io;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
@@ -39,7 +40,7 @@ record HttpDataReferences(URI base, HttpSourceOptions options, Predicate<? super
     }
 
     @Override
-    public Optional<MediaSource> resolve(DataReference reference) {
+    public Optional<MediaSource> resolve(DataReference reference) throws IOException, InterruptedException {
         if (reference.kind() != DataReference.Kind.URL && reference.kind() != DataReference.Kind.URN
                 || reference.location().isEmpty()) {
             return Optional.empty();

@@ -14,6 +14,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -220,7 +221,7 @@ class TranscodeApiTest {
 
         @Test
         @DisplayName("copy multichannel AMR into WAV, which carries it after the multichannel magic")
-        void multichannelAmrIntoWav() {
+        void multichannelAmrIntoWav() throws Exception {
             // RFC 4867 multichannel storage: the magic, a channel description of 2, then frame-blocks of two
             // 12.2 kbit/s frames (frame type 7, 31 payload bytes)
             var file = new ByteArrayOutputStream();

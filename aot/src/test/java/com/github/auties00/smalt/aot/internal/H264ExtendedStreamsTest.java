@@ -91,7 +91,7 @@ class H264ExtendedStreamsTest {
     @ParameterizedTest(name = "stream {0}: {2}")
     @MethodSource("streams")
     @DisplayName("a stream declares its coding tools and decodes to its format, losslessly when it is lossless")
-    void stream(int index, H264EncoderOptions options, Expected expected) {
+    void stream(int index, H264EncoderOptions options, Expected expected) throws Exception {
         assertEquals(expected.frameMbsOnly(), options.fieldOrder() == FieldOrder.PROGRESSIVE, "interlaced input");
         var stream = MpegWorkloads.extendedStream(options);
         var config = stream.codecConfig();

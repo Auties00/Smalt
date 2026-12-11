@@ -214,7 +214,7 @@ class AlacIntegerOutputTest {
     }
 
     /** Muxes the CAF packets into an M4A with exact packet durations. */
-    static byte[] m4a(Vector vector, Caf caf) {
+    static byte[] m4a(Vector vector, Caf caf) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink)) {
             muxer.addTrack(track(vector, caf.cookie()).toBuilder().bitsPerSample(32).build());

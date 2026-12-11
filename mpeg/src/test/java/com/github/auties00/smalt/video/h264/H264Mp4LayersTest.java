@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -51,7 +52,7 @@ class H264Mp4LayersTest {
     record Decoded(String md5, int frames, List<Integer> layers) {
     }
 
-    static final class Digest implements Consumer<VideoFrame> {
+    static final class Digest implements Throwing.Consumer<VideoFrame> {
         final MessageDigest digest;
 
         final List<Integer> layers = new ArrayList<>();
@@ -82,7 +83,7 @@ class H264Mp4LayersTest {
     }
 
     /** Decodes a track of the file, optionally wrapping the NAL units of every packet in aggregators. */
-    static Decoded decode(byte[] file, int trackId, boolean aggregate) {
+    static Decoded decode(byte[] file, int trackId, boolean aggregate) throws Exception {
         var output = new Digest();
         try (var demuxer = new Mp4Demuxer(MediaSource.of(file))) {
             var track = (VideoTrack) demuxer.tracks().stream().filter(entry -> entry.id() == trackId).findFirst()
@@ -137,14 +138,14 @@ class H264Mp4LayersTest {
     @CsvSource({"2, 59f1b8750426bc73afb3b5f3433196c7, 0", "3, 652104cd5cf097b6b48fb2b9049c6db4, 1",
             "4, 08f1584bba7d513744772635e884d56d, 2"})
     @DisplayName("decodes every layer track, rebuilt from the tracks it extends, as JSVM decodes it")
-    void layers(int trackId, String md5, int dqId) throws IOException {
+    void layers(int trackId, String md5, int dqId) throws Exception {
         var decoded = decode(file(), trackId, false);
         assertEquals(new Decoded(md5, 225, List.of(dqId)), decoded);
     }
 
     @Test
     @DisplayName("unwraps aggregators in the packets of a track")
-    void aggregators() throws IOException {
+    void aggregators() throws Exception {
         var file = file();
         assertEquals(decode(file, 4, false), decode(file, 4, true));
     }

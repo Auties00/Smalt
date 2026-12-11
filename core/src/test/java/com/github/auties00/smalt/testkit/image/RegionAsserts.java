@@ -8,6 +8,8 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.io.MediaSource;
 
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -74,8 +76,8 @@ public final class RegionAsserts {
      * @param options the options without a region, possibly with a reduced-size hint
      * @param regions the regions, in the stored pixels of the full-size image
      */
-    public static void assertRegions(String name, Function<ImageDecoderOptions, DecodedImage> decoder,
-                                     ImageDecoderOptions options, List<Region> regions) {
+    public static void assertRegions(String name, Throwing.Function<ImageDecoderOptions, DecodedImage> decoder,
+                                     ImageDecoderOptions options, List<Region> regions) throws Exception {
         var hinted = options.minWidth() > 0 || options.minHeight() > 0;
         var whole = hinted ? null : decoder.apply(options);
         for (var region : regions) {
@@ -92,8 +94,8 @@ public final class RegionAsserts {
      * @param region the region, in the stored pixels of the full-size image
      * @param whole the whole decode under {@code options}, or {@code null} to decode it here (required with a hint)
      */
-    public static void assertRegion(String name, Function<ImageDecoderOptions, DecodedImage> decoder,
-                                    ImageDecoderOptions options, Region region, DecodedImage whole) {
+    public static void assertRegion(String name, Throwing.Function<ImageDecoderOptions, DecodedImage> decoder,
+                                    ImageDecoderOptions options, Region region, DecodedImage whole) throws Exception {
         var what = name + " region " + region.width() + "x" + region.height() + "+" + region.x() + "+" + region.y();
         DecodedImage reference;
         if (options.minWidth() > 0 || options.minHeight() > 0) {
@@ -164,8 +166,8 @@ public final class RegionAsserts {
      * @param decoder decodes the damaged file under the options it is given
      * @param regions the regions, inside the intact image
      */
-    public static void assertDamaged(String name, Function<ImageDecoderOptions, DecodedImage> decoder,
-                                     List<Region> regions) {
+    public static void assertDamaged(String name, Throwing.Function<ImageDecoderOptions, DecodedImage> decoder,
+                                     List<Region> regions) throws Exception {
         DecodedImage whole;
         try {
             whole = decoder.apply(ImageDecoderOptions.defaults());
@@ -196,7 +198,7 @@ public final class RegionAsserts {
      * @param name the input, for messages
      * @param data the image file
      */
-    public static void behaviors(String name, byte[] data) {
+    public static void behaviors(String name, byte[] data) throws Exception {
         var info = Images.probe(MediaSource.of(data));
         var region = new Region(info.width() / 4, info.height() / 3, Math.max(1, info.width() / 2),
                 Math.max(1, info.height() / 2));
@@ -213,7 +215,7 @@ public final class RegionAsserts {
      * @param width the stored width of the image
      * @param height the stored height of the image
      */
-    public static void assertOutsideRejected(Function<ImageDecoderOptions, DecodedImage> decoder,
+    public static void assertOutsideRejected(Throwing.Function<ImageDecoderOptions, DecodedImage> decoder,
                                              ImageDecoderOptions options, int width, int height) {
         assertThrows(IllegalArgumentException.class,
                 () -> decoder.apply(options.toBuilder().region(width - 1, 0, 2, 1).build()));

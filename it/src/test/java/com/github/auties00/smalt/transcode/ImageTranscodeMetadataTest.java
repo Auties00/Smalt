@@ -26,6 +26,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.image.ExifBlockBuilder;
 import com.github.auties00.smalt.testkit.image.SyntheticProfiles;
@@ -97,7 +98,7 @@ class ImageTranscodeMetadataTest {
                 ColorProfile.displayP3());
     }
 
-    static Source adobeTiff() {
+    static Source adobeTiff() throws IOException, InterruptedException {
         var options = TiffEncoderOptions.defaults().toBuilder().colorProfile(ColorProfile.adobeRgb())
                 .orientation(Orientation.ROTATE_90).exif(ExifData.parse(exif())).xmp(XmpPacket.parse(xmp())).build();
         return new Source("Adobe RGB TIFF", TiffEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), options),
@@ -118,7 +119,7 @@ class ImageTranscodeMetadataTest {
                 ColorProfile.displayP3());
     }
 
-    static List<Source> sources() {
+    static List<Source> sources() throws IOException, InterruptedException {
         return List.of(p3Jpeg(), adobeTiff(), cmykJpeg(), p3Avif());
     }
 
@@ -151,7 +152,7 @@ class ImageTranscodeMetadataTest {
         }
     }
 
-    static Stream<Arguments> cases() {
+    static Stream<Arguments> cases() throws IOException, InterruptedException {
         var result = new ArrayList<Arguments>();
         for (var source : sources()) {
             for (var target : Target.values()) {
@@ -178,37 +179,37 @@ class ImageTranscodeMetadataTest {
      * @param location whether the file records where the picture was taken
      */
     record Read(Optional<ExifData> exif, Optional<XmpPacket> xmp, boolean location) {
-        static Read of(byte[] output, Target target) {
+        static Read of(byte[] output, Target target) throws Exception {
             if (target == Target.ICO) {
                 var decoded = decode(output, false);
-                return new Read(decoded.exif().map(ExifData::parse), decoded.xmp().map(XmpPacket::parse), false);
+                return new Read(Throwing.map(decoded.exif(), ExifData::parse), decoded.xmp().map(XmpPacket::parse), false);
             }
             var metadata = ImageMetadata.read(output);
             return new Read(metadata.exif(), metadata.xmp(), metadata.hasLocation());
         }
     }
 
-    static byte[] transcode(byte[] input, ImageTranscodeOptions options) {
+    static byte[] transcode(byte[] input, ImageTranscodeOptions options) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         Transcoder.transcodeImage(MediaSource.of(input), sink, options);
         return sink.toByteArray();
     }
 
-    static DecodedImage decode(byte[] file, boolean srgb) {
+    static DecodedImage decode(byte[] file, boolean srgb) throws IOException, InterruptedException {
         return Images.decode(MediaSource.of(file), ImageDecoderOptions.builder().convertToSrgb(srgb).build());
     }
 
     /**
      * {@return a source decoded as stored, CMYK inks kept with their profile}
      */
-    static DecodedImage decodeSource(Source source) {
+    static DecodedImage decodeSource(Source source) throws IOException, InterruptedException {
         return Images.decode(MediaSource.of(source.file()), ImageDecoderOptions.builder().keepChannels(true).build());
     }
 
     /**
      * {@return the source as displayed in sRGB: decoded, converted through its profile by Smalt, turned upright}
      */
-    static RgbaPicture displayed(Source source) {
+    static RgbaPicture displayed(Source source) throws IOException, InterruptedException {
         var decoded = ImageOps.toSrgb(decodeSource(source));
         return ImageOps.toRgba(ImageOps.orient(decoded.picture(), decoded.orientation()));
     }
@@ -216,7 +217,7 @@ class ImageTranscodeMetadataTest {
     @ParameterizedTest(name = "{0} to {1}")
     @MethodSource("cases")
     @DisplayName("keeps the colors: the output displays as the source does in sRGB")
-    void colors(Source source, Target target) {
+    void colors(Source source, Target target) throws IOException, InterruptedException {
         var output = transcode(source.file(), options(target).build());
         var decoded = decode(output, false);
         assertEquals(Orientation.NORMAL, decoded.orientation(), "the pixels are upright");
@@ -242,7 +243,7 @@ class ImageTranscodeMetadataTest {
     @ParameterizedTest(name = "{0} to {1}")
     @MethodSource("cases")
     @DisplayName("keeps the EXIF block without its thumbnail and with a normal orientation, and the XMP packet")
-    void keepMetadata(Source source, Target target) {
+    void keepMetadata(Source source, Target target) throws Exception {
         var output = transcode(source.file(), options(target).build());
         var metadata = Read.of(output, target);
         if (target.exif) {
@@ -272,7 +273,7 @@ class ImageTranscodeMetadataTest {
     @ParameterizedTest(name = "{0} to {1}")
     @MethodSource("cases")
     @DisplayName("removes only the location with STRIP_LOCATION")
-    void stripLocation(Source source, Target target) {
+    void stripLocation(Source source, Target target) throws Exception {
         var output = transcode(source.file(), options(target).metadata(MetadataMode.STRIP_LOCATION).build());
         var metadata = Read.of(output, target);
         assertFalse(metadata.location());
@@ -294,7 +295,7 @@ class ImageTranscodeMetadataTest {
     @ParameterizedTest(name = "{0} to {1}")
     @MethodSource("cases")
     @DisplayName("writes no EXIF or XMP with STRIP, and still records the profile")
-    void strip(Source source, Target target) {
+    void strip(Source source, Target target) throws Exception {
         var output = transcode(source.file(), options(target).metadata(MetadataMode.STRIP).build());
         var metadata = Read.of(output, target);
         // a TIFF page always holds the IFD0 entries that describe it, which the metadata reader returns
@@ -313,7 +314,7 @@ class ImageTranscodeMetadataTest {
     @ParameterizedTest(name = "{0} to {1}")
     @MethodSource("cases")
     @DisplayName("records no profile and holds sRGB pixels with CONVERT_TO_SRGB")
-    void convert(Source source, Target target) {
+    void convert(Source source, Target target) throws IOException, InterruptedException {
         var output = transcode(source.file(), options(target).color(ColorMode.CONVERT_TO_SRGB).build());
         var decoded = decode(output, false);
         assertTrue(decoded.colorProfile().isEmpty() || decoded.colorProfile().orElseThrow().isSrgb(),
@@ -323,7 +324,7 @@ class ImageTranscodeMetadataTest {
 
     @Test
     @DisplayName("copies an unchanged input byte for byte, but not when its metadata or colors change")
-    void passthrough() {
+    void passthrough() throws IOException, InterruptedException {
         var source = p3Jpeg().file();
         var copied = JpegEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), JpegEncoderOptions.ofQuality(90)
                 .toBuilder().colorProfile(ColorProfile.displayP3()).exif(ExifBlockBuilder.camera(false, 0).build())
@@ -340,7 +341,7 @@ class ImageTranscodeMetadataTest {
 
     @Test
     @DisplayName("flattens translucent CMYK inks for an output without alpha, converted through their profile")
-    void cmykAlpha() {
+    void cmykAlpha() throws IOException, InterruptedException {
         var profile = ColorProfile.parse(SyntheticProfiles.cmyk());
         var inks = SyntheticProfiles.cmykPicture(WIDTH, HEIGHT);
         var picture = com.github.auties00.smalt.image.Channel8Picture.allocate(WIDTH, HEIGHT,
@@ -368,7 +369,7 @@ class ImageTranscodeMetadataTest {
 
     @Test
     @DisplayName("keeps the profile and the XMP packet of an animation, or converts every frame")
-    void animation() {
+    void animation() throws IOException, InterruptedException {
         var options = WebpAnimationEncoderOptions.lossless().toBuilder().colorProfile(ColorProfile.displayP3())
                 .xmp(xmp()).build();
         var encoder = new WebpAnimationEncoder(WIDTH, HEIGHT, options);
@@ -418,7 +419,7 @@ class ImageTranscodeMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.transcode.ImageTranscodeMetadataTest#sources")
         @DisplayName("converts to sRGB as Little CMS does")
-        void littleCms(Source source) throws IOException {
+        void littleCms(Source source) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.LCMSDUMP);
             var output = transcode(source.file(), ImageTranscodeOptions.of(ImageFormat.PNG).toBuilder()
                     .color(ColorMode.CONVERT_TO_SRGB).build());
@@ -455,7 +456,7 @@ class ImageTranscodeMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.transcode.ImageTranscodeMetadataTest#exiftoolCases")
         @DisplayName("exiftool reads the kept metadata and no location after STRIP_LOCATION")
-        void exiftool(Target target) {
+        void exiftool(Target target) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var kept = exiftoolRead(transcode(p3Jpeg().file(), options(target).build()), "keep", target);
             assertEquals(ColorProfile.displayP3().description().orElseThrow(), kept.get("ICC_Profile:ProfileDescription"),

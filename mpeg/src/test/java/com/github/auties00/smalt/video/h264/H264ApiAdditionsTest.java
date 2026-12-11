@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -55,7 +56,7 @@ class H264ApiAdditionsTest {
         return picture;
     }
 
-    private static List<Packet> encode(int frames) {
+    private static List<Packet> encode(int frames) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new H264Encoder(SIZE, SIZE, H264EncoderOptions.forRealtime())) {
             for (var i = 0; i < frames; i++) {
@@ -79,10 +80,10 @@ class H264ApiAdditionsTest {
     }
 
     private interface Feed {
-        void feed(H264Decoder decoder, Packet packet, List<Output> outputs);
+        void feed(H264Decoder decoder, Packet packet, List<Output> outputs) throws Exception;
     }
 
-    private static List<Output> run(List<Packet> packets, Feed feed) {
+    private static List<Output> run(List<Packet> packets, Feed feed) throws Exception {
         var outputs = new ArrayList<Output>();
         try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
             for (var packet : packets) {
@@ -97,9 +98,9 @@ class H264ApiAdditionsTest {
                 H264TestStreams.serialize((YuvPicture) frame.picture()), damaged));
     }
 
-    private static List<Output> plain(List<Packet> packets) {
+    private static List<Output> plain(List<Packet> packets) throws Exception {
         return run(packets, (decoder, packet, out) -> Codecs.decode(decoder, packet,
-                (Consumer<VideoFrame>) frame -> out.add(
+                (Throwing.Consumer<VideoFrame>) frame -> out.add(
                 new Output(H264TestStreams.serialize((YuvPicture) frame.picture()), false))));
     }
 
@@ -108,7 +109,7 @@ class H264ApiAdditionsTest {
     class Decoding {
         @Test
         @DisplayName("on a corrupt packet return the damaged frame, then decode fails one poll and decodeTolerant none")
-        void corrupt() {
+        void corrupt() throws Exception {
             var packets = encode(3);
             var last = packets.get(2);
             packets.set(2, last.withData(Arrays.copyOf(last.data(), last.data().length * 2 / 3)));
@@ -140,7 +141,7 @@ class H264ApiAdditionsTest {
 
         @Test
         @DisplayName("decodeTolerant outputs the frames of decode, intact")
-        void whole() {
+        void whole() throws Exception {
             var packets = encode(4);
             var expected = plain(packets);
             var actual = run(packets, (decoder, packet, out) -> TolerantDecoding.decode(decoder, packet, collect(out)));
@@ -151,7 +152,7 @@ class H264ApiAdditionsTest {
 
         @Test
         @DisplayName("decodeIncomplete decodes the same samples and flags the picture damaged")
-        void incomplete() {
+        void incomplete() throws Exception {
             var packets = encode(3);
             var expected = plain(packets);
             var actual = run(packets, (decoder, packet, out) -> TolerantDecoding.decodeIncomplete(decoder, packet,
@@ -266,7 +267,7 @@ class H264ApiAdditionsTest {
 
         @Test
         @DisplayName("describes the encoder's own streams consistently with its options")
-        void encoderStreams() {
+        void encoderStreams() throws Exception {
             var realtime = H264StreamInfo.probe(encode(1).getFirst().data());
             assertTrue(realtime.isConstrainedBaseline());
             assertEquals(Optional.of("Constrained Baseline"), realtime.profileName());

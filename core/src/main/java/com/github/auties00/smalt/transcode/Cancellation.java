@@ -39,16 +39,18 @@ final class Cancellation {
     /**
      * Stops the transcode when cancellation was requested or the running thread was interrupted.
      *
-     * <p>An interrupted thread keeps its interrupt status.
+     * <p>An interrupt is reported as {@link InterruptedException}, which clears the interrupt status as a thrown
+     * {@link InterruptedException} does.
      *
-     * @throws CancellationException if the transcode must stop
+     * @throws CancellationException if cancellation was requested
+     * @throws InterruptedException if the running thread was interrupted
      */
-    void check() {
+    void check() throws InterruptedException {
         if (canceled) {
             throw new CancellationException("the transcode was canceled");
         }
-        if (Thread.currentThread().isInterrupted()) {
-            throw new CancellationException("the transcode thread was interrupted");
+        if (Thread.interrupted()) {
+            throw new InterruptedException("the transcode thread was interrupted");
         }
     }
 }

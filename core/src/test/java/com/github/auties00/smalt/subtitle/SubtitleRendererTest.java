@@ -208,7 +208,7 @@ class SubtitleRendererTest {
 
     @Test
     @DisplayName("reads fonts from sources and validates the style")
-    void fontsAndStyles() throws IOException {
+    void fontsAndStyles() throws IOException, InterruptedException {
         byte[] data;
         try (var stream = SubtitleRendererTest.class.getResourceAsStream("smalt-test.ttf")) {
             data = stream.readAllBytes();

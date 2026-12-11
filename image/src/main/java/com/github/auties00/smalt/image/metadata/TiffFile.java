@@ -17,6 +17,7 @@ import com.github.auties00.smalt.internal.tiff.TiffTypes;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.IOException;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -192,10 +193,12 @@ final class TiffFile implements ImageFile {
      *
      * @param source the TIFF or BigTIFF file
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is invalid or IFD0 cannot be read
      * @throws MediaException.LimitExceeded if the metadata values exceed the allocation limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    TiffFile(MediaSource source, MediaLimits limits) {
+    TiffFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         this.input = TiffInput.of(source);
@@ -265,7 +268,7 @@ final class TiffFile implements ImageFile {
      * @param tag the tag number looked up
      * @return the value bytes, or {@code null} when the directory has no readable entry of the tag
      */
-    private byte[] value(Ifd ifd, int tag) {
+    private byte[] value(Ifd ifd, int tag) throws IOException, InterruptedException {
         var index = first(ifd, tag);
         if (index < 0 || ifd.byteLength(index) < 0) {
             return null;
@@ -362,9 +365,11 @@ final class TiffFile implements ImageFile {
      * @param target the resolved metadata
      * @return the resolved metadata with the comments and the text kept and the EXIF block replaced
      * when they change, or {@code target} when they do not
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the text names a key that is not one of {@link #TEXT}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Resolved foldText(Resolved target) {
+    private Resolved foldText(Resolved target) throws IOException, InterruptedException {
         var comments = target.comments();
         var text = target.text();
         if (comments instanceof ImageMetadataEdit.Change.Keep && text instanceof ImageMetadataEdit.Change.Keep) {
@@ -423,7 +428,7 @@ final class TiffFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) {
+    public EditPlan plan(Resolved target) throws IOException, InterruptedException {
         if (target.keepsAll() && !(target.removeLocation() && pagesHaveLocation())) {
             return EditPlan.builder().copy(0, source.size()).build();
         }
@@ -517,7 +522,7 @@ final class TiffFile implements ImageFile {
      * @param offset the offset of the directory
      * @return the declared count, or {@code -1} when it cannot be read
      */
-    private long declaredEntries(long offset) {
+    private long declaredEntries(long offset) throws IOException, InterruptedException {
         var bytes = new byte[header.big() ? 8 : 2];
         if (input.readAvailable(offset, bytes, 0, bytes.length) < bytes.length) {
             return -1;
@@ -537,7 +542,7 @@ final class TiffFile implements ImageFile {
      * @return the directory, or {@code null} when the pointer is absent, invalid, points at a
      * directory already read or at one that cannot be read
      */
-    private Ifd child(Ifd parent, int tag, Set<Long> visited) {
+    private Ifd child(Ifd parent, int tag, Set<Long> visited) throws IOException, InterruptedException {
         var offset = pointer(parent, tag);
         if (offset < headerSize() || offset >= source.size() || !visited.add(offset)) {
             return null;
@@ -556,7 +561,7 @@ final class TiffFile implements ImageFile {
      * @param tag the tag of the pointer
      * @return the offset, or {@code -1} when the entry is absent, not an integer or unreadable
      */
-    static long pointer(Ifd ifd, int tag) {
+    static long pointer(Ifd ifd, int tag) throws IOException, InterruptedException {
         var index = first(ifd, tag);
         if (index < 0 || !TiffTypes.isInteger(ifd.type(index)) || ifd.valueCount(index) < 1) {
             return -1;
@@ -579,9 +584,11 @@ final class TiffFile implements ImageFile {
      * @param ifd the directory as read
      * @param budget a one-element array holding the bytes of values read so far, updated
      * @return the directory
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the values read exceed the allocation limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Directory read(ExifData.Directory kind, Ifd ifd, long[] budget) {
+    private Directory read(ExifData.Directory kind, Ifd ifd, long[] budget) throws IOException, InterruptedException {
         var values = new LinkedHashMap<Integer, ExifValue>();
         var stored = new HashMap<Integer, byte[]>();
         var owned = new HashMap<Integer, byte[]>();

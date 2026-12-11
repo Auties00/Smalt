@@ -25,7 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * concealed spans without clicks and converges back to the reference after the loss.
  */
 class OpusConcealmentTest {
-    static PacketLoss.Encoded stream(int rate, int channels, OpusApplication application, int bitrate) {
+    static PacketLoss.Encoded stream(int rate, int channels, OpusApplication application, int bitrate)
+            throws Exception {
         var options = OpusEncoderOptions.defaults().toBuilder().format(rate, channels).application(application)
                 .bitrate(bitrate).frameDurationMicros(20_000).build();
         try (var encoder = new OpusEncoder(options)) {
@@ -37,7 +38,7 @@ class OpusConcealmentTest {
     @CsvSource({"48000, 2, AUDIO, 64000", "16000, 1, VOIP, 20000", "48000, 1, RESTRICTED_LOWDELAY, 48000",
             "24000, 2, AUDIO, 32000"})
     @DisplayName("conceals bursts and a random trace keeping the length, without clicks, then converges")
-    void traces(int rate, int channels, OpusApplication application, int bitrate) {
+    void traces(int rate, int channels, OpusApplication application, int bitrate) throws Exception {
         var encoded = stream(rate, channels, application, bitrate);
         var packets = encoded.packets();
         var bounds = new PacketLoss.Bounds(true, 2.5, 6, rate / 200, 20, 10, 10);
@@ -49,7 +50,7 @@ class OpusConcealmentTest {
 
     @Test
     @DisplayName("produces the samples of zero-length packets of the same durations")
-    void matchesEmptyPackets() {
+    void matchesEmptyPackets() throws Exception {
         var encoded = stream(48000, 2, OpusApplication.AUDIO, 64000);
         var packets = encoded.packets();
         var viaConceal = new ArrayList<float[]>();
@@ -75,7 +76,7 @@ class OpusConcealmentTest {
 
     @Test
     @DisplayName("rounds the span to whole 2.5 ms units and drops the pre-skip from concealed samples")
-    void units() {
+    void units() throws Exception {
         var encoded = stream(48000, 1, OpusApplication.AUDIO, 48000);
         try (var decoder = new OpusDecoder(encoded.track())) {
             var skip = (int) (48000L * preSkip(encoded) / 48000);
@@ -99,7 +100,7 @@ class OpusConcealmentTest {
 
     @Test
     @DisplayName("rejects concealment once closed")
-    void closed() {
+    void closed() throws Exception {
         var encoded = stream(16000, 1, OpusApplication.VOIP, 16000);
         var decoder = new OpusDecoder(encoded.track());
         decoder.close();
@@ -128,7 +129,7 @@ class OpusConcealmentTest {
 
     @Test
     @DisplayName("lets a lost run at the end of the stream be concealed with nothing after it")
-    void trailingLoss() {
+    void trailingLoss() throws Exception {
         var encoded = stream(48000, 2, OpusApplication.AUDIO, 64000);
         var packets = encoded.packets();
         var reference = PacketLoss.decode(new OpusDecoder(encoded.track()), packets);

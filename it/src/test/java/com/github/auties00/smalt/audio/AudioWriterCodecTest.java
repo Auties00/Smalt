@@ -58,7 +58,8 @@ class AudioWriterCodecTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("lossy")
     @DisplayName("returns the written tone aligned and, where the container stores the trim, of the written length")
-    void lossyRoundTrip(OutputContainer container, Codec codec, boolean trimmed, double minimumSnr, int ffmpegSlack) {
+    void lossyRoundTrip(OutputContainer container, Codec codec, boolean trimmed, double minimumSnr, int ffmpegSlack)
+            throws IOException, InterruptedException {
         var input = tone(2, RATE, FRAMES);
         var options = AudioWriterOptions.of(RATE, ChannelLayout.STEREO).toBuilder().codec(codec).build();
         var sink = MediaSink.memory();
@@ -111,7 +112,7 @@ class AudioWriterCodecTest {
     @ParameterizedTest(name = "{0} {1} {2} bits")
     @MethodSource("lossless")
     @DisplayName("returns lossless integer samples bit for bit, and ffmpeg decodes the same samples")
-    void losslessRoundTrip(OutputContainer container, Codec codec, int bits) {
+    void losslessRoundTrip(OutputContainer container, Codec codec, int bits) throws IOException, InterruptedException {
         var random = new Random(bits);
         var samples = new int[2][FRAMES];
         for (var channel = 0; channel < 2; channel++) {
@@ -167,7 +168,7 @@ class AudioWriterCodecTest {
 
     @Test
     @DisplayName("codes Opus at 48 kHz from 44.1 kHz input when the rate is left free, and mono at the input layout")
-    void opusFallsBackTo48k() {
+    void opusFallsBackTo48k() throws IOException, InterruptedException {
         var input = tone(1, RATE, FRAMES);
         var sink = MediaSink.memory();
         try (var writer = AudioWriter.open(sink, OutputContainer.OGG, AudioWriterOptions.of(RATE, ChannelLayout.MONO))) {
@@ -188,7 +189,7 @@ class AudioWriterCodecTest {
                 "Opus codes no 44.1 kHz and the rate was fixed");
     }
 
-    private static void writeFloats(AudioWriter writer, float[][] input) {
+    private static void writeFloats(AudioWriter writer, float[][] input) throws IOException, InterruptedException {
         var offset = 0;
         for (var index = 0; offset < FRAMES; index++) {
             var frames = Math.min(BLOCKS[index % BLOCKS.length], FRAMES - offset);
@@ -201,7 +202,7 @@ class AudioWriterCodecTest {
         }
     }
 
-    private static float[][] readAll(AudioReader reader) {
+    private static float[][] readAll(AudioReader reader) throws IOException, InterruptedException {
         var channels = reader.layout().channels();
         var planes = new float[channels][0];
         var count = 0;

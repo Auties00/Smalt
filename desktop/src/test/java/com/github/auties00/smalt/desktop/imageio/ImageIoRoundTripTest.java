@@ -125,7 +125,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("an explicit quality maps to the same bytes as the registry's quality")
-        void quality() throws IOException {
+        void quality() throws IOException, InterruptedException {
             var image = image(false);
             var data = write(image, param -> {
                 param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -137,7 +137,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("ImageIO.write uses the encoder's defaults")
-        void defaults(@TempDir Path directory) throws IOException {
+        void defaults(@TempDir Path directory) throws IOException, InterruptedException {
             var image = image(true);
             var file = directory.resolve("out.webp");
             assertTrue(ImageIO.write(image, "webp", file.toFile()));
@@ -181,7 +181,7 @@ class ImageIoRoundTripTest {
     class JxlWriter {
         @Test
         @DisplayName("ImageIO.write writes lossless and lossy files that read back")
-        void roundTrip(@TempDir Path directory) throws IOException {
+        void roundTrip(@TempDir Path directory) throws IOException, InterruptedException {
             var image = image(true);
             var writer = ImageIO.getImageWritersByFormatName("jxl").next();
             var param = writer.getDefaultWriteParam();
@@ -208,7 +208,7 @@ class ImageIoRoundTripTest {
     class Reader {
         @Test
         @DisplayName("a lossy image reads as the registry decodes it")
-        void lossy() throws IOException {
+        void lossy() throws IOException, InterruptedException {
             var data = Images.encode(BufferedImagesTest.gradient(97, 61, false), ImageFormat.WEBP, ImageEncoderOptions.ofQuality(80));
             var decoded = ImageIO.read(new ByteArrayInputStream(data));
             var expected = ImageOps.toRgba(Images.decode(MediaSource.of(data)).picture());
@@ -337,7 +337,7 @@ class ImageIoRoundTripTest {
     @Nested
     @DisplayName("animations")
     class Animations {
-        static List<int[]> frames(byte[] data) {
+        static List<int[]> frames(byte[] data) throws IOException, InterruptedException {
             var result = new ArrayList<int[]>();
             try (var animation = Images.openAnimation(MediaSource.of(data))) {
                 for (var frame = animation.read(); frame != null; frame = animation.read()) {
@@ -347,7 +347,7 @@ class ImageIoRoundTripTest {
             return result;
         }
 
-        static void checkFrames(byte[] data, String format) throws IOException {
+        static void checkFrames(byte[] data, String format) throws IOException, InterruptedException {
             var expected = frames(data);
             assertTrue(expected.size() > 1);
             try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
@@ -369,7 +369,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("an animated WebP reads as one image per composited frame")
-        void webp() throws IOException {
+        void webp() throws IOException, InterruptedException {
             var fixture = Fixtures.ffmpeg("webp", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=0.4"),
                     List.of("-c:v", "libwebp_anim", "-lossless", "1", "-loop", "0"));
             checkFrames(Fixtures.read(fixture), "webp");
@@ -377,7 +377,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("an APNG reads through Smalt while a still PNG stays with the JDK")
-        void apng() throws IOException {
+        void apng() throws IOException, InterruptedException {
             var fixture = Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=0.4"),
                     List.of("-plays", "0", "-f", "apng"));
             checkFrames(Fixtures.read(fixture), "png");

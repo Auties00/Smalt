@@ -18,6 +18,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -297,11 +298,13 @@ public final class TiffPageDecoder {
      *
      * @param directory the directory to decode
      * @param mode {@link #RGBA_MODE}, {@link #RAW_CMYK_MODE} or {@link #CHANNELS_MODE}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a required tag is missing or invalid
      * @throws MediaException.Unsupported if the directory uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private TiffPageDecoder(TiffDirectory directory, int mode) {
+    private TiffPageDecoder(TiffDirectory directory, int mode) throws IOException, InterruptedException {
         this.directory = directory;
         this.file = directory.file();
         this.limits = file.limits();
@@ -587,9 +590,11 @@ public final class TiffPageDecoder {
      * @param directory the image file directory to decode
      * @param samples the samples per pixel
      * @return {@code NumberOfInks}, or the samples that are not extra samples when the tag is absent
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the count is not positive or exceeds the samples per pixel
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static int inkCount(TiffDirectory directory, int samples) {
+    private static int inkCount(TiffDirectory directory, int samples) throws IOException, InterruptedException {
         var extrasIndex = directory.find(TiffTags.EXTRA_SAMPLES);
         var extras = extrasIndex < 0 ? 0 : directory.valueCount(extrasIndex);
         var inks = directory.longValue(TiffTags.NUMBER_OF_INKS, samples - extras);
@@ -609,10 +614,12 @@ public final class TiffPageDecoder {
      * @param alpha the index of the alpha sample, or -1
      * @param associated whether the alpha is associated
      * @return the layout
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a tag it reads is invalid
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private PixelLayout channelLayout(TiffDirectory directory, int colors, int inks, int alpha,
-                                        boolean associated) {
+                                        boolean associated) throws IOException, InterruptedException {
         var channels = new ArrayList<Channel>(samples);
         if (inks > 0) {
             var names = inkNames(directory, inks);
@@ -639,9 +646,11 @@ public final class TiffPageDecoder {
      * @param directory the image file directory to decode
      * @param inks the number of inks
      * @return one name per ink, empty for an ink {@code InkNames} does not name
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the tag's values are truncated
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static String[] inkNames(TiffDirectory directory, int inks) {
+    private static String[] inkNames(TiffDirectory directory, int inks) throws IOException, InterruptedException {
         var names = new String[inks];
         Arrays.fill(names, "");
         var data = directory.bytes(TiffTags.INK_NAMES);
@@ -666,11 +675,13 @@ public final class TiffPageDecoder {
      *
      * @param directory the directory to decode
      * @return the decoder
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a required tag is missing or invalid
      * @throws MediaException.Unsupported if the directory uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffPageDecoder of(TiffDirectory directory) {
+    public static TiffPageDecoder of(TiffDirectory directory) throws IOException, InterruptedException {
         return new TiffPageDecoder(directory, RGBA_MODE);
     }
 
@@ -683,11 +694,13 @@ public final class TiffPageDecoder {
      *
      * @param directory the directory to decode
      * @return the decoder
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a required tag is missing or invalid
      * @throws MediaException.Unsupported if the directory uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffPageDecoder ofChannels(TiffDirectory directory) {
+    public static TiffPageDecoder ofChannels(TiffDirectory directory) throws IOException, InterruptedException {
         return new TiffPageDecoder(directory, CHANNELS_MODE);
     }
 
@@ -709,11 +722,13 @@ public final class TiffPageDecoder {
      *
      * @param directory the directory to decode
      * @return the decoder
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a required tag is missing or invalid
      * @throws MediaException.Unsupported if the directory uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffPageDecoder ofRawCmyk(TiffDirectory directory) {
+    public static TiffPageDecoder ofRawCmyk(TiffDirectory directory) throws IOException, InterruptedException {
         return new TiffPageDecoder(directory, RAW_CMYK_MODE);
     }
 
@@ -781,10 +796,12 @@ public final class TiffPageDecoder {
      * and {@link #wide()} holds; for a page for which {@link #channels()} holds, a
      * {@link ChannelFloatPicture} for floating-point samples, a {@link Channel16Picture} for wider
      * integer samples when {@code highBitDepth} is set, and a {@link Channel8Picture} otherwise
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the compressed data is invalid
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Picture decode(boolean highBitDepth) {
+    public Picture decode(boolean highBitDepth) throws IOException, InterruptedException {
         return decode(highBitDepth, 0, 0, width, height);
     }
 
@@ -801,10 +818,13 @@ public final class TiffPageDecoder {
      * @param right the right edge of the rectangle (exclusive), at most {@link #width()}
      * @param bottom the bottom edge of the rectangle (exclusive), at most {@link #height()}
      * @return the picture of the rectangle, of the types {@link #decode(boolean)} returns
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the compressed data is invalid
      * @throws MediaException.LimitExceeded if the rectangle exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Picture decode(boolean highBitDepth, int left, int top, int right, int bottom) {
+    public Picture decode(boolean highBitDepth, int left, int top, int right, int bottom) throws IOException,
+            InterruptedException {
         LimitChecks.checkPicture(limits, right - left, bottom - top);
         var window = window(left, top, right, bottom);
         var picture = channelLayout != null ? decodeChannels(highBitDepth, window) : decodeRgba(highBitDepth, window);
@@ -846,7 +866,7 @@ public final class TiffPageDecoder {
      * @param window the strips or tiles to decode
      * @return the picture of the window
      */
-    private Picture decodeRgba(boolean highBitDepth, Window window) {
+    private Picture decodeRgba(boolean highBitDepth, Window window) throws IOException, InterruptedException {
         var sixteen = highBitDepth && converter.wideOutput();
         var pixels = (long) window.width() * window.height();
         LimitChecks.checkAllocation(limits, pixels * (sixteen ? 8 : 4));
@@ -928,14 +948,14 @@ public final class TiffPageDecoder {
      * @param target the destination
      * @param work the number of samples of the window
      */
-    private void decodeChunks(Target target, long work) {
+    private void decodeChunks(Target target, long work) throws IOException, InterruptedException {
         var window = target.window;
         var columns = window.lastColumn() - window.firstColumn();
         var rows = window.lastRow() - window.firstRow();
         var perPlane = columns * rows;
         var count = planes * perPlane;
         var bands = ParallelBands.bands(count, work);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runIo(bands, band -> {
             var context = new Context();
             try {
                 var first = ParallelBands.start(band, bands, count);
@@ -958,10 +978,13 @@ public final class TiffPageDecoder {
      *
      * @param highBitDepth whether integer samples wider than 8 bits keep 16 bits
      * @return the picture
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the compressed data is invalid
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private ChannelPicture decodeChannels(boolean highBitDepth, Window window) {
+    private ChannelPicture decodeChannels(boolean highBitDepth, Window window) throws IOException,
+            InterruptedException {
         var floating = converter.floating();
         var wide = !floating && bits > 8;
         var count = (long) window.width() * window.height() * samples;
@@ -1235,7 +1258,7 @@ public final class TiffPageDecoder {
      * @param context the band's buffers
      * @param target the destination
      */
-    private void decodeChunk(int index, Context context, Target target) {
+    private void decodeChunk(int index, Context context, Target target) throws IOException, InterruptedException {
         var perPlane = across * down;
         var plane = index / perPlane;
         var within = index % perPlane;
@@ -1453,7 +1476,7 @@ public final class TiffPageDecoder {
      * @param y0 the top edge of the strip or tile
      */
     private void decodeJpegChunk(byte[] raw, int length, byte[] chunk, int rowBytes, int rows, int plane, Context context,
-                                 Target target, int x0, int y0) {
+                                 Target target, int x0, int y0) throws IOException, InterruptedException {
         byte[] stream;
         if (compression == OLD_JPEG) {
             stream = rebuildOldJpeg(raw, length, rows);
@@ -1493,9 +1516,11 @@ public final class TiffPageDecoder {
      * @param length the number of bytes
      * @param rows the number of rows of the strip or tile
      * @return the interchange stream
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a table tag is missing or truncated
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] rebuildOldJpeg(byte[] raw, int length, int rows) {
+    private byte[] rebuildOldJpeg(byte[] raw, int length, int rows) throws IOException, InterruptedException {
         var components = planar ? 1 : samples;
         var quantization = tables(TiffTags.JPEG_Q_TABLES, components, 64);
         var dc = tables(TiffTags.JPEG_DC_TABLES, components, -1);
@@ -1519,9 +1544,11 @@ public final class TiffPageDecoder {
      * @param size the size of a table, or {@code -1} for a Huffman table (16 counts then
      * the values)
      * @return the tables
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the tag is missing or a table is truncated
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[][] tables(int tag, int components, int size) {
+    private byte[][] tables(int tag, int components, int size) throws IOException, InterruptedException {
         var pointers = directory.longs(tag);
         if (pointers == null || pointers.length == 0) {
             throw new MediaException.Unsupported.Feature("tiff old-style jpeg", "the old-style JPEG TIFF image lacks its tables");
@@ -1551,7 +1578,7 @@ public final class TiffPageDecoder {
      * @return whether the stream decoded; {@code false} when it is absent, incomplete or does not
      * match the image, so that the strips or tiles are decoded instead
      */
-    private boolean decodeOldJpegStream(Target target) {
+    private boolean decodeOldJpegStream(Target target) throws IOException, InterruptedException {
         var start = directory.longValue(TiffTags.JPEG_INTERCHANGE_FORMAT, -1);
         if (start <= 0) {
             return false;

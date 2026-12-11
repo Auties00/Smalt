@@ -30,7 +30,7 @@ class MediaSinkTest {
     class Memory {
         @Test
         @DisplayName("collects writes, rewrites earlier bytes and zero-fills gaps")
-        void writes() {
+        void writes() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             assertTrue(sink.isSeekable());
             sink.write(HELLO);
@@ -71,7 +71,7 @@ class MediaSinkTest {
     class File {
         @Test
         @DisplayName("creates or truncates the file, seeks, and closes its handle")
-        void writes(@TempDir Path directory) throws IOException {
+        void writes(@TempDir Path directory) throws IOException, InterruptedException {
             var path = directory.resolve("out.bin");
             Files.write(path, new byte[64]);
             try (var sink = MediaSink.of(path)) {
@@ -88,7 +88,7 @@ class MediaSinkTest {
         @Test
         @DisplayName("reports a directory it cannot open as an I/O failure")
         void failure(@TempDir Path directory) {
-            assertThrows(MediaException.Io.class, () -> MediaSink.of(directory));
+            assertThrows(IOException.class, () -> MediaSink.of(directory));
         }
     }
 
@@ -97,7 +97,7 @@ class MediaSinkTest {
     class Channel {
         @Test
         @DisplayName("writes from the channel's position and leaves the channel open")
-        void writes() throws IOException {
+        void writes() throws IOException, InterruptedException {
             var channel = new MemoryChannel();
             channel.write(ByteBuffer.wrap(new byte[]{1, 2}));
             var sink = MediaSink.of(channel);
@@ -114,7 +114,7 @@ class MediaSinkTest {
     class Stream {
         @Test
         @DisplayName("appends, counts its position and accepts only its current position")
-        void appends() {
+        void appends() throws IOException, InterruptedException {
             var bytes = new ByteArrayOutputStream();
             var sink = MediaSink.of(bytes);
             assertFalse(sink.isSeekable());
@@ -128,7 +128,7 @@ class MediaSinkTest {
 
         @Test
         @DisplayName("flushes but does not close the stream, and wraps its failures")
-        void closes() {
+        void closes() throws IOException {
             var flushed = new boolean[1];
             var closed = new boolean[1];
             var stream = new OutputStream() {
@@ -148,7 +148,7 @@ class MediaSinkTest {
                 }
             };
             var sink = MediaSink.of(stream);
-            assertThrows(MediaException.Io.class, () -> sink.write(HELLO));
+            assertThrows(IOException.class, () -> sink.write(HELLO));
             sink.close();
             sink.close();
             assertTrue(flushed[0]);

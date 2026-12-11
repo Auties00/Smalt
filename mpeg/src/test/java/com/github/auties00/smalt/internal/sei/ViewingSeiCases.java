@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.AmbientViewingEnvironment;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ContentColorVolume;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FramePacking;
 import com.github.auties00.smalt.video.OmnidirectionalVideo;
@@ -155,7 +156,8 @@ public final class ViewingSeiCases {
      * @param clean the stream
      * @param decode decodes a stream into its frames
      */
-    public static void persistence(boolean hevc, byte[] clean, Function<byte[], List<VideoFrame>> decode) {
+    public static void persistence(boolean hevc, byte[] clean, Throwing.Function<byte[], List<VideoFrame>> decode)
+            throws Exception {
         var first = ambientValue(1_000_000, 15_635, 16_450);
         var second = ambientValue(3_140_000, 15_000, 16_000);
         var checkerboard = SeiWriter.framePacking(hevc, 0, 0, false, 1, false, false, false, false, false, false,
@@ -213,7 +215,7 @@ public final class ViewingSeiCases {
      * @param decode decodes a stream into its frames
      */
     public static void outputOrder(boolean hevc, byte[] clean, Function<byte[], Path> scratch,
-                                   Function<byte[], List<VideoFrame>> decode) {
+                                   Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
         var stream = SeiWriter.insert(clean, hevc, true,
                 picture -> List.of(SeiWriter.nal(hevc, 204, aspect(false, 255, picture + 1, 1))));
         var probe = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
@@ -252,7 +254,7 @@ public final class ViewingSeiCases {
      * @param decode decodes a stream into its frames
      */
     public static void ambientMatchesFfprobe(boolean hevc, byte[] clean, Function<byte[], Path> scratch,
-                                             Function<byte[], List<VideoFrame>> decode) {
+                                             Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
         Map<Integer, long[]> carried = Map.of(0, new long[]{1_000_000, 15_635, 16_450},
                 1, new long[]{2_500_000, 31_270, 32_900}, 6, new long[]{12_345, 50_000, 1});
         var stream = SeiWriter.insert(clean, hevc, true, picture -> carried.containsKey(picture)
@@ -323,7 +325,8 @@ public final class ViewingSeiCases {
      * @param clean the stream
      * @param decode decodes a stream into its frames
      */
-    public static void randomPayloads(boolean hevc, byte[] clean, Function<byte[], List<VideoFrame>> decode) {
+    public static void randomPayloads(boolean hevc, byte[] clean, Throwing.Function<byte[], List<VideoFrame>> decode)
+            throws Exception {
         var expected = decode.apply(clean).size();
         int[] types = {148, 149, 150, 153, 154, 155, 156, 204};
         var random = new Random(hevc ? 265 : 264);

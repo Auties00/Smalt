@@ -55,7 +55,8 @@ class HevcEncoderConformanceTest {
     @ParameterizedTest(name = "{0} b={1} {2}x{3} {4}")
     @MethodSource("cases")
     @DisplayName("every stream fits the decoded picture buffer and reorder depth its sequence parameter set announces")
-    void decodedPictureBuffer(HevcEncoderSpeed speed, int bFrames, int width, int height, HevcLevel level) {
+    void decodedPictureBuffer(HevcEncoderSpeed speed, int bFrames, int width, int height, HevcLevel level)
+            throws Exception {
         var builder = HevcEncoderOptions.builder().rateControl(HevcRateControl.CONSTANT_QUALITY).quality(36)
                 .speed(speed).bFrames(bFrames).keyframeInterval(23).frameRate(new Rational(15, 1))
                 .pictureHash(HevcPictureHash.NONE);
@@ -110,7 +111,8 @@ class HevcEncoderConformanceTest {
     @MethodSource("wavefronts")
     @DisplayName("the entry points locate every wavefront substream: decoders that start each row from its entry "
             + "point verify every picture hash and agree with the sequential decode")
-    void entryPoints(String content, int width, int height, int depth, int qp, HevcEncoderSpeed speed, int bFrames) {
+    void entryPoints(String content, int width, int height, int depth, int qp, HevcEncoderSpeed speed, int bFrames)
+            throws Exception {
         var frames = 3;
         List<com.github.auties00.smalt.image.Picture> pictures;
         if (!content.equals("sequence")) {

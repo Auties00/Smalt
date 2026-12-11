@@ -135,7 +135,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("bound the chunks of a RIFF file by the read options")
-        void riff() {
+        void riff() throws IOException, InterruptedException {
             var file = wave(98);
             TagEditor.read(MediaSource.of(file), TagReadOptions.builder().limits(entries(100)).build());
             exceeds(Limit.ENTRIES, 99, () -> TagEditor.read(MediaSource.of(file),
@@ -171,7 +171,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("constructed from others bound the nesting")
-        void construction() {
+        void construction() throws IOException, InterruptedException {
             var first = new int[1];
             var data = chain(20, 1, first);
             var file = HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
@@ -183,7 +183,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("constructed from others many times over bound the extents read in all")
-        void fanOut() {
+        void fanOut() throws IOException, InterruptedException {
             var first = new int[1];
             var data = chain(32, 8, first);
             var file = HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
@@ -242,7 +242,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("bounds the fonts of a collection, and reads a font within the limits of its source")
-        void fonts() {
+        void fonts() throws IOException, InterruptedException {
             var font = font();
             var collection = ByteBuffer.allocate(12 + 4 * 3 + font.length);
             collection.putInt(0x74746366).putInt(0x00010000).putInt(3);

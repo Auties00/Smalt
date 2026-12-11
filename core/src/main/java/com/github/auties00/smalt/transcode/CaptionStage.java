@@ -2,6 +2,7 @@ package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.subtitle.CaptionExtractor;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 
 /**
  * Turns the closed captions carried in the packets of a video track into a text subtitle stream: an extractor
@@ -28,14 +29,14 @@ final class CaptionStage implements Stage {
     }
 
     @Override
-    public void accept(Packet packet) {
+    public void accept(Packet packet) throws IOException, InterruptedException {
         for (var captions : extractor.extract(packet)) {
             subtitles.accept(captions);
         }
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         for (var captions : extractor.flush()) {
             subtitles.accept(captions);
         }

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.exif.ExifReader;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -194,7 +195,7 @@ class TiffCodecsTest {
         @ParameterizedTest(name = "little-endian {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("written directories with sub-directories read back")
-        void roundTrip(boolean little) {
+        void roundTrip(boolean little) throws IOException, InterruptedException {
             for (var big : new boolean[]{false, true}) {
                 var child = new IfdBuilder(little, big);
                 child.ascii(0x9003, "2026:10:02 12:00:00");
@@ -231,7 +232,7 @@ class TiffCodecsTest {
 
         @Test
         @DisplayName("extracts the EXIF block of a camera TIFF in the form EXIF readers expect")
-        void exif() {
+        void exif() throws IOException, InterruptedException {
             var pics = com.github.auties00.smalt.image.tiff.LibTiff.pics();
             var file = pics.get("pc260001.tif");
             var parsed = TiffFile.open(MediaSource.of(file), MediaLimits.DEFAULT);

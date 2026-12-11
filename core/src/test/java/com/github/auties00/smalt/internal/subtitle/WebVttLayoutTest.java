@@ -5,6 +5,7 @@ import com.github.auties00.smalt.subtitle.SubtitleCue;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleReaderOptions;
 import com.github.auties00.smalt.subtitle.Subtitles;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -268,7 +269,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("applies the header layout when a track is read in another markup")
-    void reader() {
+    void reader() throws IOException, InterruptedException {
         var file = REGION + """
                 STYLE
                 ::cue(.warn) { color: #ff0000 }

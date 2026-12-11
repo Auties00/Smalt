@@ -129,7 +129,7 @@ class GoodEncoderTest {
         return out;
     }
 
-    static List<byte[]> decode(List<GoodEncoder.Packet> packets) {
+    static List<byte[]> decode(List<GoodEncoder.Packet> packets) throws Exception {
         var frames = new ArrayList<byte[]>();
         var track = VideoTrack.builder().id(1).codec(Codec.VP8).timeBase(new Rational(1, 30)).width(WIDTH)
                 .height(HEIGHT).build();
@@ -145,7 +145,7 @@ class GoodEncoderTest {
         return frames;
     }
 
-    static void assertDecodesToReconstruction(Coded coded, int pictures) {
+    static void assertDecodesToReconstruction(Coded coded, int pictures) throws Exception {
         var decoded = decode(coded.packets());
         assertEquals(pictures, coded.recons().size(), "shown frames");
         assertEquals(pictures, decoded.size(), "decoded frames");
@@ -161,7 +161,7 @@ class GoodEncoderTest {
             "0, -1, 7, false", "0, -1, 7, true", "2, -1, 0, false"
     })
     @DisplayName("every shown frame decodes to the encoder's reconstruction")
-    void reconstruction(int mode, int speed, int filterFrames, boolean twoPass) {
+    void reconstruction(int mode, int speed, int filterFrames, boolean twoPass) throws Exception {
         var pictures = clip(48, 30);
         double[] stats = twoPass ? firstPass(pictures) : null;
         var coded = encode(pictures, settings(mode, 200_000, 20, filterFrames, speed, stats, twoPass ? 48 : 0), 1);
@@ -215,7 +215,7 @@ class GoodEncoderTest {
     @ParameterizedTest(name = "speed {0}")
     @CsvSource({"0", "2", "4", "-1"})
     @DisplayName("key frames the interval forces are coded and decode to the reconstruction")
-    void forcedKeyFrames(int speed) {
+    void forcedKeyFrames(int speed) throws Exception {
         var pictures = clip(40, 1000);
         var stats = firstPass(pictures);
         var coded = encode(pictures, settings(0, 200_000, 20, 7, speed, stats, 40, 12), 1);
@@ -225,7 +225,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("a bitrate below the largest quantizer's widens the zero bins and still decodes")
-    void overQuantization() {
+    void overQuantization() throws Exception {
         var pictures = clip(24, 1000);
         var stats = firstPass(pictures);
         var coded = encode(pictures, settings(0, 2_000, 20, 7, 0, stats, 24), 1);

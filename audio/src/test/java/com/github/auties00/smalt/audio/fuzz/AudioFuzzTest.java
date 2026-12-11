@@ -12,6 +12,7 @@ import com.github.auties00.smalt.audio.opus.OpusDecoderOptions;
 import com.github.auties00.smalt.audio.opus.OpusDred;
 import com.github.auties00.smalt.audio.opus.OpusPackets;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzMedia;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
@@ -33,22 +34,22 @@ import java.util.Collections;
  */
 class AudioFuzzTest {
     @FuzzTest
-    void opus(byte[] data) {
+    void opus(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.OPUS, data);
     }
 
     @FuzzTest
-    void vorbis(byte[] data) {
+    void vorbis(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.VORBIS, data);
     }
 
     @FuzzTest
-    void flac(byte[] data) {
+    void flac(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.FLAC, data);
     }
 
     @FuzzTest
-    void alac(byte[] data) {
+    void alac(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.ALAC, data);
     }
 
@@ -64,7 +65,7 @@ class AudioFuzzTest {
      * change the rounded float; AlacEncoderTest checks those bits through the decoder's integer samples.
      */
     @FuzzTest
-    void alacEncoder(byte[] data) {
+    void alacEncoder(byte[] data) throws Exception {
         var run = Fuzz.start("alacEncoder");
         if (data.length < 3) {
             run.skip("the format takes three bytes");
@@ -121,12 +122,12 @@ class AudioFuzzTest {
     }
 
     @FuzzTest
-    void mp3(byte[] data) {
+    void mp3(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.MP3, data);
     }
 
     @FuzzTest
-    void opusPackets(byte[] data) {
+    void opusPackets(byte[] data) throws Exception {
         var run = Fuzz.start("opusPackets");
         if (data.length == 0) {
             run.skip("an Opus packet has at least its table of contents");
@@ -162,7 +163,7 @@ class AudioFuzzTest {
     }
 
     @FuzzTest
-    void opusQext(byte[] data) {
+    void opusQext(byte[] data) throws Exception {
         var run = Fuzz.start("opusQext");
         if (data.length == 0) {
             run.skip("an Opus packet has at least its table of contents");
@@ -190,14 +191,14 @@ class AudioFuzzTest {
     }
 
     @FuzzTest
-    void opusDred(byte[] data) {
+    void opusDred(byte[] data) throws Exception {
         var run = Fuzz.start("opusDred");
         if (data.length == 0) {
             run.skip("an Opus packet has at least its table of contents");
             return;
         }
         var dred = new OpusDred();
-        run.value("parse", () -> dred.parse(data, 0, data.length, 48_000, 48_000)).ifPresent(available -> {
+        Throwing.ifPresent(run.value("parse", () -> dred.parse(data, 0, data.length, 48_000, 48_000)), available -> {
             if (available < 0 || available != dred.availableSamples() || (available > 0 && dred.isEmpty())) {
                 throw new AssertionError("parse made " + available + " samples available");
             }
@@ -228,7 +229,7 @@ class AudioFuzzTest {
      * packet's duration and finite samples.
      */
     @FuzzTest
-    void opusBwe(byte[] data) {
+    void opusBwe(byte[] data) throws Exception {
         var run = Fuzz.start("opusBwe");
         var input = FuzzPackets.parse(data, FuzzPackets.AUDIO_FIELDS);
         var bits = input.header().options();

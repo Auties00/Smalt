@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Codec;
@@ -67,7 +68,7 @@ class ReferenceDecodeTest {
      * @param tolerance the rule the Smalt decode meets against the reference decode
      * @param inputOptions ffmpeg options placed before the decoder, for example to turn off post-processing
      */
-    record Reference(String container, Function<MediaSink, Muxer> muxer, String decoder, Tolerance tolerance,
+    record Reference(String container, Throwing.Function<MediaSink, Muxer> muxer, String decoder, Tolerance tolerance,
                      List<String> inputOptions) {
     }
 
@@ -164,7 +165,7 @@ class ReferenceDecodeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("encoded")
     @DisplayName("decodes to the reference decoder's output within the codec's declared tolerance")
-    void matchesReference(Codec codec) {
+    void matchesReference(Codec codec) throws Exception {
         var reference = REFERENCES.get(codec);
         Oracle.assume(Oracle.Tool.FFMPEG);
         var stream = Catalog.stream(codec);
@@ -223,7 +224,7 @@ class ReferenceDecodeTest {
     // Each packet is one codestream; the reference decoder writes its planes, 8-bit samples one byte each, which
     // concatenate to the planar layout Smalt's frames are compared in.
     // Each packet is one frame of the component-interleaved 4:2:0 layout, which is ffmpeg's yuv420p byte for byte.
-    private static Path write(Codec codec, Reference reference, Streams.Encoded stream) {
+    private static Path write(Codec codec, Reference reference, Streams.Encoded stream) throws Exception {
         var directory = Path.of("target", "reference-decode");
         try {
             Files.createDirectories(directory);
@@ -245,7 +246,7 @@ class ReferenceDecodeTest {
     private record Frames(byte[] data, int frames, int frameSize, String pixelFormat) {
     }
 
-    private static Frames smaltVideo(Path file) {
+    private static Frames smaltVideo(Path file) throws Exception {
         var out = new ByteArrayOutputStream();
         var frames = 0;
         var frameSize = 0;
@@ -351,7 +352,7 @@ class ReferenceDecodeTest {
     private record Samples(float[] samples, int channels) {
     }
 
-    private static Samples smaltAudio(Path file) {
+    private static Samples smaltAudio(Path file) throws IOException, InterruptedException {
         var samples = new ArrayList<float[]>();
         var total = 0;
         int channels;

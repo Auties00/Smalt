@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,7 +41,7 @@ class SampleAspectTranscodeTest {
         return Fixtures.ffmpeg("mp4", List.of("-i", square.toString()), List.of("-c", "copy", "-aspect", "16:9"));
     }
 
-    static void transcode(Path input, Path output, TranscodeOptions options) {
+    static void transcode(Path input, Path output, TranscodeOptions options) throws Exception {
         try (var in = MediaSource.of(input); var out = MediaSink.of(output)) {
             Transcoder.transcode(in, out, options);
         }
@@ -73,7 +74,7 @@ class SampleAspectTranscodeTest {
         return new Probe(width, height, sar);
     }
 
-    static Optional<Rational> declared(Path file) {
+    static Optional<Rational> declared(Path file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             return demuxer.tracks().stream().filter(VideoTrack.class::isInstance).map(VideoTrack.class::cast).findFirst()
                     .orElseThrow().sampleAspectRatio();
@@ -92,7 +93,7 @@ class SampleAspectTranscodeTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"MP4", "MATROSKA"})
     @DisplayName("copies a stream with its sample aspect ratio")
-    void copy(OutputContainer container, @TempDir Path directory) {
+    void copy(OutputContainer container, @TempDir Path directory) throws Exception {
         var output = directory.resolve("out." + container.extension());
         transcode(anamorphic(), output, TranscodeOptions.of(container).toBuilder().video(VideoTranscodeOptions.copy())
                 .build());
@@ -106,7 +107,7 @@ class SampleAspectTranscodeTest {
             "APPLY, 0, 0, FIT, 256, 144, -", "APPLY, 128, 128, FIT, 128, 72, -"})
     @DisplayName("encodes keeping the sample aspect ratio or resampling to square samples")
     void encode(SampleAspectMode mode, int boxWidth, int boxHeight, ScaleMode scale, int width, int height, String sar,
-                @TempDir Path directory) {
+                @TempDir Path directory) throws Exception {
         var output = directory.resolve("out.mp4");
         var video = VideoTranscodeOptions.encode(com.github.auties00.smalt.track.Codec.H264).toBuilder().sampleAspect(mode);
         if (boxWidth > 0) {
@@ -125,7 +126,7 @@ class SampleAspectTranscodeTest {
 
     @Test
     @DisplayName("resamples to the display shape ffmpeg's scale=iw*sar:ih renders")
-    void appliedPixels(@TempDir Path directory) {
+    void appliedPixels(@TempDir Path directory) throws Exception {
         var output = directory.resolve("out.mp4");
         transcode(anamorphic(), output, TranscodeOptions.of(OutputContainer.MP4).toBuilder()
                 .video(VideoTranscodeOptions.encode(com.github.auties00.smalt.track.Codec.H264).toBuilder()
@@ -137,7 +138,7 @@ class SampleAspectTranscodeTest {
 
     @Test
     @DisplayName("resamples to square samples by default for a container that stores no ratio")
-    void autoWithoutStorage(@TempDir Path directory) {
+    void autoWithoutStorage(@TempDir Path directory) throws Exception {
         var output = directory.resolve("out.ts");
         transcode(anamorphic(), output, TranscodeOptions.of(OutputContainer.MPEG_TS).toBuilder()
                 .video(VideoTranscodeOptions.encode(com.github.auties00.smalt.track.Codec.H264)).build());
@@ -148,7 +149,7 @@ class SampleAspectTranscodeTest {
 
     @Test
     @DisplayName("refuses to copy a stream whose samples must be made square")
-    void copyApply(@TempDir Path directory) {
+    void copyApply(@TempDir Path directory) throws Exception {
         var output = directory.resolve("out.mp4");
         assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> transcode(anamorphic(),
                 output,

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RenditionsTranscodeTest {
     static final Rational FPS = new Rational(10, 1);
 
-    static byte[] clip() {
+    static byte[] clip() throws Exception {
         return rawMatroska(raw(0, 64, 32, FPS, 20, index -> gradient(64, 32, index)));
     }
 
@@ -39,7 +40,7 @@ class RenditionsTranscodeTest {
                 base.toBuilder().video(VideoTranscodeOptions.copy()).build());
     }
 
-    static List<byte[]> run(MediaSource input, List<TranscodeOptions> options) {
+    static List<byte[]> run(MediaSource input, List<TranscodeOptions> options) throws Exception {
         var sinks = new ArrayList<com.github.auties00.smalt.io.ByteArrayMediaSink>();
         var outputs = new ArrayList<TranscodeOutput>();
         for (var option : options) {
@@ -58,7 +59,7 @@ class RenditionsTranscodeTest {
 
     @Test
     @DisplayName("writes every rendition as a transcode of its own would, sharing one decode")
-    void ladderEqualsSeparate() {
+    void ladderEqualsSeparate() throws Exception {
         var input = clip();
         var together = run(MediaSource.of(input), ladder());
         for (var index = 0; index < ladder().size(); index++) {
@@ -70,7 +71,7 @@ class RenditionsTranscodeTest {
 
     @Test
     @DisplayName("reads a source that can be read once a single time for every rendition")
-    void forwardOnly() {
+    void forwardOnly() throws Exception {
         var input = clip();
         var stream = MediaSource.of(new ByteArrayInputStream(input), input.length);
         var together = run(stream, ladder());
@@ -81,7 +82,7 @@ class RenditionsTranscodeTest {
 
     @Test
     @DisplayName("writes audio renditions at several rates from one read of the input")
-    void audio() {
+    void audio() throws Exception {
         var rate = 48_000;
         var input = wav(rate, new float[][]{sine(440, rate, rate), sine(660, rate, rate)});
         var base = TranscodeOptions.of(OutputContainer.WAV);
@@ -96,7 +97,7 @@ class RenditionsTranscodeTest {
 
     @Test
     @DisplayName("requires the outputs to share the input side of their options, and runAll for several outputs")
-    void contract() {
+    void contract() throws Exception {
         var input = clip();
         var first = TranscodeOptions.of(OutputContainer.MATROSKA).toBuilder()
                 .video(VideoTranscodeOptions.encode(Codec.RAW_VIDEO)).build();

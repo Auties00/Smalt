@@ -5,10 +5,12 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.internal.edit.EditPlan;
+import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -16,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Supplier;
 
 /**
  * Opens the {@link ImageFile} that matches the format of a source, and holds the helpers the
@@ -36,10 +37,12 @@ final class ImageFiles {
      * @param source the image file
      * @param limits the resource bounds
      * @return the image file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the format is not recognized
      * @throws MediaException.Malformed if the structure is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ImageFile open(MediaSource source, MediaLimits limits) {
+    static ImageFile open(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         var format = Images.detect(source)
                 .orElseThrow(() -> new MediaException.Unsupported.Feature("unknown",
                         "the input is not a recognized image"));
@@ -65,8 +68,8 @@ final class ImageFiles {
      * @param <T> the result type
      * @return the result
      */
-    static <T> T guard(Supplier<T> operation) {
-        return Guards.malformed("image structure", operation);
+    static <T> T guard(IoSupplier<T> operation) throws IOException, InterruptedException {
+        return Guards.reading("image structure", operation);
     }
 
     /**
@@ -77,10 +80,13 @@ final class ImageFiles {
      * @param length the number of bytes
      * @param limits the resource bounds
      * @return the bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the length exceeds the allocation limit
      * @throws MediaException.Malformed if the source ends before the range does
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] read(MediaSource source, long position, long length, MediaLimits limits) {
+    static byte[] read(MediaSource source, long position, long length, MediaLimits limits) throws IOException,
+            InterruptedException {
         LimitChecks.checkAllocation(limits, length);
         if (position < 0 || position + length > source.size()) {
             throw new MediaException.Malformed("range " + position + "+" + length + " runs past the end of the "
@@ -99,7 +105,8 @@ final class ImageFiles {
      * @param length the largest number of bytes
      * @return the bytes read
      */
-    static byte[] readAvailable(MediaSource source, long position, int length) {
+    static byte[] readAvailable(MediaSource source, long position, int length) throws IOException,
+            InterruptedException {
         var available = (int) Math.max(0, Math.min(length, source.size() - position));
         var bytes = new byte[available];
         if (available > 0) {

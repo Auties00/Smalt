@@ -42,6 +42,7 @@ final class ScreenSession implements VideoCaptureSession {
      * @throws CaptureException if the monitor does not exist or it or its sound cannot be captured
      * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
      * leave out windows or ask for sound the system cannot honor
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         return open(screen, options, false);

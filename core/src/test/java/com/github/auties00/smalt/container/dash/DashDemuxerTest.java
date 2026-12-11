@@ -13,6 +13,7 @@ import com.github.auties00.smalt.testkit.container.PresentationSamples;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.TrackDisposition;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -45,14 +46,15 @@ class DashDemuxerTest {
         return new LinkedHashMap<>(sample.files());
     }
 
-    private static DashDemuxer open(String manifest, Map<String, byte[]> files) {
+    private static DashDemuxer open(String manifest, Map<String, byte[]> files) throws IOException,
+            InterruptedException {
         DataReferenceResolver resolver = reference -> Optional.ofNullable(files.get(reference.location()))
                 .map(MediaSource::of);
         return new DashDemuxer(MediaSource.of(manifest.getBytes(StandardCharsets.UTF_8)),
                 DemuxerOptions.builder().dataReferences(resolver).build());
     }
 
-    private static List<Packet> packets(DashDemuxer demuxer) {
+    private static List<Packet> packets(DashDemuxer demuxer) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -61,7 +63,7 @@ class DashDemuxerTest {
     }
 
     /** The packets of the video segments of the template presentation, read straight from its files. */
-    private static List<Packet> videoPackets(Map<String, byte[]> files) {
+    private static List<Packet> videoPackets(Map<String, byte[]> files) throws IOException, InterruptedException {
         var parts = new ArrayList<SegmentSource.Part>();
         parts.add(SegmentSource.Part.of("clip_video_init.mp4"));
         for (var index = 1; files.containsKey(String.format("clip_video_%05d.m4s", index)); index++) {
@@ -80,7 +82,8 @@ class DashDemuxerTest {
     }
 
     /** The packets of some video segments of the renamed template presentation, read straight from their files. */
-    private static List<Packet> segmentPackets(Map<String, byte[]> files, int... numbers) {
+    private static List<Packet> segmentPackets(Map<String, byte[]> files, int... numbers) throws IOException,
+            InterruptedException {
         var parts = new ArrayList<SegmentSource.Part>();
         parts.add(SegmentSource.Part.of("media/v/init.mp4"));
         for (var number : numbers) {
@@ -113,7 +116,7 @@ class DashDemuxerTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"dash-list", "dash-base"})
         @DisplayName("give the packets of the segment template layout in every addressing")
-        void addressing(String name) {
+        void addressing(String name) throws IOException, InterruptedException {
             var template = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var other = PresentationSamples.of(name, Long.MAX_VALUE);
             try (var expected = open(new String(template.manifestBytes(), StandardCharsets.UTF_8), files(template));
@@ -133,7 +136,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("read the template layout as its video, audio and stpp text tracks, the trick play left out")
-        void template() {
+        void template() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var manifest = new String(sample.manifestBytes(), StandardCharsets.UTF_8);
             assertTrue(manifest.contains("trickmode"), manifest);
@@ -149,7 +152,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("read the window a live manifest lists")
-        void live() {
+        void live() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-live", Long.MAX_VALUE);
             var manifest = new String(sample.manifestBytes(), StandardCharsets.UTF_8);
             assertTrue(manifest.contains("type=\"dynamic\""), manifest);
@@ -217,7 +220,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("address segments by $Time$, by a $Number$ width and by a repeat to the period's end")
-        void templates() {
+        void templates() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var times = times(sample);
             var files = renamed(sample, times);
@@ -239,7 +242,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("move each period's timestamps by its start less the presentation time offset")
-        void periods() {
+        void periods() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var times = times(sample);
             var files = renamed(sample, times);
@@ -282,7 +285,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("list the segments of a live manifest addressed by duration up to its publish time")
-        void liveByDuration() {
+        void liveByDuration() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var times = times(sample);
             var files = renamed(sample, times);
@@ -300,7 +303,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("list only the segments of a live manifest addressed by duration that its time-shift buffer holds")
-        void liveTimeShiftBuffer() {
+        void liveTimeShiftBuffer() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var times = times(sample);
             assertTrue(times.size() >= 3, times.toString());
@@ -321,7 +324,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("read a side subtitle file, and leave out adaptation sets with essential properties")
-        void sideFile() {
+        void sideFile() throws IOException, InterruptedException {
             var files = new LinkedHashMap<String, byte[]>();
             files.put("subs/en.vtt", "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nhello\n".getBytes(StandardCharsets.UTF_8));
             var manifest = """
@@ -382,7 +385,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("is recognized by its MPD root element")
-        void recognition() {
+        void recognition() throws IOException, InterruptedException {
             for (var text : List.of("<?xml version=\"1.0\"?>\n<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\">",
                     "<!-- a comment --><MPD>", "<mpd:MPD xmlns:mpd=\"urn:mpeg:dash:schema:mpd:2011\">")) {
                 assertEquals(ContainerFormat.DASH, Containers.detect(MediaSource.of(text.getBytes(StandardCharsets.UTF_8)))

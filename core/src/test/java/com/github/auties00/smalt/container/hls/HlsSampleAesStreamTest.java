@@ -68,7 +68,9 @@ class HlsSampleAesStreamTest {
         var remuxed = directory.resolve("smalt-decrypted.ts");
         try (var demuxer = HlsDemuxer.open(directory.resolve("local.m3u8")); var sink = MediaSink.of(remuxed);
              var muxer = new TsMuxer(sink)) {
-            demuxer.tracks().forEach(muxer::addTrack);
+            for (var element : demuxer.tracks()) {
+                muxer.addTrack(element);
+            }
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 muxer.writePacket(packet);
             }

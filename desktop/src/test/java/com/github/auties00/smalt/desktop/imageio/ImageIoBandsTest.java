@@ -33,10 +33,10 @@ class ImageIoBandsTest {
             List.of("-pix_fmt", "rgba64be")));
 
     interface ReaderTask<T> {
-        T run(SmaltImageReader reader) throws IOException;
+        T run(SmaltImageReader reader) throws IOException, InterruptedException;
     }
 
-    static <T> T with(byte[] file, ReaderTask<T> task) throws IOException {
+    static <T> T with(byte[] file, ReaderTask<T> task) throws IOException, InterruptedException {
         var reader = ImageIoDeepDifferentialTest.smaltReader();
         try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(file))) {
             reader.setInput(input);
@@ -58,7 +58,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("selected source bands land in the selected destination bands, the others stay zero")
-    void selection() throws IOException {
+    void selection() throws IOException, InterruptedException {
         var full = with(RGBA, reader -> reader.read(0));
         var selected = with(RGBA, reader -> {
             var param = reader.getDefaultReadParam();
@@ -79,7 +79,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("one band reads into a gray destination, and a 16-bit band is rescaled to 8 bits")
-    void grayDestination() throws IOException {
+    void grayDestination() throws IOException, InterruptedException {
         var deep = with(RGBA64, reader -> reader.read(0));
         var alpha = with(RGBA64, reader -> {
             var param = reader.getDefaultReadParam();
@@ -98,7 +98,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("band selection keeps the source region, subsampling and destination offset")
-    void geometry() throws IOException {
+    void geometry() throws IOException, InterruptedException {
         var full = with(RGBA, reader -> reader.read(0));
         var selected = with(RGBA, reader -> {
             var param = reader.getDefaultReadParam();
@@ -123,7 +123,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("invalid band selections are rejected")
-    void invalid() throws IOException {
+    void invalid() throws IOException, InterruptedException {
         with(RGBA, reader -> {
             var param = reader.getDefaultReadParam();
             param.setSourceBands(new int[]{4});
@@ -139,7 +139,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("readRaster returns the first type's samples, 8 or 16 bits, with the selected bands")
-    void rasters() throws IOException {
+    void rasters() throws IOException, InterruptedException {
         var full = with(RGBA, reader -> reader.read(0));
         with(RGBA, reader -> {
             assertTrue(reader.canReadRaster());

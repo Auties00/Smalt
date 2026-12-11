@@ -16,6 +16,7 @@ import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -55,7 +56,8 @@ class AvifStructureTest {
     }
 
     /** Encodes a still with libaom through ffmpeg and takes its item apart. */
-    static Coded encode(String filter, int width, int height, String pixelFormat) {
+    static Coded encode(String filter, int width, int height, String pixelFormat) throws IOException,
+            InterruptedException {
         var path = Fixtures.ffmpeg("avif", List.of("-f", "lavfi", "-i", "testsrc2=size=128x128:rate=1"),
                 List.of("-frames:v", "1", "-vf", filter + ",format=" + pixelFormat, "-c:v", "libaom-av1",
                         "-still-picture", "1", "-cpu-used", "8", "-crf", "20"));
@@ -67,11 +69,11 @@ class AvifStructureTest {
         return new Coded(file.readItem(source, primary, MediaLimits.DEFAULT), config, width, height);
     }
 
-    static Coded tile(int x, int y, String pixelFormat) {
+    static Coded tile(int x, int y, String pixelFormat) throws IOException, InterruptedException {
         return encode("crop=64:64:" + x + ":" + y, 64, 64, pixelFormat);
     }
 
-    static Coded alphaPlane(int width, int height) {
+    static Coded alphaPlane(int width, int height) throws IOException, InterruptedException {
         return encode("scale=" + width + ":" + height + ",format=gray,geq=lum='X*4+Y'", width, height, "gray");
     }
 
@@ -82,11 +84,11 @@ class AvifStructureTest {
         return builder.item("av01", coded.payload(), properties.toArray(HeifBuilder.Property[]::new));
     }
 
-    static YuvPicture decode(byte[] data) {
+    static YuvPicture decode(byte[] data) throws IOException, InterruptedException {
         return assertInstanceOf(YuvPicture.class, AvifDecoder.decode(MediaSource.of(data)).picture());
     }
 
-    static YuvPicture decode(Coded coded) {
+    static YuvPicture decode(Coded coded) throws IOException, InterruptedException {
         var builder = new HeifBuilder();
         builder.primary(still(builder, coded));
         return decode(builder.build());
@@ -98,7 +100,7 @@ class AvifStructureTest {
         @ParameterizedTest(name = "{0}")
         @DisplayName("stitch the decoded tiles and crop them to the output size")
         @ValueSource(strings = {"yuv420p", "yuv444p", "yuv420p10le"})
-        void stitch(String pixelFormat) {
+        void stitch(String pixelFormat) throws IOException, InterruptedException {
             var tiles = List.of(tile(0, 0, pixelFormat), tile(64, 0, pixelFormat), tile(0, 64, pixelFormat),
                     tile(64, 64, pixelFormat));
             var builder = new HeifBuilder();
@@ -129,7 +131,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("assemble an alpha plane from one auxiliary item per tile")
-        void perTileAlpha() {
+        void perTileAlpha() throws IOException, InterruptedException {
             var colors = List.of(tile(0, 0, "yuv420p"), tile(64, 0, "yuv420p"));
             var alpha = alphaPlane(64, 64);
             var builder = new HeifBuilder();
@@ -154,7 +156,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("reject wrong input counts, non-coded inputs, small tiles and oversized outputs")
-        void hostile() {
+        void hostile() throws IOException, InterruptedException {
             var coded = tile(0, 0, "yuv420p");
             var wrongCount = new HeifBuilder();
             var t = still(wrongCount, coded);
@@ -188,7 +190,7 @@ class AvifStructureTest {
         }
     }
 
-    private static int[] alphaOf(Coded alpha) {
+    private static int[] alphaOf(Coded alpha) throws IOException, InterruptedException {
         var builder = new HeifBuilder();
         builder.primary(still(builder, alpha));
         var picture = decode(builder.build());
@@ -208,7 +210,7 @@ class AvifStructureTest {
     class Alpha {
         @Test
         @DisplayName("attach the alpha item as the alpha plane, expanded to full range")
-        void straight() {
+        void straight() throws IOException, InterruptedException {
             var color = encode("scale=96:64", 96, 64, "yuv420p");
             var alpha = alphaPlane(96, 64);
             var builder = new HeifBuilder();
@@ -228,7 +230,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("divide premultiplied color by its alpha into straight RGBA")
-        void premultiplied() {
+        void premultiplied() throws IOException, InterruptedException {
             var color = encode("scale=96:64", 96, 64, "yuv420p");
             var alpha = alphaPlane(96, 64);
             var builder = new HeifBuilder();
@@ -253,7 +255,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("divide premultiplied 10-bit color by its alpha at 16 bits when the depth is kept")
-        void premultipliedHighDepth() {
+        void premultipliedHighDepth() throws IOException, InterruptedException {
             var wide = ImageDecoderOptions.builder().highBitDepth(true).build();
             var color = encode("scale=96:64", 96, 64, "yuv420p10le");
             var alpha = encode("scale=96:64,format=gray,geq=lum='X*2+Y*3'", 96, 64, "gray10le");
@@ -293,7 +295,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("resample an alpha item of another size and ignore one with an unknown URN")
-        void mismatched() {
+        void mismatched() throws IOException, InterruptedException {
             var color = encode("scale=96:64", 96, 64, "yuv420p");
             var alpha = alphaPlane(64, 64);
             var builder = new HeifBuilder();
@@ -319,7 +321,7 @@ class AvifStructureTest {
     class Transforms {
         @Test
         @DisplayName("crop on chroma boundaries exactly and outside them into 4:4:4")
-        void crop() {
+        void crop() throws IOException, InterruptedException {
             var coded = encode("scale=96:64", 96, 64, "yuv420p");
             var full = AvifReference.Planes.of(decode(coded));
             // A 40x30 aperture centered (offset + 2) samples right and 3 samples down of the image
@@ -338,7 +340,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("report rotation and mirroring as the orientation in association order")
-        void orientation() {
+        void orientation() throws IOException, InterruptedException {
             var coded = encode("scale=96:64", 96, 64, "yuv420p");
             var builder = new HeifBuilder();
             builder.primary(still(builder, coded, essential(HeifBuilder.irot(3)), essential(HeifBuilder.imir(1))));
@@ -352,7 +354,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("return the ICC profile and the EXIF block of the primary item")
-        void metadata() {
+        void metadata() throws IOException, InterruptedException {
             var coded = encode("scale=96:64", 96, 64, "yuv420p");
             var builder = new HeifBuilder();
             var image = still(builder, coded, plain(HeifBuilder.icc(new byte[]{1, 2, 3})),
@@ -374,7 +376,7 @@ class AvifStructureTest {
     class Hostile {
         @Test
         @DisplayName("reject missing primary items, other codecs and unknown essential properties")
-        void unsupported() {
+        void unsupported() throws IOException, InterruptedException {
             var coded = encode("scale=96:64", 96, 64, "yuv420p");
             var none = new HeifBuilder();
             still(none, coded);
@@ -392,7 +394,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("ignore cyclic auxiliary references and thumbnails")
-        void cyclicReferences() {
+        void cyclicReferences() throws IOException, InterruptedException {
             var coded = encode("scale=96:64", 96, 64, "yuv420p");
             var builder = new HeifBuilder();
             var image = still(builder, coded);
@@ -404,7 +406,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("raise only MediaException for truncated and mutated files, in bounded time")
-        void mutations() {
+        void mutations() throws IOException, InterruptedException {
             var colors = List.of(tile(0, 0, "yuv420p"), tile(64, 0, "yuv420p"));
             var alpha = alphaPlane(64, 64);
             var builder = new HeifBuilder();
@@ -440,7 +442,8 @@ class AvifStructureTest {
             });
         }
 
-        private static void attempt(byte[] data, ImageDecoderOptions options, int[] outcomes) {
+        private static void attempt(byte[] data, ImageDecoderOptions options, int[] outcomes) throws IOException,
+                InterruptedException {
             try {
                 AvifDecoder.probe(MediaSource.of(data));
                 AvifDecoder.decode(MediaSource.of(data), options);
@@ -458,7 +461,7 @@ class AvifStructureTest {
 
     @Test
     @DisplayName("register with Images and open stills and sequences as animations")
-    void registry() {
+    void registry() throws IOException, InterruptedException {
         assertTrue(Images.isDecodable(ImageFormat.AVIF));
         var coded = encode("scale=96:64", 96, 64, "yuv420p");
         var builder = new HeifBuilder();
@@ -501,7 +504,7 @@ class AvifStructureTest {
     @org.junit.jupiter.params.provider.ValueSource(strings = {"libavif-extended_pixi.avif",
             "libavif-clop_irot_imor.avif", "libavif-circle_custom_properties.avif"})
     @DisplayName("libavif's structure edge cases decode as ffmpeg decodes their items")
-    void libavifStructures(String vector) {
+    void libavifStructures(String vector) throws IOException, InterruptedException {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         var decoded = AvifDecoder.decode(MediaSource.of(data),
@@ -511,7 +514,7 @@ class AvifStructureTest {
 
     @Test
     @DisplayName("an alpha item without ispe decodes with its color as ffmpeg decodes the color item")
-    void alphaWithoutIspe() {
+    void alphaWithoutIspe() throws IOException, InterruptedException {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var file = com.github.auties00.smalt.testkit.Conformance.vector("libavif-alpha_noispe.avif");
         var decoded = assertInstanceOf(YuvPicture.class, AvifDecoder.decode(MediaSource.of(

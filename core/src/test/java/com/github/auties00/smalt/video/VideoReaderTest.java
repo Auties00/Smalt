@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +28,7 @@ class VideoReaderTest {
     private static final int FRAMES = 6;
     private static final int INTERVAL_MILLIS = 100;
 
-    private static byte[] file() {
+    private static byte[] file() throws IOException, InterruptedException {
         var format = RawVideoFormat.of(RawPixelFormat.GRAY);
         var sink = MediaSink.memory();
         try (var encoder = new RawVideoEncoder(format, 16, 16, new Rational(1000, 1), null);
@@ -55,7 +56,7 @@ class VideoReaderTest {
 
     @Test
     @DisplayName("returns the decoder's own picture, without a copy")
-    void sharesPictures() {
+    void sharesPictures() throws Exception {
         try (var reader = VideoReader.open(MediaSource.of(file()))) {
             var first = reader.read();
             assertEquals(0, index(first));
@@ -72,7 +73,7 @@ class VideoReaderTest {
 
     @Test
     @DisplayName("keeps the frame displayed at a seek target while it looks at the one after it")
-    void seeksBetweenFrames() {
+    void seeksBetweenFrames() throws Exception {
         try (var reader = VideoReader.open(MediaSource.of(file()))) {
             // two frames show the interval the last frame is taken to last
             reader.read();
@@ -95,7 +96,7 @@ class VideoReaderTest {
 
     @Test
     @DisplayName("forgets the frame it looked ahead at when it seeks again")
-    void seeksTwice() {
+    void seeksTwice() throws Exception {
         try (var reader = VideoReader.open(MediaSource.of(file()))) {
             reader.seek(350_000);
             assertEquals(3, index(reader.read()));

@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionReference;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DolbyVision;
@@ -64,7 +65,7 @@ class Av1DolbyVisionTest {
     private record Stream(byte[] config, List<Packet> packets) {
     }
 
-    private static Stream encode(int frames) {
+    private static Stream encode(int frames) throws Exception {
         var color = new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.FULL, ColorPrimaries.UNSPECIFIED,
                 TransferCharacteristics.UNSPECIFIED);
         var packets = new ArrayList<Packet>();
@@ -115,9 +116,9 @@ class Av1DolbyVisionTest {
         return out;
     }
 
-    private static List<int[][]> decode(VideoDecoder decoder, List<Packet> packets) {
+    private static List<int[][]> decode(VideoDecoder decoder, List<Packet> packets) throws Exception {
         var frames = new ArrayList<int[][]>();
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             var picture = (Yuv16Picture) frame.picture();
             var width = picture.chromaFormat() == ChromaFormat.YUV420 ? picture.chromaWidth() : picture.width();
             var height = picture.chromaFormat() == ChromaFormat.YUV420 ? picture.chromaHeight() : picture.height();
@@ -142,7 +143,7 @@ class Av1DolbyVisionTest {
         return out;
     }
 
-    private static void assertReconstructed(VideoTrack track) {
+    private static void assertReconstructed(VideoTrack track) throws Exception {
         var stream = encode(4);
         var packets = new ArrayList<Packet>();
         for (var index = 0; index < stream.packets().size(); index++) {
@@ -170,25 +171,25 @@ class Av1DolbyVisionTest {
 
     @Test
     @DisplayName("reconstructs a declared profile 10.0 stream from the RPUs of its metadata OBUs")
-    void declared() {
+    void declared() throws Exception {
         var config = encode(1).config();
         assertReconstructed(track(config, DolbyVision.of(10, 1, 0)));
     }
 
     @Test
     @DisplayName("reconstructs a stream that declares nothing from its first RPU of profile 5")
-    void inBand() {
+    void inBand() throws Exception {
         assertReconstructed(track(encode(1).config(), null));
     }
 
     @Test
     @DisplayName("decodes a track without RPUs that declares nothing as plain video, in 8 bits by default")
-    void plain() {
+    void plain() throws Exception {
         var stream = encode(2);
         var track = track(stream.config(), null);
         var frames = new ArrayList<Integer>();
         try (var decoder = VideoDecoders.create(track)) {
-            Consumer<VideoFrame> sink = frame -> frames.add(frame.picture().bitDepth());
+            Throwing.Consumer<VideoFrame> sink = frame -> frames.add(frame.picture().bitDepth());
             for (var packet : stream.packets()) {
                 Codecs.decode(decoder, packet, sink);
             }
@@ -199,12 +200,12 @@ class Av1DolbyVisionTest {
 
     @Test
     @DisplayName("decodes the base layer of a declared stream when the options ask for it")
-    void baseLayerOption() {
+    void baseLayerOption() throws Exception {
         var stream = encode(1);
         var options = VideoDecoderOptions.builder().dolbyVisionBaseLayer(true).highBitDepth(true).build();
         var pictures = new ArrayList<Integer>();
         try (var decoder = VideoDecoders.create(track(stream.config(), DolbyVision.of(10, 1, 0)), options)) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 var picture = (com.github.auties00.smalt.image.Yuv16Picture) frame.picture();
                 assertEquals(com.github.auties00.smalt.image.ChromaFormat.YUV420, picture.chromaFormat());
                 pictures.add(picture.bitDepth());
@@ -219,7 +220,7 @@ class Av1DolbyVisionTest {
 
     @Test
     @DisplayName("refuses a declared stream that names an enhancement layer")
-    void enhancementLayer() {
+    void enhancementLayer() throws Exception {
         var config = encode(1).config();
         var withLayer = new DolbyVision(1, 0, 10, 1, true, true, true, 0, 0);
         assertThrows(MediaException.Unsupported.class, () -> VideoDecoders.create(track(config, withLayer)));

@@ -17,6 +17,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.TrackKind;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -375,10 +376,11 @@ public final class TsDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public TsDemuxer(MediaSource source) throws MediaException {
+    public TsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -387,10 +389,12 @@ public final class TsDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public TsDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public TsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, TsDemuxerOptions.builder().limits(options.limits()).build());
     }
 
@@ -399,12 +403,14 @@ public final class TsDemuxer implements Demuxer {
      *
      * @param source the input, read by this demuxer; not closed by it
      * @param options the program selection, probe window and resource bounds
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is
      * found
      * @throws MediaException.Unsupported if the requested program does not exist
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public TsDemuxer(MediaSource source, TsDemuxerOptions options) throws MediaException {
+    public TsDemuxer(MediaSource source, TsDemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         this.limits = options.limits();
@@ -513,7 +519,7 @@ public final class TsDemuxer implements Demuxer {
      * @param source the input
      * @return the layout, or {@code null} when no run of aligned sync bytes is found
      */
-    private static TsScanner.Geometry locate(MediaSource source) {
+    private static TsScanner.Geometry locate(MediaSource source) throws IOException, InterruptedException {
         var size = source.size();
         var length = (int) (size < 0 ? MAX_LEADING_GARBAGE + SYNC_RUN * 204 : Math.min(size, MAX_LEADING_GARBAGE + SYNC_RUN * 204));
         var header = new byte[length];
@@ -1062,10 +1068,12 @@ public final class TsDemuxer implements Demuxer {
         /**
          * Reads the probe window, then looks for program map changes in the rest of the file.
          *
+         * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if no program is found
          * @throws MediaException.Unsupported if the requested program does not exist
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        void run() {
+        void run() throws IOException, InterruptedException {
             var end = geometry.first() + options.probeBytes();
             probeScanner = new TsScanner(source, geometry, geometry.first(), end, limits, new TsClock(0, TsClock.NONE));
             probeTables = new Tables(probeScanner);
@@ -1239,7 +1247,7 @@ public final class TsDemuxer implements Demuxer {
          * Selects, at the end of the probe window, the first program whose map table was read (every such program
          * when all are exposed), when the program the options ask for was not complete.
          */
-        private void selectFallback() {
+        private void selectFallback() throws IOException, InterruptedException {
             if (options.program().isPresent()) {
                 return;
             }
@@ -1275,7 +1283,7 @@ public final class TsDemuxer implements Demuxer {
          * the first packets of its streams (a recording that starts before its tables): the read pass applies the
          * map from the start, so the parameter sets carried before the table configure the parsers.
          */
-        private void replay() {
+        private void replay() throws IOException, InterruptedException {
             var numbers = new ArrayList<Integer>();
             for (var program : selected) {
                 numbers.add(program.number());
@@ -1373,7 +1381,7 @@ public final class TsDemuxer implements Demuxer {
          * @param number the program number
          * @param from the offset where the probe window ended
          */
-        private void discover(int number, long from) {
+        private void discover(int number, long from) throws IOException, InterruptedException {
             var size = MeasuredSource.measure(source).size();
             if (size < 0 || !ForwardOnlySource.isCheapToReach(source, size)) {
                 return;
@@ -1420,7 +1428,8 @@ public final class TsDemuxer implements Demuxer {
          * @param last the version in force at {@code low}
          * @return the first section that differs, with the offset of the packet in which it started
          */
-        private FoundMap locate(long low, long high, int number, MapVersion last) {
+        private FoundMap locate(long low, long high, int number, MapVersion last) throws IOException,
+                InterruptedException {
             while (high - low > geometry.packetSize()) {
                 var middle = alignedBefore(low + (high - low) / 2);
                 if (middle <= low) {
@@ -1446,7 +1455,7 @@ public final class TsDemuxer implements Demuxer {
          *
          * @param version the version, in force from its offset
          */
-        private void configureNew(MapVersion version) {
+        private void configureNew(MapVersion version) throws IOException, InterruptedException {
             var scan = new TsScanner(source, geometry, version.offset(), version.offset() + options.probeBytes(), limits,
                     new TsClock(0, TsClock.NONE));
             var added = new ArrayList<ElementaryParser>();
@@ -1585,7 +1594,7 @@ public final class TsDemuxer implements Demuxer {
      * can move it
      * @return the section, or {@code null} when none is found within {@value #MAP_SAMPLE_BYTES} bytes
      */
-    private FoundMap mapAt(long offset, int number, int pmtPid) {
+    private FoundMap mapAt(long offset, int number, int pmtPid) throws IOException, InterruptedException {
         return map(offset, offset + MAP_SAMPLE_BYTES, number, pmtPid, false);
     }
 
@@ -1600,7 +1609,8 @@ public final class TsDemuxer implements Demuxer {
      * @param last whether to return the last section of the range rather than the first
      * @return the section, or {@code null} when the range holds none
      */
-    private FoundMap map(long offset, long end, int number, int pmtPid, boolean last) {
+    private FoundMap map(long offset, long end, int number, int pmtPid, boolean last) throws IOException,
+            InterruptedException {
         var scan = new TsScanner(source, geometry, offset, end, limits, new TsClock(0, TsClock.NONE));
         var result = new FoundMap[1];
         var pid = new int[]{pmtPid};
@@ -1821,7 +1831,7 @@ public final class TsDemuxer implements Demuxer {
      * @return the duration in microseconds, or {@code -1} when the size is unknown or no timestamp
      * is found
      */
-    private long measureDuration() {
+    private long measureDuration() throws IOException, InterruptedException {
         var size = source.size();
         if (size < 0 || !ForwardOnlySource.isCheapToReach(source, size)) {
             return -1;
@@ -2041,7 +2051,7 @@ public final class TsDemuxer implements Demuxer {
      * @param probeBytes the length of the probe window
      * @return the service descriptor, or {@code null} when the window holds none for the program
      */
-    private TsDescriptors.Service readService(long probeBytes) {
+    private TsDescriptors.Service readService(long probeBytes) throws IOException, InterruptedException {
         var scan = new TsScanner(source, geometry, geometry.first(), geometry.first() + probeBytes, limits,
                 new TsClock(0, TsClock.NONE));
         var found = new TsDescriptors.Service[1];
@@ -2090,7 +2100,7 @@ public final class TsDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             if (filter != null) {
                 while (true) {
@@ -2123,7 +2133,7 @@ public final class TsDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the input
      */
-    private Packet nextPacket() {
+    private Packet nextPacket() throws IOException, InterruptedException {
         while (true) {
             var packet = queue.poll();
             if (packet != null) {
@@ -2157,9 +2167,11 @@ public final class TsDemuxer implements Demuxer {
      * {@code micros}, reads forwards until every track passed the target, and backs off three
      * times further each time a video or audio track met no key frame at or before the target,
      * down to the start of the file; it then restarts at the earliest of the tracks' key frames.
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("mpeg-ts demuxing cannot seek a source of unknown size");
         }
@@ -2207,7 +2219,7 @@ public final class TsDemuxer implements Demuxer {
      * @param targetTicks the target in 90 kHz ticks from the origin
      * @return the search outcome
      */
-    private Search search(long start, long targetTicks) {
+    private Search search(long start, long targetTicks) throws IOException, InterruptedException {
         var candidates = new HashMap<Integer, Long>();
         var later = new HashMap<Integer, Long>();
         var seen = new HashSet<Integer>();
@@ -2300,7 +2312,7 @@ public final class TsDemuxer implements Demuxer {
      * @param ticks the time in 90 kHz ticks from the origin
      * @return the offset of the packet, the first packet when every time is later
      */
-    private long bisect(long ticks) {
+    private long bisect(long ticks) throws IOException, InterruptedException {
         var size = geometry.packetSize();
         var first = geometry.first();
         if (ticks <= 0) {
@@ -2333,7 +2345,7 @@ public final class TsDemuxer implements Demuxer {
      * @return the time in 90 kHz ticks from the origin, or {@link TsClock#NONE} when none is found
      * within {@value #CLOCK_PROBE_BYTES} bytes
      */
-    private long clockAt(ReadAheadCache cache, byte[] packet, long offset) {
+    private long clockAt(ReadAheadCache cache, byte[] packet, long offset) throws IOException, InterruptedException {
         var size = geometry.packetSize();
         var sync = geometry.syncOffset();
         for (var position = offset; position < offset + CLOCK_PROBE_BYTES; position += size) {

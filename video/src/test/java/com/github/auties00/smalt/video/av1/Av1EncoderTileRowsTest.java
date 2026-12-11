@@ -45,7 +45,7 @@ class Av1EncoderTileRowsTest {
     @CsvSource({"REALTIME, 1, 0", "REALTIME, 2, 1", "GOOD_QUALITY, 2, 0", "GOOD_QUALITY, 0, 1", "GOOD_QUALITY, 1, 1",
             "ALL_INTRA, 2, 1"})
     @DisplayName("frames carry the tile rows, independently of the thread count, and decode as dav1d and libaom do")
-    void tileRows(Av1EncoderUsage usage, int rowsLog2, int colsLog2) throws IOException {
+    void tileRows(Av1EncoderUsage usage, int rowsLog2, int colsLog2) throws Exception {
         var frames = usage == Av1EncoderUsage.ALL_INTRA ? 3 : 10;
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
         var single = encode(usage, rowsLog2, colsLog2, 1, pictures);
@@ -107,7 +107,7 @@ class Av1EncoderTileRowsTest {
      * @return the packets
      */
     private static List<Packet> encode(Av1EncoderUsage usage, int rowsLog2, int colsLog2, int threads,
-                                       List<YuvPicture> pictures) {
+                                       List<YuvPicture> pictures) throws Exception {
         var base = switch (usage) {
             case REALTIME -> Av1EncoderOptions.forRealtime().toBuilder().bitrate(800_000).dropFrames(false);
             case GOOD_QUALITY -> Av1EncoderOptions.ofQuality(60).toBuilder().lookahead(8);

@@ -71,7 +71,8 @@ class PackagerDolbyVisionTest {
      * Packages the video of a file relabeled with a Dolby Vision configuration, or as it is when the configuration
      * is {@code null}, and returns the master playlist.
      */
-    private static String pack(Path directory, Path input, DolbyVision configuration, PackagingOptions options) {
+    private static String pack(Path directory, Path input, DolbyVision configuration, PackagingOptions options)
+            throws IOException, InterruptedException {
         var video = Presentations.source(input, TrackKind.VIDEO);
         var track = configuration == null ? video.track()
                 : ((VideoTrack) video.track()).toBuilder().dolbyVision(configuration).build();
@@ -88,7 +89,7 @@ class PackagerDolbyVisionTest {
     }
 
     /** {@return the codec string of the base layer of the video of a file} */
-    private static String base(Path input) {
+    private static String base(Path input) throws IOException, InterruptedException {
         var track = (VideoTrack) Presentations.source(input, TrackKind.VIDEO).track();
         return CodecStrings.of(track.toBuilder().noDolbyVision().build(), null);
     }
@@ -168,7 +169,8 @@ class PackagerDolbyVisionTest {
         @CsvSource({"4, db4h, HLG, hls", "4, db4h, HLG, hls-cmaf", "1, db1p, PQ, hls-cmaf", "2, db2g, SDR, hls"})
         @DisplayName("list the HEVC base layer in CODECS, the Dolby Vision layer in SUPPLEMENTAL-CODECS and the "
                 + "base layer's VIDEO-RANGE")
-        void hevc(int compatibility, String brand, String range, String layout) {
+        void hevc(int compatibility, String brand, String range, String layout) throws IOException,
+                InterruptedException {
             var input = sample("mp4/dolby-vision-p84.mp4");
             var options = (layout.equals("hls") ? PackagingOptions.hls() : PackagingOptions.hlsCmaf()).toBuilder()
                     .trickPlay(true).build();
@@ -191,7 +193,7 @@ class PackagerDolbyVisionTest {
 
         @Test
         @DisplayName("name a profile 5 stream by its Dolby Vision codec string alone, in the PQ range")
-        void profile5() throws IOException {
+        void profile5() throws IOException, InterruptedException {
             var directory = Presentations.directory("dolby-vision-p5");
             var master = pack(directory, sample("mp4/dolby-vision-p5.mp4"), null, PackagingOptions.hlsCmaf());
             assertLine(master, "#EXT-X-STREAM-INF:BANDWIDTH=" + RATE + ",AVERAGE-BANDWIDTH=" + RATE
@@ -204,7 +206,7 @@ class PackagerDolbyVisionTest {
 
         @Test
         @DisplayName("declare the VIDEO-RANGE of HDR video that is not Dolby Vision, and none for SDR")
-        void hdr() {
+        void hdr() throws IOException, InterruptedException {
             var input = Presentations.video("160x120", "150k", 30, 2);
             for (var transfer : List.of(TransferCharacteristics.PQ, TransferCharacteristics.HLG,
                     TransferCharacteristics.BT709)) {
@@ -233,7 +235,7 @@ class PackagerDolbyVisionTest {
 
         @Test
         @DisplayName("write the sample's own profile 8.4 configuration unchanged")
-        void sampleConfiguration() {
+        void sampleConfiguration() throws IOException, InterruptedException {
             var directory = Presentations.directory("dolby-vision-p84-sample");
             var master = pack(directory, sample("mp4/dolby-vision-p84.mp4"), null, PackagingOptions.hls());
             assertTrue(master.contains(",SUPPLEMENTAL-CODECS=\"dvh1.08.01/db4h\","), master);
@@ -242,7 +244,7 @@ class PackagerDolbyVisionTest {
         @ParameterizedTest(name = "compatibility {0}")
         @CsvSource({"1, db1p", "4, db4h"})
         @DisplayName("list the AV1 base layer in CODECS and the profile 10 layer in SUPPLEMENTAL-CODECS")
-        void av1(int compatibility, String brand) {
+        void av1(int compatibility, String brand) throws IOException, InterruptedException {
             var input = av1Encode();
             var directory = Presentations.directory("dolby-vision-p10" + compatibility);
             var master = pack(directory, input, DolbyVision.of(10, 2, compatibility), PackagingOptions.hlsCmaf());
@@ -256,7 +258,7 @@ class PackagerDolbyVisionTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"hls", "hls-cmaf"})
         @DisplayName("list the H.264 base layer in CODECS and the profile 9 layer in SUPPLEMENTAL-CODECS")
-        void h264(String layout) {
+        void h264(String layout) throws IOException, InterruptedException {
             var input = Presentations.video("160x120", "150k", 30, 2);
             var options = layout.equals("hls") ? PackagingOptions.hls() : PackagingOptions.hlsCmaf();
             var directory = Presentations.directory("dolby-vision-p9-" + layout);
@@ -269,7 +271,7 @@ class PackagerDolbyVisionTest {
 
         @Test
         @DisplayName("are rejected by the validator when SUPPLEMENTAL-CODECS is malformed or supplements nothing")
-        void validator() throws IOException {
+        void validator() throws IOException, InterruptedException {
             var directory = Presentations.directory("dolby-vision-invalid");
             var master = pack(directory, sample("mp4/dolby-vision-p84.mp4"), null, PackagingOptions.hls());
             var file = directory.resolve("master.m3u8");

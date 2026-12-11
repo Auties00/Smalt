@@ -22,6 +22,7 @@ import com.github.auties00.smalt.metadata.XmpValue;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.image.ExifBlockBuilder;
 import com.github.auties00.smalt.testkit.image.SyntheticProfiles;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -93,7 +94,7 @@ class EncodedMetadataTest {
                 .with(XmpPacket.XMP, "CreatorTool", "Smalt").with(XmpPacket.TIFF, "Orientation", "1").toBytes();
     }
 
-    static DecodedImage decode(byte[] file, boolean srgb) {
+    static DecodedImage decode(byte[] file, boolean srgb) throws IOException, InterruptedException {
         return Images.decode(MediaSource.of(file), ImageDecoderOptions.builder().convertToSrgb(srgb).build());
     }
 
@@ -103,7 +104,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Still.class)
         @DisplayName("records a Display P3 profile, or converts the pixels so that they display the same")
-        void displayP3(Still still) {
+        void displayP3(Still still) throws IOException, InterruptedException {
             var picture = SyntheticProfiles.wideGradient(64, 48);
             var file = Images.encode(picture, still.format, still.options().colorProfile(P3).build());
             var decoded = decode(file, false);
@@ -127,7 +128,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Still.class, names = {"JPEG", "TIFF"})
         @DisplayName("records a CMYK profile with the inks of a format that codes CMYK")
-        void cmykKept(Still still) {
+        void cmykKept(Still still) throws IOException, InterruptedException {
             var profile = ColorProfile.parse(SyntheticProfiles.cmyk());
             var picture = SyntheticProfiles.cmykPicture(40, 30);
             var file = Images.encode(picture, still.format, still.options().colorProfile(profile).build());
@@ -145,7 +146,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Still.class, names = {"PNG", "WEBP_LOSSLESS", "GIF", "BMP", "ICO"})
         @DisplayName("converts CMYK inks to sRGB through their profile for a format without CMYK")
-        void cmykConverted(Still still) {
+        void cmykConverted(Still still) throws IOException, InterruptedException {
             var profile = ColorProfile.parse(SyntheticProfiles.cmyk());
             var picture = SyntheticProfiles.cmykPicture(40, 30);
             var file = Images.encode(picture, still.format, still.options().colorProfile(profile).build());
@@ -175,7 +176,7 @@ class EncodedMetadataTest {
 
         @Test
         @DisplayName("codes a gray-profiled picture as a gray JPEG that records the profile")
-        void grayJpeg() {
+        void grayJpeg() throws IOException, InterruptedException {
             var gray = ColorProfile.grayGamma22();
             var file = Images.encode(SyntheticProfiles.wideGradient(16, 16), ImageFormat.JPEG,
                     ImageEncoderOptions.builder().colorProfile(gray).build());
@@ -191,7 +192,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Still.class)
         @DisplayName("records the EXIF block and XMP packet where the format keeps them")
-        void recorded(Still still) {
+        void recorded(Still still) throws IOException, InterruptedException {
             var exif = ExifBlockBuilder.camera(false, 1).build();
             var xmp = xmp();
             var options = still.options().exif(exif).xmp(xmp).build();
@@ -223,7 +224,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Still.class, names = {"JPEG", "PNG", "WEBP_LOSSY", "GIF", "TIFF"})
         @DisplayName("exiftool reads the recorded EXIF, XMP and ICC metadata")
-        void exiftool(Still still) {
+        void exiftool(Still still) throws IOException, InterruptedException {
             var options = still.options().colorProfile(P3).exif(ExifBlockBuilder.camera(true, 1).build()).xmp(xmp())
                     .build();
             var file = Images.encode(SyntheticProfiles.wideGradient(32, 24), still.format, options);
@@ -240,7 +241,7 @@ class EncodedMetadataTest {
 
         @Test
         @DisplayName("splits a JPEG XMP packet larger than a segment into Extended XMP segments")
-        void extendedXmp() {
+        void extendedXmp() throws IOException, InterruptedException {
             var large = "x".repeat(90_000);
             var packet = XmpPacket.empty().with(XmpPacket.DC, "description", XmpValue.alternative(large))
                     .with(XmpPacket.XMP, "CreatorTool", "Smalt");
@@ -260,7 +261,7 @@ class EncodedMetadataTest {
 
         @Test
         @DisplayName("rejects a JPEG EXIF block larger than a segment and a GIF packet with a zero byte, and keeps Ultra HDR XMP")
-        void limits() {
+        void limits() throws IOException, InterruptedException {
             var tooLarge = new byte[JpegEncoderOptions.MAX_EXIF + 1];
             System.arraycopy(ExifBlockBuilder.camera(true, 1).build(), 0, tooLarge, 0, 64);
             assertThrows(IllegalArgumentException.class, () -> JpegEncoderOptions.builder().exif(tooLarge).build());
@@ -302,7 +303,7 @@ class EncodedMetadataTest {
 
         @Test
         @DisplayName("leaves out an XMP packet a format would have to parse and cannot, and serializes a UTF-16 one again for GIF")
-        void unparsableXmp() {
+        void unparsableXmp() throws IOException, InterruptedException {
             var picture = SyntheticProfiles.wideGradient(16, 16);
             var garbage = ("<x:xmpmeta " + "y".repeat(70_000)).getBytes(StandardCharsets.UTF_8);
             var jpeg = Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.builder().xmp(garbage).build());
@@ -324,7 +325,7 @@ class EncodedMetadataTest {
 
         @Test
         @DisplayName("writes the same file as before when the options carry no metadata")
-        void unchangedWithout() {
+        void unchangedWithout() throws IOException, InterruptedException {
             var picture = SyntheticProfiles.wideGradient(24, 24);
             for (var format : new ImageFormat[]{ImageFormat.JPEG, ImageFormat.PNG, ImageFormat.WEBP, ImageFormat.GIF}) {
                 var plain = Images.encode(picture, format, ImageEncoderOptions.ofQuality(80));
@@ -343,7 +344,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Still.class)
         @DisplayName("records the orientation, or turns the picture upright in a format that records none")
-        void recorded(Still still) {
+        void recorded(Still still) throws IOException, InterruptedException {
             var picture = SyntheticProfiles.wideGradient(30, 20);
             var options = still.options().orientation(Orientation.ROTATE_90).xmp(xmp()).build();
             var file = Images.encode(picture, still.format, options);
@@ -367,7 +368,7 @@ class EncodedMetadataTest {
 
         @Test
         @DisplayName("patches the orientation of a given EXIF block in place")
-        void patched() {
+        void patched() throws IOException, InterruptedException {
             var exif = ExifBlockBuilder.camera(true, 6).build();
             var options = ImageEncoderOptions.builder().exif(exif).orientation(Orientation.NORMAL).build();
             var file = Images.encode(SyntheticProfiles.wideGradient(10, 10), ImageFormat.PNG, options);
@@ -385,7 +386,8 @@ class EncodedMetadataTest {
     @Nested
     @DisplayName("animations")
     class Animations {
-        static byte[] animate(ImageFormat format, ImageEncoderOptions options, RgbaPicture frame) {
+        static byte[] animate(ImageFormat format, ImageEncoderOptions options, RgbaPicture frame) throws IOException,
+                InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = Images.openAnimationWriter(format, frame.width(), frame.height(), options, sink)) {
                 writer.write(frame, 100_000);
@@ -398,7 +400,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ImageFormat.class, names = {"PNG", "WEBP", "GIF"})
         @DisplayName("records an RGB profile and the XMP packet of an animation")
-        void recorded(ImageFormat format) {
+        void recorded(ImageFormat format) throws IOException, InterruptedException {
             var frame = SyntheticProfiles.wideGradient(20, 16);
             var options = ImageEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).xmp(xmp()).build();
             var decoded = decode(animate(format, options, frame), false);
@@ -408,7 +410,7 @@ class EncodedMetadataTest {
 
         @Test
         @DisplayName("converts gray-profiled frames for an APNG, which records only RGB profiles")
-        void grayApng() {
+        void grayApng() throws IOException, InterruptedException {
             var frame = SyntheticProfiles.wideGradient(12, 12);
             var gray = ColorProfile.grayGamma22();
             var file = animate(ImageFormat.PNG, ImageEncoderOptions.builder().colorProfile(gray).build(), frame);
@@ -433,7 +435,7 @@ class EncodedMetadataTest {
     class Pages {
         @Test
         @DisplayName("records the options' metadata on every TIFF page and converts every icon entry")
-        void pages() {
+        void pages() throws IOException, InterruptedException {
             var picture = SyntheticProfiles.wideGradient(16, 16);
             var options = ImageEncoderOptions.builder().colorProfile(P3).xmp(xmp()).build();
             var tiff = MediaSink.memory();

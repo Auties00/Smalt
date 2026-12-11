@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.webp.internal.color.YuvConverter;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -87,7 +88,7 @@ public class WebpBenchmark {
     }
 
     @Benchmark
-    public DecodedImage decodeLossless2048(DecodeState state) {
+    public DecodedImage decodeLossless2048(DecodeState state) throws IOException, InterruptedException {
         return WebpDecoder.decode(MediaSource.of(state.file), ImageDecoderOptions.defaults());
     }
 

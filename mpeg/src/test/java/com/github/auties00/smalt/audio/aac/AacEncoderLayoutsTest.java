@@ -161,7 +161,8 @@ class AacEncoderLayoutsTest {
     }
 
     /** Writes the packets of an encode into an M4A file. */
-    static Path mp4(String name, AacEncoderTest.Encoded encoded, int rate, ChannelLayout layout) {
+    static Path mp4(String name, AacEncoderTest.Encoded encoded, int rate, ChannelLayout layout)
+            throws InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.m4a())) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(rate)).duration(-1)
@@ -338,7 +339,7 @@ class AacEncoderLayoutsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacEncoderLayoutsTest#cases")
         @DisplayName("puts every input channel on its loudspeaker through this module's decoder")
-        void decoder(Case test) {
+        void decoder(Case test) throws Exception {
             var input = tones(test.layout(), RATE, RATE);
             var encoded = AacEncoderTest.encode(AacEncoderOptions.of(RATE, test.layout(), 64000 * input.length), input);
             var decoded = AacTestSupport.decodeAll(new AacDecoder(AacLayoutsTest.track(encoded.config())), encoded.frames());
@@ -351,7 +352,7 @@ class AacEncoderLayoutsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacEncoderLayoutsTest#cases")
         @DisplayName("puts every input channel on the loudspeaker ffmpeg assigns it, as this module's decoder does")
-        void ffmpeg(Case test) {
+        void ffmpeg(Case test) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = tones(test.layout(), RATE, RATE);
             var encoded = AacEncoderTest.encode(AacEncoderOptions.of(RATE, test.layout(), 64000 * input.length), input);
@@ -382,7 +383,7 @@ class AacEncoderLayoutsTest {
         @ParameterizedTest(name = "{0} Hz, {1} channels")
         @CsvSource({"48000, 7", "44100, 8", "32000, 11", "48000, 24"})
         @DisplayName("keeps the constant bitrate of multichannel layouts within 3 percent over 10 seconds")
-        void bitrate(int rate, int channels) {
+        void bitrate(int rate, int channels) throws Exception {
             var layout = switch (channels) {
                 case 7 -> ChannelLayout.defaultFor(7);
                 case 8 -> ChannelLayout.SURROUND_7_1;
@@ -401,7 +402,7 @@ class AacEncoderLayoutsTest {
 
         @Test
         @DisplayName("codes the LFE channel band-limited below 240 Hz, the other channels at full band")
-        void lowFrequency() {
+        void lowFrequency() throws Exception {
             var input = TestSignals.generate(TestSignals.Kind.NOISE, RATE, 6, 3);
             var layout = ChannelLayout.SURROUND_5_1;
             var encoded = AacEncoderTest.encode(AacEncoderOptions.of(RATE, layout, 384000), input);
@@ -477,7 +478,7 @@ class AacEncoderLayoutsTest {
 
         @Test
         @DisplayName("sets the frameLengthFlag and frames 960 samples per packet")
-        void contract() {
+        void contract() throws Exception {
             var options = options(RATE, ChannelLayout.STEREO, 128000);
             var encoder = new AacEncoder(options);
             assertEquals(960, encoder.frameSize());
@@ -499,7 +500,7 @@ class AacEncoderLayoutsTest {
         @CsvSource({"48000, stereo, 128000", "48000, mono, 64000", "32000, stereo, 96000", "24000, mono, 32000",
                 "16000, stereo, 32000", "48000, 5.1, 320000", "48000, 7.0, 336000"})
         @DisplayName("decodes cleanly with ffmpeg and this module's decoder, identically, with short windows")
-        void roundTrip(int rate, String name, int bitrate) {
+        void roundTrip(int rate, String name, int bitrate) throws Exception {
             var layout = switch (name) {
                 case "mono" -> ChannelLayout.MONO;
                 case "stereo" -> ChannelLayout.STEREO;
@@ -553,7 +554,7 @@ class AacEncoderLayoutsTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {2, 8})
         @DisplayName("codes VBR at the rate control parameter of 1024-sample frames: bitrates within 10 percent")
-        void variable(int channels) {
+        void variable(int channels) throws Exception {
             var layout = channels == 2 ? ChannelLayout.STEREO : ChannelLayout.SURROUND_7_1;
             var input = TestSignals.generate(TestSignals.Kind.MUSIC, RATE, channels, 6);
             var nominal = AacEncoderOptions.of(RATE, layout, 64000 * channels).toBuilder()
@@ -569,7 +570,7 @@ class AacEncoderLayoutsTest {
 
         @Test
         @DisplayName("keeps the constant bitrate within 3 percent over 10 seconds")
-        void bitrate() {
+        void bitrate() throws Exception {
             var input = TestSignals.generate(TestSignals.Kind.MUSIC, RATE, 2, 10);
             var encoded = AacEncoderTest.encode(options(RATE, ChannelLayout.STEREO, 96000), input);
             var actual = encoded.bytes() * 8.0 * RATE / (encoded.packets().size() * 960.0);
@@ -609,7 +610,7 @@ class AacEncoderLayoutsTest {
                 "5.1-48000-384000-cbr, 4656ed0bb0dd925374f996f84b61b17300a7b2365bd5afd7d0cda27432f32471",
                 "5.1-32000-192000-vbr, d159d68d5cc9fbebf3cff268434d5f1917735d115afb10faeaec5a4f917ec3c0"})
         @DisplayName("keeps its bitstream, pinned by SHA-256")
-        void bitstream(String name, String expected) throws NoSuchAlgorithmException {
+        void bitstream(String name, String expected) throws Exception {
             var fields = name.split("-");
             var layout = switch (fields[0]) {
                 case "mono" -> ChannelLayout.MONO;

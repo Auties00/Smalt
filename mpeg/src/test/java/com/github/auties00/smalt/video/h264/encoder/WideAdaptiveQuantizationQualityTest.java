@@ -86,7 +86,7 @@ class WideAdaptiveQuantizationQualityTest {
     }
 
     private static Measure measure(Path raw, List<Yuv16Picture> pictures, H264AdaptiveQuantization mode,
-                                   int bitrate) {
+                                   int bitrate) throws Exception {
         var options = H264EncoderOptions.forFile().toBuilder().profile(H264Profile.HIGH_10).bitDepth(10)
                 .bitrate(bitrate).frameRate(new Rational(30, 1)).timeBase(new Rational(1, 30))
                 .packetFormat(H264PacketFormat.ANNEX_B).adaptiveQuantization(mode).macroblockTreeStrength(0).bFrames(0).build();
@@ -110,7 +110,7 @@ class WideAdaptiveQuantizationQualityTest {
 
     @Test
     @DisplayName("variance adaptive quantization keeps or raises SSIM at equal bitrates")
-    void ssim() {
+    void ssim() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var gains = new ArrayList<Double>();
         var sizes = new ArrayList<Double>();

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.internal.io.ArrayBacked;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 
 /**
  * Walks the frames of an MPEG audio elementary stream, resynchronizing after garbage.
@@ -236,7 +237,7 @@ final class FrameCursor {
      * @param length the number of bytes needed, at most {@link #WINDOW} minus {@link #LOOK_BEHIND}
      * @return {@code true} when every byte is inside the region and was read
      */
-    private boolean ensure(long offset, int length) {
+    private boolean ensure(long offset, int length) throws IOException, InterruptedException {
         if (offset < start || offset + length > end) {
             return false;
         }
@@ -286,7 +287,7 @@ final class FrameCursor {
      * @param offset the offset of the first header byte
      * @return the header, or {@code 0} (never a valid header) when fewer than four bytes remain
      */
-    int header(long offset) {
+    int header(long offset) throws IOException, InterruptedException {
         if (!ensure(offset, MpegAudioHeader.SIZE)) {
             return 0;
         }
@@ -301,7 +302,7 @@ final class FrameCursor {
      * @param length the number of bytes, at most {@link #MAX_FRAME}
      * @return {@code true} when every byte was copied
      */
-    boolean copy(long offset, byte[] target, int length) {
+    boolean copy(long offset, byte[] target, int length) throws IOException, InterruptedException {
         if (!ensure(offset, length)) {
             return false;
         }
@@ -326,7 +327,7 @@ final class FrameCursor {
      *
      * @return {@code false} at the end of the stream
      */
-    boolean next() {
+    boolean next() throws IOException, InterruptedException {
         while (position + MpegAudioHeader.SIZE <= end) {
             var header = header(position);
             if (reference != 0 && MpegAudioHeader.isCompatible(reference, header)) {
@@ -358,7 +359,7 @@ final class FrameCursor {
      * @param offset the candidate offset
      * @return the tag size, or {@code -1}
      */
-    private long tagAt(long offset) {
+    private long tagAt(long offset) throws IOException, InterruptedException {
         if (!ensure(offset, Id3v2Tag.HEADER_SIZE)) {
             return -1;
         }
@@ -374,7 +375,7 @@ final class FrameCursor {
      * anywhere
      * @return the offset of the chain's first frame, or {@code -1} when none exists
      */
-    private long resync(long from, boolean midStream) {
+    private long resync(long from, boolean midStream) throws IOException, InterruptedException {
         var limit = midStream ? end : Math.min(end, start + MpegAudioDemuxer.INITIAL_SYNC_WINDOW);
         for (var p = from; p + MpegAudioHeader.SIZE <= limit; p++) {
             if (!ensure(p, MpegAudioHeader.SIZE)) {
@@ -429,7 +430,8 @@ final class FrameCursor {
      * @param shortOk whether a chain cut short by the end of the region is acceptable
      * @return {@code true} when the chain holds
      */
-    private boolean chain(long offset, int header, int length, int freeFormat, boolean shortOk) {
+    private boolean chain(long offset, int header, int length, int freeFormat, boolean shortOk) throws IOException,
+            InterruptedException {
         if (offset + length > end) {
             return false;
         }
@@ -462,7 +464,7 @@ final class FrameCursor {
      * @param header the frame header
      * @return the size without padding, or {@code 0} when none is found
      */
-    private int freeFormatSize(long offset, int header) {
+    private int freeFormatSize(long offset, int header) throws IOException, InterruptedException {
         for (var k = MpegAudioHeader.SIZE; k < MAX_FRAME && offset + 2L * k < end - MpegAudioHeader.SIZE; k++) {
             var candidate = header(offset + k);
             if (!MpegAudioHeader.isCompatible(header, candidate)) {

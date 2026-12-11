@@ -49,7 +49,7 @@ class Av1EncoderTest {
     // the key frame limit of the real-time preset, in percent of the per-frame bandwidth
     private static final int KEY_LIMIT = 600;
 
-    private static List<Packet> encodeAll(Av1Encoder encoder, List<YuvPicture> pictures) {
+    private static List<Packet> encodeAll(Av1Encoder encoder, List<YuvPicture> pictures) throws Exception {
         var packets = new ArrayList<Packet>();
         for (var i = 0; i < pictures.size(); i++) {
             Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
@@ -57,7 +57,8 @@ class Av1EncoderTest {
         return packets;
     }
 
-    private static List<YuvPicture> decode(Av1Encoder encoder, List<Packet> packets, int width, int height) {
+    private static List<YuvPicture> decode(Av1Encoder encoder, List<Packet> packets, int width, int height)
+            throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(TIME_BASE)
                 .codecConfig(encoder.codecConfig().orElse(null)).width(width).height(height).build();
         var out = new ArrayList<YuvPicture>();
@@ -172,7 +173,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("a size change keeps the rate control and limits the key frame after it")
-        void resize() {
+        void resize() throws Exception {
             var pictures = Vp9TestVideo.synthesize(320, 240, 30);
             // below half the width, the references cannot predict the new size, so it starts with a key frame
             var smaller = Vp9TestVideo.synthesize(152, 112, 10);
@@ -201,7 +202,7 @@ class Av1EncoderTest {
         @ParameterizedTest
         @EnumSource(Av1EncoderSpeed.class)
         @DisplayName("every speed produces a stream that decodes at the target rate")
-        void speeds(Av1EncoderSpeed speed) {
+        void speeds(Av1EncoderSpeed speed) throws Exception {
             var pictures = Vp9TestVideo.synthesize(176, 144, 30);
             var options = Av1EncoderOptions.builder().speed(speed).bitrate(300_000).build();
             try (var encoder = new Av1Encoder(176, 144, options)) {
@@ -248,7 +249,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("odd sizes and pictures that are not 4:2:0 are encoded")
-        void oddAndConverted() {
+        void oddAndConverted() throws Exception {
             var source = Vp9TestVideo.synthesize(98, 70, 4);
             var pictures = new ArrayList<YuvPicture>();
             for (var p : source) {
@@ -271,7 +272,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("a requested key frame is coded on the next frame")
-        void requestKeyframe() {
+        void requestKeyframe() throws Exception {
             var pictures = Vp9TestVideo.synthesize(128, 96, 8);
             try (var encoder = new Av1Encoder(128, 96, Av1EncoderOptions.defaults())) {
                 var packets = new ArrayList<Packet>();
@@ -294,7 +295,7 @@ class Av1EncoderTest {
         @ParameterizedTest(name = "{0} layers")
         @org.junit.jupiter.params.provider.ValueSource(ints = {2, 3})
         @DisplayName("temporal layers follow their pattern and every layer subset decodes")
-        void temporalLayers(int layers) {
+        void temporalLayers(int layers) throws Exception {
             var pictures = Vp9TestVideo.synthesize(192, 128, 16);
             try (var encoder = new Av1Encoder(192, 128, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                     .temporalLayers(layers).bitrate(400_000).build())) {
@@ -328,7 +329,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("a periodic key frame interval places key frames")
-        void keyframeInterval() {
+        void keyframeInterval() throws Exception {
             var pictures = Vp9TestVideo.synthesize(64, 64, 10);
             try (var encoder = new Av1Encoder(64, 64,
                     Av1EncoderOptions.builder().keyframeInterval(4).build())) {
@@ -339,7 +340,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("a size change codes a key frame at the new size")
-        void resize() {
+        void resize() throws Exception {
             var small = Vp9TestVideo.synthesize(96, 64, 4);
             var large = Vp9TestVideo.synthesize(160, 112, 4);
             try (var encoder = new Av1Encoder(96, 64, Av1EncoderOptions.forRealtime())) {
@@ -362,7 +363,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("the rate follows a bitrate change")
-        void bitrateChange() {
+        void bitrateChange() throws Exception {
             var pictures = Vp9TestVideo.synthesize(320, 240, 60);
             try (var encoder = new Av1Encoder(320, 240, Av1EncoderOptions.forRealtime().toBuilder().bitrate(150_000)
                     .dropFrames(false).build())) {
@@ -380,7 +381,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("frames are dropped when the buffer cannot hold them and dropping is on")
-        void drops() {
+        void drops() throws Exception {
             var pictures = Vp9TestVideo.synthesize(320, 240, 40);
             var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(20_000).quantizers(40, 52).build();
             try (var encoder = new Av1Encoder(320, 240, options)) {
@@ -421,7 +422,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("tiled multithreaded encoding gives the same stream as one thread")
-        void threadsDeterministic() {
+        void threadsDeterministic() throws Exception {
             var pictures = Vp9TestVideo.synthesize(512, 128, 6);
             var options = Av1EncoderOptions.builder().tileColumnsLog2(2).bitrate(500_000).build();
             List<Packet> one;
@@ -441,7 +442,7 @@ class Av1EncoderTest {
         @ParameterizedTest
         @CsvSource({"0, 4", "1, 3", "0, 2"})
         @DisplayName("superblock rows in a wavefront give the same stream as one thread")
-        void rowThreadsDeterministic(int tileColumnsLog2, int threads) {
+        void rowThreadsDeterministic(int tileColumnsLog2, int threads) throws Exception {
             var pictures = Vp9TestVideo.synthesize(320, 256, 8);
             var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(400_000).dropFrames(false)
                     .tileColumnsLog2(tileColumnsLog2).build();

@@ -19,22 +19,22 @@ public final class TolerantDecoding {
         void accept(VideoFrame frame, boolean damaged);
     }
 
-    public static void decode(H264Decoder decoder, Packet packet, Sink sink) {
+    public static void decode(H264Decoder decoder, Packet packet, Sink sink) throws Exception {
         decoder.decodeTolerant(packet);
         drain(decoder, sink);
     }
 
-    public static void decodeIncomplete(H264Decoder decoder, Packet packet, Sink sink) {
+    public static void decodeIncomplete(H264Decoder decoder, Packet packet, Sink sink) throws Exception {
         decoder.decodeIncomplete(packet);
         drain(decoder, sink);
     }
 
-    public static void finish(H264Decoder decoder, Sink sink) {
+    public static void finish(H264Decoder decoder, Sink sink) throws Exception {
         decoder.finishTolerant();
         drain(decoder, sink);
     }
 
-    private static void drain(H264Decoder decoder, Sink sink) {
+    private static void drain(H264Decoder decoder, Sink sink) throws Exception {
         Codecs.drain(decoder, frame -> sink.accept(frame, frame.damaged()));
     }
 }

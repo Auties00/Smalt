@@ -24,6 +24,7 @@ import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.StreamSourceOptions;
@@ -47,6 +48,7 @@ import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoFrame;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -83,7 +85,7 @@ public final class FuzzMedia {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun image(ImageFormat format, byte[] data) {
+    public static FuzzRun image(ImageFormat format, byte[] data) throws Exception {
         var run = Fuzz.start(format.name());
         var detected = run.value("detect", () -> Images.detect(MediaSource.of(data)).orElse(null));
         if (detected.isEmpty() || detected.get() != format) {
@@ -103,7 +105,7 @@ public final class FuzzMedia {
         whole.ifPresent(image -> touch(run, image.picture(), true));
         if (run.sampled(data, 0, 3)) {
             run.step("decode reduced", () -> touch(run, Images.decode(MediaSource.of(data), deep).picture(), true));
-            whole.ifPresent(image -> region(run, data, plain, image));
+            Throwing.ifPresent(whole, image -> region(run, data, plain, image));
         }
         if (run.sampled(data, 1, 3)) {
             animation(run, data, plain);
@@ -114,7 +116,8 @@ public final class FuzzMedia {
         return run;
     }
 
-    private static void region(FuzzRun run, byte[] data, ImageDecoderOptions plain, DecodedImage whole) {
+    private static void region(FuzzRun run, byte[] data, ImageDecoderOptions plain, DecodedImage whole)
+            throws Exception {
         var width = whole.sourceWidth();
         var height = whole.sourceHeight();
         if (whole.picture().width() != width || whole.picture().height() != height) {
@@ -148,7 +151,7 @@ public final class FuzzMedia {
         });
     }
 
-    private static void animation(FuzzRun run, byte[] data, ImageDecoderOptions plain) {
+    private static void animation(FuzzRun run, byte[] data, ImageDecoderOptions plain) throws Exception {
         run.step("animation", () -> {
             try (var animation = Images.openAnimation(MediaSource.of(data), plain)) {
                 var last = -1L;
@@ -174,7 +177,7 @@ public final class FuzzMedia {
         });
     }
 
-    private static void pages(FuzzRun run, byte[] data, ImageDecoderOptions plain) {
+    private static void pages(FuzzRun run, byte[] data, ImageDecoderOptions plain) throws Exception {
         run.step("pages", () -> {
             try (var pages = Images.openPages(MediaSource.of(data), plain)) {
                 var count = Math.min(pages.pageCount(), MAX_PAGES);
@@ -197,7 +200,7 @@ public final class FuzzMedia {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun video(Codec codec, byte[] data) {
+    public static FuzzRun video(Codec codec, byte[] data) throws Exception {
         return video(codec, codec.name(), data, null);
     }
 
@@ -212,7 +215,8 @@ public final class FuzzMedia {
      *             registry's decoder
      * @return the run
      */
-    public static FuzzRun video(Codec codec, String name, byte[] data, BiFunction<VideoTrack, Integer, VideoDecoder> open) {
+    public static FuzzRun video(Codec codec, String name, byte[] data, BiFunction<VideoTrack, Integer, VideoDecoder> open)
+            throws Exception {
         var run = Fuzz.start(name);
         var input = FuzzPackets.parse(data, FuzzPackets.VIDEO_FIELDS);
         var header = input.header();
@@ -251,7 +255,7 @@ public final class FuzzMedia {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun videoAlpha(Codec codec, byte[] data) {
+    public static FuzzRun videoAlpha(Codec codec, byte[] data) throws Exception {
         var run = Fuzz.start(codec.name() + "-alpha");
         var input = FuzzPackets.parse(data, FuzzPackets.VIDEO_FIELDS);
         var header = input.header();
@@ -304,7 +308,8 @@ public final class FuzzMedia {
      * @param highBitDepth whether to ask for high-bit-depth output
      * @param packets the packets, in decoding order
      */
-    public static void decode(FuzzRun run, VideoTrack track, boolean highBitDepth, List<Packet> packets) {
+    public static void decode(FuzzRun run, VideoTrack track, boolean highBitDepth, List<Packet> packets)
+            throws Exception {
         var options = VideoDecoderOptions.builder()
                 .limits(Fuzz.LIMITS)
                 .threads(1)
@@ -321,12 +326,13 @@ public final class FuzzMedia {
      * @param decoder the decoder, empty when it could not be opened
      * @param packets the packets, in decoding order
      */
-    private static void decode(FuzzRun run, Optional<? extends VideoDecoder> decoder, List<Packet> packets) {
+    private static void decode(FuzzRun run, Optional<? extends VideoDecoder> decoder, List<Packet> packets)
+            throws Exception {
         if (decoder.isEmpty()) {
             return;
         }
         var frames = new int[1];
-        Consumer<VideoFrame> sink = frame -> touch(run, frame.picture(), frames[0]++ == 0);
+        Throwing.Consumer<VideoFrame> sink = frame -> touch(run, frame.picture(), frames[0]++ == 0);
         try (var opened = decoder.get()) {
             for (var index = 0; index < packets.size(); index++) {
                 var packet = packets.get(index);
@@ -351,7 +357,7 @@ public final class FuzzMedia {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun audio(Codec codec, byte[] data) {
+    public static FuzzRun audio(Codec codec, byte[] data) throws Exception {
         var run = Fuzz.start(codec.name());
         var input = FuzzPackets.parse(data, FuzzPackets.AUDIO_FIELDS);
         var header = input.header();
@@ -376,7 +382,7 @@ public final class FuzzMedia {
             return run;
         }
         var floats = new ArrayList<AudioBuffer>();
-        Consumer<AudioBuffer> sink = buffer -> {
+        Throwing.Consumer<AudioBuffer> sink = buffer -> {
             touch(run, buffer);
             floats.add(buffer.copy());
         };
@@ -425,7 +431,8 @@ public final class FuzzMedia {
      * @param input the parsed input
      * @param open creates the decoder
      */
-    private static void conceal(FuzzRun run, FuzzPackets input, java.util.function.Supplier<AudioDecoder> open) {
+    private static void conceal(FuzzRun run, FuzzPackets input, Throwing.Supplier<AudioDecoder> open)
+            throws Exception {
         var decoder = run.value("open concealing", open);
         if (decoder.isEmpty()) {
             return;
@@ -435,7 +442,7 @@ public final class FuzzMedia {
                 return;
             }
             var handed = new long[1];
-            Consumer<AudioBuffer> sink = buffer -> {
+            Throwing.Consumer<AudioBuffer> sink = buffer -> {
                 touch(run, buffer);
                 handed[0] += buffer.frames();
             };
@@ -472,7 +479,8 @@ public final class FuzzMedia {
      * @param doubles scratch list of double blocks
      */
     private static void exactPacket(FuzzRun run, AudioDecoder exact, Packet packet, int index, List<AudioBuffer> floats,
-                                    List<IntegerAudioBuffer> integers, List<DoubleAudioBuffer> doubles) {
+                                    List<IntegerAudioBuffer> integers, List<DoubleAudioBuffer> doubles)
+            throws Exception {
         integers.clear();
         doubles.clear();
         boolean accepted;
@@ -558,7 +566,7 @@ public final class FuzzMedia {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun demuxer(ContainerFormat format, byte[] data) {
+    public static FuzzRun demuxer(ContainerFormat format, byte[] data) throws Exception {
         return demuxer(format, data, DecryptionKeys.none());
     }
 
@@ -571,7 +579,7 @@ public final class FuzzMedia {
      * @param keys the keys that decrypt protected tracks
      * @return the run
      */
-    public static FuzzRun demuxer(ContainerFormat format, byte[] data, DecryptionKeys keys) {
+    public static FuzzRun demuxer(ContainerFormat format, byte[] data, DecryptionKeys keys) throws Exception {
         var run = Fuzz.start(format.name());
         var detected = run.value("detect", () -> Containers.detect(MediaSource.of(data)).orElse(null));
         if (detected.isEmpty() || detected.get() != format) {
@@ -626,7 +634,7 @@ public final class FuzzMedia {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun streamDemuxer(ContainerFormat format, byte[] data) {
+    public static FuzzRun streamDemuxer(ContainerFormat format, byte[] data) throws Exception {
         var run = Fuzz.start(format.name() + " stream");
         var detected = run.value("detect", () -> Containers.detect(MediaSource.of(data)).orElse(null));
         if (detected.isEmpty() || detected.get() != format) {
@@ -693,7 +701,7 @@ public final class FuzzMedia {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun linkedMatroska(byte[] data) {
+    public static FuzzRun linkedMatroska(byte[] data) throws Exception {
         var run = Fuzz.start("MATROSKA linked");
         var files = new ArrayList<byte[]>();
         var start = 0;
@@ -752,7 +760,7 @@ public final class FuzzMedia {
      * @param run the run to add the steps to
      * @param data the input
      */
-    public static void tags(FuzzRun run, byte[] data) {
+    public static void tags(FuzzRun run, byte[] data) throws Exception {
         var read = run.value("read tags", () -> TagEditor.read(MediaSource.of(data),
                 TagReadOptions.builder().limits(Fuzz.LIMITS).build()));
         if (read.isEmpty()) {
@@ -773,7 +781,7 @@ public final class FuzzMedia {
             written = run.optional("write track tags", () -> TagEditor.write(data,
                     read.get().toBuilder().track(renamed).build(), options));
         }
-        written.ifPresent(bytes -> run.step("reread tags", () -> {
+        Throwing.ifPresent(written, bytes -> run.step("reread tags", () -> {
             var reread = TagEditor.read(MediaSource.of(bytes), TagReadOptions.builder().limits(Fuzz.LIMITS).build());
             if (global && !"fuzz".equals(reread.get(StandardTag.TITLE).orElse(null))) {
                 run.reject("the written title is not read back: " + reread.get(StandardTag.TITLE));
@@ -794,7 +802,7 @@ public final class FuzzMedia {
         return MediaTags.builder().set(StandardTag.TITLE, "fuzz").build();
     }
 
-    private static void drain(FuzzRun run, Demuxer demuxer, int limit) {
+    private static void drain(FuzzRun run, Demuxer demuxer, int limit) throws IOException, InterruptedException {
         for (var count = 0; count < limit; count++) {
             var packet = demuxer.read();
             if (packet == null) {

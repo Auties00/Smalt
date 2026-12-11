@@ -52,17 +52,17 @@ class OpusDecoderDifferentialTest {
     }
 
     /** Decodes an Ogg Opus file with the decoder under test, trimming to the end granule. */
-    static Decoded decodeOurs(Path file, int outputRate) {
+    static Decoded decodeOurs(Path file, int outputRate) throws Exception {
         return decodeOurs(file, outputRate, Long.MAX_VALUE);
     }
 
     /** Decodes an Ogg Opus file with the decoder under test, trimming to the end granule, stopping past a length. */
-    static Decoded decodeOurs(Path file, int outputRate, long maxFrames) {
+    static Decoded decodeOurs(Path file, int outputRate, long maxFrames) throws Exception {
         return decodeOurs(file, OpusDecoderOptions.defaults().toBuilder().sampleRate(outputRate).build(), maxFrames);
     }
 
     /** Decodes an Ogg Opus file with the decoder under test and options, trimming to the end granule. */
-    static Decoded decodeOurs(Path file, OpusDecoderOptions options, long maxFrames) {
+    static Decoded decodeOurs(Path file, OpusDecoderOptions options, long maxFrames) throws Exception {
         var outputRate = options.sampleRate();
         var stream = OggOpusIO.read(Fixtures.read(file));
         var head = OpusHead.parse(stream.head(), MediaLimits.DEFAULT);
@@ -123,7 +123,7 @@ class OpusDecoderDifferentialTest {
      * @param seconds the length compared, or 0 for the whole file
      * @return the lowest channel SNR
      */
-    static double assertMatchesLibopus(Path file, int seconds) {
+    static double assertMatchesLibopus(Path file, int seconds) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var arguments = new ArrayList<>(List.of("-v", "error", "-request_sample_fmt", "flt", "-c:a", "libopus", "-i",
                 file.toString()));
@@ -201,7 +201,8 @@ class OpusDecoderDifferentialTest {
             "6,audio,96000,10,off,tones"
     })
     @DisplayName("matches libopus's float decode by opus_compare and 60 dB SNR on ffmpeg-encoded Ogg Opus")
-    void matchesLibopus(int channels, String application, int bitrate, String duration, String vbr, String kind) {
+    void matchesLibopus(int channels, String application, int bitrate, String duration, String vbr, String kind)
+            throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var options = new ArrayList<>(List.of("-ac", Integer.toString(channels), "-c:a", "libopus",
                 "-application", application, "-b:a", Integer.toString(bitrate), "-frame_duration", duration, "-vbr", vbr));

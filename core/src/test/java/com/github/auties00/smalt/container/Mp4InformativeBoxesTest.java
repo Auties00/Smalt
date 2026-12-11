@@ -68,21 +68,21 @@ class Mp4InformativeBoxesTest {
             "fate-mov-fcp_export8-236.mov", "prores-fate-prores4444_with_transparency.mov", "smalt-crop-ffmpeg.mp4",
             "smalt-crop-mkvmerge.mkv"})
     @DisplayName("reads the clean aperture and PixelCrop of third-party files as ffprobe does")
-    void readsCrop(String name) {
+    void readsCrop(String name) throws Exception {
         var file = Conformance.vector(name);
         assertEquals(ffprobeCrop(file), video(demux(file)).crop().orElseThrow());
     }
 
     @Test
     @DisplayName("declares no crop for a file without clean aperture")
-    void noCrop() {
+    void noCrop() throws Exception {
         assertTrue(video(demux(Conformance.vector("smalt-switch-h264.mp4"))).crop().isEmpty());
     }
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mp4", "mov", "fragmented", "mkv"})
     @DisplayName("writes a crop that ffprobe and the demuxer read back")
-    void writesCrop(String container) {
+    void writesCrop(String container) throws Exception {
         var source = demux(Conformance.vector("smalt-switch-h264.mp4"));
         var cropped = video(source).toBuilder().crop(CROP).build();
         var output = mux(container, cropped, source.order(), muxer -> {
@@ -97,7 +97,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("keeps the sample aspect ratio of a cropped Matroska track")
-    void cropAndAspect() {
+    void cropAndAspect() throws Exception {
         var source = demux(Conformance.vector("smalt-switch-h264.mp4"));
         var cropped = video(source).toBuilder().crop(CROP)
                 .sampleAspectRatio(new com.github.auties00.smalt.track.Rational(4, 3)).build();
@@ -112,7 +112,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("remuxes the PixelCrop of a Matroska file into a clean aperture")
-    void remuxesCrop() {
+    void remuxesCrop() throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         Mp4Remuxer.remux(MediaSource.of(read(Conformance.vector("smalt-crop-mkvmerge.mkv"))), sink);
         var file = MuxSupport.save("crop-remux.mp4", MuxSupport.validated("crop-remux", sink.toByteArray()));
@@ -121,7 +121,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("writes the eye views and field of view that ffprobe reads back")
-    void writesStereoVideo() {
+    void writesStereoVideo() throws Exception {
         var source = demux(Conformance.vector("smalt-switch-h264.mp4"));
         var stereo = new StereoVideo(true, true, false, true, StereoVideo.Eye.RIGHT, 63500, -150, 90000);
         var output = mux("mp4", video(source).toBuilder().stereoVideo(stereo).build(), source.order(), muxer -> {
@@ -139,7 +139,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("reads the packing and projection of a vexu box as ffprobe does")
-    void readsVexuPackingAndProjection() {
+    void readsVexuPackingAndProjection() throws Exception {
         var base = read(Conformance.vector("smalt-switch-h264.mp4"));
         var eyes = box("eyes", fullBox("stri", 0, new byte[]{2}), fullBox("hero", 0, new byte[]{2}));
         var vexu = box("vexu", eyes, box("proj", fullBox("prji", 0, ascii("equi"))),
@@ -159,7 +159,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("reads the SmDm and CoLL boxes of a VP9 entry as ffprobe does")
-    void readsSmpteMastering() {
+    void readsSmpteMastering() throws Exception {
         var base = read(Conformance.vector("smalt-vp9-pq-ffmpeg.mp4"));
         var smdm = ByteBuffer.allocate(24);
         for (var value : new double[]{0.708, 0.292, 0.170, 0.797, 0.131, 0.046, 0.3127, 0.3290}) {
@@ -190,7 +190,7 @@ class Mp4InformativeBoxesTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mpegff-21_segment.mp4", "mpegff-sg-tl-st.mp4", "mpegff-video-720x480-500000.ismv"})
     @DisplayName("reads the bit rate boxes of conformance files as GPAC dumps them")
-    void readsBitRate(String name) {
+    void readsBitRate(String name) throws IOException, InterruptedException {
         var dump = gpac(name);
         var checked = 0;
         try (var demuxer = new Mp4Demuxer(MediaSource.of(read(Conformance.vector(name))))) {
@@ -213,7 +213,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("writes a bit rate box measured on the samples, and none in a QuickTime movie")
-    void writesBitRate() {
+    void writesBitRate() throws Exception {
         var source = demux(Conformance.vector("smalt-switch-h264.mp4"));
         var track = video(source);
         var packets = source.order();
@@ -246,7 +246,7 @@ class Mp4InformativeBoxesTest {
     @ValueSource(strings = {"mpegff-21_segment.mp4", "mpegff-audio-und-128000.isma", "mpegff-data-2-Data3_3.mp4",
             "mpegff-video-720x480-500000.ismv"})
     @DisplayName("reads the producer reference times of conformance files as GPAC dumps them")
-    void readsProducerReferenceTimes(String name) {
+    void readsProducerReferenceTimes(String name) throws IOException, InterruptedException {
         var expected = boxes(gpac(name), "ProducerReferenceTimeBox");
         assertFalse(expected.isEmpty());
         try (var demuxer = new Mp4Demuxer(MediaSource.of(read(Conformance.vector(name))))) {
@@ -269,7 +269,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("writes a producer reference time before each fragment with the time of the clock")
-    void writesProducerReferenceTimes() {
+    void writesProducerReferenceTimes() throws Exception {
         var source = demux(Conformance.vector("smalt-switch-h264.mp4"));
         var track = video(source);
         var instant = Instant.parse("2026-12-01T12:00:00.25Z");
@@ -278,7 +278,9 @@ class Mp4InformativeBoxesTest {
         var sink = MediaSink.memory();
         try (var muxer = new FragmentedMp4Muxer(sink, options)) {
             muxer.addTrack(track);
-            source.order().forEach(muxer::writePacket);
+            for (var element : source.order()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var output = MuxSupport.validated("prft", sink.toByteArray());
@@ -308,7 +310,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("reads the level assignment and subsegment index of a conformance file as GPAC dumps them")
-    void readsLevels() {
+    void readsLevels() throws IOException, InterruptedException {
         var name = "mpegff-sg-tl-st.mp4";
         var dump = gpac(name);
         try (var demuxer = new Mp4Demuxer(MediaSource.of(read(Conformance.vector(name))))) {
@@ -350,7 +352,7 @@ class Mp4InformativeBoxesTest {
     @ValueSource(strings = {"mpegff-trgr_hvc1.mp4", "mpegff-vvc_subpicture_tracks.mp4",
             "mpegff-vvc_mixed_nal_subpicture_tracks.mp4"})
     @DisplayName("reads the track groups of conformance files as GPAC dumps them")
-    void readsTrackGroups(String name) {
+    void readsTrackGroups(String name) throws IOException, InterruptedException {
         var dump = gpac(name);
         var checked = 0;
         try (var demuxer = new Mp4Demuxer(MediaSource.of(read(Conformance.vector(name))))) {
@@ -371,7 +373,7 @@ class Mp4InformativeBoxesTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mp4", "fragmented"})
     @DisplayName("writes track groups and loudness that the demuxer reads back")
-    void writesGroupsAndLoudness(String container) {
+    void writesGroupsAndLoudness(String container) throws Exception {
         var source = demux(Conformance.vector("smalt-switch-h264.mp4"));
         var track = video(source);
         var groups = List.of(TrackGroup.of("msrc", 7), new TrackGroup("ster", 0xFFFFFFFFL, new byte[]{1, 2}));
@@ -404,7 +406,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("keeps the track groups of a conformance file through a remux")
-    void remuxesTrackGroups() {
+    void remuxesTrackGroups() throws IOException, InterruptedException {
         var input = read(Conformance.vector("mpegff-trgr_hvc1.mp4"));
         var sink = MediaSink.memory();
         Mp4Remuxer.remux(MediaSource.of(input), sink);
@@ -419,7 +421,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("survives damaged vexu, hfov, SmDm, CoLL, clap, btrt and ludt boxes")
-    void robust() {
+    void robust() throws IOException, InterruptedException {
         var base = read(Conformance.vector("smalt-switch-h264.mp4"));
         var random = new Random(15);
         var types = List.of("vexu", "hfov", "SmDm", "CoLL", "clap", "btrt", "eyes");
@@ -441,7 +443,7 @@ class Mp4InformativeBoxesTest {
 
     /** Muxes a track's packets into a container of a kind, after letting the test configure the muxer. */
     private static byte[] mux(String container, Track track, List<Packet> packets,
-                              java.util.function.Consumer<Muxer> configure) {
+                              java.util.function.Consumer<Muxer> configure) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         Muxer muxer = switch (container) {
             case "mp4" -> new Mp4Muxer(sink);
@@ -453,14 +455,16 @@ class Mp4InformativeBoxesTest {
         try (muxer) {
             muxer.addTrack(track);
             configure.accept(muxer);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return MuxSupport.validated(container, sink.toByteArray());
     }
 
     /** Demuxes every packet of a file. */
-    private static ContainerProbe.Demuxed demux(Path file) {
+    private static ContainerProbe.Demuxed demux(Path file) throws Exception {
         return ContainerProbe.demux(file, Containers::openDemuxer);
     }
 

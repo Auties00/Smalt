@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class WebpAnimationTest {
         return list;
     }
 
-    static List<byte[]> decodeAll(byte[] file) {
+    static List<byte[]> decodeAll(byte[] file) throws IOException, InterruptedException {
         var frames = new ArrayList<byte[]>();
         try (var reader = WebpDecoder.openAnimation(MediaSource.of(file), ImageDecoderOptions.defaults())) {
             for (var current = reader.read(); current != null; current = reader.read()) {
@@ -72,7 +73,7 @@ class WebpAnimationTest {
     class Decoder {
         @Test
         @DisplayName("composites an ffmpeg libwebp_anim lossless animation back to its source frames")
-        void ffmpegLossless() {
+        void ffmpegLossless() throws IOException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 10);
             var file = Fixtures.read(Fixtures.ffmpeg("webp", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=5,format=rgba"),
                     List.of("-frames:v", "10", "-c:v", "libwebp_anim", "-lossless", "1", "-loop", "0")));
@@ -89,7 +90,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("composites an animation with transparency, blending and disposal")
-        void alphaAnimation() {
+        void alphaAnimation() throws IOException, InterruptedException {
             var lavfi = "testsrc2=size=64x48:rate=5,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(mod(X+N*7,32),16),255,if(lt(Y,24),0,128))'";
             var source = sourceFrames(lavfi, 8);
             var file = Fixtures.read(Fixtures.ffmpeg("webp", List.of("-f", "lavfi", "-i", lavfi),
@@ -106,7 +107,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("decode() returns the first composited frame of an animation")
-        void firstFrame() {
+        void firstFrame() throws IOException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 3);
             var file = Fixtures.read(Fixtures.ffmpeg("webp", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=5,format=rgba"),
                     List.of("-frames:v", "3", "-c:v", "libwebp_anim", "-lossless", "1", "-loop", "0")));
@@ -121,7 +122,7 @@ class WebpAnimationTest {
         @ParameterizedTest(name = "method {0}")
         @ValueSource(ints = {0, 4, 6})
         @DisplayName("round-trips lossless frames exactly")
-        void losslessRoundTrip(int method) {
+        void losslessRoundTrip(int method) throws IOException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 12);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .method(method).build());
@@ -154,7 +155,7 @@ class WebpAnimationTest {
         @ParameterizedTest(name = "img2webp {0}")
         @MethodSource("img2webpCases")
         @DisplayName("writes the same bytes as img2webp (libwebp's WebPAnimEncoder) at equal settings")
-        void identicalToImg2webp(String flags, WebpAnimationEncoderOptions options, boolean lossy) {
+        void identicalToImg2webp(String flags, WebpAnimationEncoderOptions options, boolean lossy) throws Exception {
             var pngs = new ArrayList<Path>();
             var frames = new ArrayList<byte[]>();
             for (var i = 0; i < 8; i++) {
@@ -179,7 +180,7 @@ class WebpAnimationTest {
             var out = WebpTestSupport.scratchPath("i2w-" + Integer.toHexString(flags.hashCode()) + ".webp");
             arguments.addAll(List.of("-o", out.toString()));
             WebpTestSupport.runTool("img2webp", arguments);
-            java.util.function.Supplier<byte[]> encode = () -> {
+            com.github.auties00.smalt.testkit.Throwing.Supplier<byte[]> encode = () -> {
                 var encoder = new WebpAnimationEncoder(W, H, options.toBuilder().loopCount(2).build());
                 for (var frame : frames) {
                     encoder.addFrame(RgbaPicture.of(W, H, W * 4, frame, true), 60);
@@ -192,7 +193,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("merges identical frames into the previous frame's duration")
-        void mergesDuplicates() {
+        void mergesDuplicates() throws IOException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 3);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.get(0), true), 40);
@@ -213,7 +214,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("keeps zero-duration frames")
-        void zeroDuration() {
+        void zeroDuration() throws IOException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 2);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.get(0), true), 0);
@@ -227,7 +228,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("writes a single full frame as a still image, as libwebp does")
-        void singleFrame() {
+        void singleFrame() throws IOException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 1);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.getFirst(), true), 100);
@@ -253,7 +254,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("lossy frames decode close to their source (needs VP8)")
-        void lossy() {
+        void lossy() throws Exception {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 4);
             var file = WebpTestSupport.withVp8(() -> {
                 var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossy(90));
@@ -289,7 +290,7 @@ class WebpAnimationTest {
         @ParameterizedTest(name = "{0} plays")
         @ValueSource(ints = {0, 1, 2, 3, 65535})
         @DisplayName("is written unchanged to ANIM and read back unchanged")
-        void roundTrip(int plays) {
+        void roundTrip(int plays) throws IOException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 2);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .loopCount(plays).build());
@@ -308,7 +309,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("is 1 for a still image")
-        void still() {
+        void still() throws IOException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 1);
             var file = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, source.getFirst(), true),
                     WebpEncoderOptions.lossless());

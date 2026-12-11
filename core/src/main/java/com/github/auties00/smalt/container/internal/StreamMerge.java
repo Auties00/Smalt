@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -38,9 +39,11 @@ public final class StreamMerge implements AutoCloseable {
          * Loads more of the stream, waiting until there is more or the stream ends.
          *
          * @return {@code true} when the demuxer has more packets to read, {@code false} when the stream has ended
+         * @throws IOException if reading the source fails
          * @throws com.github.auties00.smalt.exception.MediaException if loading fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        boolean refill();
+        boolean refill() throws IOException, InterruptedException;
 
         /**
          * {@return the time the media loaded so far reaches on the stream's timeline, before its offset is added,
@@ -285,8 +288,10 @@ public final class StreamMerge implements AutoCloseable {
 
     /**
      * {@return the duration of the longest stream, in microseconds, or -1 when none reports one}
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         var duration = -1L;
         for (var stream : streams) {
             var inner = stream.demuxer().durationMicros();
@@ -301,8 +306,10 @@ public final class StreamMerge implements AutoCloseable {
      * Reads the next packet in decoding order across the streams.
      *
      * @return the packet, with its renumbered track identifier and moved timestamps, or {@code null} at the end
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         if (!primed) {
             primed = true;
             for (var index = 0; index < streams.size(); index++) {
@@ -366,7 +373,7 @@ public final class StreamMerge implements AutoCloseable {
      *
      * @param index the stream index
      */
-    private void advance(int index) {
+    private void advance(int index) throws IOException, InterruptedException {
         next[index] = null;
         if (ended[index]) {
             return;
@@ -422,8 +429,10 @@ public final class StreamMerge implements AutoCloseable {
      *
      * @param micros the presentation time
      * @throws UnsupportedOperationException if a stream cannot seek
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         for (var index = 0; index < streams.size(); index++) {
             var stream = streams.get(index);
             stream.demuxer().seek(micros - stream.offsetMicros());

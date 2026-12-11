@@ -11,6 +11,7 @@ import com.github.auties00.smalt.testkit.image.RasterTesting;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -83,7 +84,7 @@ class TiffEncoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("options")
     @DisplayName("every option combination round-trips losslessly through the decoder")
-    void roundTrip(TiffEncoderOptions options) {
+    void roundTrip(TiffEncoderOptions options) throws IOException, InterruptedException {
         for (var source : new RgbaPicture[]{picture(53, 37, true, false, 1), picture(53, 37, false, true, 2), picture(1, 1, false, false, 3)}) {
             var encoded = TiffEncoder.encode(source, options);
             var decoded = TiffDecoder.decode(MediaSource.of(encoded)).picture();
@@ -117,7 +118,7 @@ class TiffEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.tiff.TiffEncoderTest#options")
         @DisplayName("libtiff reads the exact samples back (tiffcp to uncompressed)")
-        void libtiffSamples(TiffEncoderOptions options) {
+        void libtiffSamples(TiffEncoderOptions options) throws IOException, InterruptedException {
             LibTiff.assume("tiffcp");
             var source = picture(41, 29, true, false, 7);
             var encoded = TiffEncoder.encode(source, options.toBuilder().layout(TiffEncoderOptions.Layout.RGBA)
@@ -137,7 +138,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("libtiff's RGBA reader agrees pixel for pixel, premultiplying unassociated alpha")
-        void libtiffPixels() {
+        void libtiffPixels() throws IOException, InterruptedException {
             LibTiff.assume("tiff2rgba");
             var source = picture(64, 48, true, false, 9);
             for (var options : List.of(TiffEncoderOptions.defaults(), TiffEncoderOptions.deflate().toBuilder()
@@ -151,7 +152,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("ffmpeg decodes the output to the same pixels")
-        void ffmpeg() {
+        void ffmpeg() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             for (var alpha : new boolean[]{false, true}) {
                 var source = picture(66, 34, alpha, false, 11);
@@ -170,7 +171,7 @@ class TiffEncoderTest {
     class Structure {
         @Test
         @DisplayName("writes pages of different sizes and depths that both readers count and decode")
-        void multiPage() {
+        void multiPage() throws IOException, InterruptedException {
             var pages = List.<Picture>of(picture(40, 30, false, false, 1), picture16(17, 9, true, 2), picture(5, 70, true, true, 3));
             var sink = MediaSink.memory();
             var encoder = new TiffEncoder(TiffEncoderOptions.deflate(), sink);
@@ -203,7 +204,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("embeds the color profile's ICC bytes in every page")
-        void iccProfile() {
+        void iccProfile() throws IOException, InterruptedException {
             var profile = ColorProfile.displayP3().toByteArray();
             var file = TiffEncoder.encode(List.of(picture(8, 8, false, false, 1), picture(4, 4, false, false, 2)),
                     TiffEncoderOptions.builder().colorProfile(ColorProfile.parse(profile)).build());
@@ -217,7 +218,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("describes its pages: tiles, strips, predictor, compression, byte order and BigTIFF")
-        void pageDescription() {
+        void pageDescription() throws IOException, InterruptedException {
             var file = TiffEncoder.encode(picture(70, 50, true, false, 1),
                     TiffEncoderOptions.deflate().toBuilder().tiles(32, 48).bigEndian(true).bigTiff(true).build());
             assertEquals('M', file[0]);
@@ -239,7 +240,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("the core prober reads BigTIFF and multi-page headers")
-        void prober() {
+        void prober() throws IOException, InterruptedException {
             var file = TiffEncoder.encode(List.of(picture(30, 20, true, false, 1), picture(5, 5, false, false, 2)),
                     TiffEncoderOptions.builder().bigTiff(true).bigEndian(true).build());
             var image = com.github.auties00.smalt.Media.probe(MediaSource.of(file)).image().orElseThrow();
@@ -252,7 +253,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("streams to a sink that cannot seek")
-        void streaming() {
+        void streaming() throws IOException, InterruptedException {
             var stream = new java.io.ByteArrayOutputStream();
             var sink = MediaSink.of(stream);
             assertFalse(sink.isSeekable());
@@ -263,7 +264,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("is reached through the registry")
-        void registry() {
+        void registry() throws IOException, InterruptedException {
             assertTrue(Images.isEncodable(ImageFormat.TIFF));
             assertTrue(Images.isDecodable(ImageFormat.TIFF));
             var source = picture(12, 7, true, false, 5);
@@ -303,7 +304,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("rejects encoding after finish and finishing twice or empty")
-        void lifecycle() {
+        void lifecycle() throws IOException, InterruptedException {
             var encoder = new TiffEncoder(MediaSink.memory());
             assertThrows(IllegalStateException.class, encoder::finish);
             encoder.addPage(picture(2, 2, false, false, 1));
@@ -315,7 +316,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("predictors and compression shrink a smooth picture in the expected order")
-        void sizes() {
+        void sizes() throws IOException, InterruptedException {
             var source = picture(256, 128, false, false, 3);
             var none = TiffEncoder.encode(source, TiffEncoderOptions.uncompressed()).length;
             var lzw = TiffEncoder.encode(source, TiffEncoderOptions.builder().predictor(TiffPredictor.NONE).build())
@@ -356,7 +357,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("encode(pictures) writes what encode(pictures, defaults()) writes")
-        void encodeList() {
+        void encodeList() throws IOException, InterruptedException {
             var pages = List.of(picture(9, 7, false, false, 1), picture(5, 4, true, false, 2));
             assertArrayEquals(TiffEncoder.encode(pages, TiffEncoderOptions.defaults()), TiffEncoder.encode(pages));
         }

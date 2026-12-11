@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
@@ -68,9 +69,9 @@ class H264LayersRobustnessTest {
     }
 
     /** Decodes NAL units one per packet, allowing the decoder to reject any of them as malformed or unsupported. */
-    static int decode(List<byte[]> nals, H264DecoderOptions options) {
+    static int decode(List<byte[]> nals, H264DecoderOptions options) throws Exception {
         var frames = new int[1];
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             assertTrue(frame.picture().width() > 0 && frame.picture().height() > 0);
             frames[0]++;
         };
@@ -96,7 +97,7 @@ class H264LayersRobustnessTest {
     @MethodSource("streams")
     @DisplayName("reports flipped bytes anywhere in the stream as media failures")
     @Timeout(value = 3, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-    void flippedBytes(String name, byte[] stream) {
+    void flippedBytes(String name, byte[] stream) throws Exception {
         var random = new SplittableRandom(name.hashCode());
         var nals = H264TestStreams.nalUnits(stream);
         for (var round = 0; round < 45; round++) {
@@ -121,7 +122,7 @@ class H264LayersRobustnessTest {
     @MethodSource("streams")
     @DisplayName("reports NAL units carrying the type of another extension as media failures")
     @Timeout(value = 3, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-    void swappedTypes(String name, byte[] stream) {
+    void swappedTypes(String name, byte[] stream) throws Exception {
         var random = new SplittableRandom(~name.hashCode());
         var nals = H264TestStreams.nalUnits(stream);
         // the 3D-AVC streams are small, and round 210 of atm-drwp-b gives two views sequence parameter sets of
@@ -142,7 +143,7 @@ class H264LayersRobustnessTest {
 
     @Test
     @DisplayName("skips aggregators nested in aggregators, however deep, and decodes the units of the outer one")
-    void nestedAggregators() {
+    void nestedAggregators() throws Exception {
         var vector = H264SvcStreamsTest.vector("svc-spatial");
         var nals = H264TestStreams.nalUnits(vector.bytes());
         var track = H264TestStreams.track(Optional.of(H264TestStreams.avcC(nals, 4, false)), Optional.empty());
@@ -184,7 +185,7 @@ class H264LayersRobustnessTest {
 
     @Test
     @DisplayName("rejects an aggregator whose unit runs past its end")
-    void oversizedAggregatedUnit() {
+    void oversizedAggregatedUnit() throws Exception {
         var nals = H264TestStreams.nalUnits(H264SvcStreamsTest.vector("svc-spatial").bytes());
         var track = H264TestStreams.track(Optional.of(H264TestStreams.avcC(nals, 4, false)), Optional.empty());
         var aggregator = aggregator(List.of(nals.getFirst()));

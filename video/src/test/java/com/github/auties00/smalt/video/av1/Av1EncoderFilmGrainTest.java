@@ -131,7 +131,7 @@ class Av1EncoderFilmGrainTest {
                 : ImageOps.toYuv16(picture, format, ColorInfo.BT709_LIMITED, depth);
     }
 
-    static List<Packet> encode(Av1EncoderOptions options, List<Picture> pictures) {
+    static List<Packet> encode(Av1EncoderOptions options, List<Picture> pictures) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -194,7 +194,7 @@ class Av1EncoderFilmGrainTest {
     @ParameterizedTest(name = "{0} {1} {2}-bit")
     @MethodSource("cases")
     @DisplayName("signals a table's grain in every frame and decodes with it like dav1d")
-    void table(Av1EncoderUsage usage, ChromaFormat format, int depth) throws IOException {
+    void table(Av1EncoderUsage usage, ChromaFormat format, int depth) throws Exception {
         var grain = grain();
         var pictures = new ArrayList<Picture>();
         for (var p : Vp9TestVideo.synthesize(WIDTH, HEIGHT, 8)) {
@@ -268,7 +268,7 @@ class Av1EncoderFilmGrainTest {
 
     @Test
     @DisplayName("signals no grain outside the table's ranges")
-    void ranges() throws IOException {
+    void ranges() throws Exception {
         var grain = grain();
         // frames are 1/30 s apart: grain for the first four, none for the next two, grain again after
         var table = Av1FilmGrainTable.of(List.of(
@@ -366,7 +366,7 @@ class Av1EncoderFilmGrainTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("formats")
         @DisplayName("estimates grain of the source's strength and decodes with it like dav1d")
-        void estimates(Av1EncoderUsage usage, ChromaFormat format, int depth) throws IOException {
+        void estimates(Av1EncoderUsage usage, ChromaFormat format, int depth) throws Exception {
             var sigma = 5.0;
             var pictures = noisy(sigma, 6, format, depth);
             var options = base(usage).timeBase(TIME_BASE).pictureFormat(format, depth).denoise(25).build();
@@ -433,7 +433,7 @@ class Av1EncoderFilmGrainTest {
 
         @Test
         @DisplayName("estimates grain of the strength libaom's denoising estimates from the same source")
-        void libaomEstimates() throws IOException {
+        void libaomEstimates() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var pictures = noisy(5.0, 6, ChromaFormat.YUV420, 8);
             var raw = new ByteArrayOutputStream();
@@ -476,7 +476,7 @@ class Av1EncoderFilmGrainTest {
 
         @Test
         @DisplayName("estimates grain of the strength libaom estimates from real camera noise")
-        void libaomEstimatesNatural() throws IOException {
+        void libaomEstimatesNatural() throws Exception {
             // libaom's noisy_clip_640_360.y4m: natural content with real sensor noise, which synthetic noise on a
             // smooth picture does not stand for
             Oracle.assume(Oracle.Tool.FFMPEG);
@@ -530,7 +530,7 @@ class Av1EncoderFilmGrainTest {
 
         @Test
         @DisplayName("denoises: the frames coded without grain are closer to the clean picture than the noisy source")
-        void denoises() {
+        void denoises() throws Exception {
             var sigma = 6.0;
             var noisy = noisy(sigma, 4, ChromaFormat.YUV420, 8);
             var clean = noisy(0, 4, ChromaFormat.YUV420, 8);
@@ -599,7 +599,7 @@ class Av1EncoderFilmGrainTest {
 
     @Test
     @DisplayName("libaom reads the table text: its frames carry the table's grain")
-    void libaomReadsTable() throws IOException {
+    void libaomReadsTable() throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var grain = grain();
         var table = Av1FilmGrainTable.constant(grain);

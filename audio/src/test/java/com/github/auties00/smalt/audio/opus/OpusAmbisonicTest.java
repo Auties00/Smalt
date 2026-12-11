@@ -17,11 +17,13 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -151,7 +153,7 @@ class OpusAmbisonicTest {
     @ParameterizedTest
     @EnumSource(value = OpusChannelMapping.class, names = {"AMBISONIC", "AMBISONIC_PROJECTION"})
     @DisplayName("codes plane waves that decode, in the ambisonic layout, to the RFC 8486 stereo gains")
-    void planeWaves(OpusChannelMapping mapping) {
+    void planeWaves(OpusChannelMapping mapping) throws Exception {
         for (var layout : List.of(ChannelLayout.ofAmbisonics(1), HEAD_LOCKED)) {
             for (var degrees : new int[]{90, 0, -90, 30, 150}) {
                 var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, layout).channelMapping(mapping)
@@ -172,7 +174,7 @@ class OpusAmbisonicTest {
     @ParameterizedTest
     @ValueSource(ints = {4, 6})
     @DisplayName("decodes libopus plane waves to the ambisonic layout and the RFC 8486 gains")
-    void libopus(int channels) {
+    void libopus(int channels) throws Exception {
         Oracle.assumeEncoder("libopus");
         var layout = channels == 4 ? ChannelLayout.ofAmbisonics(1) : HEAD_LOCKED;
         for (var degrees : new int[]{90, -90, 0}) {
@@ -201,7 +203,7 @@ class OpusAmbisonicTest {
     @ParameterizedTest
     @EnumSource(value = OpusChannelMapping.class, names = {"AMBISONIC", "AMBISONIC_PROJECTION"})
     @DisplayName("ChannelMixer renders a decoded stream to stereo and mono as the decoder's own downmix does")
-    void downmixAgreement(OpusChannelMapping mapping) {
+    void downmixAgreement(OpusChannelMapping mapping) throws Exception {
         for (var layout : List.of(ChannelLayout.ofAmbisonics(1), HEAD_LOCKED, ChannelLayout.ofAmbisonics(2))) {
             var input = OpusMultistreamApiTest.tones(layout, 48000, 9600);
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, layout).channelMapping(mapping)
@@ -225,18 +227,20 @@ class OpusAmbisonicTest {
 
     @Test
     @DisplayName("writes the family 3 demixing matrix into dOps in little-endian Ogg order and reads it back")
-    void dops() {
+    void dops() throws Exception {
         var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, ChannelLayout.ofAmbisonics(1))
                 .channelMapping(OpusChannelMapping.AMBISONIC_PROJECTION).bitrate(256000).build());
         var packets = OpusMultistreamApiTest.encode(encoder, planeWave(ChannelLayout.ofAmbisonics(1), 45));
         var head = encoder.codecConfig().orElseThrow();
         var track = AudioTrack.builder().codec(Codec.OPUS).timeBase(Rational.timeBaseOf(48000)).sampleRate(48000)
                 .layout(encoder.layout()).codecConfig(head).build();
-        Function<MediaSink, Muxer> mp4 = Mp4Muxer::new;
+        Throwing.Function<MediaSink, Muxer> mp4 = Mp4Muxer::new;
         var sink = MediaSink.memory();
         try (var muxer = mp4.apply(sink)) {
             muxer.addTrack(track);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var file = sink.toByteArray();
@@ -256,7 +260,9 @@ class OpusAmbisonicTest {
         var ogg = MediaSink.memory();
         try (var muxer = new OggMuxer(ogg)) {
             muxer.addTrack(track);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         try (var demuxer = Containers.openDemuxer(MediaSource.of(ogg.toByteArray()))) {
@@ -267,7 +273,7 @@ class OpusAmbisonicTest {
     @ParameterizedTest
     @EnumSource(value = OutputContainer.class, names = {"OGG", "MATROSKA", "MP4", "MOV"})
     @DisplayName("AudioWriter and AudioReader keep an ambisonic layout through Opus and FLAC files")
-    void writer(OutputContainer container) {
+    void writer(OutputContainer container) throws IOException, InterruptedException {
         var codecs = (container == OutputContainer.MATROSKA || container == OutputContainer.OGG ? List.of(Codec.OPUS)
                 : List.of(Codec.OPUS, Codec.FLAC, Codec.PCM_S16LE)).stream().filter(container::supports).toList();
         assertTrue(codecs.contains(Codec.OPUS), container.toString());
@@ -305,7 +311,7 @@ class OpusAmbisonicTest {
     @ParameterizedTest
     @ValueSource(ints = {90, -90, 30})
     @DisplayName("AudioWriter codes Furse-Malham and N3D input as the same sound field in ACN order with SN3D")
-    void convertedInput(int degrees) {
+    void convertedInput(int degrees) throws IOException, InterruptedException {
         var target = ChannelLayout.ofAmbisonics(1);
         var reference = planeWave(target, degrees);
         for (var input : List.of(ChannelLayout.ofAmbisonics(Ambisonics.ofFurseMalham(4)),
@@ -356,7 +362,7 @@ class OpusAmbisonicTest {
 
     @Test
     @DisplayName("an ambisonic layout survives the generic encoder API and AudioBuffer checks")
-    void buffers() {
+    void buffers() throws Exception {
         var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, HEAD_LOCKED).build());
         var planes = planeWave(HEAD_LOCKED, 30);
         var packets = new ArrayList<Packet>();
@@ -383,7 +389,7 @@ class OpusAmbisonicTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"chromium-bear-opus-4ch-channelmapping2.ogg", "chromium-bear-opus-11ch-channelmapping2.ogg"})
     @DisplayName("decodes real family 2 files, first and second order with non-diegetic stereo, as libopus does")
-    void realFamily2(String name) {
+    void realFamily2(String name) throws Exception {
         var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
         var head = OpusHead.parse(OggOpusIO.read(Fixtures.read(file)).head(), com.github.auties00.smalt.MediaLimits.DEFAULT);
         assertEquals(2, head.mappingFamily());

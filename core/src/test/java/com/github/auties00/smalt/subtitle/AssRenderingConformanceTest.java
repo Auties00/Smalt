@@ -113,7 +113,7 @@ class AssRenderingConformanceTest {
     record Track(byte[] header, List<SubtitleCue> cues) {
     }
 
-    static Track track(String caseName) throws IOException {
+    static Track track(String caseName) throws IOException, InterruptedException {
         var data = Files.readAllBytes(Conformance.vector("smalt-ass-" + caseName + ".ass"));
         byte[] header;
         try (var demuxer = new AssDemuxer(MediaSource.of(data))) {
@@ -125,7 +125,7 @@ class AssRenderingConformanceTest {
     @ParameterizedTest(name = "{0} at {3} ms")
     @MethodSource("cases")
     @DisplayName("draws each case as libass does")
-    void matches(String caseName, int width, int height, long time) throws IOException {
+    void matches(String caseName, int width, int height, long time) throws IOException, InterruptedException {
         var regular = font("smalt-render-regular.ttf");
         var bold = font("smalt-render-bold.ttf");
         var track = track(caseName);
@@ -156,7 +156,7 @@ class AssRenderingConformanceTest {
 
     @Test
     @DisplayName("keeps a placed cue where it is while another comes, and stacks the newcomer above it")
-    void placementPersists() throws IOException {
+    void placementPersists() throws IOException, InterruptedException {
         var regular = font("smalt-render-regular.ttf");
         var track = track("basic");
         var renderer = SubtitleRenderer.create(SubtitleStyle.of(regular), SubtitleMarkup.ASS, track.header(),

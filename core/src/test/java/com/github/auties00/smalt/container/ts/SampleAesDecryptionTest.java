@@ -6,6 +6,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,11 +47,11 @@ class SampleAesDecryptionTest {
     record Dump(List<Track> tracks, List<String> packets) {
     }
 
-    static byte[] mux(TsMuxerOptions options) {
+    static byte[] mux(TsMuxerOptions options) throws Exception {
         return TsMuxerTest.remux(INPUT, sink -> new TsMuxer(sink, options));
     }
 
-    static byte[] clearClip() {
+    static byte[] clearClip() throws Exception {
         return mux(TsMuxerOptions.defaults());
     }
 
@@ -69,7 +70,7 @@ class SampleAesDecryptionTest {
         }
     }
 
-    static Dump dump(byte[] ts, TsDemuxerOptions options) {
+    static Dump dump(byte[] ts, TsDemuxerOptions options) throws IOException, InterruptedException {
         try (var source = MediaSource.of(ts); var demuxer = new TsDemuxer(source, options)) {
             var packets = new ArrayList<String>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -93,7 +94,7 @@ class SampleAesDecryptionTest {
 
     @Test
     @DisplayName("decrypts the clip the muxer encrypts to the clip it writes clear")
-    void muxedClip() {
+    void muxedClip() throws Exception {
         var clear = dump(clearClip(), TsDemuxerOptions.defaults());
         var encrypted = mux(TsMuxerOptions.builder().sampleAes(KEY, IV).build());
         assertEquals(List.of(Codec.H264, Codec.AAC, Codec.AC3, Codec.EAC3), codecs(clear));
@@ -103,7 +104,7 @@ class SampleAesDecryptionTest {
 
     @Test
     @DisplayName("decrypts streams encrypted from the format's definition, at the corners of the pattern")
-    void specEncryptor() {
+    void specEncryptor() throws Exception {
         var ts = clearClip();
         var clear = dump(SampleAesStreams.corners(ts, null, null), TsDemuxerOptions.defaults());
         var encrypted = SampleAesStreams.corners(ts, KEY, IV);
@@ -128,7 +129,7 @@ class SampleAesDecryptionTest {
 
     @Test
     @DisplayName("takes an HE-AAC configuration from the audio setup information")
-    void heAacSetup() {
+    void heAacSetup() throws Exception {
         var ts = clearClip();
         var plain = dump(ts, TsDemuxerOptions.defaults());
         var aac = (AudioTrack) plain.tracks().stream().filter(track -> track.codec() == Codec.AAC).findFirst()
@@ -160,7 +161,7 @@ class SampleAesDecryptionTest {
 
     @Test
     @DisplayName("decrypts each part of a stream with the key of its range")
-    void keyRanges() {
+    void keyRanges() throws Exception {
         var ts = clearClip();
         var otherKey = HexFormat.of().parseHex("00112233445566778899aabbccddeeff");
         var otherIv = SampleAesStreams.sequenceIv(7);
@@ -182,7 +183,7 @@ class SampleAesDecryptionTest {
 
     @Test
     @DisplayName("seeks in an encrypted stream as in the clear one")
-    void seek() {
+    void seek() throws Exception {
         var clear = clearClip();
         var encrypted = mux(TsMuxerOptions.builder().sampleAes(KEY, IV).build());
         try (var clearSource = MediaSource.of(clear); var clearDemuxer = new TsDemuxer(clearSource,
@@ -211,7 +212,7 @@ class SampleAesDecryptionTest {
         @ParameterizedTest(name = "cut at {0}/16")
         @ValueSource(ints = {1, 3, 5, 8, 11, 13, 15})
         @DisplayName("a truncated encrypted stream reads the clear packets up to the cut")
-        void truncated(int sixteenths) {
+        void truncated(int sixteenths) throws Exception {
             var encrypted = mux(TsMuxerOptions.builder().sampleAes(KEY, IV).build());
             var clear = dump(clearClip(), TsDemuxerOptions.defaults());
             var cut = Arrays.copyOf(encrypted, encrypted.length * sixteenths / 16 / 188 * 188);
@@ -234,7 +235,7 @@ class SampleAesDecryptionTest {
 
         @Test
         @DisplayName("a lost transport packet in the first AC-3 frame is not taken for a wrong key")
-        void lostAudioPacket() {
+        void lostAudioPacket() throws Exception {
             var ts = clearClip();
             var setup = SampleAesStreams.Setup.plain();
             var encrypted = SampleAesStreams.rewrite(ts, KEY, IV, setup);
@@ -279,7 +280,7 @@ class SampleAesDecryptionTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
         @DisplayName("flipped bytes in an encrypted stream raise only media exceptions")
-        void flipped(int seed) {
+        void flipped(int seed) throws Exception {
             var encrypted = SampleAesStreams.corners(clearClip(), KEY, IV);
             var random = new java.util.Random(seed);
             for (var flip = 0; flip < 24; flip++) {
@@ -299,7 +300,7 @@ class SampleAesDecryptionTest {
     class Keys {
         @Test
         @DisplayName("an encrypted stream without keys is unsupported")
-        void missing() {
+        void missing() throws Exception {
             var encrypted = mux(TsMuxerOptions.builder().sampleAes(KEY, IV).build());
             var exception = assertThrows(MediaException.Unsupported.class, () -> dump(encrypted,
                     TsDemuxerOptions.defaults()));
@@ -311,7 +312,7 @@ class SampleAesDecryptionTest {
 
         @Test
         @DisplayName("a wrong key of a stream with AC-3 is malformed")
-        void wrongKey() {
+        void wrongKey() throws Exception {
             var encrypted = mux(TsMuxerOptions.builder().sampleAes(KEY, IV).build());
             var wrong = KEY.clone();
             wrong[0] ^= 1;
@@ -324,7 +325,7 @@ class SampleAesDecryptionTest {
 
         @Test
         @DisplayName("a wrong key of H.264 and AAC gives packets that differ from the clear ones")
-        void wrongKeyVideo() {
+        void wrongKeyVideo() throws Exception {
             var ts = clearClip();
             var setup = new SampleAesStreams.Setup(true, 0, "zaac", null, 0, true, false, false);
             var clear = dump(SampleAesStreams.rewrite(ts, null, null, setup), TsDemuxerOptions.defaults());

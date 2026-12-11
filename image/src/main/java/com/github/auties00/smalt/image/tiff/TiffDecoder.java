@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.tiff.internal.TiffFile;
 import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -211,12 +212,13 @@ public final class TiffDecoder {
      * @param source the input, read from offset zero
      * @return the summary; {@link ImageInfo#frameCount()} is the number of pages and
      * {@link ImageInfo#animated()} is {@code false}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or the first directory is invalid
      * @throws MediaException.Unsupported if a BigTIFF declares offsets other than 8 bytes
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source) throws MediaException {
+    public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var pages = openPages(source)) {
             return pages.probe(0);
@@ -232,10 +234,11 @@ public final class TiffDecoder {
      * @throws MediaException.Unsupported if the page uses a feature listed on the class as
      * unsupported
      * @throws MediaException.LimitExceeded if the page exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source) throws MediaException {
+    public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -251,13 +254,15 @@ public final class TiffDecoder {
      * @param options the limits, the size hint, the region, the bit depth choice and the sRGB conversion
      * @return the decoded page
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the page uses a feature listed on the class as
      * unsupported
      * @throws MediaException.LimitExceeded if the page exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         try (var pages = openPages(source, options)) {
             return pages.read(0);
         }
@@ -268,12 +273,13 @@ public final class TiffDecoder {
      *
      * @param source the input, read from offset zero
      * @return the page reader
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or the first directory is invalid
      * @throws MediaException.Unsupported if a BigTIFF declares offsets other than 8 bytes
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffPages openPages(MediaSource source) throws MediaException {
+    public static TiffPages openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 
@@ -284,14 +290,16 @@ public final class TiffDecoder {
      * @param options the limits, the size hint, the region and the bit depth choice applied to every page; a
      * page that the region does not lie inside raises {@link IllegalArgumentException} when it is read
      * @return the page reader
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or the first directory is invalid
      * @throws MediaException.Unsupported if a BigTIFF declares offsets other than 8 bytes
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffPages openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static TiffPages openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.malformed("TIFF file", () -> new TiffPages(TiffFile.open(source, options.limits()), options));
+        return Guards.reading("TIFF file", () -> new TiffPages(TiffFile.open(source, options.limits()), options));
     }
 }

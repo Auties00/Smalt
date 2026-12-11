@@ -34,7 +34,7 @@ class Vp8ThreadingTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every shown frame matches libvpx's MD5 for every thread count")
-    void vector(String name) throws IOException {
+    void vector(String name) throws Exception {
         var ivfPath = Conformance.vector(name);
         var md5Path = Conformance.vector(name + ".md5");
         var expected = new ArrayList<String>();
@@ -62,7 +62,7 @@ class Vp8ThreadingTest {
      * Decodes the packets of a stream, recording for each the digest of the shown frame or the
      * exception it raised, so that two decodes of the same bytes can be compared.
      */
-    private static List<String> outcomes(List<byte[]> frames, int threads) {
+    private static List<String> outcomes(List<byte[]> frames, int threads) throws Exception {
         var result = new ArrayList<String>();
         var options = VideoDecoderOptions.builder().threads(threads).build();
         try (var decoder = new Vp8Decoder(Vp8VideoEncoderTest.track(640, 480), options)) {
@@ -82,7 +82,7 @@ class Vp8ThreadingTest {
 
     @Test
     @DisplayName("a 640x480 stream, intact and damaged, decodes alike on one thread and on eight")
-    void wideFrames() {
+    void wideFrames() throws Exception {
         var config = Vp8VideoEncoderTest.with(Vp8VideoEncoderTest.config(640, 480, 900_000), 6, false, 1, 1, 1);
         var run = Vp8VideoEncoderTest.encode(config, RtTestVideo.synthesize(640, 480, 14));
         var frames = new ArrayList<byte[]>();

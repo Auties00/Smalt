@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 
@@ -141,11 +142,13 @@ public final class AdtsMuxer implements Muxer {
      * @throws IllegalArgumentException if the packet belongs to another track, is larger than an
      * ADTS frame can hold, or changes to a configuration ADTS cannot express
      * @throws IllegalStateException if no track was declared or the muxer is finished
-     * @throws com.github.auties00.smalt.exception.MediaException.Io {@inheritDoc}
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");

@@ -24,7 +24,7 @@ class AudioDecoderBehaviorTest {
             "matroska/flac.mka", "matroska/h264-opus.mkv", "matroska/vp9-vorbis.webm", "mp4/alac.m4a",
             "mp3/vbr-xing.mp3", "mp3/cbr.mp3", "wav/mp3.wav", "wav/flac.wav", "wav/opus.wav", "ogg/opus-ambisonic.opus"})
     @DisplayName("samples: identical samples under every source behavior and clean faults")
-    void sample(String sample) throws IOException {
+    void sample(String sample) throws Exception {
         ReaderAsserts.audio(sample, Files.readAllBytes(SAMPLES.resolve(sample))).run();
     }
 
@@ -32,7 +32,7 @@ class AudioDecoderBehaviorTest {
     @ValueSource(strings = {"vorbis-test-short.ogg", "vorbis-chain-test3.ogg", "flac-cellar-subset-38.flac",
             "flac-cellar-subset-60.flac"})
     @DisplayName("smoke vectors: identical samples under every source behavior and clean faults")
-    void vector(String name) throws IOException {
+    void vector(String name) throws Exception {
         ReaderAsserts.audio("vectors/" + name, Files.readAllBytes(Conformance.vector(name))).run();
     }
 }

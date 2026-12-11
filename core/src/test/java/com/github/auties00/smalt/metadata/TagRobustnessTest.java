@@ -4,6 +4,8 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -41,7 +43,7 @@ class TagRobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("mutated metadata raises nothing but MediaException")
-    void mutations(String name, Path fixture) {
+    void mutations(String name, Path fixture) throws IOException, InterruptedException {
         var tagged = TagEditor.write(Fixtures.read(fixture), TagFixtures.sample(), TagWriteOptions.defaults());
         var random = new Random(name.hashCode());
         var limits = MediaLimits.builder().maxBytes(16 << 20).build();
@@ -66,7 +68,7 @@ class TagRobustnessTest {
         }
     }
 
-    static Stream<Arguments> phoneFiles() {
+    static Stream<Arguments> phoneFiles() throws IOException, InterruptedException {
         var xmp = XmpPacket.empty().with(XmpPacket.DC, "title", "Robust").with(XmpPacket.EXIF, "GPSLatitude", "1,2N");
         var withXmp = TagFixtures.sample().toBuilder().xmp(xmp).build();
         return Stream.of(
@@ -113,7 +115,7 @@ class TagRobustnessTest {
     }
 
     /** Runs an operation that may reject its input, failing on any other exception or on a guarded runtime failure. */
-    static void attempt(Runnable operation) {
+    static void attempt(Throwing.Runnable operation) throws Exception {
         try {
             operation.run();
         } catch (MediaException expected) {

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.hevc;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -47,7 +48,7 @@ class HevcFieldTest {
 
     @Test
     @DisplayName("weaves the fields of the bottom field first vector, bottom fields in the odd rows")
-    void weaves() {
+    void weaves() throws Exception {
         var vector = HevcRandomVectors.named(FIELDS);
         var frames = HevcRandomVectors.decode(WIDE, vector.accessUnits());
         assertEquals(vector.frameMd5s(), HevcRandomVectors.md5s(frames));
@@ -59,7 +60,7 @@ class HevcFieldTest {
 
     @Test
     @DisplayName("rounds woven 10-bit fields to 8 bits as it rounds frames")
-    void narrows() {
+    void narrows() throws Exception {
         var vector = HevcRandomVectors.named(FIELDS);
         var wide = HevcRandomVectors.decode(WIDE, vector.accessUnits());
         var narrow = HevcRandomVectors.decode(HevcDecoderOptions.builder().hashVerification(true).build(),
@@ -92,7 +93,7 @@ class HevcFieldTest {
     class Pairing {
         @Test
         @DisplayName("without picture timing messages alternates parity from a top field")
-        void withoutPictureTiming() {
+        void withoutPictureTiming() throws Exception {
             var fields = baseFields();
             var expected = new ArrayList<String>();
             for (var index = 0; index < fields.size(); index += 2) {
@@ -103,7 +104,7 @@ class HevcFieldTest {
 
         @Test
         @DisplayName("pairs a field hinted to its previous or next field only with that field")
-        void hints() {
+        void hints() throws Exception {
             var fields = baseFields();
             var picStructs = new int[fields.size()];
             for (var index = 0; index < picStructs.length; index++) {
@@ -121,7 +122,7 @@ class HevcFieldTest {
 
         @Test
         @DisplayName("pairs the fields of explicit hints that agree with the parities as with plain parities")
-        void agreeingHints() {
+        void agreeingHints() throws Exception {
             var picStructs = new int[16];
             for (var index = 0; index < picStructs.length; index++) {
                 picStructs[index] = index % 2 == 0 ? 12 : 9;
@@ -132,7 +133,7 @@ class HevcFieldTest {
         @ParameterizedTest(name = "pic_struct {0}")
         @ValueSource(ints = {1, 2})
         @DisplayName("outputs every field of a run of one parity alone, the other field mid-gray")
-        void sameParity(int picStruct) {
+        void sameParity(int picStruct) throws Exception {
             var fields = baseFields();
             var expected = new ArrayList<String>();
             for (var field : fields) {
@@ -143,7 +144,7 @@ class HevcFieldTest {
 
         @Test
         @DisplayName("treats a frame pic_struct in a field sequence as an unknown parity")
-        void frameValues() {
+        void frameValues() throws Exception {
             var fields = baseFields();
             var expected = new ArrayList<String>();
             for (var index = 0; index < fields.size(); index += 2) {
@@ -159,7 +160,7 @@ class HevcFieldTest {
     class Timing {
         @Test
         @DisplayName("gives a frame the timestamp of its first field and the sum of the field durations")
-        void packetTimestamps() {
+        void packetTimestamps() throws Exception {
             var units = HevcRandomVectors.named(FIELDS).accessUnits();
             var timing = new long[units.size()][];
             for (var index = 0; index < timing.length; index++) {
@@ -176,7 +177,7 @@ class HevcFieldTest {
 
         @Test
         @DisplayName("gives a field left without a pair its own timestamp and duration")
-        void unpairedTimestamps() {
+        void unpairedTimestamps() throws Exception {
             var units = HevcRandomVectors.withPicStructs(HevcRandomVectors.named(FIELDS).accessUnits(), filled(1));
             var timing = new long[units.size()][];
             for (var index = 0; index < timing.length; index++) {
@@ -192,7 +193,7 @@ class HevcFieldTest {
 
         @Test
         @DisplayName("derives timestamps from the track's field rate when packets carry none")
-        void trackRate() {
+        void trackRate() throws Exception {
             var units = HevcRandomVectors.named(FIELDS).accessUnits();
             var frames = HevcRandomVectors.decode(track(new Rational(50, 1)), WIDE, units, null);
             var pts = frames.stream().mapToLong(Frame::pts).toArray();
@@ -202,7 +203,7 @@ class HevcFieldTest {
 
         @Test
         @DisplayName("scales the nominal duration of frame pictures by their repetition structure")
-        void repetition() {
+        void repetition() throws Exception {
             var vector = HevcRandomVectors.named("frame-timing");
             var units = HevcRandomVectors.withPicStructs(vector.accessUnits(), new int[]{7, 8, 5, 6, 3, 0});
             var frames = HevcRandomVectors.decode(track(new Rational(25, 1)), WIDE, units, null);
@@ -214,7 +215,7 @@ class HevcFieldTest {
 
         @Test
         @DisplayName("keeps packet durations of frame pictures as they are")
-        void repetitionWithPacketDurations() {
+        void repetitionWithPacketDurations() throws Exception {
             var vector = HevcRandomVectors.named("frame-timing");
             var units = HevcRandomVectors.withPicStructs(vector.accessUnits(), new int[]{7, 8, 5, 6, 3, 0});
             var timing = new long[units.size()][];
@@ -228,7 +229,7 @@ class HevcFieldTest {
 
     @Test
     @DisplayName("outputs the pictures of a sequence without field_seq_flag as frames once pic_struct is gone")
-    void fieldsOnlyByPictureTiming() {
+    void fieldsOnlyByPictureTiming() throws Exception {
         var vector = HevcRandomVectors.named("field-ld-bff-10");
         var units = HevcRandomVectors.withPicStructs(vector.accessUnits(), filled(-1));
         var frames = HevcRandomVectors.decode(WIDE, units);
@@ -243,7 +244,7 @@ class HevcFieldTest {
 
     @Test
     @DisplayName("outputs frame pictures between fields as frames, releasing a waiting field first")
-    void fieldsBetweenFrames() {
+    void fieldsBetweenFrames() throws Exception {
         var vector = HevcRandomVectors.named("field-ld-bff-10");
         var fields = fields(HevcRandomVectors.decode(WIDE, vector.accessUnits()));
         var picStructs = new int[16];
@@ -270,12 +271,12 @@ class HevcFieldTest {
 
     @Test
     @DisplayName("outputs a waiting field at flush and starts the next decode call with no field waiting")
-    void flushReleasesField() {
+    void flushReleasesField() throws Exception {
         var vector = HevcRandomVectors.named(FIELDS);
         var fields = baseFields();
         var units = vector.accessUnits();
         var frames = new ArrayList<String>();
-        Consumer<VideoFrame> sink = frame -> frames.add(md5((Yuv16Picture) frame.picture()));
+        Throwing.Consumer<VideoFrame> sink = frame -> frames.add(md5((Yuv16Picture) frame.picture()));
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), WIDE)) {
             for (var index = 0; index < 3; index++) {
                 Codecs.decode(decoder, HevcTestStreams.packet(HevcRandomVectors.annexB(units.get(index))), sink);
@@ -293,7 +294,7 @@ class HevcFieldTest {
 
     @Test
     @DisplayName("ignores a picture timing message with no payload")
-    void emptyPictureTiming() {
+    void emptyPictureTiming() throws Exception {
         var vector = HevcRandomVectors.named(FIELDS);
         var units = new ArrayList<List<byte[]>>();
         for (var unit : vector.accessUnits()) {
@@ -318,7 +319,7 @@ class HevcFieldTest {
         return values;
     }
 
-    private static List<String> decodeWith(int[] picStructs) {
+    private static List<String> decodeWith(int[] picStructs) throws Exception {
         var units = HevcRandomVectors.withPicStructs(HevcRandomVectors.named(FIELDS).accessUnits(), picStructs);
         return HevcRandomVectors.md5s(HevcRandomVectors.decode(WIDE, units));
     }
@@ -335,7 +336,7 @@ class HevcFieldTest {
      * Returns the fields of the unedited vector in output order, from its woven frames: the bottom field of each
      * frame comes first.
      */
-    private static List<Yuv16Picture> baseFields() {
+    private static List<Yuv16Picture> baseFields() throws Exception {
         return fields(HevcRandomVectors.decode(WIDE, HevcRandomVectors.named(FIELDS).accessUnits()));
     }
 

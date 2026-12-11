@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PngDecoderTest {
     private static final ImageDecoderOptions OPTIONS = ImageDecoderOptions.defaults();
 
-    private static RgbaPicture decode(byte[] data) {
+    private static RgbaPicture decode(byte[] data) throws IOException, InterruptedException {
         return (RgbaPicture) PngDecoder.decode(MediaSource.of(data), OPTIONS).picture();
     }
 
@@ -285,7 +286,7 @@ class PngDecoderTest {
         @ParameterizedTest(name = "color type {0} depth {1} interlaced {2}")
         @MethodSource("com.github.auties00.smalt.image.png.PngDecoderTest#formats")
         @DisplayName("decodes every size from 1x1 to 19x17 exactly, with and without tRNS")
-        void everyFormat(int colorType, int depth, boolean interlaced) {
+        void everyFormat(int colorType, int depth, boolean interlaced) throws IOException, InterruptedException {
             var sizes = new int[][]{{1, 1}, {1, 9}, {9, 1}, {2, 2}, {3, 5}, {7, 7}, {8, 8}, {9, 9}, {13, 4}, {19, 17}};
             var seed = 0L;
             for (var size : sizes) {
@@ -304,7 +305,7 @@ class PngDecoderTest {
         @ParameterizedTest(name = "color type {0} depth {1} interlaced {2}")
         @MethodSource("com.github.auties00.smalt.image.png.PngDecoderTest#formats")
         @DisplayName("decodes identically through the scalar and the vector filter kernels")
-        void scalarKernel(int colorType, int depth, boolean interlaced) {
+        void scalarKernel(int colorType, int depth, boolean interlaced) throws IOException, InterruptedException {
             var image = new ReferenceImage(61, 23, colorType, depth, interlaced, true, colorType * 100L + depth);
             var png = image.png(9);
             for (var kernel : List.of(new ScalarPngFilterKernel(), new VectorPngFilterKernel())) {
@@ -323,7 +324,7 @@ class PngDecoderTest {
         @ParameterizedTest(name = "color type {0} depth {1} interlaced {2}")
         @CsvSource({"6, 8, false", "6, 8, true", "2, 8, false", "0, 8, false", "3, 8, false", "6, 16, false"})
         @DisplayName("decodes images of several staging batches, inflated one batch ahead")
-        void severalBatches(int colorType, int depth, boolean interlaced) {
+        void severalBatches(int colorType, int depth, boolean interlaced) throws IOException, InterruptedException {
             var image = new ReferenceImage(1100, 1000, colorType, depth, interlaced, true, colorType * 31L + depth);
             var picture = decode(image.png(11));
             RasterTesting.assertSameRgba(image.expected(), RasterTesting.tight(picture), 1100, "1100x1000");
@@ -350,7 +351,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("decodes a wide image whose rows exceed the staging buffer")
-        void wideRows() {
+        void wideRows() throws IOException, InterruptedException {
             var image = new ReferenceImage(70_000, 3, 6, 16, false, false, 42);
             var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxDimension(100_000)
                     .maxPixels(1_000_000).maxFrames(1).maxChannels(1).maxBytes(1 << 30).build()).build();
@@ -372,7 +373,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("rejects a palette index past a short palette, as libpng does")
-        void paletteOverflow() {
+        void paletteOverflow() throws IOException, InterruptedException {
             var eightBit = PngFiles.create().ihdr(2, 1, 8, 3, 0).chunk("PLTE", new byte[]{1, 2, 3, 4, 5, 6})
                     .idat(PngFiles.zlib(new byte[]{0, 1, 2})).iend().bytes();
             assertThrows(MediaException.Malformed.class, () -> decode(eightBit));
@@ -386,7 +387,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("truncates a palette longer than the bit depth can index")
-        void longPalette() {
+        void longPalette() throws IOException, InterruptedException {
             var plte = new byte[3 * 5];
             for (var i = 0; i < plte.length; i++) {
                 plte[i] = (byte) (i + 1);
@@ -399,7 +400,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("ignores tRNS that is longer than the palette, misplaced, or wrong for the color type")
-        void invalidTransparency() {
+        void invalidTransparency() throws IOException, InterruptedException {
             var longer = PngFiles.create().ihdr(1, 1, 8, 3, 0).chunk("PLTE", new byte[]{1, 2, 3})
                     .chunk("tRNS", new byte[]{0, 0}).idat(PngFiles.zlib(new byte[]{0, 0})).iend().bytes();
             assertFalse(decode(longer).hasAlpha());
@@ -412,7 +413,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("masks the bits of a grayscale key above the bit depth, as the PNG specification requires")
-        void grayKeyHighBits() {
+        void grayKeyHighBits() throws IOException, InterruptedException {
             // 4-bit gray pixels 0 and 5, key 0x0010: masked to 0 (ffmpeg 7.1 decodes this file to ya8 0,0 85,255)
             var file = PngFiles.create().ihdr(2, 1, 4, 0, 0).chunk("tRNS", new byte[]{0, 16})
                     .idat(PngFiles.zlib(new byte[]{0, 0x05})).iend().bytes();
@@ -476,7 +477,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("requires PLTE for indexed color, rejects a second PLTE, ignores PLTE in grayscale")
-        void paletteRules() {
+        void paletteRules() throws IOException, InterruptedException {
             var idat = PngFiles.zlib(new byte[2]);
             assertThrows(MediaException.Malformed.class, () -> decode(PngFiles.create().ihdr(1, 1, 8, 3, 0)
                     .idat(idat).iend().bytes()));
@@ -493,7 +494,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("rejects critical chunk CRC mismatches and skips ancillary ones")
-        void crc() {
+        void crc() throws IOException, InterruptedException {
             var idat = PngFiles.zlib(new byte[]{0, 1, 2, 3, 4});
             assertThrows(MediaException.Malformed.class, () -> decode(PngFiles.create().ihdr(1, 1, 8, 6, 0)
                     .chunk("IDAT", idat, true).iend().bytes()));
@@ -509,7 +510,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("reports unknown critical chunks as unsupported and skips unknown ancillary ones")
-        void unknownChunks() {
+        void unknownChunks() throws IOException, InterruptedException {
             var idat = PngFiles.zlib(new byte[]{0, 1, 2, 3, 4});
             var critical = PngFiles.create().ihdr(1, 1, 8, 6, 0).chunk("CgBI", new byte[4]).idat(idat).iend().bytes();
             var exception = assertThrows(MediaException.Unsupported.Feature.class, () -> decode(critical));
@@ -547,7 +548,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("ignores data after the image and a missing IEND")
-        void trailingData() {
+        void trailingData() throws IOException, InterruptedException {
             var extra = PngFiles.create().ihdr(1, 1, 8, 6, 0).idat(PngFiles.zlib(new byte[]{0, 1, 2, 3, 4, 0, 9, 9, 9, 9}))
                     .iend().bytes();
             assertArrayEquals(new byte[]{1, 2, 3, 4}, decode(extra).pixels());
@@ -557,7 +558,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("rejects truncation at every offset before the end of the image data")
-        void truncation() {
+        void truncation() throws IOException, InterruptedException {
             var image = new ReferenceImage(13, 11, 6, 8, true, false, 5);
             var full = PngFiles.create().ihdr(13, 11, 8, 6, 1).idat(PngFiles.zlib(image.scanlines(new Random(3)))).iend().bytes();
             var imageEnd = full.length - 12;
@@ -614,7 +615,7 @@ class PngDecoderTest {
         @ParameterizedTest(name = "little-endian={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("reads the eXIf orientation in either byte order")
-        void orientation(boolean little) {
+        void orientation(boolean little) throws IOException, InterruptedException {
             var exif = tiff(little, 6, 3);
             var data = PngFiles.rgbaWithChunk("eXIf", exif);
             var image = PngDecoder.decode(MediaSource.of(data), OPTIONS);
@@ -626,7 +627,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("strips an Exif identifier prefix and accepts a LONG orientation")
-        void prefixedExif() {
+        void prefixedExif() throws IOException, InterruptedException {
             var body = tiff(true, 8, 4);
             var prefixed = RasterTesting.concat(new byte[]{'E', 'x', 'i', 'f', 0, 0}, body);
             var image = PngDecoder.decode(MediaSource.of(PngFiles.rgbaWithChunk("eXIf", prefixed)), OPTIONS);
@@ -636,7 +637,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("ignores invalid Exif blocks and eXIf after the image data")
-        void invalidExif() {
+        void invalidExif() throws IOException, InterruptedException {
             var garbage = PngDecoder.decode(MediaSource.of(PngFiles.rgbaWithChunk("eXIf", new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9})), OPTIONS);
             assertTrue(garbage.exif().isEmpty());
             assertEquals(Orientation.NORMAL, garbage.orientation());
@@ -650,7 +651,7 @@ class PngDecoderTest {
 
         @Test
         @DisplayName("inflates the iCCP profile and ignores a corrupt or misplaced one")
-        void iccProfile() {
+        void iccProfile() throws IOException, InterruptedException {
             var profile = new byte[3000];
             new Random(3).nextBytes(profile);
             var iccp = RasterTesting.concat(PngFiles.ascii("ICC Profile\0\0"), PngFiles.zlib(profile));
@@ -669,7 +670,7 @@ class PngDecoderTest {
     class Limits {
         @Test
         @DisplayName("checks the declared size against the limits before allocating")
-        void declaredSize() {
+        void declaredSize() throws IOException, InterruptedException {
             var bomb = PngFiles.create().ihdr(100_000, 100_000, 8, 6, 0).idat(PngFiles.zlib(new byte[100])).iend().bytes();
             assertThrows(MediaException.LimitExceeded.class, () -> decode(bomb));
             var small = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxDimension(64).maxPixels(1000)
@@ -695,7 +696,7 @@ class PngDecoderTest {
         @CsvSource({"rgb24,none", "rgb24,paeth", "rgba,mixed", "rgba,avg", "rgb48be,mixed", "rgba64be,sub", "pal8,none",
                 "gray,up", "ya8,paeth", "gray16be,mixed", "ya16be,avg", "monob,none"})
         @DisplayName("decodes every pixel format bit-exactly against ffmpeg at an odd size")
-        void pixelFormats(String format, String pred) {
+        void pixelFormats(String format, String pred) throws IOException, InterruptedException {
             var file = Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=160x90:rate=1"),
                     List.of("-frames:v", "1", "-vf", "format=rgba,crop=157:87:1:1,format=" + format, "-pred", pred));
             var picture = decode(Fixtures.read(file));

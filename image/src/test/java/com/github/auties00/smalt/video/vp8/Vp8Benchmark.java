@@ -89,7 +89,7 @@ public class Vp8Benchmark {
 
     /** Decodes the whole 720p stream; divide by the frame count for the time per frame. */
     @Benchmark
-    public void decode720p(Blackhole blackhole) {
+    public void decode720p(Blackhole blackhole) throws Exception {
         try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(1280, 720))) {
             var pts = 0L;
             for (var packet : packets) {

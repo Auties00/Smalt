@@ -152,7 +152,7 @@ class Mp4MuxerCodecCoverageTest {
     /**
      * Demuxes a fixture with the demuxer of its container and muxes the tracks the brand carries.
      */
-    static Path mux(Path input, String name, Mp4MuxerOptions.Brand brand) {
+    static Path mux(Path input, String name, Mp4MuxerOptions.Brand brand) throws InterruptedException {
         var target = output(name);
         try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source);
              var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -178,7 +178,7 @@ class Mp4MuxerCodecCoverageTest {
         return target;
     }
 
-    static ContainerProbe.Demuxed demux(Path file) {
+    static ContainerProbe.Demuxed demux(Path file) throws Exception {
         return ContainerProbe.demux(file, Containers::openDemuxer);
     }
 
@@ -226,7 +226,7 @@ class Mp4MuxerCodecCoverageTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("round-trips the packets and reads back identically in ffprobe and ffmpeg")
-    void roundTrip(Case fixture) {
+    void roundTrip(Case fixture) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = fixture.fixture().get();
         var source = demux(input);
@@ -291,7 +291,7 @@ class Mp4MuxerCodecCoverageTest {
     class Derived {
         @Test
         @DisplayName("derives the VP8 vpcC record from the first key frame")
-        void vp8() {
+        void vp8() throws Exception {
             var input = fixture("webm", video(320, 240), List.of("-c:v", "libvpx", "-b:v", "300k"));
             var source = only(demux(input), TrackKind.VIDEO);
             assertTrue(source.codecConfig().isEmpty(), "WebM VP8 has no configuration");
@@ -303,7 +303,7 @@ class Mp4MuxerCodecCoverageTest {
 
         @Test
         @DisplayName("takes the MPEG-4 Part 2 decoder configuration from the headers of the first frame")
-        void mpeg4() {
+        void mpeg4() throws Exception {
             var input = fixture("ts", video(176, 144), List.of("-c:v", "mpeg4", "-g", "12"));
             var demuxed = demux(input);
             var source = only(demuxed, TrackKind.VIDEO);
@@ -320,7 +320,7 @@ class Mp4MuxerCodecCoverageTest {
 
         @Test
         @DisplayName("writes an mjpa entry for Motion-JPEG format A frames in a QuickTime file")
-        void motionJpegA() {
+        void motionJpegA() throws Exception {
             var input = fixture("mov", video(160, 120), List.of("-c:v", "mjpeg", "-q:v", "5"));
             var demuxed = demux(input);
             var source = (VideoTrack) only(demuxed, TrackKind.VIDEO);
@@ -421,7 +421,8 @@ class Mp4MuxerCodecCoverageTest {
                     .layout(layout).build();
         }
 
-        static Path write(String name, Mp4MuxerOptions.Brand brand, AudioTrack track, List<byte[]> packets, long firstPts) {
+        static Path write(String name, Mp4MuxerOptions.Brand brand, AudioTrack track, List<byte[]> packets, long firstPts)
+                throws InterruptedException {
             var target = output(name);
             try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     StandardOpenOption.READ, StandardOpenOption.TRUNCATE_EXISTING);
@@ -447,7 +448,7 @@ class Mp4MuxerCodecCoverageTest {
 
         @Test
         @DisplayName("stores one frame per sample and keeps frames contiguous whatever the packet timestamps")
-        void tables() {
+        void tables() throws Exception {
             var track = track(Codec.PCM_S16LE, 48000, ChannelLayout.STEREO);
             var packets = List.of(noise(4000, 1), noise(400, 2), noise(12, 3));
             var file = write("pcm-tables", Mp4MuxerOptions.Brand.QUICKTIME, track, packets, 0);
@@ -468,7 +469,7 @@ class Mp4MuxerCodecCoverageTest {
 
         @Test
         @DisplayName("places a late first packet with an empty edit and writes the speaker layout")
-        void startAndLayout() {
+        void startAndLayout() throws Exception {
             var layout = new ChannelLayout(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER,
                     Speaker.LOW_FREQUENCY, Speaker.SIDE_LEFT, Speaker.SIDE_RIGHT));
             for (var brand : List.of(Mp4MuxerOptions.Brand.QUICKTIME, Mp4MuxerOptions.Brand.MP4)) {
@@ -484,7 +485,7 @@ class Mp4MuxerCodecCoverageTest {
 
         @Test
         @DisplayName("writes the height speakers of a 7.1.4 layout with a top center to chnl and chan")
-        void heightLayout() {
+        void heightLayout() throws Exception {
             var layout = new ChannelLayout(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER,
                     Speaker.LOW_FREQUENCY, Speaker.BACK_LEFT, Speaker.BACK_RIGHT, Speaker.SIDE_LEFT, Speaker.SIDE_RIGHT,
                     Speaker.TOP_CENTER, Speaker.TOP_FRONT_LEFT, Speaker.TOP_FRONT_CENTER, Speaker.TOP_FRONT_RIGHT,
@@ -513,7 +514,7 @@ class Mp4MuxerCodecCoverageTest {
         @ParameterizedTest(name = "{0}")
         @org.junit.jupiter.params.provider.ValueSource(strings = {"5.1", "5.1(side)", "7.1"})
         @DisplayName("reads the chnl box ffmpeg writes as the layout ffmpeg declares, and writes it back alike")
-        void ffmpegChnl(String ffmpegLayout) {
+        void ffmpegChnl(String ffmpegLayout) throws Exception {
             var pan = new StringBuilder("pan=" + ffmpegLayout);
             var channels = ffmpegLayout.equals("7.1") ? 8 : 6;
             for (var channel = 0; channel < channels; channel++) {
@@ -543,7 +544,7 @@ class Mp4MuxerCodecCoverageTest {
 
         @Test
         @DisplayName("writes and reads the 22.2 and wide layouts, the surround direct pair only through chnl")
-        void extendedLayouts() {
+        void extendedLayouts() throws Exception {
             var twentyTwoTwo = new ChannelLayout(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER,
                     Speaker.LOW_FREQUENCY, Speaker.BACK_LEFT, Speaker.BACK_RIGHT, Speaker.FRONT_LEFT_OF_CENTER,
                     Speaker.FRONT_RIGHT_OF_CENTER, Speaker.BACK_CENTER, Speaker.SIDE_LEFT, Speaker.SIDE_RIGHT,
@@ -603,7 +604,7 @@ class Mp4MuxerCodecCoverageTest {
 
         @Test
         @DisplayName("rejects packets that are not whole frames, tracks without rate or layout, and brands without the format")
-        void rejects() {
+        void rejects() throws IOException {
             var target = output("pcm-rejects");
             try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     StandardOpenOption.READ, StandardOpenOption.TRUNCATE_EXISTING);
@@ -645,7 +646,7 @@ class Mp4MuxerCodecCoverageTest {
 
     @Test
     @DisplayName("demuxes and remuxes mutated files of the new sample entries without hanging or leaking unchecked exceptions")
-    void mutations() {
+    void mutations() throws Exception {
         var inputs = new ArrayList<byte[]>();
         for (var fixture : cases()) {
             if (fixture.name().contains("6 ch") || fixture.name().contains("96000") || fixture.name().startsWith("mpeg4 from mp4")
@@ -679,7 +680,7 @@ class Mp4MuxerCodecCoverageTest {
 
     @Test
     @DisplayName("keeps the video packets of each new codec unchanged in a progressive file too")
-    void progressive() {
+    void progressive() throws Exception {
         var input = fixture("mp4", video(176, 144), List.of("-c:v", "mpeg4", "-bf", "2", "-g", "12"));
         var target = output("mpeg4-progressive");
         try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source);

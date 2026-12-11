@@ -7,6 +7,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -38,11 +39,11 @@ final class WebpTestSupport {
     }
 
     /** Runs an action that needs VP8 pixels. */
-    static <T> T withVp8(Supplier<T> action) {
+    static <T> T withVp8(Throwing.Supplier<T> action) throws Exception {
         return action.get();
     }
 
-    static void withVp8(Runnable action) {
+    static void withVp8(Throwing.Runnable action) throws Exception {
         withVp8(() -> {
             action.run();
             return null;
@@ -50,7 +51,7 @@ final class WebpTestSupport {
     }
 
     /** Decodes any WebP to RGBA (lossy through fancy upsampling), as dwebp -pam does. */
-    static RgbaPicture decodeRgba(byte[] file) {
+    static RgbaPicture decodeRgba(byte[] file) throws IOException, InterruptedException {
         try (var reader = WebpDecoder.openAnimation(MediaSource.of(file), ImageDecoderOptions.defaults())) {
             var frame = reader.read();
             if (frame == null) {

@@ -88,7 +88,7 @@ class Av1LargeScaleTileTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("the tiles of every tile list match lightfield_tile_list_decoder's output")
-    void tiles(Vector vector) {
+    void tiles(Vector vector) throws Exception {
         for (var threads : new int[]{1, 0}) {
             var options = Av1DecoderOptions.builder().threads(threads).build();
             assertEquals(vector.tilesSha256(), Av1AnnexBTest.sha256(decodeTiles(vector, options)), vector + ", "
@@ -99,7 +99,7 @@ class Av1LargeScaleTileTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("with frames in flight, every tile list yields its frame from its own packet, with the same tiles")
-    void framesInFlight(Vector vector) {
+    void framesInFlight(Vector vector) throws Exception {
         var data = vector.stream();
         var units = Av1Streams.units(data);
         var out = new ByteArrayOutputStream();
@@ -133,7 +133,7 @@ class Av1LargeScaleTileTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("anchor frames handed over as 16-bit pictures of the stream's depth decode the same tiles")
-    void wideAnchors(Vector vector) {
+    void wideAnchors(Vector vector) throws Exception {
         assertEquals(vector.tilesSha256(), Av1AnnexBTest.sha256(decodeTiles(vector, Av1DecoderOptions.defaults(),
                 true)));
     }
@@ -141,7 +141,7 @@ class Av1LargeScaleTileTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("the samples no listed tile covers are 0 and every frame carries its packet's timestamps")
-    void uncovered(Vector vector) {
+    void uncovered(Vector vector) throws Exception {
         var units = Av1Streams.units(vector.stream());
         try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
             setAnchors(decoder, units, vector.anchors());
@@ -190,7 +190,7 @@ class Av1LargeScaleTileTest {
 
     @Test
     @DisplayName("an empty anchor list returns to general decoding, where tile lists are ignored")
-    void backToGeneral() {
+    void backToGeneral() throws Exception {
         var vector = vectors().findFirst().orElseThrow();
         var units = Av1Streams.units(vector.stream());
         try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
@@ -208,7 +208,7 @@ class Av1LargeScaleTileTest {
 
     @Test
     @DisplayName("a tile list before a camera frame header fails, and anchor frames replaced later still decode it")
-    void cameraHeaderFirst() {
+    void cameraHeaderFirst() throws Exception {
         var vector = vectors().findFirst().orElseThrow();
         var units = Av1Streams.units(vector.stream());
         try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
@@ -248,7 +248,7 @@ class Av1LargeScaleTileTest {
 
         @Test
         @DisplayName("frames of another size, chroma format or bit depth fail the tile lists that use them")
-        void mismatched() {
+        void mismatched() throws Exception {
             var vector = vectors().findFirst().orElseThrow();
             var units = Av1Streams.units(vector.stream());
             try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
@@ -288,7 +288,7 @@ class Av1LargeScaleTileTest {
     class Corrupt {
         @Test
         @DisplayName("every truncation of a tile list fails as malformed, and the decoder decodes the next one")
-        void truncated() {
+        void truncated() throws Exception {
             var vector = vectors().findFirst().orElseThrow();
             var units = Av1Streams.units(vector.stream());
             var list = units.get(vector.anchors() + 1).data();
@@ -316,7 +316,7 @@ class Av1LargeScaleTileTest {
 
         @Test
         @DisplayName("an anchor index, tile row or tile column out of range fails")
-        void outOfRange() {
+        void outOfRange() throws Exception {
             var vector = vectors().findFirst().orElseThrow();
             var units = Av1Streams.units(vector.stream());
             var list = units.get(vector.anchors() + 1).data();
@@ -344,7 +344,7 @@ class Av1LargeScaleTileTest {
     }
 
     /** Decodes a light field and lays out the tiles of every tile list as libaom's tile list decoder writes them. */
-    static byte[] decodeTiles(Vector vector, Av1DecoderOptions options) {
+    static byte[] decodeTiles(Vector vector, Av1DecoderOptions options) throws Exception {
         return decodeTiles(vector, options, false);
     }
 
@@ -352,7 +352,7 @@ class Av1LargeScaleTileTest {
      * Decodes a light field as {@link #decodeTiles(Vector, Av1DecoderOptions)} does, the anchor frames handed over as
      * 8-bit {@link Yuv16Picture}s when {@code wide} is set.
      */
-    static byte[] decodeTiles(Vector vector, Av1DecoderOptions options, boolean wide) {
+    static byte[] decodeTiles(Vector vector, Av1DecoderOptions options, boolean wide) throws Exception {
         var data = vector.stream();
         var units = Av1Streams.units(data);
         var out = new ByteArrayOutputStream();
@@ -416,7 +416,7 @@ class Av1LargeScaleTileTest {
     }
 
     /** Decodes the anchor frames of a light field and copies the frame each of their temporal units shows. */
-    static List<Picture> anchors(Av1Decoder decoder, List<Av1Streams.Unit> units, int count) {
+    static List<Picture> anchors(Av1Decoder decoder, List<Av1Streams.Unit> units, int count) throws Exception {
         var anchors = new ArrayList<Picture>();
         for (var i = 0; i < count; i++) {
             var shown = new ArrayList<Picture>();
@@ -445,7 +445,7 @@ class Av1LargeScaleTileTest {
         return wide;
     }
 
-    static void setAnchors(Av1Decoder decoder, List<Av1Streams.Unit> units, int count) {
+    static void setAnchors(Av1Decoder decoder, List<Av1Streams.Unit> units, int count) throws Exception {
         if (decoder.anchorFrameCount() != 0) {
             decoder.setAnchorFrames(List.of());
         }
@@ -470,7 +470,7 @@ class Av1LargeScaleTileTest {
         return new Packet(1, data, pts, pts, 1, false);
     }
 
-    static VideoTrack track(byte[] data) {
+    static VideoTrack track(byte[] data) throws IOException, InterruptedException {
         return Av1Streams.track(data);
     }
 }

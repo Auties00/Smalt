@@ -42,7 +42,7 @@ class AacDecoderRobustnessTest {
     }
 
     /** Decodes every frame, requiring success or a MediaException per frame; returns the failures. */
-    static int decodeTolerantly(AacDecoder decoder, List<byte[]> frames) {
+    static int decodeTolerantly(AacDecoder decoder, List<byte[]> frames) throws Exception {
         var failures = 0;
         for (var frame : frames) {
             try {
@@ -120,7 +120,7 @@ class AacDecoderRobustnessTest {
 
         @Test
         @DisplayName("rejects an empty packet and decodes an end-only block to silence")
-        void degenerate() {
+        void degenerate() throws Exception {
             var stream = corpus().getFirst();
             var decoder = new AacDecoder(stream.track());
             assertThrows(MediaException.Malformed.class,
@@ -193,7 +193,7 @@ class AacDecoderRobustnessTest {
 
         @Test
         @DisplayName("assumes Low Complexity at the declared rate and layout without a configuration")
-        void implicit() {
+        void implicit() throws Exception {
             var stream = corpus().get(1);
             var bare = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(44100)).sampleRate(44100)
                     .layout(ChannelLayout.STEREO)
@@ -226,7 +226,7 @@ class AacDecoderRobustnessTest {
 
     @Test
     @DisplayName("decodes an encoder round trip of every block size without leaks")
-    void encoderOutput() {
+    void encoderOutput() throws Exception {
         var input = TestSignals.generate(TestSignals.Kind.TRANSIENTS, 48000, 2, 1);
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 96000));
         var frames = new ArrayList<byte[]>();

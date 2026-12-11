@@ -9,10 +9,10 @@ import com.github.auties00.smalt.internal.provider.Providers;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ContainerProvider;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.function.BiFunction;
 
 /**
  * Opens the {@link TagFile} that matches the container of a source.
@@ -21,7 +21,7 @@ public final class TagFiles {
     /**
      * Opens the tag file of every format whose tags can be edited.
      */
-    private static final Map<ContainerFormat, BiFunction<MediaSource, MediaLimits, TagFile>> OPENERS = openers();
+    private static final Map<ContainerFormat, Opener> OPENERS = openers();
     private TagFiles() {
         throw new AssertionError();
     }
@@ -67,10 +67,12 @@ public final class TagFiles {
      * @param source the file to parse; not closed
      * @param limits the resource bounds
      * @return the tag file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the container is not recognized or holds no tags Smalt can edit
      * @throws MediaException.Malformed if the container structure is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TagFile open(MediaSource source, MediaLimits limits) {
+    public static TagFile open(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         var name = Containers.detectName(source).orElseThrow(() -> new MediaException.Unsupported.Feature("unknown",
                 "the input is not a recognized audio or video container"));
         var format = ContainerFormat.ofShortName(name).orElse(ContainerFormat.OTHER);
@@ -84,7 +86,7 @@ public final class TagFiles {
             opener = (input, bounds) -> new ProvidedTagFile(provider, input, bounds);
         }
         try {
-            return opener.apply(source, limits);
+            return opener.open(source, limits);
         } catch (MediaException exception) {
             throw exception;
         } catch (RuntimeException exception) {
@@ -125,12 +127,29 @@ public final class TagFiles {
     }
 
     /**
+     * Opens the tag file of one container format.
+     */
+    @FunctionalInterface
+    private interface Opener {
+        /**
+         * Opens the tag file of a source.
+         *
+         * @param source the file
+         * @param limits the bounds
+         * @return the tag file
+         * @throws IOException if reading the source fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         */
+        TagFile open(MediaSource source, MediaLimits limits) throws IOException, InterruptedException;
+    }
+
+    /**
      * Builds the table of tag file constructors by container format.
      *
      * @return the table
      */
-    private static Map<ContainerFormat, BiFunction<MediaSource, MediaLimits, TagFile>> openers() {
-        var openers = new EnumMap<ContainerFormat, BiFunction<MediaSource, MediaLimits, TagFile>>(ContainerFormat.class);
+    private static Map<ContainerFormat, Opener> openers() {
+        var openers = new EnumMap<ContainerFormat, Opener>(ContainerFormat.class);
         openers.put(ContainerFormat.MPEG_AUDIO, Id3StreamTagFile::new);
         openers.put(ContainerFormat.ADTS, Id3StreamTagFile::new);
         openers.put(ContainerFormat.AMR, Id3StreamTagFile::new);

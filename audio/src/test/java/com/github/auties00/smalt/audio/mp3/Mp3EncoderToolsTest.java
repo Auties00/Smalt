@@ -62,7 +62,7 @@ class Mp3EncoderToolsTest {
     }
 
     /** Decodes a stream with Smalt's decoder and returns the interleaved samples. */
-    static float[] decode(byte[] stream) {
+    static float[] decode(byte[] stream) throws Exception {
         return Mp3Encoding.decode(stream).interleaved();
     }
 
@@ -134,7 +134,7 @@ class Mp3EncoderToolsTest {
     }
 
     /** Returns Smalt's 16-bit decode of a stream aligned with LAME's, which drops the first 529 samples. */
-    static short[] lameAligned(byte[] stream, int channels) {
+    static short[] lameAligned(byte[] stream, int channels) throws Exception {
         var ours = Mp3Vectors.toS16(decode(stream));
         return Arrays.copyOfRange(ours, Mp3EncoderToolsVectors.LAME_DELAY * channels, ours.length);
     }
@@ -145,7 +145,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0} Hz at {1} kbit/s, {2}")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderToolsTest#intensityCases")
         @DisplayName("codes intensity stereo frames above 4 kHz that Smalt and ffmpeg decode alike")
-        void everyRate(int rate, int kbps, Mp3Encoding.Shape shape) {
+        void everyRate(int rate, int kbps, Mp3Encoding.Shape shape) throws Exception {
             var input = Mp3Encoding.signal(shape, 2, rate, rate * 2, rate + kbps);
             var packets = Mp3Encoding.encode(stereo(rate, kbps).intensityStereo(true).build(), input);
             var intensityFrames = 0;
@@ -179,7 +179,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0} Hz at {1} kbit/s")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderToolsTest#lowRates")
         @DisplayName("keeps an amplitude-panned source where it is, as left/right coding does")
-        void panned(int rate, int kbps) {
+        void panned(int rate, int kbps) throws Exception {
             var noise = Mp3Encoding.signal(Mp3Encoding.Shape.NOISE, 1, rate, rate * 2, 3)[0];
             var input = new float[2][noise.length];
             for (var i = 0; i < noise.length; i++) {
@@ -199,7 +199,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "silent channel {0}, {1} Hz")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderToolsTest#silentCases")
         @DisplayName("leaves a silent channel silent")
-        void silentChannel(int silent, int rate) {
+        void silentChannel(int silent, int rate) throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, rate, rate * 2, 17);
             Arrays.fill(input[silent], 0);
             var stream = Mp3Encoding.concatenate(Mp3Encoding.encode(stereo(rate, rate >= 32000 ? 64 : 32)
@@ -217,7 +217,7 @@ class Mp3EncoderToolsTest {
 
         @Test
         @DisplayName("works with variable bitrate, the CRC and both stereo codings together")
-        void variableBitrate() {
+        void variableBitrate() throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 44100 * 2, 23);
             var stream = Mp3Encoding.concatenate(Mp3Encoding.encode(Mp3EncoderOptions.builder().vbr(7.5).crc(true)
                     .intensityStereo(true).build(), input));
@@ -232,7 +232,7 @@ class Mp3EncoderToolsTest {
 
         @Test
         @DisplayName("is refused outside joint stereo and ignored for mono")
-        void options() {
+        void options() throws Exception {
             assertThrows(IllegalArgumentException.class, () -> Mp3EncoderOptions.builder().stereoMode(Mp3StereoMode.STEREO)
                     .intensityStereo(true).build());
             assertThrows(IllegalArgumentException.class, () -> Mp3EncoderOptions.builder()
@@ -263,7 +263,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0} Hz at {1} kbit/s")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderToolsTest#mixedRates")
         @DisplayName("turn every short granule into a mixed block that Smalt and ffmpeg decode alike")
-        void everyRate(int rate, int kbps) {
+        void everyRate(int rate, int kbps) throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.TRANSIENTS, 2, rate, rate * 2, rate);
             var packets = Mp3Encoding.encode(stereo(rate, kbps * 2).mixedBlocks(true).build(), input);
             var mixed = 0;
@@ -291,7 +291,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0} Hz")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderToolsTest#mixedRates")
         @DisplayName("reconstruct the low subbands across the switches exactly: no loss against short blocks at a high bitrate")
-        void exactSwitches(int rate, int ignored) {
+        void exactSwitches(int rate, int ignored) throws Exception {
             var length = rate * 2;
             var input = new float[2][length];
             var bursts = Mp3Encoding.signal(Mp3Encoding.Shape.TRANSIENTS, 2, rate, length, 7);
@@ -315,7 +315,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Mp3EncoderToolsVectors.class, names = {"MIXED_MPEG1", "MIXED_MPEG2"})
         @DisplayName("decode as LAME decodes them, with the standard's windows around the switches")
-        void decoder(Mp3EncoderToolsVectors vector) {
+        void decoder(Mp3EncoderToolsVectors vector) throws Exception {
             var stream = Mp3Vectors.read(Conformance.vector(vector.file()));
             var reference = readGzipPcm(vector.reference());
             var ours = lameAligned(stream, vector.channels());
@@ -328,7 +328,7 @@ class Mp3EncoderToolsTest {
 
         @Test
         @DisplayName("frames with a mixed block code no intensity stereo; 8 kHz is refused")
-        void combinations() {
+        void combinations() throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.TRANSIENTS, 2, 44100, 44100 * 2, 31);
             var packets = Mp3Encoding.encode(Mp3EncoderOptions.builder().cbr(96_000).mixedBlocks(true).intensityStereo(true)
                     .build(), input);
@@ -354,7 +354,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Mp3EncoderToolsVectors.class, names = {"FREE_FORMAT_MPEG1", "FREE_FORMAT_MPEG2"})
         @DisplayName("writes the hosted golden, which Smalt decodes as LAME does")
-        void golden(Mp3EncoderToolsVectors vector) {
+        void golden(Mp3EncoderToolsVectors vector) throws Exception {
             var expected = Mp3Vectors.read(Conformance.vector(vector.file()));
             var stream = Mp3Encoding.concatenate(Mp3Encoding.encode(vector.options(), vector.signal()));
             assertArrayEquals(expected, stream, "the encoder no longer writes the golden whose LAME decode is hosted");
@@ -369,7 +369,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0} Hz, {1} bit/s")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderToolsTest#freeFormatCases")
         @DisplayName("frames have bitrate index 0 and the sizes of the bitrate, padded to its exact average, and decode one by one")
-        void frames(int rate, int bitrate) {
+        void frames(int rate, int bitrate) throws Exception {
             var options = Mp3EncoderOptions.builder().format(rate, ChannelLayout.STEREO).cbr(bitrate).freeFormat(true).build();
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.SINE, 2, rate, rate * 2, 9);
             var packets = Mp3Encoding.encode(options, input);
@@ -394,7 +394,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0} Hz, {1} kbit/s")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderTest#formats")
         @DisplayName("at a bitrate of the table, codes the constant bitrate frames with bitrate index 0")
-        void tableBitrate(int rate, int channels, int kbps) {
+        void tableBitrate(int rate, int channels, int kbps) throws Exception {
             var options = Mp3EncoderOptions.builder().format(rate, Mp3Encoding.layout(channels)).cbr(kbps * 1000).build();
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, channels, rate, rate, 13);
             var constant = Mp3Encoding.encode(options, input);
@@ -441,7 +441,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Mp3Emphasis.class)
         @DisplayName("every header carries the copyright, original, private and emphasis settings, under the CRC")
-        void flags(Mp3Emphasis emphasis) {
+        void flags(Mp3Emphasis emphasis) throws Exception {
             var options = Mp3EncoderOptions.builder().copyright(true).original(false).privateBit(true).emphasis(emphasis)
                     .crc(true).build();
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 44100, 2);
@@ -469,7 +469,7 @@ class Mp3EncoderToolsTest {
 
         @Test
         @DisplayName("default to an original without copyright, private bit or emphasis")
-        void defaults() {
+        void defaults() throws Exception {
             var options = Mp3EncoderOptions.defaults();
             assertTrue(options.original());
             assertFalse(options.copyright());
@@ -486,7 +486,7 @@ class Mp3EncoderToolsTest {
     class Tuning {
         @Test
         @DisplayName("a fractional variable bitrate quality lies between the integer qualities around it")
-        void fractionalQuality() {
+        void fractionalQuality() throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 44100 * 3, 53);
             var previous = Long.MAX_VALUE;
             for (var quality : new double[]{2, 2.25, 2.5, 2.75, 3}) {
@@ -508,7 +508,7 @@ class Mp3EncoderToolsTest {
         @ParameterizedTest(name = "{0}, {1} kbit/s")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderToolsTest#complexityCases")
         @DisplayName("every complexity codes a stream ffmpeg decodes alike, and more complexity never codes worse")
-        void complexity(Mp3Encoding.Shape shape, int kbps) {
+        void complexity(Mp3Encoding.Shape shape, int kbps) throws Exception {
             var input = Mp3Encoding.signal(shape, 2, 44100, 44100 * 4, 53);
             var interleaved = Mp3Encoding.interleave(input);
             var nmr = new double[10];
@@ -527,7 +527,7 @@ class Mp3EncoderToolsTest {
 
         @Test
         @DisplayName("the default complexity is the encoder's behaviour without the setting, and the range is 0 to 9")
-        void defaultComplexity() {
+        void defaultComplexity() throws Exception {
             assertEquals(Mp3EncoderOptions.DEFAULT_COMPLEXITY, Mp3EncoderOptions.defaults().complexity());
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 44100, 5);
             assertArrayEquals(Mp3Encoding.concatenate(Mp3Encoding.encode(Mp3EncoderOptions.defaults(), input)),

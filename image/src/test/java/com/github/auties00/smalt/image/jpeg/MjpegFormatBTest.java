@@ -51,7 +51,7 @@ class MjpegFormatBTest {
                 .quality(80).chromaFormat(format).optimizeHuffman(optimize).build());
     }
 
-    private static byte[] planes(byte[] jpeg) {
+    private static byte[] planes(byte[] jpeg) throws IOException, InterruptedException {
         return MotionJpegTesting.planes(JpegDecoder.decode(MediaSource.of(jpeg)).picture());
     }
 
@@ -68,7 +68,7 @@ class MjpegFormatBTest {
     @ParameterizedTest(name = "{0}, optimized {1}, Huffman offset {2}")
     @MethodSource("cases")
     @DisplayName("decode to the planes of the interchange images they were made from")
-    void single(ChromaFormat format, boolean optimize, boolean huffmanOffset) {
+    void single(ChromaFormat format, boolean optimize, boolean huffmanOffset) throws IOException, InterruptedException {
         var jpeg = jpeg(format, optimize, 1);
         // a byte 0xFF in the entropy data exercises the stuffing the conversion restores
         assertTrue(indexOfStuffed(jpeg) > 0);
@@ -89,7 +89,7 @@ class MjpegFormatBTest {
 
     @Test
     @DisplayName("weave two format B fields, the bottom one first when the track says so")
-    void fields() {
+    void fields() throws Exception {
         var top = JpegEncoder.encode(MotionJpegTesting.yuvPattern(40, 10, ChromaFormat.YUV422, 1),
                 JpegEncoderOptions.ofQuality(85).toBuilder().chromaFormat(ChromaFormat.YUV422).build());
         var bottom = JpegEncoder.encode(MotionJpegTesting.yuvPattern(40, 10, ChromaFormat.YUV422, 2),
@@ -162,7 +162,7 @@ class MjpegFormatBTest {
 
     @Test
     @DisplayName("go into QuickTime as mjpb, demux and decode, and ffmpeg decodes the file to the same frames")
-    void quickTime(@TempDir Path directory) throws IOException {
+    void quickTime(@TempDir Path directory) throws Exception {
         var originals = new ArrayList<byte[]>();
         var frames = new ArrayList<byte[]>();
         for (var i = 0; i < 3; i++) {

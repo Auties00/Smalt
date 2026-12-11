@@ -40,7 +40,7 @@ public final class TargetBitrate {
      * @return the measured bitrate of each phase, in bits per second
      */
     public static double[] assertFollows(AudioEncoder encoder, float[][] planes, double settleSeconds, double tolerance,
-                                         Phase... phases) {
+                                         Phase... phases) throws Exception {
         var rate = encoder.sampleRate();
         var chunk = rate / 50;
         var buffer = new AudioBuffer(encoder.layout(), rate, chunk);

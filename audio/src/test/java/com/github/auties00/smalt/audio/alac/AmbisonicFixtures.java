@@ -7,6 +7,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -110,7 +111,8 @@ public final class AmbisonicFixtures {
      *
      * @return the decoded planes
      */
-    public static float[][] assertChannels(byte[] file, ChannelLayout expected) {
+    public static float[][] assertChannels(byte[] file, ChannelLayout expected) throws IOException,
+            InterruptedException {
         return assertChannels(file, expected, tones(expected.channels()));
     }
 
@@ -120,7 +122,8 @@ public final class AmbisonicFixtures {
      *
      * @return the decoded planes
      */
-    public static float[][] assertChannels(byte[] file, ChannelLayout expected, double[] tones) {
+    public static float[][] assertChannels(byte[] file, ChannelLayout expected, double[] tones) throws IOException,
+            InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             assertEquals(expected, track.layout().orElseThrow(), "the declared layout");

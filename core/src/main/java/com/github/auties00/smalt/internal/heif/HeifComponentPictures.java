@@ -87,9 +87,9 @@ public final class HeifComponentPictures {
      * with the identity matrix and full range
      * @param limits the bounds of the picture
      * @return a {@link YuvPicture}, or a {@link Yuv16Picture} for components deeper than 8 bits
+     * @throws IllegalArgumentException if a plane is deeper than 16 bits
      * @throws MediaException.Malformed if the planes do not fit the image size, a chroma
      * component lacks its pair, or an ink lacks the other two
-     * @throws IllegalArgumentException if a plane is deeper than 16 bits
      * @throws MediaException.Unsupported if the components hold no color, or chroma of an
      * unsupported subsampling
      * @throws MediaException.LimitExceeded if the picture exceeds the limits

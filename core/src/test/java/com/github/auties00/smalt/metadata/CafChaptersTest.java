@@ -8,6 +8,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -112,7 +113,7 @@ class CafChaptersTest {
         return out.toByteArray();
     }
 
-    private static List<Chapter> demuxed(byte[] file) {
+    private static List<Chapter> demuxed(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new CafDemuxer(MediaSource.of(file))) {
             return demuxer.chapters();
         }
@@ -120,7 +121,7 @@ class CafChaptersTest {
 
     @Test
     @DisplayName("reads each region as a chapter from its region start to its region end, named by its string")
-    void regions() {
+    void regions() throws IOException, InterruptedException {
         var file = with(chunk("regn", regions(
                         region(7, marker("rbeg", RATE * 0.5, 0), marker("rend", RATE * 1.25, 0)),
                         region(3, marker("rsyc", RATE * 0.3, 0), marker("rbeg", 0, 0), marker("rend", RATE * 0.5, 0)),
@@ -134,7 +135,7 @@ class CafChaptersTest {
 
     @Test
     @DisplayName("reads generic, track start and index markers as chapters, a track start ending at its track end")
-    void markers() {
+    void markers() throws IOException, InterruptedException {
         var file = with(chunk("mark", marks(
                         marker("indx", RATE * 1.5, 4),
                         marker("tbeg", RATE * 0.5, 2),
@@ -152,7 +153,7 @@ class CafChaptersTest {
 
     @Test
     @DisplayName("regions take precedence over markers")
-    void precedence() {
+    void precedence() throws IOException, InterruptedException {
         var file = with(chunk("mark", marks(marker(null, 0, 1))),
                 chunk("regn", regions(region(2, marker("rbeg", RATE, 0), marker("rend", RATE * 2, 0)))),
                 chunk("strg", strings(1, "Marker", 2, "Region")));
@@ -161,7 +162,7 @@ class CafChaptersTest {
 
     @Test
     @DisplayName("the editor writes chapters as regions, keeping the audio and the info entries")
-    void editor(@TempDir Path directory) {
+    void editor(@TempDir Path directory) throws IOException, InterruptedException {
         var original = with(chunk("mark", marks(marker(null, 0, 1))), chunk("strg", strings(1, "Old")));
         var file = write(directory, "chapters.caf", original);
         var hash = TagFixtures.packetHash(file);
@@ -190,7 +191,7 @@ class CafChaptersTest {
 
     @Test
     @DisplayName("the muxer writes the chapters as regions the demuxer reads back")
-    void muxer() {
+    void muxer() throws IOException, InterruptedException {
         var chapters = List.of(Chapter.of(0, 1_000_000, "A"), Chapter.of(1_000_000, 2_000_000, "B"));
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(CafTagsTest.bare("pcm_s16le"))));
@@ -208,7 +209,7 @@ class CafChaptersTest {
 
     @Test
     @DisplayName("mutated marker, region and string chunks raise nothing but MediaException")
-    void robustness() {
+    void robustness() throws IOException, InterruptedException {
         var base = with(chunk("mark", marks(marker("tbeg", RATE * 0.5, 2), marker("tend", RATE, 2))),
                 chunk("regn", regions(region(1, marker("rbeg", 0, 0), marker("rend", RATE, 0)))),
                 chunk("strg", strings(1, "Region", 2, "Track")));

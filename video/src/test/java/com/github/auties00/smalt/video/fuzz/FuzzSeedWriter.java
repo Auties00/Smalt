@@ -61,7 +61,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the video decoder targets")
-    void seeds() {
+    void seeds() throws IOException, InterruptedException {
         seed("vp9", "valid-profile0.bin", Codec.VP9, 0, ffmpeg("ivf", video(32, 32, 3), "-c:v", "libvpx-vp9",
                 "-deadline", "realtime", "-b:v", "50k"));
         seed("vp9", "valid-profile2-10bit.bin", Codec.VP9, 1, ffmpeg("ivf", video(32, 32, 2), "-c:v", "libvpx-vp9",
@@ -89,7 +89,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the AVIF seed of a sequence whose alpha track is timed unlike its color track")
-    void avifSequenceAlpha() {
+    void avifSequenceAlpha() throws IOException, InterruptedException {
         var color = ffmpeg("avif", video(16, 16, 5), "-c:v", "libaom-av1", "-cpu-used", "8", "-g", "2",
                 "-keyint_min", "2");
         var alpha = ffmpeg("avif", java.util.List.of("-f", "lavfi", "-i",
@@ -106,7 +106,7 @@ class FuzzSeedWriter {
 
     /** Adds the AV1 track of an AVIF sequence to a sequence, with its sync samples and a duration of its own per sample. */
     private static int sequenceTrack(com.github.auties00.smalt.testkit.HeifSequenceBuilder builder, Path file, int delta,
-                                     byte[]... entryChildren) {
+                                     byte[]... entryChildren) throws IOException, InterruptedException {
         try (var source = com.github.auties00.smalt.io.MediaSource.of(file);
              var demuxer = new com.github.auties00.smalt.container.mp4.Mp4Demuxer(source)) {
             var track = (com.github.auties00.smalt.track.VideoTrack) demuxer.tracks().getFirst();
@@ -132,7 +132,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the AV1 Annex B and tile list targets from the AV1 test streams")
-    void av1Seeds() {
+    void av1Seeds() throws Exception {
         var annexB = "/com/github/auties00/smalt/video/av1/annexb/";
         ivfSeed("av1AnnexB", "valid-8bit-tiles.bin", 0, annexB + "annexb-8bit-tiles.ivf");
         ivfSeed("av1AnnexB", "valid-10bit-444.bin", 1, annexB + "annexb-10bit-444.ivf");
@@ -203,7 +203,8 @@ class FuzzSeedWriter {
      * @param metadata whether to add the metadata OBUs
      * @param grain the film grain to signal, or {@code null} for none
      */
-    private static ArrayList<FuzzPackets.Part> metadataUnits(boolean metadata, Av1FilmGrainTable grain) {
+    private static ArrayList<FuzzPackets.Part> metadataUnits(boolean metadata, Av1FilmGrainTable grain)
+            throws Exception {
         var pictures = Vp9TestVideo.synthesize(32, 32, 2);
         var packets = new ArrayList<Packet>();
         var builder = Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false).bitrate(100_000)
@@ -285,7 +286,8 @@ class FuzzSeedWriter {
         }
     }
 
-    private static void seed(String method, String name, Codec codec, int options, Path file) {
+    private static void seed(String method, String name, Codec codec, int options, Path file) throws IOException,
+            InterruptedException {
         write(VideoFuzzTest.class, method, name, FuzzSeeds.packets(file, codec, options, 4));
     }
 

@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -47,12 +48,14 @@ class ProbeConsistencyTest {
     @ParameterizedTest(name = "{0} carrying {1}, first frames read {2}")
     @MethodSource("containers")
     @DisplayName("describes the file as the demuxer reads it")
-    void container(OutputContainer container, Codec codec, boolean firstFrames) {
+    void container(OutputContainer container, Codec codec, boolean firstFrames) throws Exception {
         var stream = Catalog.stream(container, codec);
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
             muxer.addTrack(stream.track());
-            stream.packets().forEach(muxer::writePacket);
+            for (var element : stream.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var data = sink.toByteArray();
@@ -97,7 +100,7 @@ class ProbeConsistencyTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("images")
     @DisplayName("describes an image as it decodes")
-    void image(ImageFormat format) {
+    void image(ImageFormat format) throws IOException, InterruptedException {
         var picture = ThreadDigest.picture(97, 61);
         var data = Images.encode(picture, format);
         var info = Media.probe(MediaSource.of(data));

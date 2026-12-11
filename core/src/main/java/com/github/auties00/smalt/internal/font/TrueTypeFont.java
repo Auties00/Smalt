@@ -985,8 +985,8 @@ public final class TrueTypeFont {
      *
      * @param glyph the glyph index, below {@link #glyphCount()}
      * @return the outline in design units, y up; empty for a glyph without contours
-     * @throws MediaException.Malformed if the glyph data is damaged
      * @throws IllegalStateException if the font has PostScript outlines; see {@link #path(int)}
+     * @throws MediaException.Malformed if the glyph data is damaged
      */
     public GlyphOutline outline(int glyph) {
         if (cff != null) {

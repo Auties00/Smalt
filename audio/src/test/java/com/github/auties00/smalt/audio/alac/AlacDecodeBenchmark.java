@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -36,7 +37,7 @@ public class AlacDecodeBenchmark {
     private List<Packet> packets;
 
     @Setup
-    public void setup() {
+    public void setup() throws IOException, InterruptedException {
         var source = clip.equals("music16") ? FlacConformanceCorpus.vector("subset", "53") : FlacConformanceCorpus.vector("subset", "30");
         var format = clip.equals("music16") ? List.of("-c:a", "alac", "-sample_fmt", "s16p")
                 : List.of("-c:a", "alac", "-sample_fmt", "s32p", "-bits_per_raw_sample", "24");
@@ -55,7 +56,7 @@ public class AlacDecodeBenchmark {
 
     /** Decodes every packet to planar floats. */
     @Benchmark
-    public long decode() {
+    public long decode() throws Exception {
         var frames = new long[1];
         var decoder = new AlacDecoder(track);
         for (var packet : packets) {

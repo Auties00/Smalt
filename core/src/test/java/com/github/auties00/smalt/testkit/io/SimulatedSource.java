@@ -3,6 +3,7 @@ package com.github.auties00.smalt.testkit.io;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import com.github.auties00.smalt.testkit.io.SimulatedSource.InjectedFault;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -11,7 +12,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * A source over a byte array that delivers its bytes the way a hostile but valid source may: in
  * chunks of one byte or of pseudo-random sizes, with its length hidden, or failing with an injected
- * {@link MediaException.Io} at a chosen read.
+ * {@link IOException} at a chosen read.
  *
  * <p>Every behavior stays inside the {@link MediaSource} contract, so a parser that gives a different
  * result over this source than over {@link MediaSource#of(byte[])} has a bug. The chunk size of a read
@@ -39,7 +40,7 @@ public final class SimulatedSource implements MediaSource {
     }
 
     /**
-     * Signals the failure the source injects; it is the cause of the {@link MediaException.Io} a read
+     * Signals the failure the source injects; it is the cause of the {@link IOException} a read
      * throws.
      */
     public static final class InjectedFault extends IOException {
@@ -168,7 +169,7 @@ public final class SimulatedSource implements MediaSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws InjectedFault {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -187,7 +188,7 @@ public final class SimulatedSource implements MediaSource {
             }
             faults.incrementAndGet();
             var fault = new InjectedFault(index);
-            throw new MediaException.Io(fault.getMessage(), fault);
+            throw fault;
         }
         if (position >= data.length) {
             return -1;

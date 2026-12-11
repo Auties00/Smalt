@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -235,9 +236,9 @@ final class H264TestStreams {
     }
 
     /** Decodes packets and returns every frame, copied. */
-    static List<Decoded> decode(VideoTrack track, List<Packet> packets, int threads) {
+    static List<Decoded> decode(VideoTrack track, List<Packet> packets, int threads) throws Exception {
         var frames = new ArrayList<Decoded>();
-        java.util.function.Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             var picture = (YuvPicture) frame.picture();
             frames.add(new Decoded(serialize(picture), picture.width(), picture.height(), frame.pts(), frame.duration(),
                     frame.keyframe(), picture.chromaFormat(), picture.color()));

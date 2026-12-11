@@ -85,7 +85,7 @@ public class H264EncoderBenchmark {
      * a real-time call would.
      */
     @Benchmark
-    public long encode() throws IOException {
+    public long encode() throws Exception {
         var profile = speed == H264EncoderSpeed.FASTEST ? H264Profile.CONSTRAINED_BASELINE : H264Profile.MAIN;
         var config = H264Setup.of(width, height, new Rational(30, 1), new Rational(1, 30), profile, 0,
                 H264RateControl.AVERAGE_BITRATE, bitrate, 2 * bitrate, 2 * bitrate, 23, 60, speed,

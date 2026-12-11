@@ -7,6 +7,7 @@ import com.github.auties00.smalt.internal.field.FieldOps;
 import com.github.auties00.smalt.internal.field.Plane;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.video.FieldOrder;
+import java.io.IOException;
 
 /**
  * Makes interlaced frames progressive with a {@link Deinterlacer}.
@@ -54,7 +55,8 @@ final class DeinterlaceStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) {
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+            InterruptedException {
         var half = fieldRate ? Math.max(1, duration / 2) : duration;
         if (!scan.isInterlaced()) {
             next.accept(picture, time, half, FieldOrder.PROGRESSIVE);
@@ -89,7 +91,7 @@ final class DeinterlaceStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) {
+    public void finish(long end) throws IOException, InterruptedException {
         next.finish(end);
     }
 }

@@ -69,7 +69,7 @@ class TsIntegrationTest {
 
     @Test
     @DisplayName("transcodes VP9 and Opus into a transport stream of H.264 and copied Opus")
-    void encodeIntoTs() {
+    void encodeIntoTs() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = video("webm", List.of("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-c:a", "libopus"));
         var sink = MediaSink.memory();
@@ -86,7 +86,7 @@ class TsIntegrationTest {
 
     @Test
     @DisplayName("transcodes H.264 and AAC into a smaller H.264 transport stream")
-    void scaleIntoTs() {
+    void scaleIntoTs() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = video("mp4", List.of("-c:v", "libx264", "-c:a", "aac"));
         var sink = MediaSink.memory();
@@ -103,7 +103,7 @@ class TsIntegrationTest {
 
     @Test
     @DisplayName("packages a ladder of two transcodes into HLS and DASH that ffmpeg reads")
-    void ladder() {
+    void ladder() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = video("mp4", List.of("-c:v", "libx264", "-c:a", "aac"));
         var rungs = new ArrayList<byte[]>();
@@ -129,7 +129,7 @@ class TsIntegrationTest {
 
     @Test
     @DisplayName("decodes a transport stream through the audio and video readers")
-    void readers() {
+    void readers() throws Exception {
         var input = video("ts", List.of("-c:v", "libx264", "-c:a", "aac"));
         try (var source = MediaSource.of(input); var reader = VideoReader.open(source)) {
             var frames = 0;

@@ -18,6 +18,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -187,7 +188,7 @@ class FlacEncoderTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {8, 16, 24})
         @DisplayName("samples a FLAC decoder produced encode back to the same integers")
-        void inverse(int bits) {
+        void inverse(int bits) throws Exception {
             var samples = signal(Shape.MUSIC, 2, bits, 10_000, bits);
             var integer = encode(FlacEncoderOptions.defaults().toBuilder().bitsPerSample(bits).build(), samples);
             var decoder = new FlacDecoder(FlacEncoding.track(integer.config(), 44_100));
@@ -204,7 +205,7 @@ class FlacEncoderTest {
 
         @Test
         @DisplayName("out-of-range samples clip, NaN codes zero and halves round up")
-        void clipping() {
+        void clipping() throws Exception {
             var buffer = new AudioBuffer(ChannelLayout.MONO, 44_100, new float[][]{{2f, -2f, Float.NaN, 0.5f / 32768,
                     -0.5f / 32768, 1f, -1f, Float.POSITIVE_INFINITY}}, 8);
             var encoder = new FlacEncoder(FlacEncoderOptions.defaults().toBuilder().format(44_100, ChannelLayout.MONO)
@@ -291,7 +292,7 @@ class FlacEncoderTest {
 
         @Test
         @DisplayName("no seek table and no padding leave STREAMINFO as the only and last block")
-        void minimal() {
+        void minimal() throws Exception {
             var encoded = encode(FlacEncoderOptions.defaults().toBuilder().noSeekTable().padding(0)
                     .build(), signal(Shape.MUSIC, 2, 16, 9_000, 6));
             assertEquals(42, encoded.config().length);
@@ -479,7 +480,8 @@ class FlacEncoderTest {
             }
         }
 
-        private static void muxFinal(String container, MediaSink sink, FlacEncoding.Encoded encoded) {
+        private static void muxFinal(String container, MediaSink sink, FlacEncoding.Encoded encoded)
+                throws IOException, InterruptedException {
             try (var muxer = container.equals("ogg") ? new com.github.auties00.smalt.container.ogg.OggMuxer(sink)
                     : new MatroskaMuxer(sink)) {
                 muxer.addTrack(FlacEncoding.track(encoded.initialConfig(), 48_000));
@@ -546,7 +548,8 @@ class FlacEncoderTest {
             }
         }
 
-        private int[][] decodeAll(com.github.auties00.smalt.container.Demuxer demuxer, AudioTrack track, int channels) {
+        private int[][] decodeAll(com.github.auties00.smalt.container.Demuxer demuxer, AudioTrack track, int channels)
+                throws Exception {
             var decoder = new FlacDecoder(track);
             var chunks = new ArrayList<int[][]>();
             var total = 0;
@@ -642,7 +645,7 @@ class FlacEncoderTest {
 
         @Test
         @DisplayName("invalid input is rejected")
-        void rejected() {
+        void rejected() throws Exception {
             var encoder = new FlacEncoder(FlacEncoderOptions.defaults());
             assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[1][4], 0, 4));
             assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[][]{{40000}, {0}}, 0, 1));
@@ -658,7 +661,7 @@ class FlacEncoderTest {
 
         @Test
         @DisplayName("interleaved and planar input give identical streams")
-        void interleaved() {
+        void interleaved() throws Exception {
             var samples = signal(Shape.MUSIC, 3, 16, 10_000, 11);
             var interleaved = new int[30_000];
             for (var i = 0; i < 10_000; i++) {

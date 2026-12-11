@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.internal.io.SegmentBacked;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -130,8 +131,10 @@ public final class TrailingTags {
      * @param start the offset of the first audio byte; tags are never assumed to extend before it
      * @param end the offset of the end of the region, usually the source size
      * @return the offset of the first tag byte, or {@code end} when the region has no trailing tag
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static long audioEnd(MediaSource source, long start, long end) {
+    public static long audioEnd(MediaSource source, long start, long end) throws IOException, InterruptedException {
         return audioEnd(new Tail(source, start), start, end);
     }
 
@@ -143,8 +146,10 @@ public final class TrailingTags {
      * @param start the offset of the first audio byte; tags are never assumed to extend before it
      * @param end the offset of the end of the region, usually the source size
      * @return the offset of the first tag byte, or {@code end} when the region has no trailing tag
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static long audioEnd(Tail tail, long start, long end) {
+    public static long audioEnd(Tail tail, long start, long end) throws IOException, InterruptedException {
         var regions = regions(tail, start, end);
         return regions.isEmpty() ? end : regions.getFirst().offset();
     }
@@ -156,8 +161,11 @@ public final class TrailingTags {
      * @param start the offset of the first audio byte; tags are never assumed to extend before it
      * @param end the offset of the end of the region, usually the source size
      * @return the tags in file order, contiguous and ending at {@code end}; empty when there is none
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Region> regions(MediaSource source, long start, long end) {
+    public static List<Region> regions(MediaSource source, long start, long end) throws IOException,
+            InterruptedException {
         return regions(new Tail(source, start), start, end);
     }
 
@@ -169,8 +177,10 @@ public final class TrailingTags {
      * @param start the offset of the first audio byte; tags are never assumed to extend before it
      * @param end the offset of the end of the region, usually the source size
      * @return the tags in file order, contiguous and ending at {@code end}; empty when there is none
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Region> regions(Tail tail, long start, long end) {
+    public static List<Region> regions(Tail tail, long start, long end) throws IOException, InterruptedException {
         var buffer = new byte[128];
         var found = new ArrayList<Region>(4);
         Kind later = null;
@@ -200,7 +210,8 @@ public final class TrailingTags {
      * @param later the kind of the tag that follows {@code end}, or {@code null} at the end of the region
      * @param found receives the tags
      */
-    private static void peel(Tail tail, long start, long end, byte[] buffer, Kind later, List<Region> found) {
+    private static void peel(Tail tail, long start, long end, byte[] buffer, Kind later, List<Region> found)
+            throws IOException, InterruptedException {
         var available = end - start;
         if (available >= 128 && tail.read(end - 128, buffer, 3) && startsWith(buffer, "TAG")) {
             found.add(new Region(Kind.ID3V1, end - 128, 128));
@@ -277,7 +288,7 @@ public final class TrailingTags {
      * @param end the offset of the end of the {@code LYRICSEND} marker
      * @return the offset of the marker nearest to {@code end}, or {@code -1} when there is none
      */
-    private static long lyrics3v1Begin(Tail tail, long start, long end) {
+    private static long lyrics3v1Begin(Tail tail, long start, long end) throws IOException, InterruptedException {
         var from = Math.max(start, end - 9 - MAX_LYRICS3V1_TEXT - 11);
         var length = (int) (end - 9 - from);
         if (length < 11) {
@@ -315,8 +326,11 @@ public final class TrailingTags {
      * @param start the offset of the first audio byte
      * @param end the offset where the trailing tags start
      * @return the tags, in chain order, each of kind {@link Kind#ID3V2}
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Region> seekRegions(Tail tail, long target, long start, long end) {
+    public static List<Region> seekRegions(Tail tail, long target, long start, long end) throws IOException,
+            InterruptedException {
         var found = new ArrayList<Region>(1);
         var scan = new SeekScan(tail, end);
         while (target >= start && found.size() < MAX_TAGS && end - target >= Id3v2Tag.HEADER_SIZE) {
@@ -421,7 +435,7 @@ public final class TrailingTags {
          * @return the offset of the tag, or {@code -1} when none is in reach or too many headers
          * were passed over
          */
-        long find(long target) {
+        long find(long target) throws IOException, InterruptedException {
             var last = Math.min(end - Id3v2Tag.HEADER_SIZE, target + MAX_SEEK_SCAN);
             var header = new byte[Id3v2Tag.HEADER_SIZE];
             if (tail.read(target, header, header.length) && Id3v2Tag.size(header, 0) >= 0) {
@@ -470,7 +484,8 @@ public final class TrailingTags {
          * @return whether the tag is usable, in which case {@link #size} and {@link #seek} hold
          * its size and {@code SEEK} offset
          */
-        private boolean accept(long offset, byte[] bytes, int index, boolean strict) {
+        private boolean accept(long offset, byte[] bytes, int index, boolean strict) throws IOException,
+                InterruptedException {
             var total = Id3v2Tag.size(bytes, index);
             if (total > end - offset || total > MAX_PARSED_PICTURE_TAG
                     || strict && ((bytes[index + 5] & undefinedFlags(bytes[index + 3])) != 0
@@ -518,7 +533,8 @@ public final class TrailingTags {
          * @param total the total size of the tag
          * @return whether the first frame starts with a frame identifier
          */
-        private boolean startsWithFrame(long offset, byte major, int flags, long total) {
+        private boolean startsWithFrame(long offset, byte major, int flags, long total) throws IOException,
+                InterruptedException {
             var available = (int) Math.min(total - Id3v2Tag.HEADER_SIZE, FRAME_PROBE);
             if (available <= 0 || !tail.read(offset + Id3v2Tag.HEADER_SIZE, probe, available)) {
                 return false;
@@ -599,9 +615,12 @@ public final class TrailingTags {
      * @param annotations receives the pictures and chapters, or {@code null} to skip them
      * @param merge how a located or appended ID3v2 tag combines with the tags before it:
      * {@link Id3v2.Merge#REPLACE} when the file's main tags are ID3v2, {@link Id3v2.Merge#FILL} otherwise
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static void readMetadata(Tail tail, List<Region> located, List<Region> regions,
-                                    Map<String, String> metadata, Annotations annotations, Id3v2.Merge merge) {
+                                    Map<String, String> metadata, Annotations annotations, Id3v2.Merge merge)
+            throws IOException, InterruptedException {
         var limit = annotations != null ? MAX_PARSED_PICTURE_TAG : MAX_PARSED_TAG;
         for (var region : located) {
             var bytes = readRegion(tail, region, limit);
@@ -671,7 +690,7 @@ public final class TrailingTags {
      * @param maxBytes the largest tag read
      * @return the bytes, or {@code null} when the tag is too large or the source ends first
      */
-    private static byte[] readRegion(Tail tail, Region region, int maxBytes) {
+    private static byte[] readRegion(Tail tail, Region region, int maxBytes) throws IOException, InterruptedException {
         if (region.length() > maxBytes) {
             return null;
         }
@@ -773,8 +792,10 @@ public final class TrailingTags {
          * that the probes of a round ending there read.
          *
          * @param end the offset the block ends at
+         * @throws IOException if reading the source fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        public void load(long end) {
+        public void load(long end) throws IOException, InterruptedException {
             var start = Math.max(floor, end - TAIL_SIZE);
             if (direct || start < 0 || end <= start) {
                 return;
@@ -805,8 +826,10 @@ public final class TrailingTags {
          * @param target the destination
          * @param length the number of bytes
          * @return {@code true} when every byte was read
+         * @throws IOException if reading the source fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        public boolean read(long position, byte[] target, int length) {
+        public boolean read(long position, byte[] target, int length) throws IOException, InterruptedException {
             if (position < 0) {
                 return false;
             }

@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -73,7 +74,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("decodes the ID3 track of a transport stream at the packet times ffprobe reads")
-    void transportStream() {
+    void transportStream() throws IOException, InterruptedException {
         var file = Conformance.vector("fate-mpegts-id3.ts");
         var probed = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "packet=pts", "-of", "csv=p=0", file.toString())), StandardCharsets.UTF_8)

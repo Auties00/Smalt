@@ -11,6 +11,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -197,7 +198,7 @@ class Mp4EditListTest {
 
         @Test
         @DisplayName("presents the same over negative composition offsets, and keeps it through a remux")
-        void negativeOffsets() {
+        void negativeOffsets() throws IOException, InterruptedException {
             // version 1 ctts presenting every sample 100 earlier, with every edit's media time 100 earlier
             var ctts = new long[DISPLAY.length * 2];
             var offsets = new long[DISPLAY.length];
@@ -386,19 +387,19 @@ class Mp4EditListTest {
                 "fate-mov-empty_edit_5s.mp4", "fate-mov-aac-2048-priming.mov", "fate-mov-mov_neg_first_pts_discard.mov",
                 "fate-mov-invalid_elst_entry_count.mov", "fate-gapless-102400samples_qt-lc-aac.m4a"})
         @DisplayName("match ffprobe packet by packet")
-        void matchesFfprobe(String name) {
+        void matchesFfprobe(String name) throws Exception {
             ThirdPartyDemux.assertMatchesFfprobe(name, source -> new Mp4Demuxer(source));
         }
 
         @Test
         @DisplayName("keeps every sample of three edits that ffmpeg expands into repeated samples")
-        void threeEdits() {
+        void threeEdits() throws Exception {
             ThirdPartyDemux.assertSamples("fate-mov-mov-3elist.mov", source -> new Mp4Demuxer(source));
         }
 
         @Test
         @DisplayName("starts the presentation after an empty edit of five seconds, as ffprobe's start time")
-        void emptyEdit() {
+        void emptyEdit() throws Exception {
             var file = Conformance.vector("fate-mov-empty_edit_5s.mp4");
             var probe = ContainerProbe.probe(file);
             var demuxed = ContainerProbe.demux(file, source -> new Mp4Demuxer(source));
@@ -411,7 +412,7 @@ class Mp4EditListTest {
 
         @Test
         @DisplayName("skips the 2048 priming samples an edit list declares")
-        void priming() {
+        void priming() throws Exception {
             var demuxed = ContainerProbe.demux(Conformance.vector("fate-mov-aac-2048-priming.mov"),
                     source -> new Mp4Demuxer(source));
             assertEquals(2048, ((AudioTrack) demuxed.tracks().getFirst()).skipSamples());
@@ -419,7 +420,7 @@ class Mp4EditListTest {
 
         @Test
         @DisplayName("takes the encoder delay and the length from an iTunSMPB tag of data type 0")
-        void iTunesGapless() {
+        void iTunesGapless() throws Exception {
             // iTunSMPB " 00000000 00000840 000003C0 0000000000019000 ...": 2112 priming samples, 102400 samples
             var demuxed = ContainerProbe.demux(Conformance.vector("fate-gapless-102400samples_qt-lc-aac.m4a"),
                     source -> new Mp4Demuxer(source));
@@ -431,7 +432,7 @@ class Mp4EditListTest {
 
         @Test
         @DisplayName("announces the second sample description of a track on its first sample")
-        void multipleSampleDescriptions() {
+        void multipleSampleDescriptions() throws Exception {
             var ours = ThirdPartyDemux.assertSamples("fate-mov-multi-stsd-edits.mov", source -> new Mp4Demuxer(source));
             var packets = ours.order();
             var track = ours.tracks().getFirst();

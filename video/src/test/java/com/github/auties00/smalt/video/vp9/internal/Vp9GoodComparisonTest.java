@@ -100,7 +100,7 @@ class Vp9GoodComparisonTest {
     }
 
     /** Encodes a clip with this module's encoder; speed -1 stands for the best quality. */
-    static List<byte[]> smalt(List<YuvPicture> source, int kbps, int speed, boolean twoPass) {
+    static List<byte[]> smalt(List<YuvPicture> source, int kbps, int speed, boolean twoPass) throws Exception {
         var options = Vp9EncoderOptions.ofBitrate(kbps * 1000L).toBuilder().speed(Vp9EncoderSpeed.of(Math.max(speed, 0)))
                 .usage(speed < 0 ? Vp9EncoderUsage.BEST_QUALITY : Vp9EncoderUsage.GOOD_QUALITY).build();
         if (twoPass) {

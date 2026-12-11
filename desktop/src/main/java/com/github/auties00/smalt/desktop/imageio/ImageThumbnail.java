@@ -1,10 +1,12 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 
 /**
  * A thumbnail of an image read by {@link SmaltImageReader}: a thumbnail item of a HEIF file, or the
@@ -40,9 +42,10 @@ sealed interface ImageThumbnail {
          * Decodes the thumbnail.
          *
          * @return the picture
+         * @throws IOException if reading the source fails
          * @throws com.github.auties00.smalt.exception.MediaException if the thumbnail cannot be decoded
          */
-        Picture decode();
+        Picture decode() throws IOException;
     }
 
     /**
@@ -54,8 +57,12 @@ sealed interface ImageThumbnail {
      */
     record Jpeg(byte[] jpeg, int width, int height) implements Embedded {
         @Override
-        public Picture decode() {
-            return Images.decode(MediaSource.of(jpeg)).picture();
+        public Picture decode() throws IOException {
+            try {
+                return Images.decode(MediaSource.of(jpeg)).picture();
+            } catch (InterruptedException exception) {
+                throw Interruptions.restore(exception);
+            }
         }
     }
 

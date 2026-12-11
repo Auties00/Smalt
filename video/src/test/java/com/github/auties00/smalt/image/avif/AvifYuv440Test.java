@@ -8,6 +8,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.video.av1.Av1Encoder;
 import com.github.auties00.smalt.video.av1.Av1EncoderOptions;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +33,7 @@ class AvifYuv440Test {
 
     @Test
     @DisplayName("a 4:4:0 picture codes in 4:4:4, as its 4:4:4 conversion does")
-    void automatic() {
+    void automatic() throws IOException, InterruptedException {
         var picture = YuvPicture.allocate(40, 26, ChromaFormat.YUV440, false, ColorInfo.BT709_LIMITED);
         for (var i = 0; i < picture.y().length; i++) {
             picture.y()[i] = (byte) (16 + (i * 13) % 200);
@@ -51,7 +52,7 @@ class AvifYuv440Test {
 
     @Test
     @DisplayName("the AV1 encoder takes a 4:4:0 picture, converting it to its coded format")
-    void encoderInput() {
+    void encoderInput() throws Exception {
         var picture = YuvPicture.allocate(64, 48, ChromaFormat.YUV440, false, ColorInfo.BT709_LIMITED);
         java.util.Arrays.fill(picture.y(), (byte) 100);
         java.util.Arrays.fill(picture.u(), (byte) 120);

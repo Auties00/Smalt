@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.audio.AudioReader;
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -118,18 +119,18 @@ final class EncodedAudioInputStream extends AudioInputStream {
 
         @Override
         public int read(byte[] buffer, int offset, int length) throws IOException {
-            Objects.checkFromIndexSize(offset, length, buffer.length);
-            if (length == 0) {
-                return 0;
-            }
             try {
+                Objects.checkFromIndexSize(offset, length, buffer.length);
+                if (length == 0) {
+                    return 0;
+                }
                 var read = source.read(position, buffer, offset, length);
                 if (read > 0) {
                     position += read;
                 }
                 return read;
-            } catch (MediaException.Io exception) {
-                throw exception.getCause();
+            } catch (InterruptedException exception) {
+                throw Interruptions.restore(exception);
             }
         }
 

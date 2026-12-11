@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.ScriptedVideoDecoder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.video.VideoDecoder;
@@ -141,7 +142,7 @@ class AlphaVideoDecoderTest {
     }
 
     /** Collects a copy of every frame's alpha plane, or {@code null} for a frame without one. */
-    private static final class Frames implements Consumer<VideoFrame> {
+    private static final class Frames implements Throwing.Consumer<VideoFrame> {
         final List<Long> pts = new ArrayList<>();
         final List<byte[]> alpha = new ArrayList<>();
         final List<byte[]> luma = new ArrayList<>();
@@ -182,7 +183,7 @@ class AlphaVideoDecoderTest {
     class EightBit {
         @Test
         @DisplayName("the alpha plane of each frame is the luma of the alpha frame its packet carries")
-        void paired() {
+        void paired() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             for (var index = 0; index < 5; index++) {
@@ -198,7 +199,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("a packet without an alpha frame, or with a corrupt one, shows an opaque frame")
-        void opaqueFallbacks() {
+        void opaqueFallbacks() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             Codecs.decode(decoder, packet(0, plane(1), plane(2)), frames);
@@ -215,7 +216,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("an alpha frame the alpha decoder does not support or refuses over the limits shows an opaque frame")
-        void rejectedAlpha() {
+        void rejectedAlpha() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             var unsupported = plane(4);
@@ -232,7 +233,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("the alpha planes of frames the color decoder never shows are discarded, not paired later")
-        void staleAlpha() {
+        void staleAlpha() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             var corrupt = plane(1);
@@ -251,7 +252,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("an alpha frame of another size is ignored")
-        void otherSize() {
+        void otherSize() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(2, 2, 8, 0));
             var frames = new Frames();
             Codecs.decode(decoder, packet(0, plane(1), plane(2)), frames);
@@ -260,7 +261,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("frames a decoder delays are paired by timestamp, also when the alpha decoder delays less")
-        void delayed() {
+        void delayed() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 2), new LumaDecoder(WIDTH, HEIGHT, 8, 1));
             var frames = new Frames();
             for (var index = 0; index < 6; index++) {
@@ -276,7 +277,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("a corrupt color packet fails as the codec decoder does")
-        void corruptColor() {
+        void corruptColor() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var corrupt = plane(1);
             corrupt[0] = (byte) 0xEE;
@@ -289,7 +290,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("reuses the wrapped picture of a recycled decoder picture")
-        void reusesPictures() {
+        void reusesPictures() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             for (var index = 0; index < 8; index++) {
@@ -324,7 +325,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("8-bit alpha on a 10-bit frame is rescaled to 10 bits, rounding to nearest")
-        void eightOnTen() {
+        void eightOnTen() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 10, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             var alpha = new byte[]{0, 1, (byte) 127, (byte) 128, (byte) 200, (byte) 254, (byte) 255, 64};
@@ -339,7 +340,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("10-bit alpha on an 8-bit frame and on a 12-bit frame is rescaled")
-        void tenOnOthers() {
+        void tenOnOthers() throws Exception {
             var samples = new int[]{0, 1, 2, 511, 512, 1021, 1022, 1023};
             var narrow = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 10, 0));
             var frames = new Frames();
@@ -354,7 +355,7 @@ class AlphaVideoDecoderTest {
 
         @Test
         @DisplayName("10-bit alpha on a 10-bit frame is passed unchanged, and an opaque 10-bit frame is all 1023")
-        void same() {
+        void same() throws Exception {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 10, 0), new LumaDecoder(WIDTH, HEIGHT, 10, 0));
             var frames = new Frames();
             var samples = new int[]{0, 5, 9, 300, 600, 900, 1000, 1023};
@@ -369,11 +370,11 @@ class AlphaVideoDecoderTest {
 
     @Test
     @DisplayName("a frame of another picture type is passed on unchanged")
-    void otherPictures() {
+    void otherPictures() throws Exception {
         var rgba = RgbaPicture.allocate(WIDTH, HEIGHT, false);
         VideoDecoder color = new ScriptedVideoDecoder() {
             @Override
-            protected void script(Packet packet, Consumer<VideoFrame> output) {
+            protected void script(Packet packet, Consumer<VideoFrame> output) throws MediaException {
                 output.accept(new VideoFrame(rgba, packet.pts(), 1, true));
             }
         };

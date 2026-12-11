@@ -11,6 +11,7 @@ import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.TrackKind;
 
+import java.io.IOException;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -130,12 +131,13 @@ public final class AudioReader implements AutoCloseable {
      *
      * @param source the input, read by the reader and not closed by it
      * @return the reader, which the caller closes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no audio track, or
      * its audio codec is not decodable
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AudioReader open(MediaSource source) throws MediaException {
+    public static AudioReader open(MediaSource source) throws IOException, MediaException, InterruptedException {
         return open(source, AudioReaderOptions.defaults());
     }
 
@@ -147,13 +149,15 @@ public final class AudioReader implements AutoCloseable {
      * @return the reader, which the caller closes
      * @throws IllegalArgumentException if the sample format is not {@link SampleFormat#FLOAT} and
      * the options ask for a rate or layout other than the codec's
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no audio track, or
      * its audio codec is not decodable, or the sample format is {@link SampleFormat#INTEGER} and the
      * codec has no integer output
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AudioReader open(MediaSource source, AudioReaderOptions options) throws MediaException {
+    public static AudioReader open(MediaSource source, AudioReaderOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build());
@@ -181,9 +185,11 @@ public final class AudioReader implements AutoCloseable {
      * @param format the container the input was recognized as
      * @param options the reader options
      * @return the gain in dB, 0 when none applies
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static double replayGain(MediaSource source, ContainerFormat format, AudioReaderOptions options) {
+    private static double replayGain(MediaSource source, ContainerFormat format, AudioReaderOptions options)
+            throws IOException, InterruptedException {
         var mode = options.replayGain();
         if (mode.isEmpty() || !TagEditor.isSupported(format)) {
             return 0;
@@ -248,8 +254,10 @@ public final class AudioReader implements AutoCloseable {
     /**
      * {@return the duration of the audio this reader outputs as the container declares it, in
      * microseconds, or -1 when the container does not declare it}
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         return track.duration() >= 0 ? track.timeBase().toMicros(track.duration()) : demuxer.durationMicros();
     }
 
@@ -277,12 +285,13 @@ public final class AudioReader implements AutoCloseable {
      * until the next call, or {@code null} at the end of the audio
      * @throws IllegalStateException if the last {@link #seek(long)} failed, or the sample format is
      * not {@link SampleFormat#FLOAT}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt, too many consecutive packets are
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AudioBuffer read() throws MediaException {
+    public AudioBuffer read() throws IOException, MediaException, InterruptedException {
         requireFormat(SampleFormat.FLOAT);
         fill();
         var frames = decoder.read(block.planes(), 0, blockFrames);
@@ -309,12 +318,13 @@ public final class AudioReader implements AutoCloseable {
      * audio
      * @throws IllegalStateException if the last {@link #seek(long)} failed, or the sample format is
      * not {@link SampleFormat#INTEGER}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt, too many consecutive packets are
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public IntegerAudioBuffer readIntegers() throws MediaException {
+    public IntegerAudioBuffer readIntegers() throws IOException, MediaException, InterruptedException {
         requireFormat(SampleFormat.INTEGER);
         fill();
         if (decoder.available() == 0) {
@@ -335,12 +345,13 @@ public final class AudioReader implements AutoCloseable {
      * until the next call, or {@code null} at the end of the audio
      * @throws IllegalStateException if the last {@link #seek(long)} failed, or the sample format is
      * not {@link SampleFormat#DOUBLE}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt, too many consecutive packets are
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public DoubleAudioBuffer readDoubles() throws MediaException {
+    public DoubleAudioBuffer readDoubles() throws IOException, MediaException, InterruptedException {
         requireFormat(SampleFormat.DOUBLE);
         fill();
         var frames = decoder.readDoubles(doubleBlock.planes(), 0, blockFrames);
@@ -376,7 +387,7 @@ public final class AudioReader implements AutoCloseable {
     /**
      * Decodes packets until a whole block is ready or the audio ends.
      */
-    private void fill() {
+    private void fill() throws IOException, InterruptedException {
         var trackId = track.id();
         while (decoder.available() < blockFrames && !decoder.isDrained()) {
             var packet = demuxer.read();
@@ -406,7 +417,7 @@ public final class AudioReader implements AutoCloseable {
      * noise-substituted bands and AC-3 and E-AC-3 dithered mantissas may differ. A time before zero
      * seeks to the start; a time at or past the end makes the next {@code read()} return {@code null}.
      *
-     * <p>A seek that fails with {@link MediaException.Malformed} or {@link MediaException.Io} leaves
+     * <p>A seek that fails with {@link MediaException.Malformed} or {@link IOException} leaves
      * the reader unusable until a later seek succeeds: {@code read()} throws
      * {@link IllegalStateException} in between. A seek rejected with
      * {@link UnsupportedOperationException} changes nothing.
@@ -420,10 +431,11 @@ public final class AudioReader implements AutoCloseable {
      * @param micros the presentation time, in microseconds
      * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is
      * {@code false})
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (!demuxer.isSeekable()) {
             throw new UnsupportedOperationException(demuxer.format().name().toLowerCase(Locale.ROOT)
                     + " input cannot seek");
@@ -450,7 +462,7 @@ public final class AudioReader implements AutoCloseable {
      *
      * @return the timing
      */
-    private AudioStreamDecoder.Timing timing() {
+    private AudioStreamDecoder.Timing timing() throws IOException, InterruptedException {
         if (timing == null) {
             timing = AudioStreamDecoder.measure(demuxer, track, decoderOptions);
         }

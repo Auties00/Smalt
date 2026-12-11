@@ -14,6 +14,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.Rational;
 
+import java.io.IOException;
 import java.lang.reflect.Array;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -735,12 +736,13 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws IllegalArgumentException if the demuxer has no track with the track's identifier
      * @throws UnsupportedOperationException if the demuxer cannot seek ({@link Demuxer#isSeekable()} is
      * {@code false})
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container or too many consecutive packets are corrupt
      * @throws MediaException.Unsupported if the codec is not decodable
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Timing measure(Demuxer demuxer, AudioTrack track, AudioStreamDecoderOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(demuxer, "demuxer");
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
@@ -1142,8 +1144,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws NullPointerException if a plane is {@code null}
      * @throws IllegalArgumentException if the plane count differs from the layout's channel count
      * or {@code frames} is negative
-     * @throws IndexOutOfBoundsException if a plane cannot hold the samples moved
      * @throws IllegalStateException if the output is not {@link SampleFormat#INTEGER}
+     * @throws IndexOutOfBoundsException if a plane cannot hold the samples moved
      */
     public int readIntegers(int[][] planes, int offset, int frames) {
         if (format != SampleFormat.INTEGER) {
@@ -1167,8 +1169,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws NullPointerException if a plane is {@code null}
      * @throws IllegalArgumentException if the plane count differs from the layout's channel count
      * or {@code frames} is negative
-     * @throws IndexOutOfBoundsException if a plane cannot hold the samples moved
      * @throws IllegalStateException if the output is not {@link SampleFormat#DOUBLE}
+     * @throws IndexOutOfBoundsException if a plane cannot hold the samples moved
      */
     public int readDoubles(double[][] planes, int offset, int frames) {
         if (format != SampleFormat.DOUBLE) {

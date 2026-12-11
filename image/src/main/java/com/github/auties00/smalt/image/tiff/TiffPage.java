@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.tiff.internal.TiffLayout;
 import com.github.auties00.smalt.image.tiff.internal.TiffTags;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
 
+import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -163,9 +164,11 @@ public final class TiffPage {
      *
      * @param index the page index
      * @param directory the directory of the page
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a tag has an invalid type or truncated values
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private TiffPage(int index, TiffDirectory directory) {
+    private TiffPage(int index, TiffDirectory directory) throws IOException, InterruptedException {
         this.index = index;
         this.width = (int) Math.clamp(directory.longValue(TiffTags.IMAGE_WIDTH, 0), 0, Integer.MAX_VALUE);
         this.height = (int) Math.clamp(directory.longValue(TiffTags.IMAGE_LENGTH, 0), 0, Integer.MAX_VALUE);
@@ -210,9 +213,11 @@ public final class TiffPage {
      * @param index the page index
      * @param directory the directory of the page
      * @return the page
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a tag has an invalid type or truncated values
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static TiffPage of(int index, TiffDirectory directory) {
+    static TiffPage of(int index, TiffDirectory directory) throws IOException, InterruptedException {
         return new TiffPage(index, directory);
     }
 
@@ -427,7 +432,7 @@ public final class TiffPage {
      * @param directory the image file directory of the page
      * @return the density, or {@code null} when absent or invalid
      */
-    static PixelDensity density(TiffDirectory directory) {
+    static PixelDensity density(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             return TiffExif.density(directory.doubleValue(TiffTags.X_RESOLUTION, Double.NaN),
                     directory.doubleValue(TiffTags.Y_RESOLUTION, Double.NaN),

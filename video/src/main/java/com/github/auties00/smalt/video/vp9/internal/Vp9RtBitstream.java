@@ -91,7 +91,7 @@ final class Vp9RtBitstream {
      * The number of booleans {@link #recorder} holds, published after every superblock, or
      * {@link Integer#MAX_VALUE} once the tile is recorded.
      */
-    private final Vp9Wavefront recorded = new Vp9Wavefront(1, true);
+    private final Vp9Wavefront recorded = new Vp9Wavefront(1);
 
     /**
      * The number of booleans of the recorded tile, valid once {@link #recorded} publishes

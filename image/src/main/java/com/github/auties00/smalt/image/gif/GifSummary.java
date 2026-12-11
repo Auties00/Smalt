@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.gif;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 
 /**
  * Summarizes a GIF datastream from one pass over its block structure, skipping the image data.
@@ -33,9 +34,11 @@ record GifSummary(int width, int height, int frames, int loopCount, boolean hasA
      * @param source the input
      * @param limits the limits applied to the scan
      * @return the summary
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static GifSummary scan(MediaSource source, MediaLimits limits) {
+    static GifSummary scan(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         var reader = new GifReader(source, limits);
         reader.readHeader();
         var frame = new GifFrame();

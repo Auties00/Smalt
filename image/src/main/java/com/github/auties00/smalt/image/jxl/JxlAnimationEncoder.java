@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.jxl.internal.header.ImageHeader;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -103,7 +104,7 @@ public final class JxlAnimationEncoder {
             }
 
             @Override
-            public void finish() {
+            public void finish() throws IOException, InterruptedException {
                 if (done) {
                     throw new IllegalStateException("the animation is finished");
                 }
@@ -320,9 +321,10 @@ public final class JxlAnimationEncoder {
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the animation is finished
-     * @throws MediaException.Io if writing the sink fails
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish(MediaSink sink) {
+    public void finish(MediaSink sink) throws IOException, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }

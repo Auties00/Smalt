@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -300,7 +301,7 @@ class SubtitleTextTest {
 
         @Test
         @DisplayName("cuts overlapping cues into gapless segments starting at zero")
-        void segments() {
+        void segments() throws IOException, InterruptedException {
             var segments = new ArrayList<String>();
             var segmenter = new CueSegmenter<String>((start, end, cues) -> segments.add(start + "-" + end + cues));
             segmenter.offer(1000, 5000, "a");
@@ -315,7 +316,7 @@ class SubtitleTextTest {
 
         @Test
         @DisplayName("joins the pieces of split cues and ends a cue of unknown duration at the next one")
-        void merger() {
+        void merger() throws IOException, InterruptedException {
             var out = new ArrayList<SubtitleCue>();
             var merger = new CueMerger(out::add);
             merger.offer(SubtitleCue.of(0, 1000, "a"));

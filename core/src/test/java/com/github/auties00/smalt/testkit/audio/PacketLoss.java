@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -139,7 +140,7 @@ public final class PacketLoss {
      * @param planes the samples of every channel
      * @return the track and packets
      */
-    public static Encoded encode(AudioEncoder encoder, float[][] planes) {
+    public static Encoded encode(AudioEncoder encoder, float[][] planes) throws Exception {
         var packets = new ArrayList<Packet>();
         var rate = encoder.sampleRate();
         var layout = encoder.layout();
@@ -166,7 +167,7 @@ public final class PacketLoss {
      * @param packets the packets
      * @return the decode
      */
-    public static Decoded decode(AudioDecoder decoder, List<Packet> packets) {
+    public static Decoded decode(AudioDecoder decoder, List<Packet> packets) throws Exception {
         return decode(decoder, packets, Set.of(), null);
     }
 
@@ -181,14 +182,15 @@ public final class PacketLoss {
      * {@code lost} is empty
      * @return the decode
      */
-    public static Decoded decode(AudioDecoder decoder, List<Packet> packets, Set<Integer> lost, Decoded reference) {
+    public static Decoded decode(AudioDecoder decoder, List<Packet> packets, Set<Integer> lost, Decoded reference)
+            throws Exception {
         var collected = new ArrayList<float[][]>();
         var starts = new int[packets.size()];
         var lengths = new int[packets.size()];
         var runs = new ArrayList<Run>();
         var position = new int[1];
         var format = new Object[2];
-        java.util.function.Consumer<AudioBuffer> sink = buffer -> {
+        Throwing.Consumer<AudioBuffer> sink = buffer -> {
             var frames = buffer.frames();
             var copy = new float[buffer.channels()][];
             for (var c = 0; c < copy.length; c++) {
@@ -372,7 +374,7 @@ public final class PacketLoss {
      * @return the lossy decode
      */
     public static Decoded assertConceals(Supplier<AudioDecoder> decoders, List<Packet> packets, Set<Integer> lost,
-                                         Bounds bounds) {
+                                         Bounds bounds) throws Exception {
         Decoded reference;
         try (var decoder = decoders.get()) {
             assertTrue(decoder.supportsConcealment(), "the decoder supports concealment");

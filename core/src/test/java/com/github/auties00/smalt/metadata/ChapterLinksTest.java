@@ -12,6 +12,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -59,7 +60,7 @@ class ChapterLinksTest {
 
     @Test
     @DisplayName("ID3v2 CHAP frames store the URL and image in WXXX and APIC sub-frames")
-    void id3(@TempDir Path directory) {
+    void id3(@TempDir Path directory) throws IOException, InterruptedException {
         var file = TagFixtures.copy(TagFixtures.audio("mp3", List.of()), directory);
         var tags = TagEditor.read(file);
         assertEquals(2, tags.chapters().size());
@@ -83,7 +84,7 @@ class ChapterLinksTest {
 
     @Test
     @DisplayName("QuickTime chapter text samples store the URL in an href box")
-    void quickTime(@TempDir Path directory) {
+    void quickTime(@TempDir Path directory) throws IOException, InterruptedException {
         var file = TagFixtures.copy(TagFixtures.audio("m4a", List.of()), directory);
         var tags = TagEditor.read(file);
         assertEquals(2, tags.chapters().size());
@@ -108,7 +109,7 @@ class ChapterLinksTest {
 
     @Test
     @DisplayName("Matroska chapters store the skip type as ChapterSkipType, in a version 5 file")
-    void matroskaSkipType() throws IOException {
+    void matroskaSkipType() throws Exception {
         var chapters = List.of(Chapter.of(0, 500_000, "Opening").withSkipType(Chapter.SkipType.OPENING_CREDITS),
                 Chapter.of(500_000, 1_500_000, "Story").withSkipType(Chapter.SkipType.NO_SKIPPING),
                 Chapter.of(1_500_000, 2_000_000, "Credits").withSkipType(Chapter.SkipType.END_CREDITS));
@@ -117,7 +118,7 @@ class ChapterLinksTest {
         try (var muxer = new MatroskaMuxer(sink)) {
             source.tracks().forEach(muxer::addTrack);
             muxer.setTags(MediaTags.builder().chapters(chapters).build());
-            source.order().forEach(muxer::writePacket);
+            Throwing.forEach(source.order(), muxer::writePacket);
             muxer.finish();
         }
         var output = MuxSupport.validated("chapter-skip", sink.toByteArray());
@@ -148,7 +149,7 @@ class ChapterLinksTest {
 
     @Test
     @DisplayName("reads the ChapterSkipType of a chapters file mkvmerge muxed")
-    void mkvmergeSkipType() throws IOException {
+    void mkvmergeSkipType() throws IOException, InterruptedException {
         Oracle.assume("mkvmerge");
         var directory = Files.createTempDirectory("mkvmerge-skip");
         var input = Files.write(directory.resolve("input.mka"),

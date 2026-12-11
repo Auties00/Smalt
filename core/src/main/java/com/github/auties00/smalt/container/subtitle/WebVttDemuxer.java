@@ -8,6 +8,7 @@ import com.github.auties00.smalt.internal.subtitle.WebVttText;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -27,11 +28,12 @@ public final class WebVttDemuxer extends CueFileDemuxer {
      * Opens a WebVTT file under the default limits.
      *
      * @param source the input
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with the WebVTT signature
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public WebVttDemuxer(MediaSource source) throws MediaException {
+    public WebVttDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -40,11 +42,13 @@ public final class WebVttDemuxer extends CueFileDemuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the limits and the text encoding
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with the WebVTT signature
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public WebVttDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public WebVttDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(WebVttText.parse(TextFiles.decodeVerbatim(readBytes(source, options), options.charset().orElse(null))));
     }
 

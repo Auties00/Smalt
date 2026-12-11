@@ -6,6 +6,7 @@ import com.github.auties00.smalt.internal.field.Plane;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FieldOrder;
+import java.io.IOException;
 
 /**
  * Converts frames to a constant rate: tick {@code k} is output at {@code k / rate}, showing the last
@@ -59,7 +60,8 @@ final class RateStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) {
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+            InterruptedException {
         if (last == null) {
             last = PictureCopy.copy(picture, null);
             lastTime = time;
@@ -79,7 +81,7 @@ final class RateStep implements FrameSink {
      * @param time the time the ticks end at, exclusive
      * @param following the frame presented at {@code time}, or {@code null} to repeat {@link #last}
      */
-    private void emitUpTo(long time, Picture following) {
+    private void emitUpTo(long time, Picture following) throws IOException, InterruptedException {
         while (true) {
             var tickTime = tick.rescale(nextTick, timeBase);
             if (tickTime >= time) {
@@ -117,7 +119,7 @@ final class RateStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) {
+    public void finish(long end) throws IOException, InterruptedException {
         if (last != null) {
             emitUpTo(end, null);
         }

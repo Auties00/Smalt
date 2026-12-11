@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -47,7 +48,7 @@ public final class PrefixedSource implements MediaSource, LocalSource, ForwardOn
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -78,7 +79,7 @@ public final class PrefixedSource implements MediaSource, LocalSource, ForwardOn
     }
 
     @Override
-    public int readOnce(long position, byte[] buffer, int offset, int length) {
+    public int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position >= prefix.length) {
             return range.readOnce(position - prefix.length, buffer, offset, length);

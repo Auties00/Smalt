@@ -43,7 +43,7 @@ class FlacCuesheetTest {
         return Fixtures.read(Fixtures.tone("flac", 440, RATE, 2, 10, List.of("-c:a", "flac", "-sample_fmt", "s16")));
     }
 
-    private static List<Chapter> chapters(byte[] file) {
+    private static List<Chapter> chapters(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new FlacDemuxer(MediaSource.of(file))) {
             return demuxer.chapters();
         }
@@ -53,13 +53,17 @@ class FlacCuesheetTest {
         return samples * 1_000_000L / RATE;
     }
 
-    private static byte[] withTags(byte[] file, MediaTags tags) {
+    private static byte[] withTags(byte[] file, MediaTags tags) throws IOException, InterruptedException {
         var source = MuxSupport.demux(file);
         var sink = MediaSink.memory();
         try (var muxer = new RawMuxer(sink)) {
-            source.tracks().forEach(muxer::addTrack);
+            for (var element : source.tracks()) {
+                muxer.addTrack(element);
+            }
             muxer.setTags(tags);
-            source.order().forEach(muxer::writePacket);
+            for (var element : source.order()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
@@ -160,7 +164,7 @@ class FlacCuesheetTest {
 
     @Test
     @DisplayName("reads the cue sheet metaflac imports from a CD cue file")
-    void metaflacImport() throws IOException {
+    void metaflacImport() throws IOException, InterruptedException {
         Oracle.assume("metaflac");
         var directory = Files.createTempDirectory("flac-cuesheet");
         var file = directory.resolve("tone.flac");
@@ -196,7 +200,7 @@ class FlacCuesheetTest {
 
     @Test
     @DisplayName("writes chapters as a cue sheet that metaflac exports with the same offsets")
-    void metaflacExport() throws IOException {
+    void metaflacExport() throws IOException, InterruptedException {
         var chapters = List.of(Chapter.of(0, 2_500_000, "first"), Chapter.of(2_500_000, 6_000_000, "second"),
                 Chapter.of(6_000_000, 10_000_000, "third"));
         var tags = MediaTags.builder().add("title", "cues").chapters(chapters).build();
@@ -221,7 +225,7 @@ class FlacCuesheetTest {
 
     @Test
     @DisplayName("prefers chapter comments over the cue sheet, and keeps a damaged cue sheet from failing")
-    void precedence() {
+    void precedence() throws IOException, InterruptedException {
         var body = FlacCuesheet.encode(List.of(Chapter.of(0, 4_000_000, null), Chapter.of(4_000_000, 10_000_000, null)),
                 RATE, 10L * RATE);
         var cueOnly = insertBlock(flac(), 5, body);

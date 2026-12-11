@@ -10,6 +10,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -43,9 +44,11 @@ final class WebpFile implements ImageFile {
      *
      * @param source the WebP file
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the RIFF structure is invalid
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    WebpFile(MediaSource source, MediaLimits limits) {
+    WebpFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.limits = limits;
         this.file = ImageFiles.read(source, 0, source.size(), limits);
         WebpContainer.parse(file);

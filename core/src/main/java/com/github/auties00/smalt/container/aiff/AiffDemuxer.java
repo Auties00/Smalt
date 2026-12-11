@@ -21,6 +21,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -150,12 +151,13 @@ public final class AiffDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file is not a valid AIFF file
      * @throws MediaException.Unsupported if the file uses an unsupported compression type
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AiffDemuxer(MediaSource source) throws MediaException {
+    public AiffDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -164,16 +166,18 @@ public final class AiffDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file is not a valid AIFF file
      * @throws MediaException.Unsupported if the file uses an unsupported compression type
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AiffDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public AiffDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private AiffDemuxer(MediaSource source, MediaLimits limits) {
+    private AiffDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         try {
@@ -353,9 +357,11 @@ public final class AiffDemuxer implements Demuxer {
      *
      * @param reader the reader positioned at the value
      * @return the rate rounded to the nearest integer
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the rate is not a positive value that fits an {@code int}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static int extendedToRate(SourceReader reader) {
+    static int extendedToRate(SourceReader reader) throws IOException, InterruptedException {
         var signAndExponent = reader.u16be();
         var mantissa = reader.u64be();
         var exponent = signAndExponent & 0x7FFF;
@@ -425,7 +431,8 @@ public final class AiffDemuxer implements Demuxer {
      * @return {@code previous} when there was one, otherwise the payload, or {@code null} when it is larger than
      * {@value #MAX_TEXT_SIZE} bytes or runs past the source
      */
-    private static byte[] chunk(SourceReader reader, long chunkSize, byte[] previous) {
+    private static byte[] chunk(SourceReader reader, long chunkSize, byte[] previous) throws IOException,
+            InterruptedException {
         if (previous != null || chunkSize > MAX_TEXT_SIZE || chunkSize > reader.remaining()) {
             return previous;
         }
@@ -440,7 +447,8 @@ public final class AiffDemuxer implements Demuxer {
      * @param key the metadata key
      * @param tags receives the text
      */
-    private static void text(SourceReader reader, long chunkSize, String key, Map<String, String> tags) {
+    private static void text(SourceReader reader, long chunkSize, String key, Map<String, String> tags)
+            throws IOException, InterruptedException {
         if (chunkSize == 0 || chunkSize > MAX_TEXT_SIZE || chunkSize > reader.remaining()) {
             return;
         }
@@ -521,7 +529,7 @@ public final class AiffDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             if (frameIndex >= totalFrames) {
                 return null;

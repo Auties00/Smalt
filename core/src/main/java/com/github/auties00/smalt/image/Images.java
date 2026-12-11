@@ -12,6 +12,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
@@ -54,9 +55,10 @@ public final class Images {
      *
      * @param source the input
      * @return the recognized format, or empty when the bytes match no known image format
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Optional<ImageFormat> detect(MediaSource source) {
+    public static Optional<ImageFormat> detect(MediaSource source) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         var header = new byte[ImageFormat.DETECTION_LENGTH];
         var length = 0;
@@ -81,15 +83,15 @@ public final class Images {
      * @param brands the format its brands give
      * @return the format of the coding of the image it shows, or {@code brands} when that is unknown or the
      * structure cannot be read
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static ImageFormat heifFamily(MediaSource source, ImageFormat brands) {
+    private static ImageFormat heifFamily(MediaSource source, ImageFormat brands) throws IOException,
+            InterruptedException {
         try {
             var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
             var family = HeifImageCodec.formatOf(source, file, MediaLimits.DEFAULT);
             return family == null ? brands : family;
-        } catch (MediaException.Io exception) {
-            throw exception;
         } catch (RuntimeException exception) {
             // the decoder the brands name reports the defect when it reads the file
             return brands;
@@ -102,9 +104,10 @@ public final class Images {
      *
      * @param file the file, opened for the call and closed before it returns
      * @return the recognized format, or empty when the bytes match no known image format
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws IOException if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Optional<ImageFormat> detect(Path file) {
+    public static Optional<ImageFormat> detect(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file)) {
             return detect(source);
         }
@@ -163,11 +166,12 @@ public final class Images {
      * @param source the input
      * @return the summary
      * @throws NullPointerException       if {@code source} is {@code null}
+     * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the headers are corrupt
      * @throws MediaException.Unsupported if the format is unknown or not decodable
-     * @throws MediaException.Io          if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source) throws MediaException {
+    public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return provider(source).probe(source);
     }
 
@@ -176,11 +180,12 @@ public final class Images {
      *
      * @param file the file, opened for the call and closed before it returns
      * @return the summary
+     * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the format is unknown or not decodable
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(Path file) throws MediaException {
+    public static ImageInfo probe(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file)) {
             return probe(source);
         }
@@ -193,12 +198,13 @@ public final class Images {
      * @param source the input
      * @return the decoded image in its format's native picture representation
      * @throws NullPointerException         if {@code source} is {@code null}
+     * @throws IOException            if reading the source fails
      * @throws MediaException.Malformed     if the image is corrupt
      * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws MediaException.Io            if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source) throws MediaException {
+    public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -213,12 +219,14 @@ public final class Images {
      * @return the decoded image in its format's native picture representation
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         var format = format(source);
         return decode(decoderOf(format), format, source, options);
@@ -230,12 +238,13 @@ public final class Images {
      *
      * @param file the file, opened for the call and closed before it returns
      * @return the decoded image in its format's native picture representation
+     * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(Path file) throws MediaException {
+    public static DecodedImage decode(Path file) throws IOException, MediaException, InterruptedException {
         return decode(file, ImageDecoderOptions.defaults());
     }
 
@@ -246,12 +255,14 @@ public final class Images {
      * @param options the limits, the reduced-size hint, the region and the other decoding settings
      * @return the decoded image in its format's native picture representation
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws MediaException.Io if the file cannot be opened or read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(Path file, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(Path file, ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return decode(source, options);
@@ -267,10 +278,12 @@ public final class Images {
      * @throws MediaException.Malformed     if the image is corrupt
      * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws MediaException.Io            if reading the source fails
+     * @throws IOException            if reading the source fails
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source) throws MediaException {
+    public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -287,12 +300,14 @@ public final class Images {
      * @param options the limits and the bit depth choice; the reduced-size hint and the region are ignored
      * @return the reader, which the caller closes
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws IOException            if reading the source fails
      * @throws MediaException.Malformed     if the image is corrupt
      * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws MediaException.Io            if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         var full = options.toBuilder().fullSize().wholeImage().build();
         var provider = provider(source);
@@ -312,10 +327,11 @@ public final class Images {
      * @throws MediaException.Malformed     if the image is corrupt
      * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
-     * @throws MediaException.Io            if reading the source fails
+     * @throws IOException            if reading the source fails
      * @see #openPages(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader openPages(MediaSource source) throws MediaException {
+    public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 
@@ -340,12 +356,14 @@ public final class Images {
      * page
      * @return the reader, which the caller closes
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws IOException            if reading the source fails
      * @throws MediaException.Malformed     if the image is corrupt
      * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
-     * @throws MediaException.Io            if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         var format = format(source);
         var provider = decoderOf(format);
@@ -372,12 +390,15 @@ public final class Images {
      * @param format  the format to produce
      * @return the complete encoded image
      * @throws NullPointerException       if an argument is {@code null}
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the format is not encodable
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(Picture picture, ImageFormat format)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, format, ImageEncoderOptions.defaults());
     }
 
@@ -394,15 +415,18 @@ public final class Images {
      * @throws NullPointerException       if an argument is {@code null}
      * @throws IllegalArgumentException   if the color profile does not describe the picture, or the
      *                                    EXIF block exceeds what the format stores
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the format is not encodable, or cannot honor the
      *                                    options (a lossless picture with more bits per sample than
      *                                    the format holds, unless its samples are exactly those of an
      *                                    8-bit picture)
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encode(picture, format, options, sink);
         return sink.toByteArray();
@@ -428,16 +452,18 @@ public final class Images {
      * @throws IllegalArgumentException   if the color profile does not describe the picture, or the
      *                                    EXIF block exceeds what the format stores (65527 bytes in
      *                                    JPEG)
+     * @throws IOException          if writing the sink fails
      * @throws MediaException.Unsupported if the format is not encodable, or cannot honor the
      *                                    options (a lossless picture with more bits per sample than
      *                                    the format holds, unless its samples are exactly those of an
      *                                    8-bit picture)
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
-     * @throws MediaException.Io          if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(options, "options");
@@ -572,11 +598,12 @@ public final class Images {
      * @return the first provider whose {@link ImageCodecProvider#decodes(ImageFormat)} accepts the
      *         recognized format
      * @throws NullPointerException       if {@code source} is {@code null}
+     * @throws IOException          if reading the source fails
      * @throws MediaException.Unsupported if the bytes match no known image format, or no provider
      *                                    decodes the recognized one
-     * @throws MediaException.Io          if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static ImageCodecProvider provider(MediaSource source) {
+    private static ImageCodecProvider provider(MediaSource source) throws IOException, InterruptedException {
         return decoderOf(format(source));
     }
 
@@ -585,10 +612,11 @@ public final class Images {
      *
      * @param source the input
      * @return the format
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the bytes match no known image format
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static ImageFormat format(MediaSource source) {
+    private static ImageFormat format(MediaSource source) throws IOException, InterruptedException {
         return detect(source).orElseThrow(() ->
                 new MediaException.Unsupported.Feature("unknown image", "the input is not a recognized image format"));
     }
@@ -619,7 +647,7 @@ public final class Images {
      * @return the decoded image
      */
     private static DecodedImage decode(ImageCodecProvider provider, ImageFormat format, MediaSource source,
-                                       ImageDecoderOptions options) {
+                                       ImageDecoderOptions options) throws IOException, InterruptedException {
         if (options.region().isEmpty() || provider.decodesRegions(format)) {
             return provider.decode(source, options);
         }
@@ -736,7 +764,7 @@ public final class Images {
         }
 
         @Override
-        public ImageInfo probe(int index) {
+        public ImageInfo probe(int index) throws IOException, InterruptedException {
             Objects.checkIndex(index, 1);
             var info = provider.probe(source);
             return new ImageInfo(info.format(), info.width(), info.height(), info.hasAlpha(), false, 1,
@@ -744,7 +772,7 @@ public final class Images {
         }
 
         @Override
-        public DecodedImage read(int index) {
+        public DecodedImage read(int index) throws IOException, InterruptedException {
             Objects.checkIndex(index, 1);
             return decode(provider, format, source, options);
         }

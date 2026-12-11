@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * decodes exactly as without the loss.
  */
 class VorbisConcealmentTest {
-    static PacketLoss.Encoded encode(int rate, int channels, float quality, double seconds) {
+    static PacketLoss.Encoded encode(int rate, int channels, float quality, double seconds) throws Exception {
         var options = VorbisEncoderOptions.ofQuality(quality).toBuilder()
                 .format(rate, ChannelLayout.defaultFor(channels)).build();
         try (var encoder = new VorbisEncoder(options)) {
@@ -33,7 +33,7 @@ class VorbisConcealmentTest {
     @ParameterizedTest(name = "{0} Hz {1} channels quality {2}")
     @CsvSource({"44100, 2, 0.4", "48000, 1, 0.1", "22050, 2, 0.7", "8000, 1, 0.2"})
     @DisplayName("conceals bursts and a random trace without clicks and recovers exactly")
-    void traces(int rate, int channels, float quality) {
+    void traces(int rate, int channels, float quality) throws Exception {
         var encoded = encode(rate, channels, quality, 4);
         var packets = encoded.packets();
         var bounds = new PacketLoss.Bounds(false, 2.5, 6, rate / 200, 12, 1, 100);
@@ -45,7 +45,7 @@ class VorbisConcealmentTest {
 
     @Test
     @DisplayName("conceals in units of half the last block and keeps the length of a run of long blocks")
-    void units() {
+    void units() throws Exception {
         var encoded = encode(44100, 2, 0.4f, 2);
         var packets = encoded.packets();
         var reference = PacketLoss.decode(new VorbisDecoder(encoded.track()), packets);
@@ -83,7 +83,7 @@ class VorbisConcealmentTest {
 
     @Test
     @DisplayName("fades a long loss to silence")
-    void fades() {
+    void fades() throws Exception {
         var encoded = encode(48000, 1, 0.3f, 2);
         var packets = encoded.packets();
         var decoder = new VorbisDecoder(encoded.track());

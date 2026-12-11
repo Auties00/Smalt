@@ -14,6 +14,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -77,7 +78,7 @@ class FragmentedMp4MuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputs")
     @DisplayName("remuxes every packet with exact presentation times and decodes cleanly with ffmpeg")
-    void remux(String name, String extension, List<String> codecs) {
+    void remux(String name, String extension, List<String> codecs) throws Exception {
         var input = Fixtures.read(Fixtures.testVideo(extension, 160, 120, 3, codecs));
         var source = MuxSupport.demux(input);
         var output = MuxSupport.toMemory(source.tracks(), source.order(),
@@ -117,7 +118,7 @@ class FragmentedMp4MuxerTest {
 
     @Test
     @DisplayName("starts every fragment with a video key frame")
-    void keyframeAligned() {
+    void keyframeAligned() throws IOException, InterruptedException {
         var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 4, List.of("-c:v", "libx264", "-g", "20", "-c:a", "aac")));
         var source = MuxSupport.demux(input);
         var segments = new ArrayList<Segment>();
@@ -149,7 +150,7 @@ class FragmentedMp4MuxerTest {
 
     @Test
     @DisplayName("writes CMAF track files with cmfc and cmfs brands, one track each")
-    void cmaf() {
+    void cmaf() throws IOException, InterruptedException {
         var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 3, List.of("-c:v", "libx264", "-g", "30", "-an")));
         var source = MuxSupport.demux(input);
         var bodies = new ArrayList<byte[]>();
@@ -173,7 +174,9 @@ class FragmentedMp4MuxerTest {
             assertEquals(layout.get(2).size() + layout.get(3).size(), referenced, "sidx references the fragment");
         }
         var joined = new ByteArrayOutputStream();
-        bodies.forEach(joined::writeBytes);
+        for (var element : bodies) {
+            joined.writeBytes(element);
+        }
         MuxSupport.assertFfmpegClean("cmaf.mp4", joined.toByteArray());
         var twoTracks = new FragmentedMp4Muxer(MediaSink.memory(), FragmentedMp4MuxerOptions.cmaf());
         twoTracks.addTrack(source.tracks().getFirst());
@@ -182,7 +185,7 @@ class FragmentedMp4MuxerTest {
 
     @Test
     @DisplayName("writes the same fragments to a stream, and indexes a seekable file with mehd, sidx and mfra")
-    void streamingAndIndexes() {
+    void streamingAndIndexes() throws Exception {
         var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 3, List.of("-c:v", "libx264", "-g", "30", "-c:a", "aac")));
         var source = MuxSupport.demux(input);
         var options = FragmentedMp4MuxerOptions.builder()
@@ -229,7 +232,7 @@ class FragmentedMp4MuxerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("files")
         @DisplayName("lays out ftyp, moov, one sidx referencing every fragment, then the fragments")
-        void layout(String name, List<String> codecs, FragmentedMp4MuxerOptions base) {
+        void layout(String name, List<String> codecs, FragmentedMp4MuxerOptions base) throws Exception {
             var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 5, codecs));
             var source = MuxSupport.demux(input);
             var options = base.toBuilder().fragmentMicros(1_000_000).build();
@@ -282,7 +285,7 @@ class FragmentedMp4MuxerTest {
 
         @Test
         @DisplayName("writes the same file to a streaming sink, without the mehd it cannot patch")
-        void streaming() {
+        void streaming() throws Exception {
             var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 3, List.of("-c:v", "libx264", "-g", "30", "-an")));
             var source = MuxSupport.demux(input);
             var options = FragmentedMp4MuxerOptions.dashOnDemand().toBuilder().fragmentMicros(1_000_000).build();
@@ -295,7 +298,7 @@ class FragmentedMp4MuxerTest {
 
         @Test
         @DisplayName("needs a MediaSink output and reports no layout before finishing")
-        void constraints() {
+        void constraints() throws IOException {
             var options = FragmentedMp4MuxerOptions.dashOnDemand();
             assertThrows(IllegalArgumentException.class, () -> new FragmentedMp4Muxer(segment -> MediaSink.memory(), options));
             var muxer = new FragmentedMp4Muxer(MediaSink.memory(), options);
@@ -311,7 +314,7 @@ class FragmentedMp4MuxerTest {
     class Timing {
         @Test
         @DisplayName("keeps AAC priming as an edit list and the trimmed duration on a seekable sink")
-        void aacPriming() {
+        void aacPriming() throws Exception {
             var input = Fixtures.read(Fixtures.tone("m4a", 440, 44_100, 2, 1.3, List.of("-c:a", "aac")));
             var source = MuxSupport.demux(input);
             var original = (AudioTrack) source.tracks().getFirst();
@@ -331,7 +334,7 @@ class FragmentedMp4MuxerTest {
 
         @Test
         @DisplayName("derives decoding times of presentation-timed H.264 from Matroska")
-        void ptsOnly() {
+        void ptsOnly() throws Exception {
             var input = Fixtures.read(Fixtures.testVideo("mkv", 160, 120, 3, List.of("-c:v", "libx264", "-bf", "3", "-g", "30", "-an")));
             var source = MuxSupport.demux(input);
             assertEquals(Packet.NO_TIMESTAMP, source.order().get(1).dts());
@@ -348,7 +351,7 @@ class FragmentedMp4MuxerTest {
 
         @Test
         @DisplayName("remuxes Ogg Opus with its pre-skip in the edit list")
-        void oggOpus() {
+        void oggOpus() throws Exception {
             var input = Fixtures.read(Fixtures.tone("ogg", 440, 48_000, 1, 1.01, List.of("-c:a", "libopus")));
             var source = MuxSupport.demux(input);
             var output = MuxSupport.toMemory(source.tracks(), source.order(), FragmentedMp4Muxer::new);
@@ -371,7 +374,7 @@ class FragmentedMp4MuxerTest {
     class Edges {
         @Test
         @DisplayName("writes only the initialization segment for tracks without packets")
-        void empty() {
+        void empty() throws Exception {
             var input = Fixtures.read(Fixtures.tone("m4a", 440, 44_100, 2, 0.2, List.of("-c:a", "aac")));
             var track = MuxSupport.demux(input).tracks().getFirst();
             var output = MuxSupport.toMemory(List.of(track), List.of(), FragmentedMp4Muxer::new);
@@ -381,7 +384,7 @@ class FragmentedMp4MuxerTest {
 
         @Test
         @DisplayName("rejects unsupported codecs, undeclared tracks, decreasing and overflowing timestamps")
-        void rejections() {
+        void rejections() throws IOException, InterruptedException {
             try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {
                 assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(eightBitPcm(0)));
                 assertFalse(FragmentedMp4Muxer.supports(Codec.VORBIS));
@@ -428,7 +431,7 @@ class FragmentedMp4MuxerTest {
 
     @Test
     @DisplayName("Mp4Muxer and FragmentedMp4Muxer give Ogg Opus the pre-skip once as edit media time")
-    void oggOpusEdit() {
+    void oggOpusEdit() throws Exception {
         var input = Fixtures.read(Fixtures.tone("ogg", 440, 48_000, 1, 1.01, List.of("-c:a", "libopus")));
         var source = MuxSupport.demux(input);
         assertEquals(-312, source.order().getFirst().pts());
@@ -445,7 +448,7 @@ class FragmentedMp4MuxerTest {
 
     @Test
     @DisplayName("Mp4Muxer writes VP9 and AV1 with configurations derived from the first key frame")
-    void progressiveVpxAndAv1() {
+    void progressiveVpxAndAv1() throws Exception {
         for (var codec : List.of(List.of("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8"),
                 List.of("-c:v", "libaom-av1", "-cpu-used", "8", "-usage", "realtime"))) {
             var options = new ArrayList<>(codec);

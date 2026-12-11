@@ -6,7 +6,9 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.property.Streams;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 @DisplayName("Cyclic offsets")
 class CyclicOffsetTest {
-    record Input(String name, Supplier<byte[]> data) {
+    record Input(String name, Throwing.Supplier<byte[]> data) {
         @Override
         public String toString() {
             return name;
@@ -75,7 +77,7 @@ class CyclicOffsetTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.CyclicOffsetTest#images")
         @DisplayName("is read by every entry point in bounded time, stack and memory")
-        void terminates(Input input) {
+        void terminates(Input input) throws Exception {
             assertEquals(List.of(), EntryPoints.image(input.name(), input.data().get(), LIMITS));
         }
     }
@@ -86,7 +88,7 @@ class CyclicOffsetTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.CyclicOffsetTest#containers")
         @DisplayName("is read by every entry point in bounded time, stack and memory")
-        void terminates(Input input) {
+        void terminates(Input input) throws Exception {
             assertEquals(List.of(), EntryPoints.container(input.name(), input.data().get(), LIMITS));
         }
     }
@@ -96,7 +98,7 @@ class CyclicOffsetTest {
     class Readable {
         @org.junit.jupiter.api.Test
         @DisplayName("a TIFF directory chained to itself is one page, and a pair chained to each other two")
-        void tiffPages() {
+        void tiffPages() throws IOException, InterruptedException {
             var options = com.github.auties00.smalt.image.ImageDecoderOptions.builder().limits(LIMITS).build();
             try (var pages = com.github.auties00.smalt.image.Images.openPages(
                     com.github.auties00.smalt.io.MediaSource.of(tiff(8, 0, 0, 0)), options)) {
@@ -111,7 +113,7 @@ class CyclicOffsetTest {
 
         @org.junit.jupiter.api.Test
         @DisplayName("a Matroska file whose seek head points at itself still yields every packet")
-        void matroska() {
+        void matroska() throws Exception {
             var data = matroskaSeekHead();
             try (var demuxer = Containers.openDemuxer(com.github.auties00.smalt.io.MediaSource.of(data))) {
                 var count = 0;
@@ -125,7 +127,7 @@ class CyclicOffsetTest {
 
         @org.junit.jupiter.api.Test
         @DisplayName("an MP3 whose ID3 table of contents contains itself still yields its audio")
-        void id3() {
+        void id3() throws Exception {
             try (var demuxer = Containers.openDemuxer(com.github.auties00.smalt.io.MediaSource.of(id3Toc(true)))) {
                 var count = 0;
                 while (demuxer.read() != null) {
@@ -241,7 +243,7 @@ class CyclicOffsetTest {
         return data;
     }
 
-    static byte[] jpegExif() {
+    static byte[] jpegExif() throws IOException, InterruptedException {
         var jpeg = ImageBombTest.encode(com.github.auties00.smalt.image.ImageFormat.JPEG, false);
         var exif = new byte[8 + 2 + 12 * 3 + 4];
         exif[0] = 'I';
@@ -314,12 +316,14 @@ class CyclicOffsetTest {
         return builder.primary(item).build();
     }
 
-    static byte[] matroskaSeekHead() {
+    static byte[] matroskaSeekHead() throws Exception {
         var stream = Streams.audio(Codec.PCM_S16LE, ChannelLayout.STEREO, 8000, 4000, builder -> builder);
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(ContainerFormat.MATROSKA, sink)) {
             muxer.addTrack(stream.track());
-            stream.packets().forEach(muxer::writePacket);
+            for (var element : stream.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var data = sink.toByteArray();
@@ -346,7 +350,7 @@ class CyclicOffsetTest {
         return data;
     }
 
-    static byte[] matroskaReplays() {
+    static byte[] matroskaReplays() throws Exception {
         var stream = Streams.audio(Codec.PCM_S16LE, ChannelLayout.STEREO, 8000, 4000, builder -> builder);
         var chapters = new ArrayList<com.github.auties00.smalt.container.Chapter>();
         for (var index = 0; index < 4096; index++) {
@@ -358,13 +362,15 @@ class CyclicOffsetTest {
         try (var muxer = Containers.openMuxer(ContainerFormat.MATROSKA, sink)) {
             muxer.addTrack(stream.track());
             muxer.setTags(tags);
-            stream.packets().forEach(muxer::writePacket);
+            for (var element : stream.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
     }
 
-    static byte[] id3Toc(boolean self) {
+    static byte[] id3Toc(boolean self) throws Exception {
         var mp3 = ContainerBombTest.encoded(ContainerFormat.MPEG_AUDIO, Codec.MP3, ChannelLayout.STEREO, 44_100);
         var frames = new ByteArrayOutputStream();
         frames.writeBytes(ctoc("toc", true, self ? "toc" : "sub", "ch0"));

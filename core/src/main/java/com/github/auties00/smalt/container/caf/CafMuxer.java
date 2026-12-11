@@ -19,6 +19,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
@@ -200,9 +201,9 @@ public final class CafMuxer implements Muxer {
      * Constructs a muxer writing to a sink.
      *
      * @param output the sink, written from its position; not closed by this muxer
-     * @throws MediaException.Io if the sink position cannot be read
+     * @throws IOException if the sink position cannot be read
      */
-    public CafMuxer(MediaSink output) {
+    public CafMuxer(MediaSink output) throws IOException {
         this.output = Objects.requireNonNull(output, "output");
         this.base = output.position();
     }
@@ -333,12 +334,14 @@ public final class CafMuxer implements Muxer {
      *
      * @throws IllegalArgumentException if the packet belongs to another track or does not hold whole PCM frames
      * @throws IllegalStateException if no track was declared or the muxer is finished
+     * @throws IOException {@inheritDoc}
      * @throws MediaException.Unsupported if the packet changes the codec configuration
-     * @throws MediaException.Io {@inheritDoc}
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -432,11 +435,13 @@ public final class CafMuxer implements Muxer {
      * <p>A muxer without packets writes a header with an empty {@code data} chunk.
      *
      * @throws IllegalStateException if no track was declared or the muxer is finished
-     * @throws MediaException.Io {@inheritDoc}
+     * @throws IOException {@inheritDoc}
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -485,7 +490,7 @@ public final class CafMuxer implements Muxer {
      * packet, the most bits of the packets within any second (at least the average), and the bits of all packets
      * over their frames.
      */
-    private void writeBitrates() {
+    private void writeBitrates() throws IOException, InterruptedException {
         var largest = 0;
         var peak = 0L;
         var windowBytes = 0L;
@@ -532,7 +537,7 @@ public final class CafMuxer implements Muxer {
      * @param priming the priming frames
      * @param valid the valid frames
      */
-    private void writePacketTable(long constant, long priming, long valid) {
+    private void writePacketTable(long constant, long priming, long valid) throws IOException, InterruptedException {
         var coded = constant > 0 && packetBytes == 0 ? (long) packets * constant : totalFrames;
         var remainder = Math.max(0, coded - priming - valid);
         var table = new ByteWriter(24 + 10 * packets);
@@ -599,7 +604,7 @@ public final class CafMuxer implements Muxer {
     /**
      * Writes the header up to the first byte of audio data.
      */
-    private void writeHeader() {
+    private void writeHeader() throws IOException, InterruptedException {
         started = true;
         var codec = track.codec();
         var channels = layout.channels();

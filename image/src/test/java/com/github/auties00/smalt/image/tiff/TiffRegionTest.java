@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.testkit.image.RegionAsserts;
@@ -74,7 +75,7 @@ class TiffRegionTest {
     }
 
     /** Files written by the encoder, by name: every compression it writes, in strips and in tiles. */
-    static Map<String, byte[]> encoded() {
+    static Map<String, byte[]> encoded() throws IOException, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var rgb = picture(WIDTH, HEIGHT, false, 1);
         var rgba = picture(WIDTH, HEIGHT, true, 2);
@@ -132,7 +133,7 @@ class TiffRegionTest {
     static Stream<DynamicTest> cases(Map<String, byte[]> files, ImageDecoderOptions options) {
         return files.entrySet().stream().map(entry -> DynamicTest.dynamicTest(entry.getKey(), () -> {
             var data = entry.getValue();
-            Function<ImageDecoderOptions, DecodedImage> decoder = o -> TiffDecoder.decode(MediaSource.of(data), o);
+            Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> TiffDecoder.decode(MediaSource.of(data), o);
             DecodedImage whole;
             try {
                 whole = decoder.apply(options);
@@ -147,7 +148,7 @@ class TiffRegionTest {
                     entry.getKey().hashCode());
             RegionAsserts.assertRegions(entry.getKey(), decoder, options, regions);
             RegionAsserts.assertOutsideRejected(decoder, options, whole.sourceWidth(), whole.sourceHeight());
-            Function<ImageDecoderOptions, DecodedImage> dispatched = o -> Images.decode(MediaSource.of(data), o);
+            Throwing.Function<ImageDecoderOptions, DecodedImage> dispatched = o -> Images.decode(MediaSource.of(data), o);
             RegionAsserts.assertRegions(entry.getKey() + " through Images", dispatched, options,
                     regions.subList(0, 4));
         }));
@@ -155,7 +156,7 @@ class TiffRegionTest {
 
     @TestFactory
     @DisplayName("a region of every encoded layout equals the crop of the whole page")
-    Stream<DynamicTest> encodedLayouts() {
+    Stream<DynamicTest> encodedLayouts() throws IOException, InterruptedException {
         return cases(encoded(), ImageDecoderOptions.defaults());
     }
 
@@ -173,7 +174,7 @@ class TiffRegionTest {
 
     @TestFactory
     @DisplayName("16-bit, channel and sRGB decodes of a region equal the crop of the whole page")
-    Stream<DynamicTest> options() {
+    Stream<DynamicTest> options() throws IOException, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var encoded = encoded();
         files.put("sixteen-tiles", encoded.get("sixteen-tiles"));
@@ -188,7 +189,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("every page of a page reader decodes the region")
-    void pages() {
+    void pages() throws IOException, InterruptedException {
         var first = picture(40, 30, false, 4);
         var second = picture(40, 30, true, 5);
         var data = TiffEncoder.encode(List.of(first, second), TiffEncoderOptions.builder().tiles(16, 16).build());
@@ -205,7 +206,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a tiled page reads only the tiles it intersects")
-    void readsIntersectingTiles() {
+    void readsIntersectingTiles() throws IOException, InterruptedException {
         var data = TiffEncoder.encode(picture(1024, 768, false, 6), TiffEncoderOptions.builder().tiles(64, 64)
                 .build());
         var source = new CountingSource(data);
@@ -221,7 +222,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a stripped page reads only the strips it intersects")
-    void readsIntersectingStrips() {
+    void readsIntersectingStrips() throws IOException, InterruptedException {
         var data = TiffEncoder.encode(picture(256, 1024, false, 7), TiffEncoderOptions.builder().strips(16).build());
         var source = new CountingSource(data);
         TiffDecoder.decode(source, ImageDecoderOptions.builder().region(30, 600, 100, 20).build());
@@ -231,7 +232,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a page larger than the limits decodes under limits that bound the region")
-    void regionBoundsTheLimits() {
+    void regionBoundsTheLimits() throws IOException, InterruptedException {
         var data = TiffEncoder.encode(picture(1200, 900, false, 8), TiffEncoderOptions.builder()
                 .compression(TiffCompression.DEFLATE).tiles(128, 128).build());
         var limits = MediaLimits.builder().maxPixels(512 * 512).build();
@@ -249,14 +250,14 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region with a size hint maps onto the reduced-resolution level the scaled hint selects")
-    void levels() {
+    void levels() throws Exception {
         var page = picture(64, 48, false, 9);
         var half = picture(32, 24, false, 10);
         var quarter = picture(16, 12, false, 11);
         var data = TiffFiles.chain(TiffFiles.of(64, 48, 3, 8).data(rgb(page)).sub(TiffFiles.of(32, 24, 3, 8)
                 .longTag(254, 1).data(rgb(half))).sub(TiffFiles.of(16, 12, 3, 8).longTag(254, 1)
                 .data(rgb(quarter))));
-        Function<ImageDecoderOptions, DecodedImage> decoder = o -> TiffDecoder.decode(MediaSource.of(data), o);
+        Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> TiffDecoder.decode(MediaSource.of(data), o);
         for (var minimum : List.of(new int[]{8, 6}, new int[]{9, 6}, new int[]{16, 12}, new int[]{17, 1},
                 new int[]{1, 1})) {
             var options = ImageDecoderOptions.builder().minSize(minimum[0], minimum[1]).build();
@@ -283,7 +284,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a page with a strip or tile missing declares the alpha the whole page declares")
-    void missingChunk() {
+    void missingChunk() throws Exception {
         for (var tiled : new boolean[]{false, true}) {
             var options = TiffEncoderOptions.uncompressed().toBuilder();
             var file = TiffEncoder.encode(picture(48, 40, false, 7), tiled ? options.tiles(16, 16).build()
@@ -304,7 +305,7 @@ class TiffRegionTest {
                     }
                 }
             }
-            Function<ImageDecoderOptions, DecodedImage> decoder = o -> TiffDecoder.decode(MediaSource.of(damaged), o);
+            Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> TiffDecoder.decode(MediaSource.of(damaged), o);
             var whole = decoder.apply(ImageDecoderOptions.defaults());
             assertTrue(whole.picture().hasAlpha(), "the whole page declares the alpha of its missing data");
             RegionAsserts.assertRegions(tiled ? "tiles" : "strips", decoder, ImageDecoderOptions.defaults(),
@@ -326,10 +327,10 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("regions of a large tiled page decoded in parallel equal the crop of the whole page")
-    void largeParallel() {
+    void largeParallel() throws Exception {
         var data = TiffEncoder.encode(picture(700, 500, true, 12), TiffEncoderOptions.builder()
                 .compression(TiffCompression.LZW).tiles(64, 32).build());
-        Function<ImageDecoderOptions, DecodedImage> decoder = o -> TiffDecoder.decode(MediaSource.of(data), o);
+        Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> TiffDecoder.decode(MediaSource.of(data), o);
         var whole = decoder.apply(ImageDecoderOptions.defaults());
         var regions = new ArrayList<>(RegionAsserts.regions(700, 500, 6, 13));
         regions.add(new Region(63, 31, 2, 2));

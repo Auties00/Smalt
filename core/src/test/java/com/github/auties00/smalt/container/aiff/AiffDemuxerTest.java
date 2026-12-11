@@ -10,6 +10,7 @@ import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.testkit.audio.ProbedPacket;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class AiffDemuxerTest {
         return arguments.stream();
     }
 
-    static AudioPipeline.Decoded decode(byte[] data) {
+    static AudioPipeline.Decoded decode(byte[] data) throws Exception {
         try (var demuxer = new AiffDemuxer(MediaSource.of(data))) {
             return AudioPipeline.decode(demuxer, PcmDecoder::new);
         }
@@ -55,7 +56,7 @@ class AiffDemuxerTest {
     @ParameterizedTest(name = "{0} {1}ch {2}Hz")
     @MethodSource("formats")
     @DisplayName("decodes ffmpeg's AIFF output bit-exactly and splits packets like ffprobe")
-    void ffmpeg(String codec, int channels, int rate) {
+    void ffmpeg(String codec, int channels, int rate) throws Exception {
         var file = Fixtures.tone("aiff", 997, rate, channels, 0.31, List.of("-c:a", codec));
         var bytes = Fixtures.read(file);
         var decoded = decode(bytes);
@@ -103,7 +104,7 @@ class AiffDemuxerTest {
 
     @Test
     @DisplayName("reads the sound data of a file source in blocks that never reach the frames past the COMM count")
-    void blockReads() {
+    void blockReads() throws IOException, InterruptedException {
         var sound = new byte[1_000_000];
         new java.util.SplittableRandom(9).nextBytes(sound);
         var frames = 200_000;
@@ -130,7 +131,7 @@ class AiffDemuxerTest {
         @ParameterizedTest(name = "{0} Hz")
         @CsvSource({"8000, 8000", "44100, 44100", "48000, 48000", "192000, 192000", "22254.545454, 22255", "11025, 11025", "1, 1"})
         @DisplayName("reads 80-bit extended sample rates, rounding to the nearest hertz")
-        void sampleRates(double rate, int expected) {
+        void sampleRates(double rate, int expected) throws IOException, InterruptedException {
             var bytes = aiff(false, null, 1, 1, 16, extended(rate), new byte[2], 10);
             try (var demuxer = new AiffDemuxer(MediaSource.of(bytes))) {
                 assertEquals(expected, ((AudioTrack) demuxer.tracks().getFirst()).sampleRate());
@@ -139,7 +140,7 @@ class AiffDemuxerTest {
 
         @Test
         @DisplayName("decodes 12-bit samples left-justified in two bytes")
-        void twelveBit() {
+        void twelveBit() throws Exception {
             var sound = ByteBuffer.allocate(4).putShort((short) 0x4000).putShort((short) 0x8000).array();
             var bytes = aiff(false, null, 1, 2, 12, extended(8000), sound, 12);
             try (var demuxer = new AiffDemuxer(MediaSource.of(bytes))) {
@@ -151,7 +152,7 @@ class AiffDemuxerTest {
 
         @Test
         @DisplayName("honors the COMM frame count over trailing sound data and reads streaming files to the end")
-        void frameCounts() {
+        void frameCounts() throws Exception {
             var sound = new byte[20];
             assertEquals(3, decode(aiff(false, null, 1, 3, 16, extended(8000), sound, 28)).frames());
             assertEquals(10, decode(aiff(true, "NONE", 1, 0, 16, extended(8000), sound, 0)).frames());
@@ -160,7 +161,7 @@ class AiffDemuxerTest {
 
         @Test
         @DisplayName("collects NAME, AUTH and ANNO text chunks")
-        void metadata() {
+        void metadata() throws IOException, InterruptedException {
             var bytes = aiff(false, null, 1, 1, 16, extended(8000), new byte[2], 10,
                     chunk("NAME", "Name".getBytes(StandardCharsets.US_ASCII)),
                     chunk("AUTH", "Someone".getBytes(StandardCharsets.US_ASCII)),
@@ -176,7 +177,7 @@ class AiffDemuxerTest {
         @CsvSource({"twos, PCM_S16BE", "sowt, PCM_S16LE", "in24, PCM_S24BE", "in32, PCM_S32BE", "fl32, PCM_F32BE",
                 "FL64, PCM_F64BE", "ulaw, PCM_MULAW", "ALAW, PCM_ALAW", "'raw ', PCM_U8"})
         @DisplayName("maps AIFF-C compression types to PCM codecs")
-        void compression(String type, Codec codec) {
+        void compression(String type, Codec codec) throws IOException, InterruptedException {
             var bytes = aiff(true, type, 1, 1, 16, extended(8000), new byte[8], 16);
             try (var demuxer = new AiffDemuxer(MediaSource.of(bytes))) {
                 assertEquals(codec, demuxer.tracks().getFirst().codec());
@@ -186,7 +187,7 @@ class AiffDemuxerTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"NONE, false", "twos, false", "sowt, true"})
         @DisplayName("reads 64-bit integer samples in eight bytes and rejects other sizes past 32 bits")
-        void sixtyFourBits(String type, boolean littleEndian) {
+        void sixtyFourBits(String type, boolean littleEndian) throws Exception {
             var values = new long[]{Long.MIN_VALUE, Long.MAX_VALUE, 0, -1, 0x0123_4567_89AB_CDEFL, 1L << 40};
             var sound = ByteBuffer.allocate(values.length * 8)
                     .order(littleEndian ? java.nio.ByteOrder.LITTLE_ENDIAN : java.nio.ByteOrder.BIG_ENDIAN);
@@ -214,7 +215,8 @@ class AiffDemuxerTest {
         @CsvSource({"ima4, ADPCM_IMA_QT, 2, 68, 64", "'GSM ', GSM, 1, 33, 160", "MAC3, MACE3, 2, 4, 6",
                 "MAC6, MACE6, 2, 2, 6"})
         @DisplayName("reads compressed AIFF-C types as whole frames that the COMM count counts")
-        void compressedFrames(String type, Codec codec, int channels, int frameBytes, int frameSamples) {
+        void compressedFrames(String type, Codec codec, int channels, int frameBytes, int frameSamples)
+                throws IOException, InterruptedException {
             var frames = 300;
             var sound = new byte[frames * frameBytes];
             for (var i = 0; i < sound.length; i++) {
@@ -264,7 +266,7 @@ class AiffDemuxerTest {
 
     @Test
     @DisplayName("reads the zero-size streaming AIFF-C that ffmpeg writes to a pipe")
-    void pipe() {
+    void pipe() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var bytes = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-f", "lavfi", "-i",
                 "sine=frequency=440:sample_rate=8000:duration=0.25", "-c:a", "pcm_s16le", "-f", "aiff", "-"));

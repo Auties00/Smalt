@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -50,7 +51,7 @@ class MatroskaTrackOperationTest {
     private record Stereo(byte[] file, MatroskaTrackOperation combined, MatroskaTrackOperation joined) {
     }
 
-    private static Stereo stereo() {
+    private static Stereo stereo() throws IOException, InterruptedException {
         VideoTrack video;
         var frames = new ArrayList<Packet>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Conformance.vector(BEAR)))) {
@@ -84,7 +85,7 @@ class MatroskaTrackOperationTest {
 
     @Test
     @DisplayName("writes TrackCombinePlanes and TrackJoinBlocks that the demuxer reads back")
-    void roundTrip() {
+    void roundTrip() throws IOException, InterruptedException {
         var stereo = stereo();
         var structure = MatroskaStructure.check(stereo.file());
         assertEquals(4, structure.tracks.size());
@@ -99,7 +100,7 @@ class MatroskaTrackOperationTest {
 
     @Test
     @DisplayName("writes the TrackOperation elements mkvinfo finds, which ffprobe resolves to the eyes of the planes")
-    void oracles() {
+    void oracles() throws IOException, InterruptedException {
         var stereo = stereo();
         var saved = MuxSupport.save("track-operation.mkv", stereo.file());
         // ffmpeg resolves the TrackPlaneUID of each plane to its track and tags it with the eye its type names
@@ -129,7 +130,7 @@ class MatroskaTrackOperationTest {
 
     @Test
     @DisplayName("leaves out planes of undefined types and UIDs no track has")
-    void filters() {
+    void filters() throws IOException, InterruptedException {
         var operation = master(EbmlIds.TRACK_OPERATION,
                 master(EbmlIds.TRACK_COMBINE_PLANES,
                         master(EbmlIds.TRACK_PLANE, uint(EbmlIds.TRACK_PLANE_UID, 1), uint(EbmlIds.TRACK_PLANE_TYPE, 2)),
@@ -165,7 +166,7 @@ class MatroskaTrackOperationTest {
 
     @Test
     @DisplayName("rejects virtual tracks in WebM, after the first packet, packets for them and unknown operands")
-    void rejects() {
+    void rejects() throws IOException, InterruptedException {
         var video = VideoTrack.builder().id(1).codec(Codec.VP8).timeBase(Rational.MILLISECONDS).width(16).height(16)
                 .build();
         var operation = MatroskaTrackOperation.joinBlocks(1);

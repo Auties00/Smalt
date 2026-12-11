@@ -11,6 +11,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -66,7 +67,8 @@ class PackagerLowLatencyTest {
         });
     }
 
-    private static PackagingResult pack(PackageOutput output, PackagingOptions options, Path input) {
+    private static PackagingResult pack(PackageOutput output, PackagingOptions options, Path input) throws IOException,
+            InterruptedException {
         try (var source = MediaSource.of(input)) {
             return Packager.pack(List.of(Rendition.of("v", source)), output, options);
         }
@@ -112,7 +114,7 @@ class PackagerLowLatencyTest {
     @ParameterizedTest(name = "byte ranges: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("write Low-Latency HLS playlists after every part, whose hints name the next part")
-    void hls(boolean byteRanges) {
+    void hls(boolean byteRanges) throws IOException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 4);
         var directory = Presentations.directory("ll-hls-" + byteRanges);
         var output = recording(directory);
@@ -390,7 +392,7 @@ class PackagerLowLatencyTest {
         assertEquals(200, playlists.request("a.m3u8?_HLS_msn=9").status(), "an ended playlist answers at once");
     }
 
-    private static void write(PackageOutput output, String name, String text) {
+    private static void write(PackageOutput output, String name, String text) throws IOException, InterruptedException {
         var sink = output.open(name);
         sink.write(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
         sink.close();
@@ -432,7 +434,7 @@ class PackagerLowLatencyTest {
         }
 
         @Override
-        public MediaSink open(String name) {
+        public MediaSink open(String name) throws IOException, InterruptedException {
             var sink = output.open(name);
             var bytes = new ByteArrayOutputStream();
             return new MediaSink() {
@@ -452,7 +454,7 @@ class PackagerLowLatencyTest {
                 }
 
                 @Override
-                public void write(ByteBuffer data) {
+                public void write(ByteBuffer data) throws IOException, InterruptedException {
                     var copy = new byte[data.remaining()];
                     data.duplicate().get(copy);
                     bytes.writeBytes(copy);
@@ -460,7 +462,7 @@ class PackagerLowLatencyTest {
                 }
 
                 @Override
-                public void close() {
+                public void close() throws IOException {
                     sink.close();
                     synchronized (CompletedFiles.this) {
                         completed.put(name, bytes.toByteArray());

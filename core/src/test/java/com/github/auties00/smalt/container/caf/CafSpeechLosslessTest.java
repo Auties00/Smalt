@@ -12,6 +12,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("CAF FLAC and AMR")
 class CafSpeechLosslessTest {
-    static ContainerProbe.Demuxed read(byte[] file) {
+    static ContainerProbe.Demuxed read(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new CafDemuxer(MediaSource.of(file))) {
             return ContainerProbe.demuxAll(demuxer);
         }
@@ -46,7 +47,9 @@ class CafSpeechLosslessTest {
 
     static byte[] concatenate(List<byte[]> packets) {
         var out = new ByteArrayOutputStream();
-        packets.forEach(out::writeBytes);
+        for (var element : packets) {
+            out.writeBytes(element);
+        }
         return out.toByteArray();
     }
 
@@ -79,7 +82,8 @@ class CafSpeechLosslessTest {
     @MethodSource("ffmpegFiles")
     @DisplayName("reads FFmpeg's CAF file as ffprobe does and writes it back with the same desc chunk, so that FFmpeg"
             + " decodes it unchanged")
-    void ffmpegFiles(Codec codec, String format, int bytesPerPacket, int framesPerPacket, List<String> input) {
+    void ffmpegFiles(Codec codec, String format, int bytesPerPacket, int framesPerPacket, List<String> input)
+            throws Exception {
         var source = Fixtures.ffmpeg("caf", input, List.of("-c:a", "copy"));
         var ours = ContainerProbe.demux(source, CafDemuxer::new);
         var track = (AudioTrack) ours.tracks().getFirst();
@@ -117,7 +121,7 @@ class CafSpeechLosslessTest {
 
     @Test
     @DisplayName("writes FLAC with a dfLa magic cookie that FFmpeg decodes exactly as the source FLAC file")
-    void flac() {
+    void flac() throws Exception {
         var source = Fixtures.tone("flac", 440, 44_100, 2, 1.5, List.of("-sample_fmt", "s16"));
         ContainerProbe.Demuxed input;
         try (var demuxer = Containers.openDemuxer(MediaSource.of(source))) {
@@ -149,7 +153,7 @@ class CafSpeechLosslessTest {
 
     @Test
     @DisplayName("reads the forms of a FLAC magic cookie and rejects a cookie without STREAMINFO")
-    void flacCookies() {
+    void flacCookies() throws IOException, InterruptedException {
         var source = Fixtures.tone("flac", 440, 48_000, 1, 0.2, List.of());
         byte[] config;
         try (var demuxer = Containers.openDemuxer(MediaSource.of(source))) {
@@ -166,7 +170,7 @@ class CafSpeechLosslessTest {
 
     @Test
     @DisplayName("writes AMR-WB as sawb at 16 kHz and reads it back packet for packet")
-    void amrWideband() {
+    void amrWideband() throws Exception {
         Oracle.assumeEncoder("libvo_amrwbenc");
         var source = Fixtures.tone("amr", 300, 16_000, 1, 1.0, List.of("-c:a", "libvo_amrwbenc", "-b:a", "12.65k"));
         ContainerProbe.Demuxed input;

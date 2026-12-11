@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
  */
 @DisplayName("ImageIO source regions")
 class ImageIoRegionTest {
-    private static byte[] tiledTiff() {
+    private static byte[] tiledTiff() throws IOException, InterruptedException {
         var picture = RgbaPicture.allocate(300, 200, true);
         new Random(1).nextBytes(picture.pixels());
         return TiffEncoder.encode(picture, TiffEncoderOptions.builder().tiles(64, 64).build());
@@ -42,7 +42,7 @@ class ImageIoRegionTest {
 
     @Test
     @DisplayName("a source region reads the pixels of the whole image, at destination offsets too")
-    void sourceRegions() throws IOException {
+    void sourceRegions() throws IOException, InterruptedException {
         var file = tiledTiff();
         var reader = ImageIO.getImageReadersByFormatName(SmaltImageIo.TIFF).next();
         assertInstanceOf(SmaltImageReader.class, reader);

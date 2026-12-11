@@ -6,6 +6,7 @@ import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HeifMinimizedImageTest {
     private static final byte[] AV1C = {(byte) 0x81, 0x00, 0x0C, 0x00};
 
-    private static HeifFile parse(byte[] data) {
+    private static HeifFile parse(byte[] data) throws IOException, InterruptedException {
         return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
     }
 
@@ -41,7 +42,7 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("libheif's tile with alpha: an image item, an alpha item and an ICC profile")
-    void alpha() {
+    void alpha() throws IOException, InterruptedException {
         var data = vector("heif-libheif-simple_osm_tile_alpha.avif");
         var file = parse(data);
         assertTrue(file.hasBrand("mif3") && file.hasBrand("avif"), file.brands().toString());
@@ -68,7 +69,7 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("libheif's tile with metadata: EXIF and XMP items that describe the image")
-    void metadata() {
+    void metadata() throws IOException, InterruptedException {
         var data = vector("heif-libheif-simple_osm_tile_meta.avif");
         var file = parse(data);
         var descriptions = file.descriptionsOf(file.primaryItem().id());
@@ -84,7 +85,7 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("a mini box whose size field is 0 extends to the end of the file")
-    void sizeZero() {
+    void sizeZero() throws IOException, InterruptedException {
         var sized = vector("heif-libheif-simple_osm_tile_alpha.avif");
         var unsized = vector("heif-libheif-mini_size_zero.avif");
         var expected = parse(sized);
@@ -98,7 +99,7 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("the minor version heic names the HEVC coding")
-    void hevc() {
+    void hevc() throws IOException, InterruptedException {
         var file = parse(vector("heif-libheif-lightning_mini.heif"));
         assertTrue(file.hasBrand("heic"), file.brands().toString());
         var image = file.primaryItem();
@@ -111,7 +112,7 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("a gain map, HDR properties, explicit CICP, an orientation and EXIF")
-    void gainMap() {
+    void gainMap() throws IOException, InterruptedException {
         var gainMapMetadata = new byte[]{1, 2, 3, 4, 5};
         var exif = new byte[]{'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0, 0, 0};
         var bits = new MsbBitWriter(64);

@@ -83,7 +83,7 @@ class Ac3EncoderTest {
         return new AudioBuffer(layout, sampleRate, planes, frames);
     }
 
-    static List<Packet> encode(Ac3EncoderOptions options, AudioBuffer input) {
+    static List<Packet> encode(Ac3EncoderOptions options, AudioBuffer input) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Ac3Encoder(options)) {
             Codecs.encode(encoder, input, packets::add);
@@ -159,7 +159,7 @@ class Ac3EncoderTest {
                 "5.1, 32000, 640000, 55",
                 "5.1, 48000, 192000, 30"})
         @DisplayName("round-trip through Smalt and decode cleanly in ffmpeg")
-        void roundTrip(String name, int sampleRate, int bitrate, double floor) {
+        void roundTrip(String name, int sampleRate, int bitrate, double floor) throws Exception {
             var layout = LAYOUTS.get(name);
             var options = Ac3EncoderOptions.of(sampleRate, layout).toBuilder().bitrate(bitrate).build();
             var input = signal(layout, sampleRate, 1.5);
@@ -189,7 +189,7 @@ class Ac3EncoderTest {
         @ParameterizedTest(name = "{0} bit/s")
         @CsvSource({"64000, 25", "128000, 44", "256000, 55", "448000, 55", "640000, 55"})
         @DisplayName("raise the quality with the bit rate")
-        void bitrates(int bitrate, double floor) {
+        void bitrates(int bitrate, double floor) throws Exception {
             var layout = ChannelLayout.STEREO;
             var input = signal(layout, 48000, 1);
             var decoded = Ac3TestSupport.decode(concatenate(encode(Ac3EncoderOptions.of(48000, layout).toBuilder().bitrate(bitrate).build(),
@@ -201,7 +201,7 @@ class Ac3EncoderTest {
 
         @Test
         @DisplayName("matches the quality of ffmpeg's encoder, which never switches blocks, with switching off")
-        void againstFfmpeg() {
+        void againstFfmpeg() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var layout = ChannelLayout.STEREO;
             var input = signal(layout, 48000, 1.5);
@@ -233,7 +233,7 @@ class Ac3EncoderTest {
     @Nested
     @DisplayName("block switching")
     class BlockSwitching {
-        private int shortBlocks(int bitrate, AudioBuffer input) {
+        private int shortBlocks(int bitrate, AudioBuffer input) throws Exception {
             var options = Ac3EncoderOptions.of(48000, ChannelLayout.STEREO).toBuilder().bitrate(bitrate).build();
             return StreamInspector.frames(concatenate(encode(options, input)))
                     .stream().mapToInt(StreamInspector.Frame::shortBlocks).sum();
@@ -241,7 +241,7 @@ class Ac3EncoderTest {
 
         @Test
         @DisplayName("switch fewer blocks on moderate bursts from 64 kbit/s per channel, still on sharp onsets")
-        void relaxed() {
+        void relaxed() throws Exception {
             var bursts = signal(ChannelLayout.STEREO, 48000, 1.5);
             var onsets = Eac3EncoderTest.onsets(ChannelLayout.STEREO, 1.5);
             assertTrue(shortBlocks(128000, bursts) < shortBlocks(96000, bursts));
@@ -285,7 +285,7 @@ class Ac3EncoderTest {
         @ParameterizedTest(name = "{0} bit/s")
         @CsvSource({"64000", "96000", "128000"})
         @DisplayName("raise the quality of music at low bit rates and decode cleanly in ffmpeg")
-        void quality(int bitrate) {
+        void quality(int bitrate) throws Exception {
             var input = stereoMusic(48000, 4);
             var options = Ac3EncoderOptions.of(48000, ChannelLayout.STEREO).toBuilder().bitrate(bitrate).build();
             var coupledStream = concatenate(encode(options, input));
@@ -308,7 +308,7 @@ class Ac3EncoderTest {
 
         @Test
         @DisplayName("keep channels whose high band the others do not share out of coupling")
-        void unrelatedChannels() {
+        void unrelatedChannels() throws Exception {
             var layout = ChannelLayout.SURROUND_5_1;
             var input = signal(layout, 48000, 1.5);
             var options = Ac3EncoderOptions.of(48000, layout).toBuilder().bitrate(256000).build();
@@ -343,7 +343,7 @@ class Ac3EncoderTest {
         @ParameterizedTest(name = "{0} bit/s")
         @CsvSource({"96000", "192000"})
         @DisplayName("code music within half a dB of the full search and decode cleanly in ffmpeg")
-        void quality(int bitrate) {
+        void quality(int bitrate) throws Exception {
             var input = stereoMusic(48000, 4);
             var options = Ac3EncoderOptions.of(48000, ChannelLayout.STEREO).toBuilder().bitrate(bitrate).build();
             var full = roundTripSnr(input, Ac3TestSupport.decode(concatenate(encode(options, input)),
@@ -376,7 +376,7 @@ class Ac3EncoderTest {
 
         @Test
         @DisplayName("write the dialogue level into every frame")
-        void dialogueLevel() {
+        void dialogueLevel() throws Exception {
             var options = Ac3EncoderOptions.defaults().toBuilder().dialogueLevel(-27).build();
             var stream = concatenate(encode(options, signal(options.layout(), options.sampleRate(), 0.2)));
             try (var decoder = new Ac3Decoder(Ac3TestSupport.track(Codec.AC3))) {

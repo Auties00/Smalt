@@ -165,7 +165,7 @@ class FrameEncoderToolsTest {
         return new Run(units, recons);
     }
 
-    static void assertDecodes(Run run) {
+    static void assertDecodes(Run run) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(Rational.MICROSECONDS).width(WIDTH)
                 .height(HEIGHT).build();
         var decoded = new ArrayList<int[]>();
@@ -193,7 +193,7 @@ class FrameEncoderToolsTest {
     @ParameterizedTest(name = "{0} {1}-bit good {2}")
     @MethodSource("formats")
     @DisplayName("screen content frames with palettes and whole-sample motion decode to the reconstruction")
-    void screenContent(ChromaFormat format, int depth, boolean good) {
+    void screenContent(ChromaFormat format, int depth, boolean good) throws Exception {
         var pages = page(WIDTH, HEIGHT, FRAMES);
         IntFunction<Picture> sources = i -> convert(pages.get(i), format, depth);
         var seq = sequence(format, depth, good);
@@ -211,7 +211,7 @@ class FrameEncoderToolsTest {
     @ParameterizedTest(name = "{0} {1}-bit good {2}")
     @MethodSource("formats")
     @DisplayName("super-resolution frames decode to the upscaled reconstruction")
-    void superResolution(ChromaFormat format, int depth, boolean good) {
+    void superResolution(ChromaFormat format, int depth, boolean good) throws Exception {
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, FRAMES);
         var seq = sequence(format, depth, good);
         seq.superRes = true;
@@ -229,7 +229,7 @@ class FrameEncoderToolsTest {
     @ParameterizedTest(name = "{0} {1}-bit good {2}")
     @MethodSource("formats")
     @DisplayName("frames of another size than their references decode to the reconstruction")
-    void scaledReferences(ChromaFormat format, int depth, boolean good) {
+    void scaledReferences(ChromaFormat format, int depth, boolean good) throws Exception {
         var seq = sequence(format, depth, good);
         // full size, then 3/4 (predicting from full-size references), then full size again
         int[][] sizes = {{WIDTH, HEIGHT}, {WIDTH, HEIGHT}, {96, 54}, {96, 54}, {WIDTH, HEIGHT}, {WIDTH, HEIGHT}};

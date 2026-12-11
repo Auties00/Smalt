@@ -62,7 +62,7 @@ class Av1EncoderMetadataTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Av1EncoderUsage.class)
     @DisplayName("key packets carry the HDR metadata and packets the captions of their frame, as ffprobe reads them")
-    void metadata(Av1EncoderUsage usage) throws IOException {
+    void metadata(Av1EncoderUsage usage) throws Exception {
         var frames = 6;
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
         var captions = Map.of(1, constructs(2, 0), 2, constructs(40, 7), 4, constructs(1, 90));

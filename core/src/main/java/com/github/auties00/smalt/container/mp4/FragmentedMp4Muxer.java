@@ -24,6 +24,7 @@ import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -381,9 +382,9 @@ public final class FragmentedMp4Muxer implements Muxer {
      * {@link FragmentedMp4MuxerOptions#defaults()}.
      *
      * @param output the sink, written from its position; not closed by this muxer
-     * @throws MediaException.Io if the sink position cannot be read
+     * @throws IOException if the sink position cannot be read
      */
-    public FragmentedMp4Muxer(MediaSink output) {
+    public FragmentedMp4Muxer(MediaSink output) throws IOException {
         this(output, FragmentedMp4MuxerOptions.defaults());
     }
 
@@ -392,9 +393,9 @@ public final class FragmentedMp4Muxer implements Muxer {
      *
      * @param output the sink, written from its position; not closed by this muxer
      * @param options the configuration
-     * @throws MediaException.Io if the sink position cannot be read
+     * @throws IOException if the sink position cannot be read
      */
-    public FragmentedMp4Muxer(MediaSink output, FragmentedMp4MuxerOptions options) {
+    public FragmentedMp4Muxer(MediaSink output, FragmentedMp4MuxerOptions options) throws IOException {
         this.output = Objects.requireNonNull(output, "output");
         this.segments = null;
         this.options = Objects.requireNonNull(options, "options");
@@ -702,6 +703,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * the previous one ends, or the packet is the first one and the {@code timecode} tag is not a
      * valid address at the nominal rate of the first video track, or there is no video track with a
      * frame rate and the address is not a drop-frame one
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if, under {@link FragmentedMp4MuxerOptions#encryption()},
      * a NAL unit length of an H.264 or HEVC packet runs past the packet
      * @throws MediaException.Unsupported if the packet changes the codec configuration, which the
@@ -709,10 +711,12 @@ public final class FragmentedMp4Muxer implements Muxer {
      * segment index reference, or, under {@link FragmentedMp4MuxerOptions#encryption()}, the
      * packet needs more subsamples than the 255 bytes of its auxiliary information describe (more
      * than about 40 slices, VP9 frames or AV1 tiles)
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -740,7 +744,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param duration the sample duration
      * @param subsamples the sub-sample sizes of the sample, or {@code null} for none
      */
-    private void acceptTextSample(int trackId, byte[] data, long time, long duration, int[] subsamples) {
+    private void acceptTextSample(int trackId, byte[] data, long time, long duration, int[] subsamples)
+            throws IOException, InterruptedException {
         accept(new Packet(trackId, data, time, time, duration, true), subsamples);
     }
 
@@ -751,7 +756,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param packet the packet of a declared track
      * @param subsamples the sub-sample sizes of the packet's sample, or {@code null} for none
      */
-    private void accept(Packet packet, int[] subsamples) {
+    private void accept(Packet packet, int[] subsamples) throws IOException, InterruptedException {
         FragmentTrack track = null;
         for (var candidate : tracks) {
             if (candidate.media.track.id() == packet.trackId()) {
@@ -835,14 +840,17 @@ public final class FragmentedMp4Muxer implements Muxer {
      * frame rate and the address is not a drop-frame one
      * @throws IllegalStateException if the muxer is already finished, or a VP9 or AV1 track has no
      * configuration and no key frame it can be derived from
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a fragment is too large for a segment index reference
      * (more than {@code 2^31 - 1} bytes, or more than {@code 2^32 - 1} ticks of the reference
      * track), or a single segment index of more than 65535 fragments cannot group them under
      * references that each fit those limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -940,7 +948,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param nextPts the media presentation time of that sample, or {@link Packet#NO_TIMESTAMP}
      * @param last whether this is the final fragment, which takes every waiting sample
      */
-    private void flush(FragmentTrack trigger, long nextPts, boolean last) {
+    private void flush(FragmentTrack trigger, long nextPts, boolean last) throws IOException, InterruptedException {
         var runs = new ArrayList<Run>();
         for (var track : tracks) {
             var run = track.takeRun(track == trigger ? nextPts : Packet.NO_TIMESTAMP, last);
@@ -1001,7 +1009,7 @@ public final class FragmentedMp4Muxer implements Muxer {
     /**
      * Writes the initialization segment.
      */
-    private void writeInit() {
+    private void writeInit() throws IOException, InterruptedException {
         initialized = true;
         if (tracks.isEmpty()) {
             chapterTrack = null;
@@ -1118,6 +1126,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         } else {
             try (var sink = segments.open(new Segment(Segment.Kind.INIT, 0, 0, 0, true, writer.size()))) {
                 sink.write(ByteBuffer.wrap(writer.buffer(), 0, writer.size()));
+                sink.finish();
             }
         }
     }
@@ -1231,7 +1240,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param runs the samples of each track in the fragment, in declaration order
      * @param finalFragment whether this is the final fragment, which takes every event still waiting
      */
-    private void writeFragment(List<Run> runs, boolean finalFragment) {
+    private void writeFragment(List<Run> runs, boolean finalFragment) throws IOException, InterruptedException {
         var moof = new BoxWriter(1024);
         moof.begin(BoxTypes.MOOF);
         moof.beginFull(BoxTypes.MFHD, 0, 0);
@@ -1470,6 +1479,9 @@ public final class FragmentedMp4Muxer implements Muxer {
             if (extra != null) {
                 sink.write(ByteBuffer.wrap(extra));
             }
+            if (output == null) {
+                sink.finish();
+            }
         } finally {
             if (output == null) {
                 sink.close();
@@ -1536,7 +1548,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param independent whether the fragment starts with a key frame of every video track
      */
     private void spoolFragment(List<Run> runs, Run indexRun, byte[] messages, BoxWriter moof, BoxWriter mdat,
-                               byte[] extra, long startMicros, long durationMicros, boolean independent) {
+                               byte[] extra, long startMicros, long durationMicros, boolean independent)
+            throws IOException, InterruptedException {
         if (spool == null) {
             spool = new MdatSpool(options.temporaryDirectory().orElse(null));
         }
@@ -1591,12 +1604,14 @@ public final class FragmentedMp4Muxer implements Muxer {
      * {@value #MAX_INDEX_REFERENCES} references. A reference to a group declares that it starts
      * with a stream access point only when every fragment of the group does.
      *
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if one fragment is larger than {@code 2^31 - 1} bytes or
      * lasts more than {@code 2^32 - 1} ticks of the reference track's timescale, or the fragments
      * are so long that groups of them cannot reduce the references to
      * {@value #MAX_INDEX_REFERENCES}
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void writeSingleIndex() {
+    private void writeSingleIndex() throws IOException, InterruptedException {
         var initializationSize = output.position() - base;
         var leaves = new IndexLevel(spooledCount, false);
         for (var index = 0; index < spooledCount; index++) {
@@ -1659,7 +1674,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param written the offset of the next byte from the first byte the muxer wrote, in its only
      * element
      */
-    private void writeIndexNode(List<IndexLevel> levels, int level, int node, long[] leafOffsets, long[] written) {
+    private void writeIndexNode(List<IndexLevel> levels, int level, int node, long[] leafOffsets, long[] written)
+            throws IOException, InterruptedException {
         if (level == 0) {
             leafOffsets[node] = written[0];
             spool.transferTo(output, spooled[7 * node], spooled[7 * node + 1]);
@@ -1857,7 +1873,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * Writes the {@code mfra} box: one {@code tfra} per track listing the fragments that start
      * with a sync sample, then the {@code mfro}.
      */
-    private void writeRandomAccessIndex() {
+    private void writeRandomAccessIndex() throws IOException, InterruptedException {
         var writer = new BoxWriter(256);
         writer.begin(BoxTypes.MFRA);
         for (var track : tracks) {
@@ -1886,7 +1902,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * Fills in the {@code mehd} fragment duration and the edit list durations of a seekable
      * single-file output.
      */
-    private void patchDurations() {
+    private void patchDurations() throws IOException, InterruptedException {
         var longest = 0L;
         var longestMicros = 0L;
         for (var track : tracks) {

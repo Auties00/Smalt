@@ -26,6 +26,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -218,11 +219,12 @@ public final class AmrDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file does not start with an AMR magic, or a
      * multichannel file declares no channels
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AmrDemuxer(MediaSource source) throws MediaException {
+    public AmrDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -231,16 +233,18 @@ public final class AmrDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file does not start with an AMR magic, or a
      * multichannel file declares no channels
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits of {@code options}
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AmrDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public AmrDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private AmrDemuxer(MediaSource input, MediaLimits limits) {
+    private AmrDemuxer(MediaSource input, MediaLimits limits) throws IOException, InterruptedException {
         Objects.requireNonNull(input, "source");
         Objects.requireNonNull(limits, "limits");
         try {
@@ -382,7 +386,7 @@ public final class AmrDemuxer implements Demuxer {
      * @param budget the bytes of packets that may be kept, {@code 0} to keep none
      * @return the frame-block count, or {@code -1} when the source size is unknown
      */
-    private long countFrames(int headerSize, long budget) {
+    private long countFrames(int headerSize, long budget) throws IOException, InterruptedException {
         var resume = (long) headerSize;
         if (source.size() < 0 || !ForwardOnlySource.isCheapToReach(source, source.size())) {
             reader.seek(resume);
@@ -423,7 +427,7 @@ public final class AmrDemuxer implements Demuxer {
      * @param budget the bytes of packets that may be kept
      * @return the bytes of the budget used after keeping the block, or {@code -1} when keeping stops
      */
-    private long keep(SourceReader scan, int length, long used, long budget) {
+    private long keep(SourceReader scan, int length, long used, long budget) throws IOException, InterruptedException {
         var cost = used + length + PACKET_OVERHEAD;
         if (cost > budget) {
             return -1;
@@ -446,7 +450,7 @@ public final class AmrDemuxer implements Demuxer {
      * @param reader the reader, positioned at the first frame header of the block
      * @return the block size, or {@code -1} when the end of the source cuts the block short
      */
-    private int blockLength(SourceReader reader) {
+    private int blockLength(SourceReader reader) throws IOException, InterruptedException {
         var start = reader.position();
         if (!tailScanned && atTrailingTag(reader)) {
             return -1;
@@ -475,7 +479,7 @@ public final class AmrDemuxer implements Demuxer {
      * @param reader the reader, positioned at a frame boundary, where it is left
      * @return {@code true} when the bytes there are a tag signature
      */
-    private boolean atTrailingTag(SourceReader reader) {
+    private boolean atTrailingTag(SourceReader reader) throws IOException, InterruptedException {
         var start = reader.position();
         var available = (int) reader.remaining(TAG_PROBE);
         if (available < 3) {
@@ -549,9 +553,11 @@ public final class AmrDemuxer implements Demuxer {
      * the target sample.
      *
      * @throws UnsupportedOperationException if the size of the source is unknown
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an AMR file of unknown size cannot seek");
         }
@@ -602,7 +608,7 @@ public final class AmrDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             if (replaying) {
                 var packet = kept.poll();

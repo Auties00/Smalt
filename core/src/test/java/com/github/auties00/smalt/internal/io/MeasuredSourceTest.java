@@ -5,6 +5,8 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.io.Behaviors;
 import com.github.auties00.smalt.testkit.io.IoVariant;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
+import com.github.auties00.smalt.testkit.io.SimulatedSource.InjectedFault;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,7 +37,7 @@ class MeasuredSourceTest {
     @ParameterizedTest(name = "{0} bytes")
     @ValueSource(ints = {0, 1, 2, 4095, 65534, 65535, 65536, 65537, 131071, 131072, 131073, 300_001, 1 << 20})
     @DisplayName("finds the exact size of an unsized source in about twice the base-two logarithm of reads")
-    void size(int size) {
+    void size(int size) throws IOException, InterruptedException {
         var data = bytes(size);
         var unsized = SimulatedSource.of(data, false, SimulatedSource.Chunking.ONE_BYTE, 0);
         var measured = MeasuredSource.measure(unsized);
@@ -46,7 +48,7 @@ class MeasuredSourceTest {
 
     @Test
     @DisplayName("reads through to the measured source and ends at the measured size")
-    void reads() {
+    void reads() throws IOException, InterruptedException {
         var data = bytes(70_000);
         var unsized = SimulatedSource.of(data, false, SimulatedSource.Chunking.RANDOM, 3);
         var measured = MeasuredSource.measure(unsized);
@@ -66,7 +68,7 @@ class MeasuredSourceTest {
 
     @Test
     @DisplayName("returns sized and read-once sources unchanged and never closes the measured source")
-    void untouched() {
+    void untouched() throws IOException, InterruptedException {
         var data = bytes(1000);
         var sized = MediaSource.of(data);
         assertSame(sized, MeasuredSource.measure(sized));
@@ -83,19 +85,19 @@ class MeasuredSourceTest {
 
     @Test
     @DisplayName("keeps the locality of the measured source")
-    void locality() {
+    void locality() throws IOException, InterruptedException {
         var measured = MeasuredSource.measure(SimulatedSource.of(bytes(10), false, SimulatedSource.Chunking.WHOLE, 0));
         assertFalse(LocalSource.isLocal(measured));
         assertFalse(LocalSource.isLocal(measured, 0, 10));
     }
 
     @Test
-    @DisplayName("propagates a read failure while probing as the MediaException.Io of the source")
+    @DisplayName("propagates a read failure while probing as the IOException of the source")
     void failure() {
         var data = bytes(200_000);
         for (var index = 0; index < 8; index++) {
             var failing = new UnsizedFailing(data, index);
-            var thrown = assertThrows(MediaException.Io.class, () -> MeasuredSource.measure(failing));
+            var thrown = assertThrows(IOException.class, () -> MeasuredSource.measure(failing));
             assertTrue(Behaviors.isCleanFault(thrown), thrown::toString);
         }
     }
@@ -116,7 +118,7 @@ class MeasuredSourceTest {
         }
 
         @Override
-        public int read(long position, byte[] buffer, int offset, int length) {
+        public int read(long position, byte[] buffer, int offset, int length) throws InjectedFault {
             return source.read(position, buffer, offset, length);
         }
 

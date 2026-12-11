@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -59,14 +60,15 @@ public final class GifEncoder {
      * @param picture the pixels to encode
      * @param options the palette, dithering, transparency and lossless settings
      * @param sink the output, written from its position; not closed
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if lossless coding is requested and the picture cannot be
      * coded exactly
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, GifEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }

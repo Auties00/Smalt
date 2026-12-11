@@ -41,7 +41,7 @@ class AlphaTranscodeTest {
     @ParameterizedTest(name = "{0} to {1}")
     @CsvSource({"PNG, WEBM, 36", "WEBP, WEBM, 34", "GIF, MATROSKA, 28"})
     @DisplayName("keeps the transparency as a VP9 alpha stream, which ffmpeg's libvpx-vp9 decoder reads")
-    void keepsAlpha(ImageFormat format, OutputContainer container, double psnr) throws IOException {
+    void keepsAlpha(ImageFormat format, OutputContainer container, double psnr) throws Exception {
         var animation = AlphaAnimations.animation(format, WIDTH, HEIGHT, FRAMES);
         var video = AlphaAnimations.transcode(animation, AlphaAnimations.into(container).build());
         try (var reader = VideoReader.open(MediaSource.of(video))) {
@@ -76,7 +76,7 @@ class AlphaTranscodeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("processing")
     @DisplayName("keeps the transparency through resizing, cropping, pixel format and frame rate conversion")
-    void processed(String label, VideoTranscodeOptions video, int width, int height) {
+    void processed(String label, VideoTranscodeOptions video, int width, int height) throws Exception {
         var animation = AlphaAnimations.animation(ImageFormat.PNG, WIDTH, HEIGHT, FRAMES);
         var output = AlphaAnimations.transcode(animation, AlphaAnimations.into(OutputContainer.WEBM).video(video).build());
         try (var reader = VideoReader.open(MediaSource.of(output))) {
@@ -101,7 +101,7 @@ class AlphaTranscodeTest {
 
     @Test
     @DisplayName("flattens the transparency into files that cannot store it, and on request")
-    void flattens() {
+    void flattens() throws Exception {
         var animation = AlphaAnimations.animation(ImageFormat.PNG, WIDTH, HEIGHT, FRAMES);
         AlphaAnimations.assertOpaque("MP4", AlphaAnimations.transcode(animation,
                 AlphaAnimations.into(OutputContainer.MP4).video(VideoTranscodeOptions.encode(Codec.VP9)).build()));
@@ -114,7 +114,7 @@ class AlphaTranscodeTest {
 
     @Test
     @DisplayName("keeps the alpha of a transparent VP9 video it re-encodes to VP8")
-    void reencodes() {
+    void reencodes() throws Exception {
         var animation = AlphaAnimations.animation(ImageFormat.PNG, WIDTH, HEIGHT, FRAMES);
         var vp9 = AlphaAnimations.transcode(animation, AlphaAnimations.into(OutputContainer.WEBM).build());
         var vp8 = AlphaAnimations.transcode(vp9, AlphaAnimations.into(OutputContainer.WEBM)

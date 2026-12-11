@@ -87,7 +87,7 @@ class Vp8RtBreakoutTest {
 
     @Test
     @DisplayName("on screen-like content WebRTC's threshold decodes to the reconstruction within half a decibel")
-    void screenContent() throws IOException {
+    void screenContent() throws Exception {
         var frames = screen(320, 240, 40);
         var config = Vp8VideoEncoderTest.with(Vp8VideoEncoderTest.config(320, 240, 300_000), 6, true, 1, 1, 1);
         var plain = Vp8VideoEncoderTest.encode(config, frames::get, frames.size(), true, i -> false, null);
@@ -104,7 +104,7 @@ class Vp8RtBreakoutTest {
 
     @Test
     @DisplayName("on a natural clip WebRTC's threshold decodes to the reconstruction and keeps quality")
-    void naturalClip() throws IOException {
+    void naturalClip() throws Exception {
         var frames = Vp8VideoEncoderTest.clip("johnny480.yuv", 640, 480, 30);
         var config = Vp8VideoEncoderTest.with(Vp8VideoEncoderTest.config(640, 480, 600_000), 6, true, 1, 1, 1);
         var plain = Vp8VideoEncoderTest.encode(config, frames, 30, true, i -> false, null);

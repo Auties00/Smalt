@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.internal.H264BitReader;
 import com.github.auties00.smalt.video.hevc.internal.HevcPps;
@@ -116,14 +117,14 @@ class HevcSccConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes every picture bit-exactly")
-    void bitExact(Vector vector) throws IOException {
+    void bitExact(Vector vector) throws Exception {
         check(vector, 1);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("threaded")
     @DisplayName("decodes bit-exactly on several threads")
-    void bitExactThreaded(Vector vector) throws IOException {
+    void bitExactThreaded(Vector vector) throws Exception {
         check(vector, 4);
     }
 
@@ -154,7 +155,7 @@ class HevcSccConformanceTest {
     @ParameterizedTest(name = "{0} on {1} threads")
     @MethodSource("coded")
     @DisplayName("decodes the HM-SCM streams kept with the test like the HM reference decoder")
-    void hmCoded(Coded vector, int threads) throws IOException {
+    void hmCoded(Coded vector, int threads) throws Exception {
         byte[] stream;
         try (var input = HevcSccConformanceTest.class.getResourceAsStream("scc/" + vector.name() + ".hevc")) {
             stream = input.readAllBytes();
@@ -163,7 +164,7 @@ class HevcSccConformanceTest {
         var options = HevcDecoderOptions.builder().highBitDepth(true).hashVerification(true).threads(threads).build();
         var frames = new ArrayList<byte[]>();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            Consumer<VideoFrame> sink = frame -> frames.add(HevcTestStreams.raw(frame.picture()));
+            Throwing.Consumer<VideoFrame> sink = frame -> frames.add(HevcTestStreams.raw(frame.picture()));
             for (var nal : HevcTestStreams.splitAnnexB(stream)) {
                 Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
@@ -274,7 +275,7 @@ class HevcSccConformanceTest {
         }
     }
 
-    private static void check(Vector vector, int threads) throws IOException {
+    private static void check(Vector vector, int threads) throws Exception {
         var options = HevcDecoderOptions.builder().highBitDepth(true).hashVerification(true).threads(threads).build();
         var result = HevcTestStreams.decode(bitstream(vector), options);
         assertEquals(vector.frames(), result.frames(), "frame count of " + vector.name());

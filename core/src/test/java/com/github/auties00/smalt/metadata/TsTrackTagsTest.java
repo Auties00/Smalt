@@ -10,6 +10,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.TrackDisposition;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class TsTrackTagsTest {
     }
 
     /** The same streams remuxed by {@link TsMuxer} with names on the first two tracks. */
-    static byte[] smaltFixture() {
+    static byte[] smaltFixture() throws Exception {
         var source = MuxSupport.demux(Fixtures.read(ffmpegFixture(List.of())));
         var ids = source.tracks().stream().map(track -> track.id()).toList();
         return MuxSupport.toMemory(source.tracks(), source.order(), sink -> {
@@ -255,7 +256,7 @@ class TsTrackTagsTest {
     }
 
     /** Returns the PID of the program map table of the first program. */
-    static int pmtPid(byte[] data) {
+    static int pmtPid(byte[] data) throws IOException, InterruptedException {
         try (var demuxer = new TsDemuxer(MediaSource.of(data))) {
             return demuxer.program().pmtPid();
         }

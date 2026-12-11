@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.internal.zlib.ZlibInflater;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
+import java.io.IOException;
 import java.util.zip.DataFormatException;
 
 /**
@@ -157,10 +158,13 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param target       the destination buffer
      * @param targetOffset the index of the image's top-left pixel
      * @param targetStride the byte distance between destination rows
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the data is truncated, corrupt, uses an invalid filter
      *                                  type, or refers past the palette
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void decode(PngReader reader, int width, int height, byte[] target, int targetOffset, int targetStride) {
+    void decode(PngReader reader, int width, int height, byte[] target, int targetOffset, int targetStride)
+            throws IOException, InterruptedException {
         decode(reader, width, height, target, null, targetOffset, targetStride);
     }
 
@@ -174,10 +178,13 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param target       the destination samples
      * @param targetOffset the index of the image's top-left sample
      * @param targetStride the sample distance between destination rows
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the data is truncated, corrupt or uses an invalid filter
      *                                  type
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void decodeWide(PngReader reader, int width, int height, short[] target, int targetOffset, int targetStride) {
+    void decodeWide(PngReader reader, int width, int height, short[] target, int targetOffset, int targetStride)
+            throws IOException, InterruptedException {
         decode(reader, width, height, null, target, targetOffset, targetStride);
     }
 
@@ -193,7 +200,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param targetStride the sample distance between destination rows
      */
     private void decode(PngReader reader, int width, int height, byte[] target, short[] wide, int targetOffset,
-                        int targetStride) {
+                        int targetStride) throws IOException, InterruptedException {
         inflater.reset();
         var rowBytes = (int) header.rowBytes(width);
         ensureBuffers(rowBytes, (long) height * (rowBytes + 1));
@@ -258,7 +265,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param pixelStep    the sample distance between the destinations of consecutive pixels
      */
     private void decodeRows(PngReader reader, int width, int height, byte[] target, short[] wide, int targetOffset,
-                            int rowStep, int pixelStep) {
+                            int rowStep, int pixelStep) throws IOException, InterruptedException {
         var rowBytes = (int) header.rowBytes(width);
         var distance = header.filterDistance();
         var direct = wide == null && pixelStep == 4 && header.colorType() == PngHeader.RGBA && header.bitDepth() == 8;
@@ -276,7 +283,10 @@ final class PngPixelDecoder implements AutoCloseable {
             if (following > 0 && spareBuffer != null) {
                 var nextBuffer = spareBuffer;
                 var nextLength = following * lineBytes;
-                pending = ParallelBands.start(() -> inflateFully(reader, nextBuffer, 0, nextLength));
+                pending = ParallelBands.startIo(() -> {
+                    inflateFully(reader, nextBuffer, 0, nextLength);
+                    return null;
+                });
             }
             try {
                 for (var line = 0; line < batch; line++, y++) {
@@ -323,7 +333,7 @@ final class PngPixelDecoder implements AutoCloseable {
                 throw failure;
             }
             if (pending != null) {
-                pending.join();
+                pending.joinIo();
                 var swap = buffer;
                 buffer = spareBuffer;
                 spareBuffer = swap;
@@ -425,10 +435,13 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param buffer the destination
      * @param offset the index of the first byte written
      * @param length the number of bytes to produce
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream ends early, is corrupt, needs a dictionary,
      *                                  or makes no progress
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void inflateFully(PngReader reader, byte[] buffer, int offset, int length) {
+    private void inflateFully(PngReader reader, byte[] buffer, int offset, int length) throws IOException,
+            InterruptedException {
         var stalls = 0;
         while (length > 0) {
             int count;
@@ -471,9 +484,11 @@ final class PngPixelDecoder implements AutoCloseable {
      * whose end is missing is accepted, but one that inflates to even one more byte is not.
      *
      * @param reader the data source
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream holds more data than the image, or is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void checkEnd(PngReader reader) {
+    void checkEnd(PngReader reader) throws IOException, InterruptedException {
         var probe = new byte[1];
         var stalls = 0;
         while (true) {

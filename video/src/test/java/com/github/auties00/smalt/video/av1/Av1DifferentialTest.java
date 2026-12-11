@@ -147,7 +147,7 @@ class Av1DifferentialTest {
     /**
      * Decodes a file with the public reader into raw planar frames as ffmpeg writes them.
      */
-    private static byte[] decodePublic(Path file) {
+    private static byte[] decodePublic(Path file) throws Exception {
         var out = new ByteArrayOutputStream();
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var reader = VideoReader.open(source)) {
@@ -174,7 +174,7 @@ class Av1DifferentialTest {
     /**
      * Decodes a file with the internal decoder into 16-bit little-endian planar frames.
      */
-    private static byte[] decodeHighBitDepth(Path file) {
+    private static byte[] decodeHighBitDepth(Path file) throws InterruptedException {
         var out = new ByteArrayOutputStream();
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
@@ -223,7 +223,7 @@ class Av1DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("eightBit")
     @DisplayName("8-bit libaom streams decode exactly like ffmpeg")
-    void eightBit(Case c) {
+    void eightBit(Case c) throws Exception {
         var file = Fixtures.ffmpeg(c.extension(), c.input(), c.output());
         var expected = Oracle.decodeVideo(file, c.pixelFormat(), 0);
         assertSame(expected, decodePublic(file), c.name());
@@ -232,7 +232,7 @@ class Av1DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("eightBit")
     @DisplayName("8-bit libaom streams decode exactly like ffmpeg with several frames in flight")
-    void eightBitFrameThreaded(Case c) {
+    void eightBitFrameThreaded(Case c) throws Exception {
         var file = Fixtures.ffmpeg(c.extension(), c.input(), c.output());
         var expected = Oracle.decodeVideo(file, c.pixelFormat(), 0);
         assertSame(expected, decodeDelayed(file, 4), c.name());
@@ -242,14 +242,14 @@ class Av1DifferentialTest {
      * Decodes a file with a decoder working on up to {@code frameDelay} frames at once into raw
      * planar frames as ffmpeg writes them.
      */
-    private static byte[] decodeDelayed(Path file, int frameDelay) {
+    private static byte[] decodeDelayed(Path file, int frameDelay) throws Exception {
         var out = new ByteArrayOutputStream();
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var options = Av1DecoderOptions.builder().maxFrameDelay(frameDelay).build();
             try (var decoder = new Av1Decoder(track, options)) {
-                java.util.function.Consumer<com.github.auties00.smalt.video.VideoFrame> sink = frame -> {
+                com.github.auties00.smalt.testkit.Throwing.Consumer<com.github.auties00.smalt.video.VideoFrame> sink = frame -> {
                     var picture = (YuvPicture) frame.picture();
                     write(out, picture.y(), picture.yStride(), picture.width(), picture.height());
                     if (picture.u() != null) {
@@ -271,7 +271,7 @@ class Av1DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("highBitDepth")
     @DisplayName("10-bit and 12-bit libaom streams decode exactly like ffmpeg on the 16-bit planes")
-    void highBitDepth(Case c) {
+    void highBitDepth(Case c) throws InterruptedException {
         var file = Fixtures.ffmpeg(c.extension(), c.input(), c.output());
         var expected = Oracle.decodeVideo(file, c.pixelFormat(), 0);
         assertSame(expected, decodeHighBitDepth(file), c.name());
@@ -283,7 +283,7 @@ class Av1DifferentialTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.av1.Av1DifferentialTest#otherEncoders")
         @DisplayName("streams decode exactly like ffmpeg")
-        void stream(Case c) {
+        void stream(Case c) throws Exception {
             var encoder = c.output().get(1);
             var ffmpeg = findFfmpegWith(encoder)
                     .orElseThrow(() -> Oracle.missingFeature("no ffmpeg with " + encoder + " on the PATH"));
@@ -297,7 +297,7 @@ class Av1DifferentialTest {
         }
     }
 
-    private static boolean usesSuperResolution(Path file) {
+    private static boolean usesSuperResolution(Path file) throws InterruptedException {
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
             var context = new Av1Context(MediaLimits.DEFAULT);

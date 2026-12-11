@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -176,7 +177,7 @@ class CavlcPartitionContextTest {
                 H264BitWriter.nal(2, 4, finish(c)));
     }
 
-    private static List<byte[]> decode(List<byte[]> picture, int threads) {
+    private static List<byte[]> decode(List<byte[]> picture, int threads) throws Exception {
         var stream = new ByteArrayOutputStream();
         for (var nal : List.of(sps(), pps(), idr())) {
             stream.writeBytes(startCode(nal));
@@ -187,7 +188,7 @@ class CavlcPartitionContextTest {
         var frames = new ArrayList<byte[]>();
         var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000)).build();
         try (var decoder = new H264Decoder(track, H264DecoderOptions.builder().threads(threads).build())) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 var p = (YuvPicture) frame.picture();
                 var samples = new byte[32 * 16 + 2 * 16 * 8];
                 for (var y = 0; y < 16; y++) {
@@ -209,7 +210,7 @@ class CavlcPartitionContextTest {
     @ParameterizedTest(name = "threads {0}")
     @ValueSource(ints = {1, 3})
     @DisplayName("an intra macroblock's residual in partition B ignores the coefficients of its inter neighbor")
-    void constrainedIntra(int threads) {
+    void constrainedIntra(int threads) throws Exception {
         var whole = decode(slice(), threads);
         var partitioned = decode(partitions(), threads);
         assertEquals(2, whole.size());

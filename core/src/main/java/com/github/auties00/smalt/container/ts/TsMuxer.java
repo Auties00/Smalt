@@ -41,7 +41,6 @@ import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -689,9 +688,9 @@ public final class TsMuxer implements Muxer {
      * stored. The program map and service description tables of the tracks declared before are built here, so tags
      * they cannot hold are rejected before any packet is written.
      *
+     * @throws IllegalArgumentException if the tags name a service while a declared PID is {@code 0x11}
      * @throws MediaException.CapacityExceeded if a program map table of the declared tracks or the service description
      * table outgrows the 1021 bytes a section holds, or a title and publisher the 252 bytes of a service descriptor
-     * @throws IllegalArgumentException if the tags name a service while a declared PID is {@code 0x11}
      */
     @Override
     public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
@@ -719,9 +718,9 @@ public final class TsMuxer implements Muxer {
      * @param tags the program's tags; empty tags name no service
      * @throws IllegalArgumentException if no track of the program was declared, or the tags name a service while a
      * declared PID is {@code 0x11}
+     * @throws IllegalStateException if a packet was already written or the muxer is finished
      * @throws MediaException.CapacityExceeded if the service description table outgrows the 1021 bytes a section holds,
      * or the title and publisher the 252 bytes of a service descriptor
-     * @throws IllegalStateException if a packet was already written or the muxer is finished
      */
     public void setProgramTags(int programNumber, MediaTags tags) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
@@ -745,8 +744,8 @@ public final class TsMuxer implements Muxer {
     /**
      * Builds the tables of the declared tracks and tags, so that what they cannot hold is rejected.
      *
-     * @throws MediaException.CapacityExceeded if a table outgrows its section
      * @throws IllegalArgumentException if a service is named while a declared PID is {@code 0x11}
+     * @throws MediaException.CapacityExceeded if a table outgrows its section
      */
     private void checkTables() {
         for (var program : programs) {
@@ -1256,12 +1255,15 @@ public final class TsMuxer implements Muxer {
      * an H.264 or HEVC packet is not made of length-prefixed NAL units, a new codec
      * configuration cannot be parsed
      * @throws IllegalStateException if no track was declared or the muxer is finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the packet changes the codec configuration of a track
      * that is not H.264, HEVC, VVC, AV1, MPEG-4 Part 2, MPEG-1 or MPEG-2 video or AAC
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -1511,7 +1513,8 @@ public final class TsMuxer implements Muxer {
         try (var gzip = new GZIPOutputStream(out)) {
             gzip.write(document);
         } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            // a ByteArrayOutputStream never fails
+            throw new AssertionError(exception);
         }
         return out.toByteArray();
     }
@@ -1520,11 +1523,13 @@ public final class TsMuxer implements Muxer {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the muxer is already finished
-     * @throws MediaException.Io if writing the output fails
+     * @throws IOException if writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -1578,7 +1583,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param all whether to write every queued packet
      */
-    private void drain(boolean all) {
+    private void drain(boolean all) throws IOException, InterruptedException {
         while (true) {
             Stream oldest = null;
             var complete = true;
@@ -1611,7 +1616,7 @@ public final class TsMuxer implements Muxer {
      * @param stream the packet's stream
      * @param packet the packet to write
      */
-    private void emit(Stream stream, Packet packet) {
+    private void emit(Stream stream, Packet packet) throws IOException, InterruptedException {
         var timeBase = stream.track.timeBase();
         var pts = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         var dts = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
@@ -1678,7 +1683,7 @@ public final class TsMuxer implements Muxer {
      * @param packet the frame
      * @param ptsOut the frame's PES presentation time
      */
-    private void gather(Stream stream, Packet packet, long ptsOut) {
+    private void gather(Stream stream, Packet packet, long ptsOut) throws IOException, InterruptedException {
         var frame = audioFrame(stream, packet);
         var limit = stream == stream.program.pcrStream ? Math.min(MAX_AUDIO_TICKS, options.pcrIntervalMicros() * 9 / 100)
                 : MAX_AUDIO_TICKS;
@@ -1704,7 +1709,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param stream the audio stream to flush
      */
-    private void flushAudio(Stream stream) {
+    private void flushAudio(Stream stream) throws IOException, InterruptedException {
         if (stream.gathered.size() == 0) {
             return;
         }
@@ -1997,7 +2002,7 @@ public final class TsMuxer implements Muxer {
      * @param packet the interleaved samples
      * @param ptsOut the PES presentation time of the packet
      */
-    private void writePcm(Stream stream, Packet packet, long ptsOut) {
+    private void writePcm(Stream stream, Packet packet, long ptsOut) throws IOException, InterruptedException {
         var data = packet.data();
         var frameBytes = stream.pcmChannels * stream.pcmWidth;
         var frames = data.length / frameBytes;
@@ -2102,8 +2107,10 @@ public final class TsMuxer implements Muxer {
      * @param cue the section, its {@code CRC_32} included
      * @throws IllegalArgumentException if the packet is not a {@code splice_info_section} whose length and
      * {@code CRC_32} hold
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void writeSplice(Stream stream, Packet cue) {
+    private void writeSplice(Stream stream, Packet cue) throws IOException, InterruptedException {
         var section = cue.data();
         if (section.length < 15 || (section[0] & 0xFF) != Psi.SPLICE_INFO_TABLE
                 || 3 + ((section[1] & 0x0F) << 8 | (section[2] & 0xFF)) != section.length
@@ -2187,7 +2194,8 @@ public final class TsMuxer implements Muxer {
      * @param dtsOut the PES decoding time, before the 33-bit wrap
      * @param key whether the payload starts with a random access point
      */
-    private void writePes(Stream stream, byte[] payload, long ptsOut, long dtsOut, boolean key) {
+    private void writePes(Stream stream, byte[] payload, long ptsOut, long dtsOut, boolean key) throws IOException,
+            InterruptedException {
         var delay = options.delayMicros() * 9 / 100;
         var due = (dtsOut - delay) * 300;
         if (options.muxRate() > 0) {
@@ -2272,7 +2280,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param writing the program whose PES packet is being written, which carries its own clock reference
      */
-    private void refreshClocks(Program writing) {
+    private void refreshClocks(Program writing) throws IOException, InterruptedException {
         for (var other : programs) {
             var now = pcrAt(packetsWritten);
             if (other != writing && now - other.lastPcr >= pcrInterval()) {
@@ -2429,7 +2437,7 @@ public final class TsMuxer implements Muxer {
      * @param program the program whose clock PID carries the packet
      * @param pcr the clock reference in 27 MHz ticks
      */
-    private void writePcrOnly(Program program, long pcr) {
+    private void writePcrOnly(Program program, long pcr) throws IOException, InterruptedException {
         var clock = program.pcrStream;
         startPacket(clock.pid, false, true, false, clock.counter == 0 ? 15 : clock.counter - 1);
         writeAdaptation(4, PAYLOAD, pcr, false, false);
@@ -2442,7 +2450,7 @@ public final class TsMuxer implements Muxer {
     /**
      * Writes a null packet.
      */
-    private void writeNull() {
+    private void writeNull() throws IOException, InterruptedException {
         startPacket(NULL_PID, false, false, true, 0);
         Arrays.fill(packet, 4, PACKET, (byte) 0xFF);
         commit(-1, null);
@@ -2452,7 +2460,7 @@ public final class TsMuxer implements Muxer {
      * Writes the program association table, the map table of every program and, when a program is named, the service
      * description table.
      */
-    private void writeTables() {
+    private void writeTables() throws IOException, InterruptedException {
         var pat = new ByteWriter(8 + 4 * programs.size());
         pat.u16be(TRANSPORT_STREAM_ID);
         pat.u8(0xC1);
@@ -2570,7 +2578,7 @@ public final class TsMuxer implements Muxer {
      * @param counter the continuity counter of the next packet of the PID
      * @return the continuity counter after the section
      */
-    private int writeSection(int pid, byte[] section, int counter) {
+    private int writeSection(int pid, byte[] section, int counter) throws IOException, InterruptedException {
         var position = 0;
         var first = true;
         while (position < section.length) {
@@ -2596,7 +2604,7 @@ public final class TsMuxer implements Muxer {
      * @param pcr the clock reference the packet carries, or {@code -1}
      * @param program the program whose clock reference the packet carries, or {@code null} when it carries none
      */
-    private void commit(long pcr, Program program) {
+    private void commit(long pcr, Program program) throws IOException, InterruptedException {
         if (pcr >= 0) {
             lastPcr = Math.max(lastPcr, pcr);
             program.lastPcr = Math.max(program.lastPcr, pcr);
@@ -2621,7 +2629,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param end the presentation time at which the segment ends, in microseconds
      */
-    private void closeSegment(long end) {
+    private void closeSegment(long end) throws IOException, InterruptedException {
         if (buffer.size() == 0) {
             return;
         }
@@ -2631,6 +2639,7 @@ public final class TsMuxer implements Muxer {
         var sink = segments.open(segment);
         try {
             buffer.writeTo(sink);
+            sink.finish();
         } finally {
             sink.close();
         }

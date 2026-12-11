@@ -6,6 +6,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -42,7 +43,7 @@ public class FlacEncodeBenchmark {
     private FlacEncoderKernel implementation;
 
     @Setup
-    public void setup() {
+    public void setup() throws Exception {
         var file = clip.equals("music16") ? FlacConformanceCorpus.vector("subset", "53") : FlacConformanceCorpus.vector("subset", "30");
         var chunks = new ArrayList<int[][]>();
         var total = 0;
@@ -75,7 +76,7 @@ public class FlacEncodeBenchmark {
 
     /** Encodes the whole clip, MD5 signature included, in 4096-sample chunks. */
     @Benchmark
-    public long encode() {
+    public long encode() throws Exception {
         var bytes = new long[1];
         var encoder = new FlacEncoder(options, implementation);
         var length = samples[0].length;

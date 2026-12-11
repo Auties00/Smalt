@@ -6,6 +6,7 @@ import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +32,7 @@ final class SyntheticAvif {
          *
          * @param avif the file
          */
-        static Coded of(byte[] avif) {
+        static Coded of(byte[] avif) throws IOException, InterruptedException {
             var source = MediaSource.of(avif);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             var primary = file.primaryItem();

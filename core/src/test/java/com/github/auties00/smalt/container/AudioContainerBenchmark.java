@@ -11,6 +11,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -41,7 +42,7 @@ public class AudioContainerBenchmark {
     private List<Packet> opusPackets;
 
     @Setup
-    public void setup() {
+    public void setup() throws IOException, InterruptedException {
         opus = Fixtures.read(Fixtures.tone("opus", 440, 48000, 2, 60, List.of("-c:a", "libopus", "-b:a", "64k")));
         wav = Fixtures.read(Fixtures.tone("wav", 440, 44100, 2, 60, List.of("-c:a", "pcm_s16le")));
         try (var demuxer = new OggDemuxer(MediaSource.of(opus))) {
@@ -55,7 +56,7 @@ public class AudioContainerBenchmark {
     }
 
     @Benchmark
-    public void demuxOpus(Blackhole blackhole) {
+    public void demuxOpus(Blackhole blackhole) throws IOException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(opus))) {
             Packet packet;
             while ((packet = demuxer.read()) != null) {
@@ -65,7 +66,7 @@ public class AudioContainerBenchmark {
     }
 
     @Benchmark
-    public int muxOpus() {
+    public int muxOpus() throws IOException, InterruptedException {
         var output = new ByteArrayOutputStream(opus.length);
         try (var muxer = new OggMuxer(MediaSink.of(output), OggMuxerOptions.defaults())) {
             muxer.addTrack(opusTrack);
@@ -78,7 +79,7 @@ public class AudioContainerBenchmark {
     }
 
     @Benchmark
-    public void decodeWav(Blackhole blackhole) {
+    public void decodeWav(Blackhole blackhole) throws Exception {
         try (var demuxer = new WavDemuxer(MediaSource.of(wav));
              var decoder = new PcmDecoder((AudioTrack) demuxer.tracks().getFirst())) {
             Packet packet;

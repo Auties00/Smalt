@@ -42,12 +42,12 @@ class Mp3EncoderGoldenTest {
     @MethodSource("configurations")
     @DisplayName("produce exactly the recorded stream")
     void unchanged(String name, Mp3EncoderOptions options, Mp3Encoding.Shape shape, int channels, int rate,
-                   String expected) {
+                   String expected) throws Exception {
         var samples = Mp3Encoding.signal(shape, channels, rate, rate * 3 / 2, name.length() * 7919L);
         assertEquals(expected, digest(options, samples), name);
     }
 
-    private static String digest(Mp3EncoderOptions options, float[][] samples) {
+    private static String digest(Mp3EncoderOptions options, float[][] samples) throws Exception {
         MessageDigest sha;
         try {
             sha = MessageDigest.getInstance("SHA-256");

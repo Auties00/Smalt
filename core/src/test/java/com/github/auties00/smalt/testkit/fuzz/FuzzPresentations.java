@@ -12,6 +12,7 @@ import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -145,7 +146,7 @@ public final class FuzzPresentations {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun demuxer(ContainerFormat format, byte[] data) {
+    public static FuzzRun demuxer(ContainerFormat format, byte[] data) throws Exception {
         var run = Fuzz.start(format.name());
         var presentation = unpack(data);
         var detected = run.value("detect", () -> Containers.detect(MediaSource.of(presentation.manifest()))
@@ -191,7 +192,7 @@ public final class FuzzPresentations {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun liveHls(byte[] data) {
+    public static FuzzRun liveHls(byte[] data) throws Exception {
         var run = Fuzz.start("HLS_LIVE");
         var versions = new LinkedHashMap<String, List<byte[]>>();
         var manifest = unpack(data, (name, bytes) -> versions.computeIfAbsent(name, key -> new ArrayList<>())
@@ -239,7 +240,7 @@ public final class FuzzPresentations {
      * @param data the input
      * @return the run
      */
-    public static FuzzRun liveDash(byte[] data) {
+    public static FuzzRun liveDash(byte[] data) throws Exception {
         var run = Fuzz.start("DASH_LIVE");
         var versions = new LinkedHashMap<String, List<byte[]>>();
         var manifest = unpack(data, (name, bytes) -> versions.computeIfAbsent(name, key -> new ArrayList<>())
@@ -293,7 +294,7 @@ public final class FuzzPresentations {
         };
     }
 
-    private static void drain(FuzzRun run, Demuxer demuxer, int limit) {
+    private static void drain(FuzzRun run, Demuxer demuxer, int limit) throws IOException, InterruptedException {
         for (var count = 0; count < limit; count++) {
             var packet = demuxer.read();
             if (packet == null) {

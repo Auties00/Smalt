@@ -15,6 +15,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -180,15 +181,17 @@ public final class TtmlMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
+     * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed if the track has several documents and one is not a well-formed TTML
      * document
      * @throws MediaException.LimitExceeded if a document parsed exceeds the {@linkplain MediaLimits#defaults() default
      * limits}
-     * @throws MediaException.Io {@inheritDoc}
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

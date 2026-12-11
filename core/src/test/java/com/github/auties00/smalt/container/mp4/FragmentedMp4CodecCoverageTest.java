@@ -99,7 +99,7 @@ class FragmentedMp4CodecCoverageTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("fragments the packets so that Smalt, ffprobe and ffmpeg read them back unchanged")
-    void roundTrip(Case fixture) {
+    void roundTrip(Case fixture) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = fixture.fixture().get();
         var source = MuxSupport.demux(Fixtures.read(input));
@@ -171,7 +171,7 @@ class FragmentedMp4CodecCoverageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.mp4.FragmentedMp4CodecCoverageTest#textCodecs")
         @DisplayName("writes the same text samples as the progressive muxer, which ffprobe reads alike")
-        void sameSamples(String ffmpegCodec, Codec codec, String probeCodec) {
+        void sameSamples(String ffmpegCodec, Codec codec, String probeCodec) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = MuxSupport.demux(Fixtures.read(subtitled(codec == Codec.MOV_TEXT ? "mp4" : "mkv", ffmpegCodec)));
             var tracks = source.tracks();
@@ -258,7 +258,7 @@ class FragmentedMp4CodecCoverageTest {
 
         @Test
         @DisplayName("indexes 70000 fragments with a two-level sidx that Smalt and ffprobe follow")
-        void seventyThousandFragments() {
+        void seventyThousandFragments() throws Exception {
             var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(8000)).sampleRate(8000)
                     .layout(ChannelLayout.MONO).build();
             var random = new Random(70_000);
@@ -274,7 +274,9 @@ class FragmentedMp4CodecCoverageTest {
             FragmentedMp4Muxer.IndexLayout layout;
             try (var muxer = new FragmentedMp4Muxer(sink, options)) {
                 muxer.addTrack(track);
-                packets.forEach(muxer::writePacket);
+                for (var element : packets) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
                 layout = muxer.indexLayout().orElseThrow();
             }

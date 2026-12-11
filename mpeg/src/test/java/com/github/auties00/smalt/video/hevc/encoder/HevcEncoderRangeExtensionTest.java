@@ -135,7 +135,7 @@ class HevcEncoderRangeExtensionTest {
     /** Encodes, decodes with Smalt and ffmpeg, checks both decodes agree, and returns Smalt's frames. */
     static List<com.github.auties00.smalt.video.VideoFrame> roundTrip(String name, int width, int height,
                                                                      HevcEncoderOptions options,
-                                                                     List<Picture> pictures) {
+                                                                     List<Picture> pictures) throws Exception {
         var encoded = HevcEncoderHarness.encode(width, height, options, pictures);
         var decoded = HevcEncoderHarness.decode(encoded);
         assertEquals(pictures.size(), decoded.size(), name + ": frames");
@@ -182,7 +182,7 @@ class HevcEncoderRangeExtensionTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit {3}")
         @MethodSource("cases")
         @DisplayName("lossy sequences decode identically in Smalt and ffmpeg and keep their quality")
-        void lossy(HevcProfile profile, ChromaFormat format, int depth, HevcEncoderSpeed speed) {
+        void lossy(HevcProfile profile, ChromaFormat format, int depth, HevcEncoderSpeed speed) throws Exception {
             var options = HevcEncoderOptions.builder().profile(profile).chromaFormat(format).bitDepth(depth)
                     .rateControl(HevcRateControl.CONSTANT_QUALITY).quality(27).speed(speed).bFrames(2)
                     .keyframeInterval(7).pictureHash(HevcPictureHash.MD5).build();
@@ -215,7 +215,7 @@ class HevcEncoderRangeExtensionTest {
         @ParameterizedTest(name = "{0}x{1}")
         @MethodSource("sizes")
         @DisplayName("odd picture sizes keep their exact width and height when the chroma format allows it")
-        void oddSizes(int width, int height) {
+        void oddSizes(int width, int height) throws Exception {
             for (var format : List.of(ChromaFormat.YUV444, ChromaFormat.YUV422)) {
                 var options = HevcEncoderOptions.builder().profile(HevcProfile.MAIN_444).chromaFormat(format)
                         .rateControl(HevcRateControl.CONSTANT_QUALITY).quality(24).bFrames(0)
@@ -235,7 +235,7 @@ class HevcEncoderRangeExtensionTest {
         @ParameterizedTest(name = "{0}-bit")
         @org.junit.jupiter.params.provider.ValueSource(ints = {8, 12})
         @DisplayName("a monochrome stream codes the luma of 4:2:0 input exactly when lossless and drops its chroma")
-        void monochromeFromColor(int depth) {
+        void monochromeFromColor(int depth) throws Exception {
             var profile = depth == 8 ? HevcProfile.MONOCHROME : HevcProfile.MONOCHROME_12;
             var options = HevcEncoderOptions.builder().profile(profile).chromaFormat(ChromaFormat.MONOCHROME)
                     .bitDepth(depth).lossless(true).bFrames(1).pictureHash(HevcPictureHash.MD5).build();
@@ -254,7 +254,7 @@ class HevcEncoderRangeExtensionTest {
 
         @Test
         @DisplayName("a monochrome stream codes RGB input as the luma of the configured matrix")
-        void monochromeFromRgb() {
+        void monochromeFromRgb() throws Exception {
             var width = 36;
             var height = 20;
             var rgba = RgbaPicture.allocate(width, height, false);
@@ -283,7 +283,7 @@ class HevcEncoderRangeExtensionTest {
 
         @Test
         @DisplayName("4:2:0 input is upsampled to a 4:4:4 stream")
-        void resampled() {
+        void resampled() throws Exception {
             var options = HevcEncoderOptions.builder().profile(HevcProfile.MAIN_444).chromaFormat(ChromaFormat.YUV444)
                     .rateControl(HevcRateControl.CONSTANT_QUALITY).quality(22).bFrames(0)
                     .pictureHash(HevcPictureHash.MD5).build();
@@ -299,7 +299,7 @@ class HevcEncoderRangeExtensionTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit {3}")
         @MethodSource("cases")
         @DisplayName("every decoded picture equals its input")
-        void exact(HevcProfile profile, ChromaFormat format, int depth, HevcEncoderSpeed speed) {
+        void exact(HevcProfile profile, ChromaFormat format, int depth, HevcEncoderSpeed speed) throws Exception {
             var options = HevcEncoderOptions.builder().profile(profile).chromaFormat(format).bitDepth(depth)
                     .lossless(true).speed(speed).bFrames(2).keyframeInterval(5).pictureHash(HevcPictureHash.MD5)
                     .build();
@@ -329,7 +329,7 @@ class HevcEncoderRangeExtensionTest {
 
         @Test
         @DisplayName("noise, flat areas and full-range extremes stay exact at odd sizes")
-        void extremes() {
+        void extremes() throws Exception {
             var random = new Random(77);
             for (var format : List.of(ChromaFormat.YUV420, ChromaFormat.YUV422, ChromaFormat.YUV444)) {
                 // odd where the chroma format does not halve the dimension, as the decoder rounds the others up
@@ -364,7 +364,7 @@ class HevcEncoderRangeExtensionTest {
 
         @Test
         @DisplayName("8-bit RGB with the full-range identity matrix comes back as its G, B and R samples")
-        void rgb() {
+        void rgb() throws Exception {
             var width = 61;
             var height = 47;
             var random = new Random(5);
@@ -401,7 +401,7 @@ class HevcEncoderRangeExtensionTest {
 
         @Test
         @DisplayName("a lossless stream is far smaller than the raw samples and costs more than a lossy one")
-        void compresses() {
+        void compresses() throws Exception {
             var pictures = sequence(96, 64, 4, 9, 8, ChromaFormat.YUV444);
             var lossless = HevcEncoderHarness.encode(96, 64, HevcEncoderOptions.builder().profile(HevcProfile.MAIN_444)
                     .chromaFormat(ChromaFormat.YUV444).lossless(true).build(), pictures);
@@ -415,7 +415,7 @@ class HevcEncoderRangeExtensionTest {
 
         @Test
         @DisplayName("the parameter sets enable transquant bypass and disable the loop filters")
-        void bypassSignaling() {
+        void bypassSignaling() throws Exception {
             var options = HevcEncoderOptions.builder().lossless(true).build();
             try (var encoder = new HevcEncoder(32, 32, options)) {
                 assertThrows(IllegalStateException.class, () -> encoder.setTargetBitrate(500_000));
@@ -435,7 +435,7 @@ class HevcEncoderRangeExtensionTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit lossless={3}")
         @MethodSource("cases")
         @DisplayName("TAppDecoder verifies every MD5 picture hash and outputs Smalt's decode, the source when lossless")
-        void hm(HevcProfile profile, ChromaFormat format, int depth, boolean lossless) {
+        void hm(HevcProfile profile, ChromaFormat format, int depth, boolean lossless) throws Exception {
             Oracle.assume(Oracle.Tool.HMDEC);
             var options = HevcEncoderOptions.builder().profile(profile).chromaFormat(format).bitDepth(depth)
                     .lossless(lossless).rateControl(HevcRateControl.CONSTANT_QUALITY).quality(29)
@@ -491,7 +491,7 @@ class HevcEncoderRangeExtensionTest {
                 "MAIN_444_STILL_PICTURE", "MAIN_12", "MAIN_422_12", "MAIN_444_12", "MONOCHROME", "MONOCHROME_10",
                 "MONOCHROME_12"})
         @DisplayName("the range extensions profiles signal general_profile_idc 4 and the constraint flags of Table A.2")
-        void profile(HevcProfile profile) {
+        void profile(HevcProfile profile) throws Exception {
             var format = switch (profile) {
                 case MAIN_422_10, MAIN_422_12 -> ChromaFormat.YUV422;
                 case MAIN_12 -> ChromaFormat.YUV420;
@@ -727,7 +727,7 @@ class HevcEncoderRangeExtensionTest {
                 "ducks_take_off_444_720p50-25f.y4m, MAIN_444, YUV444, 8",
                 "Sintel-Weapon_3840x1632_24fps_10bit_420-8f.yuv, MAIN_10, YUV420, 10"})
         @DisplayName("lossy sequences decode identically in Smalt and ffmpeg and keep their quality")
-        void lossy(String vector, HevcProfile profile, ChromaFormat format, int depth) {
+        void lossy(String vector, HevcProfile profile, ChromaFormat format, int depth) throws Exception {
             var width = 320;
             var height = 192;
             var pictures = vector.endsWith(".yuv")

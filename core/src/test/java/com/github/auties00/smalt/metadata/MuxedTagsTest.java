@@ -15,6 +15,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Muxer tags")
 class MuxedTagsTest {
     /** A muxer under test, the input it remuxes and the output extension ffprobe needs. */
-    record Case(String name, Path input, Function<MediaSink, Muxer> factory, String extension, boolean ffprobeChapters) {
+    record Case(String name, Path input, Throwing.Function<MediaSink, Muxer> factory, String extension, boolean ffprobeChapters) {
         @Override
         public String toString() {
             return name;
@@ -70,7 +71,7 @@ class MuxedTagsTest {
         ).map(Arguments::of);
     }
 
-    static byte[] remux(Path input, Function<MediaSink, Muxer> factory, MediaTags tags) {
+    static byte[] remux(Path input, Throwing.Function<MediaSink, Muxer> factory, MediaTags tags) throws Exception {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(input)));
              var muxer = factory.apply(sink)) {
@@ -90,7 +91,7 @@ class MuxedTagsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("writes tags, pictures and chapters that TagEditor and ffprobe read back")
-    void writesTags(Case muxer) throws IOException {
+    void writesTags(Case muxer) throws Exception {
         var sample = TagFixtures.sample();
         var output = remux(muxer.input(), muxer.factory(), sample);
         var read = TagEditor.read(MediaSource.of(output));
@@ -120,7 +121,7 @@ class MuxedTagsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("rejects tags after the first packet")
-    void lateTags(Case muxer) {
+    void lateTags(Case muxer) throws Exception {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(muxer.input())));
              var output = muxer.factory().apply(MediaSink.memory())) {
             for (var track : demuxer.tracks()) {

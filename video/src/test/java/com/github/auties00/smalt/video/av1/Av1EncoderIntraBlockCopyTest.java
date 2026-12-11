@@ -93,7 +93,7 @@ class Av1EncoderIntraBlockCopyTest {
     @ParameterizedTest(name = "{0} {1} {2}-bit")
     @MethodSource("streams")
     @DisplayName("key frames use intra block copy and decode to dav1d's and libaom's output exactly")
-    void codes(Av1EncoderUsage usage, ChromaFormat format, int depth) throws IOException {
+    void codes(Av1EncoderUsage usage, ChromaFormat format, int depth) throws Exception {
         var frames = usage == Av1EncoderUsage.ALL_INTRA ? 2 : 4;
         var sources = new ArrayList<Picture>();
         for (var i = 0; i < frames; i++) {

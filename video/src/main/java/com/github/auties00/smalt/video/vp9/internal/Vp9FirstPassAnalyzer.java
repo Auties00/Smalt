@@ -480,7 +480,7 @@ final class Vp9FirstPassAnalyzer {
         for (var i = 0; i < recons.length; i++) {
             recons[i] = new Vp9EncPicture(width, height);
         }
-        this.progress = new Vp9Wavefront(mbRows, 256, "vp9 first pass thread", true);
+        this.progress = new Vp9Wavefront(mbRows, 256, "vp9 first pass thread");
     }
 
     /**

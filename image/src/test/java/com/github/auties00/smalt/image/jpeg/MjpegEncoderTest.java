@@ -63,7 +63,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MjpegEncoder")
 class MjpegEncoderTest {
-    private static List<Packet> encode(MjpegEncoder encoder, List<? extends Picture> pictures) {
+    private static List<Packet> encode(MjpegEncoder encoder, List<? extends Picture> pictures) throws Exception {
         var packets = new ArrayList<Packet>();
         for (var picture : pictures) {
             Codecs.encode(encoder, new VideoFrame(picture, Packet.NO_TIMESTAMP, Packet.UNKNOWN_DURATION, true),
@@ -96,7 +96,7 @@ class MjpegEncoderTest {
     @ParameterizedTest(name = "{0}, quality {1}, optimized {2}, restart {3}")
     @MethodSource("settings")
     @DisplayName("codes every progressive frame as the file JpegEncoder writes")
-    void progressive(ChromaFormat format, int quality, boolean optimize, int restart) {
+    void progressive(ChromaFormat format, int quality, boolean optimize, int restart) throws Exception {
         var options = MjpegEncoderOptions.builder().quality(quality).chromaFormat(format).optimizeHuffman(optimize)
                 .restartInterval(restart).build();
         var jpegOptions = JpegEncoderOptions.builder().quality(quality).chromaFormat(format)
@@ -114,7 +114,7 @@ class MjpegEncoderTest {
 
     @Test
     @DisplayName("leaves the DHT segments out in the AVI convention, and the frames decode with the Annex K tables")
-    void avi() {
+    void avi() throws Exception {
         var options = MjpegEncoderOptions.forAvi();
         assertEquals(false, options.optimizeHuffman());
         assertEquals(false, options.huffmanTables());
@@ -135,7 +135,7 @@ class MjpegEncoderTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(ints = {0, 1, 2, 3})
     @DisplayName("produces the same frames whatever the thread count")
-    void threads(int threads) {
+    void threads(int threads) throws Exception {
         var pictures = patterns(320, 240, 2);
         var reference = encode(new MjpegEncoder(320, 240, MjpegEncoderOptions.builder().threads(1).build()), pictures);
         var packets = encode(new MjpegEncoder(320, 240, MjpegEncoderOptions.builder().threads(threads).build()),
@@ -163,7 +163,7 @@ class MjpegEncoderTest {
         @ParameterizedTest(name = "{0}, {1}, height {2}")
         @MethodSource("cases")
         @DisplayName("code one image per field, each the file of its field with an AVI1 segment, and decode woven")
-        void fields(FieldOrder order, ChromaFormat format, int height) {
+        void fields(FieldOrder order, ChromaFormat format, int height) throws Exception {
             var width = 40;
             var source = MotionJpegTesting.yuvPattern(width, height, format, 1);
             var options = MjpegEncoderOptions.builder().fieldOrder(order).chromaFormat(format).quality(90).build();
@@ -327,7 +327,7 @@ class MjpegEncoderTest {
         @ParameterizedTest(name = "{0} bit/s")
         @ValueSource(longs = {300_000, 1_000_000, 2_500_000})
         @DisplayName("brings the average rate within 8% of the target")
-        void target(long bitrate) {
+        void target(long bitrate) throws Exception {
             var count = 60;
             var encoder = new MjpegEncoder(160, 120, MjpegEncoderOptions.builder().bitrate(bitrate).build());
             var packets = encode(encoder, patterns(160, 120, count));
@@ -337,7 +337,7 @@ class MjpegEncoderTest {
 
         @Test
         @DisplayName("follows a new target set while running, and only in that mode")
-        void retarget() {
+        void retarget() throws Exception {
             var encoder = new MjpegEncoder(160, 120, MjpegEncoderOptions.builder().bitrate(4_000_000).build());
             var pictures = patterns(160, 120, 80);
             var before = encode(encoder, pictures.subList(0, 40));
@@ -397,7 +397,7 @@ class MjpegEncoderTest {
 
     @Test
     @DisplayName("is served by VideoEncoders with the requested frame rate and rate control")
-    void registry() {
+    void registry() throws Exception {
         assertTrue(VideoEncoders.isSupported(Codec.MJPEG));
         try (var encoder = VideoEncoders.create(Codec.MJPEG, VideoEncoderOptions.of(160, 120, new Rational(30, 1),
                 1_500_000))) {
@@ -419,7 +419,7 @@ class MjpegEncoderTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mov", "mkv"})
     @DisplayName("is the encoder the transcoder uses for Motion-JPEG output, into files ffmpeg decodes cleanly")
-    void transcode(String extension, @TempDir Path directory) {
+    void transcode(String extension, @TempDir Path directory) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = Fixtures.testVideo("webm", 160, 120, 0.5, List.of("-c:v", "libvpx", "-b:v", "400k", "-an"));
         var output = directory.resolve("out." + extension);
@@ -447,7 +447,8 @@ class MjpegEncoderTest {
             }
         }
 
-        private static byte[] mux(Container container, VideoTrack track, List<Packet> packets) {
+        private static byte[] mux(Container container, VideoTrack track, List<Packet> packets) throws IOException,
+                InterruptedException {
             var sink = MediaSink.memory();
             var muxer = switch (container) {
                 case MOV -> new Mp4Muxer(sink, Mp4MuxerOptions.quickTime());
@@ -478,7 +479,7 @@ class MjpegEncoderTest {
         @MethodSource("cases")
         @DisplayName("demux to the same packets, and ffmpeg decodes them to Smalt's frames within its IDCT error")
         void progressive(Container container, MjpegEncoderOptions options, @TempDir Path directory)
-                throws IOException {
+                throws Exception {
             var width = 96;
             var height = 64;
             var encoder = new MjpegEncoder(width, height, options);
@@ -518,7 +519,7 @@ class MjpegEncoderTest {
         @MethodSource("interlacedCases")
         @DisplayName("carry interlaced frames that ffmpeg weaves as Smalt does")
         void interlaced(Container container, FieldOrder order, Interlacing scan, @TempDir Path directory)
-                throws IOException {
+                throws Exception {
             var width = 96;
             var height = 64;
             var encoder = new MjpegEncoder(width, height, MjpegEncoderOptions.builder()

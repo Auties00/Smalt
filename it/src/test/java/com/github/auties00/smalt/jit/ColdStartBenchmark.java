@@ -26,10 +26,12 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -106,7 +108,7 @@ public class ColdStartBenchmark {
     }
 
     @Benchmark
-    public int run() {
+    public int run() throws Exception {
         return switch (workload.split(":")[0]) {
             case "voicenote" -> voiceNote(input);
             case "call" -> call(speech, Integer.parseInt(workload.split(":")[1]));
@@ -116,7 +118,7 @@ public class ColdStartBenchmark {
     }
 
     // The lib's voice-note pipeline without the waveform, with a fixed Ogg serial.
-    private static int voiceNote(byte[] mp3) {
+    private static int voiceNote(byte[] mp3) throws Exception {
         var output = new ByteArrayOutputStream();
         var options = OggMuxerOptions.builder().vendor("Smalt").comments(Map.of()).maxPacketsPerPage(40).maxPageDurationMicros(1_000_000).serial(0x2468ACE1).build();
         try (var reader = AudioReader.open(MediaSource.of(mp3), AudioReaderOptions.of(16000, ChannelLayout.MONO));
@@ -128,7 +130,7 @@ public class ColdStartBenchmark {
                     .layout(ChannelLayout.MONO)
                     .skipSamples(encoder.delay())
                     .build());
-            Consumer<Packet> writer = packet -> muxer.writePacket(new Packet(1, packet.data(), packet.pts(),
+            Throwing.Consumer<Packet> writer = packet -> muxer.writePacket(new Packet(1, packet.data(), packet.pts(),
                     packet.dts(), packet.duration(), packet.keyframe()));
             AudioBuffer block;
             while ((block = reader.read()) != null) {
@@ -165,7 +167,7 @@ public class ColdStartBenchmark {
     }
 
     // The lib's image send path: the main image and its thumbnail.
-    private static int jpegSend(byte[] jpeg) {
+    private static int jpegSend(byte[] jpeg) throws IOException, InterruptedException {
         var info = JpegDecoder.probe(MediaSource.of(jpeg));
         var hint = ImageDecoderOptions.builder().minSize(1200, 1200 * info.height() / info.width()).build();
         var decoded = JpegDecoder.decode(MediaSource.of(jpeg), hint).picture();
@@ -176,10 +178,10 @@ public class ColdStartBenchmark {
         return main.length + thumbnail.length;
     }
 
-    private static int aacEncode(float[][] planes) {
+    private static int aacEncode(float[][] planes) throws Exception {
         var size = new int[1];
         try (var encoder = new AacEncoder(AacEncoderOptions.of(44100, ChannelLayout.STEREO, 128000))) {
-            Consumer<Packet> writer = packet -> size[0] += packet.size();
+            Throwing.Consumer<Packet> writer = packet -> size[0] += packet.size();
             var frames = planes[0].length;
             var block = new float[2][4096];
             for (var position = 0; position < frames; position += 4096) {

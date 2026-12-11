@@ -14,6 +14,7 @@ import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -73,7 +74,7 @@ class TagRoundTripTest {
     @ParameterizedTest(name = "{0}, cover {1}")
     @MethodSource("cases")
     @DisplayName("reads back what it wrote, is idempotent, clears, and never touches the media")
-    void roundTrip(Base base, boolean cover) {
+    void roundTrip(Base base, boolean cover) throws Exception {
         var original = file(base);
         assertTrue(TagEditor.isSupported(base.format()), base + " is not tag-editable");
         var packets = packets(original);
@@ -117,7 +118,7 @@ class TagRoundTripTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bases")
     @DisplayName("stores the XMP packet where the format keeps one, and strips the places from it and from the tags")
-    void xmpAndLocation(Base base) {
+    void xmpAndLocation(Base base) throws Exception {
         var original = file(base);
         var packets = packets(original);
         var xmp = XmpPacket.empty().with(XmpPacket.DC, "title", "Packet \u00E8").with(XmpPacket.EXIF, "GPSLatitude",
@@ -155,7 +156,7 @@ class TagRoundTripTest {
         };
     }
 
-    static MediaTags tags(Base base, boolean cover) {
+    static MediaTags tags(Base base, boolean cover) throws IOException, InterruptedException {
         var builder = MediaTags.builder();
         for (var tag : StandardTag.values()) {
             var value = switch (tag) {
@@ -202,12 +203,14 @@ class TagRoundTripTest {
         return values;
     }
 
-    static byte[] file(Base base) {
+    static byte[] file(Base base) throws Exception {
         var stream = Catalog.stream(base.codec());
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(base.container(), sink)) {
             muxer.addTrack(stream.track());
-            stream.packets().forEach(muxer::writePacket);
+            for (var element : stream.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var data = sink.toByteArray();
@@ -216,7 +219,7 @@ class TagRoundTripTest {
         return data;
     }
 
-    static List<byte[]> packets(byte[] file) {
+    static List<byte[]> packets(byte[] file) throws IOException, InterruptedException {
         var packets = new ArrayList<byte[]>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             for (Packet packet = demuxer.read(); packet != null; packet = demuxer.read()) {

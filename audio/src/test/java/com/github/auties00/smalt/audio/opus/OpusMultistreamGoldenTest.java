@@ -294,7 +294,7 @@ class OpusMultistreamGoldenTest {
             var random = new java.util.Random(total);
             var position = 0;
             var packets = new java.util.ArrayList<com.github.auties00.smalt.track.Packet>();
-            java.util.function.Consumer<com.github.auties00.smalt.track.Packet> sink = packet -> {
+            com.github.auties00.smalt.testkit.Throwing.Consumer<com.github.auties00.smalt.track.Packet> sink = packet -> {
                 packets.add(packet);
                 writeInt(out, packet.data().length);
                 writeInt(out, encoder.finalRange());
@@ -512,7 +512,7 @@ class OpusMultistreamGoldenTest {
             "xiph-opus-shinjuku.uncoupled.opus, 0", "xiph-opus-tron.6ch.tinypkts.opus, 0",
             "xiph-sintel-master-51.opus, 120"})
     @DisplayName("the multistream decoder decodes real opusenc family 1 files as libopus does")
-    void realFiles(String name, int seconds) {
+    void realFiles(String name, int seconds) throws Exception {
         // opusenc's surround files from 3.0 to 7.1, stereo coded as two uncoupled mono streams, 5.1 in 2.5 ms
         // packets one per page, and the first two minutes of a film's 5.1 mix
         OpusDecoderDifferentialTest.assertMatchesLibopus(com.github.auties00.smalt.testkit.Conformance.vector(name),

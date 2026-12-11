@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import org.junit.jupiter.api.DisplayName;
@@ -52,10 +53,12 @@ class SinkMuxingTest {
     @DisplayName("writes a fast-start MP4 to a stream and rejects a stream without fast start")
     void mp4() throws Exception {
         var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 1, List.of("-c:v", "libx264", "-an")));
-        Function<MediaSink, Void> mux = sink -> {
+        Throwing.Function<MediaSink, Void> mux = sink -> {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(input));
                  var muxer = new Mp4Muxer(sink)) {
-                demuxer.tracks().forEach(muxer::addTrack);
+                for (var element : demuxer.tracks()) {
+                    muxer.addTrack(element);
+                }
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                     muxer.writePacket(packet);
                 }
@@ -90,13 +93,17 @@ class SinkMuxingTest {
         var channel = new MemoryChannel();
         try (var muxer = new OggMuxer(MediaSink.of(channel), options)) {
             muxer.addTrack(track);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var stream = new ByteArrayOutputStream();
         try (var muxer = new OggMuxer(MediaSink.of(stream), options)) {
             muxer.addTrack(track);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         assertArrayEquals(channel.toByteArray(), stream.toByteArray());

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -77,7 +78,7 @@ class PackagerRenditionsTest {
     class TransportStream {
         @Test
         @DisplayName("writes one audio group, one subtitle group and video-only variants that name both")
-        void groups() {
+        void groups() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-ts");
             var result = Presentations.pack(directory, options(PackagingOptions.hls()), ladder(false));
             var master = directory.resolve(result.masterPlaylist().orElseThrow());
@@ -116,7 +117,7 @@ class PackagerRenditionsTest {
         @Test
         @DisplayName("cuts WebVTT segments at the variants' segments, maps them to the 90 kHz timeline and repeats "
                 + "spanning cues")
-        void webVttSegments() {
+        void webVttSegments() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-vtt");
             Presentations.pack(directory, options(PackagingOptions.hls()), ladder(false));
             var video = Presentations.text(directory.resolve("high.m3u8"));
@@ -143,7 +144,7 @@ class PackagerRenditionsTest {
 
         @Test
         @DisplayName("is read back by ffmpeg without a warning, every audio rendition, and every WebVTT segment")
-        void ffmpeg() {
+        void ffmpeg() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-ffmpeg");
             var result = Presentations.pack(directory, options(PackagingOptions.hls()), ladder(false));
             var master = directory.resolve(result.masterPlaylist().orElseThrow());
@@ -167,7 +168,7 @@ class PackagerRenditionsTest {
 
         @Test
         @DisplayName("reads back through the HLS demuxer: every packet and cue of every rendition, on one timeline")
-        void readBack() {
+        void readBack() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-readback-ts");
             var inputs = ladder(false);
             var result = Presentations.pack(directory, options(PackagingOptions.hls()), inputs);
@@ -180,7 +181,7 @@ class PackagerRenditionsTest {
     class Cmaf {
         @Test
         @DisplayName("writes text adaptation sets, labeled audio adaptation sets with roles, and valid manifests")
-        void manifests() {
+        void manifests() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-cmaf");
             var result = Presentations.pack(directory, options(PackagingOptions.cmaf()), ladder(true));
             Validators.assertValidHls(directory.resolve(result.masterPlaylist().orElseThrow()));
@@ -209,7 +210,7 @@ class PackagerRenditionsTest {
 
         @Test
         @DisplayName("is read by ffmpeg through both manifests without a warning")
-        void ffmpeg() {
+        void ffmpeg() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-cmaf-ffmpeg");
             var result = Presentations.pack(directory, options(PackagingOptions.cmaf()), ladder(false));
             var hls = Presentations.ffmpeg(directory.resolve(result.masterPlaylist().orElseThrow()));
@@ -221,7 +222,7 @@ class PackagerRenditionsTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"hls", "dash"})
         @DisplayName("reads back through the HLS and DASH demuxers: every packet and cue, byte for byte, one timeline")
-        void readBack(String manifest) {
+        void readBack(String manifest) throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-readback-" + manifest);
             var inputs = ladder(true);
             var result = Presentations.pack(directory, options(PackagingOptions.cmaf()), inputs);
@@ -236,7 +237,7 @@ class PackagerRenditionsTest {
     class AudioOnly {
         @Test
         @DisplayName("list one variant per audio group, naming its default rendition and the subtitles")
-        void hls() {
+        void hls() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-audio-only");
             var result = Presentations.pack(directory, options(PackagingOptions.hlsCmaf()), List.of(
                     new Input(Presentations.audio(440, "eng"), builder -> builder.kind(Rendition.Kind.AUDIO).name("en")),
@@ -256,7 +257,7 @@ class PackagerRenditionsTest {
 
         @Test
         @DisplayName("write a DASH manifest of the audio and text adaptation sets alone")
-        void dash() {
+        void dash() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-audio-only-dash");
             var result = Presentations.pack(directory, options(PackagingOptions.dash()), List.of(
                     new Input(Presentations.audio(440, "eng"), builder -> builder.kind(Rendition.Kind.AUDIO).name("en")),
@@ -277,7 +278,7 @@ class PackagerRenditionsTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"hls", "cmaf"})
         @DisplayName("package to the same bytes as the packaging of the files")
-        void sameAsFiles(String format) {
+        void sameAsFiles(String format) throws IOException, InterruptedException {
             // the application's tracks carry no tags, so the files' are left out too
             var options = options(format.equals("hls") ? PackagingOptions.hls() : PackagingOptions.cmaf())
                     .toBuilder().noTags().build();
@@ -340,7 +341,7 @@ class PackagerRenditionsTest {
 
         @Test
         @DisplayName("rejects unknown renditions and packets after the end")
-        void misuse() {
+        void misuse() throws IOException, InterruptedException {
             var video = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(Rational.timeBaseOf(90_000)).width(320)
                     .height(240).codecConfig(new byte[]{1, 0x64, 0, 0x1F, (byte) 0xFF, (byte) 0xE0, 0}).build();
             var writer = Packager.open(List.of(Rendition.builder(List.of(video)).name("v").build()),
@@ -411,7 +412,7 @@ class PackagerRenditionsTest {
 
         @Test
         @DisplayName("report a variant without video next to audio renditions, and a subtitle rendition without text")
-        void tracks() {
+        void tracks() throws IOException {
             try (var tone = MediaSource.of(Presentations.audio(440, "eng"))) {
                 assertThrows(MediaException.Unsupported.class, () -> Packager.pack(List.of(Rendition.of("v", tone),
                         Rendition.ofAudio("a", tone)), name -> MediaSink.memory(), PackagingOptions.hls()));
@@ -425,7 +426,7 @@ class PackagerRenditionsTest {
 
         @Test
         @DisplayName("keep a declared language on the track the segments carry")
-        void language() {
+        void language() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-language");
             Presentations.pack(directory, options(PackagingOptions.dash()), List.of(
                     new Input(Presentations.audio(440, "eng"), builder -> builder.kind(Rendition.Kind.AUDIO).name("a")
@@ -439,7 +440,7 @@ class PackagerRenditionsTest {
 
         @Test
         @DisplayName("declare an ISO 639-2 rendition language as its RFC 5646 tag")
-        void languageCode() {
+        void languageCode() throws IOException, InterruptedException {
             var directory = Presentations.directory("renditions-language-code");
             var result = Presentations.pack(directory, options(PackagingOptions.cmaf()), List.of(
                     new Input(Presentations.video("320x240", "400k", 30), builder -> builder.name("v")),
@@ -470,7 +471,8 @@ class PackagerRenditionsTest {
      * bytes in CMAF; transport stream segments convert them to Annex B), audio packets byte for byte, cues by text
      * and time, all on the timeline of the first variant's video.
      */
-    private static void assertReadBack(Path manifest, List<Input> inputs, boolean dash, boolean transportStream) {
+    private static void assertReadBack(Path manifest, List<Input> inputs, boolean dash, boolean transportStream)
+            throws IOException, InterruptedException {
         var expected = new ArrayList<Presentations.Stream>();
         var kinds = new ArrayList<TrackKind>();
         for (var input : inputs) {

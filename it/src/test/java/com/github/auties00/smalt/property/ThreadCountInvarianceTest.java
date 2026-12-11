@@ -3,12 +3,14 @@ package com.github.auties00.smalt.property;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.ChildJvm;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoFrame;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -44,7 +46,7 @@ class ThreadCountInvarianceTest {
     /** The digests of this JVM without concurrent load, computed once. */
     private static Map<String, String> quiet;
 
-    private static synchronized Map<String, String> quiet() {
+    private static synchronized Map<String, String> quiet() throws Exception {
         if (quiet == null) {
             quiet = ThreadDigest.digests();
         }
@@ -65,7 +67,7 @@ class ThreadCountInvarianceTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.ThreadCountInvarianceTest#encoders")
         @DisplayName("writes the same packets for every thread count, in real-time and file modes")
-        void packets(Codec codec) {
+        void packets(Codec codec) throws Exception {
             for (var realtime : new boolean[]{true, false}) {
                 String reference = null;
                 for (var threads : THREADS) {
@@ -88,7 +90,7 @@ class ThreadCountInvarianceTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.ThreadCountInvarianceTest#decoders")
         @DisplayName("returns the same frames for every thread count")
-        void frames(Codec codec) {
+        void frames(Codec codec) throws Exception {
             var stream = codec == Codec.HEVC
                     ? Catalog.stream(codec)
                     : Streams.video(codec, 640, 360, 10, builder -> builder.realtime(codec != Codec.H264));
@@ -154,10 +156,11 @@ class ThreadCountInvarianceTest {
         assertEquals(List.of(), differing, what + ": workloads whose output changed");
     }
 
-    static String decode(com.github.auties00.smalt.property.Streams.Encoded stream, VideoDecoderOptions options) {
+    static String decode(com.github.auties00.smalt.property.Streams.Encoded stream, VideoDecoderOptions options)
+            throws Exception {
         var digest = new StringBuilder();
         try (var decoder = VideoDecoders.create((VideoTrack) stream.track(), options)) {
-            java.util.function.Consumer<VideoFrame> sink = frame -> digest.append(frame.pts()).append(':')
+            Throwing.Consumer<VideoFrame> sink = frame -> digest.append(frame.pts()).append(':')
                     .append(ThreadDigest.sha256(ImageOps.toRgba(frame.picture()).pixels())).append(' ');
             for (Packet packet : stream.packets()) {
                 Codecs.decode(decoder, packet, sink);

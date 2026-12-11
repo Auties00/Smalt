@@ -45,6 +45,7 @@ import com.github.auties00.smalt.track.VideoCrop;
 import com.github.auties00.smalt.track.TrackKind;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -213,14 +214,17 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param sources receives the source holding the samples of each description, {@code null} for the file
      * itself or for a description that failed
      * @return the descriptions, in the order of their one-based sample description index
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box holds no entry or the first is truncated
      * @throws MediaException.Unsupported if the first entry is encrypted with a scheme other than the Common
      * Encryption ones or stored in another file that no resolver supplies
      * @throws MediaException.LimitExceeded if the first entry's channel count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static SampleEntry[] parseAll(BoxCursor stsd, int handler, MediaLimits limits,
                                   List<DataReferences.Entry> references, DataReferences external,
-                                  List<MediaException> errors, List<MediaSource> sources) {
+                                  List<MediaException> errors, List<MediaSource> sources) throws IOException,
+            InterruptedException {
         stsd.fullBoxHeader();
         var count = stsd.u32();
         if (count == 0 || !stsd.hasBox()) {
@@ -277,10 +281,12 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param references the data references of the track, or {@code null}
      * @param external the opener of the referenced files
      * @return the source, or {@code null} when the samples are in the file itself
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the samples are stored in another file that no resolver supplies
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static MediaSource dataSource(BoxCursor entry, List<DataReferences.Entry> references,
-                                          DataReferences external) {
+                                          DataReferences external) throws IOException, InterruptedException {
         if (references == null || entry.remaining() < 8) {
             return null;
         }

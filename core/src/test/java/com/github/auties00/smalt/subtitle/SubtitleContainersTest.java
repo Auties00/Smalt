@@ -12,6 +12,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.DataStreamInfo;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import org.junit.jupiter.api.DisplayName;
@@ -53,7 +54,8 @@ class SubtitleContainersTest {
     private static final List<SubtitleCue> SEQUENTIAL = List.of(CUES.get(0), CUES.get(1).withTiming(2_000_000, 3_000_000),
             CUES.get(2), CUES.get(3));
 
-    private static byte[] write(Function<MediaSink, Muxer> factory, Codec codec, List<SubtitleCue> cues, SubtitleMarkup markup) {
+    private static byte[] write(Throwing.Function<MediaSink, Muxer> factory, Codec codec, List<SubtitleCue> cues, SubtitleMarkup markup)
+            throws Exception {
         var sink = MediaSink.memory();
         var track = SubtitleEncoder.track(codec, 1);
         var encoder = new SubtitleEncoder(track);
@@ -69,7 +71,7 @@ class SubtitleContainersTest {
         return data;
     }
 
-    private static List<SubtitleCue> read(byte[] file, SubtitleMarkup markup) {
+    private static List<SubtitleCue> read(byte[] file, SubtitleMarkup markup) throws IOException, InterruptedException {
         return Subtitles.read(MediaSource.of(file), SubtitleReaderOptions.builder().markup(markup).build());
     }
 
@@ -89,7 +91,7 @@ class SubtitleContainersTest {
     class SubtitleFiles {
         @Test
         @DisplayName("recognizes SubRip and WebVTT files and reads them through the registry")
-        void detect() {
+        void detect() throws IOException, InterruptedException {
             var srt = "\uFEFF1\r\n00:00:01,000 --> 00:00:02,000\r\nx\r\n".getBytes(StandardCharsets.UTF_8);
             var vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\nx\n".getBytes(StandardCharsets.UTF_8);
             assertEquals(ContainerFormat.SUBRIP, Containers.detect(MediaSource.of(srt)).orElseThrow());
@@ -106,7 +108,7 @@ class SubtitleContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ContainerFormat.class, names = {"SUBRIP", "WEBVTT"})
         @DisplayName("round-trip every cue")
-        void roundTrip(ContainerFormat format) {
+        void roundTrip(ContainerFormat format) throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             Subtitles.write(CUES, SubtitleMarkup.SUBRIP, format, sink);
             assertEquals(CUES, read(sink.toByteArray(), SubtitleMarkup.SUBRIP));
@@ -114,7 +116,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("keep WebVTT identifiers, settings and headers")
-        void webVttDetails() {
+        void webVttDetails() throws IOException, InterruptedException {
             var text = "WEBVTT\n\nSTYLE\n::cue { color: lime }\n\nfirst\n00:00:01.000 --> 00:00:02.000 line:0 align:end\n"
                     + "a &lt; b\n";
             var demuxer = Containers.openDemuxer(MediaSource.of(text.getBytes(StandardCharsets.UTF_8)));
@@ -133,7 +135,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("seek to the cues still shown")
-        void seek() {
+        void seek() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             Subtitles.write(CUES, SubtitleMarkup.SUBRIP, ContainerFormat.SUBRIP, sink);
             try (var reader = SubtitleReader.open(MediaSource.of(sink.toByteArray()))) {
@@ -148,7 +150,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("are read by ffmpeg")
-        void ffmpeg(@TempDir Path directory) throws IOException {
+        void ffmpeg(@TempDir Path directory) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             for (var format : List.of(ContainerFormat.SUBRIP, ContainerFormat.WEBVTT)) {
                 var sink = MediaSink.memory();
@@ -166,7 +168,7 @@ class SubtitleContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"SUBRIP", "WEBVTT", "ASS"})
         @DisplayName("round-trips subtitle tracks and passes ffmpeg")
-        void roundTrip(Codec codec, @TempDir Path directory) throws IOException {
+        void roundTrip(Codec codec, @TempDir Path directory) throws Exception {
             var file = write(MatroskaMuxer::new, codec, CUES, SubtitleMarkup.SUBRIP);
             try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
                 assertEquals(codec, demuxer.tracks().getFirst().codec());
@@ -182,7 +184,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("writes WebVTT tracks as D_WEBVTT blocks in WebM and Matroska")
-        void webm(@TempDir Path directory) throws IOException {
+        void webm(@TempDir Path directory) throws Exception {
             var cue = new SubtitleCue(1_000_000, 2_000_000, "payload", "the-id", "align:start");
             var file = write(sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.webm()), Codec.WEBVTT, List.of(cue), SubtitleMarkup.WEBVTT);
             assertTrue(new String(file, StandardCharsets.ISO_8859_1).contains("D_WEBVTT/SUBTITLES"));
@@ -205,7 +207,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("passes ASS events and the script header through unchanged")
-        void assPassThrough() {
+        void assPassThrough() throws IOException, InterruptedException {
             var header = "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name\nStyle: Fancy\n\n[Events]\nFormat: Layer\n";
             var track = DataTrack.builder().id(1).codec(Codec.ASS).timeBase(com.github.auties00.smalt.track.Rational.MILLISECONDS)
                     .codecConfig(header.getBytes(StandardCharsets.UTF_8)).build();
@@ -235,7 +237,7 @@ class SubtitleContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"MOV_TEXT", "WEBVTT"})
         @DisplayName("cuts overlapping cues into samples, reads them back joined and passes ffmpeg")
-        void roundTrip(Codec codec, @TempDir Path directory) throws IOException {
+        void roundTrip(Codec codec, @TempDir Path directory) throws Exception {
             var file = write(Mp4Muxer::new, codec, CUES, SubtitleMarkup.SUBRIP);
             try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
                 assertEquals(codec, demuxer.tracks().getFirst().codec());
@@ -266,7 +268,7 @@ class SubtitleContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Brand.class)
         @DisplayName("keeps the size of a 3GPP track and the anchored positions measured in it")
-        void sizedTrack(Brand brand) {
+        void sizedTrack(Brand brand) throws IOException, InterruptedException {
             var track = SubtitleEncoder.track(Codec.MOV_TEXT, 1).toBuilder().size(640, 360).build();
             var cue = SubtitleCue.of(0, 1_000_000, "{\\an7\\pos(96,72)}Top left");
             var packet = new SubtitleEncoder(track).encode(cue, SubtitleMarkup.ASS);
@@ -302,7 +304,7 @@ class SubtitleContainersTest {
         enum Brand {
             PROGRESSIVE, FRAGMENTED;
 
-            Muxer muxer(MediaSink sink) {
+            Muxer muxer(MediaSink sink) throws IOException {
                 return this == PROGRESSIVE ? new Mp4Muxer(sink)
                         : new com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer(sink);
             }
@@ -322,7 +324,7 @@ class SubtitleContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Target.class)
         @DisplayName("are read with every cue")
-        void read(Target target, @TempDir Path directory) throws IOException {
+        void read(Target target, @TempDir Path directory) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var sink = MediaSink.memory();
             Subtitles.write(SEQUENTIAL, SubtitleMarkup.SUBRIP, ContainerFormat.SUBRIP, sink);
@@ -371,7 +373,7 @@ class SubtitleContainersTest {
     class Probing {
         @Test
         @DisplayName("reports subtitle streams with their codec")
-        void probe() {
+        void probe() throws Exception {
             var sink = MediaSink.memory();
             Subtitles.write(CUES, SubtitleMarkup.SUBRIP, ContainerFormat.SUBRIP, sink);
             var info = Media.probe(MediaSource.of(sink.toByteArray()));

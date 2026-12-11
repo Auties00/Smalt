@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.sei;
 
 import com.github.auties00.smalt.container.Timecode;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.BarData;
 import com.github.auties00.smalt.video.PanScan;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -195,7 +196,8 @@ public final class MetadataSeiCases {
      * @param clean the stream
      * @param decode decodes a stream into its frames
      */
-    public static void perPicture(boolean hevc, byte[] clean, Function<byte[], List<VideoFrame>> decode) {
+    public static void perPicture(boolean hevc, byte[] clean, Throwing.Function<byte[], List<VideoFrame>> decode)
+            throws Exception {
         var oneWindow = hdr10Plus(400, 1, false);
         var threeWindows = hdr10Plus(1000, 3, true);
         var badVersion = oneWindow.clone();
@@ -247,7 +249,7 @@ public final class MetadataSeiCases {
      * @param decode decodes a stream into its frames
      */
     public static void outputOrderMatchesFfprobe(boolean hevc, byte[] clean, Function<byte[], Path> scratch,
-                                                 Function<byte[], List<VideoFrame>> decode) {
+                                                 Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
         var stream = SeiWriter.insert(clean, hevc, true, picture -> List.of(SeiWriter.nal(hevc, List.<Object[]>of(
                 message(4, afd(picture % 16)), message(4, hdr10Plus(100 + picture, 1, false))))));
         var probed = probe(scratch.apply(stream));
@@ -291,7 +293,7 @@ public final class MetadataSeiCases {
      * @param decode decodes a stream into its frames
      */
     public static void timecodesMatchFfprobe(boolean hevc, byte[] clean, Function<byte[], Path> scratch,
-                                             Function<byte[], List<VideoFrame>> decode) {
+                                             Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
         List<List<Clock>> clocks = List.of(
                 List.of(Clock.full(0, false, 5, 7, 8, 9)),
                 List.of(Clock.full(4, false, 6, 7, 8, 9)),
@@ -350,7 +352,8 @@ public final class MetadataSeiCases {
      * @param clean the stream
      * @param decode decodes a stream into its frames
      */
-    public static void randomPayloads(boolean hevc, byte[] clean, Function<byte[], List<VideoFrame>> decode) {
+    public static void randomPayloads(boolean hevc, byte[] clean, Throwing.Function<byte[], List<VideoFrame>> decode)
+            throws Exception {
         var expected = decode.apply(clean).size();
         byte[][] prefixes = {{(byte) 0xB5, 0, 0x3C, 0, 1, 4, 1}, {(byte) 0xB5, 0, 0x31, 'D', 'T', 'G', '1'},
                 {(byte) 0xB5, 0, 0x31, 'G', 'A', '9', '4', 6}, {}};

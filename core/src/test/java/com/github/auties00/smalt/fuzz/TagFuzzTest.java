@@ -23,12 +23,12 @@ class TagFuzzTest {
     private static final double GAIN_ROUNDING = 0.005 + 1e-9;
 
     @FuzzTest
-    void tags(byte[] data) {
+    void tags(byte[] data) throws Exception {
         FuzzMedia.tags(Fuzz.start("tags"), data);
     }
 
     @FuzzTest
-    void xmp(byte[] data) {
+    void xmp(byte[] data) throws Exception {
         var run = Fuzz.start("xmp");
         var packet = run.value("parse", () -> XmpPacket.parse(data));
         if (packet.isEmpty()) {
@@ -50,7 +50,7 @@ class TagFuzzTest {
      * Decodes an ID3 timed metadata sample, then reads every part of it.
      */
     @FuzzTest
-    void timedId3(byte[] data) {
+    void timedId3(byte[] data) throws Exception {
         var run = Fuzz.start("timed-id3");
         var sample = run.value("parse", () -> TimedId3.parse(data, Fuzz.LIMITS));
         if (sample.isEmpty()) {
@@ -76,7 +76,7 @@ class TagFuzzTest {
      * write and a read in both tag forms.
      */
     @FuzzTest
-    void replayGain(byte[] data) {
+    void replayGain(byte[] data) throws Exception {
         var run = Fuzz.start("replaygain");
         var builder = MediaTags.builder();
         for (var line : new String(data, StandardCharsets.UTF_8).split("\n", 64)) {

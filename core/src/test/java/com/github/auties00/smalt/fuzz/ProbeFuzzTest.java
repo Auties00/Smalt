@@ -12,7 +12,7 @@ import com.github.auties00.smalt.testkit.fuzz.Fuzz;
  */
 class ProbeFuzzTest {
     @FuzzTest
-    void probe(byte[] data) {
+    void probe(byte[] data) throws Exception {
         var run = Fuzz.start("probe");
         run.value("probe", () -> Media.probe(MediaSource.of(data), ProbeOptions.builder()
                 .limits(Fuzz.LIMITS)

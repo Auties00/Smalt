@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.hevc;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
@@ -130,7 +131,7 @@ class HevcDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("decodes x265 output exactly like ffmpeg")
-    void matchesFfmpeg(Case c) {
+    void matchesFfmpeg(Case c) throws Exception {
         var params = "log-level=error:hash=1" + (c.params().isEmpty() ? "" : ":" + c.params());
         var output = new ArrayList<>(List.of("-t", Double.toString(c.seconds()), "-pix_fmt", c.pixelFormat(),
                 "-c:v", "libx265", "-x265-params", params, "-f", "hevc"));
@@ -140,7 +141,7 @@ class HevcDifferentialTest {
         var count = new int[1];
         var options = HevcDecoderOptions.builder().highBitDepth(true).hashVerification(true).build();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            java.util.function.Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 count[0]++;
                 raw.writeBytes(HevcTestStreams.raw(frame.picture()));
             };

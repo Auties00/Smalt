@@ -63,7 +63,7 @@ class Av1EncoderTimingTest {
     record Encoded(List<Packet> packets, List<Picture> decoded, byte[] config) {
     }
 
-    static Encoded run(Av1EncoderOptions options) {
+    static Encoded run(Av1EncoderOptions options) throws Exception {
         var sources = new ArrayList<Picture>(Vp9TestVideo.synthesize(WIDTH, HEIGHT, FRAMES));
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
             var packets = Av1EncoderPictureFormatTest.encode(encoder, sources);
@@ -140,7 +140,7 @@ class Av1EncoderTimingTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("streams")
     @DisplayName("signals timing in a stream that decodes to dav1d's output exactly")
-    void decodes(Av1EncoderUsage usage, Av1TimingInfo timing) throws IOException {
+    void decodes(Av1EncoderUsage usage, Av1TimingInfo timing) throws Exception {
         var stream = run(options(usage, timing));
         var plain = run(options(usage, Av1TimingInfo.NONE));
         assertEquals(FRAMES, stream.decoded().size(), "decoded frames");
@@ -170,7 +170,7 @@ class Av1EncoderTimingTest {
 
     @Test
     @DisplayName("signals a constant frame rate with the display model")
-    void constantFrameRate() {
+    void constantFrameRate() throws Exception {
         var options = options(Av1EncoderUsage.REALTIME, Av1TimingInfo.CONSTANT_FRAME_RATE).toBuilder()
                 .frameRate(new Rational(30000, 1001)).build();
         var seq = sequence(run(options).config());
@@ -188,7 +188,7 @@ class Av1EncoderTimingTest {
 
     @Test
     @DisplayName("signals no timing by default")
-    void none() {
+    void none() throws Exception {
         var seq = sequence(run(options(Av1EncoderUsage.GOOD_QUALITY, Av1TimingInfo.NONE)).config());
         assertFalse(seq.timingInfoPresent);
         assertFalse(seq.decoderModelInfoPresent);
@@ -199,7 +199,7 @@ class Av1EncoderTimingTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("usages")
     @DisplayName("signals the decoder model and each frame's removal and presentation times")
-    void decoderModel(Av1EncoderUsage usage) {
+    void decoderModel(Av1EncoderUsage usage) throws Exception {
         var stream = run(options(usage, Av1TimingInfo.DECODER_MODEL));
         var seq = sequence(stream.config());
         assertTrue(seq.timingInfoPresent);

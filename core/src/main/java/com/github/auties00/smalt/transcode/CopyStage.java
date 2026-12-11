@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -101,7 +102,8 @@ final class CopyStage implements Stage {
      * @param startMicros the start of the kept range, in microseconds
      * @param endMicros the end of the kept range in microseconds, or {@code -1} for the end of the track
      */
-    CopyStage(Track source, int outputId, OutputMuxer output, long startMicros, long endMicros) {
+    CopyStage(Track source, int outputId, OutputMuxer output, long startMicros, long endMicros) throws IOException,
+            InterruptedException {
         this.source = source;
         this.output = output;
         this.video = source instanceof VideoTrack;
@@ -145,7 +147,7 @@ final class CopyStage implements Stage {
     }
 
     @Override
-    public void accept(Packet packet) {
+    public void accept(Packet packet) throws IOException, InterruptedException {
         if (done) {
             return;
         }
@@ -169,7 +171,7 @@ final class CopyStage implements Stage {
      *
      * @param packet a video packet of the copied track
      */
-    private void acceptVideo(Packet packet) {
+    private void acceptVideo(Packet packet) throws IOException, InterruptedException {
         var decodeTime = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
         if (end >= 0 && decodeTime != Packet.NO_TIMESTAMP && decodeTime >= end) {
             done = true;
@@ -199,7 +201,7 @@ final class CopyStage implements Stage {
     /**
      * Writes the held group of pictures.
      */
-    private void flushGroup() {
+    private void flushGroup() throws IOException, InterruptedException {
         for (var packet : group) {
             writeVideo(packet);
         }
@@ -211,7 +213,7 @@ final class CopyStage implements Stage {
      *
      * @param packet the video packet, already inside the kept range
      */
-    private void writeVideo(Packet packet) {
+    private void writeVideo(Packet packet) throws IOException, InterruptedException {
         var pts = shift(packet.pts());
         var dts = shift(packet.dts());
         if (pts != Packet.NO_TIMESTAMP) {
@@ -235,7 +237,7 @@ final class CopyStage implements Stage {
      *
      * @param packet an audio packet of the copied track
      */
-    private void processAudio(Packet packet) {
+    private void processAudio(Packet packet) throws IOException, InterruptedException {
         if (priming == Long.MIN_VALUE) {
             priming = priming((AudioTrack) source, packet);
         }
@@ -279,7 +281,8 @@ final class CopyStage implements Stage {
      * @param presentationStart its presentation start in the track's time base
      * @param presentationEnd its presentation end in the track's time base
      */
-    private void processPcm(Packet packet, long presentationStart, long presentationEnd) {
+    private void processPcm(Packet packet, long presentationStart, long presentationEnd) throws IOException,
+            InterruptedException {
         if (presentationEnd <= start && packet.duration() > 0) {
             return;
         }
@@ -330,7 +333,7 @@ final class CopyStage implements Stage {
      * @param packet the audio packet, already inside the kept range
      * @param duration the duration to declare
      */
-    private void writeAudio(Packet packet, long duration) {
+    private void writeAudio(Packet packet, long duration) throws IOException, InterruptedException {
         var pts = packet.pts();
         var dts = packet.dts();
         if (start > 0) {
@@ -372,7 +375,7 @@ final class CopyStage implements Stage {
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         if (video) {
             if (!started && !done) {
                 started = true;

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,7 +27,7 @@ class TranscodeMemoryTest {
 
     @Test
     @DisplayName("transcodes four minutes of audio within a fixed heap bound")
-    void longAudio(@TempDir Path directory) {
+    void longAudio(@TempDir Path directory) throws Exception {
         // 4 min of 48 kHz stereo decodes to 92 MB of float samples
         var input = Fixtures.tone("wav", 440, 48_000, 2, 240, List.of("-c:a", "pcm_s16le"));
         var output = directory.resolve("out.opus");
@@ -37,7 +38,7 @@ class TranscodeMemoryTest {
 
     @Test
     @DisplayName("transcodes a minute of video within a fixed heap bound")
-    void longVideo(@TempDir Path directory) {
+    void longVideo(@TempDir Path directory) throws Exception {
         // 1800 frames of 320x240 decode to 207 MB of pictures
         var input = Fixtures.testVideo("mp4", 320, 240, 60, List.of("-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt",
                 "yuv420p", "-c:a", "aac", "-shortest"));
@@ -51,7 +52,7 @@ class TranscodeMemoryTest {
     /**
      * Runs a transcode and returns the largest live-heap growth over the heap before it.
      */
-    private static long measure(Path input, Path output, TranscodeOptions options) {
+    private static long measure(Path input, Path output, TranscodeOptions options) throws Exception {
         var baseline = liveHeap();
         var peak = new long[]{baseline};
         var next = new double[]{0.1};

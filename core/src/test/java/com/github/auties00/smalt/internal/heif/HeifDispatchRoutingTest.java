@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.PageGroup;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HeifSequenceBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,11 +47,11 @@ class HeifDispatchRoutingTest {
         return builder.item(type, new byte[8], plain(HeifBuilder.ispe(64, 48)), essential(configuration));
     }
 
-    private static ImageFormat detect(byte[] data) {
+    private static ImageFormat detect(byte[] data) throws IOException, InterruptedException {
         return Images.detect(MediaSource.of(data)).orElseThrow();
     }
 
-    private static HeifFile parse(byte[] data) {
+    private static HeifFile parse(byte[] data) throws IOException, InterruptedException {
         return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT, false);
     }
 
@@ -63,7 +64,7 @@ class HeifDispatchRoutingTest {
                 "mif1, hvc1, HEIC", "avif, av01, AVIF", "heic, hvc1, HEIC", "mif1, xyz1, HEIC", "avif, xyz1, AVIF"
         })
         @DisplayName("are recognized by the coding of their primary item, the brands deciding only an unknown coding")
-        void primary(String brand, String type, ImageFormat expected) {
+        void primary(String brand, String type, ImageFormat expected) throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands(brand, brand, "mif1");
             builder.primary(coded(builder, type));
             var data = builder.build();
@@ -74,7 +75,7 @@ class HeifDispatchRoutingTest {
 
         @Test
         @DisplayName("are probed as AVIF when their image is AV1-coded under the generic brands only")
-        void probe() {
+        void probe() throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             builder.primary(coded(builder, "av01"));
             var image = Media.probe(MediaSource.of(builder.build())).image().orElseThrow();
@@ -84,7 +85,7 @@ class HeifDispatchRoutingTest {
 
         @Test
         @DisplayName("follow the first input of derived images down to a coded item")
-        void derived() {
+        void derived() throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1");
             var tiles = new int[4];
             for (var i = 0; i < tiles.length; i++) {
@@ -105,7 +106,7 @@ class HeifDispatchRoutingTest {
 
         @Test
         @DisplayName("give a derivation cycle and an input-less derivation no coding, so the brands decide")
-        void cycles() {
+        void cycles() throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1");
             var first = builder.idatItem("iden", new byte[0], plain(HeifBuilder.ispe(8, 8)));
             var second = builder.idatItem("iden", new byte[0], plain(HeifBuilder.ispe(8, 8)));
@@ -121,7 +122,7 @@ class HeifDispatchRoutingTest {
 
         @Test
         @DisplayName("without a primary item take the coding of the color track of their sequence")
-        void sequences() {
+        void sequences() throws IOException, InterruptedException {
             var av1 = new HeifSequenceBuilder("msf1", 1000, "msf1", "iso8");
             av1.track("av01", 64, 48, 100, List.of(new byte[8]), HeifBuilder.av1C(AV1C));
             var data = av1.build();
@@ -137,7 +138,7 @@ class HeifDispatchRoutingTest {
 
         @Test
         @DisplayName("whose structure cannot be read keep the format of their brands")
-        void unreadable() {
+        void unreadable() throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1");
             builder.primary(coded(builder, "av01"));
             var data = builder.build();
@@ -151,7 +152,7 @@ class HeifDispatchRoutingTest {
     class Items {
         @Test
         @DisplayName("read the hidden flag of their infe entry")
-        void hidden() {
+        void hidden() throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1");
             var shown = coded(builder, "hvc1");
             var hidden = coded(builder, "hvc1");

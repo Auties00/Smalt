@@ -927,8 +927,8 @@ final class MatroskaTrackEntry {
      *
      * @param encoding the encryption
      * @return the cipher
-     * @throws MediaException.MissingKey if the keys do not know the key
      * @throws IllegalStateException if the key the keys return is not 16 bytes long
+     * @throws MediaException.MissingKey if the keys do not know the key
      */
     private CencCipher cipher(ContentEncoding encoding) {
         if (cipher == null) {

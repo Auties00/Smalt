@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.track.Packet;
@@ -95,7 +96,7 @@ class UsacConcealmentTest {
     /**
      * Collects every block a decoder hands over, one copy per block.
      */
-    static final class Blocks implements Consumer<AudioBuffer> {
+    static final class Blocks implements Throwing.Consumer<AudioBuffer> {
         final List<float[][]> blocks = new ArrayList<>();
 
         @Override
@@ -141,7 +142,7 @@ class UsacConcealmentTest {
     @ValueSource(strings = {"fd-mono", "fd-stereo", "fd-768-esbr", "lpd-mono", "switched-esbr", "pvc-esbr", "mps212",
             "drc"})
     @DisplayName("conceal a loss before each independent access unit: exact length, no click, bounded level, recovery")
-    void traces(String name) {
+    void traces(String name) throws Exception {
         var stream = stream(name);
         var packets = packets(stream);
         var points = independent(packets);
@@ -161,7 +162,7 @@ class UsacConcealmentTest {
     @ValueSource(strings = {"fd-mono", "fd-stereo", "fd-768-esbr", "lpd-mono", "switched-esbr", "pvc-esbr", "mps212",
             "drc"})
     @DisplayName("leave the blocks before the first loss bit-exact")
-    void cleanBlocksUnchanged(String name) {
+    void cleanBlocksUnchanged(String name) throws Exception {
         var stream = stream(name);
         var packets = packets(stream);
         var reference = new Blocks();
@@ -184,7 +185,7 @@ class UsacConcealmentTest {
     @ValueSource(strings = {"fd-mono", "fd-stereo", "fd-768-esbr", "lpd-mono", "switched-esbr", "pvc-esbr", "mps212",
             "drc"})
     @DisplayName("conceal the dependent access units after a loss until an independent one, then decode again")
-    void dependentUnits(String name) {
+    void dependentUnits(String name) throws Exception {
         var stream = stream(name);
         var packets = packets(stream);
         var points = independent(packets);
@@ -218,7 +219,7 @@ class UsacConcealmentTest {
     @ValueSource(strings = {"fd-mono", "fd-stereo", "fd-768-esbr", "lpd-mono", "switched-esbr", "pvc-esbr", "mps212",
             "drc"})
     @DisplayName("conceal a truncated or empty access unit exactly as a lost one")
-    void corruptUnits(String name) {
+    void corruptUnits(String name) throws Exception {
         var stream = stream(name);
         var packets = packets(stream);
         var points = independent(packets);
@@ -245,7 +246,7 @@ class UsacConcealmentTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"fd-mono, 1", "fd-stereo, 2", "lpd-mono, 1", "switched-esbr, 1", "mps212, 2"})
     @DisplayName("fade by an eighth for each lost frame and fall silent by the ninth")
-    void fade(String name, int channels) {
+    void fade(String name, int channels) throws Exception {
         var stream = stream(name);
         var packets = packets(stream);
         var blocks = new Blocks();
@@ -279,7 +280,7 @@ class UsacConcealmentTest {
 
     @Test
     @DisplayName("fade a frequency domain channel by the gains 1, 7/8, 3/4 ... 1/8 of its repeated spectrum")
-    void fadeGains() {
+    void fadeGains() throws Exception {
         var stream = stream("fd-mono");
         var packets = packets(stream);
         var blocks = new Blocks();
@@ -306,7 +307,7 @@ class UsacConcealmentTest {
 
     @Test
     @DisplayName("keep the high band of enhanced SBR in the first concealed block")
-    void highBand() {
+    void highBand() throws Exception {
         for (var name : new String[]{"switched-esbr", "pvc-esbr", "fd-768-esbr"}) {
             var stream = stream(name);
             var packets = packets(stream);
@@ -345,7 +346,7 @@ class UsacConcealmentTest {
 
     @Test
     @DisplayName("keep upmixing a concealed MPEG Surround 2-1-2 block into two different channels")
-    void upmix() {
+    void upmix() throws Exception {
         var stream = stream("mps212");
         var packets = packets(stream);
         var blocks = new Blocks();
@@ -375,7 +376,7 @@ class UsacConcealmentTest {
     @ValueSource(strings = {"fd-mono", "fd-stereo", "fd-768-esbr", "lpd-mono", "switched-esbr", "pvc-esbr", "mps212",
             "drc"})
     @DisplayName("survive random losses with finite, bounded output of the right length, and damaged units")
-    void fuzzedLoss(String name) {
+    void fuzzedLoss(String name) throws Exception {
         var stream = stream(name);
         var packets = packets(stream);
         for (var seed = 0; seed < 12; seed++) {
@@ -479,7 +480,7 @@ class UsacConcealmentTest {
     @ValueSource(strings = {"fd-mono", "fd-stereo", "fd-768-esbr", "lpd-mono", "switched-esbr", "pvc-esbr", "mps212",
             "drc"})
     @DisplayName("stay finite and silent over a long loss and decode again at the next independent access unit")
-    void longLoss(String name) {
+    void longLoss(String name) throws Exception {
         var stream = stream(name);
         var packets = packets(stream);
         var points = independent(packets);
@@ -515,7 +516,7 @@ class UsacConcealmentTest {
     @ValueSource(strings = {"fd-mono", "fd-stereo", "fd-768-esbr", "lpd-mono", "switched-esbr", "pvc-esbr", "mps212",
             "drc"})
     @DisplayName("conceal a first access unit whose AudioPreRoll is truncated as a loss before the first unit")
-    void corruptPreRoll(String name) {
+    void corruptPreRoll(String name) throws Exception {
         var stream = stream(name);
         var packets = packets(stream);
         var first = packets.getFirst().data();
@@ -542,7 +543,7 @@ class UsacConcealmentTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"fd-stereo", "fd-768-esbr", "lpd-mono", "switched-esbr", "pvc-esbr", "mps212", "drc"})
     @DisplayName("conceal an access unit cut at lengths spread over its size, keeping one bounded block per unit")
-    void truncationSweep(String name) {
+    void truncationSweep(String name) throws Exception {
         var stream = stream(name);
         var all = packets(stream);
         var damaged = independent(all).get(1) - 2;
@@ -583,7 +584,7 @@ class UsacConcealmentTest {
 
     @Test
     @DisplayName("report concealment and conceal silence before the first access unit")
-    void beforeFirstUnit() {
+    void beforeFirstUnit() throws Exception {
         var stream = stream("fd-mono");
         try (var decoder = new AacDecoder(stream.track())) {
             assertTrue(decoder.supportsConcealment());

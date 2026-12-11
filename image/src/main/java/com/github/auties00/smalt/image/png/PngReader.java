@@ -22,6 +22,7 @@ import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.zip.CRC32;
@@ -472,10 +473,12 @@ final class PngReader {
      * Reads the signature, {@code IHDR} and every chunk up to the first {@code IDAT}, leaving
      * the reader at the start of the image data.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the datastream violates a rule described on the class
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void readPrelude() {
+    void readPrelude() throws IOException, InterruptedException {
         var signature = new byte[PngChunks.SIGNATURE.length];
         if (in.remaining() < signature.length) {
             throw new MediaException.Malformed("input is too short to be a PNG datastream");
@@ -534,9 +537,11 @@ final class PngReader {
      * <p>Any chunk still open is finished first, verifying its CRC under the rules of its type.
      *
      * @return {@code true} when a chunk header was read, {@code false} at the end of the input
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is truncated or invalid
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    boolean nextChunk() {
+    boolean nextChunk() throws IOException, InterruptedException {
         if (chunkPending) {
             chunkPending = false;
             return true;
@@ -595,10 +600,12 @@ final class PngReader {
      * @param critical whether a CRC mismatch is fatal
      * @return the data, or {@code null} when the CRC does not match and {@code critical} is
      * {@code false}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the chunk is truncated, or its CRC does not match and
      * {@code critical} is {@code true}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    byte[] readChunk(boolean critical) {
+    byte[] readChunk(boolean critical) throws IOException, InterruptedException {
         var data = in.bytes(chunkRemaining, Integer.MAX_VALUE);
         crc.update(data, 0, data.length);
         chunkRemaining = 0;
@@ -637,10 +644,12 @@ final class PngReader {
     /**
      * Reads the remaining data of the current chunk into the CRC and verifies it.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the chunk is truncated, or its CRC does not match and
      * the chunk is critical or carries APNG frame data
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void finishChunk() {
+    private void finishChunk() throws IOException, InterruptedException {
         if (chunkRemaining > 0 && drain == null) {
             drain = new byte[8192];
         }
@@ -661,9 +670,11 @@ final class PngReader {
      * Reads the stored CRC of the current chunk and compares it with the computed one.
      *
      * @return whether they match
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the CRC field is truncated
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean crcMatches() {
+    private boolean crcMatches() throws IOException, InterruptedException {
         return in.u32be() == crc.getValue();
     }
 
@@ -700,11 +711,13 @@ final class PngReader {
      * @param offset the index of the first byte written
      * @param length the maximum number of bytes to read, positive
      * @return the number of bytes read, or {@code -1} at the end of the stream
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a chunk is truncated, a CRC or sequence check fails,
      * or the chunk layout is invalid
      * @throws MediaException.Unsupported if an unknown critical chunk interrupts the stream
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    int readImageData(byte[] buffer, int offset, int length) {
+    int readImageData(byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         while (true) {
             if (dataMode == DATA_NONE) {
                 return -1;
@@ -763,9 +776,11 @@ final class PngReader {
      * Finishes the chunk in which the image data ended, verifying its CRC, and closes the data
      * stream without reading further chunks.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the chunk is truncated or its CRC does not match
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void finishImageData() {
+    void finishImageData() throws IOException, InterruptedException {
         if (chunkOpen && !chunkPending) {
             finishChunk();
         }
@@ -776,10 +791,12 @@ final class PngReader {
      * Reads and discards the rest of the open data stream, verifying the CRCs and sequence
      * numbers of its chunks, and leaves the reader in front of the chunk that ends it.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a chunk is truncated or a check fails
      * @throws MediaException.Unsupported if an unknown critical chunk interrupts the stream
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void drainImageData() {
+    void drainImageData() throws IOException, InterruptedException {
         if (drain == null) {
             drain = new byte[8192];
         }
@@ -799,10 +816,12 @@ final class PngReader {
      * {@code fcTL} after {@code IDAT}, the {@code IDAT} chunks must be consecutive, and the number
      * of frames must equal the {@code acTL} count. A missing {@code IEND} is tolerated.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if any rule is violated or a chunk is truncated
      * @throws MediaException.Unsupported if an unknown critical chunk follows the image data
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void validateAnimation() {
+    void validateAnimation() throws IOException, InterruptedException {
         if (animationError != null) {
             throw new MediaException.Malformed("invalid APNG: " + animationError);
         }
@@ -895,10 +914,12 @@ final class PngReader {
     /**
      * Reads and validates {@code PLTE}.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the chunk is a duplicate, or invalid for an
      * indexed-color image
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void readPalette() {
+    private void readPalette() throws IOException, InterruptedException {
         if (paletteSeen) {
             throw new MediaException.Malformed("PNG datastream has a second PLTE");
         }
@@ -931,7 +952,7 @@ final class PngReader {
     /**
      * Reads {@code tRNS} and applies it when valid for the color type.
      */
-    private void readTransparency() {
+    private void readTransparency() throws IOException, InterruptedException {
         if (transparency || chunkLength > 256) {
             skipChunk();
             return;
@@ -980,7 +1001,7 @@ final class PngReader {
      * Reads a {@code gAMA}, {@code cHRM}, {@code sRGB} or {@code cICP} chunk, keeping the first
      * valid one of each type that precedes {@code PLTE}.
      */
-    private void readColorChunk() {
+    private void readColorChunk() throws IOException, InterruptedException {
         var expected = switch (chunkType) {
             case PngChunks.GAMA -> 4;
             case PngChunks.CHRM -> 32;
@@ -1019,7 +1040,7 @@ final class PngReader {
      * Reads an {@code mDCV} or {@code cLLI} chunk, keeping the first valid one of each kind that
      * precedes {@code PLTE}.
      */
-    private void readHdrChunk() {
+    private void readHdrChunk() throws IOException, InterruptedException {
         var mastering = chunkType == PngChunks.MDCV || chunkType == PngChunks.MDCV_DRAFT;
         if ((mastering ? masteringSeen : lightLevelSeen) || paletteSeen || chunkLength != (mastering ? 24 : 8)) {
             skipChunk();
@@ -1148,7 +1169,7 @@ final class PngReader {
     /**
      * Reads {@code iCCP} and decompresses its profile when it is valid and in place.
      */
-    private void readProfile() {
+    private void readProfile() throws IOException, InterruptedException {
         if (profileSeen || paletteSeen || !extractProfile || chunkLength > MAX_METADATA_CHUNK) {
             skipChunk();
             return;
@@ -1175,7 +1196,7 @@ final class PngReader {
     /**
      * Reads {@code pHYs}: two 31-bit pixel counts per unit and the unit, 0 for none and 1 for the meter.
      */
-    private void readPhysicalDimensions() {
+    private void readPhysicalDimensions() throws IOException, InterruptedException {
         if (densitySeen || chunkLength != 9) {
             densitySeen = true;
             skipChunk();
@@ -1198,7 +1219,7 @@ final class PngReader {
     /**
      * Reads {@code eXIf} and extracts the orientation.
      */
-    private void readExif() {
+    private void readExif() throws IOException, InterruptedException {
         if (exif != null || chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
             skipChunk();
             return;
@@ -1221,7 +1242,7 @@ final class PngReader {
      * {@code XML:com.adobe.xmp} as the XMP packet; the text of a compressed chunk is inflated.
      * A chunk that is corrupt or larger than the metadata bound is skipped.
      */
-    private void readText() {
+    private void readText() throws IOException, InterruptedException {
         if (xmp != null || chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
             skipChunk();
             return;
@@ -1259,7 +1280,7 @@ final class PngReader {
      * {@code IEND}, for the metadata a writer placed there; a datastream that ends early or
      * holds a corrupt chunk there ends the scan.
      */
-    void readTrailingMetadata() {
+    void readTrailingMetadata() throws IOException, InterruptedException {
         if (xmp != null || animated()) {
             return;
         }
@@ -1274,8 +1295,6 @@ final class PngReader {
                     skipChunk();
                 }
             }
-        } catch (MediaException.Io exception) {
-            throw exception;
         } catch (MediaException exception) {
             // metadata after the image data is not needed to show the image
         }
@@ -1297,7 +1316,7 @@ final class PngReader {
      *
      * @param imageData whether the chunk follows the image data
      */
-    private void readAncillary(boolean imageData) {
+    private void readAncillary(boolean imageData) throws IOException, InterruptedException {
         if (ancillary == null || chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
             skipChunk();
             return;
@@ -1310,9 +1329,10 @@ final class PngReader {
      * the ancillary collector; a datastream that ends early or holds a corrupt chunk there ends the
      * scan.
      *
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void readTrailingAncillary() {
+    void readTrailingAncillary() throws IOException, InterruptedException {
         dataMode = DATA_NONE;
         try {
             skipChunk();
@@ -1323,8 +1343,6 @@ final class PngReader {
                     skipChunk();
                 }
             }
-        } catch (MediaException.Io exception) {
-            throw exception;
         } catch (MediaException exception) {
             // the chunks after the image data are read as far as they are intact
         }
@@ -1333,7 +1351,7 @@ final class PngReader {
     /**
      * Reads {@code acTL}.
      */
-    private void readAnimationControl() {
+    private void readAnimationControl() throws IOException, InterruptedException {
         if (animationControlSeen) {
             animationError = "more than one acTL";
             skipChunk();
@@ -1361,7 +1379,7 @@ final class PngReader {
     /**
      * Reads an {@code fcTL} that precedes {@code IDAT}.
      */
-    private void readDefaultFrameControl() {
+    private void readDefaultFrameControl() throws IOException, InterruptedException {
         if (defaultFrameControl != null) {
             animationError = "more than one fcTL precedes IDAT";
             skipChunk();

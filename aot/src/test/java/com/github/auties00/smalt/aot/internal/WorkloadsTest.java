@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.jpeg.JpegDecoder;
 import com.github.auties00.smalt.image.tiff.TiffDecoder;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -56,7 +57,7 @@ class WorkloadsTest {
 
     @Test
     @DisplayName("the synthetic TIFF variants decode, the masked page with alpha")
-    void tiffVariants() {
+    void tiffVariants() throws IOException, InterruptedException {
         var files = SyntheticImages.tiffVariants(SyntheticImages.rgba(SyntheticVideo.natural(32, 16, 1).getFirst(),
                 true));
         assertEquals(7, files.size());
@@ -72,7 +73,7 @@ class WorkloadsTest {
 
     @Test
     @DisplayName("the synthetic multi-scan and arithmetic-coded lossless JPEG files decode to their samples")
-    void losslessScans() {
+    void losslessScans() throws IOException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(48, 20, 1).getFirst(), false);
         var wide = ImageDecoderOptions.builder().highBitDepth(true).build();
         for (var precision : new int[]{8, 12, 16}) {

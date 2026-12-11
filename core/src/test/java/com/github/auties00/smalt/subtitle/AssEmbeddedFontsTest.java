@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AssEmbeddedFontsTest {
     @Test
     @DisplayName("decodes the fonts of the [Fonts] section into attachments")
-    void attachments() throws IOException {
+    void attachments() throws IOException, InterruptedException {
         byte[] font;
         try (var stream = AssEmbeddedFontsTest.class.getResourceAsStream("smalt-test.ttf")) {
             font = stream.readAllBytes();

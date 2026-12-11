@@ -47,6 +47,7 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -128,13 +129,14 @@ public final class JpegDecoder {
      *
      * @param source the input
      * @return the summary; a JPEG has one frame and no alpha
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is not a JPEG stream with a valid frame header
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source) throws MediaException {
+    public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed(WHAT, () -> JpegProbe.probe(source));
+            return Guards.reading(WHAT, () -> JpegProbe.probe(source));
         }
     }
 
@@ -146,10 +148,11 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the stream is invalid or holds no decodable data
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source) throws MediaException {
+    public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -250,16 +253,18 @@ public final class JpegDecoder {
      * @param options the limits, the size hint, the region and the other decoding settings
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream is invalid or holds no decodable data
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed(WHAT, () -> {
+            return Guards.reading(WHAT, () -> {
                 var data = SourceBytes.readAll(source, options.limits(), true);
                 var reader = new JpegReader(data, 0, data.length, options.limits());
                 var frame = reader.readHeaders();
@@ -284,10 +289,12 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or its gain map image is invalid
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Optional<GainMap> decodeGainMap(MediaSource source) throws MediaException {
+    public static Optional<GainMap> decodeGainMap(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -310,17 +317,18 @@ public final class JpegDecoder {
      * @param options the limits and the bit depth choice of the gain map image; the size hint and the color
      * conversion are ignored
      * @return the gain map, or empty when the file has none
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file or its gain map image is invalid
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed(WHAT, () -> {
+            return Guards.reading(WHAT, () -> {
                 var data = SourceBytes.readAll(source, options.limits(), true);
                 var secondaries = UltraHdr.secondaries(data, options.limits());
                 for (var secondary : secondaries) {
@@ -360,10 +368,12 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or its extension layer is invalid
      * @throws MediaException.Unsupported if the extension uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decodeHdr(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Optional<DecodedImage> decodeHdr(MediaSource source) throws MediaException {
+    public static Optional<DecodedImage> decodeHdr(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return decodeHdr(source, ImageDecoderOptions.defaults());
     }
 
@@ -400,18 +410,19 @@ public final class JpegDecoder {
      * @param options the limits, the channel and bit depth choices and the color conversion; the size hint and the
      * region are ignored
      * @return the image, or empty when the file has no high dynamic range extension
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file or its extension layer is invalid
      * @throws MediaException.Unsupported if the file has JPEG XT boxes of another profile or part, or a layer
      * that is not an 8-bit DCT image of gray, Y'CbCr or (but for a JPEG-HDR residual) RGB samples
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<DecodedImage> decodeHdr(MediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed(WHAT, () -> {
+            return Guards.reading(WHAT, () -> {
                 var data = SourceBytes.readAll(source, options.limits(), true);
                 var hdr = JpegXt.decode(data, options.limits());
                 if (hdr == null) {
@@ -433,11 +444,13 @@ public final class JpegDecoder {
      *
      * @param source the input
      * @return the images, as {@link #auxiliaryImages(MediaSource, MediaLimits)} describes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source) throws MediaException {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return auxiliaryImages(source, MediaLimits.DEFAULT);
     }
 
@@ -455,15 +468,17 @@ public final class JpegDecoder {
      * @param source the input
      * @param limits the bounds of the input and of the XMP packets
      * @return the images in file order, indexed from 0; empty for a file of one image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws MediaException {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed(WHAT, () -> {
+            return Guards.reading(WHAT, () -> {
                 var data = SourceBytes.readAll(source, limits, true);
                 return List.copyOf(listed(data, limits).stream().map(Listed::description).toList());
             });
@@ -481,10 +496,12 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or the image is invalid
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) throws MediaException {
+    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) throws IOException, MediaException,
+            InterruptedException {
         return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
     }
 
@@ -498,18 +515,19 @@ public final class JpegDecoder {
      * ignored
      * @return the decoded image
      * @throws IndexOutOfBoundsException if the file lists no image of that index
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file or the image is invalid
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var data = Guards.malformed(WHAT, () -> SourceBytes.readAll(source, options.limits(), true));
-            var listed = Guards.malformed(WHAT, () -> listed(data, options.limits()));
+            var data = Guards.reading(WHAT, () -> SourceBytes.readAll(source, options.limits(), true));
+            var listed = Guards.reading(WHAT, () -> listed(data, options.limits()));
             Objects.checkIndex(index, listed.size());
             var image = listed.get(index).image();
             return decode(MediaSource.of(data, image.offset(), image.length()), options.toBuilder().wholeImage()
@@ -533,7 +551,7 @@ public final class JpegDecoder {
      * @param limits the bounds of the XMP packets
      * @return the images
      */
-    private static List<Listed> listed(byte[] data, MediaLimits limits) {
+    private static List<Listed> listed(byte[] data, MediaLimits limits) throws IOException, InterruptedException {
         var result = new ArrayList<Listed>();
         for (var secondary : UltraHdr.secondaries(data, limits)) {
             var image = secondary.image();

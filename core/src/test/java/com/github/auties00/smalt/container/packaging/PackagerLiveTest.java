@@ -5,6 +5,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,8 @@ class PackagerLiveTest {
         });
     }
 
-    private static PackagingResult pack(Presentations.Recording output, PackagingOptions options, Path... inputs) {
+    private static PackagingResult pack(Presentations.Recording output, PackagingOptions options, Path... inputs)
+            throws IOException, InterruptedException {
         var sources = new ArrayList<MediaSource>();
         try {
             var renditions = new ArrayList<Rendition>();
@@ -57,7 +59,9 @@ class PackagerLiveTest {
             }
             return Packager.pack(renditions, output, options);
         } finally {
-            sources.forEach(MediaSource::close);
+            for (var element : sources) {
+                element.close();
+            }
         }
     }
 
@@ -75,7 +79,7 @@ class PackagerLiveTest {
     class Events {
         @Test
         @DisplayName("grow every playlist segment by segment with program dates, and end them with ENDLIST")
-        void hls() {
+        void hls() throws IOException, InterruptedException {
             var directory = Presentations.directory("live-event-hls");
             var output = recording(directory);
             pack(output, PackagingOptions.cmaf().toBuilder().segmentMicros(2_000_000)
@@ -99,7 +103,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("write a dynamic DASH manifest after every segment, made static in duration at the end")
-        void dash() {
+        void dash() throws IOException, InterruptedException {
             var directory = Presentations.directory("live-event-dash");
             var output = recording(directory);
             pack(output, PackagingOptions.dash().toBuilder().segmentMicros(2_000_000)
@@ -133,7 +137,7 @@ class PackagerLiveTest {
     class Live {
         @Test
         @DisplayName("slide the media sequence over a window of three target durations and delete expired segments")
-        void hls() {
+        void hls() throws IOException, InterruptedException {
             var directory = Presentations.directory("live-window-hls");
             // the number of segments deleted when each version of the media playlist is written
             var deletedBefore = new ArrayList<Integer>();
@@ -177,7 +181,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("keep the segment whose program tables a live I-frame playlist maps")
-        void iFrames() {
+        void iFrames() throws IOException, InterruptedException {
             var directory = Presentations.directory("live-window-iframes");
             var output = recording(directory);
             pack(output, PackagingOptions.hls().toBuilder().segmentMicros(1_000_000)
@@ -194,7 +198,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("write dynamic DASH manifests whose timelines and buffer depth follow the window")
-        void dash() {
+        void dash() throws IOException, InterruptedException {
             var directory = Presentations.directory("live-window-dash");
             var output = recording(directory);
             pack(output, PackagingOptions.dash().toBuilder().segmentMicros(1_000_000)
@@ -212,7 +216,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("write the playlists of the application's packets as they come, before the end")
-        void writer() {
+        void writer() throws IOException, InterruptedException {
             var directory = Presentations.directory("live-writer");
             var input = Presentations.video("320x240", "400k", 30, 12);
             var video = Presentations.source(input, TrackKind.VIDEO);
@@ -270,7 +274,7 @@ class PackagerLiveTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = PackagingOptions.Presentation.class, names = {"EVENT", "LIVE"})
         @DisplayName("keep the declared target in every version when a later segment is the longest")
-        void declared(PackagingOptions.Presentation presentation) {
+        void declared(PackagingOptions.Presentation presentation) throws IOException, InterruptedException {
             var directory = Presentations.directory("target-declared-" + presentation);
             var output = recording(directory);
             pack(output, PackagingOptions.hls().toBuilder().segmentMicros(1_000_000).presentation(presentation)
@@ -309,7 +313,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("keep an automatic target that every segment fits, in media and I-frame playlists")
-        void automaticRegular() {
+        void automaticRegular() throws IOException, InterruptedException {
             var directory = Presentations.directory("target-automatic-regular");
             var output = recording(directory);
             pack(output, PackagingOptions.hlsCmaf().toBuilder().segmentMicros(2_000_000)
@@ -324,7 +328,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("leave the DASH live window of a presentation without HLS to the segments")
-        void dashOnly() {
+        void dashOnly() throws IOException, InterruptedException {
             var output = recording(Presentations.directory("target-dash-only"));
             pack(output, PackagingOptions.dash().toBuilder().segmentMicros(1_000_000)
                     .presentation(PackagingOptions.Presentation.LIVE).windowSegments(3).targetDuration(5)
@@ -337,7 +341,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("reject a segment longer than the declared target on demand too, and declare it when it fits")
-        void onDemand() {
+        void onDemand() throws IOException, InterruptedException {
             assertThrows(MediaException.Unsupported.class, () -> pack(recording(Presentations.directory(
                     "target-on-demand-short")), PackagingOptions.hls().toBuilder().segmentMicros(1_000_000)
                     .targetDuration(1).build(), irregular()));

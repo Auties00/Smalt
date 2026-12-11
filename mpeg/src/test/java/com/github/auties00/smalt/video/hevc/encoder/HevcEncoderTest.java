@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
@@ -84,7 +85,7 @@ class HevcEncoderTest {
         @MethodSource("matrix")
         @DisplayName("decodes with every picture hash verified, as ffmpeg decodes it, close to the source")
         void verified(HevcEncoderSpeed speed, int width, int height, int frames, int bFrames, int qp,
-                      HevcPacketFormat format) {
+                      HevcPacketFormat format) throws Exception {
             var options = quality(qp).speed(speed).bFrames(bFrames).packetFormat(format).build();
             var pictures = HevcEncoderHarness.sequence(width, height, frames, width * 31L + height);
             var encoded = HevcEncoderHarness.encode(width, height, options, pictures);
@@ -105,7 +106,7 @@ class HevcEncoderTest {
         @ParameterizedTest(name = "{0} at {1} bits, quantizer {2}")
         @MethodSource("extremes")
         @DisplayName("noise, flat and full-swing pictures at the ends of the quantizer range decode with every hash verified")
-        void extremes(String content, int depth, int qp) {
+        void extremes(String content, int depth, int qp) throws Exception {
             var width = 72;
             var height = 40;
             var max = (1 << depth) - 1;
@@ -162,7 +163,7 @@ class HevcEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = HevcPictureHash.class, names = {"MD5", "CRC", "CHECKSUM"})
         @DisplayName("writes every kind of decoded picture hash, which the decoders verify")
-        void hashes(HevcPictureHash hash) {
+        void hashes(HevcPictureHash hash) throws Exception {
             var options = quality(32).pictureHash(hash).packetFormat(HevcPacketFormat.ANNEX_B).build();
             var pictures = HevcEncoderHarness.sequence(80, 72, 5, 3);
             var encoded = HevcEncoderHarness.encode(80, 72, options, pictures);
@@ -172,7 +173,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("a decoded picture hash altered by one bit is reported as a mismatch")
-        void alteredHash() {
+        void alteredHash() throws Exception {
             var options = quality(32).packetFormat(HevcPacketFormat.ANNEX_B).bFrames(0).build();
             var encoded = HevcEncoderHarness.encode(64, 64, options, HevcEncoderHarness.sequence(64, 64, 2, 9));
             var packets = new ArrayList<>(encoded.packets());
@@ -186,7 +187,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("the same input gives the same stream")
-        void deterministic() {
+        void deterministic() throws Exception {
             var options = quality(30).build();
             var pictures = HevcEncoderHarness.sequence(144, 80, 6, 5);
             var first = HevcEncoderHarness.encode(144, 80, options, pictures);
@@ -198,7 +199,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("every thread count gives the same stream")
-        void threads() {
+        void threads() throws Exception {
             var pictures = HevcEncoderHarness.sequence(320, 200, 5, 11);
             var single = HevcEncoderHarness.encode(320, 200, quality(30).threads(1).build(), pictures);
             var multi = HevcEncoderHarness.encode(320, 200, quality(30).threads(4).build(), pictures);
@@ -220,7 +221,7 @@ class HevcEncoderTest {
         @ParameterizedTest(name = "{0} samples wide")
         @ValueSource(ints = {8, 64, 112})
         @DisplayName("narrow pictures of one or two coding tree blocks give the same lossless stream on every thread count")
-        void narrowWavefront(int width) {
+        void narrowWavefront(int width) throws Exception {
             var height = 330;
             var pictures = HevcEncoderHarness.sequence(width, height, 2, 17);
             var single = HevcEncoderHarness.encode(width, height, quality(30).lossless(true).bFrames(0).threads(1)
@@ -243,7 +244,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("a finer quantizer gives a larger stream of higher quality")
-        void quantizerMonotonic() {
+        void quantizerMonotonic() throws Exception {
             var pictures = HevcEncoderHarness.sequence(128, 96, 4, 13);
             var fine = HevcEncoderHarness.encode(128, 96, quality(22).build(), pictures);
             var coarse = HevcEncoderHarness.encode(128, 96, quality(38).build(), pictures);
@@ -262,7 +263,7 @@ class HevcEncoderTest {
     class Profiles {
         @Test
         @DisplayName("Main 10 codes 10-bit pictures, verified by both decoders")
-        void main10() {
+        void main10() throws Exception {
             var options = quality(30).profile(HevcProfile.MAIN_10).bitDepth(10).packetFormat(HevcPacketFormat.ANNEX_B)
                     .build();
             var pictures = HevcEncoderHarness.sequence(120, 72, 5, 21, 10);
@@ -286,7 +287,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("Main 10 takes 8-bit input and codes it at 10 bits")
-        void main10From8Bit() {
+        void main10From8Bit() throws Exception {
             var options = quality(30).profile(HevcProfile.MAIN_10).bitDepth(10).build();
             var pictures = HevcEncoderHarness.sequence(64, 64, 2, 23);
             var decoded = HevcEncoderHarness.decode(HevcEncoderHarness.encode(64, 64, options, pictures));
@@ -305,7 +306,7 @@ class HevcEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = HevcProfile.class, names = {"MAIN_STILL_PICTURE", "MAIN_10_STILL_PICTURE"})
         @DisplayName("a still picture profile codes one intra picture and refuses a second")
-        void still(HevcProfile profile) {
+        void still(HevcProfile profile) throws Exception {
             var options = HevcEncoderOptions.forStillPicture().toBuilder().profile(profile)
                     .pictureHash(HevcPictureHash.MD5).packetFormat(HevcPacketFormat.ANNEX_B).build();
             var pictures = HevcEncoderHarness.sequence(100, 60, 1, 31);
@@ -331,7 +332,7 @@ class HevcEncoderTest {
     class Structure {
         @Test
         @DisplayName("the configuration record holds the parameter sets and the packets are length-prefixed")
-        void lengthPrefixed() {
+        void lengthPrefixed() throws Exception {
             var options = quality(30).build();
             var encoded = HevcEncoderHarness.encode(96, 64, options, HevcEncoderHarness.sequence(96, 64, 5, 41));
             var parsed = NalRecords.parseHevcStrict(encoded.config());
@@ -355,7 +356,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("Annex B IDR access units start with the parameter sets")
-        void annexB() {
+        void annexB() throws Exception {
             var options = quality(30).packetFormat(HevcPacketFormat.ANNEX_B).keyframeInterval(3).bFrames(0).build();
             var encoded = HevcEncoderHarness.encode(64, 48, options, HevcEncoderHarness.sequence(64, 48, 7, 43));
             try (var encoder = new HevcEncoder(64, 48, options)) {
@@ -375,7 +376,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("B pictures leave in decoding order with decoding timestamps before their presentation")
-        void reordering() {
+        void reordering() throws Exception {
             var options = quality(30).bFrames(3).keyframeInterval(100).build();
             var encoded = HevcEncoderHarness.encode(64, 64, options, HevcEncoderHarness.sequence(64, 64, 9, 47));
             var pts = encoded.packets().stream().mapToLong(Packet::pts).toArray();
@@ -392,7 +393,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("a keyframe request makes the next frame an IDR picture")
-        void keyframeRequest() {
+        void keyframeRequest() throws Exception {
             var options = quality(30).noPeriodicKeyframes().bFrames(0).build();
             var pictures = HevcEncoderHarness.sequence(64, 64, 6, 51);
             var packets = new ArrayList<Packet>();
@@ -418,7 +419,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("the video usability information and SEI carry the color description and HDR metadata")
-        void color() {
+        void color() throws Exception {
             var display = new MasteringDisplay(new Chromaticity(0.708, 0.292), new Chromaticity(0.17, 0.797),
                     new Chromaticity(0.131, 0.046), new Chromaticity(0.3127, 0.329), 1000, 0.0001);
             var color = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
@@ -443,7 +444,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("RGB input converts with the configured matrix and range")
-        void rgbInput() {
+        void rgbInput() throws Exception {
             var rgba = com.github.auties00.smalt.image.RgbaPicture.allocate(32, 32, false);
             Arrays.fill(rgba.pixels(), (byte) 0);
             for (var i = 0; i < 32 * 32; i++) {
@@ -459,7 +460,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("a picture of another size, a decreasing timestamp and a closed encoder are refused")
-        void refusals() {
+        void refusals() throws Exception {
             var encoder = new HevcEncoder(64, 64, quality(30).build());
             var picture = HevcEncoderHarness.picture(32, 32, 0, 1, 8);
             assertThrows(IllegalArgumentException.class,
@@ -480,7 +481,7 @@ class HevcEncoderTest {
         @ParameterizedTest(name = "quantizer {0}")
         @ValueSource(ints = {26, 34})
         @DisplayName("codes a sequence in fewer bytes and at a higher PSNR than the H.264 encoder at the same quantizer")
-        void againstH264(int qp) {
+        void againstH264(int qp) throws Exception {
             var width = 320;
             var height = 184;
             var frames = 10;
@@ -509,7 +510,7 @@ class HevcEncoderTest {
             var avcPsnr = new double[1];
             var avcFrames = new int[1];
             try (var decoder = new H264Decoder(track)) {
-                java.util.function.Consumer<VideoFrame> sink = frame -> {
+                Throwing.Consumer<VideoFrame> sink = frame -> {
                     // the decoder reuses its pictures, so each is measured while it is lent
                     avcPsnr[0] += HevcEncoderHarness.psnr(frame.picture(), pictures.get((int) (frame.pts() / 3000)));
                     avcFrames[0]++;
@@ -527,7 +528,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("each slower speed codes a sequence in fewer bytes at about the same PSNR")
-        void speeds() {
+        void speeds() throws Exception {
             var width = 320;
             var height = 184;
             var pictures = HevcEncoderHarness.sequence(width, height, 8, 23);
@@ -556,7 +557,7 @@ class HevcEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = HevcRateControl.class, names = {"AVERAGE_BITRATE", "CONSTANT_BITRATE"})
         @DisplayName("approaches the target bitrate")
-        void bitrate(HevcRateControl mode) {
+        void bitrate(HevcRateControl mode) throws Exception {
             var frames = 60;
             var target = 300_000L;
             var options = HevcEncoderOptions.builder().rateControl(mode).bitrate(target).bFrames(0)
@@ -569,7 +570,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("a new target bitrate changes the produced rate")
-        void retarget() {
+        void retarget() throws Exception {
             var options = HevcEncoderOptions.forRealtime().toBuilder().bitrate(400_000).build();
             var pictures = HevcEncoderHarness.sequence(160, 96, 60, 67);
             var first = 0L;
@@ -596,7 +597,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("constant quality has no target bitrate")
-        void constantQuality() {
+        void constantQuality() throws Exception {
             try (var encoder = new HevcEncoder(64, 64, quality(30).build())) {
                 assertThrows(IllegalStateException.class, () -> encoder.setTargetBitrate(1000));
                 assertThrows(IllegalArgumentException.class, () -> encoder.setTargetBitrate(0));
@@ -741,7 +742,7 @@ class HevcEncoderTest {
 
         @Test
         @DisplayName("the lowest level that fits the stream is signaled")
-        void level() {
+        void level() throws Exception {
             var options = quality(30).frameRate(new Rational(30, 1)).build();
             var encoded = HevcEncoderHarness.encode(176, 144, options, HevcEncoderHarness.sequence(176, 144, 1, 71));
             assertEquals(HevcLevel.LEVEL_2.levelIdc(), encoded.config()[12] & 0xFF);

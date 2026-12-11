@@ -22,6 +22,7 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.video.vp8.internal.Vp8KeyFrameSettings;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -98,13 +99,14 @@ public final class WebpEncoder {
      * @param picture the picture, at most 16383 pixels per side
      * @param options the encoder settings
      * @param sink the output, written from its position and not closed
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, WebpEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }

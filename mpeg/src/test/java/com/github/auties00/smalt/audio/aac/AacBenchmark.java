@@ -62,7 +62,7 @@ public class AacBenchmark {
     }
 
     @Benchmark
-    public void decode60s(Media media, Blackhole blackhole) {
+    public void decode60s(Media media, Blackhole blackhole) throws Exception {
         var decoder = new AacDecoder(media.stream.track());
         for (var packet : media.packets) {
             Codecs.decode(decoder, packet, blackhole::consume);
@@ -70,16 +70,16 @@ public class AacBenchmark {
     }
 
     @Benchmark
-    public void encode60s128k(Media media, Blackhole blackhole) {
+    public void encode60s128k(Media media, Blackhole blackhole) throws Exception {
         encode(media.input, 128000, blackhole);
     }
 
     @Benchmark
-    public void encode60s192k(Media media, Blackhole blackhole) {
+    public void encode60s192k(Media media, Blackhole blackhole) throws Exception {
         encode(media.input, 192000, blackhole);
     }
 
-    private static void encode(float[][] input, int bitrate, Blackhole blackhole) {
+    private static void encode(float[][] input, int bitrate, Blackhole blackhole) throws Exception {
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, bitrate));
         Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length),
                 blackhole::consume);
@@ -114,7 +114,7 @@ public class AacBenchmark {
     }
 
     @Benchmark
-    public void decodeHighEfficiency60s(HighEfficiency media, Blackhole blackhole) {
+    public void decodeHighEfficiency60s(HighEfficiency media, Blackhole blackhole) throws Exception {
         var decoder = new AacDecoder(HeAacConformanceTest.detectingTrack(media.stream));
         for (var packet : media.packets) {
             Codecs.decode(decoder, packet, blackhole::consume);

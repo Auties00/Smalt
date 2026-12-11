@@ -39,7 +39,7 @@ class Av1DecoderTest {
     class Color {
         @Test
         @DisplayName("without a track description, the stream's high-dynamic-range metadata is reported")
-        void signaled() {
+        void signaled() throws Exception {
             var color = decodeColor(Optional.empty());
             assertEquals(Optional.of(LIGHT_LEVEL), color.contentLightLevel());
             assertEquals(ColorInfo.BT601_LIMITED.matrix(), color.matrix());
@@ -47,7 +47,7 @@ class Av1DecoderTest {
 
         @Test
         @DisplayName("a track description wins but keeps the stream's metadata it leaves unspecified")
-        void trackDeclared() {
+        void trackDeclared() throws Exception {
             var declared = ColorInfo.BT709_LIMITED;
             var color = decodeColor(Optional.of(declared));
             assertEquals(declared.matrix(), color.matrix());
@@ -59,7 +59,7 @@ class Av1DecoderTest {
 
         @Test
         @DisplayName("metadata and siting the track declares are kept")
-        void trackMetadataWins() {
+        void trackMetadataWins() throws Exception {
             var light = new ContentLightLevel(4000, 1000);
             var declared = ColorInfo.BT709_LIMITED.withContentLightLevel(light).withChromaSiting(ChromaSiting.CENTER);
             var color = decodeColor(Optional.of(declared));
@@ -67,7 +67,7 @@ class Av1DecoderTest {
             assertEquals(ChromaSiting.CENTER, color.chromaSiting());
         }
 
-        private static ColorInfo decodeColor(Optional<ColorInfo> declared) {
+        private static ColorInfo decodeColor(Optional<ColorInfo> declared) throws Exception {
             var packet = withLightLevel(encode(1).getFirst());
             var colors = new ArrayList<ColorInfo>();
             try (var decoder = new Av1Decoder(track(declared))) {
@@ -101,7 +101,7 @@ class Av1DecoderTest {
         @ParameterizedTest(name = "at a frame delay of {0}")
         @ValueSource(ints = {1, 4})
         @DisplayName("fail one poll and keep the frames of the packets before them")
-        void framesSurvive(int delay) {
+        void framesSurvive(int delay) throws Exception {
             var packets = encode(3);
             var last = packets.get(2);
             packets.set(2, last.withData(Arrays.copyOf(last.data(), last.data().length / 2)));
@@ -130,7 +130,7 @@ class Av1DecoderTest {
         }
     }
 
-    private static List<Packet> encode(int frames) {
+    private static List<Packet> encode(int frames) throws Exception {
         var packets = new ArrayList<Packet>();
         var pictures = Vp9TestVideo.synthesize(64, 48, frames);
         try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)

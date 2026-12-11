@@ -106,7 +106,7 @@ class TranscodeTagsTest {
                     "sine=frequency=440:sample_rate=" + (this == AMR ? 8000 : 48000) + ":duration=3"), output));
         }
 
-        byte[] tagged() {
+        byte[] tagged() throws IOException, InterruptedException {
             return TagEditor.write(untagged(), sample(), TagWriteOptions.defaults());
         }
     }
@@ -131,7 +131,7 @@ class TranscodeTagsTest {
                 .build();
     }
 
-    static byte[] transcode(byte[] input, TranscodeOptions options) {
+    static byte[] transcode(byte[] input, TranscodeOptions options) throws Exception {
         var sink = MediaSink.memory();
         Transcoder.transcode(MediaSource.of(input), sink, options);
         return sink.toByteArray();
@@ -299,7 +299,7 @@ class TranscodeTagsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.transcode.TranscodeTagsTest#cases")
         @DisplayName("receives the input's tags, cover and chapters by default")
-        void copies(Case test) {
+        void copies(Case test) throws Exception {
             var sample = sample();
             var output = transcode(test.input().tagged(), TranscodeOptions.of(test.container()));
             assertEquals(test.container().format(), Containers.detect(MediaSource.of(output)).orElseThrow());
@@ -345,7 +345,7 @@ class TranscodeTagsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.transcode.TranscodeTagsTest#cases")
         @DisplayName("receives no tag, cover or chapter with noTags")
-        void drops(Case test) {
+        void drops(Case test) throws Exception {
             var output = transcode(test.input().tagged(), TranscodeOptions.of(test.container()).toBuilder().noTags()
                     .build());
             var read = TagEditor.read(MediaSource.of(output));
@@ -364,7 +364,7 @@ class TranscodeTagsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.transcode.TranscodeTagsTest#cases")
         @DisplayName("receives the given tags with tags(), and the input's updated with mergeTags()")
-        void replacesAndMerges(Case test) {
+        void replacesAndMerges(Case test) throws Exception {
             var given = MediaTags.builder().set(StandardTag.TITLE, "Given Title").set(StandardTag.COMPOSER, "Composer")
                     .build();
             var replaced = TagEditor.read(MediaSource.of(transcode(test.input().tagged(),
@@ -390,7 +390,7 @@ class TranscodeTagsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = OutputContainer.class, names = {"MATROSKA", "WAV", "MP4"})
         @DisplayName("cut the chapters to the kept range and move them to its start")
-        void chapters(OutputContainer container) {
+        void chapters(OutputContainer container) throws Exception {
             var options = TranscodeOptions.of(container).toBuilder().range(500_000, 2_500_000).build();
             var output = transcode(Input.WAV.tagged(), options);
             var expected = List.of(Chapter.of(0, 500_000, "Opening"), Chapter.of(500_000, 1_500_000, "Middle"),
@@ -404,7 +404,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("drop the chapters outside the kept range, with and without seeking")
-        void outside() {
+        void outside() throws Exception {
             for (var seeking : new boolean[]{true, false}) {
                 var output = transcode(Input.WAV.tagged(), TranscodeOptions.of(OutputContainer.MATROSKA).toBuilder()
                         .start(2_200_000).seeking(seeking).build());
@@ -419,7 +419,7 @@ class TranscodeTagsTest {
     /**
      * Returns a Matroska file of two PCM tracks, each named, flagged and tagged, with file tags and chapters.
      */
-    static byte[] twoTracks() {
+    static byte[] twoTracks() throws Exception {
         var first = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.STEREO, 48_000 * 3);
         var second = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.MONO, 48_000 * 3);
         var secondTrack = second.track().toBuilder().id(2).build();
@@ -445,7 +445,9 @@ class TranscodeTagsTest {
                 packets.add(packet.withTrackId(2));
             }
             packets.sort((a, b) -> Long.compare(a.pts(), b.pts()));
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
@@ -457,7 +459,7 @@ class TranscodeTagsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = OutputContainer.class, names = {"MATROSKA", "MP4", "MOV"})
         @DisplayName("follow their tracks to the output, with their dispositions")
-        void follow(OutputContainer container) {
+        void follow(OutputContainer container) throws Exception {
             var options = TranscodeOptions.of(container).toBuilder()
                     .audio(AudioTranscodeOptions.builder().allTracks().build()).build();
             var output = transcode(twoTracks(), options);
@@ -481,7 +483,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("of a selected track go to the output track written from it")
-        void selected() {
+        void selected() throws Exception {
             var options = TranscodeOptions.of(OutputContainer.MATROSKA).toBuilder()
                     .audio(AudioTranscodeOptions.builder().trackId(2).build()).build();
             var output = transcode(twoTracks(), options);
@@ -494,7 +496,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("lose the input's stream statistics, the encoder of a trimmed or encoded stream, and the file its encoder")
-        void statistics() {
+        void statistics() throws Exception {
             var copiedFile = transcode(twoTracks(), TranscodeOptions.of(OutputContainer.MATROSKA));
             var copied = TagEditor.read(MediaSource.of(copiedFile));
             var copiedTrack = copied.track(1).orElseThrow().tags();
@@ -525,7 +527,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("reach a transport stream as names and audio dispositions")
-        void transportStream() {
+        void transportStream() throws Exception {
             var input = TagEditor.write(Input.ADTS.untagged(), MediaTags.builder().set(StandardTag.TITLE, "File")
                     .build(), TagWriteOptions.defaults());
             var given = MediaTags.builder().track(new TrackTags(trackIds(input).getFirst(), MediaTags.builder()
@@ -541,7 +543,7 @@ class TranscodeTagsTest {
     /**
      * Returns the identifiers of the audio tracks of a file, leaving out a QuickTime chapter track.
      */
-    static List<Integer> trackIds(byte[] file) {
+    static List<Integer> trackIds(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             return demuxer.tracks().stream().filter(track -> track.kind() == TrackKind.AUDIO).map(Track::id).toList();
         }
@@ -552,7 +554,7 @@ class TranscodeTagsTest {
     class Values {
         @Test
         @DisplayName("an input value the container rejects is left out of a copy and fails a replacement")
-        void rejected() {
+        void rejected() throws Exception {
             var input = TagEditor.write(Input.ADTS.untagged(), MediaTags.builder().set(StandardTag.TITLE, "Tempo")
                     .set(StandardTag.BPM, "fast").build(), TagWriteOptions.defaults());
             var read = TagEditor.read(MediaSource.of(transcode(input, TranscodeOptions.of(OutputContainer.M4A))));
@@ -568,7 +570,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("a picture block a copied FLAC configuration embeds does not reach an Ogg file beside the tags")
-        void embeddedPicture() {
+        void embeddedPicture() throws Exception {
             var source = com.github.auties00.smalt.container.MuxSupport.demux(Input.FLAC.untagged());
             var track = (com.github.auties00.smalt.track.AudioTrack) source.tracks().getFirst();
             var config = track.codecConfig().orElseThrow().clone();
@@ -593,7 +595,9 @@ class TranscodeTagsTest {
             try (var muxer = new MatroskaMuxer(sink)) {
                 muxer.addTrack(track.toBuilder().codecConfig(embedded).build());
                 muxer.setTags(sample());
-                source.order().forEach(muxer::writePacket);
+                for (var element : source.order()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var input = sink.toByteArray();
@@ -607,7 +611,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("a source read once keeps its tags, read from the demuxer")
-        void forwardOnly() {
+        void forwardOnly() throws Exception {
             var input = Input.MP3.tagged();
             var sink = MediaSink.memory();
             Transcoder.transcode(MediaSource.of(new ByteArrayInputStream(input), input.length), sink,
@@ -654,7 +658,7 @@ class TranscodeTagsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Input.class, names = {"M4A", "OPUS", "FLAC"})
         @DisplayName("keeps the tags, cover and chapters of ISO base media and other inputs")
-        void remux(Input kind) {
+        void remux(Input kind) throws Exception {
             var input = kind == Input.M4A ? kind.tagged() : transcode(kind.tagged(), TranscodeOptions.of(
                     OutputContainer.MATROSKA));
             var sink = MediaSink.memory();
@@ -677,7 +681,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("follows the tag mode and maps the track tags of the copied tracks")
-        void modes() {
+        void modes() throws Exception {
             var input = twoTracks();
             var dropped = MediaSink.memory();
             Mp4Remuxer.remux(MediaSource.of(input), dropped, RemuxOptions.builder().noTags().build());
@@ -697,7 +701,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("is the path a whole-file copy into MP4 takes, with the tags")
-        void transcoderPath() {
+        void transcoderPath() throws Exception {
             var result = Transcoder.transcode(MediaSource.of(Input.M4A.tagged()), MediaSink.memory(),
                     TranscodeOptions.remux(OutputContainer.M4A));
             assertTrue(result.remuxed());
@@ -715,7 +719,7 @@ class TranscodeTagsTest {
     class Packaging {
         @Test
         @DisplayName("writes the rendition's tags into CMAF initialization segments")
-        void cmaf() throws IOException {
+        void cmaf() throws IOException, InterruptedException {
             var directory = Files.createDirectories(DIRECTORY.resolve("package-cmaf"));
             Packager.pack(List.of(Rendition.of(MediaSource.of(Input.M4A.tagged()))), PackageOutput.directory(directory),
                     PackagingOptions.dash());
@@ -733,7 +737,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("writes the track names into transport stream segments")
-        void transportStream() throws IOException {
+        void transportStream() throws IOException, InterruptedException {
             var input = namedAac();
             var directory = Files.createDirectories(DIRECTORY.resolve("package-ts"));
             Packager.pack(List.of(Rendition.of(MediaSource.of(input))), PackageOutput.directory(directory),
@@ -748,7 +752,7 @@ class TranscodeTagsTest {
     /**
      * Returns an MP4 file holding one AAC track named "Narration".
      */
-    static byte[] namedAac() {
+    static byte[] namedAac() throws IOException, InterruptedException {
         var untagged = Input.M4A.untagged();
         return TagEditor.write(untagged, MediaTags.builder().track(TrackTags.of(trackIds(untagged).getFirst(),
                 "Narration")).build(), TagWriteOptions.defaults());
@@ -799,7 +803,7 @@ class TranscodeTagsTest {
         @ParameterizedTest(name = "{0} -> {2}")
         @MethodSource("com.github.auties00.smalt.transcode.TranscodeTagsTest#conversions")
         @DisplayName("keep the tags, chapters and cover ffprobe reports")
-        void agree(String extension, List<String> codec, OutputContainer container) {
+        void agree(String extension, List<String> codec, OutputContainer container) throws Exception {
             var input = tagged(extension, codec);
             var output = save("oracle-" + extension + "-" + Math.abs(String.join("", codec).hashCode()) + "."
                     + container.extension(), transcode(Fixtures.read(input), TranscodeOptions.of(container)));
@@ -833,7 +837,7 @@ class TranscodeTagsTest {
 
     @Test
     @DisplayName("the default file conversion keeps the tags")
-    void files() throws IOException {
+    void files() throws Exception {
         var input = save("files-input.mp3", Input.MP3.tagged());
         var output = DIRECTORY.resolve("files-output.mka");
         Files.deleteIfExists(output);

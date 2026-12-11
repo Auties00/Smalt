@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4MuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -69,7 +70,7 @@ class MuxerFuzzTest {
         return new Stream(tracks, packets);
     }
 
-    private static void check(long seed, Function<MediaSink, Muxer> factory) {
+    private static void check(long seed, Throwing.Function<MediaSink, Muxer> factory) {
         var stream = randomStream(seed);
         assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
             for (var sink : List.of(true, false)) {

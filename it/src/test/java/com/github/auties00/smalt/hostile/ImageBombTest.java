@@ -9,6 +9,8 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,8 +53,8 @@ class ImageBombTest {
         byte[] apply(byte[] file, int width, int height);
     }
 
-    record Bomb(String name, Supplier<byte[]> base, Patch patch, boolean decodable) {
-        Bomb(String name, Supplier<byte[]> base, Patch patch) {
+    record Bomb(String name, Throwing.Supplier<byte[]> base, Patch patch, boolean decodable) {
+        Bomb(String name, Throwing.Supplier<byte[]> base, Patch patch) {
             this(name, base, patch, true);
         }
 
@@ -84,7 +86,7 @@ class ImageBombTest {
         return arguments.stream();
     }
 
-    record Large(String name, Supplier<byte[]> file, int side) {
+    record Large(String name, Throwing.Supplier<byte[]> file, int side) {
         @Override
         public String toString() {
             return name;
@@ -113,7 +115,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.ImageBombTest#large")
         @DisplayName("is rejected by decode before allocating its pixel buffer, and decodes once the limit allows it")
-        void decode(Large large) {
+        void decode(Large large) throws Exception {
             var data = large.file().get();
             var pixels = (long) large.side() * large.side();
             var tight = LIMITS.toBuilder().maxBytes(pixels / 2).build();
@@ -134,7 +136,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0} over the {1} limit")
         @MethodSource("com.github.auties00.smalt.hostile.ImageBombTest#bombs")
         @DisplayName("is rejected by decode before allocating the declared picture")
-        void decode(Bomb bomb, String limit, int[] size) {
+        void decode(Bomb bomb, String limit, int[] size) throws Exception {
             var data = patched(bomb, size);
             var options = ImageDecoderOptions.builder().limits(LIMITS).build();
             assertRejected(bomb + " " + limit, MediaException.LimitExceeded.class,
@@ -144,7 +146,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0} over the {1} limit")
         @MethodSource("com.github.auties00.smalt.hostile.ImageBombTest#bombs")
         @DisplayName("is rejected by the page reader before allocating the declared picture")
-        void pages(Bomb bomb, String limit, int[] size) {
+        void pages(Bomb bomb, String limit, int[] size) throws Exception {
             var data = patched(bomb, size);
             var options = ImageDecoderOptions.builder().limits(LIMITS).build();
             assertRejected(bomb + " " + limit, MediaException.LimitExceeded.class, () -> {
@@ -159,7 +161,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0} over the {1} limit")
         @MethodSource("com.github.auties00.smalt.hostile.ImageBombTest#bombs")
         @DisplayName("is rejected by a reduced-size decode, which still has to decode the declared picture")
-        void reduced(Bomb bomb, String limit, int[] size) {
+        void reduced(Bomb bomb, String limit, int[] size) throws Exception {
             var data = patched(bomb, size);
             var options = ImageDecoderOptions.builder().limits(LIMITS).minSize(64, 64).highBitDepth(true).build();
             assertRejected(bomb + " " + limit, MediaException.LimitExceeded.class,
@@ -169,7 +171,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0} over the {1} limit")
         @MethodSource("com.github.auties00.smalt.hostile.ImageBombTest#bombs")
         @DisplayName("is rejected by a region decode, or gives only the region, without allocating the declared picture")
-        void region(Bomb bomb, String limit, int[] size) {
+        void region(Bomb bomb, String limit, int[] size) throws Exception {
             var data = patched(bomb, size);
             var options = ImageDecoderOptions.builder().limits(LIMITS).region(0, 0, 16, 16).build();
             var decoded = Hostile.assertBounded(bomb + " " + limit + " region",
@@ -182,7 +184,7 @@ class ImageBombTest {
             }
         }
 
-        private static byte[] patched(Bomb bomb, int[] size) {
+        private static byte[] patched(Bomb bomb, int[] size) throws Exception {
             var base = bomb.base().get();
             if (bomb.decodable()) {
                 var accepted = Images.decode(MediaSource.of(base), ImageDecoderOptions.builder().limits(LIMITS).build());
@@ -204,7 +206,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("animated")
         @DisplayName("with more frames than the limit stops with LimitExceeded at the limit")
-        void overLimit(ImageFormat format) {
+        void overLimit(ImageFormat format) throws IOException, InterruptedException {
             var data = animation(format, LIMITS.maxFrames() + 8);
             var options = ImageDecoderOptions.builder().limits(LIMITS).build();
             var read = new int[1];
@@ -223,7 +225,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("animated")
         @DisplayName("with exactly as many frames as the limit is read whole")
-        void atLimit(ImageFormat format) {
+        void atLimit(ImageFormat format) throws IOException, InterruptedException {
             var data = animation(format, LIMITS.maxFrames());
             var options = ImageDecoderOptions.builder().limits(LIMITS).build();
             var read = 0;
@@ -239,7 +241,7 @@ class ImageBombTest {
 
         @org.junit.jupiter.api.Test
         @DisplayName("an APNG whose acTL declares two billion frames is rejected without allocating for them")
-        void declaredFrames() {
+        void declaredFrames() throws IOException, InterruptedException {
             var data = animation(ImageFormat.PNG, 2);
             var acTl = indexOf(data, "acTL", 0);
             be32(data, acTl + 4, 0x7FFF_FFFFL);
@@ -256,7 +258,7 @@ class ImageBombTest {
         }
     }
 
-    static byte[] encode(ImageFormat format, boolean alpha) {
+    static byte[] encode(ImageFormat format, boolean alpha) throws IOException, InterruptedException {
         var picture = RgbaPicture.allocate(16, 16, alpha);
         var pixels = picture.pixels();
         for (var index = 0; index < pixels.length; index++) {
@@ -270,7 +272,8 @@ class ImageBombTest {
         return Images.encode(picture, format);
     }
 
-    static byte[] encodeFlat(ImageFormat format, int side, ImageEncoderOptions options) {
+    static byte[] encodeFlat(ImageFormat format, int side, ImageEncoderOptions options) throws IOException,
+            InterruptedException {
         var picture = RgbaPicture.allocate(side, side, false);
         var pixels = picture.pixels();
         for (var row = 0; row < side; row++) {
@@ -285,13 +288,13 @@ class ImageBombTest {
         return Images.encode(picture, format, options);
     }
 
-    static byte[] cjxl() {
+    static byte[] cjxl() throws IOException, InterruptedException {
         var picture = Images.decode(MediaSource.of(encodeFlat(ImageFormat.PNG, LARGE,
                 ImageEncoderOptions.builder().build()))).picture();
         return com.github.auties00.smalt.property.OracleEncoders.jxl(picture, "large");
     }
 
-    static byte[] webp(boolean lossless) {
+    static byte[] webp(boolean lossless) throws IOException, InterruptedException {
         var picture = RgbaPicture.allocate(16, 16, false);
         var pixels = picture.pixels();
         for (var index = 0; index < pixels.length; index++) {
@@ -300,7 +303,7 @@ class ImageBombTest {
         return Images.encode(picture, ImageFormat.WEBP, ImageEncoderOptions.builder().lossless(lossless).build());
     }
 
-    static byte[] animation(ImageFormat format, int frames) {
+    static byte[] animation(ImageFormat format, int frames) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = Images.openAnimationWriter(format, 8, 8, sink)) {
             for (var frame = 0; frame < frames; frame++) {

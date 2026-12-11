@@ -125,7 +125,7 @@ class H264EncoderGoldenTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.H264EncoderGoldenTest#realtime")
         @DisplayName("produce exactly the recorded stream")
-        void unchanged(String name, H264Setup setup, int frames, List<Event> events, String expected) {
+        void unchanged(String name, H264Setup setup, int frames, List<Event> events, String expected) throws Exception {
             IntFunction<YuvPicture> source = i -> EncoderHarness.synthetic(setup.width(), setup.height(), i, 5, 1.0);
             assertEquals(expected, digest(setup, frames, source, events), name);
         }
@@ -137,7 +137,7 @@ class H264EncoderGoldenTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.H264EncoderGoldenTest#file")
         @DisplayName("produce exactly the recorded stream")
-        void unchanged(String name, H264Setup setup, int frames, String expected) {
+        void unchanged(String name, H264Setup setup, int frames, String expected) throws Exception {
             assertEquals(expected, digest(setup, frames,
                     i -> EncoderHarness.synthetic(setup.width(), setup.height(), i, 11, 2.0), List.of()), name);
         }
@@ -149,7 +149,7 @@ class H264EncoderGoldenTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.H264EncoderGoldenTest#tools")
         @DisplayName("produce exactly the recorded stream")
-        void unchanged(String name, H264Setup setup, int frames, String expected) {
+        void unchanged(String name, H264Setup setup, int frames, String expected) throws Exception {
             assertEquals(expected, digest(setup, frames,
                     i -> EncoderHarness.synthetic(setup.width(), setup.height(), i, 17, 2.0), List.of()), name);
         }
@@ -162,13 +162,14 @@ class H264EncoderGoldenTest {
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.H264EncoderGoldenTest#natural")
         @DisplayName("produce exactly the recorded stream")
         void unchanged(String name, String clip, int width, int height, H264Setup setup, String expected)
-                throws IOException {
+                throws Exception {
             var pictures = clip(clip, width, height, 20);
             assertEquals(expected, digest(setup, pictures.size(), pictures::get, List.of()), name);
         }
     }
 
-    static String digest(H264Setup setup, int frames, IntFunction<YuvPicture> source, List<Event> events) {
+    static String digest(H264Setup setup, int frames, IntFunction<YuvPicture> source, List<Event> events)
+            throws Exception {
         MessageDigest sha;
         try {
             sha = MessageDigest.getInstance("SHA-256");

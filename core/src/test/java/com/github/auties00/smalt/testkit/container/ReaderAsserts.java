@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.testkit.io.Behaviors;
 import com.github.auties00.smalt.testkit.io.IoVariant;
@@ -14,6 +15,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoReader;
+import java.io.IOException;
 import org.opentest4j.AssertionFailedError;
 import org.opentest4j.MultipleFailuresError;
 
@@ -39,7 +41,7 @@ import java.util.zip.CRC32;
  * <p>{@link Builder#run()} decodes over {@link MediaSource#of(byte[])} as the reference, then over every
  * {@link IoVariant}, twice over one source, and over sources that fail once or from a read index on (a
  * bounded, evenly spread sample of the reference read indices); every decode must give the reference
- * frames exactly or, for an injected fault, end with {@link MediaException.Io} caused by it after a prefix
+ * frames exactly or, for an injected fault, end with {@link IOException} caused by it after a prefix
  * of the reference frames. Faults are injected into whole reads, into reads cut to random sizes (which
  * spread the read indices over the decode of a demuxer that buffers its input) and into a stream read once.
  * A seekable reader then seeks to 0, a third, two thirds and the end of the presentation and before zero, as
@@ -161,7 +163,7 @@ public final class ReaderAsserts {
          * @throws MultipleFailuresError if any behavior fails
          * @throws AssertionFailedError if the reference decode fails or the golden dump differs
          */
-        public void run() {
+        public void run() throws Exception {
             var failures = new ArrayList<Throwable>();
             var counting = SimulatedSource.of(data);
             var reference = decode(counting);
@@ -294,7 +296,7 @@ public final class ReaderAsserts {
          * chained on one reader, latest first, must start with the same frames.
          */
         private final class VideoSeeks {
-            String run() {
+            String run() throws Exception {
                 var lines = new ArrayList<String>();
                 var ends = new ArrayList<Long>();
                 var clipped = new ArrayList<Long>();
@@ -407,7 +409,7 @@ public final class ReaderAsserts {
          * reference must stay below a quarter of the reference's energy, which a misplaced restart exceeds.
          */
         private final class AudioSeeks {
-            String run() {
+            String run() throws IOException, InterruptedException {
                 float[][] reference;
                 int rate;
                 long duration;
@@ -478,7 +480,7 @@ public final class ReaderAsserts {
                 return text.toString();
             }
 
-            private static float[][] readAll(AudioReader reader) {
+            private static float[][] readAll(AudioReader reader) throws IOException, InterruptedException {
                 var channels = reader.layout().speakers().size();
                 var planes = new float[channels][1 << 12];
                 var count = 0;
@@ -502,7 +504,7 @@ public final class ReaderAsserts {
             }
         }
 
-        private static void check(List<Throwable> failures, String behavior, Runnable body) {
+        private static void check(List<Throwable> failures, String behavior, Throwing.Runnable body) throws Exception {
             try {
                 body.run();
             } catch (AssertionFailedError | MultipleFailuresError failure) {
@@ -538,7 +540,7 @@ public final class ReaderAsserts {
          * read on, reporting at most four of the failures.
          */
         private void faults(List<Throwable> failures, Decoded reference, String header, long reads,
-                            FaultySource factory) {
+                            FaultySource factory) throws Exception {
             var sources = new ArrayList<SimulatedSource>();
             for (var index : Behaviors.faultIndices(reads, maxFaultReads)) {
                 sources.add(factory.open(index, false));
@@ -571,7 +573,7 @@ public final class ReaderAsserts {
                         : new AssertionFailedError(behavior + ": the fault was swallowed and the frames differ");
             }
             if (!Behaviors.isCleanFault(actual.failure())) {
-                return new AssertionFailedError(behavior + ": expected MediaException.Io caused by the injected fault"
+                return new AssertionFailedError(behavior + ": expected IOException caused by the injected fault"
                         + " but got " + actual.failure(), actual.failure());
             }
             var frames = actual.exact();
@@ -593,11 +595,11 @@ public final class ReaderAsserts {
         private record Decoded(String header, List<String> exact, List<String> golden, Throwable failure) {
         }
 
-        private Decoded decode(MediaSource source) {
+        private Decoded decode(MediaSource source) throws Exception {
             return Behaviors.withTimeout(timeout, name, () -> video ? decodeVideo(source) : decodeAudio(source));
         }
 
-        private Decoded decodeVideo(MediaSource source) {
+        private Decoded decodeVideo(MediaSource source) throws Exception {
             var lines = new ArrayList<String>();
             var header = "";
             try (var reader = VideoReader.open(source)) {
@@ -615,7 +617,7 @@ public final class ReaderAsserts {
             return new Decoded(header, lines, lines, null);
         }
 
-        private Decoded decodeAudio(MediaSource source) {
+        private Decoded decodeAudio(MediaSource source) throws IOException, InterruptedException {
             var exact = new ArrayList<String>();
             var golden = new ArrayList<String>();
             var header = "";

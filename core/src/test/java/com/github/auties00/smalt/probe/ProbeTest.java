@@ -171,7 +171,7 @@ class ProbeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("describes a container as ffprobe does")
-    void container(String name, Path file) {
+    void container(String name, Path file) throws IOException, InterruptedException {
         var probe = ffprobe(file);
         var info = Media.probe(MediaSource.of(Fixtures.read(file)));
         assertEquals(expectedFormat(probe.get("format.format_name")), info.container().orElseThrow(), name);
@@ -392,7 +392,8 @@ class ProbeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("images")
     @DisplayName("describes an image from its headers as ffprobe does")
-    void image(String name, Path file, int bitDepth, boolean alpha, int frames) {
+    void image(String name, Path file, int bitDepth, boolean alpha, int frames) throws IOException,
+            InterruptedException {
         var probe = ffprobe(file);
         var info = Media.probe(MediaSource.of(Fixtures.read(file)));
         assertTrue(info.isImage(), name);
@@ -414,7 +415,7 @@ class ProbeTest {
 
     @Test
     @DisplayName("reports the depth of the AVIF sample transform an alternatives group prefers, and alpha for an overlay")
-    void heifDerived() {
+    void heifDerived() throws IOException, InterruptedException {
         var av1c = new byte[]{(byte) 0x81, 0x00, 0x0C, 0x00};
         var builder = new HeifBuilder();
         var base = builder.item("av01", new byte[]{1}, HeifBuilder.plain(HeifBuilder.ispe(64, 48)),
@@ -468,7 +469,7 @@ class ProbeTest {
 
     @Test
     @DisplayName("describes HEIF files of AVC, JPEG 2000 and uncompressed items")
-    void heifItems() {
+    void heifItems() throws IOException, InterruptedException {
         var unci = new HeifBuilder().brands("mif1", "mif1", "miaf");
         unci.primary(unci.item("unci", new byte[16 * 8 * 4], HeifBuilder.plain(HeifBuilder.ispe(16, 8)),
                 HeifBuilder.essential(HeifBuilder.fullBox("uncC", 1, 0, new byte[]{'r', 'g', 'b', 'a'}))));
@@ -526,7 +527,7 @@ class ProbeTest {
 
     @Test
     @DisplayName("describes a hierarchical JPEG image by its DHP segment, not by its smaller first frame")
-    void hierarchicalJpeg() {
+    void hierarchicalJpeg() throws IOException, InterruptedException {
         var jpeg = new byte[]{(byte) 0xFF, (byte) 0xD8,
                 (byte) 0xFF, (byte) 0xDE, 0, 11, 12, 0, 29, 0, 41, 1, 1, 0x11, 0,
                 (byte) 0xFF, (byte) 0xC1, 0, 11, 12, 0, 15, 0, 21, 1, 1, 0x11, 0,
@@ -542,7 +543,7 @@ class ProbeTest {
     class Orientations {
         @Test
         @DisplayName("comes from the EXIF Orientation tag of a JPEG APP1 segment")
-        void jpegExif() {
+        void jpegExif() throws IOException, InterruptedException {
             var jpeg = Fixtures.read(Fixtures.testImage("jpg", 120, 90, List.of()));
             var exif = new byte[]{(byte) 0xFF, (byte) 0xE1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1,
                     0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0};
@@ -559,7 +560,7 @@ class ProbeTest {
 
     @Test
     @DisplayName("leaves out attached pictures when the options ask")
-    void withoutPictures() {
+    void withoutPictures() throws IOException, InterruptedException {
         var file = withCover("mp3", List.of("-c:a", "libmp3lame"));
         assertFalse(Media.probe(MediaSource.of(Fixtures.read(file))).attachedPictures().isEmpty());
         assertTrue(Media.probe(MediaSource.of(Fixtures.read(file)), ProbeOptions.headersOnly()).attachedPictures().isEmpty());
@@ -567,7 +568,7 @@ class ProbeTest {
 
     @Test
     @DisplayName("probes a 9-hour audiobook of 1,430,569 AAC samples as ffprobe does")
-    void longAudiobook() {
+    void longAudiobook() throws IOException, InterruptedException {
         // more samples than the default frame limit: the probe reads the header only and must not index the samples
         var file = com.github.auties00.smalt.testkit.Conformance.vector("librivox-CountOfMonteCristoPart148kb_librivox.m4b");
         var probe = ffprobe(file);

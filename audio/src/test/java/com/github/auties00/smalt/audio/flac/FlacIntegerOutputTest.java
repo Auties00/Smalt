@@ -17,6 +17,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -24,6 +25,7 @@ import com.github.auties00.smalt.transcode.AudioTranscodeOptions;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -79,7 +81,7 @@ class FlacIntegerOutputTest {
     }
 
     /** The blocks of every packet, copied, through one output form. */
-    static <T> List<T> collect(List<Packet> packets, java.util.function.BiConsumer<Packet, Consumer<T>> decode) {
+    static <T> List<T> collect(List<Packet> packets, Throwing.BiConsumer<Packet, Consumer<T>> decode) throws Exception {
         var blocks = new ArrayList<T>();
         for (var packet : packets) {
             decode.accept(packet, blocks::add);
@@ -100,7 +102,7 @@ class FlacIntegerOutputTest {
         return out;
     }
 
-    static int[][] decodeAll(FlacDecoder decoder, List<Packet> packets, int channels) {
+    static int[][] decodeAll(FlacDecoder decoder, List<Packet> packets, int channels) throws Exception {
         var blocks = new ArrayList<IntegerAudioBuffer>();
         for (var packet : packets) {
             Codecs.decodeIntegers(decoder, packet, block -> blocks.add(block.copy()));
@@ -122,7 +124,7 @@ class FlacIntegerOutputTest {
     @ParameterizedTest(name = "{0} bits, {1} channels")
     @MethodSource("formats")
     @DisplayName("uniform random samples decode to the same integers, exact doubles and rounded floats")
-    void exact(int bits, int channels) {
+    void exact(int bits, int channels) throws Exception {
         var samples = uniform(channels, bits, 10_000, bits * 17L + channels);
         var options = FlacEncoderOptions.defaults().toBuilder().bitsPerSample(bits)
                 .format(48_000, ChannelLayout.defaultFor(channels)).build();
@@ -168,7 +170,7 @@ class FlacIntegerOutputTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(FlacStereoMode.class)
     @DisplayName("32-bit stereo decodes exactly through every stereo mode, the 33-bit side channel included")
-    void stereo(FlacStereoMode mode) {
+    void stereo(FlacStereoMode mode) throws Exception {
         var samples = uniform(2, 32, 12_000, mode.ordinal());
         // a correlated pair makes the side channel the cheaper choice
         for (var i = 0; i < samples[0].length; i += 3) {
@@ -200,7 +202,7 @@ class FlacIntegerOutputTest {
             return packets;
         }
 
-        private static FlacEncoding.Encoded part(int rate, int bits, int[][] samples) {
+        private static FlacEncoding.Encoded part(int rate, int bits, int[][] samples) throws Exception {
             return encode(FlacEncoderOptions.defaults().toBuilder().bitsPerSample(bits)
                     .format(rate, ChannelLayout.STEREO).build(), samples);
         }
@@ -238,7 +240,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("a narrower part is shifted to the first part's sample size, every value kept")
-        void sampleSize() {
+        void sampleSize() throws Exception {
             var wide = uniform(2, 24, 5000, 1);
             var narrow = uniform(2, 16, 5000, 2);
             var first = part(48_000, 24, wide);
@@ -258,7 +260,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("a part at another rate is resampled as in float output and quantized, the first part kept exactly")
-        void sampleRate() {
+        void sampleRate() throws Exception {
             var samples = uniform(2, 24, 5000, 3);
             var first = part(48_000, 24, samples);
             var packets = joined(first, part(44_100, 24, uniform(2, 24, 5000, 4)));
@@ -287,7 +289,7 @@ class FlacIntegerOutputTest {
                     .build();
         }
 
-        private static List<Packet> encodeBlocks(FlacEncoder encoder, int[][] samples, int bits) {
+        private static List<Packet> encodeBlocks(FlacEncoder encoder, int[][] samples, int bits) throws Exception {
             var packets = new ArrayList<Packet>();
             var position = 0;
             var chunk = 7;
@@ -308,7 +310,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("blocks of the encoder's sample size code exactly as the planar integer method does")
-        void sameSize() {
+        void sameSize() throws Exception {
             var samples = uniform(2, 32, 9_000, 3);
             var encoder = new FlacEncoder(options(32));
             assertTrue(encoder.supportsIntegerInput());
@@ -323,7 +325,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("narrower blocks are shifted left and wider ones rounded to nearest, ties up, and clamped")
-        void otherSizes() {
+        void otherSizes() throws Exception {
             var narrow = uniform(2, 16, 5_000, 4);
             var widened = new FlacEncoder(options(24));
             var packets = encodeBlocks(widened, narrow, 16);
@@ -395,7 +397,7 @@ class FlacIntegerOutputTest {
         }
         @Test
         @DisplayName("a block with an out-of-range sample is rejected whole, leaving the encoder unchanged")
-        void rejectsWhole() {
+        void rejectsWhole() throws Exception {
             var samples = uniform(2, 20, 10_000, 6);
             var encoder = new FlacEncoder(options(24));
             var packets = new ArrayList<Packet>();
@@ -426,7 +428,7 @@ class FlacIntegerOutputTest {
     class Md5 {
         private static final AudioDecoderOptions VERIFY = AudioDecoderOptions.builder().verifyIntegrity(true).build();
 
-        private FlacEncoding.Encoded encoded(int bits) {
+        private FlacEncoding.Encoded encoded(int bits) throws Exception {
             var options = FlacEncoderOptions.defaults().toBuilder().bitsPerSample(bits).blockSize(1152)
                     .format(44_100, ChannelLayout.STEREO).build();
             return encode(options, signal(Shape.MUSIC, 2, bits, 20_000, bits));
@@ -441,7 +443,7 @@ class FlacIntegerOutputTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {8, 16, 24, 32})
         @DisplayName("an intact stream passes the check through every output form")
-        void intact(int bits) {
+        void intact(int bits) throws Exception {
             var encoded = encoded(bits);
             for (var form = 0; form < 3; form++) {
                 try (var decoder = new FlacDecoder(track(encoded.config(), 44_100), VERIFY)) {
@@ -471,7 +473,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("an altered signature fails the flush, and is ignored without the option")
-        void altered() {
+        void altered() throws Exception {
             var encoded = encoded(24);
             var config = alteredMd5(encoded.config());
             try (var decoder = new FlacDecoder(track(config, 44_100), VERIFY)) {
@@ -487,7 +489,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("a missing, a repeated or a truncated frame fails the flush")
-        void damaged() {
+        void damaged() throws Exception {
             var encoded = encoded(16);
             var packets = encoded.packets();
             var missing = new ArrayList<>(packets);
@@ -539,7 +541,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("a decode that starts after the first frame, or a stream without a signature, is not checked")
-        void unchecked() {
+        void unchecked() throws Exception {
             var encoded = encoded(16);
             try (var decoder = new FlacDecoder(track(encoded.config(), 44_100), VERIFY)) {
                 decodeAll(decoder, encoded.packets().subList(1, encoded.packets().size()), 2);
@@ -555,7 +557,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("the reader checks the signature when asked to, failing at the end of an altered file")
-        void reader() {
+        void reader() throws Exception {
             var encoded = encoded(32);
             var intact = nativeFile(encoded, 44_100);
             var altered = intact.clone();
@@ -584,13 +586,13 @@ class FlacIntegerOutputTest {
     @Nested
     @DisplayName("lossless transcodes")
     class Transcodes {
-        private static byte[] source(int bits, int length) {
+        private static byte[] source(int bits, int length) throws Exception {
             var options = FlacEncoderOptions.defaults().toBuilder().bitsPerSample(bits)
                     .format(48_000, ChannelLayout.STEREO).build();
             return nativeFile(encode(options, uniform(2, bits, length, bits)), 48_000);
         }
 
-        private static int[][] decodeFile(byte[] flac) {
+        private static int[][] decodeFile(byte[] flac) throws Exception {
             try (var demuxer = new FlacDemuxer(MediaSource.of(flac));
                  var decoder = new FlacDecoder((AudioTrack) demuxer.tracks().getFirst(),
                          AudioDecoderOptions.builder().verifyIntegrity(true).build())) {
@@ -605,7 +607,8 @@ class FlacIntegerOutputTest {
             }
         }
 
-        private static byte[] transcode(byte[] input, AudioTranscodeOptions audio, OutputContainer container) {
+        private static byte[] transcode(byte[] input, AudioTranscodeOptions audio, OutputContainer container)
+                throws Exception {
             var sink = MediaSink.memory();
             Transcoder.transcode(MediaSource.of(input), sink, TranscodeOptions.of(container).toBuilder().audio(audio).build());
             return sink.toByteArray();
@@ -614,7 +617,7 @@ class FlacIntegerOutputTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {16, 24, 25, 32})
         @DisplayName("FLAC to FLAC keeps every sample and the source's MD5")
-        void flacToFlac(int bits) {
+        void flacToFlac(int bits) throws Exception {
             var input = source(bits, 30_000);
             var output = transcode(input, AudioTranscodeOptions.encode(Codec.FLAC).toBuilder().verifyIntegrity(true)
                     .build(), OutputContainer.FLAC);
@@ -629,7 +632,7 @@ class FlacIntegerOutputTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {24, 32})
         @DisplayName("FLAC in Matroska, whose track declares no sample size, re-encodes at the STREAMINFO sample size")
-        void matroskaToFlac(int bits) {
+        void matroskaToFlac(int bits) throws Exception {
             var input = source(bits, 20_000);
             var mkv = transcode(input, AudioTranscodeOptions.copy(), OutputContainer.MATROSKA);
             try (var demuxer = Containers.openDemuxer(MediaSource.of(mkv))) {
@@ -649,7 +652,7 @@ class FlacIntegerOutputTest {
         @ParameterizedTest(name = "seeking {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("a trimmed FLAC to FLAC transcode keeps the kept samples exactly, seeking or decoding from the start")
-        void trimmed(boolean seeking) {
+        void trimmed(boolean seeking) throws Exception {
             var input = source(32, 48_000);
             var sink = MediaSink.memory();
             Transcoder.transcode(MediaSource.of(input), sink, TranscodeOptions.of(OutputContainer.FLAC).toBuilder()
@@ -665,7 +668,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("a source whose signature does not match fails a verifying transcode")
-        void verified() {
+        void verified() throws Exception {
             var input = source(24, 20_000);
             input[30] ^= 0x10;
             transcode(input, AudioTranscodeOptions.encode(Codec.FLAC), OutputContainer.FLAC);
@@ -675,7 +678,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("32-bit FLAC to 32-bit WAV writes the source's integers")
-        void flacToWav() {
+        void flacToWav() throws Exception {
             var input = source(32, 20_000);
             var output = transcode(input, AudioTranscodeOptions.encode(Codec.PCM_S32LE), OutputContainer.WAV);
             var expected = decodeFile(input);
@@ -696,7 +699,7 @@ class FlacIntegerOutputTest {
 
         @Test
         @DisplayName("a gain keeps the float path, so the encode still runs")
-        void gain() {
+        void gain() throws Exception {
             var input = source(16, 10_000);
             var output = transcode(input, AudioTranscodeOptions.encode(Codec.FLAC).toBuilder().gainDb(-6).build(),
                     OutputContainer.FLAC);

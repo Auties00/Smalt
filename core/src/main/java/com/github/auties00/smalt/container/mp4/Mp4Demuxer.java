@@ -46,6 +46,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.TrackKind;
 
+import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
@@ -595,15 +596,16 @@ public final class Mp4Demuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not an ISO base media file or is corrupt
      * @throws MediaException.Unsupported if a track is encrypted with a scheme this demuxer lacks or without a default
      * key
      * @throws MediaException.MissingKey if a track is encrypted with a default key, which the default options do not
      * give
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Mp4Demuxer(MediaSource source) throws MediaException {
+    public Mp4Demuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -612,21 +614,23 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not an ISO base media file or is corrupt
      * @throws MediaException.Unsupported if a track is encrypted with a scheme this demuxer lacks, or names no default
      * key and the options give no decryption key
      * @throws MediaException.MissingKey if a track is encrypted with a default key and the options give no
      * decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Mp4Demuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public Mp4Demuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits(), new DataReferences(options.dataReferences()), options.decryptionKeys(),
                 options.keepsEncryption());
     }
 
     private Mp4Demuxer(MediaSource source, MediaLimits limits, DataReferences external, DecryptionKeys keys,
-                       boolean keepsEncryption) {
+                       boolean keepsEncryption) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         this.external = external;
@@ -1096,8 +1100,8 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param keyId the key identifier
      * @return the cipher
-     * @throws MediaException.MissingKey if the keys do not know the key
      * @throws IllegalStateException if the key the keys return is not 16 bytes long
+     * @throws MediaException.MissingKey if the keys do not know the key
      */
     private CencCipher cipher(byte[] keyId) {
         var cipher = ciphers.get(keyId);
@@ -1139,10 +1143,12 @@ public final class Mp4Demuxer implements Demuxer {
      * @param offset the absolute offset
      * @param length the number of bytes
      * @return the bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if they lie outside the file
      * @throws MediaException.LimitExceeded if they exceed the allocation limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] readAuxiliary(long offset, int length) {
+    private byte[] readAuxiliary(long offset, int length) throws IOException, InterruptedException {
         LimitChecks.checkAllocation(limits, length);
         if (offset < 0 || (sourceSize >= 0 && offset + length > sourceSize)) {
             throw new MediaException.Malformed("sample auxiliary information at offset " + offset
@@ -1206,10 +1212,12 @@ public final class Mp4Demuxer implements Demuxer {
      * @param offset the offset of the sample in it
      * @param size the size of the sample
      * @return the sample
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the sample lies outside the file
      * @throws MediaException.LimitExceeded if the sample exceeds the allocation limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] readExternal(MediaSource from, long offset, int size) {
+    private byte[] readExternal(MediaSource from, long offset, int size) throws IOException, InterruptedException {
         checkExternal(from, offset, size);
         var data = new byte[size];
         from.readFully(offset, data, 0, size);
@@ -1242,7 +1250,7 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param annotations receives the chapters
      */
-    private void readChapterTrack(Annotations annotations) {
+    private void readChapterTrack(Annotations annotations) throws IOException, InterruptedException {
         for (var track : allTracks) {
             if (track.chapterTracks == null) {
                 continue;
@@ -1293,7 +1301,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param nero the chapters of the {@code chpl} box
      * @return the chapters to report
      */
-    private List<Chapter> completeNeroChapters(List<Chapter> nero) {
+    private List<Chapter> completeNeroChapters(List<Chapter> nero) throws IOException, InterruptedException {
         var track = new Annotations();
         readChapterTrack(track);
         var chapters = track.chapters(durationMicros);
@@ -1321,7 +1329,7 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @return the timecode, or {@code null} when there is no timecode track with a readable first sample
      */
-    private Timecode readTimecode() {
+    private Timecode readTimecode() throws IOException, InterruptedException {
         for (var track : allTracks) {
             if (track.handler != BoxTypes.TMCD || track.entries == null || track.entries.length == 0
                     || track.entries[0] == null || track.entries[0].format() != BoxTypes.TMCD
@@ -1362,8 +1370,10 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param trackId the identifier of the track
      * @return the sample count, or {@code -1} for an unknown track
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long sampleCount(int trackId) {
+    public long sampleCount(int trackId) throws IOException, InterruptedException {
         loadAllFragments();
         for (var track : allTracks) {
             if (track.id == trackId) {
@@ -1379,8 +1389,10 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param trackId the identifier of the track
      * @return the size in bytes, or {@code -1} for an unknown track
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long sampleBytes(int trackId) {
+    public long sampleBytes(int trackId) throws IOException, InterruptedException {
         loadAllFragments();
         for (var track : allTracks) {
             if (track.id == trackId) {
@@ -1412,9 +1424,11 @@ public final class Mp4Demuxer implements Demuxer {
      * them. A box that runs past the end of the file is left out, as no offset lies after it.
      *
      * @param box the offset, header size, size and type of the box
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box is damaged or is not a gzip stream
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void addCompressedIndex(long[] box) {
+    private void addCompressedIndex(long[] box) throws IOException, InterruptedException {
         if (sourceSize >= 0 && box[0] + box[2] > sourceSize) {
             return;
         }
@@ -1434,10 +1448,13 @@ public final class Mp4Demuxer implements Demuxer {
      * ({@code -1} for none)
      * @param payload the prefetched payload of the box, or {@code null} to read it
      * @param tracks every track of the movie
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box is corrupt or a compressed one is not a gzip stream
      * @throws MediaException.LimitExceeded if the box exceeds the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void parseFragment(long[] box, byte[] payload, List<Mp4Track> tracks) {
+    private void parseFragment(long[] box, byte[] payload, List<Mp4Track> tracks) throws IOException,
+            InterruptedException {
         var position = box[0];
         var packed = (int) box[3] == BoxTypes.COMPRESSED_MOOF;
         var name = packed ? "!mof" : "moof";
@@ -1490,7 +1507,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param box the header size, the size and the type of the box, as {@link TopLevelScan#readHeader} reads them
      * @param tracks every track of the movie
      */
-    private void walkLater(long position, long[] box, List<Mp4Track> tracks) {
+    private void walkLater(long position, long[] box, List<Mp4Track> tracks) throws IOException, InterruptedException {
         var type = (int) box[2];
         var entry = new long[]{position, box[0], box[1], type, segmentStart};
         if (type == BoxTypes.STYP) {
@@ -1534,9 +1551,12 @@ public final class Mp4Demuxer implements Demuxer {
      * @param size the size of the box
      * @param type {@link BoxTypes#EMSG}, {@link BoxTypes#SIDX}, or {@link BoxTypes#PRFT} or {@link BoxTypes#SSIX},
      * which {@link #readIndexBox} reads
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if an {@code emsg}, {@code prft} or {@code ssix} box exceeds the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void readEvent(long position, int headerSize, long size, int type) {
+    private void readEvent(long position, int headerSize, long size, int type) throws IOException,
+            InterruptedException {
         if (sourceSize >= 0 && position + size > sourceSize) {
             return;
         }
@@ -1578,9 +1598,12 @@ public final class Mp4Demuxer implements Demuxer {
      * @param headerSize the size of its header
      * @param size the size of the box
      * @param type {@link BoxTypes#PRFT} or {@link BoxTypes#SSIX}
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the box exceeds the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void readIndexBox(long position, int headerSize, long size, int type) {
+    private void readIndexBox(long position, int headerSize, long size, int type) throws IOException,
+            InterruptedException {
         var payload = readBox(position, headerSize, size, type == BoxTypes.PRFT ? "prft" : "ssix");
         try {
             if (type == BoxTypes.PRFT) {
@@ -1767,7 +1790,8 @@ public final class Mp4Demuxer implements Demuxer {
      * @param name the box name, for diagnostics
      * @return the payload
      */
-    private byte[] readBox(long offset, int headerSize, long size, String name) {
+    private byte[] readBox(long offset, int headerSize, long size, String name) throws IOException,
+            InterruptedException {
         var length = size - headerSize;
         LimitChecks.checkAllocation(limits, length);
         if (sourceSize >= 0 && offset + size > sourceSize) {
@@ -1784,7 +1808,7 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param track the track to refine
      */
-    private void refineMpegAudio(Mp4Track track) {
+    private void refineMpegAudio(Mp4Track track) throws IOException, InterruptedException {
         if (track.entry.codec() != Codec.MP3 || track.samples.count == 0 || track.samples.sizes[0] < 4
                 || track.keepsEncryption) {
             return;
@@ -1811,7 +1835,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param track the track whose first sample is read
      * @return the sample, or {@code null} when the track has none, it cannot be read whole or it stays encrypted
      */
-    private byte[] firstSample(Mp4Track track) {
+    private byte[] firstSample(Mp4Track track) throws IOException, InterruptedException {
         if (track.samples.count == 0 || track.keepsEncryption) {
             return null;
         }
@@ -1991,9 +2015,11 @@ public final class Mp4Demuxer implements Demuxer {
      * @implNote This implementation seeks in the sample index built at construction, which holds
      * the samples of every movie fragment as well, so the fragment indexes {@code tfra} and
      * {@code sidx} are never needed.
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         try {
             loadAllFragments();
             var starts = new int[active.length];
@@ -2037,7 +2063,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param offset the offset of the first byte needed
      * @return {@code true} when the byte at {@code offset} can be read again
      */
-    private boolean isHeld(long offset) {
+    private boolean isHeld(long offset) throws IOException, InterruptedException {
         try {
             return source.read(offset, new byte[1], 0, 1) == 1;
         } catch (MediaException.Unsupported released) {
@@ -2086,7 +2112,7 @@ public final class Mp4Demuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             while (true) {
                 var pending = pendingCues.pollFirst();
@@ -2121,7 +2147,7 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @return the packet, or {@code null} when every sample was returned
      */
-    private Packet nextPacket() {
+    private Packet nextPacket() throws IOException, InterruptedException {
         loadFragments();
         if (heapSize == 0) {
             return null;
@@ -2277,7 +2303,8 @@ public final class Mp4Demuxer implements Demuxer {
      * @param depth the nesting of referenced layered tracks, which ends at 8
      * @return the access unit
      */
-    private byte[] reconstruct(Mp4Track track, long dts, byte[] data, int depth) {
+    private byte[] reconstruct(Mp4Track track, long dts, byte[] data, int depth) throws IOException,
+            InterruptedException {
         var config = track.entry.config();
         var lengthSize = config != null && config.length > 4 ? (config[4] & 3) + 1 : 4;
         var out = new java.io.ByteArrayOutputStream(data.length + 64);
@@ -2343,7 +2370,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param depth the nesting of aggregators, which ends at 8
      */
     private void resolveUnits(Mp4Track track, long dts, byte[] data, int from, int to, int lengthSize,
-                              java.io.ByteArrayOutputStream out, int depth) {
+                              java.io.ByteArrayOutputStream out, int depth) throws IOException, InterruptedException {
         var position = from;
         while (position + lengthSize <= to) {
             var length = readLength(data, position, lengthSize);
@@ -2377,7 +2404,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param out receives the bytes
      */
     private void extract(Mp4Track track, long dts, byte[] data, int start, int lengthSize,
-                         java.io.ByteArrayOutputStream out) {
+                         java.io.ByteArrayOutputStream out) throws IOException, InterruptedException {
         var reference = data[start + 4] & 0xFF;
         var sampleOffset = data[start + 5];
         var offset = readLength(data, start + 6, lengthSize);
@@ -2413,7 +2440,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param sampleOffset the offset in samples
      * @return the sample, or {@code null} when there is no such sample or it can no longer be read
      */
-    private byte[] alignedSample(Mp4Track track, long time, int sampleOffset) {
+    private byte[] alignedSample(Mp4Track track, long time, int sampleOffset) throws IOException, InterruptedException {
         var samples = track.samples;
         var low = 0;
         var high = samples.count - 1;
@@ -2458,7 +2485,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param size the sample size in bytes
      * @return the sample
      */
-    private byte[] readDirectSample(long offset, int size) {
+    private byte[] readDirectSample(long offset, int size) throws IOException, InterruptedException {
         if (backing != null || segment != null || inWindow(offset, size)) {
             return readSample(offset, size);
         }
@@ -2654,7 +2681,7 @@ public final class Mp4Demuxer implements Demuxer {
      * {@return the identifier of the track of the sample {@link #nextSample(SampleInfo)} returns next, or
      * {@code -1} when every sample was returned}
      */
-    int nextSampleTrack() {
+    int nextSampleTrack() throws IOException, InterruptedException {
         loadFragments();
         return heapSize == 0 ? -1 : active[heap[0]].id;
     }
@@ -2665,7 +2692,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param info the holder that receives the sample's description
      * @return {@code false} when every sample was returned
      */
-    boolean nextSample(SampleInfo info) {
+    boolean nextSample(SampleInfo info) throws IOException, InterruptedException {
         loadFragments();
         if (heapSize == 0) {
             return false;
@@ -2694,13 +2721,14 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param info the holder that receives the sample's description and bytes
      * @return {@code false} when every sample was returned
-     * @throws MediaException.Malformed if a sample lies outside the file
-     * @throws MediaException.LimitExceeded if a sample exceeds the allocation limit
-     * @throws MediaException.Io if reading the source fails
      * @throws IllegalStateException if the demuxer passes protected samples through encrypted, whose packets alone
      * carry their encryption
+     * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if a sample lies outside the file
+     * @throws MediaException.LimitExceeded if a sample exceeds the allocation limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    boolean readSample(SampleInfo info) {
+    boolean readSample(SampleInfo info) throws IOException, InterruptedException {
         if (keepsEncryption) {
             throw new IllegalStateException("protected samples passed through encrypted are read as packets");
         }
@@ -2766,10 +2794,13 @@ public final class Mp4Demuxer implements Demuxer {
      * @param offset the offset of the sample in it
      * @param size the size in bytes
      * @param info the holder that receives the array and the index of the bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the sample lies outside the file
      * @throws MediaException.LimitExceeded if the sample exceeds the allocation limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void locateExternal(MediaSource from, long offset, int size, SampleInfo info) {
+    private void locateExternal(MediaSource from, long offset, int size, SampleInfo info) throws IOException,
+            InterruptedException {
         checkExternal(from, offset, size);
         if (scratch == null || scratch.length < size) {
             scratch = new byte[size];
@@ -2786,10 +2817,12 @@ public final class Mp4Demuxer implements Demuxer {
      * @param offset the absolute file offset
      * @param size the size in bytes
      * @param info the holder that receives the array and the index of the bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the sample lies outside the file
      * @throws MediaException.LimitExceeded if the sample exceeds the allocation limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void locateSample(long offset, int size, SampleInfo info) {
+    private void locateSample(long offset, int size, SampleInfo info) throws IOException, InterruptedException {
         LimitChecks.checkAllocation(limits, size);
         if (sourceSize >= 0 && (offset > sourceSize || size > sourceSize - offset)) {
             throw new MediaException.Malformed("sample of " + size + " bytes at offset " + offset
@@ -2878,9 +2911,11 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param from the offset of the first top-level box after the ones already walked
      * @param tracks every track of the movie
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a {@code moof} is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void indexFragments(long from, List<Mp4Track> tracks) {
+    private void indexFragments(long from, List<Mp4Track> tracks) throws IOException, InterruptedException {
         var position = from;
         while (position >= 0) {
             var box = TopLevelScan.readHeader(source, position, sourceSize);
@@ -2901,7 +2936,7 @@ public final class Mp4Demuxer implements Demuxer {
      * before indexing the next one keeps the order of a demux that indexed every fragment at
      * construction.
      */
-    private void loadFragments() {
+    private void loadFragments() throws IOException, InterruptedException {
         while (heapSize == 0 && fragmentScan >= 0) {
             loadFragment();
         }
@@ -2910,7 +2945,7 @@ public final class Mp4Demuxer implements Demuxer {
     /**
      * Indexes every remaining fragment of a forward-only source.
      */
-    private void loadAllFragments() {
+    private void loadAllFragments() throws IOException, InterruptedException {
         while (fragmentScan >= 0) {
             loadFragment();
         }
@@ -2924,10 +2959,12 @@ public final class Mp4Demuxer implements Demuxer {
      * walk resumes after the media data of the fragment and the bytes before its first sample are
      * not kept while the samples are read.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the {@code moof} is corrupt, or a compressed box is not a
      * gzip stream
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void loadFragment() {
+    private void loadFragment() throws IOException, InterruptedException {
         while (fragmentScan >= 0) {
             var position = fragmentScan;
             var box = TopLevelScan.readHeader(source, position, sourceSize);
@@ -2982,10 +3019,12 @@ public final class Mp4Demuxer implements Demuxer {
      * @param offset the absolute file offset
      * @param size the size in bytes
      * @return the sample bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a sample that is not empty lies outside the file
      * @throws MediaException.LimitExceeded if the sample exceeds the allocation limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] readSample(long offset, int size) {
+    private byte[] readSample(long offset, int size) throws IOException, InterruptedException {
         if (size == 0) {
             return new byte[0];
         }
@@ -3032,9 +3071,11 @@ public final class Mp4Demuxer implements Demuxer {
      * @param offset the absolute offset of the sample
      * @param target the destination, at least {@code size} bytes long
      * @param size the sample size in bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends inside the sample
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void readDirect(long offset, byte[] target, int size) {
+    private void readDirect(long offset, byte[] target, int size) throws IOException, InterruptedException {
         var held = 0;
         if (window != null && offset >= windowStart && offset < windowStart + windowLength) {
             held = (int) Math.min(size, windowStart + windowLength - offset);
@@ -3091,9 +3132,11 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param offset the absolute offset of the first byte to buffer
      * @param needed the number of bytes that must be buffered
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void fillWindow(long offset, int needed) {
+    private void fillWindow(long offset, int needed) throws IOException, InterruptedException {
         var keep = 0;
         if (offset >= windowStart && offset < windowStart + windowLength) {
             keep = (int) (windowStart + windowLength - offset);

@@ -21,6 +21,7 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoReader;
 import com.github.auties00.smalt.video.VideoWriter;
 import com.github.auties00.smalt.video.VideoWriterOptions;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -83,7 +84,7 @@ class Vp8AlphaDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("ffmpegStreams")
     @DisplayName("decodes libvpx's alpha WebM files to the frames and alpha planes of ffmpeg's libvpx decoder")
-    void decodesFfmpeg(String label, int width, int height, List<String> options) {
+    void decodesFfmpeg(String label, int width, int height, List<String> options) throws Exception {
         var file = ffmpegClip(width, height, 12, options);
         var smalt = AlphaClips.read(file);
         assertEquals(12, smalt.size());
@@ -96,7 +97,7 @@ class Vp8AlphaDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @org.junit.jupiter.params.provider.CsvSource({"chromium-bear-vp8a.webm", "chromium-bear-vp8a-odd-dimensions.webm"})
     @DisplayName("decodes Chromium's alpha WebM files, odd sizes included, to the frames of ffmpeg's libvpx decoder")
-    void chromium(String name) {
+    void chromium(String name) throws Exception {
         var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
         var smalt = AlphaClips.read(file);
         assertFalse(smalt.isEmpty(), name);
@@ -115,13 +116,14 @@ class Vp8AlphaDifferentialTest {
 
     @Test
     @DisplayName("the core sample made by tools/testdata/behavior decodes like ffmpeg's libvpx decoder")
-    void coreSample() {
+    void coreSample() throws Exception {
         var file = Path.of("..", "core", "src", "test", "resources", "samples", "matroska", "vp8-alpha.webm");
         DECODE.assertFrames("vp8-alpha.webm", AlphaClips.ffmpegYuva(file, "libvpx"), concat(AlphaClips.read(file)),
                 AlphaClips.yuvaFrameSize(64, 48));
     }
 
-    private static Path write(String name, int width, int height, int frames, VideoWriterOptions.Builder options) {
+    private static Path write(String name, int width, int height, int frames, VideoWriterOptions.Builder options)
+            throws IOException, InterruptedException {
         var file = Scratch.directory("media-fixtures/vp8-alpha").resolve(name + ".webm");
         try (var sink = MediaSink.of(file);
              var writer = VideoWriter.open(sink, OutputContainer.WEBM, options.codec(Codec.VP8).alpha(true)
@@ -134,7 +136,8 @@ class Vp8AlphaDifferentialTest {
         return file;
     }
 
-    private static void assertMatchesFfmpeg(String label, Path file, int width, int height, int frames) {
+    private static void assertMatchesFfmpeg(String label, Path file, int width, int height, int frames)
+            throws Exception {
         Oracle.assertDecodesCleanly(file);
         var smalt = AlphaClips.read(file);
         assertEquals(frames, smalt.size(), label);
@@ -152,7 +155,7 @@ class Vp8AlphaDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("decode in ffmpeg's libvpx decoder to Smalt's frames, with the source alpha, real time or not")
-        void writer(boolean realtime) {
+        void writer(boolean realtime) throws Exception {
             var file = write("writer-" + realtime, 70, 42, 24, VideoWriterOptions.builder().realtime(realtime)
                     .bitrate(1_000_000).keyframeInterval(8));
             try (var source = MediaSource.of(file); var reader = VideoReader.open(source)) {
@@ -163,7 +166,7 @@ class Vp8AlphaDifferentialTest {
 
         @Test
         @DisplayName("seeking decodes from a key frame of both streams to the frames of a linear decode")
-        void seek() {
+        void seek() throws Exception {
             var file = write("seek", 48, 32, 30, VideoWriterOptions.builder().keyframeInterval(5));
             var linear = AlphaClips.read(file);
             try (var source = MediaSource.of(file); var reader = VideoReader.open(source)) {
@@ -179,7 +182,7 @@ class Vp8AlphaDifferentialTest {
 
         @Test
         @DisplayName("hidden alternate references carry no alpha frame and the shown frames still pair with theirs")
-        void alternateReferences() {
+        void alternateReferences() throws Exception {
             var width = 64;
             var height = 48;
             var options = Vp8EncoderOptions.ofBitrate(300_000).toBuilder().speed(Vp8EncoderSpeed.SPEED_4)
@@ -206,7 +209,9 @@ class Vp8AlphaDifferentialTest {
             var file = Scratch.directory("vp8-alpha").resolve("alternate-references.webm");
             try (var sink = MediaSink.of(file); var muxer = new MatroskaMuxer(sink, MatroskaMuxerOptions.webm())) {
                 muxer.addTrack(track);
-                packets.forEach(muxer::writePacket);
+                for (var element : packets) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             assertMatchesFfmpeg("alternate references", file, width, height, 30);
@@ -224,7 +229,7 @@ class Vp8AlphaDifferentialTest {
                             .build()));
         }
 
-        private static List<Packet> encode(Vp8EncoderOptions options, int frames) {
+        private static List<Packet> encode(Vp8EncoderOptions options, int frames) throws Exception {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp8Encoder(64, 48, options)) {
                 for (var index = 0; index < frames; index++) {
@@ -239,7 +244,7 @@ class Vp8AlphaDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("mainStreams")
         @DisplayName("the alpha stream leaves the main stream byte for byte as it is without alpha")
-        void mainStreamUnchanged(String label, Vp8EncoderOptions options) {
+        void mainStreamUnchanged(String label, Vp8EncoderOptions options) throws Exception {
             var opaque = encode(options, 30);
             var transparent = encode(options.toBuilder().alpha(true).build(), 30);
             assertEquals(opaque.size(), transparent.size(), label);
@@ -257,7 +262,7 @@ class Vp8AlphaDifferentialTest {
 
         @Test
         @DisplayName("frames the real-time rate control drops take their alpha frames with them")
-        void droppedFrames() {
+        void droppedFrames() throws Exception {
             var width = 128;
             var height = 96;
             var options = Vp8EncoderOptions.forRealtime(new Rational(10, 1)).toBuilder().bitrate(4_000).alpha(true)

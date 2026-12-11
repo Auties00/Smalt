@@ -4,6 +4,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -37,23 +38,29 @@ public final class MuxSupport {
     }
 
     /** Demuxes every packet of an in-memory file. */
-    public static ContainerProbe.Demuxed demux(byte[] file) {
+    public static ContainerProbe.Demuxed demux(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             return ContainerProbe.demuxAll(demuxer);
         }
     }
 
     /** Muxes the tracks and packets, in file order, into a sink. */
-    public static void mux(List<Track> tracks, List<Packet> packets, Muxer muxer) {
+    public static void mux(List<Track> tracks, List<Packet> packets, Muxer muxer) throws IOException,
+            InterruptedException {
         try (muxer) {
-            tracks.forEach(muxer::addTrack);
-            packets.forEach(muxer::writePacket);
+            for (var element : tracks) {
+                muxer.addTrack(element);
+            }
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
     }
 
     /** Muxes into memory. */
-    public static byte[] toMemory(List<Track> tracks, List<Packet> packets, Function<MediaSink, Muxer> factory) {
+    public static byte[] toMemory(List<Track> tracks, List<Packet> packets, Throwing.Function<MediaSink, Muxer> factory)
+            throws Exception {
         var sink = MediaSink.memory();
         mux(tracks, packets, factory.apply(sink));
         var data = sink.toByteArray();
@@ -62,7 +69,8 @@ public final class MuxSupport {
     }
 
     /** Muxes into a non-seekable stream. */
-    public static byte[] toStream(List<Track> tracks, List<Packet> packets, Function<MediaSink, Muxer> factory) {
+    public static byte[] toStream(List<Track> tracks, List<Packet> packets, Throwing.Function<MediaSink, Muxer> factory)
+            throws Exception {
         var stream = new ByteArrayOutputStream();
         try (var sink = MediaSink.of(stream)) {
             mux(tracks, packets, factory.apply(sink));

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -90,9 +91,9 @@ final class HevcRandomVectors {
      * Decodes access units fed one per Annex B packet, with packet timestamps from {@code timing} (or none).
      */
     static List<Frame> decode(VideoTrack track, HevcDecoderOptions options, List<List<byte[]>> units,
-                              long[][] timing) {
+                              long[][] timing) throws Exception {
         var frames = new ArrayList<Frame>();
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             var digest = digest("MD5");
             HevcTestStreams.hash(digest, frame.picture());
             frames.add(new Frame(hex(digest.digest()), copy(frame.picture()), frame.pts(), frame.duration(),
@@ -111,7 +112,7 @@ final class HevcRandomVectors {
         return frames;
     }
 
-    static List<Frame> decode(HevcDecoderOptions options, List<List<byte[]>> units) {
+    static List<Frame> decode(HevcDecoderOptions options, List<List<byte[]>> units) throws Exception {
         return decode(HevcTestStreams.track(), options, units, null);
     }
 

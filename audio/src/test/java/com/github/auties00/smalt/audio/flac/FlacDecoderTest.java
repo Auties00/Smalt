@@ -62,7 +62,7 @@ class FlacDecoderTest {
     }
 
     /** Decodes one frame and returns the integer samples of its channels. */
-    static int[][] decode(FlacDecoder decoder, byte[] frame, List<AudioBuffer> blocks) {
+    static int[][] decode(FlacDecoder decoder, byte[] frame, List<AudioBuffer> blocks) throws Exception {
         Codecs.decode(decoder, packet(frame), buffer -> {
             var copy = new float[buffer.channels()][];
             for (var c = 0; c < buffer.channels(); c++) {
@@ -88,7 +88,8 @@ class FlacDecoderTest {
         }
     }
 
-    static byte[] roundTrip(int bits, int assignment, long[][] channels, int blockSize, Subframe... subframes) {
+    static byte[] roundTrip(int bits, int assignment, long[][] channels, int blockSize, Subframe... subframes)
+            throws Exception {
         var frame = FlacFrameBuilder.frame(false, 0, 44100, codable(bits), bits, assignment, channels, blockSize, subframes);
         var config = FlacFrameBuilder.config(16, 65535, 44100, channels.length, bits, 0);
         var decoder = new FlacDecoder(track(config));
@@ -126,7 +127,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "{0} at {1} bits")
         @MethodSource("com.github.auties00.smalt.audio.flac.FlacDecoderTest#predictorsAndDepths")
         @DisplayName("decode every predictor at every sample size exactly")
-        void predictors(Predictor predictor, int bits) {
+        void predictors(Predictor predictor, int bits) throws Exception {
             var blockSize = 1152;
             var samples = predictor.kind() == 0
                     ? new long[][]{filled(blockSize, -(1L << (bits - 1)) + 1)}
@@ -137,7 +138,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "order {0}")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 24, 31, 32})
         @DisplayName("decode linear predictors of every order, at 16 and 24 bits")
-        void lpcOrders(int order) {
+        void lpcOrders(int order) throws Exception {
             var random = new SplittableRandom(order);
             for (var bits : new int[]{16, 24}) {
                 var coefficients = new int[order];
@@ -153,7 +154,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "{0} wasted bits")
         @ValueSource(ints = {1, 2, 5, 8, 15, 23})
         @DisplayName("restore wasted bits for every predictor kind")
-        void wastedBits(int wasted) {
+        void wastedBits(int wasted) throws Exception {
             var bits = 24;
             var blockSize = 576;
             for (var predictor : List.of(Predictor.verbatim(), Predictor.fixed(2), Predictor.lpc(10, 8, 250, -100))) {
@@ -175,7 +176,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "assignment {0}")
         @ValueSource(ints = {1, 8, 9, 10})
         @DisplayName("undo every decorrelation at 8 to 32 bits, including the 33-bit side of 32-bit audio")
-        void decorrelation(int assignment) {
+        void decorrelation(int assignment) throws Exception {
             for (var bits : new int[]{8, 16, 24, 30, 31, 32}) {
                 var blockSize = 1024;
                 var left = signal(bits, blockSize, bits, 0.01);
@@ -196,7 +197,7 @@ class FlacDecoderTest {
 
         @Test
         @DisplayName("restore wasted bits on a 33-bit side channel")
-        void wideWasted() {
+        void wideWasted() throws Exception {
             var blockSize = 256;
             var left = new long[blockSize];
             var right = new long[blockSize];
@@ -217,7 +218,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "escape width {0}")
         @ValueSource(ints = {0, 1, 2, 7, 16, 24, 31})
         @DisplayName("decode escaped partitions of every width with both parameter sizes")
-        void escapes(int width) {
+        void escapes(int width) throws Exception {
             var blockSize = 4096;
             var random = new SplittableRandom(width);
             var samples = new long[blockSize];
@@ -234,7 +235,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "partition order {0}")
         @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 15})
         @DisplayName("decode every partition order, up to one sample per partition")
-        void partitionOrders(int order) {
+        void partitionOrders(int order) throws Exception {
             var blockSize = 32768;
             var samples = new long[][]{signal(order, blockSize, 16, 0.001)};
             roundTrip(16, 0, samples, blockSize, new Subframe(Predictor.fixed(1), 0, Rice.auto(0, order)));
@@ -243,7 +244,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "parameter {0}")
         @ValueSource(ints = {0, 1, 3, 7, 13, 14, 15, 20, 29, 30})
         @DisplayName("decode Rice parameters up to 14 with 4-bit and up to 30 with 5-bit coding")
-        void parameters(int parameter) {
+        void parameters(int parameter) throws Exception {
             var blockSize = 2048;
             var random = new SplittableRandom(parameter);
             var bound = Math.min(1L << 30, 1L << (parameter + 2));
@@ -258,7 +259,7 @@ class FlacDecoderTest {
 
         @Test
         @DisplayName("decode long unary runs that cross the bit cache")
-        void longUnary() {
+        void longUnary() throws Exception {
             var blockSize = 64;
             var samples = new long[blockSize];
             for (var i = 0; i < blockSize; i++) {
@@ -274,7 +275,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "block size {0}")
         @ValueSource(ints = {1, 15, 16, 17, 192, 255, 256, 257, 4608, 16384, 32768, 65535})
         @DisplayName("decode every block size coding")
-        void blockSizes(int blockSize) {
+        void blockSizes(int blockSize) throws Exception {
             roundTrip(16, 0, new long[][]{signal(blockSize, blockSize, 16, 0.02)}, blockSize,
                     new Subframe(blockSize >= 4 ? Predictor.fixed(2) : Predictor.verbatim(), 0, Rice.auto(0, 0)));
         }
@@ -282,7 +283,7 @@ class FlacDecoderTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
         @DisplayName("decode 1 to 8 independent channels with the WAVE-order default layout")
-        void channels(int channels) {
+        void channels(int channels) throws Exception {
             var blockSize = 512;
             var samples = new long[channels][];
             var subframes = new Subframe[channels];
@@ -302,7 +303,7 @@ class FlacDecoderTest {
         @ValueSource(ints = {8000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000, 37800,
                 50001, 64000, 655350, 1000, 255000})
         @DisplayName("decode every sample rate coding")
-        void sampleRates(int rate) {
+        void sampleRates(int rate) throws Exception {
             var blockSize = 192;
             var samples = new long[][]{signal(rate, blockSize, 16, 0.02)};
             var frame = FlacFrameBuilder.frame(false, 0, rate, 16, 16, 0, samples, blockSize,
@@ -316,7 +317,7 @@ class FlacDecoderTest {
 
         @Test
         @DisplayName("take deferred sample rate and size from STREAMINFO, including sizes the header cannot code")
-        void deferred() {
+        void deferred() throws Exception {
             for (var bits : new int[]{4, 7, 15, 17, 23, 29, 31}) {
                 var blockSize = 300;
                 var samples = new long[][]{signal(bits, blockSize, bits, 0.03)};
@@ -331,7 +332,7 @@ class FlacDecoderTest {
 
         @Test
         @DisplayName("accept the three codec configuration forms and none at all")
-        void configurations() {
+        void configurations() throws Exception {
             var samples = new long[][]{signal(9, 256, 16, 0.02)};
             var frame = FlacFrameBuilder.frame(false, 0, 44100, 16, 16, 0, samples, 256, Subframe.of(Predictor.fixed(1)));
             var full = FlacFrameBuilder.config(256, 256, 44100, 1, 16, 0);
@@ -352,7 +353,7 @@ class FlacDecoderTest {
 
         @Test
         @DisplayName("report format changes after the first frame through each block")
-        void formatChanges() {
+        void formatChanges() throws Exception {
             var decoder = new FlacDecoder(track(FlacFrameBuilder.config(16, 4096, 44100, 1, 16, 0)));
             var blocks = new ArrayList<AudioBuffer>();
             var mono = new long[][]{signal(1, 1024, 16, 0.01)};
@@ -516,7 +517,7 @@ class FlacDecoderTest {
 
     @Test
     @DisplayName("flush emits nothing and closing is harmless")
-    void flush() {
+    void flush() throws Exception {
         var decoder = new FlacDecoder(track(null));
         Codecs.finish(decoder, buffer -> fail("unexpected block"));
         decoder.close();

@@ -19,6 +19,7 @@ import com.github.auties00.smalt.transcode.AudioTranscodeOptions;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -161,7 +162,7 @@ class ExactSampleOutputTest {
         @EnumSource(value = Codec.class, names = {"PCM_U8", "PCM_S8", "PCM_S16LE", "PCM_S16BE", "PCM_S24LE",
                 "PCM_S24BE", "PCM_S32LE", "PCM_S32BE"})
         @DisplayName("integer formats decode to their integers, and their floats and doubles scale them")
-        void integers(Codec codec) {
+        void integers(Codec codec) throws Exception {
             var layout = ChannelLayout.STEREO;
             var bytes = codec.pcmBitsPerSample().orElseThrow() / 8;
             var data = randomBytes(997 * 2 * bytes, codec.ordinal());
@@ -211,7 +212,7 @@ class ExactSampleOutputTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"PCM_F64LE", "PCM_F64BE"})
         @DisplayName("64-bit floats decode to doubles bit for bit, with non-finite values replaced")
-        void doubles(Codec codec) {
+        void doubles(Codec codec) throws Exception {
             var random = new SplittableRandom(7);
             var values = new double[2000];
             for (var i = 0; i < values.length; i++) {
@@ -250,7 +251,7 @@ class ExactSampleOutputTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"PCM_S64LE", "PCM_S64BE", "PCM_F32LE", "PCM_F32BE"})
         @DisplayName("64-bit integers and 32-bit floats decode to their double values")
-        void wideDoubles(Codec codec) {
+        void wideDoubles(Codec codec) throws Exception {
             var bytes = codec.pcmBitsPerSample().orElseThrow() / 8;
             var data = randomBytes(500 * bytes, 11);
             if (bytes == 4) {
@@ -276,7 +277,7 @@ class ExactSampleOutputTest {
     @Nested
     @DisplayName("PCM encoder")
     class PcmEncoding {
-        private static byte[] encodeIntegers(Codec codec, int[][] planes, int bits) {
+        private static byte[] encodeIntegers(Codec codec, int[][] planes, int bits) throws Exception {
             var layout = ChannelLayout.defaultFor(planes.length);
             var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, RATE, layout));
             assertTrue(encoder.supportsIntegerInput());
@@ -288,7 +289,7 @@ class ExactSampleOutputTest {
             return out.toByteArray();
         }
 
-        private static byte[] encodeDoubles(Codec codec, double[] samples) {
+        private static byte[] encodeDoubles(Codec codec, double[] samples) throws Exception {
             var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, RATE, ChannelLayout.MONO));
             assertTrue(encoder.supportsDoubleInput());
             var packets = new ArrayList<Packet>();
@@ -304,7 +305,7 @@ class ExactSampleOutputTest {
         @EnumSource(value = Codec.class, names = {"PCM_U8", "PCM_S8", "PCM_S16LE", "PCM_S16BE", "PCM_S24LE",
                 "PCM_S24BE", "PCM_S32LE", "PCM_S32BE"})
         @DisplayName("integers of the format's size encode to codes that decode back to them")
-        void roundTrip(Codec codec) {
+        void roundTrip(Codec codec) throws Exception {
             var bits = integerBits(codec);
             var samples = uniform(2, bits, 3000, bits);
             var data = encodeIntegers(codec, samples, bits);
@@ -321,7 +322,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("narrower integers are shifted left, wider ones rounded to nearest, ties up, and clamped")
-        void rescale() {
+        void rescale() throws Exception {
             var narrow = encodeIntegers(Codec.PCM_S64LE, new int[][]{{-1, 1, Integer.MIN_VALUE}}, 32);
             var longs = ByteBuffer.wrap(narrow).order(ByteOrder.LITTLE_ENDIAN);
             assertEquals(-1L << 32, longs.getLong(0));
@@ -346,7 +347,7 @@ class ExactSampleOutputTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {16, 24, 32})
         @DisplayName("integers encode to 64-bit floats exactly and to 32-bit floats rounded")
-        void toFloats(int bits) {
+        void toFloats(int bits) throws Exception {
             var samples = uniform(1, bits, 2000, bits + 50L);
             var f64 = ByteBuffer.wrap(encodeIntegers(Codec.PCM_F64LE, samples, bits)).order(ByteOrder.LITTLE_ENDIAN);
             var f32 = ByteBuffer.wrap(encodeIntegers(Codec.PCM_F32BE, samples, bits)).order(ByteOrder.BIG_ENDIAN);
@@ -359,7 +360,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("doubles encode to 64-bit floats unchanged, clipped, and to integers at double precision")
-        void doubles() {
+        void doubles() throws Exception {
             var random = new SplittableRandom(3);
             var samples = new double[1000];
             for (var i = 0; i < samples.length; i++) {
@@ -392,7 +393,7 @@ class ExactSampleOutputTest {
         private record Stream(AudioTrack track, List<Packet> packets, int[][] samples) {
         }
 
-        private static Stream stream(Codec codec, int frames) {
+        private static Stream stream(Codec codec, int frames) throws Exception {
             var bits = codec.pcmBitsPerSample().orElseThrow();
             var samples = uniform(2, bits, frames, frames);
             var data = encodeInterleaved(codec, samples);
@@ -416,7 +417,7 @@ class ExactSampleOutputTest {
             return new Stream(track, packets, samples);
         }
 
-        private static byte[] encodeInterleaved(Codec codec, int[][] samples) {
+        private static byte[] encodeInterleaved(Codec codec, int[][] samples) throws Exception {
             var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, RATE, ChannelLayout.STEREO).toBuilder()
                     .framesPerPacket(1 << 20).build());
             var out = new java.io.ByteArrayOutputStream();
@@ -470,7 +471,7 @@ class ExactSampleOutputTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"PCM_S24LE", "PCM_S32BE"})
         @DisplayName("integer output trims as float output does and keeps every bit")
-        void integers(Codec codec) {
+        void integers(Codec codec) throws Exception {
             var stream = stream(codec, 9000);
             var options = AudioStreamDecoderOptions.builder().sampleFormat(SampleFormat.INTEGER).build();
             var expected = kept(stream);
@@ -504,7 +505,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("double output trims as float output does and scales every integer exactly")
-        void doubles() {
+        void doubles() throws Exception {
             var stream = stream(Codec.PCM_S32LE, 9000);
             var expected = kept(stream);
             var length = (int) Math.min(expected[0].length, stream.track().duration());
@@ -560,17 +561,19 @@ class ExactSampleOutputTest {
     @Nested
     @DisplayName("reader and transcoder")
     class Files {
-        private static byte[] wav(Codec codec, List<Packet> packets) {
+        private static byte[] wav(Codec codec, List<Packet> packets) throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             try (var muxer = new WavMuxer(sink)) {
                 muxer.addTrack(pcmTrack(codec, ChannelLayout.STEREO));
-                packets.forEach(muxer::writePacket);
+                for (var element : packets) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             return sink.toByteArray();
         }
 
-        private static List<Packet> s32Packets(int[][] samples) {
+        private static List<Packet> s32Packets(int[][] samples) throws Exception {
             var packets = new ArrayList<Packet>();
             var encoder = new PcmEncoder(PcmEncoderOptions.of(Codec.PCM_S32LE, RATE, ChannelLayout.STEREO).toBuilder()
                     .framesPerPacket(4096).build());
@@ -579,7 +582,7 @@ class ExactSampleOutputTest {
             return packets;
         }
 
-        private static int[][] readAll(AudioReader reader) {
+        private static int[][] readAll(AudioReader reader) throws IOException, InterruptedException {
             var out = new int[2][0];
             IntegerAudioBuffer block;
             while ((block = reader.readIntegers()) != null) {
@@ -594,7 +597,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("a 32-bit WAV reads back bit for bit, after a seek too, while the float reader rounds it")
-        void reader() {
+        void reader() throws Exception {
             var samples = uniform(2, 32, 30_000, 9);
             var file = wav(Codec.PCM_S32LE, s32Packets(samples));
             var options = AudioReaderOptions.builder().sampleFormat(SampleFormat.INTEGER).blockFrames(1500).build();
@@ -625,7 +628,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("a 64-bit float WAV reads back bit for bit through the double reader")
-        void doubleReader() {
+        void doubleReader() throws Exception {
             var random = new SplittableRandom(13);
             var values = new double[2][10_000];
             for (var c = 0; c < 2; c++) {
@@ -658,7 +661,7 @@ class ExactSampleOutputTest {
         }
 
         private static byte[] transcode(byte[] input, OutputContainer container, AudioTranscodeOptions audio,
-                                        long start, long end) {
+                                        long start, long end) throws Exception {
             var sink = MediaSink.memory();
             var options = TranscodeOptions.of(container).toBuilder().audio(audio);
             if (end > 0) {
@@ -668,7 +671,7 @@ class ExactSampleOutputTest {
             return sink.toByteArray();
         }
 
-        private static byte[] pcmData(byte[] file) {
+        private static byte[] pcmData(byte[] file) throws IOException, InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
                 var out = new java.io.ByteArrayOutputStream();
                 Packet packet;
@@ -681,7 +684,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("a trimmed 32-bit WAV re-encodes to 32-bit AIFF bit for bit")
-        void integerTranscode() {
+        void integerTranscode() throws Exception {
             var samples = uniform(2, 32, 48_000, 21);
             var file = wav(Codec.PCM_S32LE, s32Packets(samples));
             var aiff = transcode(file, OutputContainer.AIFF, AudioTranscodeOptions.encode(Codec.PCM_S32BE), 100_000,
@@ -696,7 +699,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("a 64-bit float WAV re-encodes bit for bit, and a gain takes the float path")
-        void doubleTranscode() {
+        void doubleTranscode() throws Exception {
             var random = new SplittableRandom(17);
             var values = new double[2][20_000];
             for (var c = 0; c < 2; c++) {

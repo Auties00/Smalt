@@ -61,12 +61,12 @@ class FlacEncoderGoldenTest {
     @MethodSource("configurations")
     @DisplayName("produce exactly the recorded stream")
     void unchanged(String name, FlacEncoderOptions options, FlacEncoding.Shape shape, int channels, int bits,
-                   String expected) {
+                   String expected) throws Exception {
         var samples = FlacEncoding.signal(shape, channels, bits, 50_000, name.length() * 7919L);
         assertEquals(expected, digest(options, samples), name);
     }
 
-    private static String digest(FlacEncoderOptions options, int[][] samples) {
+    private static String digest(FlacEncoderOptions options, int[][] samples) throws Exception {
         MessageDigest sha;
         try {
             sha = MessageDigest.getInstance("SHA-256");

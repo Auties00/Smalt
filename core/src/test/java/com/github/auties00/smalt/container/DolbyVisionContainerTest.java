@@ -14,6 +14,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DolbyVision;
 import com.github.auties00.smalt.track.Track;
@@ -127,7 +128,7 @@ class DolbyVisionContainerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("samples")
         @DisplayName("report the base codec, the configuration and one RPU per packet, and probe the configuration")
-        void read(String name, DolbyVision expected, int rpuProfile) {
+        void read(String name, DolbyVision expected, int rpuProfile) throws IOException, InterruptedException {
             var data = sample(name);
             var demuxed = MuxSupport.demux(data);
             var track = video(demuxed);
@@ -146,7 +147,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("read the same RPUs from the MP4 sample and ffmpeg's Matroska and MPEG-TS copies of it")
-        void sameRpus() {
+        void sameRpus() throws IOException, InterruptedException {
             var source = rpus(MuxSupport.demux(sample("mp4/dolby-vision-p84.mp4")));
             assertSameRpus(source, rpus(MuxSupport.demux(sample("matroska/dolby-vision-p84.mkv"))), "matroska");
             assertSameRpus(source, rpus(MuxSupport.demux(sample("ts/dolby-vision-p84.ts"))), "ts");
@@ -158,17 +159,17 @@ class DolbyVisionContainerTest {
     class Muxers {
         static Stream<Arguments> muxers() {
             return Stream.of(
-                    Arguments.of("mp4", (Function<MediaSink, Muxer>) Mp4Muxer::new),
-                    Arguments.of("fmp4", (Function<MediaSink, Muxer>) FragmentedMp4Muxer::new),
-                    Arguments.of("mkv", (Function<MediaSink, Muxer>) sink -> new MatroskaMuxer(sink,
+                    Arguments.of("mp4", (Throwing.Function<MediaSink, Muxer>) Mp4Muxer::new),
+                    Arguments.of("fmp4", (Throwing.Function<MediaSink, Muxer>) FragmentedMp4Muxer::new),
+                    Arguments.of("mkv", (Throwing.Function<MediaSink, Muxer>) sink -> new MatroskaMuxer(sink,
                             MatroskaMuxerOptions.matroska())),
-                    Arguments.of("ts", (Function<MediaSink, Muxer>) TsMuxer::new));
+                    Arguments.of("ts", (Throwing.Function<MediaSink, Muxer>) TsMuxer::new));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("muxers")
         @DisplayName("keep the configuration and the RPUs, which Smalt and ffprobe read back")
-        void keep(String extension, Function<MediaSink, Muxer> factory) {
+        void keep(String extension, Throwing.Function<MediaSink, Muxer> factory) throws Exception {
             for (var name : List.of("mp4/dolby-vision-p84.mp4", "mp4/dolby-vision-p5.mp4")) {
                 var source = MuxSupport.demux(sample(name));
                 var configuration = video(source).dolbyVision().orElseThrow();
@@ -184,7 +185,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("store a backward compatible stream in hvc1 with dvvC and profile 5 in dvh1 with dvcC")
-        void sampleEntries() {
+        void sampleEntries() throws Exception {
             var p84 = MuxSupport.demux(sample("mp4/dolby-vision-p84.mp4"));
             var compatible = MuxSupport.toMemory(p84.tracks(), p84.order(), Mp4Muxer::new);
             assertEquals("hvc1", fourCc(compatible));
@@ -204,7 +205,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("keep the configuration and the RPUs through MP4, Matroska, MPEG-TS and back to MP4")
-        void chain() {
+        void chain() throws Exception {
             for (var name : List.of("mp4/dolby-vision-p84.mp4", "mp4/dolby-vision-p5.mp4")) {
                 var source = MuxSupport.demux(sample(name));
                 var expected = video(source).dolbyVision().orElseThrow();
@@ -224,7 +225,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("name the PID of the base layer in the MPEG-TS descriptor of an enhancement layer track")
-        void dependencyPid() {
+        void dependencyPid() throws Exception {
             var source = MuxSupport.demux(sample("mp4/dolby-vision-p84.mp4"));
             var base = video(source);
             var layer = new DolbyVision(1, 0, 7, 6, true, true, false, 6, 0);
@@ -260,7 +261,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("write the Dolby Vision mapping next to the HDR10+ one of a PQ track, and none in WebM")
-        void mappings() {
+        void mappings() throws Exception {
             var source = MuxSupport.demux(sample("mp4/dolby-vision-p84.mp4"));
             var tracks = HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.TOP_LEFT));
             tracks = withDolbyVision(tracks, DolbyVision.of(8, 1, 1));
@@ -284,7 +285,7 @@ class DolbyVisionContainerTest {
     class Oracle {
         @Test
         @DisplayName("Smalt reads the configuration of ffmpeg's MP4 and Matroska copies of Smalt's files")
-        void copies() {
+        void copies() throws Exception {
             for (var name : List.of("mp4/dolby-vision-p84.mp4", "mp4/dolby-vision-p5.mp4")) {
                 var source = MuxSupport.demux(sample(name));
                 var expected = video(source).dolbyVision().orElseThrow();
@@ -326,7 +327,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("reads the profile 8.1 configuration and the RPUs dovi_tool extracts, and keeps both in a remux")
-        void read() {
+        void read() throws Exception {
             var mkv = Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector("dovi-tool-regular.mkv"));
             var expected = Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(
                     "dovi-tool-regular_rpu.bin"));
@@ -349,7 +350,7 @@ class DolbyVisionContainerTest {
                         "RPU " + index);
                 assertEquals(8, DolbyVisionRpu.parseHevcNal(nal, 0, nal.length).profile(), "RPU " + index);
             }
-            var muxers = List.<Function<MediaSink, Muxer>>of(Mp4Muxer::new, TsMuxer::new);
+            var muxers = List.<Throwing.Function<MediaSink, Muxer>>of(Mp4Muxer::new, TsMuxer::new);
             var extensions = List.of("mp4", "ts");
             for (var index = 0; index < muxers.size(); index++) {
                 var output = MuxSupport.toMemory(demuxed.tracks(), demuxed.order(), muxers.get(index));
@@ -380,7 +381,8 @@ class DolbyVisionContainerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("cases")
         @DisplayName("store the configuration in the sample entry, Matroska and MPEG-TS, read back as the base codec")
-        void bindings(String name, List<String> options, DolbyVision configuration, String entry, String box) {
+        void bindings(String name, List<String> options, DolbyVision configuration, String entry, String box)
+                throws Exception {
             var source = MuxSupport.demux(Fixtures.read(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                     "testsrc2=size=96x64:rate=10:duration=0.3"), options)));
             var codec = video(source).codec();
@@ -394,7 +396,7 @@ class DolbyVisionContainerTest {
             var file = MuxSupport.save("dolby-vision-" + entry + ".mp4", mp4);
             assertEquals(configuration.profile() + "." + configuration.level() + "."
                     + configuration.baseLayerCompatibility(), probedConfiguration(file));
-            for (var factory : List.<Function<MediaSink, Muxer>>of(
+            for (var factory : List.<Throwing.Function<MediaSink, Muxer>>of(
                     sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.matroska()), TsMuxer::new)) {
                 var copied = video(MuxSupport.demux(MuxSupport.toMemory(tracks, source.order(), factory)));
                 assertEquals(codec, copied.codec());
@@ -409,7 +411,7 @@ class DolbyVisionContainerTest {
         @ParameterizedTest(name = "{0} -> {1}")
         @CsvSource({"dvvC, dvwC, true", "dvvC, dvcC, true", "dvvC, dvvX, false"})
         @DisplayName("read a configuration box of any of the three types and ignore other boxes")
-        void boxTypes(String from, String to, boolean configured) {
+        void boxTypes(String from, String to, boolean configured) throws IOException, InterruptedException {
             var data = sample("mp4/dolby-vision-p84.mp4").clone();
             var text = new String(data, StandardCharsets.ISO_8859_1);
             var index = text.indexOf(from);
@@ -426,7 +428,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("ignore a configuration record cut to four bytes")
-        void shortRecord() {
+        void shortRecord() throws IOException, InterruptedException {
             var data = sample("mp4/dolby-vision-p84.mp4").clone();
             var index = new String(data, StandardCharsets.ISO_8859_1).indexOf("dvvC");
             // shrink the box to 12 bytes and turn the rest of its payload into a free box
@@ -448,7 +450,7 @@ class DolbyVisionContainerTest {
         @ParameterizedTest(name = "{0}")
         @org.junit.jupiter.params.provider.ValueSource(strings = {"fate-mkv-dovi-p7-hvce.mkv", "fate-mpegts-dovi-p7.ts"})
         @DisplayName("read the profile 7 configuration record of a dual-layer stream as ffprobe does")
-        void profile7(String name) {
+        void profile7(String name) throws Exception {
             var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
             var ours = name.endsWith(".ts") ? com.github.auties00.smalt.container.ThirdPartyDemux.assertTransportStream(name)
                     : com.github.auties00.smalt.container.ThirdPartyDemux.assertMatchesFfprobe(name,

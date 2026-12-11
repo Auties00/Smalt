@@ -1613,7 +1613,7 @@ public final class Vp9FrameDecoder {
             return decodePipelined(data, tileCols, workers);
         }
         if (workers == 1 && tileCols == 1 && parallel && filterLevel != 0) {
-            var front = decodeProgress == null ? decodeProgress = new Vp9Wavefront(64, false) : decodeProgress;
+            var front = decodeProgress == null ? decodeProgress = new Vp9Wavefront(64) : decodeProgress;
             front.reset(1);
             var decoder = tileDecoders.getFirst();
             decoder.progress = front;
@@ -1633,7 +1633,7 @@ public final class Vp9FrameDecoder {
         Vp9Wavefront front = null;
         if (filterLevel != 0) {
             if (decodeProgress == null) {
-                decodeProgress = new Vp9Wavefront(64, false);
+                decodeProgress = new Vp9Wavefront(64);
             }
             front = decodeProgress;
             front.reset(tileCols);
@@ -1699,12 +1699,12 @@ public final class Vp9FrameDecoder {
         Vp9Wavefront filterFront = null;
         if (filterLevel != 0) {
             if (decodeProgress == null) {
-                decodeProgress = new Vp9Wavefront(64, false);
+                decodeProgress = new Vp9Wavefront(64);
             }
             front = decodeProgress;
             front.reset(tileCols);
             if (wavefront == null || wavefront.capacity() < sbRows) {
-                wavefront = new Vp9Wavefront(sbRows, false);
+                wavefront = new Vp9Wavefront(sbRows);
             }
             wavefront.reset(sbRows);
             filterFront = wavefront;
@@ -2005,7 +2005,7 @@ public final class Vp9FrameDecoder {
             return false;
         }
         if (wavefront == null || wavefront.capacity() < sbRows) {
-            wavefront = new Vp9Wavefront(sbRows, false);
+            wavefront = new Vp9Wavefront(sbRows);
         }
         wavefront.reset(sbRows);
         filterTickets.set(0);

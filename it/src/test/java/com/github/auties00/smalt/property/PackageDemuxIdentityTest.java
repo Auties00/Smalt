@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -65,7 +66,7 @@ class PackageDemuxIdentityTest {
     @ParameterizedTest(name = "{0} carrying {1}")
     @MethodSource("cases")
     @DisplayName("returns the packets of one track unchanged")
-    void single(String layout, Codec codec) {
+    void single(String layout, Codec codec) throws Exception {
         var stream = Catalog.stream(codec);
         var options = switch (layout) {
             case "hls-ts" -> PackagingOptions.hls();

@@ -274,8 +274,8 @@ final class RowWavefront {
      * @param row the index of the row waited for
      * @param needed the progress to wait for, positive
      * @return the row's progress, at least {@code needed}
-     * @throws CancellationException if the wavefront was aborted
      * @throws IllegalStateException if the thread is interrupted while parked
+     * @throws CancellationException if the wavefront was aborted
      */
     int await(int row, int needed) {
         var index = row * STRIDE;
@@ -309,8 +309,8 @@ final class RowWavefront {
      * @param row the index of the row waited for
      * @param needed the progress to wait for, positive
      * @return the row's progress, at least {@code needed}
-     * @throws CancellationException if the wavefront was aborted
      * @throws IllegalStateException if the thread is interrupted while parked
+     * @throws CancellationException if the wavefront was aborted
      */
     private int park(int row, int needed) {
         var index = row * STRIDE;

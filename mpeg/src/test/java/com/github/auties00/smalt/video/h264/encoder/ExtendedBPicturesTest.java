@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
@@ -17,6 +18,7 @@ import com.github.auties00.smalt.video.h264.H264Decoder;
 import com.github.auties00.smalt.video.h264.H264DecoderOptions;
 import com.github.auties00.smalt.video.h264.H264StreamInfo;
 import com.github.auties00.smalt.video.h264.TolerantDecoding;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -81,12 +83,13 @@ class ExtendedBPicturesTest {
                 .keyframeInterval(12);
     }
 
-    static Run run(int width, int height, H264EncoderOptions options, List<Picture> pictures, boolean deblocking) {
+    static Run run(int width, int height, H264EncoderOptions options, List<Picture> pictures, boolean deblocking)
+            throws Exception {
         return run(width, height, options, pictures, deblocking, false);
     }
 
     static Run run(int width, int height, H264EncoderOptions options, List<Picture> pictures, boolean deblocking,
-                   boolean forceDirect) {
+                   boolean forceDirect) throws Exception {
         var packets = new ArrayList<Packet>();
         var recon = new short[pictures.size()][][];
         var decoded = new short[pictures.size()][][];
@@ -95,7 +98,7 @@ class ExtendedBPicturesTest {
         try (var encoder = new H264Encoder(width, height, options)) {
             encoder.wide().setDeblocking(deblocking);
             encoder.wide().setForcedDirect(forceDirect);
-            Consumer<Packet> sink = packet -> {
+            Throwing.Consumer<Packet> sink = packet -> {
                 packets.add(packet);
                 var index = (int) encoder.wide().lastDisplayIndex();
                 recon[index] = encoder.wide().lastEncoderReconstruction();
@@ -273,7 +276,7 @@ class ExtendedBPicturesTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedBPicturesTest#formats")
         @DisplayName("without deblocking, Smalt and ffmpeg decode exactly the encoder's reconstruction of every frame")
-        void reconstruction(H264Profile profile, ChromaFormat format, int depth) {
+        void reconstruction(H264Profile profile, ChromaFormat format, int depth) throws Exception {
             var width = 96;
             var height = 64;
             var options = options(profile, format, depth, 3).build();
@@ -292,7 +295,7 @@ class ExtendedBPicturesTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedBPicturesTest#formats")
         @DisplayName("with deblocking, Smalt and ffmpeg agree and the pictures stay close to the source")
-        void deblocked(H264Profile profile, ChromaFormat format, int depth) {
+        void deblocked(H264Profile profile, ChromaFormat format, int depth) throws Exception {
             var width = 96;
             var height = 64;
             var options = options(profile, format, depth, 2).quality(20).build();
@@ -313,7 +316,7 @@ class ExtendedBPicturesTest {
 
         @Test
         @DisplayName("every B macroblock type is used, and the sequence parameter set keeps two reference frames")
-        void tools() {
+        void tools() throws Exception {
             var width = 128;
             var height = 96;
             var options = options(H264Profile.HIGH_10, ChromaFormat.YUV420, 10, 3).quality(26).build();
@@ -355,7 +358,7 @@ class ExtendedBPicturesTest {
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedBPicturesTest#structures")
         @DisplayName("without deblocking, Smalt and ffmpeg decode exactly the encoder's reconstruction of every frame")
         void reconstruction(H264FieldCoding coding, FieldOrder order, H264Profile profile, ChromaFormat format,
-                            int depth) {
+                            int depth) throws Exception {
             var width = 96;
             var height = 64;
             var options = options(profile, format, depth, 3).fieldOrder(order).fieldCoding(coding).build();
@@ -374,7 +377,8 @@ class ExtendedBPicturesTest {
         @ParameterizedTest(name = "{0} {1} {2} {3} {4}-bit")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedBPicturesTest#structures")
         @DisplayName("with deblocking, Smalt and ffmpeg agree and the frames stay close to the source")
-        void deblocked(H264FieldCoding coding, FieldOrder order, H264Profile profile, ChromaFormat format, int depth) {
+        void deblocked(H264FieldCoding coding, FieldOrder order, H264Profile profile, ChromaFormat format, int depth)
+                throws Exception {
             var width = 96;
             var height = 64;
             var options = options(profile, format, depth, 2).fieldOrder(order).fieldCoding(coding).quality(20)
@@ -397,7 +401,7 @@ class ExtendedBPicturesTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedBPicturesTest#codings")
         @DisplayName("frames of both field orders mixed with still and moving content use every B macroblock type")
-        void tools(H264FieldCoding coding) {
+        void tools(H264FieldCoding coding) throws Exception {
             var width = 128;
             var height = 96;
             for (var order : new FieldOrder[]{FieldOrder.TOP_FIRST, FieldOrder.BOTTOM_FIRST}) {
@@ -480,7 +484,8 @@ class ExtendedBPicturesTest {
     @ParameterizedTest(name = "{0} {1} {2}-bit {3} {4}")
     @MethodSource("directCases")
     @DisplayName("with half the B macroblocks coded with their direct motion, Smalt and ffmpeg decode the encoder's reconstruction")
-    void forcedDirect(H264Profile profile, ChromaFormat format, int depth, FieldOrder order, H264FieldCoding coding) {
+    void forcedDirect(H264Profile profile, ChromaFormat format, int depth, FieldOrder order, H264FieldCoding coding)
+            throws Exception {
         var width = 128;
         var height = 96;
         var options = options(profile, format, depth, 3).quality(24).fieldOrder(order).fieldCoding(coding).build();
@@ -566,7 +571,7 @@ class ExtendedBPicturesTest {
     @ParameterizedTest(name = "{0} {1} {2}-bit {3}")
     @MethodSource("mixedCases")
     @DisplayName("direct macroblocks over co-located pairs of the other kind decode to the encoder's reconstruction")
-    void mixedPairDirect(H264Profile profile, ChromaFormat format, int depth, FieldOrder order) {
+    void mixedPairDirect(H264Profile profile, ChromaFormat format, int depth, FieldOrder order) throws Exception {
         var width = 128;
         var height = 128;
         var options = options(profile, format, depth, 3).quality(24).fieldOrder(order)
@@ -608,7 +613,7 @@ class ExtendedBPicturesTest {
     @MethodSource("cavlcCases")
     @DisplayName("CAVLC streams code B pictures, and Smalt and ffmpeg decode the encoder's reconstruction")
     void cavlc(H264Profile profile, ChromaFormat format, int depth, FieldOrder order, H264FieldCoding coding,
-               boolean lossless) {
+               boolean lossless) throws Exception {
         var width = 96;
         var height = 64;
         var options = options(profile, format, depth, 3).cavlc(true).lossless(lossless).fieldOrder(order)
@@ -649,7 +654,7 @@ class ExtendedBPicturesTest {
     @ParameterizedTest(name = "{0} {1}-bit {2} {3}")
     @MethodSource("losslessCases")
     @DisplayName("lossless streams with B pictures decode to the input samples in Smalt and ffmpeg")
-    void lossless(ChromaFormat format, int depth, FieldOrder order, H264FieldCoding coding) {
+    void lossless(ChromaFormat format, int depth, FieldOrder order, H264FieldCoding coding) throws Exception {
         var width = 64;
         var height = 48;
         var options = options(H264Profile.HIGH_444_PREDICTIVE, format, depth, 2).lossless(true).fieldOrder(order)
@@ -674,7 +679,7 @@ class ExtendedBPicturesTest {
     class Order {
         @Test
         @DisplayName("a key frame interval and a key frame request start new IDR frames that no B picture straddles")
-        void keyframes() {
+        void keyframes() throws Exception {
             var width = 64;
             var height = 48;
             var options = options(H264Profile.HIGH_422, ChromaFormat.YUV422, 10, 3).keyframeInterval(7).build();
@@ -683,7 +688,7 @@ class ExtendedBPicturesTest {
             var recon = new short[sources.size()][][];
             try (var encoder = new H264Encoder(width, height, options)) {
                 encoder.wide().setDeblocking(false);
-                Consumer<Packet> sink = packet -> {
+                Throwing.Consumer<Packet> sink = packet -> {
                     packets.add(packet);
                     recon[(int) encoder.wide().lastDisplayIndex()] = encoder.wide().lastEncoderReconstruction();
                 };
@@ -725,7 +730,7 @@ class ExtendedBPicturesTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("excluded")
         @DisplayName("streams whose options rule B pictures out code none, and emit one packet per frame once the look-ahead holds its frames")
-        void excluded(String name, H264EncoderOptions options, int held) {
+        void excluded(String name, H264EncoderOptions options, int held) throws Exception {
             var width = 64;
             var height = 48;
             var sources = motion(width, height, ChromaFormat.YUV420, 10, 6, 2, false, 0.004);
@@ -752,7 +757,7 @@ class ExtendedBPicturesTest {
         @ParameterizedTest(name = "{0} B pictures, look-ahead {1}")
         @MethodSource("bounds")
         @DisplayName("the look-ahead and the run limit of unreferenced B pictures bound the B pictures in a row, and the encoder holds the look-ahead's frames")
-        void lookaheadBound(int bFrames, int lookahead, int expected) {
+        void lookaheadBound(int bFrames, int lookahead, int expected) throws Exception {
             var width = 64;
             var height = 48;
             var options = options(H264Profile.HIGH_10, ChromaFormat.YUV420, 10, bFrames).lookahead(lookahead).build();
@@ -777,7 +782,8 @@ class ExtendedBPicturesTest {
     }
 
     /** Returns the bits and the mean luma PSNR of an encode at a quality, deblocking on. */
-    static double[] point(int width, int height, H264EncoderOptions options, List<Picture> sources, int depth) {
+    static double[] point(int width, int height, H264EncoderOptions options, List<Picture> sources, int depth)
+            throws Exception {
         var run = run(width, height, options, sources, true);
         var bits = 0L;
         for (var packet : run.packets()) {
@@ -825,7 +831,7 @@ class ExtendedBPicturesTest {
     @MethodSource("rdCases")
     @DisplayName("B pictures need fewer bits than P pictures alone at equal PSNR")
     void rateDistortion(H264Profile profile, ChromaFormat format, int depth, FieldOrder order,
-                        H264FieldCoding coding, int bFrames) {
+                        H264FieldCoding coding, int bFrames) throws Exception {
         var width = 128;
         var height = 96;
         var sources = motion(width, height, format, depth, 25, 8, order.isInterlaced(), 0.002);
@@ -867,7 +873,7 @@ class ExtendedBPicturesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("sliceCases")
     @DisplayName("B pictures divided by fixed slices and a slice size limit decode to the encoder's reconstruction")
-    void slices(H264FieldCoding coding) {
+    void slices(H264FieldCoding coding) throws Exception {
         var width = 96;
         var height = 64;
         // a macroblock pair of these pictures alone takes about 300 bytes
@@ -923,7 +929,7 @@ class ExtendedBPicturesTest {
 
     @Test
     @DisplayName("irregular frame timestamps keep decoding timestamps increasing and never after presentation")
-    void irregularTimestamps() {
+    void irregularTimestamps() throws Exception {
         var width = 64;
         var height = 48;
         var options = options(H264Profile.HIGH_10, ChromaFormat.YUV420, 10, 3).noPeriodicKeyframes().build();
@@ -934,7 +940,7 @@ class ExtendedBPicturesTest {
         var expected = new ArrayList<Long>();
         try (var encoder = new H264Encoder(width, height, options)) {
             encoder.wide().setDeblocking(false);
-            Consumer<Packet> sink = packet -> {
+            Throwing.Consumer<Packet> sink = packet -> {
                 packets.add(packet);
                 recon[(int) encoder.wide().lastDisplayIndex()] = encoder.wide().lastEncoderReconstruction();
             };
@@ -968,7 +974,7 @@ class ExtendedBPicturesTest {
     @ParameterizedTest(name = "{0} frames")
     @ValueSource(ints = {1, 2, 3, 4, 5})
     @DisplayName("streams shorter than a run of B pictures emit every frame at flush and decode exactly")
-    void shortStreams(int frames) {
+    void shortStreams(int frames) throws Exception {
         var width = 48;
         var height = 32;
         var options = options(H264Profile.HIGH_422, ChromaFormat.YUV422, 10, 3).fieldOrder(FieldOrder.TOP_FIRST)
@@ -990,7 +996,7 @@ class ExtendedBPicturesTest {
 
     @Test
     @DisplayName("an MP4 of a High 4:2:2 interlaced stream with B pictures passes the validators and decodes exactly")
-    void mp4() {
+    void mp4() throws Exception {
         var width = 64;
         var height = 64;
         var options = options(H264Profile.HIGH_422, ChromaFormat.YUV422, 10, 2)
@@ -1002,7 +1008,7 @@ class ExtendedBPicturesTest {
         byte[] config;
         try (var encoder = new H264Encoder(width, height, options)) {
             config = encoder.codecConfig().orElseThrow();
-            Consumer<Packet> sink = packet -> {
+            Throwing.Consumer<Packet> sink = packet -> {
                 packets.add(packet);
                 decoded[(int) encoder.wide().lastDisplayIndex()] = encoder.wide().lastReconstruction();
             };

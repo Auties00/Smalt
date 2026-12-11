@@ -9,6 +9,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -50,7 +51,7 @@ class WavMuxerTest {
     @ParameterizedTest(name = "{0} {2} channels {1}")
     @MethodSource("formats")
     @DisplayName("writes a header that WavDemuxer and ffprobe read back, with the samples intact")
-    void roundTrip(Codec codec, ChannelLayout layout, String ffmpegName, int tag, int formatSize) {
+    void roundTrip(Codec codec, ChannelLayout layout, String ffmpegName, int tag, int formatSize) throws Exception {
         var input = PcmPackets.tone(codec, 44_100, layout, 4410);
         var output = MuxSupport.toMemory(List.of(input.track()), input.packets(), WavMuxer::new);
         var header = ByteBuffer.wrap(output).order(ByteOrder.LITTLE_ENDIAN);
@@ -76,7 +77,7 @@ class WavMuxerTest {
 
     @Test
     @DisplayName("writes the fact sample count of float files")
-    void fact() {
+    void fact() throws Exception {
         var input = PcmPackets.tone(Codec.PCM_F32LE, 8000, ChannelLayout.MONO, 1234);
         var output = MuxSupport.toMemory(List.of(input.track()), input.packets(), WavMuxer::new);
         var text = new String(output, StandardCharsets.ISO_8859_1);
@@ -90,7 +91,7 @@ class WavMuxerTest {
     class Large {
         @Test
         @DisplayName("turns the JUNK chunk into ds64 once the RIFF size passes the limit")
-        void autoRf64() {
+        void autoRf64() throws Exception {
             var input = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.STEREO, 48_000);
             var sink = MediaSink.memory();
             MuxSupport.mux(List.of(input.track()), input.packets(), new WavMuxer(sink, WavMuxerOptions.defaults(), 1000));
@@ -107,7 +108,7 @@ class WavMuxerTest {
 
         @Test
         @DisplayName("always writes RF64 when asked, and rejects RF64 on a stream")
-        void alwaysRf64() {
+        void alwaysRf64() throws Exception {
             var input = PcmPackets.tone(Codec.PCM_S24LE, 48_000, ChannelLayout.MONO, 1000);
             var output = MuxSupport.toMemory(List.of(input.track()), input.packets(), sink -> new WavMuxer(sink, WavMuxerOptions.rf64()));
             assertEquals("RF64", new String(output, 0, 4, StandardCharsets.US_ASCII));
@@ -119,7 +120,7 @@ class WavMuxerTest {
 
         @Test
         @DisplayName("refuses to grow past 4 GiB without RF64")
-        void neverRf64() {
+        void neverRf64() throws Exception {
             var input = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.MONO, 4000);
             try (var muxer = new WavMuxer(MediaSink.memory(), WavMuxerOptions.builder()
                     .rf64Policy(WavMuxerOptions.Rf64.NEVER).build(), 3000)) {
@@ -132,7 +133,7 @@ class WavMuxerTest {
 
     @Test
     @DisplayName("writes unknown sizes to a stream, which WavDemuxer and ffmpeg read to the end")
-    void streaming() {
+    void streaming() throws Exception {
         var input = PcmPackets.tone(Codec.PCM_S16LE, 22_050, ChannelLayout.STEREO, 5000);
         var output = MuxSupport.toStream(List.of(input.track()), input.packets(), WavMuxer::new);
         var header = ByteBuffer.wrap(output).order(ByteOrder.LITTLE_ENDIAN);
@@ -146,7 +147,7 @@ class WavMuxerTest {
 
     @Test
     @DisplayName("writes no pad byte after an odd data chunk of unknown size, which a reader would take as data")
-    void streamingOdd() {
+    void streamingOdd() throws Exception {
         var input = PcmPackets.tone(Codec.PCM_U8, 8000, ChannelLayout.MONO, 1001);
         var output = MuxSupport.toStream(List.of(input.track()), input.packets(), WavMuxer::new);
         assertEquals(1, output.length % 2);
@@ -155,7 +156,7 @@ class WavMuxerTest {
 
     @Test
     @DisplayName("pads an odd data chunk and writes an empty file for a track without packets")
-    void padAndEmpty() {
+    void padAndEmpty() throws Exception {
         var input = PcmPackets.tone(Codec.PCM_U8, 8000, ChannelLayout.MONO, 1001);
         var output = MuxSupport.toMemory(List.of(input.track()), input.packets(), WavMuxer::new);
         assertEquals(0, output.length % 2);
@@ -182,7 +183,7 @@ class WavMuxerTest {
 
     @Test
     @DisplayName("rejects codecs WAV cannot carry, partial frames, a second track and late tracks")
-    void rejections() {
+    void rejections() throws Exception {
         assertThrows(IllegalArgumentException.class,
                 () -> new WavMuxer(MediaSink.memory()).addTrack(PcmPackets.tone(Codec.PCM_S16LE, 8000, ChannelLayout.MONO, 1)
                         .track().toBuilder().codec(Codec.VORBIS).build()));

@@ -35,7 +35,7 @@ class ColorFuzzTest {
     private static final int PIXELS = 256;
 
     @FuzzTest
-    void icc(byte[] data) {
+    void icc(byte[] data) throws Exception {
         var run = Fuzz.start("icc");
         var parsed = run.value("parse", () -> ColorProfile.parse(data));
         if (parsed.isEmpty()) {

@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -69,11 +70,13 @@ class TsAv1Test {
     }
 
     /** Muxes every packet of a demuxer into an MP4 held in memory. */
-    static byte[] toMp4(byte[] ts) {
+    static byte[] toMp4(byte[] ts) throws IOException, InterruptedException {
         try (var source = MediaSource.of(ts); var demuxer = new TsDemuxer(source)) {
             var sink = MediaSink.memory();
             try (var muxer = new Mp4Muxer(sink)) {
-                demuxer.tracks().forEach(muxer::addTrack);
+                for (var element : demuxer.tracks()) {
+                    muxer.addTrack(element);
+                }
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                     muxer.writePacket(packet);
                 }
@@ -88,7 +91,7 @@ class TsAv1Test {
     class RoundTrip {
         @Test
         @DisplayName("returns the MP4's track, timestamps, key frames and OBUs")
-        void packets() {
+        void packets() throws Exception {
             var input = av1Mp4();
             var original = ContainerProbe.demux(input, Containers::openDemuxer);
             var ts = TsMuxerTest.remux(input, TsMuxer::new);
@@ -124,7 +127,7 @@ class TsAv1Test {
 
         @Test
         @DisplayName("decodes in ffmpeg exactly like the source after TS and back")
-        void decodesAlike() {
+        void decodesAlike() throws Exception {
             var input = av1Mp4();
             var ts = TsMuxerTest.remux(input, TsMuxer::new);
             var mp4 = TsTesting.save("av1-back.mp4", toMp4(ts));
@@ -133,7 +136,7 @@ class TsAv1Test {
 
         @Test
         @DisplayName("writes the AV01 registration first and the AV1 video descriptor from av1C")
-        void descriptors() {
+        void descriptors() throws Exception {
             var input = av1Mp4();
             var ts = TsMuxerTest.remux(input, TsMuxer::new);
             var config = ContainerProbe.demux(input, Containers::openDemuxer).tracks().getFirst().codecConfig().orElseThrow();
@@ -149,7 +152,7 @@ class TsAv1Test {
 
         @Test
         @DisplayName("takes a last OBU without a size field and flags each key frame's first packet for priority")
-        void sizelessLastObu() {
+        void sizelessLastObu() throws Exception {
             var input = av1Mp4();
             var original = ContainerProbe.demux(input, Containers::openDemuxer);
             var source = original.tracks().getFirst();
@@ -183,7 +186,7 @@ class TsAv1Test {
 
         @Test
         @DisplayName("carries a new sequence header from a configuration change and announces it when read")
-        void configurationChange() {
+        void configurationChange() throws Exception {
             var first = ContainerProbe.demux(av1Mp4(), Containers::openDemuxer);
             var second = ContainerProbe.demux(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                     "testsrc2=size=128x96:rate=25:duration=1"), List.of("-c:v", "libaom-av1", "-cpu-used", "8", "-g", "10",
@@ -198,7 +201,9 @@ class TsAv1Test {
             var sink = MediaSink.memory();
             try (var muxer = new TsMuxer(sink)) {
                 muxer.addTrack(track);
-                firstPackets.forEach(muxer::writePacket);
+                for (var element : firstPackets) {
+                    muxer.writePacket(element);
+                }
                 for (var index = 0; index < secondPackets.size(); index++) {
                     var packet = secondPackets.get(index);
                     var pts = offset + other.timeBase().rescale(packet.pts(), track.timeBase());
@@ -233,7 +238,7 @@ class TsAv1Test {
 
         @Test
         @DisplayName("frames every OBU with a start code and never emulates one")
-        void startCodes() {
+        void startCodes() throws Exception {
             var ts = TsMuxerTest.remux(av1Mp4(), TsMuxer::new);
             var payloads = TsWriter.pesPayloads(ts, 0x100);
             assertFalse(payloads.isEmpty());
@@ -326,7 +331,7 @@ class TsAv1Test {
     class Emulation {
         @Test
         @DisplayName("returns OBUs full of zero runs byte for byte")
-        void zeroRuns() {
+        void zeroRuns() throws Exception {
             var input = av1Mp4();
             var original = ContainerProbe.demux(input, Containers::openDemuxer);
             var source = (VideoTrack) original.tracks().getFirst();
@@ -379,7 +384,7 @@ class TsAv1Test {
         private static final int PID = 0x101;
 
         /** Returns the sequence header OBU of the test stream, with its size field. */
-        private static byte[] sequenceHeader() {
+        private static byte[] sequenceHeader() throws Exception {
             var config = ContainerProbe.demux(av1Mp4(), Containers::openDemuxer).tracks().getFirst().codecConfig().orElseThrow();
             return Arrays.copyOfRange(config, 4, config.length);
         }
@@ -421,7 +426,7 @@ class TsAv1Test {
 
         @Test
         @DisplayName("groups access units into temporal units at their shown frame and adds size fields")
-        void accessUnits() {
+        void accessUnits() throws Exception {
             var sequence = sequenceHeader();
             var writer = new TsWriter();
             var start = 900_000L;
@@ -449,7 +454,7 @@ class TsAv1Test {
 
         @Test
         @DisplayName("delimits temporal units by their temporal delimiters when present")
-        void delimiters() {
+        void delimiters() throws Exception {
             var sequence = sequenceHeader();
             var writer = new TsWriter();
             var delimiter = tsObu(2);
@@ -468,7 +473,7 @@ class TsAv1Test {
 
         @Test
         @DisplayName("drops what precedes the first key frame and survives garbage between start codes")
-        void robustness() {
+        void robustness() throws Exception {
             var sequence = sequenceHeader();
             var writer = new TsWriter();
             writer.pes(PID, 0xBD, 0, -1, tsObu(6, 0x30, 1), false);

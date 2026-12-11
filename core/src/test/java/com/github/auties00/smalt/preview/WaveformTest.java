@@ -3,6 +3,7 @@ package com.github.auties00.smalt.preview;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -162,7 +163,7 @@ class WaveformTest {
 
     @Test
     @DisplayName("reads a file through the audio reader, mixed down at the requested rate")
-    void ofFile() {
+    void ofFile() throws IOException, InterruptedException {
         var file = Fixtures.ffmpeg("wav", List.of("-f", "lavfi", "-i",
                 "aevalsrc=0.5*sin(2*PI*220*t)*t/3|0.2*sin(2*PI*330*t):s=16000:d=3"), List.of("-c:a", "pcm_f32le"));
         var bytes = Fixtures.read(file);

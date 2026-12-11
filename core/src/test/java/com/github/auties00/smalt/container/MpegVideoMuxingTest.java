@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,11 +41,14 @@ class MpegVideoMuxingTest {
                 output);
     }
 
-    static byte[] mux(OutputContainer container, Track track, List<Packet> packets) {
+    static byte[] mux(OutputContainer container, Track track, List<Packet> packets) throws IOException,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
             muxer.addTrack(track);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return MuxSupport.validated(container.name().toLowerCase(java.util.Locale.ROOT), sink.toByteArray());
@@ -71,7 +75,7 @@ class MpegVideoMuxingTest {
             "mpeg1video, MATROSKA, true", "mpeg1video, MPEG_TS, true", "mpeg2video, MP4, false",
             "mpeg2video, MATROSKA, false", "mpeg2video, MPEG_TS, false"})
     @DisplayName("writes a file ffmpeg decodes to the source's frames and Smalt reads back packet for packet")
-    void remux(String codec, OutputContainer container, boolean withConfig) {
+    void remux(String codec, OutputContainer container, boolean withConfig) throws Exception {
         // the interlaced coding flags and bitexact in one -flags:v, which a later -flags:v would replace
         var file = source(codec, codec.equals("mpeg2video") ? List.of("-flags:v", "+ildct+ilme", "-top", "1",
                 "-pix_fmt", "yuv422p") : List.of());
@@ -107,7 +111,7 @@ class MpegVideoMuxingTest {
 
     @Test
     @DisplayName("puts the track's sequence header before transport stream key frames that carry none")
-    void transportStreamHeaders() {
+    void transportStreamHeaders() throws Exception {
         var original = ContainerProbe.demux(source("mpeg2video", List.of()), Containers::openDemuxer);
         var demuxedTrack = (VideoTrack) original.tracks().getFirst();
         var track = configured(demuxedTrack, original.packetsOf(demuxedTrack));

@@ -187,11 +187,11 @@ final class LosslessTransform {
      * @param fill         how a crop extension fills the blocks left and right of the image
      * @param perfect      whether to reject a transform that would leave edge blocks in place
      * @param trim         whether to drop the edge blocks that cannot be transformed
-     * @throws MediaException.Unsupported if {@code perfect} is set and the transform is not
-     *                                    perfect for this image
      * @throws IllegalArgumentException   if the crop region is empty, lies outside the image, or
      *                                    extends it under a transform, past the image or beyond
      *                                    65535 pixels per side
+     * @throws MediaException.Unsupported if {@code perfect} is set and the transform is not
+     *                                    perfect for this image
      */
     LosslessTransform(Orientation transform, int sourceWidth, int sourceHeight, int[] samplingX, int[] samplingY,
                       int components, int[] crop, boolean exactWidth, boolean exactHeight, JpegFill fill,

@@ -129,7 +129,7 @@ class Vp9VideoEncoderTest {
      * coded frame.
      */
     static Run encode(Vp9Setup config, IntFunction<YuvPicture> frames, int count, boolean keepRecon,
-                      IntPredicate forceKey, IntFunction<Vp9Setup> reconfigure) {
+                      IntPredicate forceKey, IntFunction<Vp9Setup> reconfigure) throws Exception {
         var packets = new ArrayList<Packet>();
         var recons = new ArrayList<byte[]>();
         var digest = md5();
@@ -170,7 +170,7 @@ class Vp9VideoEncoderTest {
         return new Run(packets, HexFormat.of().formatHex(digest.digest()), recons, w, h);
     }
 
-    static Run encode(Vp9Setup config, List<YuvPicture> frames) {
+    static Run encode(Vp9Setup config, List<YuvPicture> frames) throws Exception {
         return encode(config, frames::get, frames.size(), false, i -> false, null);
     }
 
@@ -256,7 +256,7 @@ class Vp9VideoEncoderTest {
         @MethodSource("configurations")
         @DisplayName("every frame decodes to the reconstruction with the module's decoder and ffmpeg")
         void decodes(String name, int width, int height, int speed, boolean errorResilient, int layers, int tiles,
-                     int threads, int bitrate) throws IOException {
+                     int threads, int bitrate) throws Exception {
             var config = with(config(width, height, bitrate), speed, errorResilient, layers, tiles, threads);
             var run = encode(config, Vp9TestVideo.synthesize(width, height, 30));
             assertEquals(30, run.packets().size());
@@ -266,7 +266,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("a natural clip at 640x480 decodes to the reconstruction, error resilient or not")
-        void naturalClip() throws IOException {
+        void naturalClip() throws Exception {
             var frames = clip("johnny480.yuv", 640, 480, 60);
             for (var errorResilient : new boolean[]{false, true}) {
                 var run = encode(with(config(640, 480, 600_000), 6, errorResilient, 1, 0, 1), frames, 60, true,
@@ -286,7 +286,7 @@ class Vp9VideoEncoderTest {
     class KeyFrames {
         @Test
         @DisplayName("forced key frames come mid-stream and decode on their own")
-        void forced() throws IOException {
+        void forced() throws Exception {
             var frames = Vp9TestVideo.synthesize(160, 96, 40);
             var run = encode(config(160, 96, 150_000), frames::get, frames.size(), true, i -> i == 13 || i == 29, null);
             for (var i = 0; i < run.packets().size(); i++) {
@@ -355,7 +355,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("periodic key frames follow the key frame interval")
-        void periodic() throws IOException {
+        void periodic() throws Exception {
             var c = config(96, 64, 120_000);
             c = Vp9Setup.of(96, 64, c.frameRate(), c.timeBase(), c.bitrate(), 2, 52, 10, 6, false, true, 1,
                     false, 1000, 500, 600, 0, 1);
@@ -417,7 +417,7 @@ class Vp9VideoEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("colors")
         @DisplayName("4:2:0 pictures in another matrix or range are converted to the signaled BT.601 limited range")
-        void converted(String name, ColorInfo color) {
+        void converted(String name, ColorInfo color) throws Exception {
             var source = tiles();
             var input = ImageOps.toYuv(source, ChromaFormat.YUV420, color);
             var options = Vp9EncoderOptions.builder().bitrate(4_000_000).quantizers(2, 8).build();
@@ -482,7 +482,7 @@ class Vp9VideoEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("configurations")
         @DisplayName("quantizer 0 codes lossless frames that decode to the source")
-        void decodesToSource(String name, int width, int height, int speed, int threads) throws IOException {
+        void decodesToSource(String name, int width, int height, int speed, int threads) throws Exception {
             var frames = Vp9TestVideo.synthesize(width, height, 8);
             var setup = Vp9Setup.of(width, height, new Rational(30, 1), new Rational(1, 30), 20_000_000, 0, 0, 0,
                     speed, false, true, 1, false, 1000, 500, 600, 0, threads);
@@ -500,7 +500,7 @@ class Vp9VideoEncoderTest {
     class Threads {
         @Test
         @DisplayName("the stream is the same for one and several threads, with one or several tiles")
-        void deterministic() {
+        void deterministic() throws Exception {
             var frames = Vp9TestVideo.synthesize(640, 360, 20);
             for (var tiles : new int[]{0, 1}) {
                 var single = encode(with(config(640, 360, 500_000), 6, false, 1, tiles, 1), frames);
@@ -524,7 +524,8 @@ class Vp9VideoEncoderTest {
         static final int SEGMENT = 75;
 
         /** Encodes a clip whose bitrate steps every {@link #SEGMENT} frames, returning each frame's bits (0 if dropped). */
-        static long[] encodeSteps(String clip, int width, int height, int[] steps, boolean dropFrames) throws IOException {
+        static long[] encodeSteps(String clip, int width, int height, int[] steps, boolean dropFrames)
+                throws Exception {
             var count = SEGMENT * steps.length;
             var frames = clip(clip, width, height, count);
             var base = Vp9Setup.of(width, height, new Rational(30, 1), new Rational(1, 30), steps[0], 2, 52, 0,
@@ -588,7 +589,7 @@ class Vp9VideoEncoderTest {
         @ParameterizedTest(name = "{1}x{2}")
         @MethodSource("reachable")
         @DisplayName("each second after the first of a reachable bitrate step is within 8 percent of the target")
-        void steps(String clip, int width, int height, int[] steps) throws IOException {
+        void steps(String clip, int width, int height, int[] steps) throws Exception {
             var windows = windows(encodeSteps(clip, width, height, steps, false), steps);
             var report = describe(windows, steps);
             System.out.print(width + "x" + height + System.lineSeparator() + report);
@@ -605,7 +606,7 @@ class Vp9VideoEncoderTest {
          */
         @Test
         @DisplayName("the unreachable 128 kbit/s call step at 1280x720 is met by dropping frames")
-        void unreachable() throws IOException {
+        void unreachable() throws Exception {
             var count = 270;
             var frames = clip("johnny720.yuv", 1280, 720, count);
             var config = Vp9Setup.of(1280, 720, new Rational(30, 1), new Rational(1, 30), 128_000, 2, 52, 0,
@@ -627,7 +628,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("an unreachable bitrate drops frames only when dropping is enabled")
-        void drops() throws IOException {
+        void drops() throws Exception {
             var frames = Vp9TestVideo.synthesize(320, 240, 60);
             var c = config(320, 240, 8_000);
             var run = encode(c, frames);
@@ -735,7 +736,7 @@ class Vp9VideoEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("contents")
         @DisplayName("extreme content at extreme bitrates decodes to the reconstruction")
-        void extremeContent(String name, int kind) throws IOException {
+        void extremeContent(String name, int kind) throws Exception {
             var random = new Random(kind);
             var frames = new ArrayList<YuvPicture>();
             for (var i = 0; i < 20; i++) {
@@ -763,7 +764,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("RGBA and 4:4:4 pictures are converted")
-        void otherPictures() {
+        void otherPictures() throws Exception {
             var rgba = new byte[64 * 32 * 4];
             for (var i = 0; i < rgba.length; i++) {
                 rgba[i] = (byte) (i * 7);
@@ -799,7 +800,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("bitrate, frame rate, quantizer, speed and dropping changes on a running stream keep it decodable")
-        void reconfigurations() throws IOException {
+        void reconfigurations() throws Exception {
             var frames = Vp9TestVideo.synthesize(160, 96, 60);
             var base = config(160, 96, 200_000);
             var random = new Random(3);
@@ -833,7 +834,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("a dropped frame yields no packet and counts as dropped")
-        void droppedFrame() {
+        void droppedFrame() throws Exception {
             var frames = Vp9TestVideo.synthesize(320, 240, 30);
             var c = Vp9Setup.of(320, 240, new Rational(30, 1), new Rational(1, 30), 2_000, 2, 52, 0, 6, true,
                     true, 1, true, 1000, 0, 600, 0, 1);

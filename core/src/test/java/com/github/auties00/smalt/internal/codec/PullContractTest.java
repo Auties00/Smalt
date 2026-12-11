@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.ScriptedVideoDecoder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -178,10 +179,10 @@ class PullContractTest {
 
         @Test
         @DisplayName("with alpha keeps a frame's alpha plane until the next call, and its failures after its frames")
-        void alpha() {
+        void alpha() throws Exception {
             var color = new ScriptedVideoDecoder() {
                 @Override
-                protected void script(Packet packet, Consumer<VideoFrame> output) {
+                protected void script(Packet packet, Consumer<VideoFrame> output) throws MediaException {
                     for (var index = 0; index < packet.data().length; index++) {
                         output.accept(new VideoFrame(YuvPicture.allocate(2, 2, ChromaFormat.YUV420, false,
                                 ColorInfo.BT601_LIMITED), packet.pts() + index, 1, true, FrameSideData.NONE, index == 1));

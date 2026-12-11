@@ -17,6 +17,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -44,13 +45,13 @@ class Mp3DecoderTest {
     /** Two float decoders of the same normative synthesis differ only by rounding. */
     static final Tolerance TOLERANCE = Tolerance.snr(90).and(Tolerance.iso11172(Tolerance.Iso11172Accuracy.FULL));
 
-    static AudioPipeline.Decoded decode(Path file) {
+    static AudioPipeline.Decoded decode(Path file) throws Exception {
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(Fixtures.read(file)))) {
             return AudioPipeline.decode(demuxer, Mp3Decoder::new);
         }
     }
 
-    static double assertMatchesFfmpeg(Path file) {
+    static double assertMatchesFfmpeg(Path file) throws Exception {
         var ours = decode(file);
         var trimmed = ours.trimmed();
         // ffmpeg's float decoder is the like-for-like oracle
@@ -87,7 +88,7 @@ class Mp3DecoderTest {
     @ParameterizedTest(name = "{0} Hz, {1} ch, {2} kbit/s")
     @MethodSource("constantBitrate")
     @DisplayName("constant bitrate LAME streams match ffmpeg at every sample rate")
-    void cbr(int rate, int channels, int kbps) {
+    void cbr(int rate, int channels, int kbps) throws Exception {
         assertMatchesFfmpeg(Mp3Fixtures.lame(rate, channels, 1.7, "-b:a", kbps + "k"));
     }
 
@@ -101,26 +102,26 @@ class Mp3DecoderTest {
     @ParameterizedTest(name = "{0} Hz, {1} ch, V{2}")
     @MethodSource("variableBitrate")
     @DisplayName("variable bitrate LAME streams match ffmpeg")
-    void vbr(int rate, int channels, int quality) {
+    void vbr(int rate, int channels, int quality) throws Exception {
         assertMatchesFfmpeg(Mp3Fixtures.lame(rate, channels, 1.9, "-q:a", Integer.toString(quality)));
     }
 
     @Test
     @DisplayName("an average bitrate stream matches ffmpeg")
-    void abr() {
+    void abr() throws Exception {
         assertMatchesFfmpeg(Mp3Fixtures.lame(44100, 2, 2.1, "-abr", "1", "-b:a", "112k"));
     }
 
     @Test
     @DisplayName("a stream coded with plain (not joint) stereo matches ffmpeg")
-    void plainStereo() {
+    void plainStereo() throws Exception {
         assertMatchesFfmpeg(Mp3Fixtures.lame(44100, 2, 1.3, "-b:a", "128k", "-joint_stereo", "0"));
     }
 
     @ParameterizedTest(name = "{0} Hz")
     @org.junit.jupiter.params.provider.ValueSource(ints = {44100, 22050, 8000})
     @DisplayName("a stream without a Xing frame matches ffmpeg untrimmed")
-    void withoutXing(int rate) {
+    void withoutXing(int rate) throws Exception {
         var file = Mp3Fixtures.lame(rate, 2, 1.4, "-b:a", "64k", "-write_xing", "0");
         var decoded = decode(file);
         assertEquals(0, decoded.track().skipSamples());
@@ -130,13 +131,13 @@ class Mp3DecoderTest {
 
     @Test
     @DisplayName("a very short stream of a few frames matches ffmpeg")
-    void shortStream() {
+    void shortStream() throws Exception {
         assertMatchesFfmpeg(Mp3Fixtures.lame(44100, 2, 0.05, "-b:a", "128k"));
     }
 
     @Test
     @DisplayName("dual-channel Layer III frames decode exactly like the same frames marked stereo")
-    void dualChannel() {
+    void dualChannel() throws Exception {
         var stereo = Fixtures.read(Mp3Fixtures.lame(44100, 2, 1.0, "-b:a", "160k", "-joint_stereo", "0", "-write_xing", "0",
                 "-id3v2_version", "0"));
         var dual = stereo.clone();
@@ -157,7 +158,7 @@ class Mp3DecoderTest {
         assertArrayEquals(expected, actual);
     }
 
-    static float[] decodeBytes(byte[] data) {
+    static float[] decodeBytes(byte[] data) throws Exception {
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(data))) {
             return AudioPipeline.decode(demuxer, Mp3Decoder::new).interleaved();
         }
@@ -172,7 +173,7 @@ class Mp3DecoderTest {
 
         @Test
         @DisplayName("several frames in one packet decode like one frame per packet")
-        void multipleFramesPerPacket() {
+        void multipleFramesPerPacket() throws Exception {
             var file = Mp3Fixtures.lame(44100, 2, 0.5, "-b:a", "128k", "-write_xing", "0", "-id3v2_version", "0");
             var data = Fixtures.read(file);
             var perFrame = decodeBytes(data);
@@ -186,7 +187,7 @@ class Mp3DecoderTest {
 
         @Test
         @DisplayName("reports the first frame's format and rejects a packet without a header")
-        void formatAndGarbage() {
+        void formatAndGarbage() throws Exception {
             var data = Fixtures.read(Mp3Fixtures.lame(22050, 1, 0.2, "-b:a", "32k", "-write_xing", "0", "-id3v2_version", "0"));
             try (var decoder = new Mp3Decoder(track(Codec.MP3))) {
                 assertEquals(0, decoder.sampleRate());
@@ -227,7 +228,7 @@ class Mp3DecoderTest {
 
         @Test
         @DisplayName("a frame whose reservoir precedes the stream decodes to a full frame of silence")
-        void missingReservoir() {
+        void missingReservoir() throws Exception {
             var data = Fixtures.read(Mp3Fixtures.lame(44100, 2, 1.0, "-b:a", "96k", "-write_xing", "0", "-id3v2_version", "0"));
             var packets = new ArrayList<Packet>();
             try (var demuxer = new MpegAudioDemuxer(MediaSource.of(data))) {
@@ -280,7 +281,7 @@ class Mp3DecoderTest {
 
         @Test
         @DisplayName("apply their limits to every frame and ignore the preferred sample rate")
-        void limits() {
+        void limits() throws Exception {
             try (var decoder = new Mp3Decoder(track(), AudioDecoderOptions.builder().preferredSampleRate(8000).build())) {
                 var frames = new int[1];
                 Codecs.decode(decoder, stereoFrame(), buffer -> frames[0] += buffer.frames());

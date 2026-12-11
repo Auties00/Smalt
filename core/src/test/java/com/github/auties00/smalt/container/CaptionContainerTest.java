@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -60,7 +61,7 @@ class CaptionContainerTest {
 
     @Test
     @DisplayName("carries captions as QuickTime c608 and c708 tracks")
-    void roundTrip() {
+    void roundTrip() throws Exception {
         var tracks = List.<Track>of(track(2, Codec.CEA_608), track(3, Codec.CEA_708));
         var packets = new ArrayList<Packet>();
         var cc = captions(2);

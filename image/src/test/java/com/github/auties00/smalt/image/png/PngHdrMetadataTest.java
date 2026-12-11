@@ -60,7 +60,7 @@ class PngHdrMetadataTest {
     @CsvSource({"pq-clli_none-mdcv_none,false,false", "pq-clli_100-mdcv_p3_5000,true,true",
             "pq-clli_500-mdcv_none,true,false", "pq-clli_none-mdcv_rec2020_5000,false,true"})
     @DisplayName("reports the PQ color space with the content light level and mastering display the chunks store")
-    void hdrMetadata(String name, boolean lightLevel, boolean mastering) {
+    void hdrMetadata(String name, boolean lightLevel, boolean mastering) throws IOException, InterruptedException {
         var file = read("png-wpt-" + name + ".png");
         var image = PngDecoder.decode(MediaSource.of(file), ImageDecoderOptions.defaults());
         var profile = image.colorProfile().orElseThrow();
@@ -102,7 +102,7 @@ class PngHdrMetadataTest {
 
     @Test
     @DisplayName("describes a Display P3 cICP chunk by its code points, over an iCCP profile too")
-    void cicp() {
+    void cicp() throws IOException, InterruptedException {
         // png/cicp-chunk.html and png/cICP-wins.html: cICP 12, 13, 0, 1 (SMPTE EG 432 primaries, the sRGB transfer,
         // RGB, full range) declares Display P3, and takes precedence over the file's iCCP profile
         var expected = com.github.auties00.smalt.image.color.ColorProfile.of(new ColorInfo(
@@ -120,7 +120,7 @@ class PngHdrMetadataTest {
 
     @Test
     @DisplayName("applies the cICP chunk to the frames of an animation stored only in fdAT chunks")
-    void fdatInheritsCicp() {
+    void fdatInheritsCicp() throws IOException, InterruptedException {
         // png/apng/fDAT-inherits-cICP.html: an APNG whose default image is not part of the animation and whose
         // frame is in an fdAT chunk, after a cICP chunk declaring Display P3, which applies to that frame too
         var file = read("png-wpt-apng-062-fdAT-inherits-cICP.png");
@@ -146,7 +146,7 @@ class PngHdrMetadataTest {
 
     @Test
     @DisplayName("reads the eXIf chunk's orientation and its Exif block")
-    void exifOrientation() {
+    void exifOrientation() throws IOException, InterruptedException {
         // png/exif-chunk.html: the eXIf chunk holds a big-endian TIFF structure whose IFD0 Orientation is 6 (the
         // 0th row on the right, the 0th column at the top: turn 90 degrees clockwise to display)
         var file = read("png-wpt-exif-orientation-bottom-right.png");

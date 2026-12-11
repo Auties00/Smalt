@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -61,7 +62,7 @@ class MatroskaMuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputs")
     @DisplayName("remuxes every packet, keeps timing within a tick and decodes cleanly with ffmpeg")
-    void remux(String name, String extension, List<String> codecs, boolean webm) {
+    void remux(String name, String extension, List<String> codecs, boolean webm) throws Exception {
         var input = Fixtures.read(Fixtures.testVideo(extension, 160, 120, 1.5, codecs));
         var source = MuxSupport.demux(input);
         var output = MuxSupport.toMemory(source.tracks(), source.order(), sink -> new MatroskaMuxer(sink, optionsFor(webm)));
@@ -89,7 +90,7 @@ class MatroskaMuxerTest {
 
     @Test
     @DisplayName("writes the same blocks to a stream, with an unknown segment size and no Cues")
-    void streaming() {
+    void streaming() throws Exception {
         var input = Fixtures.read(Fixtures.testVideo("webm", 160, 120, 1, List.of("-c:v", "libvpx-vp9", "-deadline", "realtime",
                 "-cpu-used", "8", "-c:a", "libopus")));
         var source = MuxSupport.demux(input);
@@ -106,7 +107,7 @@ class MatroskaMuxerTest {
 
     @Test
     @DisplayName("writes live WebM with unknown-size clusters, block by block, on any sink")
-    void live() {
+    void live() throws Exception {
         var input = Fixtures.read(Fixtures.testVideo("webm", 160, 120, 1, List.of("-c:v", "libvpx-vp9", "-deadline", "realtime",
                 "-cpu-used", "8", "-c:a", "libopus")));
         var source = MuxSupport.demux(input);
@@ -123,7 +124,7 @@ class MatroskaMuxerTest {
 
     @Test
     @DisplayName("remuxes Ogg Opus to WebM with the pre-skip as CodecDelay and the end trim as DiscardPadding")
-    void oggOpus() {
+    void oggOpus() throws Exception {
         var input = Fixtures.read(Fixtures.tone("ogg", 440, 48_000, 2, 1.01, List.of("-c:a", "libopus")));
         var source = MuxSupport.demux(input);
         var output = MuxSupport.toMemory(source.tracks(), source.order(), sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.webm()));
@@ -151,7 +152,7 @@ class MatroskaMuxerTest {
     @ParameterizedTest(name = "{0} samples")
     @org.junit.jupiter.params.provider.ValueSource(ints = {1, 1000, 69_999, 70_000, 70_001})
     @DisplayName("ends the segment Duration on the last sample, finer than a millisecond, so no sample is cut")
-    void exactDuration(int samples) {
+    void exactDuration(int samples) throws IOException, InterruptedException {
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(new Rational(1, 44_100))
                 .sampleRate(44_100).layout(ChannelLayout.MONO).build();
         var sink = MediaSink.memory();
@@ -173,7 +174,7 @@ class MatroskaMuxerTest {
 
     @Test
     @DisplayName("produces byte-identical output for the same input")
-    void deterministic() {
+    void deterministic() throws Exception {
         var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 1, List.of("-c:v", "libx264", "-c:a", "aac")));
         var source = MuxSupport.demux(input);
         var first = MuxSupport.toMemory(source.tracks(), source.order(), MatroskaMuxer::new);
@@ -186,7 +187,7 @@ class MatroskaMuxerTest {
     class Description {
         @Test
         @DisplayName("writes language, flags, color and frame rate")
-        void metadata() {
+        void metadata() throws IOException, InterruptedException {
             var input = Fixtures.read(Fixtures.testVideo("webm", 160, 120, 1, List.of("-c:v", "libvpx-vp9", "-deadline", "realtime",
                     "-cpu-used", "8", "-c:a", "libopus")));
             var source = MuxSupport.demux(input);
@@ -209,7 +210,9 @@ class MatroskaMuxerTest {
             try (var muxer = new MatroskaMuxer(sink, MatroskaMuxerOptions.webm().toBuilder().title("title").build())) {
                 muxer.addTrack(colored, EnumSet.of(TrackDisposition.DEFAULT));
                 muxer.addTrack(audio, EnumSet.of(TrackDisposition.FORCED, TrackDisposition.COMMENTARY));
-                source.order().forEach(muxer::writePacket);
+                for (var element : source.order()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var result = MuxSupport.demux(sink.toByteArray());
@@ -230,7 +233,7 @@ class MatroskaMuxerTest {
 
         @Test
         @DisplayName("synthesizes the AV1 CodecPrivate from the sequence header of a track without a configuration")
-        void av1WithoutConfiguration() {
+        void av1WithoutConfiguration() throws Exception {
             var input = Fixtures.read(Fixtures.ffmpeg("webm", List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=10:duration=1"),
                     List.of("-c:v", "libaom-av1", "-cpu-used", "8", "-usage", "realtime")));
             var source = MuxSupport.demux(input);
@@ -253,7 +256,7 @@ class MatroskaMuxerTest {
     class Edges {
         @Test
         @DisplayName("writes a valid file for a track without packets")
-        void emptyTrack() {
+        void emptyTrack() throws Exception {
             var track = pcmTrack(1);
             var output = MuxSupport.toMemory(List.of(track), List.of(), MatroskaMuxer::new);
             var structure = MatroskaStructure.check(output);
@@ -272,7 +275,7 @@ class MatroskaMuxerTest {
 
         @Test
         @DisplayName("writes many tracks and interleaves them by time")
-        void manyTracks() {
+        void manyTracks() throws Exception {
             var tracks = new ArrayList<Track>();
             var packets = new ArrayList<Packet>();
             for (var id = 0; id < 24; id++) {
@@ -293,7 +296,7 @@ class MatroskaMuxerTest {
 
         @Test
         @DisplayName("writes blocks in decoding order when a video encoder holds frames back behind the audio")
-        void delayedVideo() {
+        void delayedVideo() throws Exception {
             // 10 s of 30 fps video released the way a 35-frame lookahead coding 16-frame groups releases
             // it (each group 1.2 to 1.7 s after its first frame), interleaved with 20 ms audio packets
             var video = VideoTrack.builder().id(1).codec(Codec.VP8).timeBase(new Rational(1, 90_000))
@@ -327,7 +330,7 @@ class MatroskaMuxerTest {
 
         @Test
         @DisplayName("splits clusters when timestamps jump beyond the 16-bit block offset")
-        void timestampJumps() {
+        void timestampJumps() throws Exception {
             var track = pcmTrack(0);
             var packets = new ArrayList<Packet>();
             for (var index = 0; index < 20; index++) {
@@ -343,7 +346,7 @@ class MatroskaMuxerTest {
 
         @Test
         @DisplayName("shifts negative start times to zero")
-        void negativeStart() {
+        void negativeStart() throws Exception {
             var track = pcmTrack(0);
             var packets = List.of(new Packet(0, new byte[1920], -960, -960, 960, true), new Packet(0, new byte[1920], 0, 0, 960, true));
             var result = MuxSupport.demux(MuxSupport.toMemory(List.of(track), packets, MatroskaMuxer::new));
@@ -373,7 +376,7 @@ class MatroskaMuxerTest {
 
         @Test
         @DisplayName("rejects H.264 in WebM, undeclared tracks and tracks added late")
-        void rejections() {
+        void rejections() throws IOException, InterruptedException {
             var h264 = VideoTrack.builder()
                     .id(0)
                     .codec(Codec.H264)
@@ -419,7 +422,8 @@ class MatroskaMuxerTest {
     @ParameterizedTest(name = "{0} Hz, SBR {1}, time base {2}")
     @MethodSource("aacTrims")
     @DisplayName("declares the AAC frame as DefaultDuration and trims only a shortened last packet with DiscardPadding")
-    void aacDiscardPadding(int coreRate, int outputRate, Rational timeBase, int frameSamples, int lastSamples) {
+    void aacDiscardPadding(int coreRate, int outputRate, Rational timeBase, int frameSamples, int lastSamples)
+            throws IOException, InterruptedException {
         var rate = outputRate == 0 ? coreRate : outputRate;
         var track = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(timeBase)
                 .codecConfig(com.github.auties00.smalt.internal.codec.AudioConfigs.audioSpecificConfig(2, coreRate, 2,

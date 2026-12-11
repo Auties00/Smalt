@@ -48,7 +48,7 @@ class Eac3EncoderTest {
     @TempDir
     Path directory;
 
-    static List<Packet> encode(Eac3EncoderOptions options, AudioBuffer input) {
+    static List<Packet> encode(Eac3EncoderOptions options, AudioBuffer input) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Eac3Encoder(options)) {
             Codecs.encode(encoder, input, packets::add);
@@ -87,7 +87,7 @@ class Eac3EncoderTest {
                 "2.0, 48000, 3000000, 1, 55",
                 "2.0, 48000, 64000, 6, 20"})
         @DisplayName("round-trip through Smalt and decode cleanly in ffmpeg")
-        void roundTrip(String name, int sampleRate, int bitrate, int blocks, double floor) {
+        void roundTrip(String name, int sampleRate, int bitrate, int blocks, double floor) throws Exception {
             var layout = Ac3EncoderTest.LAYOUTS.get(name);
             var options = Eac3EncoderOptions.of(sampleRate, layout).toBuilder().blocksPerFrame(blocks).bitrate(bitrate).build();
             assertEquals(256 * blocks, options.frameSize());
@@ -126,7 +126,7 @@ class Eac3EncoderTest {
 
         @Test
         @DisplayName("match the AC-3 encoder's quality at the same rate with six blocks per frame")
-        void againstAc3() {
+        void againstAc3() throws Exception {
             var layout = ChannelLayout.SURROUND_5_1;
             var input = Ac3EncoderTest.signal(layout, 48000, 1.5);
             var enhanced = Ac3EncoderTest.roundTripSnr(input, Ac3TestSupport.decode(Ac3EncoderTest.concatenate(
@@ -140,7 +140,7 @@ class Eac3EncoderTest {
 
         @Test
         @DisplayName("probe as E-AC-3 in ffprobe at the configured bit rate")
-        void probe() {
+        void probe() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var layout = ChannelLayout.SURROUND_5_1;
             var options = Eac3EncoderOptions.of(48000, layout).toBuilder().bitrate(768000).build();
@@ -256,7 +256,7 @@ class Eac3EncoderTest {
     /**
      * Returns the program of a pinned FATE stream, decoded by Smalt, cut to a duration.
      */
-    static AudioBuffer program(int sample, double seconds) {
+    static AudioBuffer program(int sample, double seconds) throws Exception {
         var decoded = Ac3TestSupport.decode(Ac3TestSupport.read(Ac3TestSupport.SAMPLES.get(sample).file()),
                 Ac3DecoderOptions.fullRange());
         var frames = Math.min(decoded.frames(), (int) (48000 * seconds));
@@ -355,7 +355,7 @@ class Eac3EncoderTest {
                 "2.0, 192000, -1, -1", "5.1, 256000, 85, 157", "5.1, 320000, 109, 181", "5.1, 448000, 133, 181",
                 "5.1, 640000, -1, -1", "1.0, 48000, 85, 157"})
         @DisplayName("extend the band from 44 to 92 kbit/s per full-bandwidth channel, from higher up at higher rates")
-        void tiers(String name, int bitrate, int begin, int end) {
+        void tiers(String name, int bitrate, int begin, int end) throws Exception {
             var layout = Ac3EncoderTest.LAYOUTS.get(name);
             var input = Ac3EncoderTest.signal(layout, 48000, 0.3);
             var options = Eac3EncoderOptions.of(48000, layout).toBuilder().bitrate(bitrate).build();
@@ -372,7 +372,7 @@ class Eac3EncoderTest {
         @ParameterizedTest(name = "{1} bit/s, {2} blocks per frame")
         @CsvSource({"4, 96000, 6", "4, 128000, 6", "5, 128000, 6", "4, 128000, 1"})
         @DisplayName("raise the SNR below the extension region of film sound")
-        void gain(int sample, int bitrate, int blocks) {
+        void gain(int sample, int bitrate, int blocks) throws Exception {
             var input = program(sample, 4);
             var options = Eac3EncoderOptions.of(48000, input.layout()).toBuilder().bitrate(bitrate).blocksPerFrame(blocks).build();
             var begin = StreamInspector.frames(Ac3EncoderTest.concatenate(encode(options, input))).getFirst().spxBegin();
@@ -387,7 +387,7 @@ class Eac3EncoderTest {
 
         @Test
         @DisplayName("decode in ffmpeg as in Smalt below the extension, with the same band energies above it")
-        void ffmpeg() {
+        void ffmpeg() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = Ac3EncoderTest.stereoMusic(48000, 4);
             // ffmpeg 7.1 synthesizes the short blocks of the second channel differently, so no switching
@@ -412,7 +412,7 @@ class Eac3EncoderTest {
     class Dependent {
         @Test
         @DisplayName("code 7.1 as a 5.1 downmix and a dependent substream with the side and back pairs")
-        void surround71() {
+        void surround71() throws Exception {
             var layout = ChannelLayout.SURROUND_7_1;
             var input = Ac3EncoderTest.signal(layout, 48000, 1.5);
             var options = Eac3EncoderOptions.of(48000, layout);
@@ -450,7 +450,7 @@ class Eac3EncoderTest {
 
         @Test
         @DisplayName("probe as 7.1 in ffprobe and decode in ffmpeg as in Smalt")
-        void ffmpeg() {
+        void ffmpeg() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var layout = ChannelLayout.SURROUND_7_1;
             var input = Ac3EncoderTest.signal(layout, 48000, 1);
@@ -485,7 +485,7 @@ class Eac3EncoderTest {
                 "0x0600, FRONT_LEFT_OF_CENTER FRONT_RIGHT_OF_CENTER BACK_LEFT BACK_RIGHT, false"
         })
         @DisplayName("name the locations of a custom channel map, keep the core surrounds, and match ffmpeg's layout")
-        void customMap(String map, String locations, boolean ffmpegSides) {
+        void customMap(String map, String locations, boolean ffmpegSides) throws Exception {
             var channelMap = Integer.decode(map);
             var relabeled = Arrays.stream(locations.split(" ")).map(Speaker::valueOf).toList();
             var layout = ChannelLayout.SURROUND_7_1;
@@ -621,7 +621,7 @@ class Eac3EncoderTest {
     class HybridTransform {
         @Test
         @DisplayName("code stationary channels of film sound when allowed, raising the SNR, and decode cleanly in ffmpeg")
-        void allowed() {
+        void allowed() throws Exception {
             var input = program(4, 4);
             var options = Eac3EncoderOptions.of(48000, input.layout()).toBuilder().bitrate(128000).spectralExtension(false).build();
             var plainStream = Ac3EncoderTest.concatenate(encode(options, input));
@@ -645,7 +645,7 @@ class Eac3EncoderTest {
     class PreNoise {
         @Test
         @DisplayName("send onset locations when allowed, lowering the error ahead of the onsets, and decode cleanly in ffmpeg")
-        void allowed() {
+        void allowed() throws Exception {
             var input = onsets(ChannelLayout.STEREO, 4);
             var options = Eac3EncoderOptions.defaults().toBuilder().bitrate(128000).blockSwitching(false).build();
             var plainStream = Ac3EncoderTest.concatenate(encode(options, input));
@@ -718,7 +718,7 @@ class Eac3EncoderTest {
                 "7.1.4, FRONT_LEFT FRONT_RIGHT FRONT_CENTER LOW_FREQUENCY BACK_LEFT BACK_RIGHT SIDE_LEFT SIDE_RIGHT TOP_FRONT_LEFT TOP_FRONT_RIGHT TOP_BACK_LEFT TOP_BACK_RIGHT, b800 0210 0004",
                 "11.1, FRONT_LEFT FRONT_RIGHT FRONT_CENTER LOW_FREQUENCY BACK_LEFT BACK_RIGHT FRONT_LEFT_OF_CENTER FRONT_RIGHT_OF_CENTER SIDE_LEFT SIDE_RIGHT WIDE_LEFT WIDE_RIGHT, f800 0600 0020"})
         @DisplayName("code every channel through dependent substreams with custom channel maps, a tone per channel decoding in its place")
-        void tones(String name, String names, String maps) {
+        void tones(String name, String names, String maps) throws Exception {
             var layout = speakers(names);
             var options = Eac3EncoderOptions.of(48000, layout);
             assertEquals(layout, options.layout());
@@ -765,7 +765,7 @@ class Eac3EncoderTest {
 
         @Test
         @DisplayName("mix extra channels into the core only while one dependent substream carries them")
-        void core() {
+        void core() throws Exception {
             var layout = speakers("FRONT_LEFT FRONT_RIGHT FRONT_CENTER LOW_FREQUENCY BACK_CENTER SIDE_LEFT SIDE_RIGHT");
             var input = Eac3EncoderTest.tones(layout, 2);
             var stream = Ac3EncoderTest.concatenate(encode(Eac3EncoderOptions.of(48000, layout), input));
@@ -782,7 +782,7 @@ class Eac3EncoderTest {
 
         @Test
         @DisplayName("bound the bit rate by the frames of every substream")
-        void bitrates() {
+        void bitrates() throws Exception {
             var layout = speakers("FRONT_LEFT FRONT_RIGHT FRONT_CENTER LOW_FREQUENCY BACK_LEFT BACK_RIGHT SIDE_LEFT SIDE_RIGHT "
                     + "TOP_FRONT_LEFT TOP_FRONT_RIGHT TOP_BACK_LEFT TOP_BACK_RIGHT");
             var options = Eac3EncoderOptions.of(48000, layout);
@@ -805,7 +805,7 @@ class Eac3EncoderTest {
     class EnhancedCoupling {
         @Test
         @DisplayName("is off by default, codes the coupled bands with amplitudes when allowed, and keeps the quality of standard coupling")
-        void allowed() {
+        void allowed() throws Exception {
             assertFalse(Eac3EncoderOptions.defaults().enhancedCoupling());
             var input = Eac3MediaFoundationTest.coupledStereo(6);
             var standard = Eac3EncoderOptions.defaults().toBuilder().bitrate(96000).spectralExtension(false).build();
@@ -826,7 +826,7 @@ class Eac3EncoderTest {
         @ParameterizedTest(name = "{0} channels at {1} bit/s, spectral extension {2}")
         @CsvSource({"2, 96000, true, 30", "6, 256000, true, 300", "6, 224000, false, 300"})
         @DisplayName("code enhanced coupling with spectral extension and with the coupled channel flags of multichannel programs")
-        void layouts(int channels, int bitrate, boolean spectralExtension, int least) {
+        void layouts(int channels, int bitrate, boolean spectralExtension, int least) throws Exception {
             var layout = channels == 2 ? ChannelLayout.STEREO : ChannelLayout.SURROUND_5_1;
             var frames = 48000 * 4;
             var planes = new float[channels][frames];
@@ -866,7 +866,7 @@ class Eac3EncoderTest {
         @ParameterizedTest(name = "{0} blocks per frame")
         @CsvSource({"6, 1", "3, 3"})
         @DisplayName("holds each frame until the frames its data concerns are coded, then emits every packet in order")
-        void lookahead(int blocks, int held) {
+        void lookahead(int blocks, int held) throws Exception {
             var input = onsets(ChannelLayout.STEREO, 2);
             var options = Eac3EncoderOptions.defaults().toBuilder().bitrate(128000).blocksPerFrame(blocks)
                     .blockSwitching(false).build();

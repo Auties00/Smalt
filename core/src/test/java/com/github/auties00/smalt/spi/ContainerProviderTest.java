@@ -198,7 +198,7 @@ class ContainerProviderTest {
 
         @Test
         @DisplayName("recognizes a toy file as no container and names its short name in no lookup")
-        void toyUnknown() {
+        void toyUnknown() throws IOException, InterruptedException {
             var toy = MediaSource.of(ContainerProviderScenarios.audioFile());
             assertTrue(Containers.detect(toy).isEmpty());
             assertTrue(Containers.detectName(toy).isEmpty());
@@ -219,7 +219,7 @@ class ContainerProviderTest {
 
         @Test
         @DisplayName("looks core's containers up by their short names")
-        void coreByName() {
+        void coreByName() throws IOException, InterruptedException {
             var wav = MediaSource.of(ContainerProviderScenarios.wavFile());
             assertEquals("wav", Containers.detectName(wav).orElseThrow());
             try (var demuxer = Containers.openDemuxer(wav)) {
@@ -255,7 +255,7 @@ class ContainerProviderTest {
 
         @Test
         @DisplayName("writes a subtitle file by short name as it does by format")
-        void subtitlesByName() {
+        void subtitlesByName() throws IOException, InterruptedException {
             var cues = List.of(SubtitleCue.of(0, 1_000_000, "One"), SubtitleCue.of(2_000_000, 3_000_000, "Two"));
             for (var format : List.of(ContainerFormat.SUBRIP, ContainerFormat.WEBVTT, ContainerFormat.TTML)) {
                 var byFormat = MediaSink.memory();

@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -49,11 +50,12 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      * Opens a TTML file with the default options.
      *
      * @param source the input
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not a well-formed TTML document
      * @throws MediaException.LimitExceeded if the file or its document exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public TtmlDemuxer(MediaSource source) throws MediaException {
+    public TtmlDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -62,11 +64,13 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the limits; the document's encoding comes from the document
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not a well-formed TTML document
      * @throws MediaException.LimitExceeded if the file or its document exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public TtmlDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public TtmlDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(readBytes(source, options), options.limits());
     }
 

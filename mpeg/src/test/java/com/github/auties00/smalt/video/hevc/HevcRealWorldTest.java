@@ -5,6 +5,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,13 +32,13 @@ import static org.junit.jupiter.api.Assertions.fail;
 class HevcRealWorldTest {
     @Test
     @DisplayName("Netflix's HM Main 10 encode of Sintel decodes every frame as ffmpeg does")
-    void netflixSintel() {
+    void netflixSintel() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = Conformance.vector("hevc-netflix-Sintel_Weapon_1920x816_QP32.265");
         var actual = new ArrayList<String>();
         var options = HevcDecoderOptions.builder().highBitDepth(true).build();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 var picture = assertInstanceOf(Yuv16Picture.class, frame.picture());
                 assertEquals(10, picture.bitDepth());
                 assertEquals("1920x816", picture.width() + "x" + picture.height());

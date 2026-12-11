@@ -284,7 +284,7 @@ class MatroskaTimelineTest {
         return (packet.trackId() == VIDEO ? "v" : "a") + origin.segment() + "@" + origin.pts() + "->" + packet.pts();
     }
 
-    static List<Packet> packets(MatroskaDemuxer demuxer) {
+    static List<Packet> packets(MatroskaDemuxer demuxer) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -296,11 +296,11 @@ class MatroskaTimelineTest {
         return packets.stream().map(MatroskaTimelineTest::line).toList();
     }
 
-    static MatroskaDemuxer open(byte[] data) {
+    static MatroskaDemuxer open(byte[] data) throws IOException, InterruptedException {
         return new MatroskaDemuxer(MediaSource.of(data));
     }
 
-    static MatroskaDemuxer open(byte[] data, DemuxerOptions options) {
+    static MatroskaDemuxer open(byte[] data, DemuxerOptions options) throws IOException, InterruptedException {
         return new MatroskaDemuxer(MediaSource.of(data), options);
     }
 
@@ -372,7 +372,7 @@ class MatroskaTimelineTest {
         }
 
         @Override
-        public int read(long position, byte[] buffer, int offset, int length) {
+        public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
             return delegate.read(position, buffer, offset, length);
         }
 
@@ -392,7 +392,7 @@ class MatroskaTimelineTest {
     class Ordered {
         @Test
         @DisplayName("plays the chapters of the default ordered edition in their stored order")
-        void reorders() {
+        void reorders() throws IOException, InterruptedException {
             try (var demuxer = open(reordered())) {
                 assertTrue(demuxer.isVirtualTimeline());
                 assertEquals(2_000_000, demuxer.durationMicros());
@@ -414,7 +414,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("presents the segment as stored without the virtual timeline option")
-        void stored() {
+        void stored() throws IOException, InterruptedException {
             try (var demuxer = open(reordered(), DemuxerOptions.builder().virtualTimeline(false).build())) {
                 assertFalse(demuxer.isVirtualTimeline());
                 assertEquals(4_000_000, demuxer.durationMicros());
@@ -429,7 +429,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("reads a source that is read once, front to back, as it reads the whole file")
-        void stream() {
+        void stream() throws IOException, InterruptedException {
             var data = reordered();
             List<String> expected;
             try (var demuxer = open(data)) {
@@ -444,7 +444,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("plays the edition the options name, which becomes the default, and the default one past the last")
-        void editionOption() {
+        void editionOption() throws IOException, InterruptedException {
             var data = file(info(4000, uuid(1)), avTracks(), chapters(edition(1, false, true, atom(0, 1000, "x")),
                     edition(2, true, false, atom(2000, 2400, "y"))), av(0, 0, 4000));
             try (var demuxer = open(data)) {
@@ -478,7 +478,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("plays nested chapters instead of their parent, hidden chapters, and to the end without an end")
-        void structure() {
+        void structure() throws IOException, InterruptedException {
             var parent = atom(0, 9999, "parent", atom(800, 1200, "P1"), atom(0, 400, "P2"));
             var hidden = atom(2000, 2400, "hidden", uint(EbmlIds.CHAPTER_FLAG_HIDDEN, 1));
             var disabled = atom(3000, 3400, "disabled", uint(EbmlIds.CHAPTER_FLAG_ENABLED, 0));
@@ -499,7 +499,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("cuts the frames straddling a part's bounds and decodes the frames before it without showing them")
-        void straddles() {
+        void straddles() throws IOException, InterruptedException {
             var data = file(info(4000, uuid(1)), avTracks(), chapters(ordered(atom(2000, 2400, "first"),
                     atom(610, 1010, "second"))), av(0, 0, 4000));
             try (var demuxer = open(data)) {
@@ -549,7 +549,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("keeps the frames past a part's end that earlier-presented frames of a reordered track reference")
-        void reorderedEnd() {
+        void reorderedEnd() throws IOException, InterruptedException {
             var frames = new ArrayList<Frame>();
             frames.add(new Frame(VIDEO, 0, true, payload(VIDEO, 0, 0, 16)));
             for (var anchor = 120L; anchor < 2000; anchor += 120) {
@@ -579,7 +579,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("seeks on the timeline to the key frame at or before the time within the part that plays it")
-        void seek() {
+        void seek() throws IOException, InterruptedException {
             try (var demuxer = open(reordered())) {
                 demuxer.seek(1_500_000);
                 var first = demuxer.read();
@@ -605,7 +605,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("passes the I/O behavior harness over ordered, nested and straddling parts")
-        void harness() {
+        void harness() throws Exception {
             DemuxerAsserts.of("matroska/ordered-reordered", reordered()).noDump().run();
             var straddling = file(info(4000, uuid(1)), avTracks(), chapters(ordered(atom(2000, 2400, "first"),
                     atom(600, 1010, "second"), atom(0, 400, "third", atom(3000, 3200, "inner")))), av(0, 0, 4000));
@@ -614,7 +614,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("bounds the reading of an edition of many short chapters between seeks")
-        void readBudget() {
+        void readBudget() throws IOException, InterruptedException {
             var atoms = new ArrayList<EbmlWriter.Node>();
             for (var index = 0; index < 2000; index++) {
                 atoms.add(atom(3200, 3240, null));
@@ -636,7 +636,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("reports the visible chapters nested in a hidden chapter in its place")
-        void hiddenParent() {
+        void hiddenParent() throws IOException, InterruptedException {
             var parent = atom(0, -1, "hidden", uint(EbmlIds.CHAPTER_FLAG_HIDDEN, 1), atom(800, 1200, "shown"),
                     atom(0, 400, "secret", uint(EbmlIds.CHAPTER_FLAG_HIDDEN, 1)));
             var data = file(info(4000, uuid(1)), avTracks(), chapters(ordered(atom(2000, 2400, "x"), parent)),
@@ -651,7 +651,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("decodes the audio frame an MP2 track needs before each part without presenting it")
-        void audioPreroll() {
+        void audioPreroll() throws Exception {
             var tracks = tracks(video(VIDEO, "V_VP8", null), codedAudio("A_MPEG/L2", 8000, 40_000_000L, null));
             var data = file(info(4000, uuid(1)), tracks, chapters(ordered(atom(2000, 2400, "first"),
                     atom(610, 1010, "second"))), av(0, 0, 4000));
@@ -688,7 +688,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("decodes the MP3 frames whose bytes the first frame's main data may start in")
-        void mp3Preroll() {
+        void mp3Preroll() throws IOException, InterruptedException {
             var frames = new ArrayList<Frame>();
             for (var pts = 0L; pts < 2000; pts += SLOT) {
                 frames.add(new Frame(VIDEO, pts, pts % 400 == 0, payload(VIDEO, 0, pts, 16)));
@@ -712,7 +712,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("presents no laced frame without timestamp that follows a frame before a part")
-        void lacedBefore() {
+        void lacedBefore() throws IOException, InterruptedException {
             var blocks = new ArrayList<EbmlWriter.Node>(List.of(uint(EbmlIds.TIMESTAMP, 0)));
             for (var pts = 0; pts < 2000; pts += SLOT) {
                 blocks.add(binary(EbmlIds.SIMPLE_BLOCK, EbmlWriter.block(VIDEO, pts, pts % 400 == 0 ? 0x80 : 0,
@@ -749,7 +749,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("decodes the 80 ms of Opus before a part without presenting them")
-        void opusPreroll() {
+        void opusPreroll() throws Exception {
             var frames = new ArrayList<Frame>();
             for (var pts = 0L; pts < 2000; pts += 20) {
                 if (pts % SLOT == 0) {
@@ -775,7 +775,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("presents the segment as stored when no chapter of the ordered edition can play")
-        void nothingPlays() {
+        void nothingPlays() throws IOException, InterruptedException {
             var data = file(info(4000, uuid(1)), avTracks(), chapters(ordered(atom(0, 1000, "gone", link(uuid(9))))),
                     av(0, 0, 4000));
             var library = new Library();
@@ -823,7 +823,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("plays spans and editions of other segments, skipping missing segments and cyclic editions")
-        void medium() {
+        void medium() throws IOException, InterruptedException {
             var library = library();
             try (var demuxer = open(main(), library.options())) {
                 assertTrue(demuxer.isVirtualTimeline());
@@ -846,7 +846,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("ignores a source whose segment is not the one referenced, and plays nothing of a missing one")
-        void wrongSegment() {
+        void wrongSegment() throws IOException, InterruptedException {
             var library = new Library().add(INTRO, ending()).add(ENDING, ending());
             try (var demuxer = open(main(), library.options())) {
                 assertEquals(expected(new Span(0, 0, 2000, 0), new Span(2, 1200, 1600, 2000), new Span(2, 0, 400, 2400)),
@@ -861,7 +861,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("follows linked editions eight deep, no deeper, and plays nothing of an edition a segment lacks")
-        void depth() {
+        void depth() throws IOException, InterruptedException {
             for (var depth : List.of(8, 9)) {
                 var library = new Library();
                 for (var level = 1; level <= depth; level++) {
@@ -916,7 +916,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("seeks into the parts of other segments")
-        void seek() {
+        void seek() throws IOException, InterruptedException {
             try (var demuxer = open(main(), library().options())) {
                 demuxer.seek(3_300_000);
                 var first = demuxer.read();
@@ -931,14 +931,14 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("passes the I/O behavior harness with linked segments")
-        void harness() {
+        void harness() throws Exception {
             DemuxerAsserts.of("matroska/medium-linked", main())
                     .factory(source -> new MatroskaDemuxer(source, library().options())).noDump().run();
         }
 
         @Test
         @DisplayName("feeds the tracks of a linked segment to the tracks of the same kind and codec")
-        void trackMapping() {
+        void trackMapping() throws IOException, InterruptedException {
             var swapped = tracks(audio(1), video(2, "V_VP8", null), master(EbmlIds.TRACK_ENTRY,
                     uint(EbmlIds.TRACK_NUMBER, 3), uint(EbmlIds.TRACK_UID, 3), uint(EbmlIds.TRACK_TYPE, 0x11),
                     string(EbmlIds.CODEC_ID, "S_TEXT/UTF8")));
@@ -958,7 +958,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("signals the codec configuration of each segment where the parts change segment")
-        void configuration() {
+        void configuration() throws IOException, InterruptedException {
             var mainData = file(info(800, MAIN), tracks(video(VIDEO, "V_MPEG4/ISO/AVC", new byte[]{1})),
                     chapters(ordered(atom(0, 400, "a", link(INTRO)), atom(0, 400, "b"), atom(400, 800, "c",
                             link(INTRO)))), videoOnly(0, 800));
@@ -1011,7 +1011,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("transcodes a file on disk along its timeline, linked segments of its directory included")
-        void transcode() throws IOException {
+        void transcode() throws Exception {
             var directory = Scratch.directory("matroska-transcode");
             var introFrames = audioOnly(1, 800);
             var programFrames = audioOnly(0, 1200);
@@ -1054,7 +1054,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("opens linked segments from the directory of a file on disk")
-        void directory() throws IOException {
+        void directory() throws IOException, InterruptedException {
             var directory = Scratch.directory("matroska-linked");
             Files.write(directory.resolve("main.mkv"), main());
             Files.write(directory.resolve("b-intro.mkv"), intro());
@@ -1102,7 +1102,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("plays the chain from its first segment through the segments the links name")
-        void chain() {
+        void chain() throws Exception {
             var first = segment(0, FIRST, chapters(edition(1, false, true, atom(0, 1000, "first"))), next(MIDDLE));
             var middle = segment(1, MIDDLE, null, prev(FIRST), next(LAST),
                     string(EbmlIds.PREV_FILENAME, "first.mkv"));
@@ -1135,7 +1135,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("plays a chain from a source read once whose first key frame lies past the read buffer")
-        void stream() {
+        void stream() throws IOException, InterruptedException {
             var first = large(0, FIRST, next(MIDDLE));
             var middle = large(1, MIDDLE, prev(FIRST), next(LAST));
             var last = large(2, LAST, prev(MIDDLE));
@@ -1160,7 +1160,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("follows segments that name only their predecessor, and presents an unlinked segment alone")
-        void previousOnly() {
+        void previousOnly() throws IOException, InterruptedException {
             var first = segment(0, FIRST, null);
             var middle = segment(1, MIDDLE, null, prev(FIRST));
             var last = segment(2, LAST, null, prev(MIDDLE));
@@ -1179,7 +1179,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("lets a NextUUID take precedence, and stops at a cycle")
-        void precedence() {
+        void precedence() throws IOException, InterruptedException {
             var other = uuid(7);
             var stranger = segment(0, other, null, next(uuid(8)));
             var middle = segment(1, MIDDLE, null, prev(other), next(FIRST));
@@ -1193,7 +1193,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("lets an ordered edition supersede the hard links")
-        void superseded() {
+        void superseded() throws IOException, InterruptedException {
             var middle = segment(1, MIDDLE, chapters(ordered(atom(1200, 1600, "part"))), prev(FIRST), next(LAST));
             var library = new Library().add(FIRST, segment(0, FIRST, null)).add(LAST, segment(2, LAST, null));
             try (var demuxer = open(middle, library.options())) {
@@ -1204,7 +1204,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("presents a segment whose links resolve to nothing as stored")
-        void unresolved() {
+        void unresolved() throws IOException, InterruptedException {
             var middle = segment(1, MIDDLE, null, prev(FIRST), next(LAST));
             try (var demuxer = open(middle)) {
                 assertFalse(demuxer.isVirtualTimeline());
@@ -1258,7 +1258,7 @@ class MatroskaTimelineTest {
             return EbmlWriter.file("matroska", false, children.toArray(EbmlWriter.Node[]::new));
         }
 
-        static Packet firstAudio(MatroskaDemuxer demuxer) {
+        static Packet firstAudio(MatroskaDemuxer demuxer) throws IOException, InterruptedException {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 if (packet.trackId() == AUDIO) {
                     return packet;
@@ -1269,7 +1269,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("restarts the audio at the block straddling a key frame, stored in the cluster before it")
-        void straddlingAudio() {
+        void straddlingAudio() throws Exception {
             try (var demuxer = open(keyClusters(null))) {
                 demuxer.seek(420_000);
                 var first = demuxer.read();
@@ -1282,7 +1282,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("restarts the audio at its straddling block when every video frame starts a cluster")
-        void clusterPerFrame() {
+        void clusterPerFrame() throws Exception {
             try (var demuxer = open(keyClusters(null, SLOT))) {
                 demuxer.seek(420_000);
                 var packets = new ArrayList<Origin>();
@@ -1298,7 +1298,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("starts a part at the audio block straddling its start, stored before the key frame's cluster")
-        void partStart() {
+        void partStart() throws Exception {
             var data = keyClusters(chapters(ordered(atom(420, 800, "part"))));
             try (var demuxer = open(data)) {
                 var audio = firstAudio(demuxer);
@@ -1385,7 +1385,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("cuts each part at its played time, the CodecDelay after the block timestamps")
-        void codecDelay() {
+        void codecDelay() throws Exception {
             // 10 ms of codec delay, 80 samples at 8 kHz
             var tracks = tracks(video(VIDEO, "V_VP8", null), delayedAudio("A_MPEG/L2", 8000, 40_000_000L, null,
                     10_000_000L));
@@ -1414,7 +1414,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("cuts each Opus part at its played time, after the pre-skip its first frames drop")
-        void opusPreSkip() {
+        void opusPreSkip() throws Exception {
             var data = file(info(2000, uuid(1)), opusTracks(312), chapters(ordered(atom(0, 400, "first"),
                     atom(1000, 1400, "second"))), opusFrames(0, 2000));
             try (var demuxer = open(data)) {
@@ -1442,7 +1442,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("times the laced Opus frames of a track without frame duration by their TOCs, and cuts them")
-        void lacedOpus() {
+        void lacedOpus() throws IOException, InterruptedException {
             var blocks = new ArrayList<EbmlWriter.Node>(List.of(uint(EbmlIds.TIMESTAMP, 0)));
             for (var pts = 0; pts < 2000; pts += 80) {
                 for (var video = pts; video < pts + 80; video += SLOT) {
@@ -1483,7 +1483,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("counts the pre-skip of each new Opus decoder and the delay of each segment")
-        void linkedPreSkip() {
+        void linkedPreSkip() throws IOException, InterruptedException {
             var main = file(info(800, uuid(1)), opusTracks(312), chapters(ordered(atom(0, 400, "intro", link(OTHER)),
                     atom(0, 400, "main"))), opusFrames(0, 800));
             var other = file(info(800, OTHER), opusTracks(0), null, opusFrames(1, 800));
@@ -1503,7 +1503,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("stamps a linked segment without CodecDelay as the file's own track, and cuts each at its delay")
-        void linkedCodecDelay() {
+        void linkedCodecDelay() throws IOException, InterruptedException {
             var main = file(info(4000, uuid(1)), tracks(video(VIDEO, "V_VP8", null), delayedAudio("A_MPEG/L2", 8000,
                     40_000_000L, null, 10_000_000L)), chapters(ordered(atom(2000, 2400, "main"),
                     atom(610, 1010, "outro", link(OTHER)))), av(0, 0, 4000));
@@ -1526,7 +1526,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("primes the decoder with the CodecDelay of the segment the first part reads")
-        void linkedFirstPart() {
+        void linkedFirstPart() throws IOException, InterruptedException {
             var main = file(info(4000, uuid(1)), tracks(video(VIDEO, "V_VP8", null), delayedAudio("A_MPEG/L2", 8000,
                     40_000_000L, null, 10_000_000L)), chapters(ordered(atom(0, 400, "intro", link(OTHER)),
                     atom(2000, 2400, "main"))), av(0, 0, 4000));
@@ -1551,7 +1551,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("seeks within the codec delay past the end of the timeline to its last audio frame")
-        void seekTail() {
+        void seekTail() throws IOException, InterruptedException {
             var tracks = tracks(video(VIDEO, "V_VP8", null), delayedAudio("A_MPEG/L2", 8000, 40_000_000L, null,
                     10_000_000L));
             var data = file(info(4000, uuid(1)), tracks, chapters(ordered(atom(2000, 2400, "first"),
@@ -1569,7 +1569,7 @@ class MatroskaTimelineTest {
 
         @Test
         @DisplayName("times an Opus lace by the TOCs of its frames, an invalid frame counting no samples")
-        void lacedOpusInvalidFrame() {
+        void lacedOpusInvalidFrame() throws IOException, InterruptedException {
             var blocks = new ArrayList<EbmlWriter.Node>(List.of(uint(EbmlIds.TIMESTAMP, 0)));
             // a fixed-size lace of three 3-byte frames: a 20 ms frame (TOC config 9), a code 3 frame of config 9
             // whose frame count is zero, and a 10 ms frame (config 8)
@@ -1594,7 +1594,7 @@ class MatroskaTimelineTest {
     class Probe {
         @Test
         @DisplayName("reads the SegmentUUID and PrevUUID of the first segment and nothing of other inputs")
-        void identifiers() {
+        void identifiers() throws IOException, InterruptedException {
             var data = file(info(1000, uuid(4), prev(uuid(5))), avTracks(), null, av(0, 0, 400));
             var identifiers = MatroskaSegmentProbe.probe(MediaSource.of(data));
             assertNotNull(identifiers);

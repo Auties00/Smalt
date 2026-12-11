@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackDisposition;
 
 import java.nio.ByteBuffer;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -315,8 +316,9 @@ final class DashManifest {
      * @throws MediaException.Malformed if the manifest is not an MPD or its addressing is malformed
      * @throws MediaException.Unsupported if a live manifest addresses segments by duration without a publish time
      * @throws MediaException.LimitExceeded if a representation lists too many segments
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Manifest parse(String text) {
+    static Manifest parse(String text) throws InterruptedException {
         return parse(text, new Context("", reference -> Optional.empty(), MediaLimits.DEFAULT, null, new HashMap<>()));
     }
 
@@ -331,8 +333,9 @@ final class DashManifest {
      * them at
      * @throws MediaException.LimitExceeded if a representation lists too many segments, the manifest too many
      * remote elements, or a document nests too deeply or holds too many elements
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Manifest parse(String text, Context context) {
+    static Manifest parse(String text, Context context) throws InterruptedException {
         try {
             var root = XmlReader.parse(text, context.limits());
             var resolved = link(root, context, 0, new int[1]);
@@ -359,9 +362,10 @@ final class DashManifest {
      * @param count the number of links resolved so far, updated
      * @return the elements that take its place
      * @throws MediaException.LimitExceeded if the manifest resolves too many links
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static List<XmlReader.Element> link(XmlReader.Element element, DashManifest.Context context, int depth,
-                                                int[] count) {
+                                                int[] count) throws InterruptedException {
         var href = element.attribute(XLINK, "href");
         if (href != null) {
             href = href.strip();
@@ -370,8 +374,12 @@ final class DashManifest {
             }
             LimitChecks.checkEntries(context.limits(), ++count[0], "remote elements of a DASH manifest");
             var uri = Uris.resolve(context.uri(), href);
-            var remote = context.remote().computeIfAbsent(uri + "#" + element.name(),
-                    key -> remote(uri, element.name(), context));
+            var key = uri + "#" + element.name();
+            var remote = context.remote().get(key);
+            if (remote == null) {
+                remote = remote(uri, element.name(), context);
+                context.remote().put(key, remote);
+            }
             var out = new ArrayList<XmlReader.Element>();
             for (var found : remote) {
                 out.addAll(link(found, context, depth + 1, count));
@@ -404,8 +412,10 @@ final class DashManifest {
      * @param context the resolver and the limits
      * @return the elements, empty when the link cannot be resolved or its entity is not well formed
      * @throws MediaException.LimitExceeded if the entity exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static List<XmlReader.Element> remote(String uri, String name, DashManifest.Context context) {
+    private static List<XmlReader.Element> remote(String uri, String name, DashManifest.Context context)
+            throws InterruptedException {
         String text;
         try (var source = context.resolver().resolve(new DataReference(DataReference.Kind.URL, uri, ""))
                 .orElse(null)) {
@@ -414,7 +424,7 @@ final class DashManifest {
             }
             text = TextFiles.normalizeLineBreaks(TextFiles.decode(SourceBytes.readAll(source, context.limits(),
                     true), StandardCharsets.UTF_8));
-        } catch (MediaException.Io | MediaException.Unsupported unreadable) {
+        } catch (IOException | MediaException.Unsupported unreadable) {
             return List.of();
         }
         if (text.startsWith("﻿")) {

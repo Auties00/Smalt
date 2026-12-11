@@ -93,7 +93,7 @@ class Ac3DecoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.ac3.Ac3DecoderTest#samples")
         @DisplayName("decode every access unit to finite samples at 48 kHz")
-        void decodes(Ac3TestSupport.Sample sample) {
+        void decodes(Ac3TestSupport.Sample sample) throws Exception {
             var stream = Ac3TestSupport.read(sample.file());
             var units = Ac3TestSupport.units(stream);
             var decoded = Ac3TestSupport.decode(stream, Ac3DecoderOptions.defaults());
@@ -108,7 +108,7 @@ class Ac3DecoderTest {
 
         @Test
         @DisplayName("lays out the 7.1 stream from its AC-3 core and its E-AC-3 dependent substream")
-        void sevenOne() {
+        void sevenOne() throws Exception {
             var stream = Ac3TestSupport.read(Ac3TestSupport.SAMPLES.get(7).file());
             var decoded = Ac3TestSupport.decode(stream, Ac3DecoderOptions.defaults());
             assertEquals(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER, Speaker.LOW_FREQUENCY,
@@ -120,7 +120,7 @@ class Ac3DecoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.ac3.Ac3DecoderTest#samples")
         @DisplayName("report the dialogue level, and object audio only for the Atmos stream")
-        void metadata(Ac3TestSupport.Sample sample) {
+        void metadata(Ac3TestSupport.Sample sample) throws Exception {
             var stream = Ac3TestSupport.read(sample.file());
             var unit = Ac3TestSupport.units(stream).getFirst();
             try (var decoder = new Ac3Decoder(Ac3TestSupport.track(enhanced(stream) ? Codec.EAC3 : Codec.AC3))) {
@@ -140,7 +140,7 @@ class Ac3DecoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.ac3.Ac3DecoderTest#oracleCases")
         @DisplayName("match in full range on dither-free copies")
-        void fullRange(Ac3TestSupport.Sample sample, int channels, double floor, double maxError) {
+        void fullRange(Ac3TestSupport.Sample sample, int channels, double floor, double maxError) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var stream = DitherClearing.clear(Ac3TestSupport.read(sample.file()));
             var decoded = Ac3TestSupport.decode(stream, Ac3DecoderOptions.fullRange());
@@ -157,7 +157,7 @@ class Ac3DecoderTest {
         @ParameterizedTest(name = "sample {0}")
         @ValueSource(ints = {0, 5, 7})
         @DisplayName("match the default dynamic range compression")
-        void compression(int index) {
+        void compression(int index) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var sample = Ac3TestSupport.SAMPLES.get(index);
             var stream = DitherClearing.clear(Ac3TestSupport.read(sample.file()));
@@ -173,7 +173,7 @@ class Ac3DecoderTest {
         @ParameterizedTest(name = "sample {0}")
         @ValueSource(ints = {2, 7})
         @DisplayName("match the Lo/Ro stereo downmix")
-        void stereoDownmix(int index) {
+        void stereoDownmix(int index) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var sample = Ac3TestSupport.SAMPLES.get(index);
             var stream = DitherClearing.clear(Ac3TestSupport.read(sample.file()));
@@ -187,7 +187,7 @@ class Ac3DecoderTest {
 
         @Test
         @DisplayName("match the mono downmix up to its overflow-safe gain")
-        void monoDownmix() {
+        void monoDownmix() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var sample = Ac3TestSupport.SAMPLES.get(7);
             var stream = DitherClearing.clear(Ac3TestSupport.read(sample.file()));
@@ -218,7 +218,7 @@ class Ac3DecoderTest {
     class Damage {
         @Test
         @DisplayName("conceal a frame failing its CRC without disturbing the frames around it")
-        void concealment() {
+        void concealment() throws Exception {
             var stream = DitherClearing.clear(Ac3TestSupport.read(Ac3TestSupport.SAMPLES.get(0).file()));
             var clean = Ac3TestSupport.decode(stream, Ac3DecoderOptions.fullRange());
             var units = Ac3TestSupport.units(stream);
@@ -280,7 +280,7 @@ class Ac3DecoderTest {
 
         @Test
         @DisplayName("raise only MediaException on random bytes")
-        void noise() {
+        void noise() throws Exception {
             var random = new Random(42);
             try (var decoder = new Ac3Decoder(Ac3TestSupport.track(Codec.EAC3), Ac3DecoderOptions.defaults().toBuilder().crcCheck(false).build())) {
                 for (var i = 0; i < 2000; i++) {
@@ -295,7 +295,7 @@ class Ac3DecoderTest {
             }
         }
 
-        private static void decodeTolerantly(Ac3Decoder decoder, byte[] data) {
+        private static void decodeTolerantly(Ac3Decoder decoder, byte[] data) throws Exception {
             try {
                 Codecs.decode(decoder, new Packet(0, data, 0, 0, 1536, true), buffer -> {
                     for (var ch = 0; ch < buffer.channels(); ch++) {
@@ -348,7 +348,7 @@ class Ac3DecoderTest {
                 "dashif-mca-dolby-ChID_voices_71_384_448_768_ddp_A_2.mp4, 8, 26.0, 0.09",
                 "dashif-mca-dolby-ChID_voices_71_768_ddp_A.mp4, 8, 57.0, 0.006"})
         @DisplayName("match in full range on dither-free copies")
-        void fullRange(String vector, int channels, double floor, double maxError) {
+        void fullRange(String vector, int channels, double floor, double maxError) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var stream = DitherClearing.clear(elementary(vector));
             // compared as decoded: an 11 minute 5.1 decode is 750 MB of float samples, ffmpeg's as much again
@@ -389,7 +389,7 @@ class Ac3DecoderTest {
                 "audio/AVSync_2ch_384kbps_25fps_ddp.ec3, 2, false, 96.0, 2e-5",
                 "audio/ChID_voices_6ch_640kbps_dd.ac3, 6, false, 94.0, 2e-4"})
         @DisplayName("report object audio for the JOC streams and match ffmpeg's decode of the channels")
-        void stream(String member, int channels, boolean objects, double floor, double maxError) {
+        void stream(String member, int channels, boolean objects, double floor, double maxError) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var raw = Ac3TestSupport.read(com.github.auties00.smalt.testkit.Conformance
                     .archive("dolby-ddp-odk-1.4.1-audio").member(member));

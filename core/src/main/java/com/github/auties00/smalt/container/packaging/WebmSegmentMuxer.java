@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -156,9 +157,11 @@ final class WebmSegmentMuxer implements Muxer {
      * @throws IllegalArgumentException if the packet belongs to another track, has no timestamp, or the Matroska
      * muxer rejects it
      * @throws IllegalStateException if no track was declared or the muxer is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet) throws IOException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -194,7 +197,7 @@ final class WebmSegmentMuxer implements Muxer {
     /**
      * Ends the open segment, so that the next packet starts a new one, as a period boundary asks.
      */
-    void startSegment() {
+    void startSegment() throws IOException, InterruptedException {
         if (open) {
             cut(segmentEnd);
         }
@@ -203,7 +206,7 @@ final class WebmSegmentMuxer implements Muxer {
     /**
      * Writes the initialization segment: the bytes the Matroska muxer wrote before its first cluster.
      */
-    private void writeInit() {
+    private void writeInit() throws IOException, InterruptedException {
         var header = pending.toByteArray();
         pending.reset();
         segmentData = segmentDataOffset(header);
@@ -211,6 +214,7 @@ final class WebmSegmentMuxer implements Muxer {
         var sink = stream.openInit();
         try {
             sink.write(ByteBuffer.wrap(header));
+            sink.finish();
         } finally {
             sink.close();
         }
@@ -261,7 +265,7 @@ final class WebmSegmentMuxer implements Muxer {
      *
      * @param end the time the segment lasts until, in microseconds
      */
-    private void cut(long end) {
+    private void cut(long end) throws IOException, InterruptedException {
         muxer.startCluster();
         writeSegment(Math.max(end, segmentStart));
     }
@@ -271,7 +275,7 @@ final class WebmSegmentMuxer implements Muxer {
      *
      * @param end the time the segment lasts until, in microseconds
      */
-    private void writeSegment(long end) {
+    private void writeSegment(long end) throws IOException, InterruptedException {
         var bytes = pending.toByteArray();
         pending.reset();
         open = false;
@@ -280,6 +284,7 @@ final class WebmSegmentMuxer implements Muxer {
         var sink = stream.openSegment(++sequence, segmentStart, end - segmentStart, true);
         try {
             sink.write(ByteBuffer.wrap(bytes));
+            sink.finish();
         } finally {
             sink.close();
         }
@@ -291,9 +296,11 @@ final class WebmSegmentMuxer implements Muxer {
      * <p>Writes the last segment and, for an indexed file, its {@code Cues}.
      *
      * @throws IllegalStateException if the muxer is already finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -314,7 +321,7 @@ final class WebmSegmentMuxer implements Muxer {
     /**
      * Appends the {@code Cues} of the segments to the stream's file and records them as its index.
      */
-    private void writeCues() {
+    private void writeCues() throws IOException, InterruptedException {
         var points = new ByteArrayOutputStream();
         for (var point : cuePoints) {
             var positions = new ByteArrayOutputStream();
@@ -331,6 +338,7 @@ final class WebmSegmentMuxer implements Muxer {
         var sink = stream.openTrailer();
         try {
             sink.write(ByteBuffer.wrap(cues.toByteArray()));
+            sink.finish();
         } finally {
             sink.close();
         }

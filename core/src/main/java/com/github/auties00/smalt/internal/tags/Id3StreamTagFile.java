@@ -10,6 +10,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -112,7 +113,7 @@ final class Id3StreamTagFile implements TagFile {
      * @param source the MP3, ADTS or AC-3 file; not closed
      * @param limits the resource bounds
      */
-    Id3StreamTagFile(MediaSource source, MediaLimits limits) {
+    Id3StreamTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -178,7 +179,7 @@ final class Id3StreamTagFile implements TagFile {
      * @param target the offset the first {@code SEEK} frame points at
      * @param located the located tags, which receives the new ones
      */
-    private void follow(long target, List<Located> located) {
+    private void follow(long target, List<Located> located) throws IOException, InterruptedException {
         var regions = TrailingTags.seekRegions(new TrailingTags.Tail(source, audioStart), target, audioStart, audioEnd);
         for (var region : regions) {
             located.add(new Located(Id3v2Tag.parse(TagIo.read(source, region.offset(), region.length(), limits), limits),

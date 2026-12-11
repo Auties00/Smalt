@@ -69,7 +69,7 @@ class HevcEncoderCodingToolsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = HevcEncoderSpeed.class, names = {"BALANCED", "SLOW"})
         @DisplayName("amp_enabled_flag is set and every decoder reconstructs the encoder's pictures")
-        void decodes(HevcEncoderSpeed speed) {
+        void decodes(HevcEncoderSpeed speed) throws Exception {
             var options = base().asymmetricPartitions(true).speed(speed).bFrames(2).keyframeInterval(8).build();
             var pictures = quarterMotion(96, 64, 6);
             var encoded = HevcEncoderHarness.encode(96, 64, options, pictures);
@@ -79,7 +79,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("they code motion that changes a quarter of the way into a block in fewer bits")
-        void compresses() {
+        void compresses() throws Exception {
             var pictures = quarterMotion(128, 64, 3);
             var options = base().speed(HevcEncoderSpeed.BALANCED).bFrames(0).build();
             var symmetric = HevcEncoderHarness.encode(128, 64, options, pictures);
@@ -94,7 +94,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("the flag is off by default")
-        void off() {
+        void off() throws Exception {
             var encoded = HevcEncoderHarness.encode(64, 64, base().build(), HevcEncoderHarness.sequence(64, 64, 2, 1));
             assertFalse(HevcToolsHarness.parse(encoded.annexB()).sps().ampEnabled);
             assertFalse(HevcEncoderOptions.defaults().asymmetricPartitions());
@@ -129,7 +129,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("the default lists are signaled by the flag alone and every decoder reconstructs the pictures")
-        void defaults() {
+        void defaults() throws Exception {
             var options = base().scalingLists(HevcScalingLists.defaults()).bFrames(1).keyframeInterval(4).build();
             var pictures = HevcEncoderHarness.sequence(96, 64, 5, 3);
             var encoded = HevcEncoderHarness.encode(96, 64, options, pictures);
@@ -141,7 +141,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("custom lists are coded in scaling_list_data, parse back to their factors and decode everywhere")
-        void custom() {
+        void custom() throws Exception {
             var lists = customLists();
             var options = base().scalingLists(lists).bFrames(1).keyframeInterval(4).build();
             var pictures = HevcEncoderHarness.sequence(96, 64, 5, 4);
@@ -154,7 +154,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("4:4:4 video takes its 32x32 chroma lists from the 16x16 ones")
-        void chroma444() {
+        void chroma444() throws Exception {
             var options = base().profile(HevcProfile.MAIN_444).chromaFormat(ChromaFormat.YUV444)
                     .scalingLists(customLists()).bFrames(0).keyframeInterval(4).build();
             var pictures = HevcEncoderRangeExtensionTest.sequence(64, 64, 3, 5, 8, ChromaFormat.YUV444);
@@ -164,7 +164,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("the default lists, which weigh the high frequencies up, cost fewer bits than flat quantization")
-        void coarser() {
+        void coarser() throws Exception {
             var pictures = HevcEncoderHarness.sequence(128, 64, 3, 6);
             var flat = HevcEncoderHarness.encode(128, 64, base().bFrames(0).build(), pictures);
             var weighted = HevcEncoderHarness.encode(128, 64,
@@ -256,7 +256,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("a fade is coded with explicit weights in fewer bits by P pictures")
-        void fade() {
+        void fade() throws Exception {
             var pictures = fade(128, 64, 8);
             var options = base().bFrames(0).keyframeInterval(16).build();
             var plain = HevcEncoderHarness.encode(128, 64, options, pictures);
@@ -277,7 +277,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("B pictures weight both lists, and every decoder reconstructs them")
-        void bipredicted() {
+        void bipredicted() throws Exception {
             var pictures = fade(128, 64, 9);
             var options = base().weightedPrediction(true).bFrames(3).keyframeInterval(16).build();
             var encoded = HevcEncoderHarness.encode(128, 64, options, pictures);
@@ -291,7 +291,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("content of constant brightness keeps the default weights")
-        void steady() {
+        void steady() throws Exception {
             var pictures = HevcEncoderHarness.sequence(96, 64, 6, 10);
             var options = base().weightedPrediction(true).bFrames(2).keyframeInterval(8).build();
             var encoded = HevcEncoderHarness.encode(96, 64, options, pictures);
@@ -312,7 +312,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("10-bit fades scale the offsets to the bit depth")
-        void tenBit() {
+        void tenBit() throws Exception {
             var pictures = new ArrayList<Picture>();
             for (var picture : fade(64, 64, 5)) {
                 var source = (YuvPicture) picture;
@@ -339,7 +339,7 @@ class HevcEncoderCodingToolsTest {
     class Tiles {
         @Test
         @DisplayName("a 2x2 grid is signaled, its substreams carry entry points and every decoder reconstructs it")
-        void grid() {
+        void grid() throws Exception {
             var options = base().tiles(2, 2).bFrames(1).keyframeInterval(4).threads(4).build();
             var pictures = HevcEncoderHarness.sequence(512, 128, 4, 11);
             var encoded = HevcEncoderHarness.encode(512, 128, options, pictures);
@@ -357,7 +357,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("the stream does not depend on the thread count")
-        void threads() {
+        void threads() throws Exception {
             var pictures = HevcEncoderHarness.sequence(512, 192, 3, 12);
             var options = base().tiles(2, 3).bFrames(0).keyframeInterval(4);
             var one = HevcEncoderHarness.encode(512, 192, options.threads(1).build(), pictures);
@@ -368,7 +368,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("tiles combine with slices of whole tiles, lossless coding and 4:2:2 video")
-        void combined() {
+        void combined() throws Exception {
             var pictures = HevcEncoderHarness.sequence(512, 128, 3, 13);
             var sliced = HevcEncoderHarness.encode(512, 128, base().tiles(2, 2).slices(2).bFrames(0).build(),
                     pictures);
@@ -392,7 +392,7 @@ class HevcEncoderCodingToolsTest {
 
         @Test
         @DisplayName("columns narrower than 256 samples and grids the level does not allow are rejected")
-        void limits() {
+        void limits() throws Exception {
             var narrow = base().tiles(3, 1).build();
             assertThrows(IllegalArgumentException.class, () -> new HevcEncoder(640, 128, narrow));
             var rows = base().tiles(1, 3).build();

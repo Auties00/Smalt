@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -57,7 +58,7 @@ class FlacDemuxerTest {
         return fixture(44100, 2, List.of("-metadata", "title=Smalt test", "-metadata", "artist=Media"));
     }
 
-    static List<Packet> packets(MediaSource source) {
+    static List<Packet> packets(MediaSource source) throws IOException, InterruptedException {
         try (var demuxer = new FlacDemuxer(source)) {
             var result = new ArrayList<Packet>();
             Packet packet;
@@ -73,7 +74,7 @@ class FlacDemuxerTest {
         return packets.stream().map(ProbedPacket::of).toList();
     }
 
-    static void decodeAll(byte[] file) {
+    static void decodeAll(byte[] file) throws Exception {
         try (var demuxer = new FlacDemuxer(MediaSource.of(file));
              var decoder = new FlacDecoder((AudioTrack) demuxer.tracks().getFirst())) {
             Packet packet;
@@ -91,7 +92,7 @@ class FlacDemuxerTest {
         @ValueSource(strings = {"16-bit stereo", "24-bit stereo", "frame size 16", "frame size 65535", "8 channels",
                 "32-bit", "mono 8 kHz"})
         @DisplayName("returns the same packets as ffprobe: data, timestamps and durations")
-        void fixtures(String name) {
+        void fixtures(String name) throws IOException, InterruptedException {
             var file = switch (name) {
                 case "16-bit stereo" -> standard();
                 case "24-bit stereo" -> fixture(48000, 2, List.of("-sample_fmt", "s32", "-bits_per_raw_sample", "24"));
@@ -109,7 +110,7 @@ class FlacDemuxerTest {
         @ParameterizedTest(name = "subset/{0}")
         @ValueSource(strings = {"24", "25", "26", "27"})
         @DisplayName("splits variable-blocksize corpus files like ffprobe")
-        void variableBlocksize(String number) {
+        void variableBlocksize(String number) throws Exception {
             var vector = FlacConformanceCorpus.vector("subset", number);
             try (var source = MediaSource.of(vector)) {
                 var ours = probed(packets(source));
@@ -133,7 +134,7 @@ class FlacDemuxerTest {
     class Description {
         @Test
         @DisplayName("describes the track from STREAMINFO and exposes the Vorbis comments")
-        void track() {
+        void track() throws IOException, InterruptedException {
             var file = standard();
             try (var source = MediaSource.of(file); var demuxer = new FlacDemuxer(source)) {
                 assertEquals(ContainerFormat.FLAC, demuxer.format());
@@ -155,7 +156,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("keeps every metadata block but padding and pictures in the codec configuration")
-        void codecConfig() {
+        void codecConfig() throws Exception {
             var picture = FlacConformanceCorpus.vector("subset", "56");
             for (var file : List.of(standard(), picture)) {
                 try (var source = MediaSource.of(file); var demuxer = new FlacDemuxer(source)) {
@@ -183,7 +184,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("reports an unknown duration when STREAMINFO has no sample count")
-        void unknownDuration() {
+        void unknownDuration() throws Exception {
             var file = FlacConformanceCorpus.vector("subset", "45");
             try (var source = MediaSource.of(file); var demuxer = new FlacDemuxer(source)) {
                 assertEquals(-1, demuxer.tracks().getFirst().duration());
@@ -193,7 +194,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("returns no packets for a stream with metadata only")
-        void metadataOnly() {
+        void metadataOnly() throws IOException, InterruptedException {
             var file = Fixtures.read(standard());
             var headerEnd = firstFrameOffset(file);
             try (var demuxer = new FlacDemuxer(MediaSource.of(Arrays.copyOf(file, headerEnd)))) {
@@ -220,7 +221,7 @@ class FlacDemuxerTest {
     class Variants {
         @Test
         @DisplayName("skips leading ID3v2 tags and trailing ID3v1, APE and Lyrics3 tags")
-        void tags() {
+        void tags() throws Exception {
             var file = Fixtures.read(standard());
             var expected = probed(packets(MediaSource.of(file)));
             var id3v2 = id3v2Tag("TIT2", "Leading title", true);
@@ -246,7 +247,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("finds the first frame of a stream without metadata, even behind garbage with false syncs")
-        void headerless() {
+        void headerless() throws Exception {
             var file = Fixtures.read(standard());
             var frames = Arrays.copyOfRange(file, firstFrameOffset(file), file.length);
             var expected = probed(packets(MediaSource.of(file)));
@@ -277,7 +278,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("reads a source of unknown length")
-        void unknownLength() {
+        void unknownLength() throws IOException, InterruptedException {
             var file = Fixtures.read(standard());
             var inner = MediaSource.of(file);
             var source = new MediaSource() {
@@ -287,7 +288,8 @@ class FlacDemuxerTest {
                 }
 
                 @Override
-                public int read(long position, byte[] buffer, int offset, int length) {
+                public int read(long position, byte[] buffer, int offset, int length) throws IOException,
+                        InterruptedException {
                     return inner.read(position, buffer, offset, Math.min(length, 1000));
                 }
 
@@ -300,7 +302,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("returns a truncated last frame, which the decoder rejects, and fails on truncated metadata")
-        void truncation() {
+        void truncation() throws IOException, InterruptedException {
             var file = Fixtures.read(standard());
             var all = packets(MediaSource.of(file));
             var cut = Arrays.copyOf(file, file.length - all.getLast().size() / 2);

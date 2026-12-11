@@ -24,6 +24,7 @@ import com.github.auties00.smalt.video.h264.H264Decoder;
 import com.github.auties00.smalt.video.h264.H264DecoderOptions;
 import com.github.auties00.smalt.video.h264.H264StreamInfo;
 import com.github.auties00.smalt.video.h264.TolerantDecoding;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,8 @@ class ExtendedFormatsTest {
                 .rateControl(H264RateControl.CONSTANT_QUALITY).quality(24);
     }
 
-    static Run run(int width, int height, H264EncoderOptions options, List<Picture> pictures, boolean deblocking) {
+    static Run run(int width, int height, H264EncoderOptions options, List<Picture> pictures, boolean deblocking)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         var recon = new ArrayList<short[][]>();
         var decoded = new ArrayList<short[][]>();
@@ -125,7 +127,7 @@ class ExtendedFormatsTest {
     }
 
     /** Decodes packets with Smalt at their own depth, returning each frame's planes. */
-    static List<short[][]> decodeSmalt(List<Packet> packets) {
+    static List<short[][]> decodeSmalt(List<Packet> packets) throws Exception {
         var frames = new ArrayList<short[][]>();
         try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.builder().highBitDepth(true).build())) {
             for (var packet : packets) {
@@ -273,7 +275,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit, CAVLC {3}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedFormatsTest#formatsAndCoders")
         @DisplayName("without deblocking, Smalt and ffmpeg decode exactly the encoder's reconstruction")
-        void reconstruction(H264Profile profile, ChromaFormat format, int depth, boolean cavlc) {
+        void reconstruction(H264Profile profile, ChromaFormat format, int depth, boolean cavlc) throws Exception {
             var width = 80;
             var height = 48;
             var options = options(profile, format, depth).cavlc(cavlc).build();
@@ -289,7 +291,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedFormatsTest#formats")
         @DisplayName("with deblocking, Smalt and ffmpeg agree and the pictures stay close to the source")
-        void deblocked(H264Profile profile, ChromaFormat format, int depth) {
+        void deblocked(H264Profile profile, ChromaFormat format, int depth) throws Exception {
             var width = 96;
             var height = 64;
             var options = options(profile, format, depth).quality(20).build();
@@ -309,7 +311,7 @@ class ExtendedFormatsTest {
 
         @Test
         @DisplayName("the sequence parameter set signals the profile, chroma format and bit depth")
-        void signaling() {
+        void signaling() throws Exception {
             var options = options(H264Profile.HIGH_422, ChromaFormat.YUV422, 10).build();
             var run = run(64, 32, options, frames(64, 32, ChromaFormat.YUV422, 10, 1, 1, false), true);
             var info = H264StreamInfo.probe(run.packets().getFirst().data());
@@ -334,7 +336,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0} {1}-bit, CAVLC {2}")
         @MethodSource("lossless")
         @DisplayName("Smalt and ffmpeg decode the input samples exactly")
-        void exact(ChromaFormat format, int depth, boolean cavlc) {
+        void exact(ChromaFormat format, int depth, boolean cavlc) throws Exception {
             var width = 64;
             var height = 48;
             var options = options(H264Profile.HIGH_444_PREDICTIVE, format, depth).lossless(true).cavlc(cavlc).build();
@@ -353,7 +355,7 @@ class ExtendedFormatsTest {
 
         @Test
         @DisplayName("noise at the largest depth still decodes exactly, through the I_PCM fallback where needed")
-        void noise() {
+        void noise() throws Exception {
             var width = 48;
             var height = 32;
             var random = new Random(5);
@@ -379,7 +381,7 @@ class ExtendedFormatsTest {
 
         @Test
         @DisplayName("RGB input with the identity matrix round trips losslessly through 4:4:4")
-        void identityRgb() {
+        void identityRgb() throws Exception {
             var color = new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL, ColorPrimaries.BT709,
                     TransferCharacteristics.SRGB);
             var options = options(H264Profile.HIGH_444_PREDICTIVE, ChromaFormat.YUV444, 8).lossless(true).color(color)
@@ -439,7 +441,7 @@ class ExtendedFormatsTest {
         @MethodSource("structures")
         @DisplayName("without deblocking, Smalt and ffmpeg decode exactly the encoder's reconstruction")
         void reconstruction(H264FieldCoding coding, FieldOrder order, H264Profile profile, ChromaFormat format,
-                            int depth, boolean cavlc) {
+                            int depth, boolean cavlc) throws Exception {
             var width = 80;
             var height = 64;
             var options = options(profile, format, depth).fieldOrder(order).fieldCoding(coding).cavlc(cavlc).build();
@@ -456,7 +458,7 @@ class ExtendedFormatsTest {
         @MethodSource("structures")
         @DisplayName("with deblocking, Smalt and ffmpeg agree and the frames stay close to the source")
         void deblocked(H264FieldCoding coding, FieldOrder order, H264Profile profile, ChromaFormat format, int depth,
-                       boolean cavlc) {
+                       boolean cavlc) throws Exception {
             var width = 96;
             var height = 64;
             var options = options(profile, format, depth).fieldOrder(order).fieldCoding(coding).cavlc(cavlc).quality(20)
@@ -534,7 +536,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0}, CAVLC {1}, {2} {3}-bit")
         @MethodSource("stillStructures")
         @DisplayName("a still background of skipped macroblocks, frame and field pairs mixed, decodes exactly in Smalt and ffmpeg")
-        void skipped(H264FieldCoding coding, boolean cavlc, ChromaFormat format, int depth) {
+        void skipped(H264FieldCoding coding, boolean cavlc, ChromaFormat format, int depth) throws Exception {
             var width = 96;
             var height = 64;
             var profile = format == ChromaFormat.YUV420 && depth == 8 ? H264Profile.HIGH
@@ -582,7 +584,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0}, CAVLC {1}")
         @MethodSource("configurations")
         @DisplayName("fixed slices and a slice size limit keep the reconstruction exact and every multi-macroblock slice in size")
-        void slices(H264FieldCoding coding, boolean cavlc) {
+        void slices(H264FieldCoding coding, boolean cavlc) throws Exception {
             var width = 96;
             var height = 64;
             var builder = options(H264Profile.HIGH_10, ChromaFormat.YUV420, 10).cavlc(cavlc).slices(2)
@@ -631,7 +633,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "CAVLC {0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedFormatsTest#booleans")
         @DisplayName("a slice size limit on a lossless stream with I_PCM fallbacks keeps it exact and in size")
-        void losslessSlices(boolean cavlc) {
+        void losslessSlices(boolean cavlc) throws Exception {
             var width = 64;
             var height = 48;
             var random = new Random(41);
@@ -695,7 +697,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0}, {1} layers, CAVLC {2}")
         @MethodSource("layered")
         @DisplayName("temporal layers of an extended stream decode on their own, by dropping packets and by maxTemporalId")
-        void layers(H264FieldCoding coding, int layers, boolean cavlc) {
+        void layers(H264FieldCoding coding, int layers, boolean cavlc) throws Exception {
             var width = 64;
             var height = 64;
             var builder = options(H264Profile.HIGH_422, ChromaFormat.YUV422, 10).temporalLayers(layers)
@@ -769,7 +771,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("refreshed")
         @DisplayName("intra refresh of an extended stream recovers exactly from a cycle start")
-        void refresh(H264FieldCoding coding, ChromaFormat format) {
+        void refresh(H264FieldCoding coding, ChromaFormat format) throws Exception {
             var width = 128;
             var height = 64;
             var profile = format == ChromaFormat.YUV420 ? H264Profile.HIGH : format == ChromaFormat.YUV422
@@ -816,7 +818,7 @@ class ExtendedFormatsTest {
 
         @Test
         @DisplayName("the sample aspect ratio and color description reach the extended stream")
-        void vui() {
+        void vui() throws Exception {
             var color = new ColorInfo(MatrixCoefficients.YCGCO, ColorRange.FULL, ColorPrimaries.BT709,
                     TransferCharacteristics.BT709);
             var options = options(H264Profile.HIGH_10, ChromaFormat.YUV420, 10).sampleAspectRatio(new Rational(40, 33))
@@ -878,7 +880,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedFormatsTest#highProfiles")
         @DisplayName("the 8-bit engine signals any High profile for 8-bit 4:2:0 streams, which decode exactly")
-        void eightBitHighProfiles(H264Profile profile) {
+        void eightBitHighProfiles(H264Profile profile) throws Exception {
             var options = H264EncoderOptions.forRealtime().toBuilder().profile(profile).build();
             var run = StreamToolsTest.run(64, 48, options.toBuilder().packetFormat(H264PacketFormat.ANNEX_B).build(),
                     EncoderHarness.sequence(64, 48, 4, 2, 2.0));
@@ -910,7 +912,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0} {1}-bit into {2} {3}-bit")
         @MethodSource("conversions")
         @DisplayName("a lossless stream holds the input converted as ImageOps.toYuv16 converts it")
-        void converted(ChromaFormat inputFormat, int inputDepth, ChromaFormat format, int depth) {
+        void converted(ChromaFormat inputFormat, int inputDepth, ChromaFormat format, int depth) throws Exception {
             var width = 48;
             var height = 32;
             List<Picture> inputs;
@@ -944,7 +946,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0} {1} {2}x{3}")
         @MethodSource("sizes")
         @DisplayName("sizes that are not whole macroblocks are cropped to the display size the chroma format allows")
-        void cropped(ChromaFormat format, FieldOrder order, int width, int height) {
+        void cropped(ChromaFormat format, FieldOrder order, int width, int height) throws Exception {
             var profile = format == ChromaFormat.YUV420 ? H264Profile.MAIN : H264Profile.HIGH_444_PREDICTIVE;
             var options = options(profile, format, 8).fieldOrder(order).build();
             var run = run(width, height, options, frames(width, height, format, 8, 3, 5, order.isInterlaced()), false);
@@ -986,7 +988,8 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit {3} lossless {4}")
         @MethodSource("streams")
         @DisplayName("an MP4 of length-prefixed packets and the avcC record passes the validators and decodes in Smalt and ffmpeg")
-        void mp4(H264Profile profile, ChromaFormat format, int depth, FieldOrder order, boolean lossless) {
+        void mp4(H264Profile profile, ChromaFormat format, int depth, FieldOrder order, boolean lossless)
+                throws Exception {
             var width = 64;
             var height = 64;
             var options = options(profile, format, depth).packetFormat(H264PacketFormat.LENGTH_PREFIXED)
@@ -1043,7 +1046,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "interlaced {0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedFormatsTest#booleans")
         @DisplayName("a target bitrate is followed, also after setTargetBitrate, and the stream still decodes")
-        void bitrate(boolean interlaced) {
+        void bitrate(boolean interlaced) throws Exception {
             var width = 176;
             var height = 144;
             var builder = options(H264Profile.HIGH_10, ChromaFormat.YUV420, 10)
@@ -1077,7 +1080,7 @@ class ExtendedFormatsTest {
 
         @Test
         @DisplayName("a key frame request yields an IDR picture, and the counters follow the packets")
-        void keyframeRequest() {
+        void keyframeRequest() throws Exception {
             var options = options(H264Profile.HIGH_444_PREDICTIVE, ChromaFormat.YUV444, 12).keyframeInterval(100)
                     .build();
             var packets = new ArrayList<Packet>();
@@ -1106,7 +1109,7 @@ class ExtendedFormatsTest {
 
         @Test
         @DisplayName("a picture of another size, a timestamp that does not increase and a closed encoder are rejected")
-        void rejected() {
+        void rejected() throws Exception {
             var options = options(H264Profile.HIGH_422, ChromaFormat.YUV422, 10).build();
             var encoder = new H264Encoder(32, 32, options);
             var picture = frames(32, 32, ChromaFormat.YUV422, 10, 1, 1, false).getFirst();
@@ -1184,7 +1187,7 @@ class ExtendedFormatsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("progressive")
         @DisplayName("progressive frames decode alike in Smalt and ffmpeg and stay close to the source")
-        void progressive(String vector, H264Profile profile, ChromaFormat format, int depth) {
+        void progressive(String vector, H264Profile profile, ChromaFormat format, int depth) throws Exception {
             var width = 320;
             var height = 192;
             var sources = source(vector, width, height);
@@ -1206,7 +1209,7 @@ class ExtendedFormatsTest {
         @org.junit.jupiter.params.provider.EnumSource(value = H264FieldCoding.class, names = {"MBAFF",
                 "FIELD_PICTURES"})
         @DisplayName("interlaced 4:2:2 frames decode alike in Smalt and ffmpeg and stay close to the source")
-        void interlaced(H264FieldCoding coding) {
+        void interlaced(H264FieldCoding coding) throws Exception {
             var width = 320;
             var height = 192;
             var sources = widen(com.github.auties00.smalt.video.hevc.encoder.NaturalVideo.y4m(

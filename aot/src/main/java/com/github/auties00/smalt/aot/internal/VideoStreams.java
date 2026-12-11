@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.aot.internal;
 
+import com.github.auties00.smalt.aot.TrainingRound;
 import com.github.auties00.smalt.aot.TrainingWorkload;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -81,7 +82,7 @@ final class VideoStreams {
      * @param encoder the encoder, of {@link #WIDTH}x{@link #HEIGHT} pictures
      * @return the round
      */
-    static Runnable encodeRound(VideoEncoder encoder) {
+    static TrainingRound encodeRound(VideoEncoder encoder) {
         return encodeRound(encoder, SyntheticVideo.natural(WIDTH, HEIGHT, ENCODED_FRAMES));
     }
 
@@ -93,7 +94,7 @@ final class VideoStreams {
      * @param pictures the pictures each round encodes, in presentation order
      * @return the round
      */
-    static Runnable encodeRound(VideoEncoder encoder, List<? extends Picture> pictures) {
+    static TrainingRound encodeRound(VideoEncoder encoder, List<? extends Picture> pictures) {
         long[] pts = {0};
         Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
         return () -> {
@@ -142,7 +143,7 @@ final class VideoStreams {
      * @param decoder the decoder, reused every round
      * @return the round
      */
-    static Runnable decodeRound(List<Packet> packets, VideoDecoder decoder) {
+    static TrainingRound decodeRound(List<Packet> packets, VideoDecoder decoder) {
         var span = 1 + packets.stream().mapToLong(packet -> Math.max(packet.pts(), packet.dts())).max().orElse(0);
         long[] offset = {0};
         Consumer<VideoFrame> output = VideoStreams::consume;
@@ -315,6 +316,18 @@ final class VideoStreams {
             if (decoder != null) {
                 decoder.close();
             }
+        }
+    }
+
+    /**
+     * Runs rounds in order.
+     *
+     * @param rounds the rounds
+     * @throws Exception if a round fails
+     */
+    static void runAll(List<TrainingRound> rounds) throws Exception {
+        for (var round : rounds) {
+            round.run();
         }
     }
 }

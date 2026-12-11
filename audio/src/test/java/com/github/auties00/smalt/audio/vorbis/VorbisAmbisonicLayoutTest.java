@@ -34,7 +34,7 @@ class VorbisAmbisonicLayoutTest {
     @ParameterizedTest(name = "{0} channels")
     @CsvSource({"4, 4.0", "6, 5.1"})
     @DisplayName("ffmpeg's Vorbis with an injected spatial audio box reads back in the PCM's order")
-    void injected(int channels, String ffmpegLayout) throws IOException {
+    void injected(int channels, String ffmpegLayout) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         Oracle.assumeEncoder("libvorbis");
         var directory = Files.createDirectories(Path.of("target", "vorbis-ambisonic"));

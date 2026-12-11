@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -130,7 +131,7 @@ class HeAacSignalingTest {
         @ParameterizedTest(name = "declared {0} Hz")
         @CsvSource({"0, 48000, 2048", "24000, 24000, 1024", "48000, 48000, 2048"})
         @DisplayName("decodes implicit signaling at the rate the track leaves room for")
-        void implicit(int declared, int rate, int frameLength) {
+        void implicit(int declared, int rate, int frameLength) throws Exception {
             var stream = stream("al_sbr_sig_48_2_sig0");
             var decoder = new AacDecoder(AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(24000))
                     .codecConfig(stream.config()).sampleRate(declared).build());
@@ -144,7 +145,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("leaves a Low Complexity stream that declares no rate at its core rate")
-        void lowComplexity() {
+        void lowComplexity() throws Exception {
             var stream = AacTestSupport.parseAdts(Fixtures.read(AacDecoderDifferentialTest.fixture("tones", 2, 24000, 1,
                     "aac", "-b:a", "64000")));
             var decoder = new AacDecoder(AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(24000))
@@ -157,7 +158,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("decodes implicit, backward-compatible and hierarchical signaling of one stream alike")
-        void signalingVariants() {
+        void signalingVariants() throws Exception {
             var implicit = AacTestSupport.decodeAll(new AacDecoder(HeAacConformanceTest.detectingTrack(stream("al_sbr_sig_48_2_sig0"))),
                     stream("al_sbr_sig_48_2_sig0").frames());
             for (var name : new String[]{"al_sbr_sig_48_2_sig1", "al_sbr_sig_48_2_sig2"}) {
@@ -233,7 +234,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("returns to the exact clean output once valid data follows corrupt frames")
-        void recovery() {
+        void recovery() throws Exception {
             var stream = stream("al_sbr_ps_01");
             var clean = AacTestSupport.decodeAll(new AacDecoder(HeAacConformanceTest.detectingTrack(stream)), stream.frames());
             var decoder = new AacDecoder(HeAacConformanceTest.detectingTrack(stream));
@@ -285,7 +286,7 @@ class HeAacSignalingTest {
         @ValueSource(strings = {"sbr_bc-ps_bc.mp4", "sbr_bc-ps_i.3gp", "sbr_bc-ps_i.mp4", "sbr_bic-ps_i.3gp",
                 "sbr_i-ps_bic.mp4", "sbr_i-ps_i.mp4", "sbr_i-ps_i.aac", "File1.aac"})
         @DisplayName("every signaling variant decodes to SBR and PS stereo within the conformance criterion")
-        void variants(String name) {
+        void variants(String name) throws Exception {
             com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
             var data = Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector("aac-CT_DecoderCheck-" + name));
             HeAacContainersTest.assertLikeFfmpeg("ct-" + name, data, 44100, 2);
@@ -293,7 +294,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("the MP4 and 3GP variants decode to the same samples")
-        void sameOutput() {
+        void sameOutput() throws Exception {
             float[][] first = null;
             for (var name : new String[]{"sbr_bc-ps_bc.mp4", "sbr_bc-ps_i.3gp", "sbr_bc-ps_i.mp4", "sbr_bic-ps_i.3gp",
                     "sbr_i-ps_bic.mp4", "sbr_i-ps_i.mp4"}) {
@@ -325,7 +326,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("decodes to its reference waveform within the conformance criterion")
-        void reference() {
+        void reference() throws Exception {
             var expected = AacTestSupport.readWav(Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(
                     "aac-CT_DecoderCheck-aacPlusv2.wav")));
             var stream = AacTestSupport.parseMp4(Fixtures.read(

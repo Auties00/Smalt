@@ -297,29 +297,30 @@ class Av1ConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every frame matches the reference MD5 on the calling thread")
-    void vector(Vector vector) throws IOException {
+    void vector(Vector vector) throws IOException, InterruptedException {
         check(vector, Av1Context.Threading.OFF);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every frame matches the reference MD5 through the threaded pipeline")
-    void threaded(Vector vector) throws IOException {
+    void threaded(Vector vector) throws IOException, InterruptedException {
         check(vector, Av1Context.Threading.FORCED);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every frame matches the reference MD5 with frames decoded concurrently")
-    void frameThreaded(Vector vector) throws IOException {
+    void frameThreaded(Vector vector) throws IOException, InterruptedException {
         check(vector, Av1Context.Threading.AUTO, 4);
     }
 
-    private static void check(Vector vector, Av1Context.Threading threading) throws IOException {
+    private static void check(Vector vector, Av1Context.Threading threading) throws IOException, InterruptedException {
         check(vector, threading, 1);
     }
 
-    private static void check(Vector vector, Av1Context.Threading threading, int frameDelay) throws IOException {
+    private static void check(Vector vector, Av1Context.Threading threading, int frameDelay) throws IOException,
+            InterruptedException {
         var file = Conformance.vector("av1-" + vector.name());
         var md5File = Conformance.vector("av1-" + vector.name() + ".md5");
         var expected = new ArrayList<String>();
@@ -367,7 +368,7 @@ class Av1ConformanceTest {
     }
 
     private static List<String> decodeMatroska(Path file, Av1Context.Threading threading, int frameDelay)
-            throws IOException {
+            throws IOException, InterruptedException {
         var hashes = new ArrayList<String>();
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = new MatroskaDemuxer(source)) {

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -129,10 +130,11 @@ class Av1EncoderGoldenTest {
                         "add6e7a7becd53d2c7af264218d4712272d48e65b8191e2fc61a32a2f16103ce"));
     }
 
-    static String goodDigest(int width, int height, Av1EncoderOptions options, List<YuvPicture> frames, int key) {
+    static String goodDigest(int width, int height, Av1EncoderOptions options, List<YuvPicture> frames, int key)
+            throws Exception {
         var sha = sha256();
         try (var encoder = new Av1Encoder(width, height, options)) {
-            Consumer<Packet> output = packet -> {
+            Throwing.Consumer<Packet> output = packet -> {
                 sha.update(ByteBuffer.allocate(13).putLong(packet.pts()).putInt(packet.size())
                         .put((byte) (packet.keyframe() ? 1 : 0)).array());
                 sha.update(packet.data());
@@ -198,7 +200,7 @@ class Av1EncoderGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("good")
     @DisplayName("good-quality coding of synthetic motion encodes to the recorded bitstream")
-    void good(String name, Av1EncoderOptions options, int key, String expected) {
+    void good(String name, Av1EncoderOptions options, int key, String expected) throws Exception {
         var frames = Vp9TestVideo.synthesize(352, 288, 24);
         assertEquals(expected, goodDigest(352, 288, options.toBuilder().timeBase(new Rational(1, 30))
                 .build(), frames, key), name);
@@ -207,7 +209,7 @@ class Av1EncoderGoldenTest {
     @ParameterizedTest(name = "{0} threads")
     @ValueSource(ints = {1, 2, 3, 8})
     @DisplayName("good-quality coding encodes to the same bitstream on any number of threads")
-    void goodThreads(int threads) {
+    void goodThreads(int threads) throws Exception {
         var frames = Vp9TestVideo.synthesize(640, 480, 17);
         var options = Av1EncoderOptions.ofQuality(55).toBuilder().speed(Av1EncoderSpeed.FAST).threads(threads)
                 .timeBase(new Rational(1, 30)).build();

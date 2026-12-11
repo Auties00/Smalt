@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -22,7 +23,7 @@ class ContainerWorkloadsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ContainerFormat.class, names = {"AIFF", "CAF"})
     @DisplayName("a PCM file is detected as its format and demuxes to the samples it was written with")
-    void pcm(ContainerFormat format) {
+    void pcm(ContainerFormat format) throws IOException, InterruptedException {
         var tracks = ContainerWorkloads.pcm(Codec.PCM_S16BE, true);
         var file = ContainerWorkloads.write(format, tracks);
         assertEquals(format, Containers.detect(MediaSource.of(file)).orElseThrow());

@@ -128,7 +128,7 @@ class TiffJpeg12Test {
     @ParameterizedTest(name = "{0}")
     @MethodSource("libtiffCases")
     @DisplayName("strips and tiles decode to the 12-bit samples libtiff decodes, and at 8 bits as the same samples uncompressed")
-    void libtiff(String file, int width, int height, String md5) {
+    void libtiff(String file, int width, int height, String md5) throws IOException, InterruptedException {
         var data = resource(TIFF + "jpeg12/" + file);
         var picture = assertInstanceOf(Rgba16Picture.class, TiffDecoder.decode(MediaSource.of(data), WIDE).picture());
         assertEquals(width, picture.width());
@@ -149,7 +149,7 @@ class TiffJpeg12Test {
 
     @Test
     @DisplayName("an odd-width file decodes strip by strip to djpeg's 12-bit output, its last sample of a row included")
-    void oddWidth() {
+    void oddWidth() throws IOException, InterruptedException {
         var data = resource(TIFF + "jpeg12/227x149-ycbcr420-strips32-tables.tif");
         var picture = (Rgba16Picture) TiffDecoder.decode(MediaSource.of(data), WIDE).picture();
         var samples = samples(picture, 3);
@@ -209,7 +209,8 @@ class TiffJpeg12Test {
     @ParameterizedTest(name = "{0}")
     @MethodSource("singleStripCases")
     @DisplayName("a single-strip file holding a 12-bit JPEG decodes to djpeg's 12-bit output")
-    void singleStrip(String file, int width, int height, String layout, String md5) {
+    void singleStrip(String file, int width, int height, String layout, String md5) throws IOException,
+            InterruptedException {
         var jpeg = resource(JPEG + "cjpeg12/" + file);
         var channels = layout.equals("MONOCHROME") ? 1 : 3;
         var tiff = TiffFiles.of(width, height, channels, 12).data(jpeg).tag(259, 7);
@@ -234,7 +235,7 @@ class TiffJpeg12Test {
 
     @Test
     @DisplayName("separate planes, each a one-component 12-bit JPEG, decode to djpeg's 12-bit gray samples in every channel")
-    void separatePlanes() {
+    void separatePlanes() throws IOException, InterruptedException {
         var gray = resource(JPEG + "cjpeg12/227x149-monochrome-baseline.jpg");
         var data = new byte[gray.length * 3];
         for (var plane = 0; plane < 3; plane++) {
@@ -270,7 +271,7 @@ class TiffJpeg12Test {
 
     @Test
     @DisplayName("a 12-bit file cut anywhere decodes, its missing strips transparent, or raises a MediaException")
-    void truncation() {
+    void truncation() throws IOException, InterruptedException {
         var data = resource(TIFF + "jpeg12/226x149-ycbcr422-tiles64-tables.tif");
         for (var length = 0; length < data.length; length += 97) {
             var cut = Arrays.copyOf(data, length);

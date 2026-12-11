@@ -25,6 +25,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.video.av1.internal.Av1Picture;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -76,11 +77,13 @@ final class StillDecoder {
      * @param limits the bounds of every item and picture
      * @param highBitDepth whether a source of more than 8 bits keeps its depth
      * @return the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static HeifStill decode(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
-                            boolean highBitDepth) {
+                            boolean highBitDepth) throws IOException, InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, true, null);
     }
 
@@ -99,11 +102,13 @@ final class StillDecoder {
      * @param highBitDepth whether a source of more than 8 bits keeps its depth
      * @param region the region, inside the image after the clean aperture
      * @return the image, whose picture holds the region
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static HeifStill decode(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
-                            boolean highBitDepth, Region region) {
+                            boolean highBitDepth, Region region) throws IOException, InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, true, region);
     }
 
@@ -117,11 +122,13 @@ final class StillDecoder {
      * @param limits the bounds of every item and picture
      * @param highBitDepth whether a source of more than 8 bits keeps its depth
      * @return the picture, uncropped
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Picture reconstruct(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
-                               boolean highBitDepth) {
+                               boolean highBitDepth) throws IOException, InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, false, null).picture();
     }
 
@@ -139,7 +146,8 @@ final class StillDecoder {
      * @return the image
      */
     private static HeifStill decode(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
-                                    boolean highBitDepth, boolean crop, Region region) {
+                                    boolean highBitDepth, boolean crop, Region region) throws IOException,
+            InterruptedException {
         Canvas canvas;
         HeifRegions.Window window = null;
         var fullWidth = 0;
@@ -356,7 +364,8 @@ final class StillDecoder {
      * @param height the height of the whole image
      */
     private static void decodeAlpha(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
-                                    Canvas canvas, HeifRegions.Window window, int width, int height) {
+                                    Canvas canvas, HeifRegions.Window window, int width, int height)
+            throws IOException, InterruptedException {
         var partial = window != null && (window.width() != width || window.height() != height);
         var alphaGrid = plan.alphaGrid();
         if (alphaGrid == null) {
@@ -521,7 +530,8 @@ final class StillDecoder {
      * @param limits the bounds
      * @return the decoded frame, which the caller releases
      */
-    private static Av1Picture decodeSingle(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    private static Av1Picture decodeSingle(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
+            throws IOException, InterruptedException {
         var payload = file.readItem(source, item, limits);
         return new ItemDecoder(limits, true).decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
                 StillPlan.operatingPoint(item), StillPlan.layer(item));

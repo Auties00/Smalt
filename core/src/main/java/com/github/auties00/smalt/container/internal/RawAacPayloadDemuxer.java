@@ -19,6 +19,7 @@ import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -162,12 +163,15 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * @param config the {@code AudioSpecificConfig} the format declares, or {@code null} for none
      * @param sampleRate the rate the format declares
      * @param channels the channel count the format declares
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the data does not start with a valid raw data block or ADIF header
      * @throws MediaException.Unsupported if the object type has no raw data block element syntax
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public RawAacPayloadDemuxer(ContainerFormat format, MediaSource source, long dataStart, long dataEnd,
-                                MediaLimits limits, byte[] config, int sampleRate, int channels) {
+                                MediaLimits limits, byte[] config, int sampleRate, int channels) throws IOException,
+            InterruptedException {
         this.format = format;
         this.source = source;
         this.dataStart = dataStart;
@@ -257,7 +261,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * @param at the offset, at or after {@link #bufferStart} when the buffer is to be kept
      * @return the number of bytes available from {@code at}
      */
-    private int fill(long at) {
+    private int fill(long at) throws IOException, InterruptedException {
         var held = bufferStart + bufferLength - at;
         if (at < bufferStart || held < 0) {
             bufferStart = at;
@@ -287,9 +291,11 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * Measures the block at {@link #position}, advancing past it.
      *
      * @return the length of the block, or {@code -1} at the end of the stream
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the block is invalid or longer than {@value #MAX_BLOCK} bytes
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private int measure() {
+    private int measure() throws IOException, InterruptedException {
         if (position >= end) {
             return -1;
         }
@@ -310,7 +316,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      *
      * @return the block, or {@code null} at the end of the stream
      */
-    private byte[] nextBlock() {
+    private byte[] nextBlock() throws IOException, InterruptedException {
         var length = measure();
         if (length < 0) {
             return null;
@@ -324,7 +330,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * Walks the blocks of the data, counting the samples and indexing every sixteenth block; a block that is not
      * valid ends the walk.
      */
-    private void walk() {
+    private void walk() throws IOException, InterruptedException {
         var walkIndex = new SeekIndex();
         position = firstBlock;
         var count = 0L;
@@ -395,10 +401,12 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * <p>Every raw data block is a key frame for this demuxer; the next packet is the one that holds the
      * sample presented at {@code micros}, with its exact timestamp.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the end of the data is unknown
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("raw AAC of unknown size cannot seek");
         }
@@ -418,7 +426,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         try {
             while (true) {
                 var block = nextBlock();

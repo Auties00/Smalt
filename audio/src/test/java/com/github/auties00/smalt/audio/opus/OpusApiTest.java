@@ -38,7 +38,7 @@ class OpusApiTest {
         return out;
     }
 
-    static List<Packet> encode(OpusEncoderOptions config, float[] interleaved, int chunk) {
+    static List<Packet> encode(OpusEncoderOptions config, float[] interleaved, int chunk) throws Exception {
         var encoder = new OpusEncoder(config);
         var channels = config.channels();
         var frames = interleaved.length / channels;
@@ -63,7 +63,7 @@ class OpusApiTest {
                 .build();
     }
 
-    static float[][] decode(byte[] head, List<byte[]> packets, int rate) {
+    static float[][] decode(byte[] head, List<byte[]> packets, int rate) throws Exception {
         var planes = new ArrayList<float[]>();
         var total = new int[1];
         try (var decoder = new OpusDecoder(track(head), OpusDecoderOptions.defaults().toBuilder().sampleRate(rate)
@@ -150,7 +150,7 @@ class OpusApiTest {
         @ParameterizedTest(name = "chunks of {0}")
         @ValueSource(ints = {1, 7, 320, 1000, 16000})
         @DisplayName("produces the same packets for any input chunking, with sample timestamps and padding")
-        void fifo(int chunk) {
+        void fifo(int chunk) throws Exception {
             var input = tone(16000, 1, 16000, 440);
             var reference = encode(OpusEncoderOptions.forSpeech(16000), input, 16000);
             var packets = encode(OpusEncoderOptions.forSpeech(16000), input, chunk);
@@ -166,7 +166,7 @@ class OpusApiTest {
 
         @Test
         @DisplayName("clips out-of-range samples and codes NaN as silence")
-        void clips() {
+        void clips() throws Exception {
             var loud = new float[4800];
             var clipped = new float[4800];
             var nan = new float[4800];
@@ -191,7 +191,7 @@ class OpusApiTest {
 
         @Test
         @DisplayName("rejects blocks of another rate or layout, and input after flush")
-        void rejects() {
+        void rejects() throws Exception {
             var encoder = new OpusEncoder(OpusEncoderOptions.forSpeech(16000));
             assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
                     new AudioBuffer(ChannelLayout.MONO, 48000, 10), p -> {
@@ -208,7 +208,7 @@ class OpusApiTest {
 
         @Test
         @DisplayName("emits nothing for an empty stream")
-        void empty() {
+        void empty() throws Exception {
             var packets = new ArrayList<Packet>();
             var encoder = new OpusEncoder(OpusEncoderOptions.forSpeech(16000));
             Codecs.finish(encoder, packets::add);
@@ -223,7 +223,7 @@ class OpusApiTest {
         @ParameterizedTest(name = "{0} Hz output")
         @CsvSource({"48000", "24000", "16000", "12000", "8000"})
         @DisplayName("drops the pre-skip and round-trips a tone aligned with the input")
-        void roundTrip(int outputRate) {
+        void roundTrip(int outputRate) throws Exception {
             var config = OpusEncoderOptions.defaults().toBuilder().bitrate(128000).build();
             var input = tone(48000, 2, 48000, 500);
             var packets = encode(config, input, 4096);
@@ -243,7 +243,7 @@ class OpusApiTest {
 
         @Test
         @DisplayName("decodes a mono track without OpusHead from the declared layout")
-        void headless() {
+        void headless() throws Exception {
             var packets = encode(OpusEncoderOptions.forSpeech(16000), tone(16000, 1, 3200, 300), 3200);
             var track = AudioTrack.builder().codec(Codec.OPUS).timeBase(Rational.timeBaseOf(48000)).sampleRate(48000)
                     .layout(ChannelLayout.MONO)
@@ -271,7 +271,7 @@ class OpusApiTest {
 
         @Test
         @DisplayName("routes a two-stream family 255 packet to its mapped channels")
-        void multistream() {
+        void multistream() throws Exception {
             var config = OpusEncoderOptions.defaults().toBuilder().format(48000, 1).bitrate(64000).build();
             var low = encode(config, tone(48000, 1, 9600, 300), 9600);
             var high = encode(config, tone(48000, 1, 9600, 2000), 9600);
@@ -319,7 +319,7 @@ class OpusApiTest {
 
         @Test
         @DisplayName("applies the OpusHead output gain")
-        void gain() {
+        void gain() throws Exception {
             var config = OpusEncoderOptions.defaults().toBuilder().format(48000, 1).bitrate(96000).build();
             var packets = encode(config, tone(48000, 1, 9600, 440), 9600).stream().map(Packet::data).toList();
             var plain = decode(OpusHead.family0(1, 0, 48000).toBytes(), packets, 48000)[0];

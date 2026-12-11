@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,9 +98,9 @@ public final class IvfReader implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @throws MediaException.Malformed if the input is not an IVF file
-     * @throws MediaException.Io if reading fails
+     * @throws IOException if reading fails
      */
-    public IvfReader(MediaSource source) {
+    public IvfReader(MediaSource source) throws IOException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -109,13 +110,13 @@ public final class IvfReader implements Demuxer {
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
      * @throws MediaException.Malformed if the input is not an IVF file
-     * @throws MediaException.Io if reading fails
+     * @throws IOException if reading fails
      */
-    public IvfReader(MediaSource source, DemuxerOptions options) {
+    public IvfReader(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
         this(source, options.limits());
     }
 
-    private IvfReader(MediaSource source, MediaLimits limits) {
+    private IvfReader(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         try {
@@ -179,7 +180,7 @@ public final class IvfReader implements Demuxer {
      * @return the step, in time base units, or 1 when the file has fewer than two frames or their
      * timestamps do not increase
      */
-    private long firstStep() {
+    private long firstStep() throws IOException, InterruptedException {
         if (reader.remaining(FRAME_HEADER_SIZE) < FRAME_HEADER_SIZE) {
             return 1;
         }
@@ -272,7 +273,7 @@ public final class IvfReader implements Demuxer {
      * frame's timestamp plus the last frame interval ends the input.
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         try {
             if (frameOffsets == null) {
                 indexFrames();
@@ -315,7 +316,7 @@ public final class IvfReader implements Demuxer {
     /**
      * Walks the frame headers from the first frame and records every frame.
      */
-    private void indexFrames() {
+    private void indexFrames() throws IOException, InterruptedException {
         var scan = new SourceReader(reader.source(), 64 * 1024);
         scan.seek(firstFrame);
         var offsets = new long[256];
@@ -353,7 +354,7 @@ public final class IvfReader implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         try {
             if (finished || reader.remaining(FRAME_HEADER_SIZE) < FRAME_HEADER_SIZE) {
                 finished = true;

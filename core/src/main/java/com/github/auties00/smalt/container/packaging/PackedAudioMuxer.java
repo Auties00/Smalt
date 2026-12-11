@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
@@ -50,7 +51,7 @@ final class PackedAudioMuxer implements Muxer {
          * @param durationMicros its duration
          * @return the sink, which the muxer closes
          */
-        MediaSink open(int sequence, long startMicros, long durationMicros);
+        MediaSink open(int sequence, long startMicros, long durationMicros) throws IOException, InterruptedException;
     }
 
     /**
@@ -239,9 +240,11 @@ final class PackedAudioMuxer implements Muxer {
      * @throws IllegalArgumentException if the packet belongs to another track, has no timestamp, or is an AAC frame
      * too large for an ADTS frame or changing to a configuration ADTS cannot express
      * @throws IllegalStateException if no track was declared or the muxer is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet) throws IOException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -394,12 +397,13 @@ final class PackedAudioMuxer implements Muxer {
     /**
      * Writes the open segment: its ID3 tag and its frames.
      */
-    private void flush() {
+    private void flush() throws IOException, InterruptedException {
         var tag = tag();
         var sink = opener.open(++sequence, segmentStart, Math.max(0, segmentEnd - segmentStart));
         try {
             sink.write(ByteBuffer.wrap(tag));
             sink.write(ByteBuffer.wrap(segment.toByteArray()));
+            sink.finish();
         } finally {
             sink.close();
         }
@@ -465,9 +469,11 @@ final class PackedAudioMuxer implements Muxer {
      * <p>Writes the last segment.
      *
      * @throws IllegalStateException if the muxer is already finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

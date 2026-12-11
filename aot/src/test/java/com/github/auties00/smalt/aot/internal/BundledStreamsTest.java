@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
 
+import java.util.function.Consumer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -95,12 +96,12 @@ class BundledStreamsTest {
 
     @Test
     @DisplayName("the separately coded H.264 color planes decode to the frames the chroma444 suite expects")
-    void separatePlanes() {
+    void separatePlanes() throws Exception {
         for (var name : MpegStreamWorkloads.H264_SEPARATE_PLANE_STREAMS) {
             var stream = TrainingStreams.h264("h264/" + name + ".264");
             var hashes = new ArrayList<String>();
             try (var decoder = new H264Decoder((VideoTrack) stream.track(), H264DecoderOptions.defaults())) {
-                java.util.function.Consumer<VideoFrame> output = frame -> hashes.add(planarMd5(frame));
+                Consumer<VideoFrame> output = frame -> hashes.add(planarMd5(frame));
                 for (var packet : stream.packets()) {
                     Codecs.decode(decoder, packet, output);
                 }

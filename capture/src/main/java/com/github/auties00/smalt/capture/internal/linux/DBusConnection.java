@@ -327,6 +327,7 @@ final class DBusConnection implements PortalBus {
      * @param timeout how long to wait
      * @return the signal, or empty when none arrived in time
      * @throws CaptureException if the bus closes the connection
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout) throws InterruptedException {

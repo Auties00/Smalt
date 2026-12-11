@@ -15,6 +15,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -120,7 +121,8 @@ class ProfileCodingMatrixTest {
         return tests.stream();
     }
 
-    private static void check(ImageFormat format, Picture picture, ColorProfile profile, boolean lossless) {
+    private static void check(ImageFormat format, Picture picture, ColorProfile profile, boolean lossless)
+            throws IOException, InterruptedException {
         var builder = ImageEncoderOptions.builder().lossless(lossless);
         if (profile != null) {
             builder.colorProfile(profile);

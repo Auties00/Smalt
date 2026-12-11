@@ -46,7 +46,7 @@ class Vp9EncoderFormatTest {
 
     static final int HEIGHT = 64;
 
-    static List<Packet> encode(Vp9EncoderOptions options, List<? extends Picture> pictures) {
+    static List<Packet> encode(Vp9EncoderOptions options, List<? extends Picture> pictures) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp9Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -57,7 +57,7 @@ class Vp9EncoderFormatTest {
         return packets;
     }
 
-    static List<Picture> decode(List<Packet> packets, boolean highBitDepth) {
+    static List<Picture> decode(List<Packet> packets, boolean highBitDepth) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.VP9).timeBase(new Rational(1, 90_000)).width(WIDTH)
                 .height(HEIGHT).build();
         var options = highBitDepth ? VideoDecoderOptions.builder().highBitDepth(true).build()
@@ -155,7 +155,7 @@ class Vp9EncoderFormatTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Vp9Subsampling.class)
     @DisplayName("8-bit pictures of every subsampling code in profile 0 or 1 and decode in their format")
-    void subsamplings(Vp9Subsampling subsampling) {
+    void subsamplings(Vp9Subsampling subsampling) throws Exception {
         var format = subsampling == Vp9Subsampling.YUV440 ? ChromaFormat.YUV444 : subsampling == Vp9Subsampling.YUV422
                 ? ChromaFormat.YUV422 : subsampling == Vp9Subsampling.YUV444 ? ChromaFormat.YUV444 : ChromaFormat.YUV420;
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, 6, format);
@@ -182,7 +182,7 @@ class Vp9EncoderFormatTest {
 
     @Test
     @DisplayName("a 4:2:0 picture coded as 4:4:4 BT.709 is converted and signals BT.709")
-    void conversion() {
+    void conversion() throws Exception {
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, 4);
         var options = Vp9EncoderOptions.builder().pictureFormat(Vp9Subsampling.YUV444, 8)
                 .color(ColorInfo.BT709_LIMITED).bitrate(2_000_000).build();
@@ -201,7 +201,7 @@ class Vp9EncoderFormatTest {
 
     @Test
     @DisplayName("8-bit pictures coded losslessly at 10 bits decode back to themselves")
-    void eightBitInTenBits() {
+    void eightBitInTenBits() throws Exception {
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, 3);
         var options = Vp9EncoderOptions.builder().pictureFormat(Vp9Subsampling.YUV420, 10).quantizers(0, 0).build();
         var packets = encode(options, pictures);
@@ -224,7 +224,7 @@ class Vp9EncoderFormatTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = Vp9Subsampling.class, names = {"YUV420", "YUV422", "YUV444"})
     @DisplayName("12-bit pictures code in profile 2 or 3 and decode at full precision")
-    void twelveBits(Vp9Subsampling subsampling) {
+    void twelveBits(Vp9Subsampling subsampling) throws Exception {
         var format = subsampling == Vp9Subsampling.YUV422 ? ChromaFormat.YUV422
                 : subsampling == Vp9Subsampling.YUV444 ? ChromaFormat.YUV444 : ChromaFormat.YUV420;
         var pictures = Vp9TestVideo.synthesize16(WIDTH, HEIGHT, 5, format, 12);
@@ -254,7 +254,7 @@ class Vp9EncoderFormatTest {
 
     @Test
     @DisplayName("an RGB picture coded as full-range 4:4:4 sRGB keeps its colors")
-    void srgb() {
+    void srgb() throws Exception {
         var rgb = RgbaPicture.allocate(WIDTH, HEIGHT, false);
         for (var y = 0; y < HEIGHT; y++) {
             for (var x = 0; x < WIDTH; x++) {

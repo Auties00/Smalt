@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -75,12 +76,13 @@ public final class Waveform {
      *
      * @param source the audio file or video, read from offset zero; not closed
      * @return the waveform
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Waveform measure(MediaSource source) throws MediaException {
+    public static Waveform measure(MediaSource source) throws IOException, MediaException, InterruptedException {
         return measure(source, WaveformOptions.defaults());
     }
 
@@ -94,12 +96,14 @@ public final class Waveform {
      * @param source the audio file or video, read from offset zero; not closed
      * @param options the bucket layout, channel mode, decoding rate and limits
      * @return the waveform
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Waveform measure(MediaSource source, WaveformOptions options) throws MediaException {
+    public static Waveform measure(MediaSource source, WaveformOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         var readerOptions = AudioReaderOptions.builder().limits(options.limits());
         options.sampleRate().ifPresent(readerOptions::sampleRate);
@@ -121,12 +125,13 @@ public final class Waveform {
      *
      * @param file the audio file or video
      * @return the waveform
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Waveform measure(Path file) throws MediaException {
+    public static Waveform measure(Path file) throws IOException, MediaException, InterruptedException {
         return measure(file, WaveformOptions.defaults());
     }
 
@@ -138,12 +143,14 @@ public final class Waveform {
      * @param file the audio file or video
      * @param options the bucket layout, channel mode, decoding rate and limits
      * @return the waveform
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Waveform measure(Path file, WaveformOptions options) throws MediaException {
+    public static Waveform measure(Path file, WaveformOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return measure(source, options);

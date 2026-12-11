@@ -37,6 +37,7 @@ import com.github.auties00.smalt.image.tiff.internal.TiffTags;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -231,9 +232,12 @@ public final class TiffEncoder {
      * @param picture the picture to encode
      * @return the complete file
      * @throws NullPointerException if {@code picture} is {@code null}
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(Picture picture) throws MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws IOException, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, TiffEncoderOptions.defaults());
     }
 
@@ -246,9 +250,12 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(Picture picture, TiffEncoderOptions options) throws MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture, TiffEncoderOptions options) throws IOException,
+            MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encode(picture, options, sink);
         return sink.toByteArray();
@@ -263,11 +270,12 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, TiffEncoderOptions options, MediaSink sink)
-            throws MediaException.CapacityExceeded {
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         var encoder = new TiffEncoder(options, sink);
         encoder.addPage(picture);
@@ -281,9 +289,12 @@ public final class TiffEncoder {
      * @return the complete file
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(List<? extends Picture> pictures) throws MediaException.CapacityExceeded {
+    public static byte[] encode(List<? extends Picture> pictures) throws IOException, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(pictures, TiffEncoderOptions.defaults());
     }
 
@@ -296,10 +307,12 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument or a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(List<? extends Picture> pictures, TiffEncoderOptions options)
-            throws MediaException.CapacityExceeded {
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encode(pictures, options, sink);
         return sink.toByteArray();
@@ -314,11 +327,12 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument or a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(List<? extends Picture> pictures, TiffEncoderOptions options, MediaSink sink)
-            throws MediaException.CapacityExceeded {
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(pictures, "pictures");
         if (pictures.isEmpty()) {
             throw new IllegalArgumentException("a TIFF file needs at least one page");
@@ -340,10 +354,11 @@ public final class TiffEncoder {
      * ({@link TiffEncoderOptions#tags()}) has a BigTIFF type and the file is a classic TIFF
      * @throws IllegalStateException if {@link #finish()} already ran, or the file is cloud-optimized and has its
      * page
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void addPage(Picture picture) throws MediaException.CapacityExceeded {
+    public void addPage(Picture picture) throws IOException, MediaException.CapacityExceeded, InterruptedException {
         addPage(picture, options);
     }
 
@@ -362,10 +377,12 @@ public final class TiffEncoder {
      * ({@link TiffEncoderOptions#tags()}) has a BigTIFF type and the file is a classic TIFF
      * @throws IllegalStateException if {@link #finish()} already ran, or the file is cloud-optimized and has its
      * page
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void addPage(Picture picture, TiffEncoderOptions pageOptions) throws MediaException.CapacityExceeded {
+    public void addPage(Picture picture, TiffEncoderOptions pageOptions) throws IOException,
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(pageOptions, "pageOptions");
         if (finished) {
@@ -394,9 +411,10 @@ public final class TiffEncoder {
      * Writes the last page's directory, completing the file.
      *
      * @throws IllegalStateException if no page was added or the file is already finished
-     * @throws MediaException.Io if writing the sink fails
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the TIFF file is already finished");
         }
@@ -504,7 +522,8 @@ public final class TiffEncoder {
      * @param levels the page, then its levels
      * @param pageOptions the settings of the page
      */
-    private void writeLevels(List<Encoded> levels, TiffEncoderOptions pageOptions) {
+    private void writeLevels(List<Encoded> levels, TiffEncoderOptions pageOptions) throws IOException,
+            InterruptedException {
         var count = levels.size();
         var at = pending == null ? (big ? 16L : 8L) : pendingOffset + pending.size();
         var offsets = new long[count][];
@@ -569,7 +588,8 @@ public final class TiffEncoder {
      * @param levels the page, then its levels
      * @param pageOptions the settings of the page
      */
-    private void writeCloudOptimized(List<Encoded> levels, TiffEncoderOptions pageOptions) {
+    private void writeCloudOptimized(List<Encoded> levels, TiffEncoderOptions pageOptions) throws IOException,
+            InterruptedException {
         var count = levels.size();
         var header = big ? 16 : 8;
         var start = (header + COG_STRUCTURAL_METADATA.length + 1) & ~1L;
@@ -2147,7 +2167,7 @@ public final class TiffEncoder {
      *
      * @param firstDirectory the offset of the first directory
      */
-    private void writeHeader(long firstDirectory) {
+    private void writeHeader(long firstDirectory) throws IOException, InterruptedException {
         var header = new byte[big ? 16 : 8];
         header[0] = header[1] = (byte) (little ? 'I' : 'M');
         put(header, 2, big ? 43 : 42, 2);
@@ -2177,7 +2197,7 @@ public final class TiffEncoder {
      *
      * @param bytes the bytes to write
      */
-    private void write(byte[] bytes) {
+    private void write(byte[] bytes) throws IOException, InterruptedException {
         sink.write(bytes);
         position += bytes.length;
     }

@@ -135,7 +135,7 @@ class LosslessSubsampledTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("directLayouts")
     @DisplayName("JpegDecoder hands out 4:2:0, 4:2:2 and 4:4:0 YCbCr frames in their stored subsampling with the samples as coded")
-    void stillDecoder(ChromaFormat format, int[][] factors) {
+    void stillDecoder(ChromaFormat format, int[][] factors) throws IOException, InterruptedException {
         var width = 37;
         var height = 29;
         for (var precision : new int[]{8, 12}) {
@@ -167,7 +167,7 @@ class LosslessSubsampledTest {
 
     @Test
     @DisplayName("replicates the components of other layouts up to full resolution for the 16-bit output")
-    void replicated() {
+    void replicated() throws IOException, InterruptedException {
         var width = 21;
         var height = 13;
         var factors = new int[][]{{4, 1}, {1, 1}, {1, 1}};
@@ -274,7 +274,7 @@ class LosslessSubsampledTest {
         @ParameterizedTest(name = "restart every {0} units")
         @ValueSource(ints = {1, 3, 7, 19, 21, 33})
         @DisplayName("a restart interval that splits rows of units restarts the first line at the interval's first unit")
-        void partialRowRestart(int interval) {
+        void partialRowRestart(int interval) throws IOException, InterruptedException {
             var factors = new int[][]{{2, 2}, {1, 1}, {1, 1}};
             var source = planes(40, 30, factors, 8, 13);
             for (var predictor = 1; predictor <= 7; predictor++) {
@@ -291,7 +291,7 @@ class LosslessSubsampledTest {
 
         @Test
         @DisplayName("random damage raises nothing but MediaException")
-        void fuzz() {
+        void fuzz() throws IOException, InterruptedException {
             var factors = new int[][]{{2, 1}, {1, 1}, {1, 1}};
             var source = planes(24, 16, factors, 8, 11);
             var jpeg = withJfif(Lj92Encoder.encodeSampled(source, 24, 16, factors, 8, 5, 12, 0));

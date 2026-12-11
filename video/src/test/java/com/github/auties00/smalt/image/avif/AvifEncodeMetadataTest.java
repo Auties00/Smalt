@@ -15,6 +15,7 @@ import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.image.ExifBlockBuilder;
 import com.github.auties00.smalt.testkit.image.SyntheticProfiles;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +33,7 @@ class AvifEncodeMetadataTest {
                 .toBytes();
     }
 
-    static DecodedImage decode(byte[] file, boolean srgb) {
+    static DecodedImage decode(byte[] file, boolean srgb) throws IOException, InterruptedException {
         return Images.decode(MediaSource.of(file), ImageDecoderOptions.builder().convertToSrgb(srgb).build());
     }
 
@@ -72,7 +73,7 @@ class AvifEncodeMetadataTest {
 
     @Test
     @DisplayName("records the profile, the EXIF and XMP items byte for byte and the orientation")
-    void still() {
+    void still() throws IOException, InterruptedException {
         var exif = ExifBlockBuilder.camera(true, 1).build();
         var options = ImageEncoderOptions.builder().quality(90).colorProfile(ColorProfile.displayP3()).exif(exif)
                 .xmp(xmp()).orientation(Orientation.ROTATE_90).build();
@@ -93,7 +94,7 @@ class AvifEncodeMetadataTest {
 
     @Test
     @DisplayName("follows the orientation of the EXIF block when no orientation is given")
-    void exifOrientation() {
+    void exifOrientation() throws IOException, InterruptedException {
         var options = ImageEncoderOptions.builder().exif(ExifBlockBuilder.camera(false, 8).build()).build();
         var decoded = decode(Images.encode(SyntheticProfiles.wideGradient(16, 16), ImageFormat.AVIF, options), false);
         assertEquals(Orientation.ROTATE_270, decoded.orientation());
@@ -101,7 +102,7 @@ class AvifEncodeMetadataTest {
 
     @Test
     @DisplayName("converts a CMYK picture through its profile, which AVIF cannot record")
-    void cmyk() {
+    void cmyk() throws IOException, InterruptedException {
         var profile = ColorProfile.parse(SyntheticProfiles.cmyk());
         var picture = SyntheticProfiles.cmykPicture(32, 32);
         var file = Images.encode(picture, ImageFormat.AVIF, ImageEncoderOptions.lossless().toBuilder()
@@ -116,7 +117,7 @@ class AvifEncodeMetadataTest {
 
     @Test
     @DisplayName("records the profile of an image sequence in its item and in its sample entry")
-    void sequence() {
+    void sequence() throws IOException, InterruptedException {
         var frame = SyntheticProfiles.wideGradient(32, 24);
         var options = ImageEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).xmp(xmp()).build();
         var sink = MediaSink.memory();
@@ -140,7 +141,7 @@ class AvifEncodeMetadataTest {
 
     @Test
     @DisplayName("reads libavif's ICC, Exif and XMP items and writes them back byte for byte")
-    void libavifMetadata() {
+    void libavifMetadata() throws IOException, InterruptedException {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector("libavif-paris_icc_exif_xmp.avif"));
         var decoded = decode(data, false);
         var icc = decoded.iccProfile().orElseThrow();

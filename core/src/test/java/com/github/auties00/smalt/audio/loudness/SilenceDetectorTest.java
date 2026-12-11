@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.loudness;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -101,7 +102,7 @@ class SilenceDetectorTest {
 
     @Test
     @DisplayName("detects the silences of a WAV file")
-    void file() {
+    void file() throws IOException, InterruptedException {
         var planes = Signals.tones(RATE, 2, 1, -20, 3, Double.NaN, 1, -20);
         var ranges = Loudness.detectSilence(MediaSource.of(Signals.wav(planes, RATE)), SilenceDetectorOptions.defaults());
         assertEquals(1, ranges.size());

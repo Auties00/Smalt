@@ -13,6 +13,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -104,9 +105,11 @@ final class PngFile implements ImageFile {
      *
      * @param source the PNG file
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the signature is missing or a chunk runs past the file
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    PngFile(MediaSource source, MediaLimits limits) {
+    PngFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();

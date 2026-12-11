@@ -8,6 +8,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -176,10 +177,11 @@ public final class HeifFile {
      * @return the parsed file
      * @throws MediaException.Malformed if the file is not a valid HEIF file
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #parse(MediaSource, MediaLimits, boolean)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static HeifFile parse(MediaSource source, MediaLimits limits) {
+    public static HeifFile parse(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         return parse(source, limits, true);
     }
 
@@ -200,11 +202,13 @@ public final class HeifFile {
      * @param strict whether to enforce the rules on essential properties, repeated inputs and the
      * entity groups
      * @return the parsed file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not a valid HEIF file
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict) {
+    public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict) throws IOException,
+            InterruptedException {
         return parse(source, limits, strict, DataReferenceResolver.none());
     }
 
@@ -221,11 +225,13 @@ public final class HeifFile {
      * entity groups
      * @param resolver the resolver of the files the data references name
      * @return the parsed file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not a valid HEIF file
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict, DataReferenceResolver resolver) {
+    public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict, DataReferenceResolver resolver)
+            throws IOException, InterruptedException {
         var header = new byte[16];
         var size = source.size();
         long position = 0;
@@ -351,7 +357,8 @@ public final class HeifFile {
      * @param header the destination of sixteen bytes
      * @return the number of bytes read, {@code -1} at the end of the source
      */
-    private static int readHeader(MediaSource source, long position, byte[] header) {
+    private static int readHeader(MediaSource source, long position, byte[] header) throws IOException,
+            InterruptedException {
         var done = 0;
         while (done < header.length) {
             var read = source.read(position + done, header, done, header.length - done);
@@ -378,11 +385,13 @@ public final class HeifFile {
      * @param length the declared size of the payload
      * @param limits the bound of the allocation
      * @return the payload
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if {@code length} exceeds the allocation limit
      * @throws MediaException.Malformed if the source ends before the payload does
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static byte[] readPayload(MediaSource source, long size, String box, long offset, long length,
-                              MediaLimits limits) {
+                              MediaLimits limits) throws IOException, InterruptedException {
         LimitChecks.checkAllocation(limits, length);
         if (size >= 0) {
             if (length > size - offset) {
@@ -1017,13 +1026,15 @@ public final class HeifFile {
      * @param item an item of this file
      * @param limits the bound of the item size
      * @return the data
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the item has no location or an extent lies outside the
      * file, the {@code idat} box or the referenced item
      * @throws MediaException.Unsupported if the item is stored in another file
      * @throws MediaException.LimitExceeded if the item exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits) {
+    public byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
+            InterruptedException {
         return readItem(source, item, limits, new Construction());
     }
 
@@ -1072,7 +1083,8 @@ public final class HeifFile {
      * @param construction the work done on the way to this item
      * @return the data
      */
-    private byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits, Construction construction) {
+    private byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits, Construction construction)
+            throws IOException, InterruptedException {
         if (!item.located) {
             throw new MediaException.Malformed("heif: item " + item.id() + " has no location");
         }
@@ -1125,10 +1137,13 @@ public final class HeifFile {
      * @param item the item to read
      * @param limits the bound of the item size
      * @return the data
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index names no entry of the {@code dref} box
      * @throws MediaException.Unsupported if the item is stored in a file the resolver does not supply
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] readReferencedItem(MediaSource source, HeifItem item, MediaLimits limits) {
+    private byte[] readReferencedItem(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
+            InterruptedException {
         var index = item.dataReferenceIndex;
         var dataReferences = dataReferences();
         if (index > dataReferences.size()) {
@@ -1234,9 +1249,11 @@ public final class HeifFile {
      * @param item the image item
      * @param limits the bounds of the item read and of the inflated packet
      * @return the packet bytes, or {@code null} when there is none
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] xmpOf(MediaSource source, HeifItem item, MediaLimits limits) {
+    public byte[] xmpOf(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
+            InterruptedException {
         for (var current : lineage(item, true, limits)) {
             for (var description : descriptionsOf(current.id())) {
                 if (!description.type().equals("mime") || !description.isLocated()

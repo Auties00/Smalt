@@ -12,11 +12,13 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.metadata.TagEditor;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -58,7 +60,7 @@ class AudioWriterTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("integerFormats")
     @DisplayName("returns the written integer samples unchanged and as many of them")
-    void integerRoundTrip(OutputContainer container, Codec codec, int bits) {
+    void integerRoundTrip(OutputContainer container, Codec codec, int bits) throws Exception {
         var layout = ChannelLayout.STEREO;
         var samples = randomIntegers(layout.channels(), 20_000, bits, 1);
         var options = AudioWriterOptions.of(44_100, layout).toBuilder().codec(codec).bitsPerSample(bits).build();
@@ -78,7 +80,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("keeps 64-bit float samples exactly in PCM_F64LE, in WAV and Matroska")
-    void doubleRoundTrip() {
+    void doubleRoundTrip() throws Exception {
         var random = new Random(2);
         var samples = new double[2][12_345];
         for (var plane : samples) {
@@ -116,7 +118,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("keeps float samples exactly in PCM_F32LE and reports the written length")
-    void floatRoundTrip() {
+    void floatRoundTrip() throws IOException, InterruptedException {
         var samples = tone(1, 22_050, 22_050, 1_000, 0.5f);
         var options = AudioWriterOptions.of(22_050, ChannelLayout.MONO).toBuilder().codec(Codec.PCM_F32LE).build();
         var sink = MediaSink.memory();
@@ -136,7 +138,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("resamples and upmixes to the coded format exactly as the resampler and the mixer do")
-    void convertsRateAndLayout() {
+    void convertsRateAndLayout() throws Exception {
         var input = tone(1, 44_100, 30_001, 997, 0.4f);
         var options = AudioWriterOptions.of(44_100, ChannelLayout.MONO).toBuilder().codec(Codec.PCM_F32LE)
                 .outputSampleRate(48_000).outputLayout(ChannelLayout.STEREO).build();
@@ -154,7 +156,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("downmixes before resampling, matching the mixer then the resampler")
-    void downmixThenResample() {
+    void downmixThenResample() throws Exception {
         var input = tone(2, 48_000, 24_000, 440, 0.3f);
         var options = AudioWriterOptions.of(48_000, ChannelLayout.STEREO).toBuilder().codec(Codec.PCM_F32LE)
                 .outputSampleRate(16_000).outputLayout(ChannelLayout.MONO).build();
@@ -167,7 +169,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("converts integer and double blocks to floats when the input is resampled, as float blocks would be")
-    void convertedIntegerAndDoubleInput() {
+    void convertedIntegerAndDoubleInput() throws Exception {
         var integers = randomIntegers(1, 9_000, 16, 3);
         var floats = new float[1][9_000];
         var doubles = new double[1][9_000];
@@ -188,7 +190,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("mixes integer and float blocks in one stream")
-    void mixedBlockKinds() {
+    void mixedBlockKinds() throws Exception {
         var integers = randomIntegers(2, 6_000, 16, 4);
         var options = AudioWriterOptions.of(48_000, ChannelLayout.STEREO).toBuilder().codec(Codec.PCM_S16LE).build();
         var file = write(OutputContainer.WAV, options, writer -> {
@@ -212,7 +214,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("picks the profile's first encodable codec and falls back to 48 kHz stereo only when the format is free")
-    void automaticChoices() {
+    void automaticChoices() throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = AudioWriter.open(sink, OutputContainer.WAV)) {
             assertEquals(Codec.PCM_S16LE, writer.codec());
@@ -231,7 +233,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("writes the language, the tags and through a caller's muxer")
-    void metadataAndMuxer() {
+    void metadataAndMuxer() throws Exception {
         var tags = MediaTags.builder().set(StandardTag.TITLE, "writer test").build();
         var samples = randomIntegers(1, 4_000, 16, 5);
         var stream = new ByteArrayOutputStream();
@@ -259,7 +261,7 @@ class AudioWriterTest {
     class Rejects {
         @Test
         @DisplayName("blocks in another format and calls after finishing")
-        void misuse() {
+        void misuse() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = AudioWriter.open(sink, OutputContainer.WAV, AudioWriterOptions.of(44_100, ChannelLayout.STEREO))) {
                 assertThrows(IllegalArgumentException.class,
@@ -295,17 +297,17 @@ class AudioWriterTest {
 
         @Test
         @DisplayName("every call after a failed write, and the failure reaches the caller")
-        void afterFailure() {
+        void afterFailure() throws IOException, InterruptedException {
             var failing = new UntaggedMuxer(Containers.openMuxer(OutputContainer.WAV, MediaSink.memory())) {
                 @Override
-                public void writePacket(Packet packet) {
-                    throw new MediaException.Io("disk full", new java.io.IOException("disk full"));
+                public void writePacket(Packet packet) throws IOException {
+                    throw new java.io.IOException("disk full");
                 }
             };
             try (var writer = AudioWriter.open(failing, AudioWriterOptions.builder().codec(Codec.PCM_S16LE).build())) {
                 var block = new AudioBuffer(ChannelLayout.STEREO, 48_000, 8_192);
                 block.setFrames(8_192);
-                assertThrows(MediaException.Io.class, () -> {
+                assertThrows(IOException.class, () -> {
                     writer.write(block);
                     writer.write(block);
                     writer.finish();
@@ -342,17 +344,17 @@ class AudioWriterTest {
         }
 
         @Override
-        public void addTrack(Track track) {
+        public void addTrack(Track track) throws IOException, InterruptedException {
             muxer.addTrack(track);
         }
 
         @Override
-        public void writePacket(Packet packet) {
+        public void writePacket(Packet packet) throws IOException, InterruptedException {
             muxer.writePacket(packet);
         }
 
         @Override
-        public void finish() {
+        public void finish() throws IOException, InterruptedException {
             muxer.finish();
         }
 
@@ -362,7 +364,8 @@ class AudioWriterTest {
         }
     }
 
-    private static byte[] write(OutputContainer container, AudioWriterOptions options, Consumer<AudioWriter> body) {
+    private static byte[] write(OutputContainer container, AudioWriterOptions options, Throwing.Consumer<AudioWriter> body)
+            throws Exception {
         var sink = MediaSink.memory();
         try (var writer = AudioWriter.open(sink, container, options)) {
             body.accept(writer);
@@ -376,7 +379,8 @@ class AudioWriterTest {
         return data;
     }
 
-    private static void writeIntegers(AudioWriter writer, int[][] samples, int bits) {
+    private static void writeIntegers(AudioWriter writer, int[][] samples, int bits) throws IOException,
+            InterruptedException {
         var layout = writer.layout();
         var offset = 0;
         for (var index = 0; offset < samples[0].length; index++) {
@@ -386,7 +390,8 @@ class AudioWriterTest {
         }
     }
 
-    private static void writeFloats(AudioWriter writer, float[][] samples, int rate, ChannelLayout layout) {
+    private static void writeFloats(AudioWriter writer, float[][] samples, int rate, ChannelLayout layout)
+            throws IOException, InterruptedException {
         var offset = 0;
         for (var index = 0; offset < samples[0].length; index++) {
             var frames = Math.min(BLOCKS[index % BLOCKS.length], samples[0].length - offset);
@@ -395,7 +400,7 @@ class AudioWriterTest {
         }
     }
 
-    private static int[][] readIntegers(AudioReader reader, int channels) {
+    private static int[][] readIntegers(AudioReader reader, int channels) throws IOException, InterruptedException {
         var planes = new int[channels][0];
         var count = 0;
         for (var block = reader.readIntegers(); block != null; block = reader.readIntegers()) {
@@ -408,7 +413,8 @@ class AudioWriterTest {
         return planes;
     }
 
-    private static float[][] readFloats(byte[] file, AudioReaderOptions options) {
+    private static float[][] readFloats(byte[] file, AudioReaderOptions options) throws IOException,
+            InterruptedException {
         try (var reader = AudioReader.open(MediaSource.of(file), options)) {
             var channels = reader.layout().channels();
             var planes = new float[channels][0];

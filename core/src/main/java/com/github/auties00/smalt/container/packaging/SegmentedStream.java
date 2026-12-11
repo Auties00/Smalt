@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -20,7 +21,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Records the files and segments written for one packaged stream: a CMAF track, or a rendition
@@ -190,7 +190,7 @@ final class SegmentedStream {
     /**
      * Receives the stream after each media segment, or {@code null}.
      */
-    private Consumer<SegmentedStream> listener;
+    private Listener listener;
 
     /**
      * The number of leading segments whose files were deleted.
@@ -237,7 +237,7 @@ final class SegmentedStream {
     /**
      * Receives the stream after each part, or {@code null}.
      */
-    private Consumer<SegmentedStream> partListener;
+    private Listener partListener;
 
     /**
      * The sink of the media segment being written, which every part of the segment goes through, or {@code null}.
@@ -332,11 +332,26 @@ final class SegmentedStream {
     }
 
     /**
+     * Receives a stream whose segment or part was just completed.
+     */
+    @FunctionalInterface
+    interface Listener {
+        /**
+         * Receives the stream.
+         *
+         * @param stream the stream
+         * @throws IOException if writing a file of the package fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the output
+         */
+        void accept(SegmentedStream stream) throws IOException, InterruptedException;
+    }
+
+    /**
      * Sets what receives the stream after each media segment it records.
      *
      * @param listener the receiver
      */
-    void onSegment(Consumer<SegmentedStream> listener) {
+    void onSegment(Listener listener) {
         this.listener = listener;
     }
 
@@ -349,7 +364,7 @@ final class SegmentedStream {
      * @param partFiles whether each part of a stream of its own files is also written as a file of its own, as HLS
      * addresses parts; otherwise a part is a byte range of its segment
      */
-    void lowLatency(Consumer<SegmentedStream> listener, boolean partFiles) {
+    void lowLatency(Listener listener, boolean partFiles) {
         this.lowLatency = true;
         this.partListener = listener;
         this.partFiles = partFiles;
@@ -366,11 +381,15 @@ final class SegmentedStream {
      * Ends the media segment being written, if any, so that the next part opens a new one; the segment is recorded
      * and reported as a completed segment.
      */
-    void startSegment() {
+    void startSegment() throws IOException, InterruptedException {
         if (openSegment != null) {
             var segment = openSegment;
             openSegment = null;
-            segment.close();
+            try {
+                segment.finish();
+            } finally {
+                segment.close();
+            }
         }
     }
 
@@ -418,7 +437,7 @@ final class SegmentedStream {
      *
      * @return the sink, which the muxer closes
      */
-    MediaSink openInit() {
+    MediaSink openInit() throws IOException, InterruptedException {
         return open(initName(), true, 0, 0, true, -1);
     }
 
@@ -431,7 +450,8 @@ final class SegmentedStream {
      * @param independent whether the segment starts with a key frame
      * @return the sink, which the muxer closes
      */
-    MediaSink openSegment(int sequence, long startMicros, long durationMicros, boolean independent) {
+    MediaSink openSegment(int sequence, long startMicros, long durationMicros, boolean independent) throws IOException,
+            InterruptedException {
         if (lowLatency) {
             return openPart(startMicros, durationMicros, independent);
         }
@@ -451,7 +471,7 @@ final class SegmentedStream {
      * @return the sink
      */
     private MediaSink open(String fileName, boolean initialization, long startMicros, long durationMicros,
-                           boolean independent, long mediaSequence) {
+                           boolean independent, long mediaSequence) throws IOException, InterruptedException {
         MediaSink target;
         String uri;
         long offset;
@@ -516,7 +536,8 @@ final class SegmentedStream {
      * @param independent whether the part starts with a key frame
      * @return the sink, which the muxer closes
      */
-    private MediaSink openPart(long startMicros, long durationMicros, boolean independent) {
+    private MediaSink openPart(long startMicros, long durationMicros, boolean independent) throws IOException,
+            InterruptedException {
         if (openSegment == null) {
             openMediaSegment(startMicros, independent);
         }
@@ -545,7 +566,7 @@ final class SegmentedStream {
      * @param startMicros the presentation time of the segment
      * @param independent whether the segment starts with a key frame
      */
-    private void openMediaSegment(long startMicros, boolean independent) {
+    private void openMediaSegment(long startMicros, boolean independent) throws IOException, InterruptedException {
         var fileName = segmentName(++openSequence);
         MediaSink target;
         String uri;
@@ -622,8 +643,10 @@ final class SegmentedStream {
      *
      * @return the sink of the file
      * @throws IllegalStateException if the stream is not one file
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    MediaSink openIndexed() {
+    MediaSink openIndexed() throws IOException, InterruptedException {
         if (singleName == null) {
             throw new IllegalStateException("an indexed stream is one file");
         }
@@ -703,7 +726,7 @@ final class SegmentedStream {
      *
      * @param end the index of the first segment kept
      */
-    void removeBefore(int end) {
+    void removeBefore(int end) throws IOException, InterruptedException {
         while (removed < end && removed < segments.size()) {
             var index = removed++;
             var segment = segments.get(index);
@@ -733,12 +756,21 @@ final class SegmentedStream {
     }
 
     /**
+     * Finishes the single file of a byte-range stream, once every segment is written.
+     */
+    void finish() throws IOException, InterruptedException {
+        if (single != null) {
+            single.finish();
+        }
+    }
+
+    /**
      * Closes the single file of a byte-range stream, and the file of a low-latency segment left open by a
      * presentation that did not finish, which is not recorded.
      */
-    void close() {
+    void close() throws IOException {
         if (openSegment != null) {
-            openSegment.abandon();
+            openSegment.close();
             openSegment = null;
         }
         if (single != null) {
@@ -938,11 +970,11 @@ final class SegmentedStream {
          *
          * @param size the number of bytes written
          */
-        void completed(long size);
+        void completed(long size) throws IOException, InterruptedException;
     }
 
     /**
-     * Forwards writes to a sink, counting them, and reports the count when closed.
+     * Forwards writes to a sink, counting them, and reports the count when finished.
      */
     private static final class CountingSink implements MediaSink {
         /**
@@ -971,6 +1003,11 @@ final class SegmentedStream {
         private long count;
 
         /**
+         * Whether the sink was finished.
+         */
+        private boolean finished;
+
+        /**
          * Whether the sink was closed.
          */
         private boolean closed;
@@ -979,9 +1016,9 @@ final class SegmentedStream {
          * Constructs a counting sink.
          *
          * @param target the sink written to
-         * @param owns whether closing this sink closes the target
+         * @param owns whether finishing and closing this sink finish and close the target
          * @param scanner finds the key frames written, or {@code null}
-         * @param completion receives the count when the sink is closed
+         * @param completion receives the count when the sink is finished
          */
         CountingSink(MediaSink target, boolean owns, KeyFrameScanner scanner, Completion completion) {
             this.target = Objects.requireNonNull(target, "target");
@@ -1014,7 +1051,7 @@ final class SegmentedStream {
         }
 
         @Override
-        public void write(ByteBuffer data) {
+        public void write(ByteBuffer data) throws IOException, InterruptedException {
             count += data.remaining();
             if (scanner != null) {
                 scanner.observe(data);
@@ -1022,22 +1059,27 @@ final class SegmentedStream {
             target.write(data);
         }
 
+        /**
+         * Finishes the target when this sink owns it, and reports the count.
+         */
         @Override
-        public void close() {
-            if (closed) {
+        public void finish() throws IOException, InterruptedException {
+            if (finished || closed) {
                 return;
             }
-            closed = true;
+            finished = true;
             if (owns) {
-                target.close();
+                target.finish();
             }
             completion.completed(target instanceof EncryptingSink encrypting ? encrypting.written : count);
         }
 
         /**
-         * Closes the sink without reporting the count, for a segment that is not recorded.
+         * Closes the target when this sink owns it; a sink closed without {@link #finish()} reports nothing, so its
+         * segment is not recorded.
          */
-        void abandon() {
+        @Override
+        public void close() throws IOException {
             if (closed) {
                 return;
             }
@@ -1096,6 +1138,11 @@ final class SegmentedStream {
         private long count;
 
         /**
+         * Whether the sink was finished.
+         */
+        private boolean finished;
+
+        /**
          * Whether the sink was closed.
          */
         private boolean closed;
@@ -1139,7 +1186,7 @@ final class SegmentedStream {
         }
 
         @Override
-        public void write(ByteBuffer data) {
+        public void write(ByteBuffer data) throws IOException, InterruptedException {
             received += data.remaining();
             if (head != null) {
                 while (head.hasRemaining() && data.hasRemaining()) {
@@ -1172,7 +1219,7 @@ final class SegmentedStream {
          *
          * @param data the bytes, consumed
          */
-        private void forward(ByteBuffer data) {
+        private void forward(ByteBuffer data) throws IOException, InterruptedException {
             count += data.remaining();
             if (file != null) {
                 file.write(data.duplicate());
@@ -1180,21 +1227,39 @@ final class SegmentedStream {
             segment.write(data);
         }
 
+        /**
+         * Writes the bytes held back while the part's header was unknown, finishes the part's file and reports the
+         * size of the part.
+         */
         @Override
-        public void close() {
-            if (closed) {
+        public void finish() throws IOException, InterruptedException {
+            if (finished || closed) {
                 return;
             }
-            closed = true;
+            finished = true;
             if (head != null) {
                 head.flip();
                 forward(head);
                 head = null;
             }
             if (file != null) {
-                file.close();
+                file.finish();
             }
             completion.completed(count);
+        }
+
+        /**
+         * Closes the part's file; a part closed without {@link #finish()} is not recorded.
+         */
+        @Override
+        public void close() throws IOException {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            if (file != null) {
+                file.close();
+            }
         }
     }
 
@@ -1224,19 +1289,19 @@ final class SegmentedStream {
          * @param target the sink written to
          * @param scanner observes the bytes appended
          */
-        ObservingSink(MediaSink target, KeyFrameScanner scanner) {
+        ObservingSink(MediaSink target, KeyFrameScanner scanner) throws IOException {
             this.target = target;
             this.scanner = scanner;
             this.base = target.position();
         }
 
         @Override
-        public long position() {
+        public long position() throws IOException {
             return target.position();
         }
 
         @Override
-        public void position(long position) {
+        public void position(long position) throws IOException, InterruptedException {
             target.position(position);
         }
 
@@ -1246,7 +1311,7 @@ final class SegmentedStream {
         }
 
         @Override
-        public void write(ByteBuffer data) {
+        public void write(ByteBuffer data) throws IOException, InterruptedException {
             if (target.position() == base + scanner.position) {
                 scanner.observe(data);
             }
@@ -1254,14 +1319,19 @@ final class SegmentedStream {
         }
 
         @Override
-        public void close() {
+        public void finish() throws IOException, InterruptedException {
+            target.finish();
+        }
+
+        @Override
+        public void close() throws IOException {
             target.close();
         }
     }
 
     /**
      * Encrypts what is written with AES-128 in CBC mode and PKCS#7 padding before forwarding it, the final padded
-     * block written when the sink is closed.
+     * block written when the sink is finished.
      */
     private static final class EncryptingSink implements MediaSink {
         /**
@@ -1280,6 +1350,11 @@ final class SegmentedStream {
          * The number of encrypted bytes written to the target.
          */
         private long written;
+
+        /**
+         * Whether the final block was written.
+         */
+        private boolean finished;
 
         /**
          * The number of clear bytes received.
@@ -1334,7 +1409,7 @@ final class SegmentedStream {
         }
 
         @Override
-        public void write(ByteBuffer data) {
+        public void write(ByteBuffer data) throws IOException, InterruptedException {
             var length = data.remaining();
             received += length;
             var needed = cipher.getOutputSize(length);
@@ -1351,19 +1426,33 @@ final class SegmentedStream {
             forward(encrypted);
         }
 
+        /**
+         * Writes the final padded block and finishes the target when this sink owns it.
+         */
         @Override
-        public void close() {
+        public void finish() throws IOException, InterruptedException {
+            if (finished) {
+                return;
+            }
+            finished = true;
             try {
                 forward(ByteBuffer.wrap(cipher.doFinal()));
             } catch (GeneralSecurityException exception) {
                 throw new IllegalStateException(exception);
             }
             if (owns) {
+                target.finish();
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (owns) {
                 target.close();
             }
         }
 
-        private void forward(ByteBuffer bytes) {
+        private void forward(ByteBuffer bytes) throws IOException, InterruptedException {
             var length = bytes.remaining();
             if (length > 0) {
                 written += length;

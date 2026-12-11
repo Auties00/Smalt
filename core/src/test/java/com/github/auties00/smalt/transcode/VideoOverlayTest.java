@@ -209,7 +209,8 @@ class VideoOverlayTest {
     record Shown(Picture picture, long time) {
     }
 
-    static List<Shown> run(OverlayStep step, List<Shown> received, Picture frame, long... times) {
+    static List<Shown> run(OverlayStep step, List<Shown> received, Picture frame, long... times) throws IOException,
+            InterruptedException {
         for (var time : times) {
             step.accept(frame, time, 10, FieldOrder.PROGRESSIVE);
         }
@@ -251,7 +252,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("shows a cue on the frames from its start to its end, on the input timeline")
-    void cueTiming() {
+    void cueTiming() throws IOException, InterruptedException {
         var frame = frame(ChromaFormat.YUV420);
         var received = new ArrayList<Shown>();
         // the kept range starts at one second, so frame time t is input time 1000 + t milliseconds
@@ -263,7 +264,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("stacks cues shown together upward from the bottom, in the order they start")
-    void stacking() {
+    void stacking() throws IOException, InterruptedException {
         var frame = frame(ChromaFormat.YUV420);
         var alone = new ArrayList<Shown>();
         run(step(alone, List.of(SubtitleCue.of(1_000_000, 2_000_000, "##")), null), alone, frame, 10);
@@ -278,7 +279,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("passes frames with nothing to draw through and draws cues added during the stream")
-    void lateCues() {
+    void lateCues() throws IOException, InterruptedException {
         var frame = frame(ChromaFormat.YUV420);
         var passed = new ArrayList<Picture>();
         var step = new OverlayStep(new FrameSink() {
@@ -301,7 +302,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("places the watermark on every frame as ImageCompositing.watermark does")
-    void watermark() {
+    void watermark() throws IOException, InterruptedException {
         var frame = frame(ChromaFormat.YUV444);
         var received = new ArrayList<Shown>();
         run(step(received, null, mark()), received, frame, 0, 10);

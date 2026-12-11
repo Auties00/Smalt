@@ -15,11 +15,13 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -108,7 +110,7 @@ class LosslessAudioTest {
         @ParameterizedTest(name = "{0} level {1}")
         @MethodSource("com.github.auties00.smalt.property.LosslessAudioTest#flac")
         @DisplayName("decodes to every input sample")
-        void identity(Signal signal, int level) {
+        void identity(Signal signal, int level) throws Exception {
             var options = FlacEncoderOptions.ofCompressionLevel(level).toBuilder()
                     .format(signal.sampleRate(), signal.layout())
                     .bitsPerSample(signal.bits())
@@ -119,7 +121,7 @@ class LosslessAudioTest {
         @ParameterizedTest(name = "block size {0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessAudioTest#flacBlockSizes")
         @DisplayName("decodes to every input sample, whatever the block size, also from a FLAC and an Ogg file")
-        void blockSizes(int blockSize, Signal signal) {
+        void blockSizes(int blockSize, Signal signal) throws Exception {
             var options = FlacEncoderOptions.builder().format(signal.sampleRate(), signal.layout())
                     .bitsPerSample(signal.bits()).blockSize(blockSize).build();
             var planes = signal.planes();
@@ -166,7 +168,7 @@ class LosslessAudioTest {
         @ParameterizedTest(name = "{0} frame length {1} fast {2}")
         @MethodSource("com.github.auties00.smalt.property.LosslessAudioTest#alacSmalt")
         @DisplayName("decodes to every input sample")
-        void identity(Signal signal, int frameLength, boolean fast) {
+        void identity(Signal signal, int frameLength, boolean fast) throws Exception {
             var options = AlacEncoderOptions.builder().format(signal.sampleRate(), signal.layout())
                     .bitsPerSample(signal.bits()).frameLength(frameLength).fast(fast).build();
             assertCodecIdentity(signal.toString(), signal.planes(), new AlacEncoder(options));
@@ -175,7 +177,7 @@ class LosslessAudioTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessAudioTest#alacContainers")
         @DisplayName("decodes to every input sample from every container that carries it")
-        void containers(OutputContainer container) {
+        void containers(OutputContainer container) throws Exception {
             for (var bits : new int[]{16, 24, 32}) {
                 var signal = new Signal(ChannelLayout.SURROUND_5_1, 48_000, 20_000, bits, Content.SWEEP, bits);
                 var planes = signal.planes();
@@ -203,7 +205,7 @@ class LosslessAudioTest {
         @ParameterizedTest(name = "{1}-bit {2}")
         @MethodSource("com.github.auties00.smalt.property.LosslessAudioTest#alac")
         @DisplayName("decodes to every sample of the WAV it was encoded from")
-        void identity(String sampleFormat, int bits, ChannelLayout layout) {
+        void identity(String sampleFormat, int bits, ChannelLayout layout) throws Exception {
             OracleEncoders.assumeFfmpegEncoder("alac");
             var planes = new Signal(layout, 44_100, 30_000, bits, Content.SWEEP, bits * 10L + layout.channels())
                     .planes();
@@ -238,7 +240,7 @@ class LosslessAudioTest {
         @ParameterizedTest(name = "{0} in {1}")
         @MethodSource("com.github.auties00.smalt.property.LosslessAudioTest#pcm")
         @DisplayName("reads back every sample through the container")
-        void identity(Codec codec, OutputContainer container, int bits) {
+        void identity(Codec codec, OutputContainer container, int bits) throws Exception {
             var layout = ChannelLayout.SURROUND_5_1;
             var planes = new Signal(layout, 48_000, 9000, bits, Content.SWEEP, codec.ordinal()).planes();
             if (bits == 0x7FFF) {
@@ -273,7 +275,7 @@ class LosslessAudioTest {
 
     /** Encodes planes with an encoder, decodes the packets and checks the identity; returns the encoded stream. */
     static Streams.Encoded assertCodecIdentity(String what, float[][] planes,
-                                               com.github.auties00.smalt.audio.AudioEncoder encoder) {
+                                               com.github.auties00.smalt.audio.AudioEncoder encoder) throws Exception {
         var packets = new ArrayList<Packet>();
         var frames = planes[0].length;
         try (encoder) {
@@ -298,7 +300,7 @@ class LosslessAudioTest {
         }
     }
 
-    static Streams.Encoded pcm(Codec codec, float[][] planes, int sampleRate, ChannelLayout layout) {
+    static Streams.Encoded pcm(Codec codec, float[][] planes, int sampleRate, ChannelLayout layout) throws Exception {
         var encoder = AudioEncoders.create(codec, AudioEncoderOptions.builder().format(sampleRate, layout).build());
         var packets = new ArrayList<Packet>();
         try (encoder) {
@@ -311,11 +313,13 @@ class LosslessAudioTest {
         }
     }
 
-    static byte[] mux(OutputContainer container, Streams.Encoded stream) {
+    static byte[] mux(OutputContainer container, Streams.Encoded stream) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
             muxer.addTrack(stream.track());
-            stream.packets().forEach(muxer::writePacket);
+            for (var element : stream.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var data = sink.toByteArray();
@@ -324,17 +328,17 @@ class LosslessAudioTest {
         return data;
     }
 
-    static float[][] decode(Streams.Encoded stream) {
+    static float[][] decode(Streams.Encoded stream) throws Exception {
         var collected = new ArrayList<float[][]>();
         try (var decoder = AudioDecoders.create((AudioTrack) stream.track())) {
-            java.util.function.Consumer<AudioBuffer> sink = buffer -> collected.add(copy(buffer));
-            stream.packets().forEach(packet -> Codecs.decode(decoder, packet, sink));
+            Throwing.Consumer<AudioBuffer> sink = buffer -> collected.add(copy(buffer));
+            Throwing.forEach(stream.packets(), packet -> Codecs.decode(decoder, packet, sink));
             Codecs.finish(decoder, sink);
         }
         return join(collected);
     }
 
-    static float[][] read(byte[] file) {
+    static float[][] read(byte[] file) throws IOException, InterruptedException {
         var collected = new ArrayList<float[][]>();
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             for (var buffer = reader.read(); buffer != null; buffer = reader.read()) {

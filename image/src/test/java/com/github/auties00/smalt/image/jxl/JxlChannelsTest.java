@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,7 +32,7 @@ class JxlChannelsTest {
 
     @Test
     @DisplayName("keep the samples of a floating-point image unclamped, equal to the floating-point planes")
-    void floats() {
+    void floats() throws IOException, InterruptedException {
         var file = JxlDecoderTest.file("lossless_pfm");
         var planes = JxlDecoder.decodeFloat(MediaSource.of(file));
         var image = JxlDecoder.decode(MediaSource.of(file), KEEP);
@@ -59,7 +60,7 @@ class JxlChannelsTest {
 
     @Test
     @DisplayName("keep spot and alpha extra channels of an integer image in file order")
-    void spot() {
+    void spot() throws IOException, InterruptedException {
         var file = JxlDecoderTest.file("spot");
         var planes = JxlDecoder.decodeFloat(MediaSource.of(file));
         var picture = (ChannelPicture) JxlDecoder.decode(MediaSource.of(file), KEEP).picture();
@@ -115,7 +116,7 @@ class JxlChannelsTest {
 
     @Test
     @DisplayName("turn a black extra channel into CMYK inks and convert them through the profile")
-    void cmyk() {
+    void cmyk() throws IOException, InterruptedException {
         var file = JxlDecoderTest.file("cmyk_layers");
         var planes = JxlDecoder.decodeFloat(MediaSource.of(file));
         var image = JxlDecoder.decode(MediaSource.of(file), KEEP);
@@ -148,7 +149,7 @@ class JxlChannelsTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"grayscale", "alpha_nonpremultiplied", "patches"})
     @DisplayName("leave images that RGBA can hold in their usual pictures")
-    void unchanged(String name) {
+    void unchanged(String name) throws IOException, InterruptedException {
         var file = JxlDecoderTest.file(name);
         var kept = JxlDecoder.decode(MediaSource.of(file), KEEP).picture();
         var plain = JxlDecoder.decode(MediaSource.of(file)).picture();
@@ -158,7 +159,7 @@ class JxlChannelsTest {
 
     @Test
     @DisplayName("convert to sRGB when asked even with channels kept")
-    void srgbWins() {
+    void srgbWins() throws IOException, InterruptedException {
         var file = JxlDecoderTest.file("cmyk_layers");
         var both = JxlDecoder.decode(MediaSource.of(file), KEEP.toBuilder().convertToSrgb(true).build());
         assertInstanceOf(RgbaPicture.class, both.picture());
@@ -169,7 +170,7 @@ class JxlChannelsTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"lossless_pfm", "spot", "cmyk_layers"})
     @DisplayName("carry the XMP packet of the container, also through the sRGB conversion")
-    void xmp(String name) {
+    void xmp(String name) throws IOException, InterruptedException {
         var file = JxlXmpTest.withXmp(JxlDecoderTest.file(name));
         var image = JxlDecoder.decode(MediaSource.of(file), KEEP);
         assertInstanceOf(ChannelPicture.class, image.picture());

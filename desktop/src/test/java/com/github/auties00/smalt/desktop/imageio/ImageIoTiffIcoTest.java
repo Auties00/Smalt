@@ -89,7 +89,7 @@ class ImageIoTiffIcoTest {
 
     @Test
     @DisplayName("the smalt-tiff writer writes TIFF; the tiff name keeps the JDK writer")
-    void tiffWriter() throws IOException {
+    void tiffWriter() throws IOException, InterruptedException {
         var source = image(33, 17, 4);
         var bytes = new ByteArrayOutputStream();
         assertTrue(ImageIO.write(source, "smalt-tiff", bytes));
@@ -101,7 +101,7 @@ class ImageIoTiffIcoTest {
 
     @Test
     @DisplayName("icons and cursors are read and written under ico")
-    void icons() throws IOException {
+    void icons() throws IOException, InterruptedException {
         var source = image(48, 48, 5);
         var bytes = new ByteArrayOutputStream();
         assertTrue(ImageIO.write(source, "ico", bytes));

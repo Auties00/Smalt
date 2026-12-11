@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,7 +36,7 @@ class TsLatmTest {
     private static final int PID = 0x101;
 
     /** Returns the ADTS demux of an ffmpeg quad AAC stream, which carries a program config element. */
-    static ContainerProbe.Demuxed adts() {
+    static ContainerProbe.Demuxed adts() throws Exception {
         var file = Fixtures.ffmpeg("aac", List.of("-f", "lavfi", "-i", "anoisesrc=d=1:r=48000:a=0.1"),
                 List.of("-af", "pan=quad|c0=c0|c1=0.5*c0|c2=0.2*c0|c3=0.1*c0", "-c:a", "aac", "-f", "adts"));
         return ContainerProbe.demux(file, Containers::openDemuxer);
@@ -187,7 +188,7 @@ class TsLatmTest {
     @ParameterizedTest(name = "audioMuxVersion {0}")
     @ValueSource(ints = {0, 1})
     @DisplayName("reads a program config element in the AudioSpecificConfig as the ADTS stream declares it")
-    void programConfig(int version) {
+    void programConfig(int version) throws Exception {
         var adts = adts();
         var track = (AudioTrack) adts.tracks().getFirst();
         var asc = track.codecConfig().orElseThrow();
@@ -227,7 +228,7 @@ class TsLatmTest {
     @ParameterizedTest(name = "audioMuxVersion {0}")
     @ValueSource(ints = {0, 1})
     @DisplayName("returns the first program's payloads of several programs and layers")
-    void programs(int version) {
+    void programs(int version) throws Exception {
         var adts = adts();
         var track = (AudioTrack) adts.tracks().getFirst();
         var asc = track.codecConfig().orElseThrow();
@@ -259,7 +260,7 @@ class TsLatmTest {
 
     @Test
     @DisplayName("reassembles chunked payloads of streams without the same time framing")
-    void chunks() {
+    void chunks() throws Exception {
         var adts = adts();
         var track = (AudioTrack) adts.tracks().getFirst();
         var asc = track.codecConfig().orElseThrow();
@@ -296,7 +297,7 @@ class TsLatmTest {
 
     @Test
     @DisplayName("reassembles a chunked payload that continues in the next subframe")
-    void chunksAcrossSubframes() {
+    void chunksAcrossSubframes() throws Exception {
         var adts = adts();
         var track = (AudioTrack) adts.tracks().getFirst();
         var asc = track.codecConfig().orElseThrow();
@@ -337,7 +338,7 @@ class TsLatmTest {
 
     @Test
     @DisplayName("reads payloads of a fixed frame length")
-    void fixedLength() {
+    void fixedLength() throws IOException, InterruptedException {
         var random = new Random(9);
         var config = List.of(List.of(new Layer(new byte[]{0x11, (byte) 0x90}, 16, 1, 120)));
         var expected = new ArrayList<byte[]>();
@@ -358,7 +359,7 @@ class TsLatmTest {
 
     @Test
     @DisplayName("exposes a CELP stream with the payload lengths of its frame length table")
-    void celpTrack() {
+    void celpTrack() throws IOException, InterruptedException {
         var random = new java.util.Random(8);
         var elements = new ArrayList<byte[]>();
         var expected = new ArrayList<byte[]>();
@@ -396,7 +397,7 @@ class TsLatmTest {
 
     @Test
     @DisplayName("exposes a variable rate HVXC stream with the payload lengths of its frame length table")
-    void hvxcTrack() {
+    void hvxcTrack() throws IOException, InterruptedException {
         var random = new java.util.Random(9);
         var elements = new ArrayList<byte[]>();
         var expected = new ArrayList<byte[]>();

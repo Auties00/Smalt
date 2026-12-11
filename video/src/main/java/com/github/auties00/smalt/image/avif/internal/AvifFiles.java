@@ -26,17 +26,18 @@ import com.github.auties00.smalt.internal.heif.HeifMovie;
 import com.github.auties00.smalt.internal.heif.HeifPictures;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifStill;
+import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Implements the operations of {@link com.github.auties00.smalt.image.avif.AvifDecoder}: chooses
@@ -79,7 +80,7 @@ public final class AvifFiles {
      * @param limits the bounds
      * @return the parsed file
      */
-    private static HeifFile parse(MediaSource source, MediaLimits limits) {
+    private static HeifFile parse(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         return parse(source, limits, DataReferenceResolver.none());
     }
 
@@ -91,9 +92,12 @@ public final class AvifFiles {
      * @param resolver the resolver of the files the data references name
      * @return the parsed file: read strictly, or leniently, as the HEIC decoder reads it, when the strict reading
      * fails and the image the file shows has a coding of that family
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file breaks a rule of the AVIF container
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static HeifFile parse(MediaSource source, MediaLimits limits, DataReferenceResolver resolver) {
+    private static HeifFile parse(MediaSource source, MediaLimits limits, DataReferenceResolver resolver)
+            throws IOException, InterruptedException {
         try {
             return HeifFile.parse(source, limits, true, resolver);
         } catch (MediaException.Malformed exception) {
@@ -118,9 +122,12 @@ public final class AvifFiles {
      * @param limits the bounds of the sequence structure
      * @return the HEIC codec when the image the file shows has a coding of that family, or {@code null} to decode
      * the file here
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the image has such a coding and the HEIC decoder is not at hand
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static HeifImageCodec foreign(MediaSource source, HeifFile file, MediaLimits limits) {
+    private static HeifImageCodec foreign(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
+            InterruptedException {
         return HeifImageCodec.formatOf(source, file, limits) == ImageFormat.HEIC
                 ? HeifImageCodec.require(ImageFormat.HEIC) : null;
     }
@@ -167,9 +174,12 @@ public final class AvifFiles {
      * @param limits the bounds
      * @return the first sample transform item preferred to the primary item that has data, is not a
      * thumbnail and that this decoder reconstructs, or {@code primary}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if such a sample transform item is malformed
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static HeifItem shown(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits) {
+    private static HeifItem shown(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits)
+            throws IOException, InterruptedException {
         for (var candidate : file.preferredAlternatives(primary.id())) {
             if (!candidate.type().equals("sato") || candidate.references("thmb").length > 0 || !candidate.isLocated()
                     || candidate.size() == 0) {
@@ -193,8 +203,10 @@ public final class AvifFiles {
      * @return the summary; the size is the size after the clean aperture and before the
      * orientation, which comes from the transformative properties of the shown item or
      * from the track matrix of a sequence
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source, MediaLimits limits) {
+    public static ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         var file = parse(source, limits);
         var foreign = foreign(source, file, limits);
         if (foreign != null) {
@@ -232,11 +244,14 @@ public final class AvifFiles {
      * @param item the image item
      * @param limits the bounds
      * @return the summary
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the item declares no valid size or is inconsistent
      * @throws MediaException.Unsupported if the item cannot be reconstructed
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probeItem(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    public static ImageInfo probeItem(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
+            throws IOException, InterruptedException {
         return stillInfo(source, file, shown(source, file, item, limits), limits);
     }
 
@@ -247,10 +262,13 @@ public final class AvifFiles {
      * @param file the parsed file
      * @param item the image item
      * @param limits the bounds of the payloads read
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if an item is missing or inconsistent
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    public static void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
+            throws IOException, InterruptedException {
         Reconstruction.requireDecodable(source, file, item, limits);
     }
 
@@ -265,9 +283,11 @@ public final class AvifFiles {
      * @param highBitDepth whether a source of more than 8 bits keeps its depth
      * @param depth the number of derived images reconstructed on the way to the item
      * @return the picture
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Picture reconstructInput(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                           boolean highBitDepth, int depth) {
+                                           boolean highBitDepth, int depth) throws IOException, InterruptedException {
         return Reconstruction.reconstructInput(source, file, item, limits, highBitDepth, depth);
     }
 
@@ -279,10 +299,13 @@ public final class AvifFiles {
      * @param item the item the file shows
      * @param limits the bounds
      * @return the summary
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the item declares no valid size or is inconsistent
      * @throws MediaException.Unsupported if the item cannot be reconstructed
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static ImageInfo stillInfo(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    private static ImageInfo stillInfo(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
+            throws IOException, InterruptedException {
         Reconstruction.requireDecodable(source, file, item, limits);
         var geometry = geometry(source, file, item, limits);
         return new ImageInfo(ImageFormat.AVIF, geometry.width(), geometry.height(),
@@ -297,9 +320,12 @@ public final class AvifFiles {
      * @param item the image item
      * @param limits the bounds
      * @return the geometry
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the item declares no valid size
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static HeifGeometry geometry(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    private static HeifGeometry geometry(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
+            throws IOException, InterruptedException {
         var size = Reconstruction.declaredSize(source, file, item, limits);
         return HeifGeometry.resolve(item.properties(), size[0], size[1]);
     }
@@ -315,8 +341,11 @@ public final class AvifFiles {
      * @param options the limits, the bit depth choice, the reduced-size hint, the region and the color conversion
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         var limits = options.limits();
         var highBitDepth = options.highBitDepth();
         var region = options.region().orElse(null);
@@ -354,9 +383,11 @@ public final class AvifFiles {
      * @param options the limits, the bit depth choice, the reduced-size hint, the region and the color conversion
      * @return the decoded image with the item's own metadata
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decodeItem(MediaSource source, HeifFile file, HeifItem item,
-                                          ImageDecoderOptions options) {
+                                          ImageDecoderOptions options) throws IOException, InterruptedException {
         return decodeStill(source, file, item, options);
     }
 
@@ -374,9 +405,11 @@ public final class AvifFiles {
      * @param options the limits, the bit depth choice, the reduced-size hint, the region and the color conversion
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static DecodedImage decodeStill(MediaSource source, HeifFile file, HeifItem primary,
-                                            ImageDecoderOptions options) {
+                                            ImageDecoderOptions options) throws IOException, InterruptedException {
         var limits = options.limits();
         var highBitDepth = options.highBitDepth();
         var region = options.region().orElse(null);
@@ -389,8 +422,6 @@ public final class AvifFiles {
         if (hinted || region != null) {
             try {
                 full = geometry(source, file, shown, limits);
-            } catch (MediaException.Io exception) {
-                throw exception;
             } catch (MediaException exception) {
                 full = null;
             }
@@ -477,7 +508,8 @@ public final class AvifFiles {
      * @return the image
      */
     private static HeifStill decodeShown(MediaSource source, HeifFile file, HeifItem primary, HeifItem shown,
-                                         MediaLimits limits, boolean highBitDepth, Region region) {
+                                         MediaLimits limits, boolean highBitDepth, Region region) throws IOException,
+            InterruptedException {
         if (shown != primary) {
             try {
                 return Reconstruction.decode(source, file, shown, limits, highBitDepth, region);
@@ -505,7 +537,8 @@ public final class AvifFiles {
      * @return the qualifying thumbnail items, empty to decode the shown image
      */
     private static List<HeifItem> thumbnails(MediaSource source, HeifFile file, HeifItem primary, HeifGeometry full,
-                                             MediaLimits limits, ImageDecoderOptions options) {
+                                             MediaLimits limits, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         var found = new ArrayList<HeifItem>();
         var areas = new HashMap<HeifItem, Long>();
         for (var candidate : file.thumbnailsOf(primary.id())) {
@@ -513,8 +546,6 @@ public final class AvifFiles {
             try {
                 Reconstruction.requireDecodable(source, file, candidate, limits);
                 geometry = geometry(source, file, candidate, limits);
-            } catch (MediaException.Io exception) {
-                throw exception;
             } catch (MediaException exception) {
                 continue;
             }
@@ -568,7 +599,8 @@ public final class AvifFiles {
      * @param limits the bounds
      * @return the TIFF structure, or {@code null} when there is none
      */
-    private static byte[] exif(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    private static byte[] exif(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
+            throws IOException, InterruptedException {
         for (var current : file.lineage(item, false, limits)) {
             for (var description : file.descriptionsOf(current.id())) {
                 if (!description.type().equals("Exif") || !description.isLocated()) {
@@ -594,8 +626,11 @@ public final class AvifFiles {
      * @param source the file
      * @param options the limits and the bit depth choice
      * @return the gain map, or empty when the file shows a sequence or has no tone map item that counts
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) {
+    public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         var limits = options.limits();
         var file = parse(source, limits, options.dataReferences());
         var foreign = foreign(source, file, limits);
@@ -620,8 +655,11 @@ public final class AvifFiles {
      * @param source the file
      * @param limits the bounds
      * @return the images, empty for a file that shows a sequence
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+            InterruptedException {
         var file = parse(source, limits);
         var foreign = foreign(source, file, limits);
         if (foreign != null) {
@@ -638,8 +676,11 @@ public final class AvifFiles {
      * @param options the limits and the bit depth choice
      * @return the image, with the orientation of its own transformative properties and the color of its own
      * {@code colr} property, or {@code null} when the file lists no image of that index
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) {
+    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
+            throws IOException, InterruptedException {
         var limits = options.limits();
         var file = parse(source, limits, options.dataReferences());
         var foreign = foreign(source, file, limits);
@@ -681,7 +722,8 @@ public final class AvifFiles {
      * @param limits the bounds
      * @return the images
      */
-    private static List<Listed> listed(MediaSource source, HeifFile file, MediaLimits limits) {
+    private static List<Listed> listed(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
+            InterruptedException {
         if (showsSequence(file) || file.primaryItem() == null) {
             return List.of();
         }
@@ -691,8 +733,6 @@ public final class AvifFiles {
             try {
                 Reconstruction.requireDecodable(source, file, auxiliary.item(), limits);
                 size = Reconstruction.declaredSize(source, file, auxiliary.item(), limits);
-            } catch (MediaException.Io exception) {
-                throw exception;
             } catch (MediaException exception) {
                 continue;
             }
@@ -712,8 +752,11 @@ public final class AvifFiles {
      * @param options the limits and the bit depth choice
      * @return the reader: the sequence when the file has one, otherwise the shown still image as
      * one frame shown for zero microseconds and played once; both can seek
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         var limits = options.limits();
         var highBitDepth = options.highBitDepth();
         var file = parse(source, limits);
@@ -727,11 +770,11 @@ public final class AvifFiles {
         var primary = primary(file);
         var shown = shown(source, file, primary, limits);
         var info = stillInfo(source, file, shown, limits);
-        var frame = new Supplier<Picture>() {
+        var frame = new IoSupplier<Picture>() {
             private Picture decoded;
 
             @Override
-            public Picture get() {
+            public Picture get() throws IOException, InterruptedException {
                 if (decoded == null) {
                     var picture = decodeShown(source, file, primary, shown, limits, highBitDepth, null).picture();
                     decoded = picture instanceof Yuv16Picture || picture instanceof Rgba16Picture
@@ -751,7 +794,8 @@ public final class AvifFiles {
      * @param limits the bounds
      * @return {@code true} when a color track exists
      */
-    private static boolean hasColorTrack(MediaSource source, HeifFile file, MediaLimits limits) {
+    private static boolean hasColorTrack(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
+            InterruptedException {
         try {
             return SequenceReader.colorTrack(HeifMovie.parse(source, file, limits)) != null;
         } catch (MediaException.Malformed exception) {
@@ -776,7 +820,7 @@ public final class AvifFiles {
         /**
          * Decodes the image, once for every reader sharing it.
          */
-        private final Supplier<Picture> decoder;
+        private final IoSupplier<Picture> decoder;
 
         /**
          * Whether the frame was read.
@@ -790,7 +834,7 @@ public final class AvifFiles {
          * @param height the image height
          * @param decoder decodes the image
          */
-        private StillReader(int width, int height, Supplier<Picture> decoder) {
+        private StillReader(int width, int height, IoSupplier<Picture> decoder) {
             this.width = width;
             this.height = height;
             this.decoder = decoder;
@@ -817,7 +861,7 @@ public final class AvifFiles {
         }
 
         @Override
-        public AnimationFrame read() {
+        public AnimationFrame read() throws IOException, InterruptedException {
             if (consumed) {
                 return null;
             }

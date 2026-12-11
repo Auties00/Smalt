@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.hevc;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
@@ -37,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HevcRobustnessTest {
     private static final Duration LIMIT = Duration.ofMinutes(3);
 
-    private static final Consumer<VideoFrame> DISCARD = frame -> {
+    private static final Throwing.Consumer<VideoFrame> DISCARD = frame -> {
     };
 
     record Source(String name, String pixelFormat, String params) {
@@ -73,9 +74,9 @@ class HevcRobustnessTest {
                 Arguments.of(source, "parameter sets")));
     }
 
-    private static List<byte[]> decodeHostile(List<byte[]> hostile, List<byte[]> clean) {
+    private static List<byte[]> decodeHostile(List<byte[]> hostile, List<byte[]> clean) throws Exception {
         var frames = new ArrayList<byte[]>();
-        Consumer<VideoFrame> collect = frame -> frames.add(HevcTestStreams.raw(frame.picture()));
+        Throwing.Consumer<VideoFrame> collect = frame -> frames.add(HevcTestStreams.raw(frame.picture()));
         try (var decoder = new HevcDecoder(HevcTestStreams.track())) {
             for (var nal : hostile) {
                 try {
@@ -183,7 +184,7 @@ class HevcRobustnessTest {
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("mutations")
     @DisplayName("fails only with MediaException and recovers at the next IDR picture")
-    void survives(Source source, String mutation) {
+    void survives(Source source, String mutation) throws Exception {
         var bytes = source.bytes();
         var nals = HevcTestStreams.nalUnits(bytes);
         var clean = HevcTestStreams.splitAnnexB(bytes);

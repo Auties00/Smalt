@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.gif.GifAnimationEncoder;
 import com.github.auties00.smalt.io.MediaSink;
+import java.io.IOException;
 
 /**
  * Presents a {@link GifAnimationEncoder} as an
@@ -46,7 +47,7 @@ public final class GifAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         encoder.finish(sink);
     }
 

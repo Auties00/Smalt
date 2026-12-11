@@ -13,6 +13,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.ogg.OggDemuxer;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -20,6 +21,7 @@ import com.github.auties00.smalt.transcode.AudioTranscodeOptions;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -123,7 +125,7 @@ class OpusMultistreamApiTest {
     }
 
     /** Encodes planar input through the buffering path. */
-    static List<Packet> encode(OpusEncoder encoder, float[][] planes) {
+    static List<Packet> encode(OpusEncoder encoder, float[][] planes) throws Exception {
         var packets = new ArrayList<Packet>();
         var frames = planes[0].length;
         var random = new Random(frames);
@@ -148,11 +150,11 @@ class OpusMultistreamApiTest {
     }
 
     /** Decodes packets with Smalt's decoder into planes in the decoder's layout. */
-    static float[][] decode(OpusDecoder decoder, Iterable<Packet> packets) {
+    static float[][] decode(OpusDecoder decoder, Iterable<Packet> packets) throws Exception {
         var channels = decoder.layout().channels();
         var collected = new ArrayList<float[][]>();
         var total = new int[1];
-        java.util.function.Consumer<AudioBuffer> sink = buffer -> {
+        Throwing.Consumer<AudioBuffer> sink = buffer -> {
             var copy = new float[channels][];
             for (var c = 0; c < channels; c++) {
                 copy[c] = Arrays.copyOf(buffer.plane(c), buffer.frames());
@@ -311,7 +313,7 @@ class OpusMultistreamApiTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"5.1", "5.1 side", "7.1", "7.1 reversed", "6.1", "quad", "3.0", "5.0"})
         @DisplayName("routes every input channel to the decoded channel of its speaker")
-        void routing(String name) {
+        void routing(String name) throws Exception {
             var layout = switch (name) {
                 case "5.1" -> ChannelLayout.SURROUND_5_1;
                 case "5.1 side" -> SURROUND_5_1_SIDE;
@@ -339,7 +341,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("codes the LFE as a narrowband CELT stream and the pairs as stereo CELT")
-        void lfeStream() {
+        void lfeStream() throws Exception {
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_5_1)
                     .bitrate(320000).build());
             var packets = encode(encoder, tones(ChannelLayout.SURROUND_5_1, 48000, 48000));
@@ -360,7 +362,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("codes surround at the full bandwidth at the automatic bitrate")
-        void automaticBitrateBandwidth() {
+        void automaticBitrateBandwidth() throws Exception {
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_5_1).build());
             var packets = encode(encoder, tones(ChannelLayout.SURROUND_5_1, 48000, 48000));
             for (var packet : packets) {
@@ -374,7 +376,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("the per-frame paths reorder interleaved input like the buffering path")
-        void perFrame() {
+        void perFrame() throws Exception {
             var speakers = new ArrayList<>(ChannelLayout.SURROUND_5_1.speakers());
             Collections.reverse(speakers);
             var layout = new ChannelLayout(speakers);
@@ -421,7 +423,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("reset() restarts the coding state of every stream")
-        void reset() {
+        void reset() throws Exception {
             var options = OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_5_1).bitrate(192000).build();
             var input = tones(ChannelLayout.SURROUND_5_1, 48000, 960 * 10);
             var fresh = encode(new OpusEncoder(options), input);
@@ -441,7 +443,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("the live controls retarget every stream")
-        void setters() {
+        void setters() throws Exception {
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_5_1)
                     .bitrate(384000).bitrateMode(OpusBitrateMode.CBR).build());
             var input = tones(ChannelLayout.SURROUND_5_1, 48000, 960 * 4);
@@ -509,7 +511,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("codes non-finite and out-of-range input as silence or clipped samples")
-        void robustness() {
+        void robustness() throws Exception {
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_7_1).build());
             var frame = new float[960 * 8];
             Arrays.fill(frame, Float.NaN);
@@ -578,7 +580,7 @@ class OpusMultistreamApiTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"DISCRETE, 12", "AMBISONIC, 6", "AMBISONIC, 11"})
         @DisplayName("keeps every channel of a discrete or ambisonic stream in its coded position")
-        void otherMappingsRouting(OpusChannelMapping mapping, int channels) {
+        void otherMappingsRouting(OpusChannelMapping mapping, int channels) throws Exception {
             var layout = new ChannelLayout(Collections.nCopies(channels, Speaker.UNKNOWN));
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, layout).channelMapping(mapping)
                     .bitrate(48000 * channels).build());
@@ -606,7 +608,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("codes 255 discrete channels, one stream each, in input order")
-        void maximumChannels() {
+        void maximumChannels() throws Exception {
             var channels = 255;
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, channels).build());
             assertEquals(OpusChannelMapping.DISCRETE, encoder.options().channelMapping());
@@ -647,7 +649,7 @@ class OpusMultistreamApiTest {
         @ParameterizedTest(name = "{0} Hz")
         @ValueSource(ints = {8000, 12000, 16000, 24000})
         @DisplayName("codes surround at every Opus input rate")
-        void rates(int rate) {
+        void rates(int rate) throws Exception {
             var layout = ChannelLayout.SURROUND_5_1;
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(rate, layout).bitrate(256000).build());
             var input = tones(new ChannelLayout(layout.speakers()), rate, rate * 2);
@@ -700,7 +702,8 @@ class OpusMultistreamApiTest {
             return out.array();
         }
 
-        private static Demuxer demuxer(OutputContainer container, byte[] file) {
+        private static Demuxer demuxer(OutputContainer container, byte[] file) throws IOException,
+                InterruptedException {
             var source = MediaSource.of(file);
             return switch (container) {
                 case OGG -> new OggDemuxer(source);
@@ -709,7 +712,7 @@ class OpusMultistreamApiTest {
             };
         }
 
-        private static List<Packet> packets(Demuxer demuxer) {
+        private static List<Packet> packets(Demuxer demuxer) throws IOException, InterruptedException {
             var out = new ArrayList<Packet>();
             Packet packet;
             while ((packet = demuxer.read()) != null) {

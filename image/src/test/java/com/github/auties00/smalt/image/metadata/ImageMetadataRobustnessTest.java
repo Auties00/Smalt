@@ -8,6 +8,8 @@ import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifValue;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -29,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
  */
 @DisplayName("Image metadata robustness")
 class ImageMetadataRobustnessTest {
-    static byte[] rich(byte[] image, boolean jpeg) {
+    static byte[] rich(byte[] image, boolean jpeg) throws IOException, InterruptedException {
         var exif = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, new ExifValue.Ascii("Ada"))
                 .with(ExifData.Directory.GPS, 0x0001, new ExifValue.Ascii("N"))
                 .with(ExifData.Directory.GPS, 0x0002, new ExifValue.Rationals(ExifValue.Type.RATIONAL, new long[]{45, 1, 2},
@@ -49,14 +51,14 @@ class ImageMetadataRobustnessTest {
 
     static Stream<Arguments> images() {
         return Stream.of(
-                Arguments.of("jpeg", (Supplier<byte[]>) () -> rich(MetadataSupport.jpeg(), true)),
-                Arguments.of("png", (Supplier<byte[]>) () -> rich(MetadataSupport.png(), false)),
-                Arguments.of("webp", (Supplier<byte[]>) () -> rich(MetadataSupport.webp(), false)),
-                Arguments.of("gif", (Supplier<byte[]>) () -> ImageMetadataEditor.apply(MetadataSupport.gif(),
+                Arguments.of("jpeg", (Throwing.Supplier<byte[]>) () -> rich(MetadataSupport.jpeg(), true)),
+                Arguments.of("png", (Throwing.Supplier<byte[]>) () -> rich(MetadataSupport.png(), false)),
+                Arguments.of("webp", (Throwing.Supplier<byte[]>) () -> rich(MetadataSupport.webp(), false)),
+                Arguments.of("gif", (Throwing.Supplier<byte[]>) () -> ImageMetadataEditor.apply(MetadataSupport.gif(),
                         ImageMetadataEdit.keepAll().toBuilder().xmp(XmpPacket.empty()
                                 .with(XmpPacket.DC, "title", "Gif"))
                                 .comments(List.of("comment")).build())),
-                Arguments.of("avif", (Supplier<byte[]>) () -> {
+                Arguments.of("avif", (Throwing.Supplier<byte[]>) () -> {
                     var avif = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Fixtures.testImage(
                             "avif", 32, 32, List.of("-c:v", "libaom-av1", "-still-picture", "1", "-cpu-used", "8")));
                     var exif = ExifData.EMPTY.with(ExifData.Directory.GPS, 0x0001, new ExifValue.Ascii("N"));
@@ -96,7 +98,7 @@ class ImageMetadataRobustnessTest {
     }
 
     /** Runs an operation that may reject its input, failing on a runtime failure hidden behind the guard. */
-    static void attempt(Runnable operation) {
+    static void attempt(Throwing.Runnable operation) throws Exception {
         try {
             operation.run();
         } catch (MediaException expected) {

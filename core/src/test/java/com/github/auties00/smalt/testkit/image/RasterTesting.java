@@ -7,6 +7,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -163,7 +164,7 @@ public final class RasterTesting {
      * corruption of 32-bit and 16-bit length-like fields. Every decode must either succeed or
      * throw a {@link MediaException}; anything else fails the test.
      */
-    public static MutationStats mutate(List<byte[]> seeds, int variantsPerSeed, long seed, Consumer<MediaSource> decoder) {
+    public static MutationStats mutate(List<byte[]> seeds, int variantsPerSeed, long seed, Throwing.Consumer<MediaSource> decoder) {
         return mutate(seeds, variantsPerSeed, seed, java.util.function.UnaryOperator.identity(), decoder);
     }
 
@@ -172,7 +173,7 @@ public final class RasterTesting {
      * for example recomputing checksums so the mutation reaches the decoder past integrity checks.
      */
     public static MutationStats mutate(List<byte[]> seeds, int variantsPerSeed, long seed,
-                                       java.util.function.UnaryOperator<byte[]> repair, Consumer<MediaSource> decoder) {
+                                       java.util.function.UnaryOperator<byte[]> repair, Throwing.Consumer<MediaSource> decoder) {
         var random = new Random(seed);
         var decoded = 0;
         var rejected = 0;

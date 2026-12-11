@@ -20,6 +20,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -99,9 +100,11 @@ public final class TagCarry {
      * @param demuxer the demuxer of the input
      * @param limits the bounds of the read
      * @return the tags, keyed by the input's track identifiers
-     * @throws MediaException.Io if reading the input fails
+     * @throws IOException if reading the input fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MediaTags read(MediaSource input, Demuxer demuxer, MediaLimits limits) {
+    public static MediaTags read(MediaSource input, Demuxer demuxer, MediaLimits limits) throws IOException,
+            InterruptedException {
         MediaTags file = null;
         if (TagFiles.isSupported(demuxer.format()) && LocalSource.isLocal(input)
                 && !ForwardOnlySource.isForwardOnly(input)) {
@@ -376,11 +379,14 @@ public final class TagCarry {
      * @param mode what the output carries
      * @param given the tags of {@link TagMode#REPLACE} and {@link TagMode#MERGE}, or {@code null}
      * @throws IllegalArgumentException if the muxer rejects a value that must be written as invalid
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the muxer rejects a value that must be written
      * @throws MediaException.LimitExceeded if a value that must be written exceeds a limit
      * @throws MediaException.CapacityExceeded if a value that must be written outgrows what the container holds
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static void apply(Muxer muxer, MediaTags tags, TagMode mode, MediaTags given) {
+    public static void apply(Muxer muxer, MediaTags tags, TagMode mode, MediaTags given) throws IOException,
+            InterruptedException {
         if (!muxer.supportsTags()) {
             return;
         }
@@ -605,7 +611,8 @@ public final class TagCarry {
      * @return {@code true} when the muxer accepts the selection with the value
      */
     private static boolean accepts(Muxer muxer, MediaTags tags, boolean[] entries, boolean[][] trackEntries,
-                                   boolean[] pictures, boolean[] flags, int index) {
+                                   boolean[] pictures, boolean[] flags, int index) throws IOException,
+            InterruptedException {
         flags[index] = true;
         try {
             muxer.setTags(kept(tags, entries, trackEntries, pictures));

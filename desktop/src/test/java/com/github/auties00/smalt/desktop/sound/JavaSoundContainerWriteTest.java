@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -198,13 +199,13 @@ class JavaSoundContainerWriteTest {
         return new AudioInputStream(new ByteArrayInputStream(data), format, data.length / format.getFrameSize());
     }
 
-    static Codec codecOf(Path file) {
+    static Codec codecOf(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
             return reader.track().codec();
         }
     }
 
-    static float[][] planesOf(Path file) {
+    static float[][] planesOf(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
             var channels = reader.layout().channels();
             var planes = new float[channels][0];
@@ -220,7 +221,7 @@ class JavaSoundContainerWriteTest {
         }
     }
 
-    static long framesOf(Path file, ContainerFormat container) {
+    static long framesOf(Path file, ContainerFormat container) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
             assertEquals(container, reader.format(), "container");
             var count = 0L;

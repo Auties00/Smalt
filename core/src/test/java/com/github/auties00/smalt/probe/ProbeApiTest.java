@@ -27,14 +27,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Probe additions")
 class ProbeApiTest {
-    private static byte[] wav() {
+    private static byte[] wav() throws Exception {
         var pcm = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.STEREO, 48_000);
         return MuxSupport.toMemory(List.of(pcm.track()), pcm.packets(), WavMuxer::new);
     }
 
     @Test
     @DisplayName("probe(Path) describes the file as probe(MediaSource) does")
-    void path(@TempDir Path directory) throws IOException {
+    void path(@TempDir Path directory) throws Exception {
         var data = wav();
         var file = Files.write(directory.resolve("tone.wav"), data);
         var expected = Media.probe(MediaSource.of(data));
@@ -47,12 +47,12 @@ class ProbeApiTest {
     @Test
     @DisplayName("probe(Path) reports a missing file as an I/O failure")
     void missing(@TempDir Path directory) {
-        assertThrows(MediaException.Io.class, () -> Media.probe(directory.resolve("missing.wav")));
+        assertThrows(IOException.class, () -> Media.probe(directory.resolve("missing.wav")));
     }
 
     @Test
     @DisplayName("bitrate() reports the file and stream bitrates")
-    void bitrate() {
+    void bitrate() throws Exception {
         var info = Media.probe(MediaSource.of(wav()));
         assertTrue(info.bitrate().isPresent());
         assertEquals(1_536_000, info.streams().getFirst().bitrate().orElseThrow());

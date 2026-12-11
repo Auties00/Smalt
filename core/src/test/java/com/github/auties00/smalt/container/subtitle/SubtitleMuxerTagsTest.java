@@ -7,6 +7,8 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -53,7 +55,8 @@ class SubtitleMuxerTagsTest {
             """;
 
     /** Demuxes a file and writes it again through a muxer given the tags. */
-    static byte[] remux(Demuxer demuxer, Function<MediaSink, Muxer> factory, MediaTags tags) {
+    static byte[] remux(Demuxer demuxer, Throwing.Function<MediaSink, Muxer> factory, MediaTags tags)
+            throws Exception {
         var sink = MediaSink.memory();
         try (demuxer; var muxer = factory.apply(sink)) {
             muxer.addTrack(demuxer.tracks().getFirst());
@@ -78,7 +81,7 @@ class SubtitleMuxerTagsTest {
     class Ass {
         @Test
         @DisplayName("replaces the descriptive Script Info fields and keeps the other lines")
-        void replaces() {
+        void replaces() throws Exception {
             var tags = MediaTags.builder().set(StandardTag.TITLE, "New Title").set("Update Details", "retimed")
                     .set(StandardTag.ARTIST, "not stored").build();
             var script = new String(remux(new AssDemuxer(MediaSource.of(SCRIPT.getBytes(StandardCharsets.UTF_8))),
@@ -94,11 +97,13 @@ class SubtitleMuxerTagsTest {
 
         @Test
         @DisplayName("reads every descriptive field and writes them back unchanged")
-        void roundTrip() {
+        void roundTrip() throws Exception {
             var read = metadata(new AssDemuxer(MediaSource.of(SCRIPT.getBytes(StandardCharsets.UTF_8))));
             assertEquals(Map.of("title", "Old Title", "Original Script", "Old Author"), read);
             var tags = MediaTags.builder();
-            read.forEach(tags::add);
+            for (var element : read.entrySet()) {
+                tags.add(element.getKey(), element.getValue());
+            }
             var script = remux(new AssDemuxer(MediaSource.of(SCRIPT.getBytes(StandardCharsets.UTF_8))), AssMuxer::new,
                     tags.build());
             assertEquals(read, metadata(new AssDemuxer(MediaSource.of(script))));
@@ -132,7 +137,7 @@ class SubtitleMuxerTagsTest {
                 + "</metadata>\n    <ttm:copyright>Old Copyright</ttm:copyright>\n  </head>\n"
                 + "  <body><div><p begin=\"0s\" end=\"1s\">line</p></div></body>\n</tt>\n";
 
-        static byte[] mux(String document, MediaTags tags) {
+        static byte[] mux(String document, MediaTags tags) throws Exception {
             return remux(new TtmlDemuxer(MediaSource.of(document.getBytes(StandardCharsets.UTF_8))), TtmlMuxer::new,
                     tags);
         }
@@ -142,7 +147,7 @@ class SubtitleMuxerTagsTest {
 
         @Test
         @DisplayName("replaces the head metadata and keeps the rest of the document byte for byte")
-        void replaces() {
+        void replaces() throws Exception {
             var written = new String(mux(DOCUMENT, TAGS), StandardCharsets.UTF_8);
             var expected = DOCUMENT.replace("<head>\n    <metadata><ttm:title>Old</ttm:title>",
                             "<head><metadata xmlns:ttm=\"http://www.w3.org/ns/ttml#metadata\"><ttm:title>New &lt;Title&gt;"
@@ -155,7 +160,7 @@ class SubtitleMuxerTagsTest {
 
         @Test
         @DisplayName("reads the title, description and copyright, and adds a head where there is none or it is empty")
-        void heads() {
+        void heads() throws Exception {
             var read = metadata(new TtmlDemuxer(MediaSource.of(DOCUMENT.getBytes(StandardCharsets.UTF_8))));
             assertEquals(Map.of("title", "Old", "copyright", "Old Copyright"), read);
             var copyright = MediaTags.builder().set(StandardTag.COPYRIGHT, "© 2026").build();
@@ -172,7 +177,7 @@ class SubtitleMuxerTagsTest {
 
         @Test
         @DisplayName("writes a UTF-16 document as UTF-8, naming that encoding")
-        void encoding() {
+        void encoding() throws Exception {
             var document = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><tt xmlns=\"http://www.w3.org/ns/ttml\">"
                     + "<body><div><p begin=\"0s\" end=\"1s\">è</p></div></body></tt>";
             var sink = remux(new TtmlDemuxer(MediaSource.of(document.getBytes(StandardCharsets.UTF_16))),

@@ -8,6 +8,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
@@ -73,7 +74,7 @@ final class Mp4TimedMetadataTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("sources")
     @DisplayName("copies a data track under its sample entry, as ffprobe and Smalt read it from the source")
-    void copies(Source source) throws IOException {
+    void copies(Source source) throws Exception {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var file = Conformance.vector(source.vector());
         var demuxed = ContainerProbe.demux(file, Mp4Demuxer::new);
@@ -111,7 +112,7 @@ final class Mp4TimedMetadataTest {
 
     @Test
     @DisplayName("writes camera motion metadata as a camm track ffprobe and Smalt read back")
-    void cameraMotion() {
+    void cameraMotion() throws Exception {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var track = DataTrack.builder().id(1).timeBase(Rational.timeBaseOf(1000)).format("camm").build();
         var packets = new ArrayList<Packet>();
@@ -139,7 +140,7 @@ final class Mp4TimedMetadataTest {
 
     @Test
     @DisplayName("carries the ID3 timed metadata of a transport stream as a urim track, and back to a transport stream")
-    void id3() {
+    void id3() throws Exception {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var source = Conformance.vector("fate-mpegts-id3.ts");
         var demuxed = ContainerProbe.demux(source, Containers::openDemuxer);
@@ -173,7 +174,7 @@ final class Mp4TimedMetadataTest {
 
     @Test
     @DisplayName("writes a gpmd track to fragmented MP4 under the source's sample entry")
-    void fragmented() throws IOException {
+    void fragmented() throws Exception {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var file = Conformance.vector("gpmf-hero5.mp4");
         var demuxed = ContainerProbe.demux(file, Mp4Demuxer::new);
@@ -194,7 +195,7 @@ final class Mp4TimedMetadataTest {
 
     @Test
     @DisplayName("refuses a data track that names no sample entry, one of a text codec, or an incomplete one")
-    void refuses() {
+    void refuses() throws IOException {
         var base = DataTrack.builder().id(1).timeBase(Rational.timeBaseOf(1000));
         try (var muxer = new Mp4Muxer(MediaSink.of(new ByteArrayOutputStream()), Mp4MuxerOptions.mp4())) {
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(base.build()));
@@ -282,7 +283,8 @@ final class Mp4TimedMetadataTest {
     /**
      * Muxes one track's packets into a scratch file, which must validate.
      */
-    static Path mux(String name, Function<MediaSink, ? extends Muxer> factory, Track track, List<Packet> packets) {
+    static Path mux(String name, Throwing.Function<MediaSink, ? extends Muxer> factory, Track track, List<Packet> packets)
+            throws Exception {
         var target = Scratch.directory("mp4-data").resolve(name);
         try {
             Files.createDirectories(target.getParent());
@@ -291,7 +293,9 @@ final class Mp4TimedMetadataTest {
         }
         try (var sink = MediaSink.of(target); var muxer = factory.apply(sink)) {
             muxer.addTrack(track);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         Validators.assertValid(target);

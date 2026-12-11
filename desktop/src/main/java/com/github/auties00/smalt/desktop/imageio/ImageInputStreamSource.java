@@ -111,7 +111,7 @@ final class ImageInputStreamSource implements MediaSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -121,12 +121,8 @@ final class ImageInputStreamSource implements MediaSource {
         }
         var wanted = (int) Math.min(length, size - position);
         synchronized (lock) {
-            try {
-                stream.seek(start + position);
-                return stream.read(buffer, offset, wanted);
-            } catch (IOException exception) {
-                throw new MediaException.Io("cannot read the image stream", exception);
-            }
+            stream.seek(start + position);
+            return stream.read(buffer, offset, wanted);
         }
     }
 

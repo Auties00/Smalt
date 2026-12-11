@@ -16,6 +16,7 @@ import com.github.auties00.smalt.subtitle.SubtitleRenderer;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FieldOrder;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -141,7 +142,8 @@ final class OverlayStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) {
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+            InterruptedException {
         if (watermark != null && mark == null) {
             mark = prepareWatermark(picture);
         }
@@ -348,7 +350,7 @@ final class OverlayStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) {
+    public void finish(long end) throws IOException, InterruptedException {
         next.finish(end);
     }
 }

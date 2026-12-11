@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.container.CountingSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -148,7 +149,7 @@ class SharedIoTest {
     class Sliced {
         @Test
         @DisplayName("exposes a bounded range at shifted offsets and ends it with -1")
-        void bounded() {
+        void bounded() throws IOException, InterruptedException {
             var data = new byte[100];
             for (var i = 0; i < data.length; i++) {
                 data[i] = (byte) i;
@@ -166,7 +167,7 @@ class SharedIoTest {
 
         @Test
         @DisplayName("runs to the end of the parent when unbounded")
-        void unbounded() {
+        void unbounded() throws IOException, InterruptedException {
             var slice = new SlicedSource(MediaSource.of(new byte[]{1, 2, 3, 4}), 1, -1);
             var target = new byte[8];
             assertEquals(3, SourceBytes.readAvailable(slice, 0, target, 0, 8));
@@ -180,7 +181,7 @@ class SharedIoTest {
         @ParameterizedTest(name = "chunk {0}")
         @ValueSource(ints = {1, 3, 64})
         @DisplayName("collects short reads, stops where the source ends and reads nothing at a negative position")
-        void shortReads(int chunk) {
+        void shortReads(int chunk) throws IOException, InterruptedException {
             var data = new byte[50];
             Arrays.fill(data, (byte) 9);
             var source = new CountingSource(data, chunk);
@@ -195,7 +196,7 @@ class SharedIoTest {
 
         @Test
         @DisplayName("fills the tail of an array as the MP4 scan's readUpTo did")
-        void readUpTo() {
+        void readUpTo() throws IOException, InterruptedException {
             var data = new byte[]{1, 2, 3, 4, 5, 6};
             var target = new byte[8];
             var from = 3;

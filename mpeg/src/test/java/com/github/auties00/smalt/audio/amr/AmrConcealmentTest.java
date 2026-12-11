@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * or below them.
  */
 class AmrConcealmentTest {
-    static PacketLoss.Encoded encode(AmrMode mode, double seconds) {
+    static PacketLoss.Encoded encode(AmrMode mode, double seconds) throws Exception {
         try (var encoder = new AmrEncoder(AmrEncoderOptions.of(mode))) {
             return PacketLoss.encode(encoder, PacketLoss.signal(encoder.sampleRate(), 1, seconds));
         }
@@ -34,7 +34,7 @@ class AmrConcealmentTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = AmrMode.class, names = {"NB_12_2", "NB_5_90", "WB_12_65", "WB_23_85"})
     @DisplayName("conceals bursts and a random trace keeping the length, without clicks, then converges")
-    void traces(AmrMode mode) {
+    void traces(AmrMode mode) throws Exception {
         var encoded = encode(mode, 4);
         var packets = encoded.packets();
         // the CELP state the lost frames would have refreshed converges only slowly, so after the loss the decode
@@ -48,7 +48,7 @@ class AmrConcealmentTest {
 
     @Test
     @DisplayName("produces the samples of empty packets, one frame per 20 ms")
-    void matchesEmptyPackets() {
+    void matchesEmptyPackets() throws Exception {
         var encoded = encode(AmrMode.NB_7_95, 1);
         var packets = encoded.packets();
         var viaConceal = new ArrayList<Float>();
@@ -80,7 +80,7 @@ class AmrConcealmentTest {
 
     @Test
     @DisplayName("selects the mode at or below each target of a schedule")
-    void targetBitrate() {
+    void targetBitrate() throws Exception {
         try (var encoder = new AmrEncoder(AmrEncoderOptions.of(AmrMode.NB_12_2))) {
             // a stored frame adds its header byte and pads the speech bits to a byte, up to 10% over the mode's rate
             TargetBitrate.assertFollows(encoder, PacketLoss.signal(8000, 1, 4), 0.04, 0.12,

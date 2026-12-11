@@ -129,7 +129,7 @@ class Vp8OptionsTest {
 
         @Test
         @DisplayName("setTargetBitrate retargets a running encoder like reconfigure")
-        void targetBitrate() {
+        void targetBitrate() throws Exception {
             var frames = RtTestVideo.synthesize(64, 48, 20);
             var viaSetter = new ArrayList<Packet>();
             var viaReconfigure = new ArrayList<Packet>();
@@ -158,7 +158,7 @@ class Vp8OptionsTest {
     class Decoder {
         @Test
         @DisplayName("decoding on the calling thread gives the same pictures as the shared pool")
-        void threading() {
+        void threading() throws Exception {
             var frames = RtTestVideo.synthesize(320, 240, 6);
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp8Encoder(320, 240, Vp8EncoderOptions.forRealtime().toBuilder().bitrate(600_000)
@@ -171,7 +171,7 @@ class Vp8OptionsTest {
                     decode(packets, VideoDecoderOptions.builder().threads(1).build()));
         }
 
-        private static List<String> decode(List<Packet> packets, VideoDecoderOptions options) {
+        private static List<String> decode(List<Packet> packets, VideoDecoderOptions options) throws Exception {
             var digests = new ArrayList<String>();
             try (var decoder = new Vp8Decoder(Vp8VideoEncoderTest.track(320, 240), options)) {
                 assertEquals(options.limits(), decoder.options().limits());
@@ -291,7 +291,7 @@ class Vp8OptionsTest {
 
         @Test
         @DisplayName("the decoder reports the scale fields of the last key frame")
-        void decoder() {
+        void decoder() throws Exception {
             var frames = RtTestVideo.synthesize(64, 48, 1);
             Packet packet;
             try (var encoder = new Vp8Encoder(64, 48)) {

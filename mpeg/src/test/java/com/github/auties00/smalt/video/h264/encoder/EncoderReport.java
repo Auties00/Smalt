@@ -29,7 +29,7 @@ public final class EncoderReport {
         throw new AssertionError();
     }
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws Exception {
         var input = Path.of(args[0]);
         var width = Integer.parseInt(args[1]);
         var height = Integer.parseInt(args[2]);
@@ -63,7 +63,7 @@ public final class EncoderReport {
     }
 
     private static void runOurs(Path input, int width, int height, int frames, int fps, H264EncoderSpeed speed,
-                                String profileName, int kbps, int threads, boolean cq) throws IOException {
+                                String profileName, int kbps, int threads, boolean cq) throws Exception {
         var data = Files.readAllBytes(input);
         var frameSize = width * height * 3 / 2;
         frames = Math.min(frames, data.length / frameSize);

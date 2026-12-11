@@ -13,6 +13,7 @@ import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleReader;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -59,7 +60,7 @@ class PlainTextTracksTest {
     @Test
     @DisplayName("reads the stxt tracks of the conformance file as the GPAC dump describes them")
     @SuppressWarnings("unchecked")
-    void conformanceFile() throws IOException {
+    void conformanceFile() throws Exception {
         var file = Conformance.vector("mpegff-20_stxt.mp4");
         var dump = GpacDump.json(Files.readString(Conformance.vector("mpegff-20_stxt_gpac.json"),
                 StandardCharsets.UTF_8));
@@ -111,10 +112,10 @@ class PlainTextTracksTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"sbtt", "stxt"})
     @DisplayName("writes plain text tracks that Smalt and ffprobe read back with every cue")
-    void roundTrip(String format) {
+    void roundTrip(String format) throws Exception {
         var track = SubtitleEncoder.plainTextTrack(format, 1);
         var packets = encode(track);
-        for (Function<MediaSink, Muxer> factory : List.<Function<MediaSink, Muxer>>of(Mp4Muxer::new,
+        for (Throwing.Function<MediaSink, Muxer> factory : List.<Throwing.Function<MediaSink, Muxer>>of(Mp4Muxer::new,
                 sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder().fragmentMicros(1_000_000)
                         .build()))) {
             var output = MuxSupport.toMemory(List.of(track), packets, factory);
@@ -153,7 +154,7 @@ class PlainTextTracksTest {
 
     @Test
     @DisplayName("cuts overlapping cues into samples of the texts shown together, a blank line in each gap")
-    void overlaps() {
+    void overlaps() throws Exception {
         var track = SubtitleEncoder.plainTextTrack("sbtt", 1);
         var encoder = new SubtitleEncoder(track);
         var packets = List.of(encoder.encode(SubtitleCue.of(500_000, 1_500_000, "A"), SubtitleMarkup.SUBRIP),
@@ -226,7 +227,7 @@ class PlainTextTracksTest {
         return cues;
     }
 
-    private static List<SubtitleCue> readAll(java.nio.file.Path path) {
+    private static List<SubtitleCue> readAll(java.nio.file.Path path) throws IOException, InterruptedException {
         try (var reader = SubtitleReader.open(MediaSource.of(path))) {
             var cues = new ArrayList<SubtitleCue>();
             for (var cue = reader.read(); cue != null; cue = reader.read()) {

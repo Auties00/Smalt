@@ -364,7 +364,7 @@ final class Vp9Vectors {
     }
 
     /** Returns the packets of an IVF or WebM vector, in decoding order. */
-    static List<byte[]> packets(String name, byte[] bytes) {
+    static List<byte[]> packets(String name, byte[] bytes) throws IOException, InterruptedException {
         var packets = new ArrayList<byte[]>();
         if (name.endsWith(".ivf")) {
             var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);

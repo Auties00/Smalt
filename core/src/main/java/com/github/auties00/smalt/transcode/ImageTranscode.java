@@ -22,6 +22,7 @@ import com.github.auties00.smalt.io.ByteArrayMediaSink;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
@@ -105,12 +106,14 @@ final class ImageTranscode {
      *
      * @return what was written
      * @throws IllegalArgumentException if the crop region is not inside the picture
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the input is not a decodable image or the output
      * format is not encodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    ImageTranscodeResult run() {
+    ImageTranscodeResult run() throws IOException, InterruptedException {
         var info = Images.probe(input);
         var format = options.format().orElse(Images.isEncodable(info.format()) ? info.format() : ImageFormat.PNG);
         var animated = info.animated() && options.animation() == AnimationMode.KEEP && writers.supports(format);
@@ -184,7 +187,8 @@ final class ImageTranscode {
      * @return the decoded image: a CMYK channel picture with its CMYK profile, the same converted to sRGB, or
      * what the decoder returns by default
      */
-    private DecodedImage decodeStill(ImageDecoderOptions decoderOptions, boolean flattens) {
+    private DecodedImage decodeStill(ImageDecoderOptions decoderOptions, boolean flattens) throws IOException,
+            InterruptedException {
         var kept = Images.decode(input, decoderOptions.toBuilder().keepChannels(true).build());
         if (kept.picture() instanceof ChannelPicture channels) {
             if (channels.layout().colorModel() != ColorModel.CMYK || kept.colorProfile().isEmpty()) {
@@ -215,9 +219,12 @@ final class ImageTranscode {
      * @param format the output format
      * @param metadata the metadata the output records
      * @return the encoded image
+     * @throws IOException if writing the sink fails
      * @throws MediaException.TargetUnreachable if no encoding fits the budget
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private Encoded encodeWithinBudget(Picture picture, ImageFormat format, TranscodeMetadata metadata) {
+    private Encoded encodeWithinBudget(Picture picture, ImageFormat format, TranscodeMetadata metadata)
+            throws IOException, InterruptedException {
         var encoderOptions = options.encoderOptions();
         var budget = options.maxBytes().orElse(Long.MAX_VALUE);
         var lossy = honorsQuality(format) && !encoderOptions.isLossless();
@@ -267,7 +274,8 @@ final class ImageTranscode {
      * @param options the encoder settings
      * @return the encoded image
      */
-    private static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options) {
+    private static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options) throws IOException,
+            InterruptedException {
         try {
             return Images.encode(picture, format, options);
         } catch (MediaException.Unsupported unsupported) {
@@ -294,7 +302,7 @@ final class ImageTranscode {
      * @return what was written
      */
     private ImageTranscodeResult animate(ImageFormat format, Region crop, PictureOps.SizePlanner sizing, int background,
-                                         AnimationMetadata metadata) {
+                                         AnimationMetadata metadata) throws IOException, InterruptedException {
         var start = output.position();
         try (var reader = Images.openAnimation(input, ImageDecoderOptions.builder().limits(options.limits()).build())) {
             var ops = PictureOps.plan(reader.width(), reader.height(), Orientation.NORMAL, true, crop, sizing,
@@ -330,10 +338,13 @@ final class ImageTranscode {
      * @param background the flattening background as {@code 0xRRGGBB}, or {@code -1} to keep alpha
      * @param metadata the metadata of the output and the conversion of the frames
      * @return what was written
+     * @throws IOException if writing the sink fails
      * @throws MediaException.TargetUnreachable if no attempt fits the budget
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private ImageTranscodeResult animateWithinBudget(ImageFormat format, Region crop, SizePlan plan, int background,
-                                                     AnimationMetadata metadata) {
+                                                     AnimationMetadata metadata) throws IOException,
+            InterruptedException {
         var encoderOptions = options.encoderOptions();
         var budget = options.maxBytes().getAsLong();
         var lossy = honorsQuality(format) && !encoderOptions.isLossless();
@@ -401,7 +412,7 @@ final class ImageTranscode {
      */
     private AnimationAttempt encodeAnimation(ImageFormat format, Region crop, SizePlan plan, int background,
                                              ImageEncoderOptions encoderOptions, AnimationMetadata metadata, int stride,
-                                             long budget) {
+                                             long budget) throws IOException, InterruptedException {
         try (var reader = Images.openAnimation(input, ImageDecoderOptions.builder().limits(options.limits()).build())) {
             var ops = PictureOps.plan(reader.width(), reader.height(), Orientation.NORMAL, true, crop, (width, height) -> plan,
                     options.filter(), background, null, null);
@@ -477,7 +488,7 @@ final class ImageTranscode {
      *
      * @return the metadata, with the frame conversion of {@link ColorMode#CONVERT_TO_SRGB}
      */
-    private AnimationMetadata animationMetadata() {
+    private AnimationMetadata animationMetadata() throws IOException, InterruptedException {
         var first = Images.decode(input, ImageDecoderOptions.builder().limits(options.limits()).build());
         var kept = TranscodeMetadata.of(first, options.metadata(), ColorMode.KEEP_PROFILE, options.limits());
         if (options.color() != ColorMode.CONVERT_TO_SRGB) {
@@ -498,7 +509,7 @@ final class ImageTranscode {
     /**
      * {@return the number of frames of the input animation}
      */
-    private int countFrames() {
+    private int countFrames() throws IOException, InterruptedException {
         try (var reader = Images.openAnimation(input, ImageDecoderOptions.builder().limits(options.limits()).build())) {
             if (reader.frameCount() > 0) {
                 return reader.frameCount();
@@ -601,7 +612,7 @@ final class ImageTranscode {
      *
      * @param size the input size in bytes
      */
-    private void copy(long size) {
+    private void copy(long size) throws IOException, InterruptedException {
         var buffer = new byte[(int) Math.min(COPY_BUFFER, size)];
         var position = 0L;
         while (position < size) {

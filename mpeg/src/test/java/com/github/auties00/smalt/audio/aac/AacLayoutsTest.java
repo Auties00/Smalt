@@ -77,7 +77,7 @@ class AacLayoutsTest {
     }
 
     /** Returns the raw data blocks of an encode of tones, one per channel. */
-    static List<byte[]> encode(double... frequencies) {
+    static List<byte[]> encode(double... frequencies) throws Exception {
         var samples = RATE;
         var planes = new float[frequencies.length][samples];
         for (var c = 0; c < frequencies.length; c++) {
@@ -116,7 +116,7 @@ class AacLayoutsTest {
     }
 
     /** Assembles a configuration 13 stream from encoded elements. */
-    static List<byte[]> twentyTwoTwo() {
+    static List<byte[]> twentyTwoTwo() throws Exception {
         var encodes = new ArrayList<List<byte[]>>();
         var channel = 0;
         for (var type : ELEMENTS_13) {
@@ -163,7 +163,7 @@ class AacLayoutsTest {
 
     @Test
     @DisplayName("decodes configuration 13 into the 22.2 layout, each coded channel on its speaker")
-    void decode() {
+    void decode() throws Exception {
         var frames = twentyTwoTwo();
         var decoded = AacTestSupport.decodeAll(new AacDecoder(track(CONFIG_13)), frames);
         assertEquals(AudioConfigs.aacLayout(13), decoded.layout());

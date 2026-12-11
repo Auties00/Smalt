@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.aot.TrainingFamily;
+import com.github.auties00.smalt.aot.TrainingRound;
 import com.github.auties00.smalt.aot.TrainingWorkload;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -60,6 +61,7 @@ import com.github.auties00.smalt.video.hevc.encoder.HevcPictureHash;
 import com.github.auties00.smalt.video.hevc.encoder.HevcProfile;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -284,7 +286,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload heicDecode() {
+    private static TrainingWorkload heicDecode() throws IOException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(384, 256, 1).getFirst(), true);
         var still = HeicEncoder.encode(picture, HeicEncoderOptions.defaults());
         var grid = HeicEncoder.encode(picture, HeicEncoderOptions.ofQuality(60).toBuilder().gridTileSize(64)
@@ -366,11 +368,11 @@ final class MpegWorkloads {
         var encoders = List.of(new H264Encoder(WIDTH, HEIGHT, base.slices(2).maxSliceBytes(1200).build()),
                 new H264Encoder(WIDTH, HEIGHT, base.slices(1).noMaxSliceBytes().intraRefresh(8).build()),
                 new H264Encoder(WIDTH, HEIGHT, base.noIntraRefresh().temporalLayers(3).build()));
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var encoder : encoders) {
             rounds.add(VideoStreams.encodeRound(encoder));
         }
-        return TrainingWorkload.of("h264-encode-rt-tools", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("h264-encode-rt-tools", () -> VideoStreams.runAll(rounds));
     }
 
     /**
@@ -399,13 +401,13 @@ final class MpegWorkloads {
                         .adaptiveQuantization(H264AdaptiveQuantization.AUTO_VARIANCE_DARK).build()),
                 new H264Encoder(WIDTH, HEIGHT, file.toBuilder().speed(H264EncoderSpeed.BALANCED)
                         .adaptiveQuantization(H264AdaptiveQuantization.AUTO_VARIANCE).psychovisualStrength(1).build()));
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var encoder : encoders) {
             rounds.add(VideoStreams.encodeRound(encoder));
         }
         return TrainingWorkload.of("h264-encode-tuning", () -> {
             Blackhole.consume(firstPass.get().frameCount());
-            rounds.forEach(Runnable::run);
+            VideoStreams.runAll(rounds);
         });
     }
 
@@ -469,12 +471,12 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264ExtendedEncode() {
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var option : extendedOptions()) {
             rounds.add(VideoStreams.encodeRound(new H264Encoder(WIDTH, HEIGHT, option),
                     trainingInput(option, EXTENDED_FRAMES)));
         }
-        return TrainingWorkload.of("h264-encode-extended", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("h264-encode-extended", () -> VideoStreams.runAll(rounds));
     }
 
     /**
@@ -484,12 +486,12 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264ExtendedDecode() {
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var options : extendedOptions()) {
             var stream = extendedStream(options);
             rounds.add(VideoStreams.decodeRound(stream.packets(), extendedDecoder(stream.codecConfig())));
         }
-        return TrainingWorkload.of("h264-decode-extended", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("h264-decode-extended", () -> VideoStreams.runAll(rounds));
     }
 
     /**
@@ -568,12 +570,12 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264SeparatePlanesEncode() {
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var option : separatePlaneOptions()) {
             rounds.add(VideoStreams.encodeRound(new H264Encoder(WIDTH, HEIGHT, option),
                     trainingInput(option, VideoStreams.ENCODED_FRAMES)));
         }
-        return TrainingWorkload.of("h264-encode-separate-planes", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("h264-encode-separate-planes", () -> VideoStreams.runAll(rounds));
     }
 
     /**
@@ -583,14 +585,14 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264SeparatePlanesDecode() {
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var options : separatePlaneOptions()) {
             var encoder = new H264Encoder(WIDTH, HEIGHT, options);
             var codecConfig = encoder.codecConfig().orElse(null);
             var packets = VideoStreams.encodeAll(encoder, trainingInput(options, VideoStreams.DECODED_FRAMES / 8));
             rounds.add(VideoStreams.decodeRound(packets, extendedDecoder(codecConfig)));
         }
-        return TrainingWorkload.of("h264-decode-separate-planes", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("h264-decode-separate-planes", () -> VideoStreams.runAll(rounds));
     }
 
     /**
@@ -628,7 +630,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264ScalableDecode() {
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var name : SCALABLE_STREAMS) {
             byte[] stream;
             try (var input = MpegWorkloads.class.getResourceAsStream("svc/" + name + ".264")) {
@@ -648,7 +650,7 @@ final class MpegWorkloads {
                         options.build())));
             }
         }
-        return TrainingWorkload.of("h264-svc-decode", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("h264-svc-decode", () -> VideoStreams.runAll(rounds));
     }
 
     /**
@@ -660,7 +662,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264Avc3dDecode() {
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var name : List.of("syntax", "atm-tools-texture-first")) {
             byte[] stream;
             try (var input = MpegWorkloads.class.getResourceAsStream("avc3d/" + name + ".264")) {
@@ -672,7 +674,7 @@ final class MpegWorkloads {
             rounds.add(VideoStreams.decodeRound(packets, new H264Decoder(VideoStreams.track(Codec.H264, null),
                     H264DecoderOptions.builder().allViews().depth(true).build())));
         }
-        return TrainingWorkload.of("h264-3davc-decode", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("h264-3davc-decode", () -> VideoStreams.runAll(rounds));
     }
 
     /**

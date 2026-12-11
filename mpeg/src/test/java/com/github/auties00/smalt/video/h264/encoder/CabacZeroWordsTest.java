@@ -140,7 +140,7 @@ class CabacZeroWordsTest {
 
     /** Codes 8-bit 4:2:0 pictures, returning the packets, the bins of each picture and, if given, the reconstructions. */
     static List<Packet> encode8(int width, int height, H264EncoderOptions options, List<Picture> pictures,
-                                List<Long> bins, List<byte[]> reconstructions) {
+                                List<Long> bins, List<byte[]> reconstructions) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new H264Encoder(width, height, options)) {
             encoder.core().setReconstructUnreferenced(true);
@@ -161,7 +161,7 @@ class CabacZeroWordsTest {
 
     /** Codes pictures with the extended engine, returning the packets and the bins of each picture in coding order. */
     static List<Packet> encodeWide(int width, int height, H264EncoderOptions options, List<Picture> pictures,
-                                   boolean fields, List<Long> bins, List<short[][]> reconstructions) {
+                                   boolean fields, List<Long> bins, List<short[][]> reconstructions) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new H264Encoder(width, height, options)) {
             var pts = 0L;
@@ -243,7 +243,7 @@ class CabacZeroWordsTest {
     @ParameterizedTest(name = "{0}, quality {1}, noise {2}, at most {3} bytes")
     @MethodSource("eightBit")
     @DisplayName("8-bit pictures that need cabac_zero_words keep every slice in size, meet the bin constraint and decode")
-    void eightBitLimited(H264Profile profile, int quality, int amplitude, int limit) {
+    void eightBitLimited(H264Profile profile, int quality, int amplitude, int limit) throws Exception {
         var width = 128;
         var height = 96;
         var options = StreamToolsTest.annexB(H264EncoderOptions.forRealtime()).profile(profile)
@@ -268,7 +268,7 @@ class CabacZeroWordsTest {
 
     @Test
     @DisplayName("without a size limit the last slice of a picture carries every cabac_zero_word")
-    void unlimited() {
+    void unlimited() throws Exception {
         var width = 128;
         var height = 96;
         var options = StreamToolsTest.annexB(H264EncoderOptions.forRealtime()).profile(H264Profile.HIGH)
@@ -301,7 +301,7 @@ class CabacZeroWordsTest {
     @ParameterizedTest(name = "{0}, {1}, {2}-bit, at most {3} bytes")
     @MethodSource("wide")
     @DisplayName("extended pictures that need cabac_zero_words keep every slice in size, meet the bin constraint and decode exactly")
-    void wideLimited(H264FieldCoding coding, ChromaFormat format, int depth, int limit) {
+    void wideLimited(H264FieldCoding coding, ChromaFormat format, int depth, int limit) throws Exception {
         var width = 96;
         var height = 64;
         var profile = format == ChromaFormat.YUV444 ? H264Profile.HIGH_444_PREDICTIVE

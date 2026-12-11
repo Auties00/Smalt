@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -57,11 +58,13 @@ public final class HeifStills {
      * @param item the grid item
      * @param limits the bounds of the item read
      * @return the grid
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the payload holds more than {@value #MAX_GRID_PAYLOAD}
      * bytes or is not a valid image grid
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HeifGrid readGrid(String format, MediaSource source, HeifFile file, HeifItem item,
-                                    MediaLimits limits) {
+                                    MediaLimits limits) throws IOException, InterruptedException {
         if (item.size() > MAX_GRID_PAYLOAD) {
             throw new MediaException.Malformed(format + ": grid item " + item.id() + " holds " + item.size() + " bytes");
         }

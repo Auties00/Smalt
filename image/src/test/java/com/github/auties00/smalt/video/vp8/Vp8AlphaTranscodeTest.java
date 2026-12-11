@@ -31,7 +31,7 @@ class Vp8AlphaTranscodeTest {
     @ParameterizedTest(name = "{0} to {1}")
     @CsvSource({"PNG, WEBM, 36", "WEBP, WEBM, 34", "GIF, WEBM, 28", "PNG, MATROSKA, 36"})
     @DisplayName("keeps the transparency of an animation as an alpha stream")
-    void keepsAlpha(ImageFormat format, OutputContainer container, double psnr) throws IOException {
+    void keepsAlpha(ImageFormat format, OutputContainer container, double psnr) throws Exception {
         var animation = AlphaAnimations.animation(format, WIDTH, HEIGHT, FRAMES);
         var video = AlphaAnimations.transcode(animation, AlphaAnimations.into(container)
                 .video(VideoTranscodeOptions.encode(Codec.VP8)).build());
@@ -50,7 +50,7 @@ class Vp8AlphaTranscodeTest {
 
     @Test
     @DisplayName("flattens the transparency when the options ask for it")
-    void flattens() {
+    void flattens() throws Exception {
         var animation = AlphaAnimations.animation(ImageFormat.PNG, WIDTH, HEIGHT, FRAMES);
         AlphaAnimations.assertOpaque("flatten", AlphaAnimations.transcode(animation, AlphaAnimations.into(OutputContainer.WEBM)
                 .video(VideoTranscodeOptions.encode(Codec.VP8).toBuilder().flatten(true).build()).build()));
@@ -58,7 +58,7 @@ class Vp8AlphaTranscodeTest {
 
     @Test
     @DisplayName("keeps the alpha of a transparent VP8 video it re-encodes")
-    void reencodes() throws IOException {
+    void reencodes() throws Exception {
         var animation = AlphaAnimations.animation(ImageFormat.PNG, WIDTH, HEIGHT, FRAMES);
         var first = AlphaAnimations.transcode(animation, AlphaAnimations.into(OutputContainer.WEBM)
                 .video(VideoTranscodeOptions.encode(Codec.VP8)).build());

@@ -14,6 +14,7 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.provider.image.IcoPageWriter;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -52,8 +53,11 @@ public final class IcoEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      * @see #encode(Picture, IcoEncoderOptions)
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, IcoEncoderOptions.defaults());
     }
 
@@ -64,11 +68,13 @@ public final class IcoEncoder {
      * @param options the entry encoding, the entry sizes and the cursor hotspot
      * @return the complete file
      * @throws IllegalArgumentException if an entry would be larger than 256 by 256 pixels
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(Picture picture, IcoEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encode(picture, options, sink);
         return sink.toByteArray();
@@ -83,12 +89,13 @@ public final class IcoEncoder {
      * @param options the entry encoding, the entry sizes and the cursor hotspot
      * @param sink the output, written from its position; not closed
      * @throws IllegalArgumentException if an entry would be larger than 256 by 256 pixels
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, IcoEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
@@ -114,11 +121,13 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, a picture is larger than 256
      * by 256 pixels, or the options set sizes
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(List<? extends Picture> pictures, IcoEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encode(pictures, options, sink);
         return sink.toByteArray();
@@ -135,12 +144,13 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, a picture is larger than 256
      * by 256 pixels, or the options set sizes
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(List<? extends Picture> pictures, IcoEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(pictures, "pictures");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
@@ -167,12 +177,14 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture or a hotspot is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, the lists differ in size, a picture is
      * larger than 256 by 256 pixels, a hotspot coordinate is negative, or the options set sizes
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encodeCursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots,
                                       IcoEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encodeCursor(pictures, hotspots, options, sink);
         return sink.toByteArray();
@@ -190,13 +202,14 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture or a hotspot is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, the lists differ in size, a picture is
      * larger than 256 by 256 pixels, a hotspot coordinate is negative, or the options set sizes
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encodeCursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots,
                                     IcoEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(pictures, "pictures");
         Objects.requireNonNull(hotspots, "hotspots");
         Objects.requireNonNull(options, "options");
@@ -290,8 +303,11 @@ public final class IcoEncoder {
      * @param sink the output
      * @throws IllegalArgumentException if an entry is larger than 256 by 256 pixels or there are
      * more than 65535 entries
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private static void write(List<Entry> entries, boolean cursor, IcoEncoderOptions options, MediaSink sink) {
+    private static void write(List<Entry> entries, boolean cursor, IcoEncoderOptions options, MediaSink sink)
+            throws IOException, InterruptedException {
         if (entries.size() > 0xFFFF) {
             throw new IllegalArgumentException("an icon file holds at most 65535 entries");
         }

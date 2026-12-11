@@ -15,6 +15,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -158,12 +159,13 @@ public final class VideoReader implements AutoCloseable {
      *
      * @param source the input; read by the reader and not closed by it
      * @return the reader, which the caller closes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no video track (reported as
      * {@code "no video"}), or its codec is not decodable
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static VideoReader open(MediaSource source) throws MediaException {
+    public static VideoReader open(MediaSource source) throws IOException, MediaException, InterruptedException {
         return open(source, VideoDecoderOptions.defaults());
     }
 
@@ -176,12 +178,14 @@ public final class VideoReader implements AutoCloseable {
      * @param source the input; read by the reader and not closed by it
      * @param options the limits the demuxer and decoder enforce and the decoder's settings
      * @return the reader, which the caller closes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no video track (reported as
      * {@code "no video"}), or its codec is not decodable
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static VideoReader open(MediaSource source, VideoDecoderOptions options) throws MediaException {
+    public static VideoReader open(MediaSource source, VideoDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build());
@@ -230,8 +234,10 @@ public final class VideoReader implements AutoCloseable {
      * duration, else the container's, or {@code -1} when it declares neither}
      *
      * <p>Nothing is read to find it.
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         if (track.duration() > 0) {
             return track.timeBase().toMicros(track.duration());
         }
@@ -244,10 +250,11 @@ public final class VideoReader implements AutoCloseable {
      *
      * @return the frame, with timestamps in the track's time base and a picture valid until the next call, or
      * {@code null} at the end of the track
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if {@value #MAX_CONSECUTIVE_FAILURES} consecutive packets are corrupt
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public VideoFrame read() throws MediaException {
+    public VideoFrame read() throws IOException, MediaException, InterruptedException {
         if (following != null) {
             var frame = following;
             following = null;
@@ -292,10 +299,11 @@ public final class VideoReader implements AutoCloseable {
      *
      * @param micros the presentation time in microseconds
      * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is {@code false})
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt or the track's configuration is
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         demuxer.seek(micros);
         var replacement = VideoDecoders.create(track, options);
         decoder.close();
@@ -344,7 +352,7 @@ public final class VideoReader implements AutoCloseable {
      * Reads the next packet and passes it to the decoder when it is one of the track, or finishes the decoder when the
      * input ended or the packet changes the codec configuration.
      */
-    private void advance() {
+    private void advance() throws IOException, InterruptedException {
         var packet = demuxer.read();
         if (packet == null) {
             finishing = true;

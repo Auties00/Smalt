@@ -112,7 +112,7 @@ class Av1EncoderScreenContentTest {
         }
     }
 
-    static Result run(List<? extends Picture> sources, Av1EncoderOptions options) {
+    static Result run(List<? extends Picture> sources, Av1EncoderOptions options) throws Exception {
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
             var packets = Av1EncoderPictureFormatTest.encode(encoder, new ArrayList<Picture>(sources));
             return new Result(packets, Av1EncoderPictureFormatTest.decode(encoder, packets));
@@ -132,7 +132,7 @@ class Av1EncoderScreenContentTest {
     @ParameterizedTest(name = "{0} {1} {2} {3}-bit")
     @MethodSource("streams")
     @DisplayName("codes screen content that decodes to dav1d's output exactly")
-    void codes(Av1EncoderUsage usage, Av1ScreenContent mode, ChromaFormat format, int depth) throws IOException {
+    void codes(Av1EncoderUsage usage, Av1ScreenContent mode, ChromaFormat format, int depth) throws Exception {
         var sources = new ArrayList<Picture>();
         for (var p : page(FRAMES)) {
             sources.add(Av1EncoderPictureFormatTest.convert(p, format, depth));
@@ -164,7 +164,7 @@ class Av1EncoderScreenContentTest {
 
     @Test
     @DisplayName("codes the page smaller at a constant quality with the tools than without them")
-    void goodQualityGain() {
+    void goodQualityGain() throws Exception {
         var sources = page(FRAMES);
         var with = run(sources, options(Av1EncoderUsage.GOOD_QUALITY, Av1ScreenContent.DETECT));
         var without = run(sources, options(Av1EncoderUsage.GOOD_QUALITY, Av1ScreenContent.NEVER));
@@ -177,7 +177,7 @@ class Av1EncoderScreenContentTest {
 
     @Test
     @DisplayName("codes the page better at a real-time bitrate with the tools than without them")
-    void realtimeGain() {
+    void realtimeGain() throws Exception {
         var sources = page(FRAMES);
         var with = run(sources, options(Av1EncoderUsage.REALTIME, Av1ScreenContent.ALWAYS));
         var without = run(sources, options(Av1EncoderUsage.REALTIME, Av1ScreenContent.NEVER));
@@ -191,7 +191,7 @@ class Av1EncoderScreenContentTest {
 
     @Test
     @DisplayName("detection codes camera content as without the tools")
-    void cameraUnchanged() {
+    void cameraUnchanged() throws Exception {
         var sources = Vp9TestVideo.synthesize(WIDTH, HEIGHT, FRAMES);
         var detect = run(sources, options(Av1EncoderUsage.GOOD_QUALITY, Av1ScreenContent.DETECT));
         var never = run(sources, options(Av1EncoderUsage.GOOD_QUALITY, Av1ScreenContent.NEVER));
@@ -232,7 +232,7 @@ class Av1EncoderScreenContentTest {
     @ParameterizedTest(name = "{0}")
     @org.junit.jupiter.params.provider.CsvSource({"screendata.y4m,YUV420", "desktop_credits.y4m,YUV444"})
     @DisplayName("codes real screen content in fewer bits at the same quality with the tools than without them")
-    void realScreenContent(String vector, ChromaFormat format) {
+    void realScreenContent(String vector, ChromaFormat format) throws Exception {
         var sources = new ArrayList<Picture>();
         try (var source = com.github.auties00.smalt.io.MediaSource.of(
                 com.github.auties00.smalt.testkit.Conformance.vector(vector));

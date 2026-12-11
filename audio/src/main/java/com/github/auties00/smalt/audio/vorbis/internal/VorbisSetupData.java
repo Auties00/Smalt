@@ -4,7 +4,6 @@ package com.github.auties00.smalt.audio.vorbis.internal;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.zip.GZIPInputStream;
@@ -324,7 +323,7 @@ public final class VorbisSetupData {
      * Returns the data, loading it on first use.
      *
      * @return the data
-     * @throws UncheckedIOException if the resource cannot be read
+     * @throws InternalError if the resource bundled with this module is missing or unreadable
      */
     public static VorbisSetupData get() {
         return Holder.INSTANCE;
@@ -355,13 +354,13 @@ public final class VorbisSetupData {
     private static VorbisSetupData load() {
         try (InputStream stream = VorbisSetupData.class.getResourceAsStream("vorbis-setup.bin.gz")) {
             if (stream == null) {
-                throw new IllegalStateException("missing Vorbis setup data");
+                throw new InternalError("missing Vorbis setup data vorbis-setup.bin.gz");
             }
             try (var gzip = new GZIPInputStream(stream)) {
                 return new VorbisSetupData(gzip.readAllBytes());
             }
         } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            throw new InternalError("cannot read Vorbis setup data vorbis-setup.bin.gz", exception);
         }
     }
 

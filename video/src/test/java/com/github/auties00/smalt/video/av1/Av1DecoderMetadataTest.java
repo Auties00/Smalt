@@ -99,7 +99,7 @@ class Av1DecoderMetadataTest {
 
     @Test
     @DisplayName("T.35 and timecode OBUs reach the frames of their temporal unit as trace_headers reads them")
-    void metadataObus() throws IOException {
+    void metadataObus() throws Exception {
         var captions = constructs(40);
         var packets = encode(6);
         var obus = new ArrayList<List<byte[]>>();
@@ -116,7 +116,9 @@ class Av1DecoderMetadataTest {
         var units = new ArrayList<byte[]>();
         for (var i = 0; i < packets.size(); i++) {
             var metadata = new ByteArrayOutputStream();
-            obus.get(i).forEach(metadata::writeBytes);
+            for (var element : obus.get(i)) {
+                metadata.writeBytes(element);
+            }
             units.add(MetadataObus.insert(packets.get(i).data(), metadata.toByteArray()));
         }
         var expectedT35 = List.of(List.of(EXTENDED, HDR10_PLUS), captionMessages(captions), List.<Av1ItutT35>of(),
@@ -166,7 +168,7 @@ class Av1DecoderMetadataTest {
 
     @Test
     @DisplayName("malformed T.35 and timecode OBUs are ignored and the frames still decode")
-    void malformedMetadata() {
+    void malformedMetadata() throws Exception {
         var packets = encode(3);
         var t35 = t35(EXTENDED, null);
         // the trailing one bit inside the last payload byte: the payload is not whole bytes
@@ -191,7 +193,7 @@ class Av1DecoderMetadataTest {
 
     @Test
     @DisplayName("the closed captions of the encoder's frames come back as the frames' side data")
-    void captionsRoundTrip() {
+    void captionsRoundTrip() throws Exception {
         var frames = 5;
         var captions = Map.of(0, constructs(3), 2, constructs(62), 3, constructs(31));
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
@@ -225,7 +227,7 @@ class Av1DecoderMetadataTest {
     @CsvSource({"av1-av1-1-b8-23-film_grain-50.ivf, 8", "av1-av1-1-b10-23-film_grain-50.ivf, 10",
             "av1-fate-film_grain.ivf, 10"})
     @DisplayName("without film grain synthesis the frames are dav1d's with grain exported, and the parameters ffprobe's")
-    void filmGrainSkippedAndExported(String vector, int depth) {
+    void filmGrainSkippedAndExported(String vector, int depth) throws Exception {
         var file = Conformance.vector(vector);
         var tenBit = depth == 10;
         var skip = Av1DecoderOptions.builder().applyFilmGrain(false).highBitDepth(tenBit).build();
@@ -255,7 +257,7 @@ class Av1DecoderMetadataTest {
 
     @Test
     @DisplayName("an encoded grain of every shape comes back from the frame information")
-    void filmGrainOfEncodedStream() {
+    void filmGrainOfEncodedStream() throws Exception {
         var fromLuma = Av1FilmGrain.builder().randomSeed(77)
                 .lumaPoints(List.of(new Av1FilmGrain.ScalingPoint(16, 40), new Av1FilmGrain.ScalingPoint(235, 10)))
                 .chromaScalingFromLuma(true).scalingShift(9)
@@ -292,7 +294,7 @@ class Av1DecoderMetadataTest {
 
     @Test
     @DisplayName("every layer of a scalable stream names its layer as trace_headers reads the OBU extensions")
-    void layers() {
+    void layers() throws Exception {
         var file = Conformance.vector("av1-av1-1-b8-22-svc-L2T2-2.ivf");
         var ids = new ArrayList<int[]>();
         var layers = new ArrayList<Optional<VideoLayer>>();
@@ -326,7 +328,7 @@ class Av1DecoderMetadataTest {
 
     @Test
     @DisplayName("the render size of resized frames is the size their headers code, apart from the frame size")
-    void renderSize() {
+    void renderSize() throws Exception {
         var file = Conformance.vector("smalt-av1-render-size.ivf");
         var sizes = new ArrayList<int[]>();
         decodeFile(file, Av1DecoderOptions.defaults(), (decoder, frame) -> {
@@ -368,7 +370,7 @@ class Av1DecoderMetadataTest {
     }
 
     /** Encodes frames of the test video in real time, one packet per frame. */
-    private static List<Packet> encode(int frames) {
+    private static List<Packet> encode(int frames) throws Exception {
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
         var packets = new ArrayList<Packet>();
         var options = Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false).bitrate(300_000)
@@ -384,7 +386,8 @@ class Av1DecoderMetadataTest {
     }
 
     /** Decodes temporal units of the test size, handing each frame and the decoder to {@code sink}. */
-    private static void decode(List<byte[]> units, Av1DecoderOptions options, BiConsumer<Av1Decoder, VideoFrame> sink) {
+    private static void decode(List<byte[]> units, Av1DecoderOptions options, BiConsumer<Av1Decoder, VideoFrame> sink)
+            throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(TIME_BASE).width(WIDTH).height(HEIGHT).build();
         try (var decoder = new Av1Decoder(track, options)) {
             for (var i = 0; i < units.size(); i++) {
@@ -396,7 +399,8 @@ class Av1DecoderMetadataTest {
     }
 
     /** Decodes a vector, handing each frame and the decoder to {@code sink}; returns the frames as ffmpeg writes them. */
-    private static byte[] decodeFile(Path file, Av1DecoderOptions options, BiConsumer<Av1Decoder, VideoFrame> sink) {
+    private static byte[] decodeFile(Path file, Av1DecoderOptions options, BiConsumer<Av1Decoder, VideoFrame> sink)
+            throws Exception {
         var raw = new ByteArrayOutputStream();
         try (var source = MediaSource.of(Files.readAllBytes(file)); var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();

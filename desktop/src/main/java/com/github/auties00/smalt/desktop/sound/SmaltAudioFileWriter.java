@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.sound;
 
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -101,6 +102,7 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      *
      * <p>The stream is not closed. A file completed by rewriting its header (RF64, and ALAC in CAF) is written to a
      * temporary file first and then copied to {@code out}.
+     * @throws IOException if writing the sink fails
      */
     @Override
     public int write(AudioInputStream stream, AudioFileFormat.Type fileType, OutputStream out) throws IOException {
@@ -120,8 +122,6 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
                 }
             }
             return spool(input, target, out);
-        } catch (MediaException.Io exception) {
-            throw exception.getCause();
         } catch (MediaException exception) {
             throw new IOException("cannot encode the audio: " + exception.getMessage(), exception);
         }
@@ -131,6 +131,7 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * {@inheritDoc}
      *
      * <p>The stream is not closed.
+     * @throws IOException if writing the sink fails
      */
     @Override
     public int write(AudioInputStream stream, AudioFileFormat.Type fileType, File out) throws IOException {
@@ -142,8 +143,6 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
             }
             var input = pcmOf(stream);
             return encode(input, EncodedFiles.forFileType(fileType, input.getFormat()).orElseThrow(), sink);
-        } catch (MediaException.Io exception) {
-            throw exception.getCause();
         } catch (MediaException exception) {
             throw new IOException("cannot encode the audio: " + exception.getMessage(), exception);
         }
@@ -211,11 +210,15 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * @throws IOException if reading the input fails
      */
     private static int copy(EncodingAudioInputStream encoded, MediaSink sink) throws IOException {
-        var buffer = new byte[64 * 1024];
-        for (var read = encoded.read(buffer); read >= 0; read = encoded.read(buffer)) {
-            sink.write(ByteBuffer.wrap(buffer, 0, read));
+        try {
+            var buffer = new byte[64 * 1024];
+            for (var read = encoded.read(buffer); read >= 0; read = encoded.read(buffer)) {
+                sink.write(ByteBuffer.wrap(buffer, 0, read));
+            }
+            return (int) Math.min(Integer.MAX_VALUE, sink.position());
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return (int) Math.min(Integer.MAX_VALUE, sink.position());
     }
 
     /**

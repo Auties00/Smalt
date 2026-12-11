@@ -75,7 +75,7 @@ public class OpusBenchmark {
         musicHead = encode(musicConfig, music, musicPackets);
     }
 
-    private static byte[] encode(OpusEncoderOptions config, float[][] planes, List<byte[]> out) {
+    private static byte[] encode(OpusEncoderOptions config, float[][] planes, List<byte[]> out) throws Exception {
         var encoder = new OpusEncoder(config);
         var total = planes[0].length;
         var chunk = config.sampleRate() / 50;
@@ -99,7 +99,7 @@ public class OpusBenchmark {
         return encoder.codecConfig().orElseThrow();
     }
 
-    private static long decode(byte[] head, List<byte[]> packets) {
+    private static long decode(byte[] head, List<byte[]> packets) throws Exception {
         var track = AudioTrack.builder().id(1).codec(Codec.OPUS).timeBase(Rational.timeBaseOf(48000)).codecConfig(head)
                 .sampleRate(48000)
                 .build();
@@ -113,22 +113,22 @@ public class OpusBenchmark {
     }
 
     @Benchmark
-    public byte[] encodeVoiceNote60s() {
+    public byte[] encodeVoiceNote60s() throws Exception {
         return encode(OpusEncoderOptions.forSpeech(16000), speech, null);
     }
 
     @Benchmark
-    public byte[] encodeMusic128k60s() {
+    public byte[] encodeMusic128k60s() throws Exception {
         return encode(musicConfig, music, null);
     }
 
     @Benchmark
-    public long decodeVoiceNote60s() {
+    public long decodeVoiceNote60s() throws Exception {
         return decode(speechHead, speechPackets);
     }
 
     @Benchmark
-    public long decodeMusic128k60s() {
+    public long decodeMusic128k60s() throws Exception {
         return decode(musicHead, musicPackets);
     }
 }

@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -59,7 +60,7 @@ class AmrMultichannelDecoderTest {
         return rotated;
     }
 
-    static List<List<Packet>> encodes(Codec codec, int channels) {
+    static List<List<Packet>> encodes(Codec codec, int channels) throws Exception {
         var settings = codec == Codec.AMR_WB ? WB_CHANNELS : NB_CHANNELS;
         var result = new ArrayList<List<Packet>>();
         for (var c = 0; c < channels; c++) {
@@ -82,7 +83,7 @@ class AmrMultichannelDecoderTest {
     }
 
     // decodes every packet of a file's track, returning the samples of each channel
-    static short[][] decodeFile(byte[] file) {
+    static short[][] decodeFile(byte[] file) throws Exception {
         try (var demuxer = new AmrDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             var packets = new ArrayList<Packet>();
@@ -93,7 +94,7 @@ class AmrMultichannelDecoderTest {
         }
     }
 
-    static short[][] decode(AudioTrack track, List<Packet> packets) {
+    static short[][] decode(AudioTrack track, List<Packet> packets) throws Exception {
         try (var decoder = new AmrDecoder(track)) {
             var channels = decoder.layout().channels();
             assertEquals(track.layout().orElseThrow(), decoder.layout());
@@ -132,7 +133,7 @@ class AmrMultichannelDecoderTest {
 
     @Test
     @DisplayName("re-encodes a multichannel file for a container that carries single-channel AMR only")
-    void transcode() {
+    void transcode() throws Exception {
         var file = multichannel(Codec.AMR_NB, encodes(Codec.AMR_NB, 2));
         var output = MediaSink.memory();
         Transcoder.transcode(MediaSource.of(file), output, TranscodeOptions.of(OutputContainer.MP4));
@@ -146,7 +147,7 @@ class AmrMultichannelDecoderTest {
     @ParameterizedTest(name = "{0} channels")
     @ValueSource(ints = {2, 3, 6})
     @DisplayName("decodes every channel of an interleaved AMR-NB or AMR-WB file as its single-channel file")
-    void perChannel(int channels) {
+    void perChannel(int channels) throws Exception {
         for (var codec : List.of(Codec.AMR_NB, Codec.AMR_WB)) {
             var encodes = encodes(codec, channels);
             var decoded = decodeFile(multichannel(codec, encodes));
@@ -162,7 +163,7 @@ class AmrMultichannelDecoderTest {
 
     @Test
     @DisplayName("reads an interleaved file through AudioReader with one plane per channel")
-    void reader() {
+    void reader() throws Exception {
         var encodes = encodes(Codec.AMR_NB, 2);
         var file = multichannel(Codec.AMR_NB, encodes);
         var left = AmrTestSupport.decode(Codec.AMR_NB, encodes.get(0));
@@ -184,7 +185,7 @@ class AmrMultichannelDecoderTest {
 
     @Test
     @DisplayName("decodes several frame-blocks of one packet, and conceals the channels a cut packet lacks")
-    void packing() {
+    void packing() throws Exception {
         var codec = Codec.AMR_WB;
         var encodes = encodes(codec, 3);
         var count = encodes.getFirst().size();
@@ -233,7 +234,7 @@ class AmrMultichannelDecoderTest {
 
     @Test
     @DisplayName("conceals every channel of an empty packet and of a packet marked corrupt")
-    void concealment() {
+    void concealment() throws Exception {
         var codec = Codec.AMR_NB;
         var encodes = encodes(codec, 2);
         var track = track(codec, 2);
@@ -264,7 +265,7 @@ class AmrMultichannelDecoderTest {
 
     @Test
     @DisplayName("resets every channel, and rejects tracks of more than 15 channels")
-    void resetAndBounds() {
+    void resetAndBounds() throws Exception {
         var codec = Codec.AMR_NB;
         var encodes = encodes(codec, 2);
         var file = multichannel(codec, encodes);

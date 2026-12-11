@@ -3,6 +3,7 @@ package com.github.auties00.smalt.desktop.sound;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.io.MediaSource;
@@ -88,7 +89,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
     }
 
     @Override
-    public AudioFileFormat getAudioFileFormat(InputStream stream) throws UnsupportedAudioFileException, IOException {
+    public AudioFileFormat getAudioFileFormat(InputStream stream) throws IOException, UnsupportedAudioFileException {
         Objects.requireNonNull(stream, "stream");
         recognize(stream);
         stream.mark(Integer.MAX_VALUE);
@@ -100,7 +101,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
     }
 
     @Override
-    public AudioFileFormat getAudioFileFormat(URL url) throws UnsupportedAudioFileException, IOException {
+    public AudioFileFormat getAudioFileFormat(URL url) throws IOException, UnsupportedAudioFileException {
         Objects.requireNonNull(url, "url");
         var file = fileOf(url);
         if (file != null) {
@@ -113,7 +114,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
     }
 
     @Override
-    public AudioFileFormat getAudioFileFormat(File file) throws UnsupportedAudioFileException, IOException {
+    public AudioFileFormat getAudioFileFormat(File file) throws IOException, UnsupportedAudioFileException {
         Objects.requireNonNull(file, "file");
         try (var source = open(file.toPath())) {
             return describe(source);
@@ -124,9 +125,10 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * {@inheritDoc}
      *
      * <p>A stream this reader declines after reading it is reset to the position it was given at.
+     * @throws IOException if reading the source fails
      */
     @Override
-    public AudioInputStream getAudioInputStream(InputStream stream) throws UnsupportedAudioFileException, IOException {
+    public AudioInputStream getAudioInputStream(InputStream stream) throws IOException, UnsupportedAudioFileException {
         Objects.requireNonNull(stream, "stream");
         recognize(stream);
         stream.mark(Integer.MAX_VALUE);
@@ -139,7 +141,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
     }
 
     @Override
-    public AudioInputStream getAudioInputStream(URL url) throws UnsupportedAudioFileException, IOException {
+    public AudioInputStream getAudioInputStream(URL url) throws IOException, UnsupportedAudioFileException {
         Objects.requireNonNull(url, "url");
         var file = fileOf(url);
         if (file != null) {
@@ -152,7 +154,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
     }
 
     @Override
-    public AudioInputStream getAudioInputStream(File file) throws UnsupportedAudioFileException, IOException {
+    public AudioInputStream getAudioInputStream(File file) throws IOException, UnsupportedAudioFileException {
         Objects.requireNonNull(file, "file");
         return stream(open(file.toPath()));
     }
@@ -165,11 +167,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * @throws IOException if the file cannot be opened
      */
     private static MediaSource open(Path path) throws IOException {
-        try {
-            return MediaSource.of(path);
-        } catch (MediaException.Io exception) {
-            throw exception.getCause();
-        }
+        return MediaSource.of(path);
     }
 
     /**
@@ -177,10 +175,10 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      *
      * @param source the file; not closed
      * @return the file format
-     * @throws UnsupportedAudioFileException if the file is not one this reader handles
      * @throws IOException if reading fails
+     * @throws UnsupportedAudioFileException if the file is not one this reader handles
      */
-    private static AudioFileFormat describe(MediaSource source) throws UnsupportedAudioFileException, IOException {
+    private static AudioFileFormat describe(MediaSource source) throws IOException, UnsupportedAudioFileException {
         try (var reader = openReader(source)) {
             return fileFormat(source, reader);
         }
@@ -191,10 +189,10 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      *
      * @param source the file; owned by the returned stream
      * @return the stream
-     * @throws UnsupportedAudioFileException if the file is not one this reader handles
      * @throws IOException if reading fails
+     * @throws UnsupportedAudioFileException if the file is not one this reader handles
      */
-    private static AudioInputStream stream(MediaSource source) throws UnsupportedAudioFileException, IOException {
+    private static AudioInputStream stream(MediaSource source) throws IOException, UnsupportedAudioFileException {
         AudioReader reader = null;
         try {
             reader = openReader(source);
@@ -222,26 +220,28 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      *
      * @param source the file; not closed
      * @return the reader, positioned at the start
+     * @throws IOException if reading fails
      * @throws UnsupportedAudioFileException if the container is not one this reader handles, the file is
      * one the JDK's readers read, or its audio is missing, not decodable or corrupt
-     * @throws IOException if reading fails
      */
-    private static AudioReader openReader(MediaSource source) throws UnsupportedAudioFileException, IOException {
+    private static AudioReader openReader(MediaSource source) throws IOException, UnsupportedAudioFileException {
         try {
-            var container = Containers.detect(source).filter(SmaltAudioFileReader::handles);
-            if (container.isEmpty()) {
-                throw new UnsupportedAudioFileException("not a file the Smalt audio reader handles");
+            try {
+                var container = Containers.detect(source).filter(SmaltAudioFileReader::handles);
+                if (container.isEmpty()) {
+                    throw new UnsupportedAudioFileException("not a file the Smalt audio reader handles");
+                }
+                if (JdkSampledFiles.readsNatively(source, container.get())) {
+                    throw new UnsupportedAudioFileException("a file the JDK's readers read");
+                }
+                return AudioReader.open(source);
+            } catch (MediaException exception) {
+                var failure = new UnsupportedAudioFileException(exception.getMessage());
+                failure.initCause(exception);
+                throw failure;
             }
-            if (JdkSampledFiles.readsNatively(source, container.get())) {
-                throw new UnsupportedAudioFileException("a file the JDK's readers read");
-            }
-            return AudioReader.open(source);
-        } catch (MediaException.Io exception) {
-            throw exception.getCause();
-        } catch (MediaException exception) {
-            var failure = new UnsupportedAudioFileException(exception.getMessage());
-            failure.initCause(exception);
-            throw failure;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
     }
 
@@ -263,77 +263,85 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * @return the file format, whose audio format is the codec's encoding at the decoded rate and
      * channel count, or the PCM format of a PCM track
      */
-    private static AudioFileFormat fileFormat(MediaSource source, AudioReader reader) {
-        var codec = reader.track().codec();
-        var rate = reader.sampleRate();
-        var layout = reader.layout();
-        AudioFormat format;
-        if (codec.isPcm()) {
-            format = switch (codec) {
-                case PCM_U8 -> SampledAudio.format(AudioFormat.Encoding.PCM_UNSIGNED, rate, 8, layout, false);
-                default -> {
-                    var floating = FLOAT_PCM.contains(codec);
-                    var stored = reader.track().bitsPerSample();
-                    var bits = floating ? 32 : stored >= 8 && stored <= 32 ? stored : stored > 32 ? 32 : 16;
-                    yield SampledAudio.format(floating ? AudioFormat.Encoding.PCM_FLOAT
-                            : AudioFormat.Encoding.PCM_SIGNED, rate, bits, layout, false);
-                }
-            };
-        } else {
-            format = new AudioFormat(SmaltAudioFormats.encodingOf(codec), rate, AudioSystem.NOT_SPECIFIED,
-                    layout.channels(), AudioSystem.NOT_SPECIFIED, AudioSystem.NOT_SPECIFIED, false);
+    private static AudioFileFormat fileFormat(MediaSource source, AudioReader reader) throws IOException {
+        try {
+            var codec = reader.track().codec();
+            var rate = reader.sampleRate();
+            var layout = reader.layout();
+            AudioFormat format;
+            if (codec.isPcm()) {
+                format = switch (codec) {
+                    case PCM_U8 -> SampledAudio.format(AudioFormat.Encoding.PCM_UNSIGNED, rate, 8, layout, false);
+                    default -> {
+                        var floating = FLOAT_PCM.contains(codec);
+                        var stored = reader.track().bitsPerSample();
+                        var bits = floating ? 32 : stored >= 8 && stored <= 32 ? stored : stored > 32 ? 32 : 16;
+                        yield SampledAudio.format(floating ? AudioFormat.Encoding.PCM_FLOAT
+                                : AudioFormat.Encoding.PCM_SIGNED, rate, bits, layout, false);
+                    }
+                };
+            } else {
+                format = new AudioFormat(SmaltAudioFormats.encodingOf(codec), rate, AudioSystem.NOT_SPECIFIED,
+                        layout.channels(), AudioSystem.NOT_SPECIFIED, AudioSystem.NOT_SPECIFIED, false);
+            }
+            var type = reader.format() == ContainerFormat.AIFF ? JdkSampledFiles.aiffType(source)
+                    : SmaltAudioFormats.fileTypeOf(reader.format(), codec).orElseThrow();
+            var duration = reader.durationMicros();
+            var properties = duration > 0 ? Map.<String, Object>of("duration", duration) : Map.<String, Object>of();
+            return new AudioFileFormat(type, format, AudioSystem.NOT_SPECIFIED, properties);
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        var type = reader.format() == ContainerFormat.AIFF ? JdkSampledFiles.aiffType(source)
-                : SmaltAudioFormats.fileTypeOf(reader.format(), codec).orElseThrow();
-        var duration = reader.durationMicros();
-        var properties = duration > 0 ? Map.<String, Object>of("duration", duration) : Map.<String, Object>of();
-        return new AudioFileFormat(type, format, AudioSystem.NOT_SPECIFIED, properties);
     }
 
     /**
      * Recognizes the leading bytes of a stream and restores its position.
      *
      * @param stream the input, whose position is marked and reset
+     * @throws IOException if reading fails
      * @throws UnsupportedAudioFileException if the stream does not support marks, so that the next
      * provider can try it, or the bytes are not a container
      * this reader handles
-     * @throws IOException if reading fails
      */
-    private static void recognize(InputStream stream) throws UnsupportedAudioFileException, IOException {
-        if (!stream.markSupported()) {
-            throw new UnsupportedAudioFileException("the Smalt audio reader recognizes only streams that support mark");
-        }
-        stream.mark(HEADER_LENGTH + MAX_ID3_LENGTH + Id3v2Tag.HEADER_SIZE);
-        byte[] header;
+    private static void recognize(InputStream stream) throws IOException, UnsupportedAudioFileException {
         try {
-            header = stream.readNBytes(Id3v2Tag.HEADER_SIZE);
-            var tagSize = Id3v2Tag.size(header, 0);
-            if (tagSize >= 0) {
-                var tagRest = tagSize - Id3v2Tag.HEADER_SIZE;
-                if (tagRest > MAX_ID3_LENGTH) {
-                    throw new UnsupportedAudioFileException("the ID3 tag is too large to recognize the stream");
-                }
-                var rest = stream.readNBytes((int) tagRest + HEADER_LENGTH);
-                header = Arrays.copyOf(header, Id3v2Tag.HEADER_SIZE + rest.length);
-                System.arraycopy(rest, 0, header, Id3v2Tag.HEADER_SIZE, rest.length);
-            } else {
-                var rest = stream.readNBytes(HEADER_LENGTH - header.length);
-                header = Arrays.copyOf(header, header.length + rest.length);
-                System.arraycopy(rest, 0, header, header.length - rest.length, rest.length);
+            if (!stream.markSupported()) {
+                throw new UnsupportedAudioFileException("the Smalt audio reader recognizes only streams that support mark");
             }
-        } finally {
-            stream.reset();
-        }
-        boolean handled;
-        try {
-            var leading = MediaSource.of(header);
-            var container = Containers.detect(leading).filter(SmaltAudioFileReader::handles);
-            handled = container.isPresent() && !JdkSampledFiles.readsNatively(leading, container.get());
-        } catch (MediaException exception) {
-            handled = false;
-        }
-        if (!handled) {
-            throw new UnsupportedAudioFileException("not a stream the Smalt audio reader handles");
+            stream.mark(HEADER_LENGTH + MAX_ID3_LENGTH + Id3v2Tag.HEADER_SIZE);
+            byte[] header;
+            try {
+                header = stream.readNBytes(Id3v2Tag.HEADER_SIZE);
+                var tagSize = Id3v2Tag.size(header, 0);
+                if (tagSize >= 0) {
+                    var tagRest = tagSize - Id3v2Tag.HEADER_SIZE;
+                    if (tagRest > MAX_ID3_LENGTH) {
+                        throw new UnsupportedAudioFileException("the ID3 tag is too large to recognize the stream");
+                    }
+                    var rest = stream.readNBytes((int) tagRest + HEADER_LENGTH);
+                    header = Arrays.copyOf(header, Id3v2Tag.HEADER_SIZE + rest.length);
+                    System.arraycopy(rest, 0, header, Id3v2Tag.HEADER_SIZE, rest.length);
+                } else {
+                    var rest = stream.readNBytes(HEADER_LENGTH - header.length);
+                    header = Arrays.copyOf(header, header.length + rest.length);
+                    System.arraycopy(rest, 0, header, header.length - rest.length, rest.length);
+                }
+            } finally {
+                stream.reset();
+            }
+            boolean handled;
+            try {
+                var leading = MediaSource.of(header);
+                var container = Containers.detect(leading).filter(SmaltAudioFileReader::handles);
+                handled = container.isPresent() && !JdkSampledFiles.readsNatively(leading, container.get());
+            } catch (MediaException exception) {
+                handled = false;
+            }
+            if (!handled) {
+                throw new UnsupportedAudioFileException("not a stream the Smalt audio reader handles");
+            }
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
     }
 

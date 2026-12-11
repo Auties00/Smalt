@@ -29,6 +29,7 @@ import com.github.auties00.smalt.video.h264.encoder.H264Encoder;
 import com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions;
 import com.github.auties00.smalt.video.h264.encoder.H264Profile;
 import com.github.auties00.smalt.video.h264.encoder.H264RateControl;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -78,7 +79,7 @@ class HeicAvcTest {
                     width, height, format(), depth());
         }
 
-        static Avc of(byte[] mp4, String pixelFormat) {
+        static Avc of(byte[] mp4, String pixelFormat) throws IOException, InterruptedException {
             var data = new ArrayList<byte[]>();
             var sync = new ArrayList<Integer>();
             try (var demuxer = new Mp4Demuxer(MediaSource.of(mp4))) {
@@ -96,7 +97,8 @@ class HeicAvcTest {
     }
 
     /** Encodes pictures of ffmpeg's test pattern with x264, without B pictures. */
-    static Avc x264(String filter, int width, int height, String pixelFormat, int frames, String params) {
+    static Avc x264(String filter, int width, int height, String pixelFormat, int frames, String params)
+            throws IOException, InterruptedException {
         var path = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=256x256:rate=10"),
                 List.of("-frames:v", Integer.toString(frames), "-vf", filter + ",format=" + pixelFormat, "-c:v",
                         "libx264", "-preset", "veryfast", "-x264-params", "log-level=error:bframes=0" + params));
@@ -106,7 +108,7 @@ class HeicAvcTest {
         return avc;
     }
 
-    static Avc tile(int x, int y, String pixelFormat) {
+    static Avc tile(int x, int y, String pixelFormat) throws IOException, InterruptedException {
         return x264("crop=64:64:" + x + ":" + y, 64, 64, pixelFormat, 1, "");
     }
 
@@ -131,7 +133,7 @@ class HeicAvcTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuv420p", "yuv422p", "yuv444p", "gray", "yuv420p10le", "yuv422p10le", "yuv444p10le"})
         @DisplayName("an x264 item decodes to ffmpeg's picture at its depth and in its chroma format")
-        void x264(String pixelFormat) {
+        void x264(String pixelFormat) throws IOException, InterruptedException {
             var avc = HeicAvcTest.x264("crop=96:80:16:8", 96, 80, pixelFormat, 1, "");
             var builder = avci();
             builder.primary(still(builder, avc, 0));
@@ -152,7 +154,7 @@ class HeicAvcTest {
 
         @Test
         @DisplayName("a Smalt-encoded item of an odd size, cropped by the frame cropping of its stream")
-        void smalt() {
+        void smalt() throws Exception {
             var width = 70;
             var height = 46;
             var options = H264EncoderOptions.builder().profile(H264Profile.HIGH).rateControl(H264RateControl.CONSTANT_QUALITY)
@@ -173,7 +175,7 @@ class HeicAvcTest {
 
         @Test
         @DisplayName("the color of an nclx property replaces the color of the stream")
-        void color() {
+        void color() throws IOException, InterruptedException {
             var avc = tile(0, 0, "yuv420p");
             var builder = avci();
             builder.primary(still(builder, avc, 0, plain(HeifBuilder.nclx(9, 16, 9, false))));
@@ -185,7 +187,7 @@ class HeicAvcTest {
 
         @Test
         @DisplayName("an item predicted from another decodes after it")
-        void predicted() {
+        void predicted() throws IOException, InterruptedException {
             var avc = HeicAvcTest.x264("crop=64:64:32:32", 64, 64, "yuv420p", 2, ":keyint=10:min-keyint=10:scenecut=0");
             var builder = avci();
             var base = still(builder, avc, 0);
@@ -218,7 +220,7 @@ class HeicAvcTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuv420p", "yuv420p10le"})
         @DisplayName("a grid of AVC tiles decoded in parallel")
-        void grid(String pixelFormat) {
+        void grid(String pixelFormat) throws IOException, InterruptedException {
             var tiles = List.of(tile(0, 0, pixelFormat), tile(64, 0, pixelFormat), tile(0, 64, pixelFormat),
                     tile(64, 64, pixelFormat));
             var builder = avci();
@@ -239,7 +241,7 @@ class HeicAvcTest {
 
         @Test
         @DisplayName("an AVC alpha item gives the alpha plane, premultiplied color is divided back")
-        void alpha() {
+        void alpha() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = HeicAvcTest.x264("crop=64:64:0:0,geq=lum='X*3+Y'", 64, 64, "gray", 1, ":fullrange=on");
             var builder = avci();
@@ -260,7 +262,7 @@ class HeicAvcTest {
     class Sequences {
         @Test
         @DisplayName("an x264 sequence with B pictures plays every frame ffmpeg decodes, in display order")
-        void reordered() {
+        void reordered() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10"),
                     List.of("-frames:v", "12", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "medium",
@@ -286,7 +288,7 @@ class HeicAvcTest {
 
         @Test
         @DisplayName("a color track with an AVC alpha track, read and sought")
-        void alpha() {
+        void alpha() throws Exception {
             var color = HeicAvcTest.x264("crop=64:48:0:0", 64, 48, "yuv420p", 9, ":keyint=3:min-keyint=3:scenecut=0");
             var alpha = HeicAvcTest.x264("crop=64:48:0:0,geq=lum='X*3+Y'", 64, 48, "gray", 9,
                     ":keyint=3:min-keyint=3:scenecut=0:fullrange=on");
@@ -331,7 +333,7 @@ class HeicAvcTest {
     class Hostile {
         @Test
         @DisplayName("an item without its avcC property, or with a corrupt one, is malformed")
-        void configuration() {
+        void configuration() throws IOException, InterruptedException {
             var avc = tile(0, 0, "yuv420p");
             var missing = avci();
             missing.primary(missing.item("avc1", avc.samples().getFirst(), plain(HeifBuilder.ispe(64, 64))));
@@ -344,7 +346,7 @@ class HeicAvcTest {
 
         @Test
         @DisplayName("raise only MediaException for truncated and mutated items, in bounded time")
-        void mutations() {
+        void mutations() throws IOException, InterruptedException {
             var avc = tile(0, 0, "yuv420p");
             var builder = avci();
             builder.primary(still(builder, avc, 0));

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -67,7 +68,7 @@ class Ac3ContainersTest {
                 .layout(layout).build();
     }
 
-    static List<Packet> encoded(ChannelLayout layout) {
+    static List<Packet> encoded(ChannelLayout layout) throws Exception {
         var packets = Ac3EncoderTest.encode(Ac3EncoderOptions.of(48000, layout).toBuilder().bitrate(384000).build(),
                 Ac3EncoderTest.signal(layout, 48000, 1));
         var tracked = new ArrayList<Packet>();
@@ -77,7 +78,7 @@ class Ac3ContainersTest {
         return tracked;
     }
 
-    static List<Packet> enhanced(ChannelLayout layout, int blocks) {
+    static List<Packet> enhanced(ChannelLayout layout, int blocks) throws Exception {
         var packets = Eac3EncoderTest.encode(Eac3EncoderOptions.of(48000, layout).toBuilder().blocksPerFrame(blocks)
                 .bitrate(blocks == 6 ? 384000 : 768000).build(), Ac3EncoderTest.signal(layout, 48000, 1));
         var tracked = new ArrayList<Packet>();
@@ -98,7 +99,8 @@ class Ac3ContainersTest {
         return packets;
     }
 
-    static byte[] mux(AudioTrack track, List<Packet> packets, Function<MediaSink, Muxer> factory) {
+    static byte[] mux(AudioTrack track, List<Packet> packets, Throwing.Function<MediaSink, Muxer> factory)
+            throws Exception {
         var sink = MediaSink.memory();
         try (var muxer = factory.apply(sink)) {
             muxer.addTrack(track);
@@ -110,7 +112,7 @@ class Ac3ContainersTest {
         return sink.toByteArray();
     }
 
-    static List<Packet> readAll(MediaSource source) {
+    static List<Packet> readAll(MediaSource source) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         try (var demuxer = Containers.openDemuxer(source)) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -120,13 +122,13 @@ class Ac3ContainersTest {
         return packets;
     }
 
-    static AudioTrack firstTrack(MediaSource source) {
+    static AudioTrack firstTrack(MediaSource source) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(source)) {
             return (AudioTrack) demuxer.tracks().getFirst();
         }
     }
 
-    static float[][] decodeAll(AudioTrack track, List<Packet> packets) {
+    static float[][] decodeAll(AudioTrack track, List<Packet> packets) throws Exception {
         var planes = new ArrayList<ByteArrayOutputStream>();
         try (var decoder = AudioDecoders.create(track)) {
             for (var packet : packets) {
@@ -196,10 +198,10 @@ class Ac3ContainersTest {
         @ParameterizedTest(name = "fragmented={0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("write ac-3 with a dac3 box describing the stream")
-        void ac3(boolean fragmented) {
+        void ac3(boolean fragmented) throws Exception {
             var layout = ChannelLayout.SURROUND_5_1;
             var packets = encoded(layout);
-            Function<MediaSink, Muxer> factory = fragmented ? FragmentedMp4Muxer::new : Mp4Muxer::new;
+            Throwing.Function<MediaSink, Muxer> factory = fragmented ? FragmentedMp4Muxer::new : Mp4Muxer::new;
             var file = mux(track(Codec.AC3, 48000, layout), packets, factory);
             var track = firstTrack(MediaSource.of(file));
             assertEquals(Codec.AC3, track.codec());
@@ -217,10 +219,10 @@ class Ac3ContainersTest {
         @ParameterizedTest(name = "fragmented={0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("write the E-AC-3 encoder's frames as ec-3 with a dec3 box describing them")
-        void encodedEac3(boolean fragmented) {
+        void encodedEac3(boolean fragmented) throws Exception {
             var layout = ChannelLayout.SURROUND_5_1;
             var packets = enhanced(layout, 6);
-            Function<MediaSink, Muxer> factory = fragmented ? FragmentedMp4Muxer::new : Mp4Muxer::new;
+            Throwing.Function<MediaSink, Muxer> factory = fragmented ? FragmentedMp4Muxer::new : Mp4Muxer::new;
             var file = mux(track(Codec.EAC3, 48000, layout), packets, factory);
             var track = firstTrack(MediaSource.of(file));
             assertEquals(Codec.EAC3, track.codec());
@@ -238,14 +240,14 @@ class Ac3ContainersTest {
         @ParameterizedTest(name = "fragmented={0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("write the E-AC-3 encoder's 7.1 access units as ec-3 with a dec3 box listing the dependent substream")
-        void encoded71(boolean fragmented) {
+        void encoded71(boolean fragmented) throws Exception {
             var layout = ChannelLayout.SURROUND_7_1;
             var packets = new ArrayList<Packet>();
             for (var packet : Eac3EncoderTest.encode(Eac3EncoderOptions.of(48000, layout),
                     Ac3EncoderTest.signal(layout, 48000, 1))) {
                 packets.add(new Packet(1, packet.data(), packet.pts(), packet.dts(), packet.duration(), true));
             }
-            Function<MediaSink, Muxer> factory = fragmented ? FragmentedMp4Muxer::new : Mp4Muxer::new;
+            Throwing.Function<MediaSink, Muxer> factory = fragmented ? FragmentedMp4Muxer::new : Mp4Muxer::new;
             var file = mux(track(Codec.EAC3, 48000, layout), packets, factory);
             var track = firstTrack(MediaSource.of(file));
             assertEquals(Codec.EAC3, track.codec());
@@ -260,7 +262,7 @@ class Ac3ContainersTest {
 
         @Test
         @DisplayName("write ec-3 with a dec3 box carrying the dependent substream and the Atmos extension")
-        void eac3() {
+        void eac3() throws Exception {
             var stream = read(Ac3TestSupport.SAMPLES.get(7).file());
             var packets = units(stream);
             var file = mux(track(Codec.EAC3, 48000, ChannelLayout.SURROUND_7_1), packets, Mp4Muxer::new);
@@ -277,7 +279,7 @@ class Ac3ContainersTest {
 
         @Test
         @DisplayName("read the stream ffmpeg remuxes, as its dec3 box describes it, and decode all of its channels")
-        void foreign() {
+        void foreign() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = Ac3TestSupport.SAMPLES.get(7).file();
             var output = directory.resolve("remuxed.mp4");
@@ -305,7 +307,7 @@ class Ac3ContainersTest {
     class Cmaf {
         @Test
         @DisplayName("demux the E-AC-3 stereo CMAF track as ffmpeg copies it out and decode it like its elementary stream")
-        void eac3() {
+        void eac3() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = com.github.auties00.smalt.audio.aac.StreamingVectors.cmaf("cta-wave-ceac-eac3-at1-2023-11-08.zip");
             var file = write("cta-eac3.mp4", data);
@@ -331,10 +333,10 @@ class Ac3ContainersTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"mkv", "ts"})
         @DisplayName("carry AC-3 that Smalt reads back and ffmpeg decodes")
-        void ac3(String extension) {
+        void ac3(String extension) throws Exception {
             var layout = ChannelLayout.STEREO;
             var packets = encoded(layout);
-            Function<MediaSink, Muxer> factory = extension.equals("mkv") ? MatroskaMuxer::new : TsMuxer::new;
+            Throwing.Function<MediaSink, Muxer> factory = extension.equals("mkv") ? MatroskaMuxer::new : TsMuxer::new;
             var file = mux(track(Codec.AC3, 48000, layout), packets, factory);
             var track = firstTrack(MediaSource.of(file));
             assertEquals(Codec.AC3, track.codec());
@@ -347,10 +349,10 @@ class Ac3ContainersTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"mkv", "ts"})
         @DisplayName("carry the E-AC-3 encoder's frames that Smalt reads back and ffmpeg decodes")
-        void encodedEac3(String extension) {
+        void encodedEac3(String extension) throws Exception {
             var layout = ChannelLayout.STEREO;
             var packets = enhanced(layout, 3);
-            Function<MediaSink, Muxer> factory = extension.equals("mkv") ? MatroskaMuxer::new : TsMuxer::new;
+            Throwing.Function<MediaSink, Muxer> factory = extension.equals("mkv") ? MatroskaMuxer::new : TsMuxer::new;
             var file = mux(track(Codec.EAC3, 48000, layout), packets, factory);
             var track = firstTrack(MediaSource.of(file));
             assertEquals(Codec.EAC3, track.codec());
@@ -368,7 +370,7 @@ class Ac3ContainersTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"AC3", "EAC3"})
         @DisplayName("decode the track a transport stream demuxes through AudioDecoders as its source packets decode")
-        void transportStreamDecodes(String name) {
+        void transportStreamDecodes(String name) throws Exception {
             var codec = Codec.valueOf(name);
             var layout = ChannelLayout.SURROUND_5_1;
             var packets = codec == Codec.AC3 ? encoded(layout) : enhanced(layout, 6);
@@ -384,7 +386,7 @@ class Ac3ContainersTest {
 
         @Test
         @DisplayName("decode the 7.1 E-AC-3 access units a transport stream carries to all eight channels")
-        void transportStreamDecodes71() {
+        void transportStreamDecodes71() throws Exception {
             var stream = read(Ac3TestSupport.SAMPLES.get(7).file());
             var packets = units(stream);
             var file = mux(track(Codec.EAC3, 48000, ChannelLayout.SURROUND_7_1), packets, TsMuxer::new);
@@ -400,10 +402,10 @@ class Ac3ContainersTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"mkv", "ts"})
         @DisplayName("carry the 7.1 E-AC-3 access units unchanged")
-        void eac3(String extension) {
+        void eac3(String extension) throws Exception {
             var stream = read(Ac3TestSupport.SAMPLES.get(7).file());
             var packets = units(stream);
-            Function<MediaSink, Muxer> factory = extension.equals("mkv") ? MatroskaMuxer::new : TsMuxer::new;
+            Throwing.Function<MediaSink, Muxer> factory = extension.equals("mkv") ? MatroskaMuxer::new : TsMuxer::new;
             var file = mux(track(Codec.EAC3, 48000, ChannelLayout.SURROUND_7_1), packets, factory);
             assertEquals(Codec.EAC3, firstTrack(MediaSource.of(file)).codec());
             var read = readAll(MediaSource.of(file));

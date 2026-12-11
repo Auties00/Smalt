@@ -9,9 +9,10 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 
+import com.github.auties00.smalt.internal.io.IoFunction;
+import com.github.auties00.smalt.internal.io.IoSupplier;
+import java.io.IOException;
 import java.util.List;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * Implements the region of {@link ImageDecoderOptions#region()}: the hint scaling, the mapping of a region onto a
@@ -36,9 +37,12 @@ public final class ImageRegions {
      * @param decoder decodes the whole image under the options it is given, which have no region
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(ImageDecoderOptions options, Supplier<ImageInfo> probe,
-                                      Function<ImageDecoderOptions, DecodedImage> decoder) {
+    public static DecodedImage decode(ImageDecoderOptions options, IoSupplier<ImageInfo> probe,
+                                      IoFunction<ImageDecoderOptions, DecodedImage> decoder) throws IOException,
+            InterruptedException {
         var region = options.region();
         if (region.isEmpty()) {
             return decoder.apply(options);
@@ -68,12 +72,12 @@ public final class ImageRegions {
             }
 
             @Override
-            public ImageInfo probe(int index) {
+            public ImageInfo probe(int index) throws IOException, InterruptedException {
                 return pages.probe(index);
             }
 
             @Override
-            public DecodedImage read(int index) {
+            public DecodedImage read(int index) throws IOException, InterruptedException {
                 return crop(pages.read(index), region);
             }
 

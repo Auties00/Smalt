@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -13,6 +14,7 @@ import com.github.auties00.smalt.video.hevc.HevcDecoder;
 import com.github.auties00.smalt.video.hevc.HevcDecoderOptions;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -46,7 +48,7 @@ final class HevcSamples {
      * @param chromaFormatIdc the {@code chroma_format_idc} of the stream
      * @param bitDepth the bit depth of the stream
      */
-    static byte[] mp4(byte[] stream, int width, int height, int chromaFormatIdc, int bitDepth) {
+    static byte[] mp4(byte[] stream, int width, int height, int chromaFormatIdc, int bitDepth) throws Exception {
         return mp4(pictures(nalUnits(stream)), width, height, chromaFormatIdc, bitDepth);
     }
 
@@ -59,11 +61,12 @@ final class HevcSamples {
      * @param width the base layer's picture width
      * @param height the base layer's picture height
      */
-    static byte[] mp4Layered(byte[] stream, int width, int height) {
+    static byte[] mp4Layered(byte[] stream, int width, int height) throws Exception {
         return mp4(accessUnits(nalUnits(stream)), width, height, 1, 8);
     }
 
-    private static byte[] mp4(List<List<byte[]>> pictures, int width, int height, int chromaFormatIdc, int bitDepth) {
+    private static byte[] mp4(List<List<byte[]>> pictures, int width, int height, int chromaFormatIdc, int bitDepth)
+            throws Exception {
         var sets = new ArrayList<byte[]>();
         for (var nal : pictures.getFirst()) {
             if (type(nal) >= 32 && type(nal) <= 34) {
@@ -125,12 +128,12 @@ final class HevcSamples {
      * Returns, for each picture in decoding order, its index in output order, as the decoder under test outputs
      * them; the frame contents are checked against the reference decoder by the conformance tests.
      */
-    private static int[] outputRanks(List<List<byte[]>> pictures) {
+    private static int[] outputRanks(List<List<byte[]>> pictures) throws Exception {
         var order = new ArrayList<Long>();
         var options = HevcDecoderOptions.builder().highBitDepth(true).build();
         var track = VideoTrack.builder().id(1).codec(Codec.HEVC).timeBase(new Rational(1, 90_000)).build();
         try (var decoder = new HevcDecoder(track, options)) {
-            Consumer<VideoFrame> sink = frame -> order.add(frame.pts());
+            Throwing.Consumer<VideoFrame> sink = frame -> order.add(frame.pts());
             for (var i = 0; i < pictures.size(); i++) {
                 var data = new ByteArrayOutputStream();
                 for (var nal : pictures.get(i)) {

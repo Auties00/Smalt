@@ -166,7 +166,7 @@ class OpusEncoderGoldenTest {
     }
 
     /** Encodes through the public API, feeding random chunk sizes to exercise the FIFO. */
-    static List<Packet> encodePublic(OpusEncoderOptions config, short[] input) {
+    static List<Packet> encodePublic(OpusEncoderOptions config, short[] input) throws Exception {
         var encoder = new OpusEncoder(config);
         var channels = config.channels();
         var total = input.length / channels;

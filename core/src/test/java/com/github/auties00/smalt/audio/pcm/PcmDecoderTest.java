@@ -35,7 +35,7 @@ class PcmDecoderTest {
                 .build();
     }
 
-    static float[][] decode(Codec codec, ChannelLayout layout, byte[] data) {
+    static float[][] decode(Codec codec, ChannelLayout layout, byte[] data) throws Exception {
         var result = new ArrayList<float[][]>();
         try (var decoder = new PcmDecoder(track(codec, layout))) {
             Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true), buffer -> result.add(copy(buffer)));
@@ -57,14 +57,14 @@ class PcmDecoderTest {
     class Integers {
         @Test
         @DisplayName("maps unsigned 8-bit with an offset of 128")
-        void u8() {
+        void u8() throws Exception {
             var planes = decode(Codec.PCM_U8, ChannelLayout.MONO, new byte[]{0, (byte) 128, (byte) 255, 64});
             assertArrayEquals(new float[]{-1f, 0f, 127 / 128f, -0.5f}, planes[0]);
         }
 
         @Test
         @DisplayName("maps signed 8-bit")
-        void s8() {
+        void s8() throws Exception {
             var planes = decode(Codec.PCM_S8, ChannelLayout.MONO, new byte[]{-128, 0, 127, 64});
             assertArrayEquals(new float[]{-1f, 0f, 127 / 128f, 0.5f}, planes[0]);
         }
@@ -72,7 +72,7 @@ class PcmDecoderTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"PCM_S64LE, true", "PCM_S64BE, false"})
         @DisplayName("maps 64-bit integers to value / 2^63, rounded once to the nearest float")
-        void signed64(Codec codec, boolean littleEndian) {
+        void signed64(Codec codec, boolean littleEndian) throws Exception {
             var random = new SplittableRandom(64);
             var values = new long[2 * 300];
             var buffer = ByteBuffer.allocate(values.length * 8)
@@ -105,7 +105,7 @@ class PcmDecoderTest {
         @CsvSource({"PCM_S16LE, 2, true", "PCM_S16BE, 2, false", "PCM_S24LE, 3, true", "PCM_S24BE, 3, false",
                 "PCM_S32LE, 4, true", "PCM_S32BE, 4, false"})
         @DisplayName("maps n-bit integers to value / 2^(n-1), exactly, deinterleaving channels")
-        void signed(Codec codec, int bytes, boolean littleEndian) {
+        void signed(Codec codec, int bytes, boolean littleEndian) throws Exception {
             var random = new SplittableRandom(bytes);
             var bits = bytes * 8;
             var frames = 257;
@@ -137,7 +137,7 @@ class PcmDecoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"PCM_F32LE", "PCM_F32BE", "PCM_F64LE", "PCM_F64BE"})
         @DisplayName("passes finite values through and sanitizes NaN and infinities")
-        void floats(Codec codec) {
+        void floats(Codec codec) throws Exception {
             var wide = codec.name().contains("64");
             var order = codec.name().endsWith("LE") ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN;
             double[] values = {0.25, -1.5, 1e-9, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.1};
@@ -159,7 +159,7 @@ class PcmDecoderTest {
     class Contract {
         @Test
         @DisplayName("ignores a trailing partial frame and emits nothing for a packet shorter than a frame")
-        void partialFrames() {
+        void partialFrames() throws Exception {
             var planes = decode(Codec.PCM_S16LE, ChannelLayout.STEREO, new byte[]{1, 0, 2, 0, 3});
             assertEquals(1, planes[0].length);
             assertEquals(0, decode(Codec.PCM_S16LE, ChannelLayout.STEREO, new byte[]{1, 0, 2})[0].length);
@@ -167,7 +167,7 @@ class PcmDecoderTest {
 
         @Test
         @DisplayName("reuses its buffer and grows it for larger packets")
-        void buffers() {
+        void buffers() throws Exception {
             var blocks = new ArrayList<AudioBuffer>();
             try (var decoder = new PcmDecoder(track(Codec.PCM_S16LE, ChannelLayout.MONO))) {
                 Codecs.decode(decoder, new Packet(0, new byte[20], 0, 0, 0, true), blocks::add);
@@ -196,7 +196,7 @@ class PcmDecoderTest {
 
         @Test
         @DisplayName("decodes random packets of every size for every codec and layout without failing")
-        void robustness() {
+        void robustness() throws Exception {
             var random = new SplittableRandom(0x9C3);
             var codecs = List.of(Codec.values()).stream().filter(Codec::isPcm)
                     .filter(codec -> codec != Codec.PCM_ALAW && codec != Codec.PCM_MULAW).toList();
@@ -221,7 +221,7 @@ class PcmDecoderTest {
 
         @Test
         @DisplayName("supports every PCM codec constant")
-        void everyCodec() {
+        void everyCodec() throws Exception {
             var pcm = List.of(Codec.values()).stream().filter(Codec::isPcm)
                     .filter(codec -> codec != Codec.PCM_ALAW && codec != Codec.PCM_MULAW).toList();
             assertEquals(14, pcm.size());

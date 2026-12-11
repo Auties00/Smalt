@@ -19,7 +19,7 @@ import java.util.List;
  */
 class CaptureFuzzTest {
     @FuzzTest
-    void dbus(byte[] data) {
+    void dbus(byte[] data) throws Exception {
         var run = Fuzz.start("dbus", CaptureException.class);
         if (run.value("decode", () -> LinuxParsers.dbus(data)).isPresent()) {
             run.output();
@@ -27,7 +27,7 @@ class CaptureFuzzTest {
     }
 
     @FuzzTest
-    void spa(byte[] data) {
+    void spa(byte[] data) throws Exception {
         var run = Fuzz.start("spa", CaptureException.class);
         var format = run.value("read", () -> LinuxParsers.spa(data));
         if (format.isPresent() && format.get().isPresent()) {
@@ -36,7 +36,7 @@ class CaptureFuzzTest {
     }
 
     @FuzzTest
-    void cameraFormats(byte[] data) {
+    void cameraFormats(byte[] data) throws Exception {
         var run = Fuzz.start("cameraFormats", CaptureException.class);
         var modes = run.value("read", () -> LinuxParsers.cameraFormats(data));
         if (modes.isPresent() && modes.get().isPresent()) {
@@ -45,7 +45,7 @@ class CaptureFuzzTest {
     }
 
     @FuzzTest
-    void cursor(byte[] data) {
+    void cursor(byte[] data) throws Exception {
         var run = Fuzz.start("cursor", CaptureException.class);
         var pointer = run.value("read", () -> LinuxParsers.cursor(data));
         if (pointer.isPresent() && pointer.get().isPresent()) {
@@ -59,7 +59,7 @@ class CaptureFuzzTest {
      * bytes), the rest is the frame.
      */
     @FuzzTest
-    void compressed(byte[] data) {
+    void compressed(byte[] data) throws Exception {
         var run = Fuzz.start("compressed", CaptureException.class);
         if (data.length == 0) {
             run.reject("empty input");
@@ -82,7 +82,7 @@ class CaptureFuzzTest {
     }
 
     @FuzzTest
-    void wayland(byte[] data) {
+    void wayland(byte[] data) throws Exception {
         var run = Fuzz.start("wayland", CaptureException.class);
         var screens = run.value("replay", () -> LinuxParsers.wayland(data));
         if (screens.isPresent() && !screens.get().isEmpty()) {

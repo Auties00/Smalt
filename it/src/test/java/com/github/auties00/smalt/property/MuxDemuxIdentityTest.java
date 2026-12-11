@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -16,6 +17,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -69,7 +71,7 @@ class MuxDemuxIdentityTest {
     @ParameterizedTest(name = "{0} carrying {1}")
     @MethodSource("singleTrack")
     @DisplayName("returns the packets of one track unchanged")
-    void single(OutputContainer container, Codec codec) {
+    void single(OutputContainer container, Codec codec) throws Exception {
         var stream = Catalog.stream(container, codec);
         assertRoundTrip(container, List.of(stream));
     }
@@ -77,7 +79,7 @@ class MuxDemuxIdentityTest {
     @ParameterizedTest(name = "{0} carrying {1} and {2}")
     @MethodSource("twoTracks")
     @DisplayName("returns the packets of an interleaved video and audio track unchanged")
-    void interleaved(OutputContainer container, Codec video, Codec audio) {
+    void interleaved(OutputContainer container, Codec video, Codec audio) throws Exception {
         assertRoundTrip(container, List.of(Catalog.stream(video), Catalog.stream(audio)));
     }
 
@@ -89,7 +91,7 @@ class MuxDemuxIdentityTest {
     @ParameterizedTest(name = "{0} carrying transparent {1}")
     @MethodSource("alphaTracks")
     @DisplayName("returns the alpha frames of a transparent track unchanged")
-    void alpha(OutputContainer container, Codec codec) {
+    void alpha(OutputContainer container, Codec codec) throws Exception {
         var rate = new com.github.auties00.smalt.track.Rational(10, 1);
         var options = com.github.auties00.smalt.video.VideoEncoderOptions.of(48, 32, rate, 400_000).toBuilder()
                 .alpha(true).build();
@@ -109,7 +111,9 @@ class MuxDemuxIdentityTest {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
             muxer.addTrack(track);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var data = sink.toByteArray();
@@ -129,7 +133,7 @@ class MuxDemuxIdentityTest {
         }
     }
 
-    static void assertRoundTrip(OutputContainer container, List<Streams.Encoded> streams) {
+    static void assertRoundTrip(OutputContainer container, List<Streams.Encoded> streams) throws Exception {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
             for (var stream : streams) {
@@ -139,7 +143,9 @@ class MuxDemuxIdentityTest {
             streams.forEach(stream -> all.addAll(stream.packets()));
             all.sort(Comparator.comparingLong(packet -> micros(streams, packet, packet.dts() != Packet.NO_TIMESTAMP
                     ? packet.dts() : packet.pts())));
-            all.forEach(muxer::writePacket);
+            for (var element : all) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var data = sink.toByteArray();
@@ -199,7 +205,7 @@ class MuxDemuxIdentityTest {
     }
 
     static void assertPackets(String what, OutputContainer container, Streams.Encoded original, Track demuxed,
-                              List<Packet> packets) {
+                              List<Packet> packets) throws Exception {
         if (isPcm(original.track().codec())) {
             // PCM has no packets of its own: WAV and AIFF re-chunk it and Matroska stores some layouts in another
             // byte order, so the samples are compared.
@@ -270,10 +276,10 @@ class MuxDemuxIdentityTest {
     }
 
     /** Decodes PCM packets into the samples of every channel, one channel after the other. */
-    private static float[] pcm(Track track, List<Packet> packets) {
+    private static float[] pcm(Track track, List<Packet> packets) throws Exception {
         var channels = new java.util.ArrayList<java.io.ByteArrayOutputStream>();
         try (var decoder = AudioDecoders.create((AudioTrack) track)) {
-            java.util.function.Consumer<AudioBuffer> sink = buffer -> {
+            Throwing.Consumer<AudioBuffer> sink = buffer -> {
                 while (channels.size() < buffer.channels()) {
                     channels.add(new java.io.ByteArrayOutputStream());
                 }
@@ -288,7 +294,7 @@ class MuxDemuxIdentityTest {
                     }
                 }
             };
-            packets.forEach(packet -> Codecs.decode(decoder, packet, sink));
+            Throwing.forEach(packets, packet -> Codecs.decode(decoder, packet, sink));
             Codecs.finish(decoder, sink);
         }
         var all = new java.io.ByteArrayOutputStream();

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.aot.TrainingFamily;
+import com.github.auties00.smalt.aot.TrainingRound;
 import com.github.auties00.smalt.aot.TrainingWorkload;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -71,7 +72,7 @@ final class MpegStreamWorkloads {
      * @return the workload
      */
     private static TrainingWorkload usacDecode() {
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var name : USAC_STREAMS) {
             var stream = usac(name);
             var decoder = new AacDecoder(stream.track());
@@ -89,7 +90,7 @@ final class MpegStreamWorkloads {
                 }
             });
         }
-        return TrainingWorkload.of("usac-decode", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("usac-decode", () -> VideoStreams.runAll(rounds));
     }
 
     /**
@@ -160,12 +161,12 @@ final class MpegStreamWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264SeparatePlanes() {
-        var rounds = new ArrayList<Runnable>();
+        var rounds = new ArrayList<TrainingRound>();
         for (var name : H264_SEPARATE_PLANE_STREAMS) {
             var stream = TrainingStreams.h264("h264/" + name + ".264");
             rounds.add(VideoStreams.decodeRound(stream.packets(), new H264Decoder((VideoTrack) stream.track(),
                     H264DecoderOptions.defaults())));
         }
-        return TrainingWorkload.of("h264-decode-separate-planes-reference", () -> rounds.forEach(Runnable::run));
+        return TrainingWorkload.of("h264-decode-separate-planes-reference", () -> VideoStreams.runAll(rounds));
     }
 }

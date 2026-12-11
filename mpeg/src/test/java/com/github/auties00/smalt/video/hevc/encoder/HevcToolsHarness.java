@@ -142,7 +142,7 @@ final class HevcToolsHarness {
      * @return Smalt's decode
      */
     static List<VideoFrame> decodeEverywhere(String name, HevcEncoderHarness.Encoded encoded, String pixelFormat,
-                                             int pictures) {
+                                             int pictures) throws Exception {
         var decoded = HevcEncoderHarness.decode(encoded);
         assertEquals(pictures, decoded.size(), name + ": Smalt's decoded pictures");
         var raw = HevcEncoderHarness.raw(decoded);
@@ -166,7 +166,8 @@ final class HevcToolsHarness {
      * @param pictures the number of pictures the stream holds
      * @return Smalt's decode
      */
-    static List<VideoFrame> decodeSmaltAndHm(String name, HevcEncoderHarness.Encoded encoded, int pictures) {
+    static List<VideoFrame> decodeSmaltAndHm(String name, HevcEncoderHarness.Encoded encoded, int pictures)
+            throws Exception {
         var decoded = HevcEncoderHarness.decode(encoded);
         assertEquals(pictures, decoded.size(), name + ": Smalt's decoded pictures");
         var raw = HevcEncoderHarness.raw(decoded);

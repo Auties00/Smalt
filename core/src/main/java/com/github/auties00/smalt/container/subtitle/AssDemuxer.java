@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -60,11 +61,12 @@ public final class AssDemuxer extends CueFileDemuxer {
      * Opens a script with the default options.
      *
      * @param source the input
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with a {@code [Script Info]} section
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AssDemuxer(MediaSource source) throws MediaException {
+    public AssDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -73,11 +75,13 @@ public final class AssDemuxer extends CueFileDemuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the limits and the text encoding
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with a {@code [Script Info]} section
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AssDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public AssDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(parse(readText(source, options)));
     }
 

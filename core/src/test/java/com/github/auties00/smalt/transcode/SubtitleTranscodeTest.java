@@ -49,13 +49,13 @@ class SubtitleTranscodeTest {
             SubtitleCue.of(2_500_000, 4_000_000, "Three\nfour"),
             SubtitleCue.of(5_000_000, 6_000_000, "<b>Five</b>"));
 
-    private static byte[] srt(List<SubtitleCue> cues) {
+    private static byte[] srt(List<SubtitleCue> cues) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         Subtitles.write(cues, SubtitleMarkup.SUBRIP, ContainerFormat.SUBRIP, sink);
         return sink.toByteArray();
     }
 
-    private static byte[] transcode(byte[] input, TranscodeOptions options) {
+    private static byte[] transcode(byte[] input, TranscodeOptions options) throws Exception {
         var sink = MediaSink.memory();
         Transcoder.transcode(MediaSource.of(input), sink, options);
         var data = sink.toByteArray();
@@ -68,7 +68,7 @@ class SubtitleTranscodeTest {
                 "-map", "0:s:0", "-f", "srt", "-"));
     }
 
-    private static List<SubtitleCue> cues(byte[] file, int trackId) {
+    private static List<SubtitleCue> cues(byte[] file, int trackId) throws IOException, InterruptedException {
         var options = SubtitleReaderOptions.builder().markup(SubtitleMarkup.SUBRIP).build();
         return Subtitles.read(MediaSource.of(file), trackId < 0 ? options : options.toBuilder().trackId(trackId)
                 .build());
@@ -77,7 +77,7 @@ class SubtitleTranscodeTest {
     /**
      * Builds a Matroska file with 7 s of PCM audio, a SubRip track and an ASS track.
      */
-    private static byte[] matroska() {
+    private static byte[] matroska() throws Exception {
         return matroska(CUES, 48_000, 7);
     }
 
@@ -85,7 +85,7 @@ class SubtitleTranscodeTest {
      * Builds a Matroska file with PCM audio of a rate and length, a SubRip track and an ASS track
      * carrying the same cues.
      */
-    private static byte[] matroska(List<SubtitleCue> cues, int sampleRate, int seconds) {
+    private static byte[] matroska(List<SubtitleCue> cues, int sampleRate, int seconds) throws Exception {
         var layout = sampleRate == 48_000 ? ChannelLayout.STEREO : ChannelLayout.MONO;
         var audio = PcmPackets.tone(Codec.PCM_S16LE, sampleRate, layout, seconds * sampleRate);
         var subrip = SubtitleEncoder.track(Codec.SUBRIP, 2).toBuilder().language("eng").build();
@@ -102,8 +102,12 @@ class SubtitleTranscodeTest {
                 .orElseThrow().timeBase().toMicros(packet.pts())));
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
-            tracks.forEach(muxer::addTrack);
-            packets.forEach(muxer::writePacket);
+            for (var element : tracks) {
+                muxer.addTrack(element);
+            }
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var data = sink.toByteArray();
@@ -116,7 +120,7 @@ class SubtitleTranscodeTest {
     class Subtitle {
         @Test
         @DisplayName("converts SubRip to WebVTT and back")
-        void textFiles() {
+        void textFiles() throws Exception {
             var vtt = transcode(srt(CUES), TranscodeOptions.of(OutputContainer.WEBVTT));
             assertTrue(new String(vtt, java.nio.charset.StandardCharsets.UTF_8).contains("<i>One</i> &amp; two"));
             assertEquals(CUES, cues(vtt, -1));
@@ -126,7 +130,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("writes a subtitle-only MP4 as 3GPP timed text, or WebVTT on request")
-        void mp4() {
+        void mp4() throws Exception {
             var options = TranscodeOptions.of(OutputContainer.MP4);
             var result = Transcoder.transcode(MediaSource.of(srt(CUES)), MediaSink.memory(), options);
             assertEquals(Codec.MOV_TEXT, result.streams().getFirst().track().codec());
@@ -142,7 +146,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("copies every subtitle track of a Matroska file with the audio, keeping languages")
-        void copyAll() {
+        void copyAll() throws Exception {
             var output = transcode(matroska(), TranscodeOptions.of(OutputContainer.MATROSKA));
             try (var demuxer = Containers.openDemuxer(MediaSource.of(output))) {
                 var tracks = demuxer.tracks();
@@ -160,7 +164,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("selects one track, drops subtitles, and converts to WebM WebVTT")
-        void selection() {
+        void selection() throws Exception {
             var first = transcode(matroska(), TranscodeOptions.of(OutputContainer.MATROSKA)
                     .toBuilder().subtitles(SubtitleTranscodeOptions.builder().trackId(3).build()).build());
             try (var demuxer = Containers.openDemuxer(MediaSource.of(first))) {
@@ -185,7 +189,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("cuts cues to the kept range and moves them to the output timeline")
-        void trim() {
+        void trim() throws Exception {
             var options = TranscodeOptions.of(OutputContainer.SRT).toBuilder().range(1_000_000, 5_500_000).build();
             assertEquals(List.of(SubtitleCue.of(0, 1_000_000, "<i>One</i> & two"), SubtitleCue.of(1_500_000, 3_000_000, "Three\nfour"),
                     SubtitleCue.of(4_000_000, 4_500_000, "<b>Five</b>")), cues(transcode(srt(CUES), options), -1));
@@ -197,7 +201,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("keeps a cue still on screen at a trimmed start far past the seek point")
-        void longCueAtTrimmedStart() {
+        void longCueAtTrimmedStart() throws Exception {
             // a 60 s cue starting 25 s before the trimmed start, a cue in the cluster the seek lands in,
             // and two cues after the start; 8 kHz mono PCM keeps the 70 s file small
             var cues = List.of(
@@ -236,7 +240,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("keeps a cue that appears with another and is stored far after its time")
-        void lateCueAtTrimmedStart() {
+        void lateCueAtTrimmedStart() throws Exception {
             var cues = List.of(
                     SubtitleCue.of(5_000_000, 65_000_000, "Long"),
                     SubtitleCue.of(5_000_000, 65_000_000, "Late stored"),
@@ -260,7 +264,9 @@ class SubtitleTranscodeTest {
             try (var muxer = new MatroskaMuxer(sink)) {
                 muxer.addTrack(audio.track());
                 muxer.addTrack(subrip);
-                packets.forEach(muxer::writePacket);
+                for (var element : packets) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var input = sink.toByteArray();
@@ -273,7 +279,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("keeps a cue still on screen at a trimmed start of a source read once")
-        void longCueAtTrimmedStartOfStream() {
+        void longCueAtTrimmedStartOfStream() throws Exception {
             var cues = List.of(
                     SubtitleCue.of(5_000_000, 65_000_000, "Long"),
                     SubtitleCue.of(31_000_000, 33_000_000, "After"));
@@ -303,7 +309,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("writes MP4 and Matroska files ffmpeg reads")
-        void ffmpeg(@TempDir Path directory) throws IOException {
+        void ffmpeg(@TempDir Path directory) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var mp4 = directory.resolve("a.mp4");
             Files.write(mp4, transcode(matroska(), TranscodeOptions.of(OutputContainer.MP4).toBuilder().noAudio()
@@ -344,7 +350,7 @@ class SubtitleTranscodeTest {
     @Nested
     @DisplayName("loudness normalization")
     class Normalization {
-        private static byte[] wav(double... segments) {
+        private static byte[] wav(double... segments) throws Exception {
             var planes = tones(segments);
             var sink = MediaSink.memory();
             var track = PcmPackets.tone(Codec.PCM_F32LE, 48_000, ChannelLayout.STEREO, 1).track();
@@ -382,7 +388,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("measures the kept range first and reaches the target")
-        void target() {
+        void target() throws Exception {
             var input = wav(5, -35, 5, -25);
             var options = TranscodeOptions.of(OutputContainer.WAV)
                     .toBuilder().audio(AudioTranscodeOptions.builder().codec(Codec.PCM_F32LE)
@@ -397,7 +403,7 @@ class SubtitleTranscodeTest {
 
         @Test
         @DisplayName("keeps the true peak under the ceiling")
-        void ceiling() {
+        void ceiling() throws Exception {
             var input = wav(8, -30, 0.02, -3, 2, -30);
             var options = TranscodeOptions.of(OutputContainer.WAV).toBuilder().audio(AudioTranscodeOptions.builder()
                     .codec(Codec.PCM_F32LE).loudnessNormalization(LoudnessNormalization.ebuR128()).build()).build();

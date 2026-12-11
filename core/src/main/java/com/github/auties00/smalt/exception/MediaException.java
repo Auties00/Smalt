@@ -24,17 +24,17 @@ import java.util.OptionalLong;
  *   <li>{@link MissingKey}: the input is encrypted and its key was not supplied;</li>
  *   <li>{@link LimitExceeded}: the input declares a size above a bound of the active {@link MediaLimits};</li>
  *   <li>{@link CapacityExceeded}: the output would exceed what its format can represent;</li>
- *   <li>{@link TargetUnreachable}: no encoding of the output fits the size target the caller set;</li>
- *   <li>{@link Io}: reading the byte source or writing the byte sink failed.</li>
+ *   <li>{@link TargetUnreachable}: no encoding of the output fits the size target the caller set.</li>
  * </ul>
- * Retrying the same operation on the same input never succeeds, except after an {@link Io} failure.
+ * Retrying the same operation on the same input never succeeds. A failure of the byte source or sink itself is
+ * not a media failure: it is the {@link IOException} of that source or sink, and an interrupt of a wait for one is
+ * {@link InterruptedException}; neither is ever wrapped in this type.
  *
  * <p>This sealed type is closed: new subtypes come only in a major release.
  */
 public abstract sealed class MediaException extends RuntimeException
         permits MediaException.Malformed, MediaException.Unsupported, MediaException.MissingKey,
-        MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.TargetUnreachable,
-        MediaException.Io {
+        MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.TargetUnreachable {
     /**
      * Constructs an exception with the given detail message and cause.
      *
@@ -511,32 +511,6 @@ public abstract sealed class MediaException extends RuntimeException
          */
         public long smallest() {
             return smallest;
-        }
-    }
-
-    /**
-     * Signals that reading from a byte source or writing to a byte sink failed.
-     *
-     * <p>This subtype is transitional: failures of a byte source or sink become {@link IOException} itself, and
-     * this subtype is removed before the 1.0 release.
-     */
-    public static final class Io extends MediaException {
-        /**
-         * Constructs the exception wrapping the given I/O failure.
-         *
-         * @param message the detail message
-         * @param cause the I/O failure
-         */
-        public Io(String message, IOException cause) {
-            super(message, Objects.requireNonNull(cause, "cause"));
-        }
-
-        /**
-         * {@return the wrapped I/O failure, never {@code null}}
-         */
-        @Override
-        public synchronized IOException getCause() {
-            return (IOException) super.getCause();
         }
     }
 }

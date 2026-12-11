@@ -37,6 +37,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -361,12 +362,13 @@ public final class WavDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file is not a valid WAVE file
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public WavDemuxer(MediaSource source) throws MediaException {
+    public WavDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -375,16 +377,18 @@ public final class WavDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file is not a valid WAVE file
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public WavDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public WavDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private WavDemuxer(MediaSource source, MediaLimits limits) {
+    private WavDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         try {
@@ -653,7 +657,7 @@ public final class WavDemuxer implements Demuxer {
      * @param reader the reader positioned at offset zero
      * @param header receives the parsed values
      */
-    private void parse(SourceReader reader, Header header) {
+    private void parse(SourceReader reader, Header header) throws IOException, InterruptedException {
         switch (reader.fourCc()) {
             case 0x52494646 -> {
             }
@@ -754,7 +758,7 @@ public final class WavDemuxer implements Demuxer {
      * @param size the source size, or {@code -1} when unknown
      * @return {@code unpadded + 1}, or {@code unpadded} when only that offset holds a plausible chunk identifier
      */
-    private long paddedChunkStart(long unpadded, long size) {
+    private long paddedChunkStart(long unpadded, long size) throws IOException, InterruptedException {
         if (size >= 0 && size - unpadded < 9) {
             return unpadded + 1;
         }
@@ -791,7 +795,8 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the data size
      * @param chunkSize the chunk body size
      */
-    private static void parseDs64(SourceReader reader, Header header, long chunkSize) {
+    private static void parseDs64(SourceReader reader, Header header, long chunkSize) throws IOException,
+            InterruptedException {
         if (chunkSize < 24) {
             throw new MediaException.Malformed("ds64 chunk of " + chunkSize + " bytes is too small");
         }
@@ -811,7 +816,8 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the format
      * @param chunkSize the chunk body size
      */
-    private void parseFormat(SourceReader reader, Header header, long chunkSize) {
+    private void parseFormat(SourceReader reader, Header header, long chunkSize) throws IOException,
+            InterruptedException {
         if (header.hasFormat) {
             return;
         }
@@ -1127,7 +1133,7 @@ public final class WavDemuxer implements Demuxer {
      *
      * @param header the parsed values
      */
-    private void detectBursts(Header header) {
+    private void detectBursts(Header header) throws IOException, InterruptedException {
         var probe = header.dataEnd < 0 ? IEC61937_PROBE : Math.min(IEC61937_PROBE, header.dataEnd - header.dataStart);
         if (!ForwardOnlySource.isCheapToReach(source, header.dataStart + probe)) {
             return;
@@ -1147,7 +1153,7 @@ public final class WavDemuxer implements Demuxer {
      * @param header the parsed values
      * @return the demuxer
      */
-    private Demuxer openPayload(Header header) {
+    private Demuxer openPayload(Header header) throws IOException, InterruptedException {
         var start = header.dataStart;
         var length = header.dataEnd < 0 ? -1 : header.dataEnd - start;
         var options = DemuxerOptions.builder().limits(limits).build();
@@ -1201,7 +1207,7 @@ public final class WavDemuxer implements Demuxer {
      * @param count the number of bytes wanted
      * @return the bytes, fewer when the data is shorter
      */
-    private byte[] leadingBytes(Header header, int count) {
+    private byte[] leadingBytes(Header header, int count) throws IOException, InterruptedException {
         var wanted = header.dataEnd < 0 ? count : (int) Math.min(count, header.dataEnd - header.dataStart);
         var bytes = new byte[Math.max(0, wanted)];
         var done = 0;
@@ -1385,7 +1391,8 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the metadata
      * @param chunkSize the chunk body size
      */
-    private void parseList(SourceReader reader, Header header, long chunkSize) {
+    private void parseList(SourceReader reader, Header header, long chunkSize) throws IOException,
+            InterruptedException {
         if (chunkSize < 4 || chunkSize > MAX_LIST_SIZE || chunkSize > reader.remaining()) {
             return;
         }
@@ -1430,7 +1437,8 @@ public final class WavDemuxer implements Demuxer {
      * @param id the chunk identifier
      * @param chunkSize the chunk body size
      */
-    private void parseDescriptive(SourceReader reader, Header header, int id, long chunkSize) {
+    private void parseDescriptive(SourceReader reader, Header header, int id, long chunkSize) throws IOException,
+            InterruptedException {
         if (chunkSize > MAX_LIST_SIZE || chunkSize > reader.remaining()) {
             return;
         }
@@ -1499,7 +1507,7 @@ public final class WavDemuxer implements Demuxer {
     }
 
     @Override
-    public List<Chapter> chapters() {
+    public List<Chapter> chapters() throws IOException, InterruptedException {
         return coded == null || coded.chapters().isEmpty() ? cueChapters : coded.chapters();
     }
 
@@ -1509,7 +1517,7 @@ public final class WavDemuxer implements Demuxer {
     }
 
     @Override
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         if (coded != null && coded.durationMicros() >= 0) {
             return coded.durationMicros();
         }
@@ -1537,9 +1545,11 @@ public final class WavDemuxer implements Demuxer {
      * on their timeline, self-delimited Opus through an index of its packets.
      *
      * @throws UnsupportedOperationException if the elementary stream cannot seek
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (coded != null) {
             coded.seek(micros);
             return;
@@ -1621,7 +1631,7 @@ public final class WavDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         if (coded != null) {
             return coded.read();
         }
@@ -1639,7 +1649,7 @@ public final class WavDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the samples
      */
-    private Packet nextPacket() {
+    private Packet nextPacket() throws IOException, InterruptedException {
         if (finished) {
             return null;
         }
@@ -1679,7 +1689,7 @@ public final class WavDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the samples
      */
-    private Packet nextAdpcmPacket() {
+    private Packet nextAdpcmPacket() throws IOException, InterruptedException {
         if (track.codec() == Codec.ATRAC9 || WaveFormat.isAtrac(track.codec())) {
             return nextSuperframe();
         }
@@ -1723,7 +1733,7 @@ public final class WavDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the samples
      */
-    private Packet nextSuperframe() {
+    private Packet nextSuperframe() throws IOException, InterruptedException {
         var wanted = dataEnd >= 0 ? Math.min(frameSize, dataEnd - position) : frameSize;
         if (wanted <= 0) {
             finished = true;

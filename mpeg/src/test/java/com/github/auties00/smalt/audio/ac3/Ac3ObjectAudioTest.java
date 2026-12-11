@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
@@ -49,13 +50,13 @@ class Ac3ObjectAudioTest {
     /**
      * Decodes access units, flushing at the end, and collects the planes and the updates of each unit.
      */
-    private static Decode decode(List<byte[]> units, Ac3DecoderOptions options) {
+    private static Decode decode(List<byte[]> units, Ac3DecoderOptions options) throws Exception {
         var planes = new ArrayList<float[]>();
         var layout = new ChannelLayout[1];
         var frames = new int[1];
         var updates = new ArrayList<List<Ac3ObjectUpdate>>();
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(Codec.EAC3), options)) {
-            Consumer<AudioBuffer> sink = buffer -> {
+            Throwing.Consumer<AudioBuffer> sink = buffer -> {
                 if (layout[0] == null) {
                     layout[0] = buffer.layout();
                     for (var ch = 0; ch < buffer.channels(); ch++) {
@@ -87,7 +88,7 @@ class Ac3ObjectAudioTest {
     @ValueSource(strings = {LIVING_ROOM, "audio/Silent-Atmos_6ch_448kbps_ddp_joc.ec3",
             "audio/Silent-Atmos_6ch_640kbps_ddp_joc.ec3", "audio/AVSync_6ch_640kbps_25fps_ddp_joc.ec3"})
     @DisplayName("output the 16 objects of every access unit with their metadata, aligned with the bed")
-    void objects(String member) {
+    void objects(String member) throws Exception {
         var units = Ac3TestSupport.units(stream(member)).subList(0, 200);
         var bed = decode(units, Ac3DecoderOptions.fullRange());
         var objects = decode(units, Ac3DecoderOptions.fullRange().toBuilder().objectAudio(Ac3ObjectAudio.OBJECTS)
@@ -121,7 +122,7 @@ class Ac3ObjectAudioTest {
 
     @Test
     @DisplayName("reconstruct objects that mix back into the bed, the front objects with unit gain")
-    void reconstruction() {
+    void reconstruction() throws Exception {
         var units = Ac3TestSupport.units(stream(LIVING_ROOM)).subList(0, 600);
         var bed = decode(units, Ac3DecoderOptions.fullRange());
         var objects = decode(units, Ac3DecoderOptions.fullRange().toBuilder().objectAudio(Ac3ObjectAudio.OBJECTS)
@@ -155,7 +156,7 @@ class Ac3ObjectAudioTest {
 
     @Test
     @DisplayName("render a bed without objects onto its own layout unchanged, the delay hidden")
-    void bedPassThrough() {
+    void bedPassThrough() throws Exception {
         var sample = Ac3TestSupport.SAMPLES.get(3);
         var units = Ac3TestSupport.units(Ac3TestSupport.read(sample.file()));
         var bed = decode(units, Ac3DecoderOptions.fullRange());
@@ -172,7 +173,7 @@ class Ac3ObjectAudioTest {
 
     @Test
     @DisplayName("render the objects onto 7.1.4 by default, the LFE untouched")
-    void rendered() {
+    void rendered() throws Exception {
         var units = Ac3TestSupport.units(stream("audio/AVSync_6ch_640kbps_25fps_ddp_joc.ec3")).subList(0, 150);
         var bed = decode(units, Ac3DecoderOptions.fullRange());
         var options = Ac3DecoderOptions.fullRange().toBuilder().objectAudio(Ac3ObjectAudio.RENDERED).build();

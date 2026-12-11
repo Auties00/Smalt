@@ -92,7 +92,7 @@ class TsTtmlTest {
 
     @Test
     @DisplayName("reads the language, purpose and service name of each TTML subtitling descriptor as TSDuck does")
-    void demuxedDescriptors() {
+    void demuxedDescriptors() throws IOException, InterruptedException {
         var file = Conformance.vector(VECTOR);
         var expected = tsduckDescriptors(file);
         assertEquals(4, expected.size(), "TSDuck lists the four TTML PIDs");
@@ -112,7 +112,7 @@ class TsTtmlTest {
 
     @Test
     @DisplayName("remuxes the DVB TTML segments of IRT's stream with their descriptors and documents unchanged")
-    void remuxesBroadcast() throws IOException {
+    void remuxesBroadcast() throws Exception {
         var file = Conformance.vector(VECTOR);
         var source = ContainerProbe.demux(file, Containers::openDemuxer);
         var tracks = source.tracks().stream().filter(track -> track.codec() == Codec.TTML).toList();
@@ -201,7 +201,7 @@ class TsTtmlTest {
     @ValueSource(strings = {"fillLineGap/FillLineGap003.ttml", "region/mutiple-regions-sequence-001.ttml",
             "timing/timing-on-span-001.ttml"})
     @DisplayName("cuts a TTML file into segments of three seconds that keep the rules of clause 5.2.3.4")
-    void segmentsLongDocument(String name) throws IOException {
+    void segmentsLongDocument(String name) throws Exception {
         var document = imsc(name);
         var source = TtmlDocument.parse(document, MediaLimits.DEFAULT);
         assertTrue(source.endMicros() > 5_000_000, "a document longer than a segment may be active");
@@ -249,7 +249,7 @@ class TsTtmlTest {
 
     @Test
     @DisplayName("writes the cut segments as EBU-TT-D documents and signals that profile when the options ask for it")
-    void segmentsEbuTtD() {
+    void segmentsEbuTtD() throws Exception {
         var cues = new ArrayList<TtmlDocument.Cue>();
         for (var index = 0; index < 6; index++) {
             cues.add(new TtmlDocument.Cue(index * 2_000_000L + 500_000, index * 2_000_000L + 1_800_000,
@@ -284,7 +284,7 @@ class TsTtmlTest {
 
     @Test
     @DisplayName("compresses a document that does not fit a PES packet with gzip, as a type 2 segment")
-    void compressesLargeDocument() throws IOException {
+    void compressesLargeDocument() throws Exception {
         var text = new StringBuilder("<tt xmlns=\"http://www.w3.org/ns/ttml\" xml:lang=\"en\"><body><div>");
         for (var index = 0; index < 3000; index++) {
             text.append("<p begin=\"1s\" end=\"2s\">subtitle line number ").append(index).append("</p>");

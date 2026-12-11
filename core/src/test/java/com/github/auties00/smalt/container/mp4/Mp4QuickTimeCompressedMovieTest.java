@@ -62,7 +62,7 @@ class Mp4QuickTimeCompressedMovieTest {
         return MovieBoxes.replace(file, "moov", last ? cmov : MovieBoxes.padded(cmov, moov.length));
     }
 
-    private static ContainerProbe.Demuxed demux(byte[] file) {
+    private static ContainerProbe.Demuxed demux(byte[] file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {
             return ContainerProbe.demuxAll(demuxer);
         }
@@ -81,7 +81,7 @@ class Mp4QuickTimeCompressedMovieTest {
     @ValueSource(strings = {"mp4/quicktime.mov", "mp4/prores.mov", "mp4/dnxhr.mov", "mp4/moov-last.mp4",
             "mp4/faststart.mp4"})
     @DisplayName("a compressed movie dumps like its original under every I/O behavior")
-    void behaviors(String name) {
+    void behaviors(String name) throws Exception {
         var file = compressed(sample(name));
         assertTrue(MovieBoxes.movie(file).length < MovieBoxes.movie(sample(name)).length, "the movie is compressed");
         DemuxerAsserts.of(name, file).run();
@@ -90,7 +90,7 @@ class Mp4QuickTimeCompressedMovieTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mp4/quicktime.mov", "mp4/faststart.mp4"})
     @DisplayName("a compressed movie demuxes as ffprobe reads it")
-    void ffprobe(String name) throws IOException {
+    void ffprobe(String name) throws IOException, InterruptedException {
         var file = compressed(sample(name));
         var path = work.resolve(Path.of(name).getFileName());
         Files.write(path, file);
@@ -102,7 +102,7 @@ class Mp4QuickTimeCompressedMovieTest {
 
     @Test
     @DisplayName("tags of a compressed movie are read, and written with the movie stored uncompressed")
-    void tags() {
+    void tags() throws IOException, InterruptedException {
         var original = sample("mp4/quicktime.mov");
         var tagged = TagEditor.write(original, MediaTags.builder().set(StandardTag.TITLE, "compressed").build(),
                 TagWriteOptions.builder().build());

@@ -7,6 +7,8 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -37,7 +39,7 @@ public final class AnimationSeeks {
     }
 
     /** {@return every frame of a reader, read from the start, with copies of their pixels} */
-    public static List<Frame> sequential(AnimationReader reader) {
+    public static List<Frame> sequential(AnimationReader reader) throws IOException, InterruptedException {
         var frames = new ArrayList<Frame>();
         for (var frame = reader.read(); frame != null; frame = reader.read()) {
             frames.add(copy(frame));
@@ -79,7 +81,7 @@ public final class AnimationSeeks {
      * @param opener opens the animation from its start
      * @param seed the seed of the random times and order
      */
-    public static void assertMatchesSequential(Supplier<AnimationReader> opener, long seed) {
+    public static void assertMatchesSequential(Throwing.Supplier<AnimationReader> opener, long seed) throws Exception {
         List<Frame> expected;
         try (var reader = opener.get()) {
             expected = sequential(reader);
@@ -149,8 +151,8 @@ public final class AnimationSeeks {
      * @param damaged opens the damaged animation
      * @param target the index of a frame at or after the sync sample that follows the corrupt samples
      */
-    public static void assertSeeksPastCorruptSamples(Supplier<AnimationReader> intact, Supplier<AnimationReader> damaged,
-                                                     int target) {
+    public static void assertSeeksPastCorruptSamples(Throwing.Supplier<AnimationReader> intact, Throwing.Supplier<AnimationReader> damaged,
+                                                     int target) throws Exception {
         List<Frame> expected;
         try (var reader = intact.get()) {
             expected = sequential(reader);

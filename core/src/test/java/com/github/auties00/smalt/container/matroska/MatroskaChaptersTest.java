@@ -61,7 +61,7 @@ class MatroskaChaptersTest {
         return data;
     }
 
-    private static ContainerProbe.Demuxed audio() {
+    private static ContainerProbe.Demuxed audio() throws IOException, InterruptedException {
         return MuxSupport.demux(Fixtures.read(Fixtures.tone("mka", 440, 48000, 1, 4, List.of("-c:a", "flac"))));
     }
 
@@ -89,13 +89,17 @@ class MatroskaChaptersTest {
                 .build();
     }
 
-    private static byte[] mux(MediaTags tags) {
+    private static byte[] mux(MediaTags tags) throws IOException, InterruptedException {
         var source = audio();
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
-            source.tracks().forEach(muxer::addTrack);
+            for (var element : source.tracks()) {
+                muxer.addTrack(element);
+            }
             muxer.setTags(tags);
-            source.order().forEach(muxer::writePacket);
+            for (var element : source.order()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return MuxSupport.validated("editions", sink.toByteArray());
@@ -115,7 +119,7 @@ class MatroskaChaptersTest {
     class RoundTrip {
         @Test
         @DisplayName("reads back every edition, nested chapter, localized title and attachment the muxer writes")
-        void muxer() {
+        void muxer() throws IOException, InterruptedException {
             var output = mux(tags());
             var stored = DemuxerOptions.builder().virtualTimeline(false).build();
             try (var demuxer = new MatroskaDemuxer(MediaSource.of(output), stored)) {
@@ -140,7 +144,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("writes ISO 639-2 codes as ChapLanguage and other tags as ChapLanguageBCP47")
-        void languages() {
+        void languages() throws IOException, InterruptedException {
             var output = mux(tags());
             var text = new String(output, StandardCharsets.ISO_8859_1);
             assertTrue(text.contains("pt-BR"));
@@ -154,7 +158,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("edits editions and attachments in place with the tag editor")
-        void tagEditor() {
+        void tagEditor() throws IOException, InterruptedException {
             var original = mux(MediaTags.builder().add("title", "x").chapters(List.of(Chapter.of(0, 1_000_000, "one")))
                     .build());
             var edited = TagEditor.write(original, tags(), TagWriteOptions.defaults());
@@ -181,7 +185,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("declares DocTypeVersion 5 for edition names, in the muxer and after an edit in place or a rewrite")
-        void docTypeVersion() {
+        void docTypeVersion() throws IOException, InterruptedException {
             var unnamed = List.of(new ChapterEdition(List.of(Chapter.of(0, 1_000_000, "x".repeat(300))), true, false,
                     List.of()));
             var original = mux(MediaTags.builder().add("title", "x").editions(unnamed).build());
@@ -216,20 +220,24 @@ class MatroskaChaptersTest {
                     theatrical.names()), new ChapterEdition(director.chapters(), false, true, List.of()))).build();
         }
 
-        private static byte[] muxWebm(MediaTags tags) {
+        private static byte[] muxWebm(MediaTags tags) throws IOException, InterruptedException {
             var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("webm", 440, 48000, 1, 4,
                     List.of("-c:a", "libopus"))));
             var sink = MediaSink.memory();
             try (var muxer = new MatroskaMuxer(sink, MatroskaMuxerOptions.webm())) {
-                source.tracks().forEach(muxer::addTrack);
+                for (var element : source.tracks()) {
+                    muxer.addTrack(element);
+                }
                 muxer.setTags(tags);
-                source.order().forEach(muxer::writePacket);
+                for (var element : source.order()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             return MuxSupport.validated("webm-editions", sink.toByteArray());
         }
 
-        private static void assertWebmChapters(byte[] file) {
+        private static void assertWebmChapters(byte[] file) throws IOException, InterruptedException {
             var text = new String(file, StandardCharsets.ISO_8859_1);
             var at = text.indexOf(new String(EbmlWriter.encodeId(EbmlIds.CHAPTERS), StandardCharsets.ISO_8859_1));
             assertTrue(at > 0, "no Chapters element");
@@ -262,13 +270,13 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("writes the default edition alone, without the elements WebM lacks, from the muxer")
-        void muxer() {
+        void muxer() throws IOException, InterruptedException {
             assertWebmChapters(muxWebm(theatricalDefault()));
         }
 
         @Test
         @DisplayName("writes the default edition alone, without the elements WebM lacks, from the tag editor")
-        void tagEditor() {
+        void tagEditor() throws IOException, InterruptedException {
             var original = muxWebm(MediaTags.builder().add("title", "x").build());
             var edited = MuxSupport.validated("webm-edited", TagEditor.write(original, theatricalDefault(),
                     TagWriteOptions.defaults()));
@@ -281,7 +289,7 @@ class MatroskaChaptersTest {
          *
          * @param cover the PNG cover, or {@code null} for a file without attachments
          */
-        private static byte[] foreignWebm(byte[] cover) {
+        private static byte[] foreignWebm(byte[] cover) throws IOException, InterruptedException {
             var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("webm", 440, 48000, 1, 4,
                     List.of("-c:a", "libopus"))));
             var track = source.tracks().getFirst();
@@ -341,7 +349,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("fails the validators on an Attachments element in WebM, and passes the same file without it")
-        void validatorRejectsAttachments() {
+        void validatorRejectsAttachments() throws IOException, InterruptedException {
             Validators.assertValid("webm-foreign-plain.webm", foreignWebm(null));
             var error = assertThrows(AssertionError.class,
                     () -> Validators.assertValid("webm-foreign-cover.webm", foreignWebm(png(16))));
@@ -350,7 +358,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("adds no picture or attachment to a WebM file, keeping the cover another writer stored in it")
-        void tagEditorKeepsForeignCover() {
+        void tagEditorKeepsForeignCover() throws IOException, InterruptedException {
             var cover = png(16);
             var original = foreignWebm(cover);
             var read = TagEditor.read(MediaSource.of(original));
@@ -384,7 +392,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("removes the cover another writer stored in a WebM file, leaving a valid WebM file")
-        void tagEditorRemovesForeignCover() {
+        void tagEditorRemovesForeignCover() throws IOException, InterruptedException {
             var original = foreignWebm(png(16));
             var read = TagEditor.read(MediaSource.of(original));
             var removed = MuxSupport.validated("webm-cover-removed", TagEditor.write(original,
@@ -398,14 +406,18 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("writes no Attachments element to a live WebM file")
-        void liveMuxer() {
+        void liveMuxer() throws IOException, InterruptedException {
             var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("webm", 440, 48000, 1, 4,
                     List.of("-c:a", "libopus"))));
             var sink = MediaSink.memory();
             try (var muxer = new MatroskaMuxer(sink, MatroskaMuxerOptions.webm().toBuilder().live(true).build())) {
-                source.tracks().forEach(muxer::addTrack);
+                for (var element : source.tracks()) {
+                    muxer.addTrack(element);
+                }
                 muxer.setTags(tags());
-                source.order().forEach(muxer::writePacket);
+                for (var element : source.order()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var file = sink.toByteArray();
@@ -432,7 +444,7 @@ class MatroskaChaptersTest {
             return master(EbmlIds.CHAPTER_ATOM, children);
         }
 
-        private static List<ChapterEdition> editionsOf(byte[] file) {
+        private static List<ChapterEdition> editionsOf(byte[] file) throws IOException, InterruptedException {
             try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
                 return demuxer.chapterEditions();
             }
@@ -440,7 +452,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("skips hidden editions and chapters, and defaults a display without language to eng")
-        void hidden() {
+        void hidden() throws IOException, InterruptedException {
             var file = chapters(
                     master(EbmlIds.EDITION_ENTRY, uint(EbmlIds.EDITION_FLAG_HIDDEN, 1), atom(0, "secret")),
                     master(EbmlIds.EDITION_ENTRY, atom(0, "a"), atom(1000, "hidden",
@@ -456,7 +468,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("reports the visible chapters nested in a hidden chapter in its place (RFC 9559 section 20.2.5)")
-        void hiddenParent() {
+        void hiddenParent() throws IOException, InterruptedException {
             var file = chapters(
                     master(EbmlIds.EDITION_ENTRY, atom(0, "a"), atom(1000, "hidden",
                             uint(EbmlIds.CHAPTER_FLAG_HIDDEN, 1), uint(EbmlIds.CHAPTER_TIME_END, 3_000_000L),
@@ -477,7 +489,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("gives a display one title per language, ChapLanguageBCP47 over ChapLanguage")
-        void displays() {
+        void displays() throws IOException, InterruptedException {
             var display = master(EbmlIds.CHAPTER_DISPLAY, string(EbmlIds.CHAP_STRING, "Hello"),
                     string(EbmlIds.CHAP_LANGUAGE, "eng"), string(EbmlIds.CHAP_LANGUAGE, "ger"));
             var tagged = master(EbmlIds.CHAPTER_DISPLAY, string(EbmlIds.CHAP_STRING, "Bonjour"),
@@ -491,7 +503,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("ends nested chapters at the next sibling or the parent, and bounds the nesting depth")
-        void nesting() {
+        void nesting() throws IOException, InterruptedException {
             EbmlWriter.Node deepest = atom(19, "level 20");
             for (var level = 19; level >= 1; level--) {
                 deepest = atom(level - 1, "level " + level, deepest);
@@ -518,7 +530,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("keeps a damaged Chapters element from failing the demuxer")
-        void damaged() {
+        void damaged() throws IOException, InterruptedException {
             var data = file("matroska", false, MatroskaDemuxerTest.pcmTrack(1, 0),
                     master(EbmlIds.CHAPTERS, binary(EbmlIds.EDITION_ENTRY, new byte[]{(byte) 0xB6, (byte) 0x85, 1})));
             assertTrue(editionsOf(data).isEmpty());
@@ -530,7 +542,7 @@ class MatroskaChaptersTest {
     class Oracles {
         @Test
         @DisplayName("ffprobe reports the chapters of a single edition and the attachments as attachment streams")
-        void ffprobe() {
+        void ffprobe() throws IOException, InterruptedException {
             var output = mux(MediaTags.builder().chapters(List.of(Chapter.of(0, 1_500_000, "first"),
                     Chapter.of(1_500_000, 4_000_000, "second")))
                     .addAttachment(Attachment.of("DejaVuSans.ttf", "font/ttf", "", FONT)).build());
@@ -545,7 +557,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("reads the editions, nested chapters, languages and font attachment of a file mkvmerge built")
-        void mkvmerge() throws IOException {
+        void mkvmerge() throws IOException, InterruptedException {
             Oracle.assume("mkvmerge");
             var directory = Files.createTempDirectory("mkvmerge-chapters");
             var input = directory.resolve("input.mka");
@@ -629,7 +641,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("writes editions that mkvextract exports as the same chapters, and attachments it extracts")
-        void mkvextract() throws IOException {
+        void mkvextract() throws IOException, InterruptedException {
             Oracle.assume("mkvextract");
             var file = save("editions.mka", mux(tags()));
             var exported = Files.createTempDirectory("mkvextract-chapters").resolve("chapters.xml");

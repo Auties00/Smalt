@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,7 +35,7 @@ class OggKateTest {
     private record Read(Track track, List<Packet> packets, Map<String, String> metadata) {
     }
 
-    private static Read ogg(String vector) {
+    private static Read ogg(String vector) throws IOException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(Conformance.vector(vector)))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -44,7 +45,7 @@ class OggKateTest {
         }
     }
 
-    private static Read mkv(byte[] file) {
+    private static Read mkv(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -81,7 +82,7 @@ class OggKateTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"smalt-kate-srt", "smalt-kate-granule"})
     @DisplayName("reads the headers, packets and times mkvmerge stores as S_KATE")
-    void matchesMkvmerge(String name) {
+    void matchesMkvmerge(String name) throws IOException, InterruptedException {
         var ogg = ogg(name + ".ogg");
         var mkv = mkv(bytes(name + ".mkv"));
         var track = assertInstanceOf(DataTrack.class, ogg.track());
@@ -94,7 +95,7 @@ class OggKateTest {
 
     @Test
     @DisplayName("reads the language, the comments and the overlapping events of an SRT conversion")
-    void srt() {
+    void srt() throws IOException, InterruptedException {
         var ogg = ogg("smalt-kate-srt.ogg");
         assertEquals("eng", ogg.track().language().orElseThrow());
         assertTrue(ogg.metadata().getOrDefault("ENCODER", "").startsWith("kateenc"), ogg.metadata().toString());
@@ -109,7 +110,7 @@ class OggKateTest {
 
     @Test
     @DisplayName("remuxes an Ogg Kate stream into the S_KATE track mkvmerge writes")
-    void remux() {
+    void remux() throws Exception {
         var ogg = ogg("smalt-kate-granule.ogg");
         var remuxed = mkv(MuxSupport.toMemory(List.of(ogg.track()), ogg.packets(), MatroskaMuxer::new));
         var reference = mkv(bytes("smalt-kate-granule.mkv"));

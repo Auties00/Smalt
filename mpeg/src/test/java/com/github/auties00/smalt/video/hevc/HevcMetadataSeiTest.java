@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("HEVC distribution metadata")
 class HevcMetadataSeiTest {
-    private static List<VideoFrame> decode(byte[] stream) {
+    private static List<VideoFrame> decode(byte[] stream) throws Exception {
         return HevcSeiTest.decode(stream, HevcDecoderOptions.defaults(), new ArrayList<>());
     }
 
@@ -62,34 +62,34 @@ class HevcMetadataSeiTest {
 
     @Test
     @DisplayName("HDR10+, active format and bar data apply to their picture, pan-scan follows its persistence")
-    void perPicture() {
+    void perPicture() throws Exception {
         MetadataSeiCases.perPicture(true, stream(6, "bframes=0:keyint=6:min-keyint=6:scenecut=0"),
                 HevcMetadataSeiTest::decode);
     }
 
     @Test
     @DisplayName("the active format and HDR10+ of each picture follow it into output order as ffprobe reports them")
-    void outputOrder() {
+    void outputOrder() throws Exception {
         MetadataSeiCases.outputOrderMatchesFfprobe(true, stream(12, "bframes=3:b-adapt=0:keyint=12:scenecut=0"),
                 bytes -> HevcSeiTest.write("metadata-order.hevc", bytes), HevcMetadataSeiTest::decode);
     }
 
     @Test
     @DisplayName("time code messages match ffprobe and the specification")
-    void timecodes() {
+    void timecodes() throws Exception {
         MetadataSeiCases.timecodesMatchFfprobe(true, ntsc(6), bytes -> HevcSeiTest.write("metadata-time.hevc", bytes),
                 HevcMetadataSeiTest::decode);
     }
 
     @Test
     @DisplayName("random payloads never break decoding")
-    void randomPayloads() {
+    void randomPayloads() throws Exception {
         MetadataSeiCases.randomPayloads(true, stream(4, "bframes=1"), HevcMetadataSeiTest::decode);
     }
 
     @Test
     @DisplayName("pan-scan rectangles and time codes are those HM's TAppDecoder parses")
-    void matchesHm() {
+    void matchesHm() throws Exception {
         var clean = ntsc(5);
         var stream = SeiWriter.insert(clean, true, true, picture -> {
             var rectangles = new int[picture % 3 + 1][];
@@ -185,12 +185,12 @@ class HevcMetadataSeiTest {
     private record Stream(VideoTrack track, List<Packet> packets) {
     }
 
-    private static Stream read(String vector) {
+    private static Stream read(String vector) throws InterruptedException {
         return read(vector, 0);
     }
 
     /** Reads the packets of the video track of a vector with the given index among its video tracks. */
-    private static Stream read(String vector, int video) {
+    private static Stream read(String vector, int video) throws InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Files.readAllBytes(Conformance.vector(vector))))) {
             var track = (VideoTrack) demuxer.tracks().stream().filter(VideoTrack.class::isInstance).skip(video)
                     .findFirst().orElseThrow();
@@ -206,7 +206,7 @@ class HevcMetadataSeiTest {
         }
     }
 
-    private static List<VideoFrame> decode(Stream stream) {
+    private static List<VideoFrame> decode(Stream stream) throws Exception {
         var frames = new ArrayList<VideoFrame>();
         // the enhancement layer stream of a dual-stream profile 7 file is declared as Dolby Vision without a base layer
         var options = HevcDecoderOptions.builder().dolbyVisionBaseLayer(true).build();
@@ -253,7 +253,7 @@ class HevcMetadataSeiTest {
      */
     @Test
     @DisplayName("FATE's Dolby Vision profile 7 samples: the RPU, header fields and time code that ffprobe reports")
-    void fateDolbyVision() {
+    void fateDolbyVision() throws Exception {
         for (var vector : List.of("fate-mkv-dovi-p7-hvce.mkv", "fate-mpegts-dovi-p7.ts")) {
             var video = vector.endsWith(".ts") ? 1 : 0;
             var stream = read(vector, video);
@@ -300,7 +300,7 @@ class HevcMetadataSeiTest {
      */
     @Test
     @DisplayName("dovi_tool's profile 8.1 sample: every access unit's RPU, as dovi_tool extracts them")
-    void doviToolSample() throws IOException {
+    void doviToolSample() throws Exception {
         var stream = read("dovi-tool-regular.mkv");
         var expected = containerRpus(stream);
         var frames = decode(stream);
@@ -336,7 +336,7 @@ class HevcMetadataSeiTest {
      */
     @Test
     @DisplayName("x265's --dolby-vision-rpu streams carry each input frame's RPU on its output frame")
-    void x265DolbyVision() {
+    void x265DolbyVision() throws Exception {
         Oracle.assume("x265");
         var count = 12;
         var input = Fixtures.ffmpeg("yuv", List.of("-f", "lavfi", "-i", "testsrc2=size=64x64:rate=25"),
@@ -377,7 +377,7 @@ class HevcMetadataSeiTest {
 
     @Test
     @DisplayName("a reference processing unit that is not one, or that follows no picture, is ignored")
-    void invalidRpu() {
+    void invalidRpu() throws Exception {
         var clean = stream(3, "bframes=0");
         var units = SeiWriter.nalUnits(clean);
         var out = new ByteArrayOutputStream();

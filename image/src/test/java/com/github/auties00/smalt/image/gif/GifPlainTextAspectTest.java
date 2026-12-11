@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -53,7 +54,7 @@ class GifPlainTextAspectTest {
     class PlainText {
         @Test
         @DisplayName("every extension is returned with its grid, cells, colors and text")
-        void read() {
+        void read() throws IOException, InterruptedException {
             var texts = GifDecoder.readPlainTexts(MediaSource.of(withText()));
             assertEquals(List.of(new GifPlainText(0, 1, 2, 32, 16, 8, 16, 3, 0, "Hello, GIF"),
                     new GifPlainText(1, 0, 0, 8, 8, 8, 8, 2, 1, "second")), texts);
@@ -61,7 +62,7 @@ class GifPlainTextAspectTest {
 
         @Test
         @DisplayName("exiftool reads the same text")
-        void againstExiftool() {
+        void againstExiftool() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var first = GifFiles.create(4, 4, PALETTE).plainText(0, 0, 8, 8, 8, 8, 1, 0, "exif text")
                     .image(0, 0, 4, 4, null, false, new byte[16], 2, false).trailer().bytes();
@@ -71,7 +72,7 @@ class GifPlainTextAspectTest {
 
         @Test
         @DisplayName("the text is not drawn, and the graphic control before it applies to the next image, as in ffmpeg")
-        void notDrawn() {
+        void notDrawn() throws IOException, InterruptedException {
             var data = withText();
             var image = GifDecoder.decode(MediaSource.of(data));
             var picture = (RgbaPicture) image.picture();
@@ -90,7 +91,7 @@ class GifPlainTextAspectTest {
 
         @Test
         @DisplayName("an extension whose header block is not 12 bytes, or that the input ends inside, is left out")
-        void damaged() {
+        void damaged() throws IOException, InterruptedException {
             var odd = GifFiles.create(2, 2, PALETTE).raw((byte) 0x21, (byte) 0x01, (byte) 4, (byte) 1, (byte) 2,
                     (byte) 3, (byte) 4, (byte) 2, (byte) 'h', (byte) 'i', (byte) 0)
                     .image(0, 0, 2, 2, null, false, new byte[4], 2, false).trailer().bytes();
@@ -115,7 +116,7 @@ class GifPlainTextAspectTest {
         @ParameterizedTest(name = "N={0}")
         @ValueSource(ints = {1, 33, 49, 113, 255})
         @DisplayName("a stored ratio N decodes to a pixel aspect ratio of (N + 15) / 64, as ffprobe and exiftool do")
-        void decoded(int value) {
+        void decoded(int value) throws IOException, InterruptedException {
             var data = withAspect(value);
             var density = GifDecoder.decode(MediaSource.of(data)).density().orElseThrow();
             assertEquals(PixelDensity.ofAspectRatio(64, value + 15), density);
@@ -138,13 +139,13 @@ class GifPlainTextAspectTest {
 
         @Test
         @DisplayName("no ratio (0) gives no density")
-        void none() {
+        void none() throws IOException, InterruptedException {
             assertTrue(GifDecoder.decode(MediaSource.of(withAspect(0))).density().isEmpty());
         }
 
         @Test
         @DisplayName("the encoder stores the density's aspect ratio, which the decoder and exiftool read back")
-        void encoded() {
+        void encoded() throws IOException, InterruptedException {
             var picture = RgbaPicture.allocate(6, 3, false);
             var wide = GifEncoder.encode(picture, GifEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(150, 300)).build());

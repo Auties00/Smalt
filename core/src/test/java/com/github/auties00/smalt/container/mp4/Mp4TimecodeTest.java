@@ -18,6 +18,7 @@ import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class Mp4TimecodeTest {
                 options);
     }
 
-    private static Timecode timecodeOf(byte[] file) {
+    private static Timecode timecodeOf(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new Mp4Demuxer(MediaSource.of(file))) {
             return demuxer.timecode().orElseThrow();
         }
@@ -66,12 +67,17 @@ class Mp4TimecodeTest {
         return probe.lines().filter(line -> line.startsWith("stream")).toList();
     }
 
-    private static byte[] mux(ContainerProbe.Demuxed source, MediaTags tags, Mp4MuxerOptions options) {
+    private static byte[] mux(ContainerProbe.Demuxed source, MediaTags tags, Mp4MuxerOptions options)
+            throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, options)) {
-            source.tracks().forEach(muxer::addTrack);
+            for (var element : source.tracks()) {
+                muxer.addTrack(element);
+            }
             muxer.setTags(tags);
-            source.order().forEach(muxer::writePacket);
+            for (var element : source.order()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return MuxSupport.validated("timecode", sink.toByteArray());
@@ -99,7 +105,7 @@ class Mp4TimecodeTest {
     @CsvSource({"mov, 30000/1001, 01:00:00;00", "mp4, 25, 10:11:12:13", "mov, 60000/1001, 00:59:59;59",
             "mp4, 24000/1001, 23:00:00:23", "mov, 30, 00:00:00:00"})
     @DisplayName("reads the timecode of an ffmpeg tmcd track as ffprobe does")
-    void read(String extension, String rate, String text) {
+    void read(String extension, String rate, String text) throws IOException, InterruptedException {
         var file = video(extension, rate, List.of("-timecode", text));
         var timecode = timecodeOf(Fixtures.read(file));
         assertEquals(text, timecode.toString());
@@ -114,7 +120,7 @@ class Mp4TimecodeTest {
 
     @Test
     @DisplayName("reports no timecode without a timecode track")
-    void absent() {
+    void absent() throws IOException, InterruptedException {
         try (var demuxer = new Mp4Demuxer(MediaSource.of(Fixtures.read(video("mp4", "25", List.of()))))) {
             assertTrue(demuxer.timecode().isEmpty());
         }
@@ -124,7 +130,7 @@ class Mp4TimecodeTest {
     @CsvSource({"30000/1001, 01:00:00;00, QUICKTIME", "30000/1001, 00:10:00;02, MP4", "25, 10:00:00:24, MP4",
             "24000/1001, 12:34:56:23, QUICKTIME", "60000/1001, 23:59:59;59, MP4"})
     @DisplayName("writes the timecode tag as a tmcd track that the demuxer and ffprobe read")
-    void write(String rate, String text, String brand) {
+    void write(String rate, String text, String brand) throws IOException, InterruptedException {
         var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", rate, List.of()))));
         var options = brand.equals("QUICKTIME") ? Mp4MuxerOptions.quickTime() : Mp4MuxerOptions.mp4();
         var output = mux(source, MediaTags.builder().add("timecode", text).add("title", "clip").build(), options);
@@ -146,7 +152,7 @@ class Mp4TimecodeTest {
 
     @Test
     @DisplayName("writes a drop-frame timecode at 30000/1001 frames per second without a video track")
-    void audioOnly() {
+    void audioOnly() throws IOException, InterruptedException {
         var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("m4a", 440, 48000, 1, 1, List.of("-c:a", "aac"))));
         var output = mux(source, MediaTags.builder().add("timecode", "00:00:10;00").build(), Mp4MuxerOptions.mp4());
         assertEquals("00:00:10;00", timecodeOf(output).toString());
@@ -156,7 +162,7 @@ class Mp4TimecodeTest {
 
     @Test
     @DisplayName("rejects an address that is invalid at the video's rate, or that has no rate to count at")
-    void invalid() {
+    void invalid() throws IOException, InterruptedException {
         var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", "25", List.of()))));
         assertThrows(IllegalArgumentException.class, () -> mux(source,
                 MediaTags.builder().add("timecode", "00:00:00:29").build(), Mp4MuxerOptions.mp4()));
@@ -192,7 +198,7 @@ class Mp4TimecodeTest {
     }
 
     /** Writes a free-form {@code timecode} iTunes item, as files of other writers hold it, with no timecode track. */
-    private static byte[] withTimecodeItem(byte[] file, String text) {
+    private static byte[] withTimecodeItem(byte[] file, String text) throws IOException, InterruptedException {
         var edited = TagEditor.write(file, MediaTags.builder().add("timecodx", text).build(), TagWriteOptions.defaults());
         var bytes = new String(edited, StandardCharsets.ISO_8859_1);
         var at = bytes.indexOf("timecodx");
@@ -203,7 +209,7 @@ class Mp4TimecodeTest {
 
     @Test
     @DisplayName("reads a timecode iTunes item when the file has no timecode track, the track winning otherwise")
-    void editedItem() {
+    void editedItem() throws IOException, InterruptedException {
         var plain = withTimecodeItem(Fixtures.read(video("mp4", "30000/1001", List.of())), "00:10:00;00");
         assertEquals("00:10:00;00", MuxSupport.demux(plain).metadata().get("timecode"));
         assertEquals(Timecode.parse("00:10:00;00", 30), timecodeOf(plain));
@@ -220,7 +226,7 @@ class Mp4TimecodeTest {
     @Nested
     @DisplayName("tag edits")
     class TagEdits {
-        private static byte[] edit(byte[] file, String timecode) {
+        private static byte[] edit(byte[] file, String timecode) throws IOException, InterruptedException {
             var builder = TagEditor.read(MediaSource.of(file)).toBuilder().remove("timecode");
             if (timecode != null) {
                 builder.add("timecode", timecode);
@@ -239,7 +245,7 @@ class Mp4TimecodeTest {
             return MuxSupport.validated("timecode-edit", edited);
         }
 
-        private static void assertSameMedia(byte[] expected, byte[] actual) {
+        private static void assertSameMedia(byte[] expected, byte[] actual) throws IOException, InterruptedException {
             var before = withoutData(MuxSupport.demux(expected));
             var after = withoutData(MuxSupport.demux(actual));
             var map = new java.util.HashMap<Integer, Integer>();
@@ -263,7 +269,8 @@ class Mp4TimecodeTest {
                 "mov, 30000/1001, 01:00:00;00, 02:00:00:00", "mp4, 24000/1001, 00:00:00:00, 23:59:59:23",
                 "mov, 60000/1001, 00:59:59;59, 01:00:00;04"})
         @DisplayName("replaces the timecode track of a file, read back by the demuxer, the tag editor and ffprobe")
-        void replace(String extension, String rate, String original, String text) {
+        void replace(String extension, String rate, String original, String text) throws IOException,
+                InterruptedException {
             var file = Fixtures.read(video(extension, rate, List.of("-timecode", original)));
             assertEquals(original, TagEditor.read(MediaSource.of(file)).get("timecode").orElseThrow());
             var edited = edit(file, text);
@@ -279,7 +286,7 @@ class Mp4TimecodeTest {
         @ParameterizedTest
         @CsvSource({"mov, 25, 10:11:12:13", "mp4, 30000/1001, 00:00:10;00"})
         @DisplayName("adds a timecode track to a file without one, counted at the video's frame rate")
-        void add(String extension, String rate, String text) {
+        void add(String extension, String rate, String text) throws IOException, InterruptedException {
             var file = Fixtures.read(video(extension, rate, List.of()));
             var edited = edit(file, text);
             assertEquals(text, timecodeOf(edited).toString());
@@ -290,7 +297,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("removes the timecode track and its references when the tag is removed")
-        void remove() {
+        void remove() throws IOException, InterruptedException {
             var file = Fixtures.read(video("mov", "25", List.of("-timecode", "10:00:00:00")));
             var edited = edit(file, null);
             try (var demuxer = new Mp4Demuxer(MediaSource.of(edited))) {
@@ -306,7 +313,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("keeps the timecode track byte for byte when the timecode is unchanged")
-        void unchanged() {
+        void unchanged() throws IOException, InterruptedException {
             var file = Fixtures.read(video("mov", "25", List.of("-timecode", "10:00:00:00")));
             var edited = edit(file, "10:00:00:00");
             var before = timecodeTraks(file).getFirst();
@@ -317,7 +324,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("keeps the track tags of a replaced timecode track")
-        void trackTags() {
+        void trackTags() throws IOException, InterruptedException {
             var file = Fixtures.read(video("mov", "25", List.of("-timecode", "10:00:00:00")));
             var tags = TagEditor.read(MediaSource.of(file));
             var timecodeTrack = tags.tracks().stream().filter(track -> track.trackId() == 2).findFirst().orElseThrow();
@@ -331,7 +338,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("rejects an address the video's rate cannot count, and one for a file without video")
-        void invalid() {
+        void invalid() throws IOException, InterruptedException {
             var file = Fixtures.read(video("mov", "25", List.of()));
             var failure = assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class,
                     () -> edit(file, "00:00:00:29"));
@@ -349,7 +356,7 @@ class Mp4TimecodeTest {
         @CsvSource({"25, 10:00:00:00, 11:22:33:24", "30000/1001, 01:00:00;00, 05:00:00:00",
                 "30000/1001, 01:00:00:00, 00:10:00;02"})
         @DisplayName("writes the timecode of a fragmented file into the sample its first fragment holds")
-        void fragmented(String rate, String original, String text) {
+        void fragmented(String rate, String original, String text) throws IOException, InterruptedException {
             var file = Fixtures.read(video("mp4", rate, List.of("-timecode", original, "-movflags", "frag_keyframe+empty_moov")));
             assertEquals(original, TagEditor.read(MediaSource.of(file)).get("timecode").orElseThrow());
             var edited = edit(file, text);
@@ -364,7 +371,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("writes and removes the timecode of a fragmented file Smalt muxed, in place")
-        void fragmentedMuxed() {
+        void fragmentedMuxed() throws IOException, InterruptedException {
             var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", "25", List.of()))));
             var file = Fragmented.muxFragmented(source, MediaTags.builder().add("timecode", "10:00:00:00").build(),
                     Fragmented.Output.SEEKABLE, FragmentedMp4MuxerOptions.Brand.MP4);
@@ -379,7 +386,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("corrects the data offsets of a track fragment that counted from the removed timecode track's data")
-        void fragmentedChained() {
+        void fragmentedChained() throws IOException, InterruptedException {
             var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", "25", List.of()))));
             var muxed = Fragmented.muxFragmented(source, MediaTags.builder().add("timecode", "10:00:00:00").build(),
                     Fragmented.Output.SEEKABLE, FragmentedMp4MuxerOptions.Brand.MP4);
@@ -465,7 +472,7 @@ class Mp4TimecodeTest {
             return out;
         }
 
-        private static void assertRemoved(byte[] file, byte[] edited) {
+        private static void assertRemoved(byte[] file, byte[] edited) throws IOException, InterruptedException {
             try (var demuxer = new Mp4Demuxer(MediaSource.of(edited))) {
                 assertTrue(demuxer.timecode().isEmpty());
                 assertTrue(demuxer.tracks().stream().noneMatch(track -> track instanceof DataTrack),
@@ -486,7 +493,7 @@ class Mp4TimecodeTest {
         @ParameterizedTest
         @CsvSource({"25, 10:00:00:00, 0", "30000/1001, 01:00:00;00, 0", "25, 10:00:00:00, 6000"})
         @DisplayName("removes the timecode track of a fragmented file, its track fragments turned into free boxes")
-        void fragmentedRemove(String rate, String original, int titleLength) {
+        void fragmentedRemove(String rate, String original, int titleLength) throws IOException, InterruptedException {
             var file = Fixtures.read(video("mp4", rate, List.of("-timecode", original, "-movflags", "frag_keyframe+empty_moov")));
             var tags = TagEditor.read(MediaSource.of(file)).toBuilder().remove("timecode");
             if (titleLength > 0) {
@@ -509,7 +516,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("writes a fragmented file's timecode in place while a longer movie box moves the fragments")
-        void fragmentedMoved() {
+        void fragmentedMoved() throws IOException, InterruptedException {
             var file = Fixtures.read(video("mp4", "25", List.of("-timecode", "10:00:00:00", "-movflags", "frag_keyframe+empty_moov")));
             var tags = TagEditor.read(MediaSource.of(file)).toBuilder().set("timecode", "11:00:00:00")
                     .set("title", "t".repeat(6000)).build();
@@ -524,7 +531,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("removes the timecode track named by compressed movie fragments, recompressing them")
-        void compressedFragmentRemove() {
+        void compressedFragmentRemove() throws IOException, InterruptedException {
             var file = Fixtures.read(video("mp4", "25", List.of("-timecode", "10:00:00:00", "-movflags", "frag_keyframe+empty_moov")));
             var compressed = compressFragments(file);
             assertEquals("10:00:00:00", TagEditor.read(MediaSource.of(compressed)).get("timecode").orElseThrow());
@@ -592,7 +599,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("keeps the timecode of a CMAF track file an iTunes item")
-        void cmaf() {
+        void cmaf() throws IOException, InterruptedException {
             var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", "25", List.of()))));
             var file = Fragmented.muxFragmented(source, MediaTags.builder().add("timecode", "01:00:00:00").build(),
                     Fragmented.Output.SEEKABLE, FragmentedMp4MuxerOptions.Brand.CMAF);
@@ -629,7 +636,8 @@ class Mp4TimecodeTest {
         enum Output {SEEKABLE, STREAM, SINGLE_INDEX, SEGMENTS}
 
         private static byte[] muxFragmented(ContainerProbe.Demuxed source, MediaTags tags, Output output,
-                                            FragmentedMp4MuxerOptions.Brand brand) {
+                                            FragmentedMp4MuxerOptions.Brand brand) throws IOException,
+                InterruptedException {
             var options = (output == Output.SINGLE_INDEX ? FragmentedMp4MuxerOptions.dashOnDemand().toBuilder()
                     : FragmentedMp4MuxerOptions.builder()).brand(brand).fragmentMicros(250_000).build();
             if (output == Output.SEGMENTS) {
@@ -656,11 +664,16 @@ class Mp4TimecodeTest {
             return MuxSupport.validated("timecode-fragmented", sink.toByteArray());
         }
 
-        private static void feed(FragmentedMp4Muxer muxer, ContainerProbe.Demuxed source, MediaTags tags) {
+        private static void feed(FragmentedMp4Muxer muxer, ContainerProbe.Demuxed source, MediaTags tags)
+                throws IOException, InterruptedException {
             try (muxer) {
-                source.tracks().forEach(muxer::addTrack);
+                for (var element : source.tracks()) {
+                    muxer.addTrack(element);
+                }
                 muxer.setTags(tags);
-                source.order().forEach(muxer::writePacket);
+                for (var element : source.order()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
         }
@@ -696,7 +709,7 @@ class Mp4TimecodeTest {
         @ParameterizedTest
         @CsvSource({"30000/1001, 01:00:00;00", "25, 10:11:12:13"})
         @DisplayName("reads the timecode of an ffmpeg fragmented file, its tmcd sample in the first fragment")
-        void read(String rate, String text) {
+        void read(String rate, String text) throws IOException, InterruptedException {
             var file = video("mp4", rate, List.of("-timecode", text, "-movflags", "frag_keyframe+empty_moov"));
             assertEquals(text, timecodeOf(Fixtures.read(file)).toString());
             var bytes = Fixtures.read(file);
@@ -709,7 +722,7 @@ class Mp4TimecodeTest {
         @CsvSource({"30000/1001, 01:00:00;00, SEEKABLE", "25, 10:00:00:24, STREAM", "60000/1001, 23:59:59;59, SINGLE_INDEX",
                 "24000/1001, 12:34:56:23, SEGMENTS", "30000/1001, 00:10:00;02, SEGMENTS"})
         @DisplayName("writes the timecode tag as a tmcd track whose sample is in the first fragment")
-        void write(String rate, String text, Output output) {
+        void write(String rate, String text, Output output) throws IOException, InterruptedException {
             var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", rate, List.of()))));
             var file = muxFragmented(source, MediaTags.builder().add("timecode", text).add("title", "clip").build(),
                     output, FragmentedMp4MuxerOptions.Brand.MP4);
@@ -745,7 +758,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("writes a drop-frame timecode for an audio-only file and keeps the tag an item, read as the timecode, in a CMAF track file")
-        void audioAndCmaf() {
+        void audioAndCmaf() throws IOException, InterruptedException {
             var audio = MuxSupport.demux(Fixtures.read(Fixtures.tone("m4a", 440, 48000, 1, 1, List.of("-c:a", "aac"))));
             var file = muxFragmented(audio, MediaTags.builder().add("timecode", "00:00:10;00").build(), Output.SEEKABLE,
                     FragmentedMp4MuxerOptions.Brand.MP4);
@@ -764,15 +777,19 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("rejects an address that is invalid at the video's rate when the first packet arrives")
-        void invalid() {
+        void invalid() throws IOException, InterruptedException {
             var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", "25", List.of()))));
             try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {
-                source.tracks().forEach(muxer::addTrack);
+                for (var element : source.tracks()) {
+                    muxer.addTrack(element);
+                }
                 muxer.setTags(MediaTags.builder().add("timecode", "00:00:00:29").build());
                 assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(source.order().getFirst()));
             }
             try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {
-                source.tracks().forEach(muxer::addTrack);
+                for (var element : source.tracks()) {
+                    muxer.addTrack(element);
+                }
                 muxer.setTags(MediaTags.builder().add("timecode", "00:00:00:29").build());
                 assertThrows(IllegalArgumentException.class, muxer::finish);
             }

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -138,12 +139,14 @@ public final class BitmapSubtitleDecoder {
      *
      * @param packet the next packet of the track, in presentation order
      * @return the cues that ended by the time of the packet or the screens it shows, in start order; often empty
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the packet is corrupt beyond what the decoder skips
      * @throws MediaException.LimitExceeded if a canvas or picture exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public List<BitmapCue> decode(Packet packet) throws MediaException {
+    public List<BitmapCue> decode(Packet packet) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
-        return Guards.malformed(track.codec().displayName() + " packet", () -> decodePacket(packet));
+        return Guards.reading(track.codec().displayName() + " packet", () -> decodePacket(packet));
     }
 
     /**
@@ -152,7 +155,7 @@ public final class BitmapSubtitleDecoder {
      * @param packet the packet of the track to decode
      * @return the cues that ended
      */
-    private List<BitmapCue> decodePacket(Packet packet) {
+    private List<BitmapCue> decodePacket(Packet packet) throws IOException, InterruptedException {
         var time = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         var micros = time == Packet.NO_TIMESTAMP ? Math.max(latest, 0) : micros(time);
         var cap = packet.duration() <= 0 ? BitmapStream.NO_DEADLINE : time == Packet.NO_TIMESTAMP

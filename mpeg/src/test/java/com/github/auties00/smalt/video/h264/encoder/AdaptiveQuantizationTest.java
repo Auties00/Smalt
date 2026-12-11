@@ -85,7 +85,7 @@ class AdaptiveQuantizationTest {
     }
 
     /** Returns the macroblock quantizers of an IDR picture coded with options, in raster order. */
-    static int[] quantizers(H264EncoderOptions options, YuvPicture picture) {
+    static int[] quantizers(H264EncoderOptions options, YuvPicture picture) throws Exception {
         try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
             Codecs.encode(encoder, new VideoFrame(picture, 0, 0, false), packet -> {
             });
@@ -113,7 +113,7 @@ class AdaptiveQuantizationTest {
 
     @Test
     @DisplayName("NONE codes every macroblock with the picture's quantizer")
-    void none() {
+    void none() throws Exception {
         var qps = quantizers(constant().adaptiveQuantization(H264AdaptiveQuantization.NONE).build(), regions(30, 1));
         assertEquals(0, range(qps), Arrays.toString(qps));
         assertEquals(IDR_QP, qps[0], "an IDR picture of constant quality 30 is coded two steps finer");
@@ -121,7 +121,7 @@ class AdaptiveQuantizationTest {
 
     @Test
     @DisplayName("VARIANCE quantizes flat macroblocks finer and textured ones coarser, averaging the picture's")
-    void variance() {
+    void variance() throws Exception {
         var qps = quantizers(constant().build(), regions(30, 2));
         assertTrue(columns(qps, 0) < IDR_QP && columns(qps, 2) > IDR_QP, Arrays.toString(qps));
         assertEquals(columns(qps, 0), columns(qps, 4), 1.0, "brightness does not matter to VARIANCE");
@@ -131,7 +131,7 @@ class AdaptiveQuantizationTest {
 
     @Test
     @DisplayName("the offsets grow with the strength, and a strength of 0 varies nothing")
-    void strength() {
+    void strength() throws Exception {
         var picture = regions(12, 3);
         var none = quantizers(constant().adaptiveQuantizationStrength(0).build(), picture);
         var half = quantizers(constant().adaptiveQuantizationStrength(0.5).build(), picture);
@@ -145,7 +145,7 @@ class AdaptiveQuantizationTest {
 
     @Test
     @DisplayName("AUTO_VARIANCE widens the offsets of a picture of little texture contrast and narrows extreme ones")
-    void autoVariance() {
+    void autoVariance() throws Exception {
         var subtle = regions(3, 4);
         var variance = quantizers(constant().build(), subtle);
         var auto = quantizers(constant().adaptiveQuantization(H264AdaptiveQuantization.AUTO_VARIANCE).build(), subtle);
@@ -159,7 +159,7 @@ class AdaptiveQuantizationTest {
 
     @Test
     @DisplayName("AUTO_VARIANCE_DARK quantizes dark flat macroblocks finer than bright ones of the same texture")
-    void dark() {
+    void dark() throws Exception {
         var picture = regions(20, 6);
         var qps = quantizers(constant().adaptiveQuantization(H264AdaptiveQuantization.AUTO_VARIANCE_DARK).build(),
                 picture);
@@ -171,7 +171,7 @@ class AdaptiveQuantizationTest {
 
     @Test
     @DisplayName("real-time mode codes every macroblock with the picture's quantizer")
-    void realtime() {
+    void realtime() throws Exception {
         var options = H264EncoderOptions.forRealtime().toBuilder().adaptiveQuantization(H264AdaptiveQuantization
                 .AUTO_VARIANCE_DARK).build();
         var qps = quantizers(options, regions(30, 7));
@@ -181,7 +181,7 @@ class AdaptiveQuantizationTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(H264AdaptiveQuantization.class)
     @DisplayName("every mode decodes in ffmpeg to exactly the encoder's reconstruction")
-    void bitExact(H264AdaptiveQuantization mode) {
+    void bitExact(H264AdaptiveQuantization mode) throws Exception {
         var setup = new H264Setup(WIDTH, HEIGHT, H264EncoderOptions.forFile().toBuilder().bitrate(150_000)
                 .frameRate(new Rational(30, 1)).timeBase(new Rational(1, 30)).lookahead(0).bFrames(0)
                 .adaptiveQuantization(mode).build());
@@ -201,7 +201,7 @@ class AdaptiveQuantizationTest {
                     ColorInfo.BT709_LIMITED, 10);
         }
 
-        static int[] offsets(H264EncoderOptions options, Picture picture) {
+        static int[] offsets(H264EncoderOptions options, Picture picture) throws Exception {
             try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
                 Codecs.encode(encoder, new VideoFrame(picture, 0, 0, false), packet -> {
                 });
@@ -215,7 +215,7 @@ class AdaptiveQuantizationTest {
 
         @Test
         @DisplayName("NONE leaves every macroblock at the picture's quantizer")
-        void none() {
+        void none() throws Exception {
             var offsets = offsets(high10().adaptiveQuantization(H264AdaptiveQuantization.NONE).build(),
                     deep(regions(30, 1)));
             assertEquals(0, offsets.length);
@@ -223,7 +223,7 @@ class AdaptiveQuantizationTest {
 
         @Test
         @DisplayName("10-bit samples get the offsets of their 8-bit equivalents")
-        void variance() {
+        void variance() throws Exception {
             var picture = regions(30, 8);
             var wide = offsets(high10().build(), deep(picture));
             var narrow = quantizers(constant().build(), picture);
@@ -236,7 +236,7 @@ class AdaptiveQuantizationTest {
 
         @Test
         @DisplayName("AUTO_VARIANCE_DARK quantizes dark macroblocks finer")
-        void dark() {
+        void dark() throws Exception {
             var offsets = offsets(high10().adaptiveQuantization(H264AdaptiveQuantization.AUTO_VARIANCE_DARK).build(),
                     deep(regions(20, 9)));
             assertTrue(columns(offsets, 4) <= columns(offsets, 6) - 2, Arrays.toString(offsets));
@@ -244,7 +244,7 @@ class AdaptiveQuantizationTest {
 
         @Test
         @DisplayName("field pictures get the offsets of their own rows")
-        void fields() {
+        void fields() throws Exception {
             var options = constant().profile(H264Profile.HIGH).fieldOrder(FieldOrder.TOP_FIRST)
                     .fieldCoding(H264FieldCoding.FIELD_PICTURES).build();
             var offsets = offsets(options, regions(30, 10));
@@ -255,7 +255,7 @@ class AdaptiveQuantizationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(H264AdaptiveQuantization.class)
         @DisplayName("a 10-bit stream decodes in Smalt and in ffmpeg to the same samples")
-        void decodes(H264AdaptiveQuantization mode) {
+        void decodes(H264AdaptiveQuantization mode) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var options = H264EncoderOptions.forFile().toBuilder().profile(H264Profile.HIGH_10).bitDepth(10)
                     .bitrate(300_000).timeBase(new Rational(1, 30)).adaptiveQuantization(mode).build();
@@ -323,7 +323,7 @@ class AdaptiveQuantizationTest {
     @Nested
     @DisplayName("the macroblock tree")
     class Tree {
-        static int[] quantizers(double strength, List<YuvPicture> pictures) {
+        static int[] quantizers(double strength, List<YuvPicture> pictures) throws Exception {
             var options = constant().adaptiveQuantization(H264AdaptiveQuantization.NONE).lookahead(10)
                     .macroblockTreeStrength(strength).build();
             try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
@@ -366,7 +366,7 @@ class AdaptiveQuantizationTest {
 
         @Test
         @DisplayName("lowers the quantizer of reused macroblocks more as the strength grows, and is off at 0")
-        void strength() {
+        void strength() throws Exception {
             var pictures = reuse();
             var off = quantizers(0, pictures);
             var normal = quantizers(1, pictures);
@@ -392,7 +392,7 @@ class AdaptiveQuantizationTest {
             return sum;
         }
 
-        static double retained(double strength, H264EncoderSpeed speed) {
+        static double retained(double strength, H264EncoderSpeed speed) throws Exception {
             var options = constant().quality(34).speed(speed).psychovisualStrength(strength).build();
             var pictures = EncoderHarness.sequence(WIDTH, HEIGHT, 12, 21, 7.0);
             var encoded = EncoderHarness.encode(new H264Setup(WIDTH, HEIGHT, options), pictures);
@@ -408,7 +408,7 @@ class AdaptiveQuantizationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = H264EncoderSpeed.class, names = {"FAST", "BALANCED", "SLOW"})
         @DisplayName("keeps more of the source's detail than squared error decisions")
-        void keepsDetail(H264EncoderSpeed speed) {
+        void keepsDetail(H264EncoderSpeed speed) throws Exception {
             var plain = retained(0, speed);
             var psy = retained(1, speed);
             assertTrue(psy > plain + 0.01, speed + ": retained " + psy + " with, " + plain + " without");
@@ -417,7 +417,7 @@ class AdaptiveQuantizationTest {
 
         @Test
         @DisplayName("changes the skip decisions of the fastest speed")
-        void fastest() {
+        void fastest() throws Exception {
             var options = constant().quality(36).speed(H264EncoderSpeed.FASTEST);
             var pictures = EncoderHarness.sequence(WIDTH, HEIGHT, 8, 22, 5.0);
             var plain = EncoderHarness.encode(new H264Setup(WIDTH, HEIGHT, options.build()), pictures);
@@ -429,7 +429,7 @@ class AdaptiveQuantizationTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(doubles = {0.5, 2})
         @DisplayName("streams decode in ffmpeg to exactly the encoder's reconstruction")
-        void bitExact(double strength) {
+        void bitExact(double strength) throws Exception {
             var options = H264EncoderOptions.forFile().toBuilder().bitrate(200_000).frameRate(new Rational(30, 1))
                     .timeBase(new Rational(1, 30)).lookahead(0).bFrames(0).psychovisualStrength(strength)
                     .speed(H264EncoderSpeed.SLOW).build();

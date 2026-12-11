@@ -111,7 +111,7 @@ class Mp4TrackKeyedMetadataTest {
         return tags.tracks().get(index);
     }
 
-    private static byte[] write(byte[] file, MediaTags tags) {
+    private static byte[] write(byte[] file, MediaTags tags) throws IOException, InterruptedException {
         var written = TagEditor.write(file, tags, TagWriteOptions.defaults());
         Validators.assertValid("track-keyed-" + Arrays.hashCode(written) + ".mov", written);
         assertEquals(MuxSupport.demux(file).order().size(), MuxSupport.demux(written).order().size());
@@ -127,7 +127,7 @@ class Mp4TrackKeyedMetadataTest {
 
     @Test
     @DisplayName("reads the keyed metadata of the trak and of its udta into the track tags, numbers as decimal text")
-    void reads() {
+    void reads() throws IOException, InterruptedException {
         var tags = TagEditor.read(MediaSource.of(fixture()));
         var video = track(tags, 0).tags();
         assertEquals(Optional.of("front"), video.get("com.example.camera"), video.toString());
@@ -140,7 +140,7 @@ class Mp4TrackKeyedMetadataTest {
 
     @Test
     @DisplayName("rewrites a changed key in the box that held it, keeping the data type of a number")
-    void edits() {
+    void edits() throws IOException, InterruptedException {
         var file = fixture();
         var tags = TagEditor.read(MediaSource.of(file));
         var video = track(tags, 0);
@@ -180,7 +180,7 @@ class Mp4TrackKeyedMetadataTest {
 
     @Test
     @DisplayName("stores a new reverse-DNS key of a track without keyed metadata in a new trak/meta box")
-    void adds() {
+    void adds() throws IOException, InterruptedException {
         var file = plain();
         var tags = TagEditor.read(MediaSource.of(file));
         var video = track(tags, 0);
@@ -213,7 +213,7 @@ class Mp4TrackKeyedMetadataTest {
 
     @Test
     @DisplayName("removes the keyed metadata box of a track when none of its keys remains")
-    void removesBox() {
+    void removesBox() throws IOException, InterruptedException {
         var file = fixture();
         var tags = TagEditor.read(MediaSource.of(file));
         var audio = track(tags, 1);
@@ -228,7 +228,7 @@ class Mp4TrackKeyedMetadataTest {
 
     @Test
     @DisplayName("keeps every track byte for byte when the tags are written back unchanged")
-    void unchanged() {
+    void unchanged() throws IOException, InterruptedException {
         var file = fixture();
         var written = write(file, TagEditor.read(MediaSource.of(file)));
         var before = Mp4Atoms.all(file, "moov/trak");
@@ -242,7 +242,7 @@ class Mp4TrackKeyedMetadataTest {
 
     @Test
     @DisplayName("an edited track key and a new one are read by ExifTool")
-    void exiftool(@TempDir Path directory) throws IOException {
+    void exiftool(@TempDir Path directory) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         // ExifTool reads the keyed metadata of a track in the QuickTime form only, which new boxes take
         var file = withTrackBoxes(plain(), keyedMeta(false, "com.example.camera", "front"), new byte[0]);

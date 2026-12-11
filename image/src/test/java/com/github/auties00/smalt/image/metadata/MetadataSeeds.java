@@ -10,6 +10,7 @@ import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -121,7 +122,7 @@ public final class MetadataSeeds {
     }
 
     /** A Fujifilm RAF file: a 160-byte header pointing at a JPEG preview that carries EXIF and XMP. */
-    public static byte[] raf() {
+    public static byte[] raf() throws IOException, InterruptedException {
         var preview = JpegEncoder.encode(RgbaPicture.allocate(16, 16, false), JpegEncoderOptions.ofQuality(80));
         var jpeg = ImageMetadataEditor.apply(preview, ImageMetadataEdit.keepAll().toBuilder().exif(rafExif())
                 .xmp(XmpPacket.empty().with(XmpPacket.DC, "title", "RAF seed")).build());

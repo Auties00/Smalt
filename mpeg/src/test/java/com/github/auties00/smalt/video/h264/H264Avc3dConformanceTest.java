@@ -108,7 +108,7 @@ class H264Avc3dConformanceTest {
      * Decodes a vector, collecting the {@link MediaException.Unsupported} failures the decoder reports.
      */
     static H264DepthConformanceTest.Output decode(byte[] stream, H264DecoderOptions options,
-                                                 List<MediaException.Unsupported> failures) {
+                                                 List<MediaException.Unsupported> failures) throws Exception {
         var output = new H264DepthConformanceTest.Output("v");
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
@@ -126,7 +126,7 @@ class H264Avc3dConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes every texture and depth view bit-exactly")
-    void allLayers(H264DepthConformanceTest.Vector vector) throws IOException {
+    void allLayers(H264DepthConformanceTest.Vector vector) throws Exception {
         var failures = new ArrayList<MediaException.Unsupported>();
         var output = decode(H264DepthConformanceTest.bitstream(vector), H264DecoderOptions.builder().allViews()
                 .depth(true).build(), failures);
@@ -139,7 +139,7 @@ class H264Avc3dConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("threaded")
     @DisplayName("decodes the same layers bit-exactly with four frame threads")
-    void allLayersThreaded(H264DepthConformanceTest.Vector vector) throws IOException {
+    void allLayersThreaded(H264DepthConformanceTest.Vector vector) throws Exception {
         var output = decode(H264DepthConformanceTest.bitstream(vector), H264DecoderOptions.builder().allViews()
                 .depth(true).threads(4).build(), new ArrayList<>());
         assertEquals(expected(vector), output.md5s(), vector.toString());
@@ -148,7 +148,7 @@ class H264Avc3dConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("small")
     @DisplayName("decodes the texture views bit-exactly without outputting the depth views their tools sample")
-    void texturesWithoutDepthOutput(H264DepthConformanceTest.Vector vector) throws IOException {
+    void texturesWithoutDepthOutput(H264DepthConformanceTest.Vector vector) throws Exception {
         var failures = new ArrayList<MediaException.Unsupported>();
         var output = decode(H264DepthConformanceTest.bitstream(vector), H264DecoderOptions.builder().allViews()
                 .threads(2).build(), failures);
@@ -158,7 +158,7 @@ class H264Avc3dConformanceTest {
 
     @Test
     @DisplayName("outputs one non-base texture view coded with view synthesis prediction through the views it needs")
-    void singleTextureView() throws IOException {
+    void singleTextureView() throws Exception {
         var vector = all().filter(candidate -> candidate.toString().equals("MVDCT-7-r1")).findFirst().orElseThrow();
         var output = decode(H264DepthConformanceTest.bitstream(vector), H264DecoderOptions.builder().outputViews(1)
                 .build(), new ArrayList<>());
@@ -168,7 +168,7 @@ class H264Avc3dConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("outputs the base texture view alone by default, without reporting a failure")
-    void baseView(H264DepthConformanceTest.Vector vector) throws IOException {
+    void baseView(H264DepthConformanceTest.Vector vector) throws Exception {
         var failures = new ArrayList<MediaException.Unsupported>();
         var output = decode(H264DepthConformanceTest.bitstream(vector), H264DecoderOptions.defaults(), failures);
         assertEquals(List.of("base"), List.copyOf(output.md5s().keySet()));
@@ -178,7 +178,7 @@ class H264Avc3dConformanceTest {
 
     @Test
     @DisplayName("outputs the depth view of the base view next to it, as layer 0 of type DEPTH")
-    void baseDepth() throws IOException {
+    void baseDepth() throws Exception {
         var vector = all().filter(candidate -> candidate.toString().equals("MVDCT-3_r1")).findFirst().orElseThrow();
         var output = decode(H264DepthConformanceTest.bitstream(vector), H264DecoderOptions.builder().depth(true)
                 .build(), new ArrayList<>());
@@ -193,7 +193,7 @@ class H264Avc3dConformanceTest {
 
     @Test
     @DisplayName("decodes a non-base depth view through the depth views it predicts from and outputs it alone")
-    void singleDepthView() throws IOException {
+    void singleDepthView() throws Exception {
         var vector = all().filter(candidate -> candidate.toString().equals("MVDDR3D-2_r1")).findFirst()
                 .orElseThrow();
         var output = decode(H264DepthConformanceTest.bitstream(vector), H264DecoderOptions.builder().outputViews(9)

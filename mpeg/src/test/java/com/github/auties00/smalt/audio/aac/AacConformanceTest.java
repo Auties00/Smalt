@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.aac;
 
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,7 @@ class AacConformanceTest {
         return Mpeg4AudioVectors.file(name);
     }
 
-    static AacTestSupport.Decoded decode(String stream) {
+    static AacTestSupport.Decoded decode(String stream) throws Exception {
         return AacTestSupport.decodeAll(AacTestSupport.parseMp4(Fixtures.read(file(stream + ".mp4"))));
     }
 
@@ -79,7 +80,7 @@ class AacConformanceTest {
 
     @org.junit.jupiter.api.Test
     @DisplayName("decodes the AAC-LC 5.1 CMAF of a production encoder within the criterion of ffmpeg's decode")
-    void productionSurround() {
+    void productionSurround() throws Exception {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         HeAacContainersTest.assertLikeFfmpeg("cta-aac-lc-5.1.mp4",
                 StreamingVectors.cmaf("cta-wave-camc-aac_lc-at11-2023-04-27.zip"), 48000, 6);
@@ -88,7 +89,7 @@ class AacConformanceTest {
     @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
     @CsvSource({"audio/ChID_voices_2ch_64kbps_aac.aac, 2", "audio/ChID_voices_6ch_640kbps_aac.aac, 6"})
     @DisplayName("decodes the Dolby-encoded AAC of the online delivery kit within the criterion of ffmpeg's decode")
-    void dolbyEncoded(String member, int channels) {
+    void dolbyEncoded(String member, int channels) throws Exception {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var data = Fixtures.read(com.github.auties00.smalt.testkit.Conformance.archive("dolby-ddp-odk-1.4.1-audio")
                 .member(member));
@@ -103,7 +104,7 @@ class AacConformanceTest {
                 "al00_48", "al00_64", "al00_88", "al00_96", "al01_48", "al02_48", "al03_48", "al04_48", "al05_08",
                 "al05_22", "al05_48", "al05_96", "al14_48", "al17_48"})
         @DisplayName("mono and stereo streams at every sampling rate")
-        void single(String stream) {
+        void single(String stream) throws Exception {
             var decoded = decode(stream);
             var reference = AacTestSupport.readWav(Fixtures.read(file(stream + ".wav")));
             assertEquals(reference.length, decoded.planes().length);
@@ -115,7 +116,7 @@ class AacConformanceTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"al00sf_48", "al01sf_48", "al05sf_48", "al17sf_48"})
         @DisplayName("960-sample frames")
-        void shortFrames(String stream) {
+        void shortFrames(String stream) throws Exception {
             var decoded = decode(stream);
             assertEquals(0, decoded.frames() % 960);
             var reference = AacTestSupport.readWav(Fixtures.read(file(stream + ".wav")));
@@ -133,20 +134,20 @@ class AacConformanceTest {
                 "al16_48, 1024, f00:FRONT_CENTER f01:FRONT_LEFT f02:FRONT_RIGHT"
         })
         @DisplayName("multichannel streams (3.0, 5.1 with a coupling channel) in WAVE order")
-        void multichannel(String stream, int frameLength, String channels) {
+        void multichannel(String stream, int frameLength, String channels) throws Exception {
             assertChannels(stream, frameLength, channels);
         }
 
         @Test
         @DisplayName("a 48-channel program configuration")
-        void programConfiguration() {
+        void programConfiguration() throws Exception {
             assertProgramConfiguration("al08_48");
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacConformanceTest#noiseStreams")
         @DisplayName("perceptual noise substitution reproduces the reference's short-term energy")
-        void noiseSubstitution(String stream) {
+        void noiseSubstitution(String stream) throws Exception {
             var frameLength = stream.contains("sf_") ? 960 : 1024;
             var decoded = AacTestSupport.decodeAll(AacTestSupport.parseMp4(Fixtures.read(
                     Mpeg4AudioVectors.file(stream + ".mp4")))).planes()[0];
@@ -242,7 +243,7 @@ class AacConformanceTest {
     }
 
     /** Asserts that each named reference waveform of a multichannel stream is reproduced by its speaker. */
-    static void assertChannels(String stream, int frameLength, String channels) {
+    static void assertChannels(String stream, int frameLength, String channels) throws Exception {
         var decoded = decode(stream);
         assertEquals(0, decoded.frames() % frameLength, stream + " frames");
         for (var mapping : channels.split(" ")) {
@@ -258,7 +259,7 @@ class AacConformanceTest {
      * Asserts that a stream of the 48-channel program configuration decodes 48 channels, the front center third, and
      * that a front, a back and a side reference waveform are each reproduced by a channel.
      */
-    static void assertProgramConfiguration(String stream) {
+    static void assertProgramConfiguration(String stream) throws Exception {
         var frameLength = stream.contains("sf_") ? 960 : 1024;
         var decoded = decode(stream);
         assertEquals(48, decoded.planes().length);
@@ -283,7 +284,7 @@ class AacConformanceTest {
         @ParameterizedTest(name = "{0}")
         @org.junit.jupiter.params.provider.MethodSource("com.github.auties00.smalt.audio.aac.AacConformanceTest#otherRates")
         @DisplayName("mono and stereo streams, 1024- and 960-sample frames, at 8 to 96 kHz")
-        void stream(String stream) {
+        void stream(String stream) throws Exception {
             var frameLength = stream.contains("sf_") ? 960 : 1024;
             var decoded = AacTestSupport.decodeAll(AacTestSupport.parseMp4(Fixtures.read(
                     Mpeg4AudioVectors.file(stream + ".mp4"))));
@@ -298,7 +299,7 @@ class AacConformanceTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacConformanceTest#multichannelRates")
         @DisplayName("multichannel streams (3.0, 5.1 with a coupling channel), 1024- and 960-sample frames, at 8 to 96 kHz")
-        void multichannel(String stream) {
+        void multichannel(String stream) throws Exception {
             var family = stream.substring(0, stream.indexOf('_')).replace("sf", "");
             assertChannels(stream, stream.contains("sf_") ? 960 : 1024, MULTICHANNEL_CHANNELS.get(family));
         }
@@ -306,7 +307,7 @@ class AacConformanceTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacConformanceTest#programRates")
         @DisplayName("the 48-channel program configuration, 1024- and 960-sample frames, at 8 to 96 kHz")
-        void programConfiguration(String stream) {
+        void programConfiguration(String stream) throws Exception {
             assertProgramConfiguration(stream);
         }
     }

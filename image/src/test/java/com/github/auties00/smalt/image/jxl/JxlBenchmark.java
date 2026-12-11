@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jxl;
 
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -45,7 +46,7 @@ public class JxlBenchmark {
     }
 
     @Benchmark
-    public Object decode(Input input) {
+    public Object decode(Input input) throws IOException, InterruptedException {
         return JxlDecoder.decode(MediaSource.of(input.file)).picture();
     }
 }

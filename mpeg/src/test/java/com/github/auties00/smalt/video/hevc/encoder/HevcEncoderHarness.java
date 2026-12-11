@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -196,7 +197,8 @@ final class HevcEncoderHarness {
     }
 
     /** Encodes pictures stamped at 30 frames per second in the 90 kHz time base. */
-    static Encoded encode(int width, int height, HevcEncoderOptions options, List<? extends Picture> pictures) {
+    static Encoded encode(int width, int height, HevcEncoderOptions options, List<? extends Picture> pictures)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new HevcEncoder(width, height, options)) {
             var pts = 0L;
@@ -210,7 +212,7 @@ final class HevcEncoderHarness {
     }
 
     /** Decodes a sequence with Smalt's decoder, verifying the decoded picture hashes it carries. */
-    static List<VideoFrame> decode(Encoded encoded) {
+    static List<VideoFrame> decode(Encoded encoded) throws Exception {
         return decode(encoded, 1);
     }
 
@@ -218,7 +220,7 @@ final class HevcEncoderHarness {
      * Decodes a sequence with Smalt's decoder on a number of threads, verifying the decoded picture hashes it
      * carries; above one thread the decoder starts the wavefront substreams at the slice header's entry points.
      */
-    static List<VideoFrame> decode(Encoded encoded, int threads) {
+    static List<VideoFrame> decode(Encoded encoded, int threads) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.HEVC).timeBase(new Rational(1, 90_000));
         if (encoded.config() != null) {
             track.codecConfig(encoded.config());
@@ -227,7 +229,7 @@ final class HevcEncoderHarness {
         var options = HevcDecoderOptions.builder().hashVerification(true).highBitDepth(true).threads(threads)
                 .build();
         // the decoder lends its pictures only for the call, so each is copied
-        Consumer<VideoFrame> sink = frame -> frames.add(new VideoFrame(copy(frame.picture()), frame.pts(),
+        Throwing.Consumer<VideoFrame> sink = frame -> frames.add(new VideoFrame(copy(frame.picture()), frame.pts(),
                 frame.duration(), frame.keyframe(), frame.sideData()));
         try (var decoder = new HevcDecoder(track.build(), options)) {
             for (var packet : encoded.packets()) {

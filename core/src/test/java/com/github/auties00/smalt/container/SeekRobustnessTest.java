@@ -4,6 +4,7 @@ import com.github.auties00.smalt.Media;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -77,7 +78,7 @@ class SeekRobustnessTest {
 
     @Test
     @DisplayName("estimates the seek position of an MPEG audio stream too large to index")
-    void largeMp3() {
+    void largeMp3() throws IOException, InterruptedException {
         var file = Fixtures.tone("mp3", 440, 44_100, 1, 10, List.of("-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0",
                 "-id3v2_version", "0"));
         var stream = repeat(Fixtures.read(file), 70 << 20);
@@ -97,7 +98,7 @@ class SeekRobustnessTest {
 
     @Test
     @DisplayName("estimates the seek position of an ADTS stream too large to index")
-    void largeAdts() {
+    void largeAdts() throws IOException, InterruptedException {
         var file = Fixtures.tone("aac", 440, 44_100, 1, 10, List.of("-c:a", "aac", "-b:a", "128k", "-f", "adts"));
         var stream = repeat(Fixtures.read(file), 70 << 20);
         try (var demuxer = Containers.openDemuxer(MediaSource.of(stream))) {

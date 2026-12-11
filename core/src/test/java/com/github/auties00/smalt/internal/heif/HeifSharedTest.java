@@ -13,6 +13,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -180,7 +181,7 @@ class HeifSharedTest {
 
         @Test
         @DisplayName("reads grids, refusing oversized payloads, and lists the usable alpha auxiliaries in order")
-        void gridAndAlpha() {
+        void gridAndAlpha() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var tile = builder.item("av01", new byte[4], plain(ispe(8, 8)));
             var grid = builder.item("grid", HeifBuilder.grid(1, 1, 8, 8), plain(ispe(8, 8)));
@@ -239,7 +240,7 @@ class HeifSharedTest {
 
         @Test
         @DisplayName("interleaves the color and alpha samples and bounds the samples held back")
-        void interleave() {
+        void interleave() throws IOException, InterruptedException {
             var packets = new ArrayDeque<Packet>();
             for (var i = 0; i < 3; i++) {
                 packets.add(new Packet(1, new byte[]{(byte) i}, i, i, 1, true));

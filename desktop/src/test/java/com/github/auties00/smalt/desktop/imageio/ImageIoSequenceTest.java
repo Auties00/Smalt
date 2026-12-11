@@ -76,7 +76,7 @@ class ImageIoSequenceTest {
         return bytes.toByteArray();
     }
 
-    private static List<Integer> durations(byte[] webp) {
+    private static List<Integer> durations(byte[] webp) throws IOException, InterruptedException {
         var result = new ArrayList<Integer>();
         try (var reader = Images.openAnimation(MediaSource.of(webp))) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {
@@ -86,7 +86,7 @@ class ImageIoSequenceTest {
         return result;
     }
 
-    private static int loopCount(byte[] webp) {
+    private static int loopCount(byte[] webp) throws IOException, InterruptedException {
         try (var reader = Images.openAnimation(MediaSource.of(webp))) {
             return reader.loopCount();
         }
@@ -94,7 +94,7 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("writes the bytes of the registry's animation writer, 100 ms per frame without metadata")
-    void sameBytes() throws IOException {
+    void sameBytes() throws IOException, InterruptedException {
         var frames = frames(true);
         var images = frames.stream().map(frame -> new IIOImage(frame, null, null)).toList();
         assertTrue(webpWriter().canWriteSequence());
@@ -112,7 +112,7 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("keeps the delays and loop count of a WebP animation read through ImageIO")
-    void smaltMetadata() throws IOException {
+    void smaltMetadata() throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = Images.openAnimationWriter(ImageFormat.WEBP, 48, 32,
                 ImageEncoderOptions.lossless().toBuilder().loopCount(3).build(), sink)) {
@@ -139,7 +139,7 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("takes the delays and loop count of the JDK GIF reader's metadata")
-    void gifMetadata() throws IOException {
+    void gifMetadata() throws IOException, InterruptedException {
         var gifWriter = ImageIO.getImageWritersByFormatName("gif").next();
         var gif = new ByteArrayOutputStream();
         try (var output = ImageIO.createImageOutputStream(gif)) {

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -131,13 +132,14 @@ class H264RobustnessTest {
         return sources().flatMap(source -> Stream.of(Arguments.of(source, 1), Arguments.of(source, 3)));
     }
 
-    private static final Consumer<VideoFrame> DISCARD = frame -> {
+    private static final Throwing.Consumer<VideoFrame> DISCARD = frame -> {
     };
 
     /** Decodes packets, tolerating {@link MediaException} only, then optionally the clean stream. */
-    private static List<byte[]> decodeHostile(VideoTrack track, List<Packet> packets, List<Packet> clean, int threads) {
+    private static List<byte[]> decodeHostile(VideoTrack track, List<Packet> packets, List<Packet> clean, int threads)
+            throws Exception {
         var frames = new ArrayList<byte[]>();
-        Consumer<VideoFrame> collect = frame -> frames.add(H264TestStreams.serialize((com.github.auties00.smalt.image.YuvPicture) frame.picture()));
+        Throwing.Consumer<VideoFrame> collect = frame -> frames.add(H264TestStreams.serialize((com.github.auties00.smalt.image.YuvPicture) frame.picture()));
         H264Decoder decoder;
         try {
             decoder = new H264Decoder(track, H264DecoderOptions.builder().threads(threads).build());
@@ -177,7 +179,8 @@ class H264RobustnessTest {
     }
 
     private static void runTrials(Source source, int threads, int trials, long seed,
-                                  java.util.function.BiFunction<Random, List<List<byte[]>>, List<Packet>> mutation) {
+                                  java.util.function.BiFunction<Random, List<List<byte[]>>, List<Packet>> mutation)
+            throws Exception {
         var units = source.units();
         var clean = annexB(units);
         var track = H264TestStreams.track(Optional.empty(), Optional.empty());
@@ -208,7 +211,7 @@ class H264RobustnessTest {
     @ParameterizedTest(name = "{0}, {1} threads")
     @MethodSource("configurations")
     @DisplayName("survives random bit flips in slices")
-    void bitFlips(Source source, int threads) {
+    void bitFlips(Source source, int threads) throws Exception {
         runTrials(source, threads, 120, 1, (random, units) -> {
             var packets = new ArrayList<Packet>();
             for (var unit : units) {
@@ -225,7 +228,7 @@ class H264RobustnessTest {
     @ParameterizedTest(name = "{0}, {1} threads")
     @MethodSource("configurations")
     @DisplayName("survives corrupt parameter sets and NAL headers")
-    void parameterSets(Source source, int threads) {
+    void parameterSets(Source source, int threads) throws Exception {
         runTrials(source, threads, 150, 2, (random, units) -> {
             var packets = new ArrayList<Packet>();
             for (var unit : units) {
@@ -251,7 +254,7 @@ class H264RobustnessTest {
     @ParameterizedTest(name = "{0}, {1} threads")
     @MethodSource("configurations")
     @DisplayName("survives truncated packets")
-    void truncation(Source source, int threads) {
+    void truncation(Source source, int threads) throws Exception {
         runTrials(source, threads, 80, 3, (random, units) -> {
             var packets = new ArrayList<Packet>();
             for (var packet : annexB(units)) {
@@ -266,7 +269,7 @@ class H264RobustnessTest {
     @ParameterizedTest(name = "{0}, {1} threads")
     @MethodSource("configurations")
     @DisplayName("survives dropped, duplicated and reordered packets")
-    void packetOrder(Source source, int threads) {
+    void packetOrder(Source source, int threads) throws Exception {
         runTrials(source, threads, 80, 4, (random, units) -> {
             var packets = new ArrayList<>(annexB(units));
             for (var i = 0; i < 4 && packets.size() > 1; i++) {
@@ -289,7 +292,7 @@ class H264RobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("sources")
     @DisplayName("decodes a repeated picture as a new picture with several threads, as on one thread")
-    void repeatedPicture(Source source) {
+    void repeatedPicture(Source source) throws Exception {
         // Each picture is sent twice in a row: the copy repeats the slice headers of the picture before it, so only
         // the repeated first macroblock makes it a new picture, which the decoder must see whatever its threads.
         var packets = new ArrayList<Packet>();
@@ -308,7 +311,7 @@ class H264RobustnessTest {
     @ParameterizedTest(name = "{0}, {1} threads")
     @MethodSource("configurations")
     @DisplayName("survives garbage NAL units between valid ones")
-    void garbage(Source source, int threads) {
+    void garbage(Source source, int threads) throws Exception {
         runTrials(source, threads, 80, 5, (random, units) -> {
             var packets = new ArrayList<Packet>();
             for (var unit : units) {
@@ -441,7 +444,7 @@ class H264RobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("sources")
     @DisplayName("repeated access units and slices decode with frame threads as on the calling thread")
-    void repeatedUnits(Source source) {
+    void repeatedUnits(Source source) throws Exception {
         var units = source.units();
         // the first access unit twice in a row (an IDR whose header repeats the previous picture's), then the
         // stream with the second slice of every picture that has several repeated after it

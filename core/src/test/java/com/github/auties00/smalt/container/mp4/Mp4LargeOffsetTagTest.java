@@ -8,6 +8,7 @@ import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -83,7 +84,7 @@ class Mp4LargeOffsetTagTest {
             return count;
         }
 
-        byte[] bytes(long position, int length) {
+        byte[] bytes(long position, int length) throws IOException, InterruptedException {
             var out = new byte[length];
             readFully(position, out, 0, length);
             return out;
@@ -146,7 +147,7 @@ class Mp4LargeOffsetTagTest {
     record Box(String type, long offset, long size, int header) {
     }
 
-    static List<Box> topLevel(SparseSource source) {
+    static List<Box> topLevel(SparseSource source) throws IOException, InterruptedException {
         var result = new ArrayList<Box>();
         var position = 0L;
         while (source.size() - position >= 8) {
@@ -212,12 +213,12 @@ class Mp4LargeOffsetTagTest {
         return data;
     }
 
-    static byte[] moovOf(SparseSource source) {
+    static byte[] moovOf(SparseSource source) throws IOException, InterruptedException {
         var moov = topLevel(source).stream().filter(box -> box.type().equals("moov")).findFirst().orElseThrow();
         return source.bytes(moov.offset(), (int) moov.size());
     }
 
-    static void assertSamples(SparseSource output, int count) {
+    static void assertSamples(SparseSource output, int count) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(output)) {
             var video = new ArrayList<byte[]>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -234,7 +235,7 @@ class Mp4LargeOffsetTagTest {
 
     @Test
     @DisplayName("promotes stco to co64 when a growing moov pushes chunks past 4 GiB")
-    void promotes() {
+    void promotes() throws IOException, InterruptedException {
         var probe = concat(ftyp(), movie(table("stco", 0, 1, 0, 0, 0)));
         var mdatStart = (long) probe.length;
         long[] chunks = {mdatStart + 8, 0xFFFFF000L, 0xFFFFFF40L};
@@ -268,7 +269,7 @@ class Mp4LargeOffsetTagTest {
 
     @Test
     @DisplayName("keeps 32-bit offsets when the shifted chunks still fit")
-    void staysNarrow() {
+    void staysNarrow() throws IOException, InterruptedException {
         var probe = concat(ftyp(), movie(table("stco", 0, 1, 0, 0)));
         var mdatStart = (long) probe.length;
         long[] chunks = {mdatStart + 8, 0xFFFF0000L};
@@ -291,7 +292,7 @@ class Mp4LargeOffsetTagTest {
 
     @Test
     @DisplayName("gives a chapter track placed past 4 GiB a 64-bit chunk offset")
-    void chapterTrackPastFourGiB() {
+    void chapterTrackPastFourGiB() throws IOException, InterruptedException {
         var mdatStart = (long) ftyp().length;
         long[] chunks = {mdatStart + 16, 0x100000000L, 0x100000100L};
         var end = chunks[2] + SAMPLE;

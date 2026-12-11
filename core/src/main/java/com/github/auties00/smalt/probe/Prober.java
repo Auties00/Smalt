@@ -30,6 +30,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -67,12 +68,13 @@ final class Prober {
      * @param source the input
      * @param options the probe options
      * @return the description
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the input is neither a recognized image nor a
      * recognized container
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static MediaInfo probe(MediaSource source, ProbeOptions options) {
+    static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var size = source.size();
@@ -101,7 +103,8 @@ final class Prober {
      * @param options the probe options
      * @return the description
      */
-    private static MediaInfo describe(Demuxer demuxer, long size, ProbeOptions options) {
+    private static MediaInfo describe(Demuxer demuxer, long size, ProbeOptions options) throws IOException,
+            InterruptedException {
         var tracks = demuxer.tracks();
         var firstFrames = options.readFirstFrames() ? firstKeyFrames(demuxer, tracks) : Map.<Integer, byte[]>of();
         var statistics = TrackStatistics.of(demuxer);
@@ -189,7 +192,8 @@ final class Prober {
      * @param tracks the tracks to look for a key frame of
      * @return the first key frame of each such track, by track identifier
      */
-    private static Map<Integer, byte[]> firstKeyFrames(Demuxer demuxer, List<Track> tracks) {
+    private static Map<Integer, byte[]> firstKeyFrames(Demuxer demuxer, List<Track> tracks)
+            throws IOException, InterruptedException {
         var wanted = new HashMap<Integer, Codec>();
         for (var track : tracks) {
             if (track instanceof VideoTrack video && needsKeyFrame(video)

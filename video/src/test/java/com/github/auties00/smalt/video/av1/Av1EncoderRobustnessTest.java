@@ -54,7 +54,8 @@ class Av1EncoderRobustnessTest {
         return out;
     }
 
-    private static List<Packet> encode(Av1EncoderOptions options, int width, int height, List<YuvPicture> pictures) {
+    private static List<Packet> encode(Av1EncoderOptions options, int width, int height, List<YuvPicture> pictures)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -66,7 +67,7 @@ class Av1EncoderRobustnessTest {
         return packets;
     }
 
-    private static int decode(Av1Encoder encoder, List<Packet> packets, int width, int height) {
+    private static int decode(Av1Encoder encoder, List<Packet> packets, int width, int height) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(encoder.timeBase())
                 .codecConfig(encoder.codecConfig().orElse(null)).width(width).height(height).build();
         var count = new int[1];
@@ -81,7 +82,7 @@ class Av1EncoderRobustnessTest {
     @ParameterizedTest(name = "{0}x{1}")
     @CsvSource({"1, 1", "2, 2", "7, 3", "8, 8", "16, 72", "65, 33", "130, 9", "17, 200"})
     @DisplayName("tiny and odd sizes encode and decode")
-    void sizes(int width, int height) {
+    void sizes(int width, int height) throws Exception {
         var pictures = noise(width, height, 4, width * 31L + height);
         var packets = encode(Av1EncoderOptions.forRealtime().toBuilder().bitrate(64_000).dropFrames(false)
                 .build(), width,
@@ -91,7 +92,7 @@ class Av1EncoderRobustnessTest {
 
     @Test
     @DisplayName("flat pictures, noise and a scene cut encode and decode")
-    void content() {
+    void content() throws Exception {
         var pictures = new ArrayList<YuvPicture>();
         pictures.addAll(flat(160, 96, 12));
         pictures.addAll(noise(160, 96, 6, 5));
@@ -103,7 +104,7 @@ class Av1EncoderRobustnessTest {
     @ParameterizedTest(name = "q {0} to {1}")
     @CsvSource({"0, 0", "63, 63", "0, 10", "50, 63"})
     @DisplayName("the quantizer extremes encode and decode")
-    void quantizers(int min, int max) {
+    void quantizers(int min, int max) throws Exception {
         var pictures = Vp9TestVideo.synthesize(96, 64, 6);
         var packets = encode(Av1EncoderOptions.builder().quantizers(min, max).bitrate(150_000).build(), 96, 64,
                 pictures);
@@ -113,7 +114,7 @@ class Av1EncoderRobustnessTest {
     @ParameterizedTest
     @EnumSource(Av1EncoderSpeed.class)
     @DisplayName("every speed with every option switched encodes and decodes")
-    void options(Av1EncoderSpeed speed) {
+    void options(Av1EncoderSpeed speed) throws Exception {
         var pictures = Vp9TestVideo.synthesize(320, 176, 16);
         var options = Av1EncoderOptions.builder().speed(speed).errorResilient(true)
                 .adaptiveQuantization(false).keyframeInterval(7).tileColumnsLog2(2)
@@ -125,7 +126,7 @@ class Av1EncoderRobustnessTest {
 
     @Test
     @DisplayName("the rate settles on the target over a long run")
-    void rate() {
+    void rate() throws Exception {
         var pictures = Vp9TestVideo.synthesize(320, 240, 30);
         var frames = new ArrayList<YuvPicture>();
         for (var i = 0; i < 180; i++) {

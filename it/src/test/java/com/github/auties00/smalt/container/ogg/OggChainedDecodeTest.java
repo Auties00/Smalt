@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -47,7 +48,7 @@ class OggChainedDecodeTest {
     }
 
     /** Returns the packets of one track read after a seek to {@code micros}, or from the start when it is {@code null}. */
-    static List<Packet> packets(byte[] file, int trackId, Long micros) {
+    static List<Packet> packets(byte[] file, int trackId, Long micros) throws IOException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             if (micros != null) {
                 demuxer.seek(micros);
@@ -74,7 +75,7 @@ class OggChainedDecodeTest {
 
     @Test
     @DisplayName("returns after a seek into every link the samples a decode from the start returns from the target on")
-    void seekDecodesExactly() {
+    void seekDecodesExactly() throws Exception {
         var file = chain();
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             assertEquals(3, demuxer.links().size());

@@ -38,7 +38,7 @@ class BitExactTest {
     @MethodSource("matrix")
     @DisplayName("ffmpeg decodes the stream to exactly the encoder's reconstruction")
     void bitExact(H264Profile profile, H264EncoderSpeed speed, int width, int height, int frames, int threads, double aq,
-                  H264RateControl rc, int quality) {
+                  H264RateControl rc, int quality) throws Exception {
         var bitrate = Math.max(20_000, width * height * 30 / 8);
         var config = EncoderHarness.config(width, height, profile, speed, rc, bitrate, quality, threads);
         var pictures = EncoderHarness.sequence(width, height, frames, width * 31L + height, 3.0);

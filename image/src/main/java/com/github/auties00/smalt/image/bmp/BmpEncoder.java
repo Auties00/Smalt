@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.ops.QuantizeOptions;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -84,8 +85,11 @@ public final class BmpEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
      * @see #encode(Picture, BmpEncoderOptions)
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, BmpEncoderOptions.defaults());
     }
 
@@ -95,11 +99,13 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the layout, compression, header, color profile and quantization settings
      * @return the complete file
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(Picture picture, BmpEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encode(picture, options, sink);
         return sink.toByteArray();
@@ -114,12 +120,13 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the layout, compression, header, color profile and quantization settings
      * @param sink the output, written from its position; not closed
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, BmpEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
@@ -268,7 +275,7 @@ public final class BmpEncoder {
          *
          * @param sink the output
          */
-        void write(MediaSink sink) {
+        void write(MediaSink sink) throws IOException, InterruptedException {
             var width = picture.width();
             var height = picture.height();
             if (bitCount <= 8) {
@@ -397,7 +404,7 @@ public final class BmpEncoder {
          * @param sink the output
          * @param stride the stored row size in bytes
          */
-        private void writeRows(MediaSink sink, int stride) {
+        private void writeRows(MediaSink sink, int stride) throws IOException, InterruptedException {
             var height = picture.height();
             var rowsPerChunk = Math.max(1, CHUNK / stride);
             var chunk = new byte[stride * Math.min(rowsPerChunk, height)];

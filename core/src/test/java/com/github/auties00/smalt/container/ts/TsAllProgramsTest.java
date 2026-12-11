@@ -6,9 +6,11 @@ import com.github.auties00.smalt.container.ThirdPartyDemux;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +38,7 @@ class TsAllProgramsTest {
     private static final TsDemuxerOptions ALL = TsDemuxerOptions.builder().allPrograms().build();
 
     /** Opens a demuxer of every program. */
-    private static final Function<MediaSource, Demuxer> ALL_PROGRAMS = source -> new TsDemuxer(source, ALL);
+    private static final Throwing.Function<MediaSource, Demuxer> ALL_PROGRAMS = source -> new TsDemuxer(source, ALL);
 
     /**
      * An H.264 video and two MPEG audio tones that ffmpeg writes as two programs sharing the video: program 1 the
@@ -70,7 +72,7 @@ class TsAllProgramsTest {
 
     @Test
     @DisplayName("exposes both programs of an ISDB broadcast capture as ffprobe lists them, each as read alone")
-    void broadcastCapture() {
+    void broadcastCapture() throws Exception {
         // TSDuck's ISDB-T capture: 204-byte packets, programs 23608 (one-seg) and 23584 (H.264, LATM, ARIB captions)
         var file = Conformance.vector("tsduck-test-170.ts");
         var ours = ThirdPartyDemux.assertTransportStream(file, ALL_PROGRAMS);
@@ -93,7 +95,7 @@ class TsAllProgramsTest {
 
     @Test
     @DisplayName("exposes a stream two programs list once, as a track of the first, and the other streams of both")
-    void sharedStream() {
+    void sharedStream() throws Exception {
         var file = sharedVideo();
         var probed = TsProgramsTest.ffprobePrograms(file);
         assertEquals("256,257", probed.get(1).get("streams"));
@@ -128,7 +130,7 @@ class TsAllProgramsTest {
 
     @Test
     @DisplayName("seeks every program together: each track resumes at its key frame at or before the target")
-    void seek() {
+    void seek() throws Exception {
         var file = sharedVideo();
         var whole = ContainerProbe.demux(file, ALL_PROGRAMS);
         try (var demuxer = new TsDemuxer(MediaSource.of(file), ALL)) {
@@ -171,7 +173,8 @@ class TsAllProgramsTest {
      * Asserts that each program read alone exposes a subset of the tracks of the read of every program, with the
      * same packets: the same payloads at the same distances from the first.
      */
-    private static void assertEachProgramAlone(Path file, ContainerProbe.Demuxed all, TsDemuxer demuxer) {
+    private static void assertEachProgramAlone(Path file, ContainerProbe.Demuxed all, TsDemuxer demuxer)
+            throws Exception {
         var covered = new HashSet<Integer>();
         for (var program : demuxer.exposedPrograms()) {
             var options = TsDemuxerOptions.builder().program(program.number()).build();

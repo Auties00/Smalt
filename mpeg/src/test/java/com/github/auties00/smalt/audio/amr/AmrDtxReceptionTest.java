@@ -99,7 +99,7 @@ class AmrDtxReceptionTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("cases")
     @DisplayName("decodes clean and damaged comfort noise streams like the 3GPP reference decoder")
-    void reference(AmrMode mode, Damage damage) {
+    void reference(AmrMode mode, Damage damage) throws Exception {
         var codec = mode.codec();
         var frames = AmrTestSupport.encode(AmrEncoderOptions.of(mode).toBuilder().dtx(true).build(),
                 signal(mode.sampleRate()));

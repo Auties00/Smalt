@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.image.avif.AvifDecoder;
 import com.github.auties00.smalt.video.av1.internal.Av1Picture;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -49,12 +50,12 @@ public class AvifDecoderBenchmark {
     }
 
     @Benchmark
-    public Picture decode() {
+    public Picture decode() throws IOException, InterruptedException {
         return AvifDecoder.decode(MediaSource.of(data)).picture();
     }
 
     @Benchmark
-    public Picture baseline() {
+    public Picture baseline() throws IOException, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT);
         var plan = StillPlan.of(source, file, file.primaryItem(), MediaLimits.DEFAULT);
@@ -92,7 +93,8 @@ public class AvifDecoderBenchmark {
 
     private static Av1Picture decode(ItemDecoder decoder, MediaSource source,
                                                                                HeifFile file,
-                                                                               com.github.auties00.smalt.internal.heif.HeifItem item) {
+                                                                               com.github.auties00.smalt.internal.heif.HeifItem item)
+            throws IOException, InterruptedException {
         return decoder.decodeItem(item.property(HeifProperty.Av1Configuration.class),
                 file.readItem(source, item, MediaLimits.DEFAULT), 0, HeifProperty.LayerSelector.ALL_LAYERS);
     }

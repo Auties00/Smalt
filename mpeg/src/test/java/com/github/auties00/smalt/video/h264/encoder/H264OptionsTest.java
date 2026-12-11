@@ -232,7 +232,7 @@ class H264OptionsTest {
 
         @Test
         @DisplayName("a real-time decoder outputs each access unit's picture before decode returns")
-        void lowDelay() {
+        void lowDelay() throws Exception {
             var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000)).width(32)
                     .height(32).build();
             try (var encoder = new H264Encoder(32, 32, H264EncoderOptions.forRealtime());

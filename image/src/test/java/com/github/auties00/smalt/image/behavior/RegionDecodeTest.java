@@ -25,6 +25,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.testkit.image.RegionAsserts;
@@ -98,7 +99,7 @@ class RegionDecodeTest {
     }
 
     static Stream<DynamicTest> cases(Map<String, byte[]> files,
-                                     BiFunction<MediaSource, ImageDecoderOptions, DecodedImage> decoder,
+                                     Throwing.BiFunction<MediaSource, ImageDecoderOptions, DecodedImage> decoder,
                                      List<ImageDecoderOptions> optionSets) {
         return files.entrySet().stream().flatMap(entry -> optionSets.stream().map(options -> DynamicTest.dynamicTest(
                 entry.getKey() + " " + options, () -> {
@@ -162,7 +163,7 @@ class RegionDecodeTest {
 
     @Test
     @DisplayName("a WebP region decodes only down to its last row, under limits that bound those rows")
-    void webpRows() {
+    void webpRows() throws IOException, InterruptedException {
         var data = WebpEncoder.encode(picture(800, 1200, false, 8), WebpEncoderOptions.lossy(70));
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(800 * 300).build())
                 .build();
@@ -177,7 +178,7 @@ class RegionDecodeTest {
 
     @TestFactory
     @DisplayName("a region of a PNG, GIF, BMP, ICO or JPEG XL image equals the crop of the whole image")
-    Stream<DynamicTest> cropping() {
+    Stream<DynamicTest> cropping() throws IOException, InterruptedException {
         var rgba = picture(77, 51, true, 9);
         var png = new LinkedHashMap<String, byte[]>(samples("png"));
         png.put("rgba", PngEncoder.encode(rgba));
@@ -211,7 +212,7 @@ class RegionDecodeTest {
 
     @Test
     @DisplayName("every page of an icon decodes the region")
-    void iconPages() {
+    void iconPages() throws IOException, InterruptedException {
         var data = IcoEncoder.encode(List.of(picture(48, 48, true, 13), picture(32, 32, true, 14)),
                 IcoEncoderOptions.defaults());
         var region = new Region(3, 5, 10, 9);

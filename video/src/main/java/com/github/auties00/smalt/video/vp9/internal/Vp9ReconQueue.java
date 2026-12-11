@@ -48,7 +48,7 @@ final class Vp9ReconQueue {
     /**
      * The hand-over counters: row 0 counts the parsed rows, row 1 the reconstructed rows.
      */
-    private final Vp9Wavefront gate = new Vp9Wavefront(2, false);
+    private final Vp9Wavefront gate = new Vp9Wavefront(2);
 
     /**
      * The number of rows the parsing thread has started, touched by that thread only.

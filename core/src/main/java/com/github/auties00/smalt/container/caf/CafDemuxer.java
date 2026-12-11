@@ -23,6 +23,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
@@ -189,13 +190,14 @@ public final class CafDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file is not a valid CAF file
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read, or a stream holds a
      * packet table after the data it describes
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public CafDemuxer(MediaSource source) throws MediaException {
+    public CafDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -204,17 +206,19 @@ public final class CafDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file is not a valid CAF file
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read, or a stream holds a
      * packet table after the data it describes
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public CafDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public CafDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private CafDemuxer(MediaSource source, MediaLimits limits) {
+    private CafDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         try {
@@ -419,7 +423,7 @@ public final class CafDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @return the parsed values
      */
-    private Header parse(SourceReader reader, MediaLimits limits) {
+    private Header parse(SourceReader reader, MediaLimits limits) throws IOException, InterruptedException {
         if (reader.fourCc() != 0x63616666) {
             throw new MediaException.Malformed("not a CAF file");
         }
@@ -535,7 +539,8 @@ public final class CafDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @return the description
      */
-    private static Description description(SourceReader reader, MediaLimits limits) {
+    private static Description description(SourceReader reader, MediaLimits limits) throws IOException,
+            InterruptedException {
         var rate = Double.longBitsToDouble(reader.u64be());
         var formatId = reader.fourCc();
         var flags = reader.u32be();
@@ -562,7 +567,8 @@ public final class CafDemuxer implements Demuxer {
      * @param previous the body of an earlier chunk of the kind, or {@code null}
      * @return the body, {@code previous} when there was one, or {@code null} when the chunk is too large or truncated
      */
-    private static byte[] small(SourceReader reader, long chunkSize, byte[] previous) {
+    private static byte[] small(SourceReader reader, long chunkSize, byte[] previous) throws IOException,
+            InterruptedException {
         if (previous != null || chunkSize > MAX_SMALL_CHUNK || chunkSize > reader.remaining()) {
             return previous;
         }
@@ -903,7 +909,7 @@ public final class CafDemuxer implements Demuxer {
      *
      * @return the payload, or {@code null} when there is no packet or it is truncated
      */
-    private byte[] firstPacket() {
+    private byte[] firstPacket() throws IOException, InterruptedException {
         if (frames == null || packetCount == 0) {
             return null;
         }
@@ -914,11 +920,12 @@ public final class CafDemuxer implements Demuxer {
     /**
      * {@inheritDoc}
      *
+     * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Io {@inheritDoc}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             if (packetIndex >= packetCount) {
                 return null;

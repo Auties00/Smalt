@@ -15,6 +15,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.metadata.XmpValue;
 
+import java.io.IOException;
 import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -89,13 +90,16 @@ public final class ImageMetadataEditor {
      * @param edit the change
      * @return the edited image; the input when the edit changes nothing
      * @throws NullPointerException if an argument is {@code null}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the image structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized or cannot store the
      * change
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      * edit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] apply(byte[] image, ImageMetadataEdit edit) throws MediaException {
+    public static byte[] apply(byte[] image, ImageMetadataEdit edit) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(image, "image");
         Objects.requireNonNull(edit, "edit");
         return ImageFiles.guard(() -> {
@@ -115,14 +119,16 @@ public final class ImageMetadataEditor {
      * @param sink   the destination, written from its current position; not closed
      * @param edit   the change
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws IOException            if reading or writing fails
      * @throws MediaException.Malformed     if the image structure is corrupt
      * @throws MediaException.Unsupported   if the format is not recognized or cannot store the
      *                                      change
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      *                                      edit
-     * @throws MediaException.Io            if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static void apply(MediaSource source, MediaSink sink, ImageMetadataEdit edit) throws MediaException {
+    public static void apply(MediaSource source, MediaSink sink, ImageMetadataEdit edit) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(edit, "edit");
@@ -145,14 +151,16 @@ public final class ImageMetadataEditor {
      * @param file the image file
      * @param edit the change
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws IOException            if reading or writing fails
      * @throws MediaException.Malformed     if the image structure is corrupt
      * @throws MediaException.Unsupported   if the format is not recognized or cannot store the
      *                                      change
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      *                                      edit
-     * @throws MediaException.Io            if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static void apply(Path file, ImageMetadataEdit edit) throws MediaException {
+    public static void apply(Path file, ImageMetadataEdit edit) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(edit, "edit");
         ImageFiles.guard(() -> FileEdits.apply(file, true, source -> {
@@ -167,10 +175,12 @@ public final class ImageMetadataEditor {
      * @param image the complete image file
      * @return the edited image
      * @throws NullPointerException if {@code image} is {@code null}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the image structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] stripLocation(byte[] image) throws MediaException {
+    public static byte[] stripLocation(byte[] image) throws IOException, MediaException, InterruptedException {
         return apply(image, ImageMetadataEdit.stripLocation());
     }
 
@@ -180,10 +190,12 @@ public final class ImageMetadataEditor {
      * @param image the complete image file
      * @return the edited image
      * @throws NullPointerException if {@code image} is {@code null}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the image structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] stripAll(byte[] image) throws MediaException {
+    public static byte[] stripAll(byte[] image) throws IOException, MediaException, InterruptedException {
         return apply(image, ImageMetadataEdit.stripAll());
     }
 
@@ -193,10 +205,12 @@ public final class ImageMetadataEditor {
      * @param file the parsed file
      * @param edit the edit to apply
      * @return the plan of the whole output
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the edit adds a C2PA manifest store to a format that
      * cannot hold one, or the format cannot store another change
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static EditPlan plan(ImageFile file, ImageMetadataEdit edit) {
+    private static EditPlan plan(ImageFile file, ImageMetadataEdit edit) throws IOException, InterruptedException {
         var metadata = file.metadata();
         if (edit.c2pa() instanceof Change.Replace && !file.holdsC2pa()) {
             throw ImageFiles.unsupported(metadata.format(), "a C2PA manifest store");
@@ -215,7 +229,7 @@ public final class ImageMetadataEditor {
      * @param edit the edit to apply
      * @return the resolved metadata
      */
-    static Resolved resolve(ImageMetadata current, ImageMetadataEdit edit) {
+    static Resolved resolve(ImageMetadata current, ImageMetadataEdit edit) throws IOException, InterruptedException {
         var exif = resolveExif(current, edit);
         var xmp = resolveXmp(current, edit);
         var iptc = resolveIptc(current, edit);
@@ -242,9 +256,12 @@ public final class ImageMetadataEditor {
      * @param current the metadata of the file
      * @param edit the edit to apply
      * @return the change, with the new block when replaced
+     * @throws IOException if reading the source fails
      * @throws MediaException.CapacityExceeded if a JPEG file's new block does not fit a segment
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static Change<byte[]> resolveExif(ImageMetadata current, ImageMetadataEdit edit) {
+    private static Change<byte[]> resolveExif(ImageMetadata current, ImageMetadataEdit edit) throws IOException,
+            InterruptedException {
         var original = current.rawExif();
         ExifData base;
         switch (edit.exif()) {

@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.exception.MediaException;
-
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
@@ -20,18 +19,22 @@ import java.util.Objects;
  * own. Writes go to the {@linkplain #position() position} and advance it. A
  * {@linkplain #isSeekable() seekable} sink can be repositioned to rewrite earlier bytes, as a
  * muxer does to patch a size or an index once the media data is written; a streaming sink only
- * appends, so a muxer that must seek rejects it with {@link MediaException.Unsupported}, while
+ * appends, so a muxer that must seek rejects it with {@link IllegalArgumentException}, while
  * streaming muxers (Ogg, fast-start MP4, remuxing) accept it.
  *
- * <p>A sink is used by one writer at a time and is not thread-safe.
+ * <p>A sink is used by one writer at a time and is not thread-safe. The writer a sink is given to, such as a
+ * muxer or an image encoder, neither finishes nor closes it: its owner calls {@link #finish()} once the writer is
+ * done, which commits the output, and then {@link #close()}, which only releases what the sink holds. Closing a
+ * sink that was not finished abandons the output; it never waits for anything to be written.
  *
  * @implSpec
  * Implementations must write every remaining byte of the buffer passed to
- * {@link #write(ByteBuffer)}, must translate every I/O failure into {@link MediaException.Io},
- * and must make {@link #close()} idempotent. A sink that cannot seek must accept
- * {@link #position(long)} with its current position, as a no-op, and reject any other position.
+ * {@link #write(ByteBuffer)}, must let every I/O failure propagate as the {@link IOException} it is, and must make
+ * {@link #close()} idempotent. A write that waits and is interrupted throws {@link InterruptedException}. A sink
+ * that cannot seek must accept {@link #position(long)} with its current position, as a no-op, and reject any other
+ * position.
  */
-public interface MediaSink extends AutoCloseable {
+public interface MediaSink extends Closeable {
     /**
      * Returns the position the next write starts at.
      *
@@ -39,9 +42,9 @@ public interface MediaSink extends AutoCloseable {
      * number of bytes before the next write, counted from the sink's creation.
      *
      * @return the position, non-negative
-     * @throws MediaException.Io if the position cannot be read
+     * @throws IOException if the position cannot be read
      */
-    long position();
+    long position() throws IOException;
 
     /**
      * Moves the position the next write starts at.
@@ -53,9 +56,10 @@ public interface MediaSink extends AutoCloseable {
      * @throws IllegalArgumentException if {@code position} is negative
      * @throws UnsupportedOperationException if the sink is not {@linkplain #isSeekable() seekable} and
      * {@code position} differs from {@link #position()}
-     * @throws MediaException.Io if the position cannot be changed
+     * @throws IOException if the position cannot be changed
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void position(long position);
+    void position(long position) throws IOException, InterruptedException;
 
     /**
      * Returns whether the sink can be repositioned to rewrite earlier bytes.
@@ -70,9 +74,10 @@ public interface MediaSink extends AutoCloseable {
      *
      * @param data the bytes to write, from its position to its limit; consumed by the call
      * @throws NullPointerException if {@code data} is {@code null}
-     * @throws MediaException.Io    if writing fails
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void write(ByteBuffer data);
+    void write(ByteBuffer data) throws IOException, InterruptedException;
 
     /**
      * Writes a range of a byte array at the position and advances the position past it.
@@ -82,9 +87,10 @@ public interface MediaSink extends AutoCloseable {
      * @param length the number of bytes to write
      * @throws NullPointerException      if {@code data} is {@code null}
      * @throws IndexOutOfBoundsException if the range is invalid
-     * @throws MediaException.Io         if writing fails
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    default void write(byte[] data, int offset, int length) {
+    default void write(byte[] data, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, data.length);
         write(ByteBuffer.wrap(data, offset, length));
     }
@@ -94,22 +100,38 @@ public interface MediaSink extends AutoCloseable {
      *
      * @param data the bytes
      * @throws NullPointerException if {@code data} is {@code null}
-     * @throws MediaException.Io    if writing fails
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    default void write(byte[] data) {
+    default void write(byte[] data) throws IOException, InterruptedException {
         write(data, 0, data.length);
     }
 
     /**
-     * Flushes buffered bytes and releases the resources held by this sink.
+     * Commits the output: writes what the sink still buffers and completes what it stands for, such as a file of
+     * a package that becomes visible.
      *
-     * <p>A sink created over a caller-owned channel or stream flushes it but does not close it; a
-     * sink that opened its own file closes it.
+     * <p>A sink over a caller-owned stream flushes the stream. The caller writes nothing after this call.
      *
-     * @throws MediaException.Io if flushing or closing fails
+     * @implSpec The default implementation does nothing, which suits a sink that writes every byte through.
+     *
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     */
+    default void finish() throws IOException, InterruptedException {
+    }
+
+    /**
+     * Releases the resources held by this sink, without writing anything.
+     *
+     * <p>A sink created over a caller-owned channel or stream releases nothing and leaves it open; a sink that
+     * opened its own file closes it. A sink that was not {@linkplain #finish() finished} abandons its output.
+     * Calling this method again does nothing.
+     *
+     * @throws IOException if releasing fails, such as closing a file the sink opened
      */
     @Override
-    void close();
+    void close() throws IOException;
 
     /**
      * Opens a sink that writes the file at {@code path}, creating it or truncating it.
@@ -120,17 +142,13 @@ public interface MediaSink extends AutoCloseable {
      * @param path the file to write
      * @return a sink over the file
      * @throws NullPointerException if {@code path} is {@code null}
-     * @throws MediaException.Io    if the file cannot be opened
+     * @throws IOException if the file cannot be opened
      */
-    static MediaSink of(Path path) {
+    static MediaSink of(Path path) throws IOException {
         Objects.requireNonNull(path, "path");
-        try {
-            var channel = FileChannel.open(path, StandardOpenOption.WRITE, StandardOpenOption.CREATE,
-                    StandardOpenOption.TRUNCATE_EXISTING);
-            return new ChannelMediaSink(channel, true);
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot open " + path, exception);
-        }
+        var channel = FileChannel.open(path, StandardOpenOption.WRITE, StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING);
+        return new ChannelMediaSink(channel, true);
     }
 
     /**
@@ -151,8 +169,8 @@ public interface MediaSink extends AutoCloseable {
      * Returns a streaming sink over a caller-owned output stream.
      *
      * <p>The sink is not seekable: it only appends, so only streaming muxers accept it. Its
-     * position counts the bytes written through it. {@link #close()} flushes the stream but does
-     * not close it.
+     * position counts the bytes written through it. {@link #finish()} flushes the stream; neither it nor
+     * {@link #close()} closes it.
      *
      * @param stream the stream to write
      * @return a sink over {@code stream}

@@ -5,7 +5,6 @@ package com.github.auties00.smalt.internal.font;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -218,12 +217,13 @@ abstract class ComplexShaper {
      *
      * @param name the resource name
      * @return the rows
+     * @throws InternalError if the resource bundled with this module is missing or unreadable
      */
     static List<String[]> read(String name) {
         var rows = new ArrayList<String[]>();
         try (var stream = ComplexShaper.class.getResourceAsStream(name)) {
             if (stream == null) {
-                throw new IllegalStateException("missing resource " + name);
+                throw new InternalError("missing resource " + name);
             }
             var reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
             for (var line = reader.readLine(); line != null; line = reader.readLine()) {
@@ -232,7 +232,7 @@ abstract class ComplexShaper {
                 }
             }
         } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            throw new InternalError("cannot read resource " + name, exception);
         }
         return rows;
     }

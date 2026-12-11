@@ -12,6 +12,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.metadata.XmpValue;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -102,7 +103,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("reads what exiftool wrote")
-        void readsExiftool(Case format) {
+        void readsExiftool(Case format) throws IOException, InterruptedException {
             var image = rich(format);
             var metadata = ImageMetadata.read(image);
             var exif = metadata.exif().orElseThrow();
@@ -128,7 +129,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("reads nothing from a file without metadata")
-        void empty() {
+        void empty() throws IOException, InterruptedException {
             var metadata = ImageMetadata.read(MetadataSupport.png());
             assertEquals(ImageFormat.PNG, metadata.format());
             assertTrue(metadata.isEmpty());
@@ -142,7 +143,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("strips the location and nothing else, keeping the pixels byte-identical")
-        void stripLocation(Case format) {
+        void stripLocation(Case format) throws IOException, InterruptedException {
             var image = rich(format);
             var edited = ImageMetadataEditor.stripLocation(image);
             assertArrayEquals(format.pixels().apply(image), format.pixels().apply(edited));
@@ -164,7 +165,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("strips everything but the color profile, keeping the pixels byte-identical")
-        void stripAll(Case format) {
+        void stripAll(Case format) throws IOException, InterruptedException {
             var image = rich(format);
             var edited = ImageMetadataEditor.stripAll(image);
             assertArrayEquals(format.pixels().apply(image), format.pixels().apply(edited));
@@ -186,7 +187,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("adds metadata to a bare file that exiftool and ffmpeg then read")
-        void addToBare(Case format) {
+        void addToBare(Case format) throws IOException, InterruptedException {
             var image = format.image().get();
             var exif = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, new ExifValue.Ascii("Grace"))
                     .withOrientation(Orientation.ROTATE_180);
@@ -216,7 +217,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("changes the orientation in EXIF and XMP")
-        void orientation(Case format) {
+        void orientation(Case format) throws IOException, InterruptedException {
             var image = MetadataSupport.exiftoolWrite("oriented." + extension(format), format.image().get(),
                     List.of("-EXIF:Orientation#=6", "-XMP-tiff:Orientation#=6"));
             var edited = ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll().toBuilder()
@@ -230,7 +231,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("keeps every byte when the edit changes nothing")
-        void identity(Case format) {
+        void identity(Case format) throws IOException, InterruptedException {
             var image = rich(format);
             assertSame(image, ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll()));
             assertArrayEquals(image, ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll().toBuilder()
@@ -244,7 +245,7 @@ class ImageMetadataTest {
     class Jpeg {
         @Test
         @DisplayName("reads the metadata of a file that ends before its image data, but does not edit it")
-        void noImageData() {
+        void noImageData() throws IOException, InterruptedException {
             // the start-of-image marker and a comment, then the end of the file
             var image = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xFE, 0, 4, 'h', 'i'};
             assertEquals(List.of("hi"), ImageMetadata.read(image).comments());
@@ -258,7 +259,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("splits a large XMP packet into Extended XMP and reads it back merged")
-        void extendedXmp() {
+        void extendedXmp() throws IOException, InterruptedException {
             var large = "x".repeat(100_000);
             var xmp = XmpPacket.empty().with(XmpPacket.DC, "title", "Big").with(XmpPacket.DC, "description", large);
             var edited = ImageMetadataEditor.apply(MetadataSupport.jpeg(), ImageMetadataEdit.keepAll().toBuilder()
@@ -274,7 +275,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("splits a large ICC profile into several APP2 segments")
-        void largeIcc() {
+        void largeIcc() throws IOException, InterruptedException {
             var profile = new byte[150_000];
             System.arraycopy(ColorProfile.displayP3().toByteArray(), 0, profile, 0, ColorProfile.displayP3().toByteArray().length);
             var edited = ImageMetadataEditor.apply(MetadataSupport.jpeg(), ImageMetadataEdit.keepAll().toBuilder()
@@ -284,7 +285,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("writes IPTC data, keeping the other Photoshop resources, with a fresh digest")
-        void iptc() {
+        void iptc() throws IOException, InterruptedException {
             var image = MetadataSupport.exiftoolWrite("iptc.jpg", MetadataSupport.jpeg(), List.of("-IPTC:City=Milano",
                     "-IPTC:Keywords=church"));
             var resolution = new PhotoshopResources.Resource("8BIM", 0x03ED, new byte[0], new byte[16]);
@@ -330,7 +331,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("keeps the secondary images of a Multi-Picture file reachable")
-        void multiPicture() {
+        void multiPicture() throws IOException, InterruptedException {
             var mpf = MultiPictureFixture.build(MetadataSupport.jpeg(), MetadataSupport.jpeg());
             assertTrue(MultiPictureFixture.secondaryIsReachable(mpf));
             var edited = ImageMetadataEditor.apply(mpf, ImageMetadataEdit.keepAll()
@@ -364,7 +365,7 @@ class ImageMetadataTest {
     class Png {
         @Test
         @DisplayName("writes and replaces text and comments")
-        void text() {
+        void text() throws IOException, InterruptedException {
             var edited = ImageMetadataEditor.apply(MetadataSupport.png(), ImageMetadataEdit.keepAll()
                     .toBuilder().text(Map.of("Title", "T\u00EBst", "Author", "\u4E2D\u6587"))
                             .comments(List.of("one", "two")).build());
@@ -378,7 +379,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("puts the profile before PLTE and drops a contradicting sRGB chunk")
-        void palette() {
+        void palette() throws IOException, InterruptedException {
             var image = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Fixtures.testImage("png",
                     32, 32, List.of("-pix_fmt", "pal8")));
             var edited = ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll().toBuilder()
@@ -397,7 +398,7 @@ class ImageMetadataTest {
     class Gif {
         @Test
         @DisplayName("writes XMP and comments that exiftool reads, keeping the image blocks")
-        void xmpAndComments() {
+        void xmpAndComments() throws IOException, InterruptedException {
             var image = MetadataSupport.gif();
             var edited = ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll()
                     .toBuilder().xmp(XmpPacket.empty().with(XmpPacket.DC, "title", "Gif title"))
@@ -423,7 +424,7 @@ class ImageMetadataTest {
     class HeifAndTiff {
         @Test
         @DisplayName("reads and strips the metadata of a TIFF file written by ffmpeg and exiftool")
-        void tiff() {
+        void tiff() throws IOException, InterruptedException {
             var image = MetadataSupport.exiftoolWrite("meta.tif", com.github.auties00.smalt.testkit.Fixtures.read(
                     com.github.auties00.smalt.testkit.Fixtures.testImage("tif", 32, 32, List.of())),
                     List.of("-EXIF:Artist=Tiff Artist", "-XMP-dc:Title=Tiff title", "-IPTC:City=Roma"));
@@ -446,7 +447,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("reads and edits the EXIF and XMP items of an AVIF file, keeping the image item")
-        void avif() {
+        void avif() throws IOException, InterruptedException {
             var avif = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Fixtures.testImage(
                     "avif", 64, 64, List.of("-c:v", "libaom-av1", "-still-picture", "1", "-cpu-used", "8")));
             var image = MetadataSupport.exiftoolWrite("meta.avif", avif, List.of("-EXIF:Artist=Avif Artist",
@@ -481,7 +482,7 @@ class ImageMetadataTest {
                     .build()));
         }
 
-        static byte[] primaryItem(byte[] heif) {
+        static byte[] primaryItem(byte[] heif) throws IOException, InterruptedException {
             var source = MediaSource.of(heif);
             var file = com.github.auties00.smalt.internal.heif.HeifFile.parse(source, com.github.auties00.smalt.MediaLimits.DEFAULT);
             return file.readItem(source, file.primaryItem(), com.github.auties00.smalt.MediaLimits.DEFAULT);
@@ -490,7 +491,7 @@ class ImageMetadataTest {
 
     @Test
     @DisplayName("XMP values the editor writes keep their RDF types")
-    void xmpTypes() {
+    void xmpTypes() throws IOException, InterruptedException {
         var xmp = XmpPacket.empty().with(XmpPacket.DC, "creator", XmpValue.ordered("A", "B"));
         var edited = ImageMetadataEditor.apply(MetadataSupport.jpeg(), ImageMetadataEdit.keepAll().toBuilder().xmp(xmp)
                 .build());
@@ -535,7 +536,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("an ICC profile with a missing or repeated chunk is absent, as the decoder reads it")
-        void incompleteProfile() {
+        void incompleteProfile() throws IOException, InterruptedException {
             var plain = com.github.auties00.smalt.image.jpeg.JpegEncoder.encode(
                     com.github.auties00.smalt.image.RgbaPicture.allocate(8, 8, false));
             var profile = ColorProfile.srgb().toByteArray();
@@ -555,7 +556,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "pad byte {0}")
         @org.junit.jupiter.params.provider.ValueSource(ints = {0x00, 0xFF})
         @DisplayName("every JPEG reader takes the EXIF identifier with either pad byte")
-        void exifIdentifier(int pad) {
+        void exifIdentifier(int pad) throws IOException, InterruptedException {
             var plain = com.github.auties00.smalt.image.jpeg.JpegEncoder.encode(
                     com.github.auties00.smalt.image.RgbaPicture.allocate(8, 8, false));
             var tiff = com.github.auties00.smalt.image.exif.ExifWriter.write(new ExifData(Map.of(ExifData.ORIENTATION,
@@ -585,7 +586,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("Extended XMP is merged only when its chunks cover the whole packet")
-        void extendedXmpCoverage() {
+        void extendedXmpCoverage() throws IOException, InterruptedException {
             var plain = com.github.auties00.smalt.image.jpeg.JpegEncoder.encode(
                     com.github.auties00.smalt.image.RgbaPicture.allocate(8, 8, false));
             var guid = "0123456789ABCDEF0123456789ABCDEF";

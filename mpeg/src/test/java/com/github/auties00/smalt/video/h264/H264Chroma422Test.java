@@ -141,14 +141,14 @@ class H264Chroma422Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma422Test#conformance")
         @DisplayName("decodes every frame bit-exactly")
-        void bitExact(Vector vector) {
+        void bitExact(Vector vector) throws Exception {
             assertGolden(vector.name(), H264HighBitDepthTest.decodeHashes(bitstream(vector), wide(1)));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma422Test#conformance")
         @DisplayName("decodes bit-exactly with four frame threads")
-        void threaded(Vector vector) {
+        void threaded(Vector vector) throws Exception {
             assertGolden(vector.name(), H264HighBitDepthTest.decodeHashes(bitstream(vector), wide(4)));
         }
     }
@@ -159,14 +159,14 @@ class H264Chroma422Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma422Test#encoded")
         @DisplayName("decodes every frame bit-exactly")
-        void bitExact(String name) {
+        void bitExact(String name) throws Exception {
             assertGolden(name, H264HighBitDepthTest.decodeHashes(resource(name), wide(1)));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma422Test#encoded")
         @DisplayName("decodes bit-exactly with four frame threads")
-        void threaded(String name) {
+        void threaded(String name) throws Exception {
             assertGolden(name, H264HighBitDepthTest.decodeHashes(resource(name), wide(4)));
         }
     }
@@ -250,7 +250,7 @@ class H264Chroma422Test {
         @ParameterizedTest(name = "PPH422I{0}_Panasonic_A")
         @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 3, 4, 5, 6, 7})
         @DisplayName("decodes every frame as FFmpeg does")
-        void matchesFfmpeg(int index) throws IOException {
+        void matchesFfmpeg(int index) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var name = "PPH422I" + index + "_Panasonic_A";
             byte[] stream;
@@ -288,19 +288,19 @@ class H264Chroma422Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma422Test#x264Settings")
         @DisplayName("decodes every frame as FFmpeg does, with one and four threads")
-        void matchesFfmpeg(String name, String pixelFormat, String parameters) {
+        void matchesFfmpeg(String name, String pixelFormat, String parameters) throws Exception {
             assertMatchesFfmpeg(name, pixelFormat, parameters, 192, 128);
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma422Test#croppedSettings")
         @DisplayName("decodes cropped pictures as FFmpeg does, with one and four threads")
-        void croppedMatchesFfmpeg(String name, String pixelFormat, String parameters) {
+        void croppedMatchesFfmpeg(String name, String pixelFormat, String parameters) throws Exception {
             assertMatchesFfmpeg(name, pixelFormat, parameters, 202, 116);
         }
 
         private static void assertMatchesFfmpeg(String name, String pixelFormat, String parameters, int width,
-                                                int height) {
+                                                int height) throws Exception {
             var stream = H264HighBitDepthTest.x264(pixelFormat, parameters, width, height);
             var expected = oracleFrames(stream, pixelFormat, width, height);
             assertEquals(12, expected.size(), "frames FFmpeg decoded");
@@ -323,7 +323,7 @@ class H264Chroma422Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264Chroma422Test#chroma422Formats")
         @DisplayName("crops on every side, at an odd top row, the frames FFmpeg decodes uncropped")
-        void croppedEverySide(String pixelFormat) {
+        void croppedEverySide(String pixelFormat) throws Exception {
             var uncropped = Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25"),
                     List.of("-frames:v", "6", "-pix_fmt", pixelFormat, "-c:v", "libx264", "-bf", "2", "-f", "h264"));
             // the same slices under a sequence parameter set that crops; the 4:2:2 crop unit is 2 luma columns
@@ -362,7 +362,7 @@ class H264Chroma422Test {
 
         @Test
         @DisplayName("rounds 10-bit 4:2:2 samples to 8 bits by default as min((v + 2) >> 2, 255)")
-        void roundsToEightBits() {
+        void roundsToEightBits() throws Exception {
             var stream = H264HighBitDepthTest.x264("yuv422p10le", "bframes=2:qp=12");
             var deep = H264HighBitDepthTest.decodePictures(stream, wide(1));
             var narrow = H264HighBitDepthTest.decodePictures(stream, H264DecoderOptions.defaults());
@@ -395,7 +395,7 @@ class H264Chroma422Test {
     class Output {
         @Test
         @DisplayName("hands out 4:2:2 pictures with full-height chroma planes")
-        void pictureFormat() {
+        void pictureFormat() throws Exception {
             for (var name : List.of("c8-cavlc", "c10-paff-wp")) {
                 for (var picture : H264HighBitDepthTest.decodePictures(resource(name), wide(1))) {
                     var format = picture instanceof Yuv16Picture deep ? deep.chromaFormat()
@@ -425,7 +425,7 @@ class H264Chroma422Test {
 
         @Test
         @DisplayName("follows a stream that switches between 4:2:0 and 4:2:2 at IDR pictures")
-        void formatSwitch() {
+        void formatSwitch() throws Exception {
             var input = List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25");
             var yuv420 = Fixtures.read(Fixtures.ffmpeg("h264", input, List.of("-frames:v", "6", "-pix_fmt", "yuv420p",
                     "-c:v", "libx264", "-bf", "2", "-f", "h264")));
@@ -458,7 +458,7 @@ class H264Chroma422Test {
     class Damage {
         @Test
         @DisplayName("conceals a lost slice of the first picture with mid-gray in the full-height chroma rows")
-        void concealedSlice() {
+        void concealedSlice() throws Exception {
             var nals = H264TestStreams.splitAnnexB(resource("c14-cavlc-mbaff-slices"));
             var lastSliceOfFirstPicture = -1;
             for (var i = 0; i < nals.size(); i++) {
@@ -498,7 +498,7 @@ class H264Chroma422Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("lostSlices")
         @DisplayName("conceals a lost slice of a P picture from the previous frame in the full-height chroma rows")
-        void concealedFromPrevious(String name, String source, int lostX, int lostY) {
+        void concealedFromPrevious(String name, String source, int lostX, int lostY) throws Exception {
             var stream = source.equals("x264")
                     ? Fixtures.read(H264HighBitDepthTest.x264("yuv422p", "bframes=0:slices=4:qp=24", 96, 64))
                     : resource(source);
@@ -591,7 +591,7 @@ class H264Chroma422Test {
 
         @Test
         @DisplayName("fills the field a lone field picture lacks with mid-gray in every chroma row of that field")
-        void missingField() {
+        void missingField() throws Exception {
             var nals = H264TestStreams.splitAnnexB(resource("c10-fields"));
             var complete = H264HighBitDepthTest.decodeChecked(nals, wide(1));
             var lone = H264HighBitDepthTest.decodeChecked(nals.subList(0, nals.size() - 1), wide(1));

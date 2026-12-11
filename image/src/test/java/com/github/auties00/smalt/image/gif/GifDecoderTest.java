@@ -10,6 +10,7 @@ import com.github.auties00.smalt.testkit.image.RasterTesting;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,13 +47,13 @@ class GifDecoderTest {
         }
     }
 
-    static List<Frame> frames(byte[] data) {
+    static List<Frame> frames(byte[] data) throws IOException, InterruptedException {
         try (var reader = GifDecoder.openAnimation(MediaSource.of(data), OPTIONS)) {
             return frames(reader);
         }
     }
 
-    static List<Frame> frames(AnimationReader reader) {
+    static List<Frame> frames(AnimationReader reader) throws IOException, InterruptedException {
         var list = new ArrayList<Frame>();
         for (var current = reader.read(); current != null; current = reader.read()) {
             list.add(new Frame(RasterTesting.tight(current.picture()), current.durationMillis()));
@@ -144,7 +145,7 @@ class GifDecoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("variants")
         @DisplayName("matches ffmpeg frame by frame")
-        void matches(String name, String filter, String loop) {
+        void matches(String name, String filter, String loop) throws IOException, InterruptedException {
             var file = Fixtures.ffmpeg("gif", List.of("-f", "lavfi", "-i", "testsrc2=size=120x68:rate=10:duration=2"),
                     List.of("-filter_complex", filter, "-loop", loop));
             var data = Fixtures.read(file);
@@ -171,7 +172,7 @@ class GifDecoderTest {
         @ValueSource(strings = {"mei-gif-mspaint-10x10.gif", "mei-gif-pbar-ani-invalid-XMP.gif",
                 "mei-gif-photoshop-8x12-32colors-alpha.gif"})
         @DisplayName("matches ffmpeg frame by frame on files of Paint, Photoshop and an animation with a broken XMP")
-        void thirdParty(String name) {
+        void thirdParty(String name) throws IOException, InterruptedException {
             var path = com.github.auties00.smalt.testkit.Conformance.vector(name);
             var data = Fixtures.read(path);
             Oracle.assume(Oracle.Tool.FFMPEG);
@@ -197,7 +198,7 @@ class GifDecoderTest {
         @ParameterizedTest(name = "minimum code size {0}")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
         @DisplayName("decodes every minimum code size browsers accept, growing codes to 12 bits and clearing when full")
-        void codeSizes(int minimumCodeSize) {
+        void codeSizes(int minimumCodeSize) throws IOException, InterruptedException {
             var colors = 1 << Math.min(8, minimumCodeSize);
             var palette = new int[Math.max(2, colors)];
             for (var i = 0; i < palette.length; i++) {
@@ -226,7 +227,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("keeps decoding 12-bit codes after the table fills without a clear code")
-        void deferredClear() {
+        void deferredClear() throws IOException, InterruptedException {
             var indices = new byte[512 * 512];
             new Random(9).nextBytes(indices);
             var palette = new int[256];
@@ -242,7 +243,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("stops an image at a code past the table, keeping the pixels decoded so far")
-        void invalidCode() {
+        void invalidCode() throws IOException, InterruptedException {
             var lzw = new GifFiles.BitWriter().write(4, 3).write(1, 3).write(2, 3).write(3, 3).write(7, 3).write(1, 3).write(5, 3).bytes();
             var data = GifFiles.create(4, 2, new int[]{0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF})
                     .imageData(0, 0, 4, 2, null, false, 2, lzw)
@@ -262,7 +263,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("handles the KwKwK case where a code refers to the entry being defined")
-        void kwkwk() {
+        void kwkwk() throws IOException, InterruptedException {
             var indices = new byte[]{1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
             var data = GifFiles.create(10, 1, PALETTE).image(0, 0, 10, 1, null, false, indices, 3, false).trailer().bytes();
             var frame = frames(data).getFirst();
@@ -274,7 +275,7 @@ class GifDecoderTest {
         @ParameterizedTest(name = "minimum code size {0}")
         @ValueSource(ints = {0, 12, 13, 255})
         @DisplayName("draws nothing for an image with an unusable minimum code size")
-        void unusableCodeSize(int size) {
+        void unusableCodeSize(int size) throws IOException, InterruptedException {
             var data = GifFiles.create(2, 2, PALETTE).imageData(0, 0, 2, 2, null, false, size, new byte[]{1, 2, 3})
                     .image(0, 0, 2, 2, null, false, new byte[]{1, 1, 1, 1}, 3, false).trailer().bytes();
             var frames = frames(data);
@@ -285,7 +286,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("keeps a literal code past 255 modulo 256, as browsers do")
-        void wideLiteral() {
+        void wideLiteral() throws IOException, InterruptedException {
             // minimum code size 9: clear 512, end 513, 10-bit codes; literal 257 is index 1, 259 index 3
             var lzw = new GifFiles.BitWriter().write(512, 10).write(257, 10).write(259, 10).write(513, 10).bytes();
             var data = GifFiles.create(2, 1, PALETTE).imageData(0, 0, 2, 1, null, false, 9, lzw).trailer().bytes();
@@ -296,7 +297,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("ignores data after the image's pixels and stops at the end code")
-        void excessData() {
+        void excessData() throws IOException, InterruptedException {
             var lzw = GifFiles.lzw(new byte[]{1, 2, 3, 4, 5, 6, 7, 0, 1, 2}, 3, false);
             var data = GifFiles.create(3, 2, PALETTE).imageData(0, 0, 3, 2, null, false, 3, lzw).trailer().bytes();
             var frame = frames(data).getFirst();
@@ -353,7 +354,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("places interlaced rows for every height from 1 to 20")
-        void interlaced() {
+        void interlaced() throws IOException, InterruptedException {
             for (var height = 1; height <= 20; height++) {
                 var indices = pattern(7, height, 8, height);
                 var data = GifFiles.create(7, height, PALETTE).image(0, 0, 7, height, null, true, indices, 3, false).trailer().bytes();
@@ -370,7 +371,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("applies every disposal method, transparency and local color tables like browsers")
-        void disposal() {
+        void disposal() throws IOException, InterruptedException {
             var local = new int[]{0x111111, 0x222222, 0x333333, 0x444444};
             var files = GifFiles.create(12, 10, PALETTE).loop("NETSCAPE2.0", 0);
             var model = new Model(12, 10);
@@ -413,7 +414,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("clips images that extend past the logical screen")
-        void clipping() {
+        void clipping() throws IOException, InterruptedException {
             var indices = pattern(10, 10, 8, 3);
             var data = GifFiles.create(6, 5, PALETTE).image(3, 2, 10, 10, null, false, indices, 3, false)
                     .control(2, 0, -1).image(100, 100, 4, 4, null, false, pattern(4, 4, 8, 4), 3, false).trailer().bytes();
@@ -426,7 +427,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("sizes a zero logical screen from the first image's extent")
-        void zeroScreen() {
+        void zeroScreen() throws IOException, InterruptedException {
             var indices = pattern(5, 4, 8, 5);
             var data = GifFiles.create(0, 0, PALETTE).image(2, 1, 5, 4, null, false, indices, 3, false)
                     .image(0, 0, 9, 9, null, false, pattern(9, 9, 8, 6), 3, false).trailer().bytes();
@@ -446,7 +447,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("counts zero-size images as frames that draw nothing")
-        void zeroSizeImage() {
+        void zeroSizeImage() throws IOException, InterruptedException {
             var data = GifFiles.create(3, 3, PALETTE).image(0, 0, 3, 3, null, false, pattern(3, 3, 8, 1), 3, false)
                     .control(0, 7, -1).image(1, 1, 0, 0, null, false, new byte[0], 3, false)
                     .control(0, 9, -1).image(1, 1, 5, 0, null, false, new byte[0], 3, false).trailer().bytes();
@@ -459,7 +460,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("leaves indices past the color table and images without a table undrawn")
-        void missingColors() {
+        void missingColors() throws IOException, InterruptedException {
             var data = GifFiles.create(4, 1, new int[]{0xFF0000, 0x00FF00})
                     .image(0, 0, 4, 1, null, false, new byte[]{0, 1, 2, 3}, 2, false).trailer().bytes();
             var frame = frames(data).getFirst();
@@ -471,7 +472,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("uses the last of several graphic controls before an image")
-        void lastControlWins() {
+        void lastControlWins() throws IOException, InterruptedException {
             var data = GifFiles.create(2, 1, PALETTE).control(0, 5, 0).control(0, 8, -1)
                     .image(0, 0, 2, 1, null, false, new byte[]{0, 1}, 3, false).trailer().bytes();
             var frame = frames(data).getFirst();
@@ -485,7 +486,7 @@ class GifDecoderTest {
     class Structure {
         @Test
         @DisplayName("turns the NETSCAPE2.0 or ANIMEXTS1.0 repeat count into plays and defaults to one play")
-        void loops() {
+        void loops() throws IOException, InterruptedException {
             var image = pattern(2, 2, 8, 1);
             for (var application : List.of("NETSCAPE2.0", "ANIMEXTS1.0")) {
                 var data = GifFiles.create(2, 2, PALETTE).loop(application, 7).image(0, 0, 2, 2, null, false, image, 3, false)
@@ -505,7 +506,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("skips comment, plain text and unknown application extensions")
-        void extensions() {
+        void extensions() throws IOException, InterruptedException {
             var data = GifFiles.create(2, 1, PALETTE).comment("x".repeat(600)).plainText().loop("XMPDataXMP ", 1)
                     .image(0, 0, 2, 1, null, false, new byte[]{2, 3}, 3, false).trailer().bytes();
             try (var reader = GifDecoder.openAnimation(MediaSource.of(data), OPTIONS)) {
@@ -517,7 +518,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("decodes GIF87a")
-        void gif87a() {
+        void gif87a() throws IOException, InterruptedException {
             var data = GifFiles.create(2, 1, PALETTE).image(0, 0, 2, 1, null, false, new byte[]{4, 5}, 3, false).trailer().bytes();
             data[4] = '7';
             assertEquals(rgba(5), frames(data).getFirst().pixel(2, 1, 0));
@@ -526,7 +527,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("renders a truncated last image partially and tolerates a missing trailer or stray bytes")
-        void damage() {
+        void damage() throws IOException, InterruptedException {
             var indices = pattern(40, 40, 8, 2);
             var full = GifFiles.create(40, 40, PALETTE).image(0, 0, 40, 40, null, false, pattern(40, 40, 8, 1), 3, false)
                     .control(1, 0, -1).image(0, 0, 40, 40, null, false, indices, 3, false).trailer().bytes();
@@ -560,7 +561,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("renders a datastream without any image as one transparent frame of the logical screen")
-        void noImage() {
+        void noImage() throws IOException, InterruptedException {
             var header = GifFiles.create(4, 3, PALETTE).trailer().bytes();
             assertBlank(header, 4, 3);
             // the image descriptor ends inside its local color table: no image, as pygif's image-zero-size
@@ -569,7 +570,7 @@ class GifDecoderTest {
             assertBlank(Arrays.copyOf(cut, 37 + 10 + 6), 5, 2);
         }
 
-        private static void assertBlank(byte[] data, int width, int height) {
+        private static void assertBlank(byte[] data, int width, int height) throws IOException, InterruptedException {
             var info = GifDecoder.probe(MediaSource.of(data));
             assertEquals(width, info.width());
             assertEquals(height, info.height());
@@ -599,7 +600,7 @@ class GifDecoderTest {
 
         @Test
         @DisplayName("renders truncation before the first image's data as a transparent canvas, and the image after")
-        void truncation() {
+        void truncation() throws IOException, InterruptedException {
             var full = GifFiles.create(9, 7, PALETTE).loop("NETSCAPE2.0", 0).control(0, 3, 2)
                     .image(1, 1, 8, 6, null, true, pattern(8, 6, 8, 3), 3, false).trailer().bytes();
             var headerEnd = 13 + 3 * PALETTE.length;

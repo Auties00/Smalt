@@ -48,7 +48,7 @@ public class JitEndToEndBenchmark {
     }
 
     @Benchmark
-    public int round() {
+    public int round() throws Exception {
         return workload.round();
     }
 }

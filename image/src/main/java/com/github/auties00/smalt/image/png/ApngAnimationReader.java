@@ -11,6 +11,7 @@ import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -236,7 +237,7 @@ final class ApngAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() {
+    public AnimationFrame read() throws IOException, InterruptedException {
         if (!advance()) {
             return null;
         }
@@ -251,7 +252,7 @@ final class ApngAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
-    private boolean advance() {
+    private boolean advance() throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (ended) {
                 return false;
@@ -274,7 +275,7 @@ final class ApngAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end
      */
-    private boolean renderNext() {
+    private boolean renderNext() throws IOException, InterruptedException {
         if (!animated) {
             if (index == 1) {
                 return false;
@@ -352,9 +353,11 @@ final class ApngAnimationReader implements AnimationReader {
      * Reads chunks up to the next {@code fcTL} and parses it.
      *
      * @return the frame control, or {@code null} at {@code IEND} or the end of the input
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a chunk is misplaced, corrupt or out of sequence
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private ApngFrameControl nextFrameControl() {
+    private ApngFrameControl nextFrameControl() throws IOException, InterruptedException {
         while (reader.nextChunk()) {
             switch (reader.chunkType()) {
                 case PngChunks.FCTL -> {

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -108,7 +109,7 @@ public final class JitWorkload {
     interface Workload {
         String name();
 
-        int round();
+        int round() throws Exception;
     }
 
     public static void main(String[] args) throws Exception {
@@ -461,7 +462,7 @@ public final class JitWorkload {
         };
     }
 
-    static Workload named(String name, java.util.function.IntSupplier round) {
+    static Workload named(String name, Throwing.IntSupplier round) {
         return new Workload() {
             @Override
             public String name() {
@@ -469,7 +470,7 @@ public final class JitWorkload {
             }
 
             @Override
-            public int round() {
+            public int round() throws Exception {
                 return round.getAsInt();
             }
         };
@@ -564,7 +565,7 @@ public final class JitWorkload {
                 : options(profile, speed, threads);
         var encoder = new H264Encoder(width, height, options);
         long[] pts = {0};
-        Consumer<Packet> output = packet -> sink += packet.size();
+        Throwing.Consumer<Packet> output = packet -> sink += packet.size();
         var name = realtime ? "h264enc-rt-t" + threads : "h264enc-" + speed + "-" + profile + "-t" + threads;
         return named(name, () -> {
             for (var picture : pictures) {
@@ -589,7 +590,7 @@ public final class JitWorkload {
                 .threads(threads)
                 .build());
         long[] pts = {0};
-        Consumer<Packet> output = packet -> sink += packet.size();
+        Throwing.Consumer<Packet> output = packet -> sink += packet.size();
         return named("vp8enc-s" + speed + (errorResilient ? "-er" : "") + "-t" + threads, () -> {
             for (var picture : pictures) {
                 Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
@@ -617,7 +618,7 @@ public final class JitWorkload {
                 .threads(threads)
                 .build());
         long[] pts = {0};
-        Consumer<Packet> output = packet -> sink += packet.size();
+        Throwing.Consumer<Packet> output = packet -> sink += packet.size();
         return named("vp9enc-s" + speed + (errorResilient ? "-er" : "") + "-l" + layers + "-t" + threads, () -> {
             for (var picture : pictures) {
                 Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
@@ -632,7 +633,7 @@ public final class JitWorkload {
                 .dropFrames(false).threads(threads).tileColumnsLog2(threads > 1 ? 1 : 0)
                 .timeBase(new Rational(1, 30)).build());
         long[] pts = {0};
-        Consumer<Packet> output = packet -> sink += packet.size();
+        Throwing.Consumer<Packet> output = packet -> sink += packet.size();
         return named("av1enc-" + speed.name().toLowerCase(Locale.ROOT) + "-t" + threads, () -> {
             for (var picture : pictures) {
                 Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
@@ -667,7 +668,7 @@ public final class JitWorkload {
                 .build();
         var decoder = new H264Decoder(track, H264DecoderOptions.builder().threads(threads).build());
         int[] count = {0};
-        Consumer<VideoFrame> output = frame -> {
+        Throwing.Consumer<VideoFrame> output = frame -> {
             count[0]++;
             sink += ((YuvPicture) frame.picture()).y()[17];
         };
@@ -689,7 +690,7 @@ public final class JitWorkload {
         var track = VideoTrack.builder().id(1).codec(Codec.HEVC).timeBase(new Rational(1, 30)).build();
         var decoder = new HevcDecoder(track, HevcDecoderOptions.builder().threads(threads).build());
         int[] count = {0};
-        Consumer<VideoFrame> output = frame -> {
+        Throwing.Consumer<VideoFrame> output = frame -> {
             count[0]++;
             sink += ((YuvPicture) frame.picture()).y()[17];
         };
@@ -741,7 +742,7 @@ public final class JitWorkload {
         var decoder = new Vp8Decoder(track);
         int[] count = {0};
         long[] pts = {0};
-        Consumer<VideoFrame> output = frame -> {
+        Throwing.Consumer<VideoFrame> output = frame -> {
             count[0]++;
             sink += ((YuvPicture) frame.picture()).y()[17];
         };
@@ -767,7 +768,7 @@ public final class JitWorkload {
         var decoder = factory.apply(track);
         int[] count = {0};
         long[] pts = {0};
-        Consumer<VideoFrame> output = frame -> {
+        Throwing.Consumer<VideoFrame> output = frame -> {
             count[0]++;
             sink += ((YuvPicture) frame.picture()).y()[17];
         };

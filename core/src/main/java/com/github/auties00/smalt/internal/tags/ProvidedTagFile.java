@@ -9,6 +9,7 @@ import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.spi.ContainerProvider;
 import com.github.auties00.smalt.spi.TagRewrite;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -46,7 +47,7 @@ final class ProvidedTagFile implements TagFile {
     }
 
     @Override
-    public MediaTags read() {
+    public MediaTags read() throws IOException, InterruptedException {
         return Objects.requireNonNull(provider.readTags(source, limits), "the tags a provider reads");
     }
 
@@ -56,7 +57,7 @@ final class ProvidedTagFile implements TagFile {
      * @throws MediaException.Malformed if the provider plans to copy bytes past the end of the file
      */
     @Override
-    public EditPlan plan(MediaTags tags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, InterruptedException {
         var rewrite = Objects.requireNonNull(provider.planTags(source, tags, options), "the plan a provider makes");
         var size = source.size();
         var plan = EditPlan.builder();

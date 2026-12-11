@@ -12,6 +12,7 @@ import com.github.auties00.smalt.testkit.audio.ProbedPacket;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,13 +33,14 @@ import static org.junit.jupiter.api.Assertions.*;
  * multichannel files.
  */
 class AmrDemuxerTest {
-    static List<Packet> packets(byte[] data) {
+    static List<Packet> packets(byte[] data) throws IOException, InterruptedException {
         try (var demuxer = new AmrDemuxer(MediaSource.of(data))) {
             return AudioPipeline.packets(demuxer, 0);
         }
     }
 
-    static void assertMatchesFfprobe(java.nio.file.Path file, Codec codec, int rate) {
+    static void assertMatchesFfprobe(java.nio.file.Path file, Codec codec, int rate) throws IOException,
+            InterruptedException {
         var bytes = Fixtures.read(file);
         try (var demuxer = new AmrDemuxer(MediaSource.of(bytes))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
@@ -53,7 +55,7 @@ class AmrDemuxerTest {
     @ParameterizedTest(name = "{0} bps")
     @ValueSource(ints = {4750, 5150, 5900, 6700, 7400, 7950, 10200, 12200})
     @DisplayName("splits every AMR-NB mode like ffprobe")
-    void narrowband(int bitrate) {
+    void narrowband(int bitrate) throws IOException, InterruptedException {
         var file = Fixtures.tone("amr", 440, 8000, 1, 0.83, List.of("-c:a", "libopencore_amrnb", "-b:a", Integer.toString(bitrate)));
         assertMatchesFfprobe(file, Codec.AMR_NB, 8000);
     }
@@ -61,14 +63,14 @@ class AmrDemuxerTest {
     @ParameterizedTest(name = "{0} bps")
     @ValueSource(ints = {6600, 8850, 12650, 14250, 15850, 18250, 19850, 23050, 23850})
     @DisplayName("splits every AMR-WB mode like ffprobe")
-    void wideband(int bitrate) {
+    void wideband(int bitrate) throws IOException, InterruptedException {
         var file = Fixtures.tone("amr", 440, 16000, 1, 0.83, List.of("-c:a", "libvo_amrwbenc", "-b:a", Integer.toString(bitrate)));
         assertMatchesFfprobe(file, Codec.AMR_WB, 16000);
     }
 
     @Test
     @DisplayName("keeps comfort-noise and no-data frames of a DTX stream")
-    void dtx() {
+    void dtx() throws IOException, InterruptedException {
         var file = Fixtures.ffmpeg("amr", List.of("-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono", "-t", "1.2"),
                 List.of("-c:a", "libopencore_amrnb", "-b:a", "12200", "-dtx", "1"));
         assertMatchesFfprobe(file, Codec.AMR_NB, 8000);
@@ -80,7 +82,7 @@ class AmrDemuxerTest {
     @CsvSource({"0, 12", "1, 13", "2, 15", "3, 17", "4, 19", "5, 20", "6, 26", "7, 31", "8, 5", "9, 6", "10, 5", "11, 5",
             "12, 0", "13, 0", "14, 0", "15, 0"})
     @DisplayName("sizes hand-built AMR-NB frames from TS 26.101")
-    void narrowbandSizes(int type, int payload) {
+    void narrowbandSizes(int type, int payload) throws IOException, InterruptedException {
         var file = new ByteArrayOutputStream();
         file.writeBytes("#!AMR\n".getBytes(StandardCharsets.US_ASCII));
         for (var i = 0; i < 3; i++) {
@@ -99,7 +101,7 @@ class AmrDemuxerTest {
     @ParameterizedTest(name = "WB type {0} -> {1} payload bytes")
     @CsvSource({"0, 17", "1, 23", "2, 32", "3, 36", "4, 40", "5, 46", "6, 50", "7, 58", "8, 60", "9, 5", "14, 0", "15, 0"})
     @DisplayName("sizes hand-built AMR-WB frames from TS 26.201")
-    void widebandSizes(int type, int payload) {
+    void widebandSizes(int type, int payload) throws IOException, InterruptedException {
         var file = new ByteArrayOutputStream();
         file.writeBytes("#!AMR-WB\n".getBytes(StandardCharsets.US_ASCII));
         file.write(type << 3 | 0x04);
@@ -112,7 +114,7 @@ class AmrDemuxerTest {
 
     @Test
     @DisplayName("drops a final frame cut short by the end of the file")
-    void truncated() {
+    void truncated() throws IOException, InterruptedException {
         var file = Fixtures.read(Fixtures.tone("amr", 440, 8000, 1, 0.2, List.of("-c:a", "libopencore_amrnb")));
         var full = packets(file).size();
         var cut = java.util.Arrays.copyOf(file, file.length - 5);
@@ -124,7 +126,7 @@ class AmrDemuxerTest {
 
     @Test
     @DisplayName("rejects input without an AMR magic as malformed")
-    void rejects() {
+    void rejects() throws IOException, InterruptedException {
         assertThrows(MediaException.Malformed.class, () -> new AmrDemuxer(MediaSource.of("#!AMX\n".getBytes())));
         assertThrows(MediaException.Malformed.class, () -> new AmrDemuxer(MediaSource.of(new byte[0])));
         assertEquals(0, packets("#!AMR\n".getBytes(StandardCharsets.US_ASCII)).size());
@@ -132,7 +134,7 @@ class AmrDemuxerTest {
 
     @Test
     @DisplayName("reads a source that is not in memory once, keeping the duration walk's packets")
-    void readsOnce() {
+    void readsOnce() throws IOException, InterruptedException {
         var data = Fixtures.read(Fixtures.tone("amr", 440, 8000, 1, 30, List.of("-c:a", "libopencore_amrnb", "-b:a", "12200")));
         var source = new CountingSource(data, 1000);
         try (var counted = new AmrDemuxer(source);
@@ -151,7 +153,7 @@ class AmrDemuxerTest {
     @ParameterizedTest(name = "maxBytes {0}")
     @ValueSource(longs = {1, 500, 3000, 70_000})
     @DisplayName("continues from the first frame it did not keep when the budget runs out")
-    void budget(long maxBytes) {
+    void budget(long maxBytes) throws IOException, InterruptedException {
         var limits = MediaLimits.builder().maxDimension(16_384).maxPixels(128L * 1024 * 1024).maxFrames(1_000_000)
                 .maxChannels(64).maxBytes(maxBytes).build();
         var options = DemuxerOptions.builder().limits(limits).build();
@@ -167,7 +169,7 @@ class AmrDemuxerTest {
         }
     }
 
-    static List<ProbedPacket> probed(AmrDemuxer demuxer) {
+    static List<ProbedPacket> probed(AmrDemuxer demuxer) throws IOException, InterruptedException {
         return AudioPipeline.packets(demuxer, 0).stream().map(ProbedPacket::of).toList();
     }
 
@@ -184,7 +186,7 @@ class AmrDemuxerTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"TAG", "APETAGEX", "ID3", "LYRICSBEGIN"})
     @DisplayName("ends the frames of a source of unknown length at the trailing tag they run into")
-    void trailingTagWithoutSize(String tag) {
+    void trailingTagWithoutSize(String tag) throws IOException, InterruptedException {
         var file = new ByteArrayOutputStream();
         file.writeBytes("#!AMR\n".getBytes(StandardCharsets.US_ASCII));
         for (var i = 0; i < 3; i++) {
@@ -210,7 +212,7 @@ class AmrDemuxerTest {
 
     @Test
     @DisplayName("reads frames that only start like a tag signature on a source of unknown length")
-    void tagLookalikes() {
+    void tagLookalikes() throws IOException, InterruptedException {
         var file = new ByteArrayOutputStream();
         file.writeBytes("#!AMR\n".getBytes(StandardCharsets.US_ASCII));
         file.write(7 << 3 | 0x04);

@@ -18,6 +18,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
+import java.io.IOException;
 import java.util.Optional;
 
 /**
@@ -43,17 +44,19 @@ public final class JxlCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) {
+    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
         return JxlDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return JxlDecoder.decode(source, options);
     }
 
     @Override
-    public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return Optional.of(JxlDecoder.openAnimation(source, options));
     }
 
@@ -63,7 +66,8 @@ public final class JxlCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink) {
+    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
+            throws IOException, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options,
                 (profile, p) -> EncodeMetadata.describes(profile, EncodeMetadata.codedModel(p)));
         var builder = settings(options).toBuilder();

@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.LocalSource;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.SeekableByteChannel;
 import java.util.Objects;
@@ -53,18 +53,14 @@ final class ChannelMediaSource implements MediaSource, LocalSource {
      * @param channel the channel to read
      * @param owned   whether {@link #close()} closes the channel
      * @throws NullPointerException if {@code channel} is {@code null}
-     * @throws MediaException.Io    if the channel size cannot be read
+     * @throws IOException         if the channel size cannot be read
      */
-    ChannelMediaSource(SeekableByteChannel channel, boolean owned) {
+    ChannelMediaSource(SeekableByteChannel channel, boolean owned) throws IOException {
         this.channel = Objects.requireNonNull(channel, "channel");
         this.fileChannel = channel instanceof FileChannel file ? file : null;
         this.owned = owned;
         this.lock = new Object();
-        try {
-            this.size = channel.size();
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot read the channel size", exception);
-        }
+        this.size = channel.size();
     }
 
     @Override
@@ -73,7 +69,7 @@ final class ChannelMediaSource implements MediaSource, LocalSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -93,8 +89,9 @@ final class ChannelMediaSource implements MediaSource, LocalSource {
                 channel.position(position);
                 return channel.read(target);
             }
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot read " + length + " bytes at offset " + position, exception);
+        } catch (ClosedByInterruptException exception) {
+            throw Interrupts.of(exception, "interrupted while reading " + length + " bytes at offset " + position
+                    + "; the channel is closed");
         }
     }
 
@@ -120,8 +117,8 @@ final class ChannelMediaSource implements MediaSource, LocalSource {
         }
         try {
             channel.close();
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot close the channel", exception);
+        } catch (IOException _) {
+            // nothing read depends on a handle opened for reading, so its release cannot fail the caller
         }
     }
 }

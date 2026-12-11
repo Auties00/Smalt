@@ -80,9 +80,9 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
     /**
      * Validates the metadata and copies the channel list.
      *
+     * @throws NullPointerException if a channel is {@code null}
      * @throws IllegalArgumentException if a headroom is negative or not finite, or the list does not hold one
      * or three channels
-     * @throws NullPointerException if a channel is {@code null}
      */
     public GainMapMetadata {
         if (!(baseHeadroom >= 0) || !(alternateHeadroom >= 0) || Double.isInfinite(baseHeadroom)

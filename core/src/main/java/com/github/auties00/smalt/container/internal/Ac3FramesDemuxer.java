@@ -20,6 +20,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -140,10 +141,11 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no valid sync frame starts the stream
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Ac3FramesDemuxer(MediaSource source) {
+    public Ac3FramesDemuxer(MediaSource source) throws IOException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -152,14 +154,15 @@ public final class Ac3FramesDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no valid sync frame starts the stream
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Ac3FramesDemuxer(MediaSource source, DemuxerOptions options) {
+    public Ac3FramesDemuxer(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
         this(source, options.limits());
     }
 
-    private Ac3FramesDemuxer(MediaSource input, MediaLimits limits) {
+    private Ac3FramesDemuxer(MediaSource input, MediaLimits limits) throws IOException, InterruptedException {
         Objects.requireNonNull(input, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         try {
@@ -257,7 +260,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @param limit the largest number of bytes searched
      * @return the offset, or {@code -1} when none is found
      */
-    private long findFrame(long from, long limit) {
+    private long findFrame(long from, long limit) throws IOException, InterruptedException {
         var position = from;
         var end = from + limit;
         var header = new byte[6];
@@ -296,7 +299,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @param header receives six bytes
      * @return the frame length, or {@code -1} when no valid frame starts there or the input ends
      */
-    private int peekFrame(byte[] header) {
+    private int peekFrame(byte[] header) throws IOException, InterruptedException {
         var position = reader.position();
         if (reader.remaining(6) < 6) {
             return -1;
@@ -328,7 +331,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      *
      * @return the unit, or {@code null} when no complete frame starts there
      */
-    private byte[] readUnit() {
+    private byte[] readUnit() throws IOException, InterruptedException {
         var header = new byte[6];
         var unitStart = reader.position();
         var length = peekFrame(header);
@@ -357,7 +360,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      *
      * @return the number of complete access units
      */
-    private long walk() {
+    private long walk() throws IOException, InterruptedException {
         var header = new byte[6];
         var count = 0L;
         reader.seek(start);
@@ -448,10 +451,12 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * target; a larger one estimates the byte position from the bit rate and resynchronizes on
      * the next access unit there, so the timestamps that follow are estimates.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the size of the source is unknown
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an AC-3 stream of unknown size cannot seek");
         }
@@ -475,7 +480,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      *
      * @param micros the target in microseconds
      */
-    private void locate(long micros) {
+    private void locate(long micros) throws IOException, InterruptedException {
         var sampleRate = track.sampleRate();
         var target = Math.max(0, micros) * sampleRate / 1_000_000 / unitSamples;
         if (index != null) {
@@ -525,7 +530,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         try {
             var header = new byte[6];
             while (true) {

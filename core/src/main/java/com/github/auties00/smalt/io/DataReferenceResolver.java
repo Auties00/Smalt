@@ -2,6 +2,7 @@ package com.github.auties00.smalt.io;
 
 import com.github.auties00.smalt.exception.MediaException;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -36,9 +37,10 @@ public interface DataReferenceResolver {
      * @param reference the data reference
      * @return the source, which the reader closes, or an empty {@code Optional} when the reference cannot be
      * resolved
-     * @throws MediaException.Io if opening the referenced file fails in a way the reader should report
+     * @throws IOException if opening the referenced file fails in a way the reader should report
+     * @throws InterruptedException if the thread is interrupted while it waits for the referenced file
      */
-    Optional<MediaSource> resolve(DataReference reference);
+    Optional<MediaSource> resolve(DataReference reference) throws IOException, InterruptedException;
 
     /**
      * Returns the resolver that resolves no reference.
@@ -84,7 +86,7 @@ public interface DataReferenceResolver {
      * resolve to nothing. The redirects the {@linkplain HttpSourceOptions#httpClient() client} follows are the
      * server's choice and are not checked, so a server that redirects to other origins should be read with a
      * client that does not follow redirects. A resource the server fails to deliver fails with
-     * {@link MediaException.Io}. Resolvers with the same base and options are equal.
+     * an {@link IOException}. Resolvers with the same base and options are equal.
      *
      * @param base the absolute {@code http} or {@code https} URI relative locations resolve against
      * @param options the options of the sources

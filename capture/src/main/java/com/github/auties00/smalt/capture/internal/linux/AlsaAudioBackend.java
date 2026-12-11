@@ -203,6 +203,7 @@ public final class AlsaAudioBackend implements AudioBackend {
      * source the input is, as {@link PulseRecorder} describes.
      * @throws CaptureException.Unsupported if the options ask for the exclusive mode on a sound-server
      * device, or for voice processing on an ALSA device the sound server does not stand behind
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
@@ -244,6 +245,7 @@ public final class AlsaAudioBackend implements AudioBackend {
      * the output's native format unless the options ask for another.
      * @throws CaptureException.Unsupported if no sound server answers, none of its sinks plays to the
      * output, or the options ask for the exclusive mode
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
@@ -268,6 +270,7 @@ public final class AlsaAudioBackend implements AudioBackend {
      * {@link PulseRecorder} describes.
      * @throws CaptureException.Unsupported if no sound server answers or {@code libpulse.so.0} lacks the
      * asynchronous stream API
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException {

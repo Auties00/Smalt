@@ -4,6 +4,7 @@ import com.code_intelligence.jazzer.junit.FuzzTest;
 import com.github.auties00.smalt.io.HttpSourceOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.StreamSourceOptions;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 
 import javax.net.ssl.SSLContext;
@@ -49,13 +50,13 @@ class HttpSourceFuzzTest {
     }
 
     @FuzzTest
-    void responses(byte[] data) {
+    void responses(byte[] data) throws Exception {
         var run = Fuzz.start("HTTP source");
         var client = new ScriptedClient(parse(data));
         var options = HttpSourceOptions.builder().httpClient(client).blockSize(4096).cacheSize(4 * 4096)
                 .readAhead(8192).retries(2).retryDelay(Duration.ZERO)
                 .streamOptions(StreamSourceOptions.memoryOnly().toBuilder().memoryBudget(1 << 20).build()).build();
-        run.value("open", () -> MediaSource.of(URI.create("http://fuzz.invalid/media"), options)).ifPresent(source -> {
+        Throwing.ifPresent(run.value("open", () -> MediaSource.of(URI.create("http://fuzz.invalid/media"), options)), source -> {
             var size = source.size();
             if (size < -1) {
                 throw new AssertionError("size " + size);

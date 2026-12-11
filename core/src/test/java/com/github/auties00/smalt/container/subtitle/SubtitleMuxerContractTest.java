@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.subtitle;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -10,6 +11,7 @@ import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,7 +46,7 @@ class SubtitleMuxerContractTest {
      * @param maxTracks the most tracks it holds
      * @param payload a valid packet payload of the codec
      */
-    record Case(String name, Function<MediaSink, Muxer> factory, Codec codec, int maxTracks, byte[] payload) {
+    record Case(String name, Throwing.Function<MediaSink, Muxer> factory, Codec codec, int maxTracks, byte[] payload) {
         @Override
         public String toString() {
             return name;
@@ -75,7 +77,7 @@ class SubtitleMuxerContractTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("refuses a track of another codec")
-    void foreignCodec(Case c) {
+    void foreignCodec(Case c) throws Exception {
         try (var muxer = c.factory().apply(MediaSink.memory())) {
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(track(1, other(c.codec()))));
             assertThrows(NullPointerException.class, () -> muxer.addTrack(null));
@@ -85,7 +87,7 @@ class SubtitleMuxerContractTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("holds no more tracks than the format can")
-    void trackLimit(Case c) {
+    void trackLimit(Case c) throws Exception {
         try (var muxer = c.factory().apply(MediaSink.memory())) {
             muxer.addTrack(track(1, c.codec()));
             if (c.maxTracks() == 1) {
@@ -101,7 +103,7 @@ class SubtitleMuxerContractTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("refuses packets of undeclared tracks, and before any track")
-    void undeclaredTrack(Case c) {
+    void undeclaredTrack(Case c) throws Exception {
         try (var muxer = c.factory().apply(MediaSink.memory())) {
             assertThrows(IllegalArgumentException.class,
                     () -> muxer.writePacket(new Packet(1, c.payload(), 0, 0, 100, true)));
@@ -115,7 +117,7 @@ class SubtitleMuxerContractTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("declares no track after the first packet")
-    void lateTrack(Case c) {
+    void lateTrack(Case c) throws Exception {
         try (var muxer = c.factory().apply(MediaSink.memory())) {
             muxer.addTrack(track(1, c.codec()));
             muxer.writePacket(new Packet(1, c.payload(), 0, 0, 100, true));
@@ -126,7 +128,7 @@ class SubtitleMuxerContractTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("accepts nothing after finish, and finishes once")
-    void afterFinish(Case c) {
+    void afterFinish(Case c) throws Exception {
         var sink = MediaSink.memory();
         try (var muxer = c.factory().apply(sink)) {
             muxer.addTrack(track(1, c.codec()));
@@ -145,7 +147,7 @@ class SubtitleMuxerContractTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("accepts nothing after close")
-    void afterClose(Case c) {
+    void afterClose(Case c) throws Exception {
         var muxer = c.factory().apply(MediaSink.memory());
         muxer.addTrack(track(1, c.codec()));
         muxer.close();
@@ -156,7 +158,7 @@ class SubtitleMuxerContractTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("refuses a packet that changes the codec configuration")
-    void configChange(Case c) {
+    void configChange(Case c) throws Exception {
         try (var muxer = c.factory().apply(MediaSink.memory())) {
             muxer.addTrack(track(1, c.codec()));
             var side = PacketSideData.builder().newCodecConfig(new byte[]{1, 2, 3}).build();
@@ -173,7 +175,7 @@ class SubtitleMuxerContractTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("finishes an empty file")
-    void empty(Case c) {
+    void empty(Case c) throws Exception {
         try (var muxer = c.factory().apply(MediaSink.memory())) {
             assertDoesNotThrow(muxer::finish);
         }
@@ -181,7 +183,7 @@ class SubtitleMuxerContractTest {
 
     @Test
     @DisplayName("TTML joins the cues of several documents within each document's window")
-    void ttmlDocuments() {
+    void ttmlDocuments() throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new TtmlMuxer(sink)) {
             muxer.addTrack(track(1, Codec.TTML));
@@ -199,7 +201,7 @@ class SubtitleMuxerContractTest {
 
     @Test
     @DisplayName("TTML writes one document repeated by every packet as it is")
-    void ttmlSameDocument() {
+    void ttmlSameDocument() throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         var document = ttml("0s", "1s", "same");
         try (var muxer = new TtmlMuxer(sink)) {

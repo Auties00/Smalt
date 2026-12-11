@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.heic.HeicDecoder;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -104,7 +105,7 @@ class HevcSeparatePlanesTest {
     @ParameterizedTest(name = "{0} on {1} threads")
     @MethodSource("threads")
     @DisplayName("decodes like the HM reference decoder with every picture hash verified")
-    void reference(Vector vector, int threads) {
+    void reference(Vector vector, int threads) throws Exception {
         var frames = decode(HevcTestStreams.splitAnnexB(vector.stream()), threads);
         assertEquals(vector.frames(), frames.size(), vector + " frames");
         var all = new ByteArrayOutputStream();
@@ -118,7 +119,7 @@ class HevcSeparatePlanesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("decodes each plane as its monochrome stream decodes")
-    void planes(Vector vector) {
+    void planes(Vector vector) throws Exception {
         var frames = decode(HevcTestStreams.splitAnnexB(vector.stream()), 1);
         var planeSize = vector.width() * vector.height() * (vector.bitDepth() > 8 ? 2 : 1);
         for (var plane = 0; plane < 3; plane++) {
@@ -135,12 +136,12 @@ class HevcSeparatePlanesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("outputs 4:4:4 pictures at the luma bit depth")
-    void format(Vector vector) {
+    void format(Vector vector) throws Exception {
         var options = HevcDecoderOptions.builder().highBitDepth(true).build();
         var formats = new ArrayList<ChromaFormat>();
         var depths = new ArrayList<Integer>();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 switch (frame.picture()) {
                     case YuvPicture picture -> {
                         formats.add(picture.chromaFormat());
@@ -204,7 +205,7 @@ class HevcSeparatePlanesTest {
     class Heic {
         @Test
         @DisplayName("decodes an item coded with separate color planes as the HEVC decoder does")
-        void item() {
+        void item() throws IOException, InterruptedException {
             var vector = vectors().filter(v -> v.name().equals("planes-intra-8")).findFirst().orElseThrow();
             var sets = new ArrayList<byte[]>();
             var payload = new ByteArrayOutputStream();
@@ -348,11 +349,11 @@ class HevcSeparatePlanesTest {
         }
     }
 
-    private static List<byte[]> decode(List<byte[]> nals, int threads) {
+    private static List<byte[]> decode(List<byte[]> nals, int threads) throws Exception {
         var frames = new ArrayList<byte[]>();
         var options = HevcDecoderOptions.builder().highBitDepth(true).hashVerification(true).threads(threads).build();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            Consumer<VideoFrame> sink = frame -> frames.add(HevcTestStreams.raw(frame.picture()));
+            Throwing.Consumer<VideoFrame> sink = frame -> frames.add(HevcTestStreams.raw(frame.picture()));
             for (var nal : nals) {
                 Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }

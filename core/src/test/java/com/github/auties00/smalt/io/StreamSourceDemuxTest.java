@@ -108,7 +108,7 @@ class StreamSourceDemuxTest {
         }
     }
 
-    static List<String> packets(MediaSource source) {
+    static List<String> packets(MediaSource source) throws IOException, InterruptedException {
         var lines = new ArrayList<String>();
         try (var demuxer = Containers.openDemuxer(source)) {
             for (Packet packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -125,7 +125,8 @@ class StreamSourceDemuxTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("strict, spilling stream source: same packets, stream read once, nothing left on disk")
-    void strict(String name, List<String> options, String extension, double seconds, int boundKiB) throws IOException {
+    void strict(String name, List<String> options, String extension, double seconds, int boundKiB) throws IOException,
+            InterruptedException {
         var data = Files.readAllBytes(fixture(extension, options, seconds));
         var expected = packets(MediaSource.of(data));
         for (var known : new boolean[]{true, false}) {
@@ -150,7 +151,8 @@ class StreamSourceDemuxTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("boundedContainers")
     @DisplayName("memory-only stream source far smaller than the file: same packets for formats read front to back")
-    void bounded(String name, List<String> options, String extension, double seconds, int boundKiB) throws IOException {
+    void bounded(String name, List<String> options, String extension, double seconds, int boundKiB) throws IOException,
+            InterruptedException {
         var data = Files.readAllBytes(fixture(extension, options, seconds));
         assertTrue(data.length > 2L * boundKiB * 1024, "fixture of " + data.length + " bytes is too small");
         var expected = packets(MediaSource.of(data));
@@ -162,7 +164,7 @@ class StreamSourceDemuxTest {
 
     @Test
     @DisplayName("reads an MP4 whose moov follows its mdat through the stream exactly once")
-    void moovAfterMdat() throws IOException {
+    void moovAfterMdat() throws IOException, InterruptedException {
         var data = Files.readAllBytes(video("mp4", 6.0, List.of("-c:v", "libx264", "-preset", "ultrafast", "-b:v",
                 "1500k", "-g", "25", "-bf", "2", "-c:a", "aac")));
         var expected = packets(MediaSource.of(data));

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -214,11 +215,13 @@ final class OggTagFile implements TagFile {
      *
      * @param source the Ogg file; not closed
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if no link has a Vorbis, Opus or FLAC stream, or the last header packet of
      * an edited stream shares a page with audio
      * @throws MediaException.Malformed if the pages are corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    OggTagFile(MediaSource source, MediaLimits limits) {
+    OggTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         var found = new ArrayList<Link>();
         var start = 0L;
@@ -255,7 +258,7 @@ final class OggTagFile implements TagFile {
      * @param serials receives the serial numbers of the link's streams
      * @return the offset after the last of those pages
      */
-    private long beginnings(long start, Set<Integer> serials) {
+    private long beginnings(long start, Set<Integer> serials) throws IOException, InterruptedException {
         var position = start;
         for (var count = 0; count < MAX_BEGINNINGS; count++) {
             var page = OggPages.read(source, position);
@@ -275,10 +278,13 @@ final class OggTagFile implements TagFile {
      * @param beginningsEnd the offset after the link's beginning-of-stream pages
      * @param limits the resource bounds
      * @return the link, or {@code null} when it has no such stream
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the last header packet shares a page with audio
      * @throws MediaException.Malformed if the pages are corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Link parseLink(long start, long beginningsEnd, MediaLimits limits) {
+    private Link parseLink(long start, long beginningsEnd, MediaLimits limits) throws IOException,
+            InterruptedException {
         var position = start;
         OggPages.Page first = null;
         Codec found = null;
@@ -371,7 +377,7 @@ final class OggTagFile implements TagFile {
      * @param serials the serial numbers of the link's streams
      * @return the offset of that page, or {@code -1} when the link runs to the end of the file
      */
-    private long boundary(long low, long high, Set<Integer> serials) {
+    private long boundary(long low, long high, Set<Integer> serials) throws IOException, InterruptedException {
         var foreign = -1L;
         while (high - low > BISECTION_STOP) {
             var middle = low + (high - low) / 2;
@@ -408,7 +414,7 @@ final class OggTagFile implements TagFile {
      * @param limit the offset the page must start before
      * @return the page, or {@code null} when there is none
      */
-    private OggPages.Page pageAt(long from, long limit) {
+    private OggPages.Page pageAt(long from, long limit) throws IOException, InterruptedException {
         var direct = OggPages.read(source, from);
         if (direct != null && crcMatches(direct)) {
             return direct;
@@ -439,7 +445,7 @@ final class OggTagFile implements TagFile {
      * @param page a page found in the source
      * @return {@code true} on a match
      */
-    private boolean crcMatches(OggPages.Page page) {
+    private boolean crcMatches(OggPages.Page page) throws IOException, InterruptedException {
         var bytes = new byte[(int) page.length()];
         source.readFully(page.offset(), bytes, 0, bytes.length);
         var stored = ByteArrays.u32le(bytes, 22);
@@ -508,7 +514,7 @@ final class OggTagFile implements TagFile {
      * @param link a link with an edited stream
      * @return the duration in microseconds, or {@code -1} when unknown
      */
-    private long duration(Link link) {
+    private long duration(Link link) throws IOException, InterruptedException {
         var start = Math.max(link.regionEnd, link.end - TAIL);
         var tail = TagIo.readAvailable(source, start, (int) (link.end - start));
         var granule = -1L;
@@ -544,7 +550,7 @@ final class OggTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags tags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, InterruptedException {
         var base = read();
         var plan = EditPlan.builder();
         var position = 0L;
@@ -605,7 +611,8 @@ final class OggTagFile implements TagFile {
      * @param options the write options
      * @return the offset up to which the plan covers the original afterwards, the end of the link
      */
-    private long plan(EditPlan.Builder plan, long position, Link link, MediaTags tags, TagWriteOptions options) {
+    private long plan(EditPlan.Builder plan, long position, Link link, MediaTags tags, TagWriteOptions options)
+            throws IOException, InterruptedException {
         var headers = link.headers;
         var comment = headers.getFirst();
         var parsed = VorbisComment.parse(comment, link.commentOffset(), comment.length - link.commentOffset());
@@ -742,7 +749,8 @@ final class OggTagFile implements TagFile {
      * @param options the write options
      * @return the packet
      */
-    private static byte[] opusTags(byte[] old, VorbisComment.Parsed parsed, MediaTags tags, TagWriteOptions options) {
+    private static byte[] opusTags(byte[] old, VorbisComment.Parsed parsed, MediaTags tags, TagWriteOptions options)
+            throws IOException, InterruptedException {
         var extra = Arrays.copyOfRange(old, Math.min(old.length, parsed.end()), old.length);
         var keepExtra = extra.length > 0 && (extra[0] & 1) != 0;
         var block = VorbisComment.encode(parsed.vendor(), tags, true);

@@ -18,6 +18,7 @@ import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.testkit.audio.PerceptualDistortion;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -65,7 +66,7 @@ class VorbisEncoderTest {
     }
 
     /** Decodes an Ogg file with Smalt, trimmed by the granule positions. */
-    static OggVorbis.Decoded decodeOgg(byte[] file) {
+    static OggVorbis.Decoded decodeOgg(byte[] file) throws Exception {
         var links = OggVorbis.read(file);
         assertEquals(1, links.size());
         return OggVorbis.decode(links.getFirst());
@@ -87,7 +88,8 @@ class VorbisEncoderTest {
                 "SINE, 1, 32000, 40000, 10, 6, 21eda1314616846352f5d1bdaa7cea336884c4f7d2091c47c77df7da0ad4ec99"
         })
         @DisplayName("produces libvorbis's packets byte for byte")
-        void matchesLibvorbis(VorbisEncoding.Shape shape, int channels, int rate, int length, float quality, long seed, String digest) {
+        void matchesLibvorbis(VorbisEncoding.Shape shape, int channels, int rate, int length, float quality, long seed, String digest)
+                throws Exception {
             var encoder = encoder(rate, channels, quality);
             var input = VorbisEncoding.signal(shape, channels, rate, length, seed);
             var packets = VorbisEncoding.encode(encoder, input, 1);
@@ -109,7 +111,7 @@ class VorbisEncoderTest {
         @ParameterizedTest(name = "{0} Hz, {1} channels, quality {2}")
         @MethodSource("com.github.auties00.smalt.audio.vorbis.VorbisEncoderTest#formats")
         @DisplayName("an Ogg file decodes to the exact input length with Smalt and ffmpeg alike")
-        void everyFormat(int rate, int channels, float quality) {
+        void everyFormat(int rate, int channels, float quality) throws Exception {
             var encoder = encoder(rate, channels, quality);
             var length = rate * 2 + 123;
             var input = VorbisEncoding.signal(VorbisEncoding.Shape.MUSIC, channels, rate, length, rate + channels);
@@ -142,7 +144,7 @@ class VorbisEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(VorbisEncoding.Shape.class)
         @DisplayName("codes every signal shape, including silence, full scale and transients")
-        void shapes(VorbisEncoding.Shape shape) {
+        void shapes(VorbisEncoding.Shape shape) throws Exception {
             var encoder = new VorbisEncoder();
             var length = 44100 + 17;
             var input = VorbisEncoding.signal(shape, 2, 44100, length, 3);
@@ -165,7 +167,7 @@ class VorbisEncoderTest {
 
         @Test
         @DisplayName("keeps 5.1 channels in WAVE order through the Vorbis channel order")
-        void channelOrder() {
+        void channelOrder() throws Exception {
             var encoder = encoder(48000, 6, 5);
             var length = 48000;
             var input = new float[6][length];
@@ -185,7 +187,7 @@ class VorbisEncoderTest {
 
         @Test
         @DisplayName("perceptual distortion stays within 1 dB of ffmpeg's libvorbis at the same quality")
-        void versusLibvorbis() {
+        void versusLibvorbis() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var length = 44100 * 4;
             var input = VorbisEncoding.signal(VorbisEncoding.Shape.MUSIC, 2, 44100, length, 41);
@@ -212,7 +214,7 @@ class VorbisEncoderTest {
     class Containers {
         @Test
         @DisplayName("an Ogg file ends on the exact input length and seeks with Smalt's demuxer")
-        void oggGranules() {
+        void oggGranules() throws Exception {
             var encoder = new VorbisEncoder();
             var length = 44100 * 10 + 333;
             var input = VorbisEncoding.signal(VorbisEncoding.Shape.TRANSIENTS, 2, 44100, length, 5);
@@ -239,7 +241,7 @@ class VorbisEncoderTest {
 
         @Test
         @DisplayName("a Matroska file carries the headers in CodecPrivate and decodes to the input timing")
-        void matroska() {
+        void matroska() throws Exception {
             var encoder = new VorbisEncoder(VorbisEncoderOptions.of(48000, ChannelLayout.STEREO));
             var length = 48000 + 777;
             var input = VorbisEncoding.signal(VorbisEncoding.Shape.IMPULSE, 2, 48000, length, 0);
@@ -273,7 +275,7 @@ class VorbisEncoderTest {
             assertTrue(com.github.auties00.smalt.container.Containers.isMuxable(ContainerFormat.OGG, Codec.VORBIS));
         }
 
-        private float[] read(byte[] file) {
+        private float[] read(byte[] file) throws IOException, InterruptedException {
             try (var reader = AudioReader.open(MediaSource.of(file))) {
                 var out = new ArrayList<Float>();
                 AudioBuffer buffer;
@@ -315,7 +317,7 @@ class VorbisEncoderTest {
 
         @Test
         @DisplayName("produces the same packets whatever the input chunking, and on a second run")
-        void deterministic() {
+        void deterministic() throws Exception {
             var input = VorbisEncoding.signal(VorbisEncoding.Shape.TRANSIENTS, 2, 44100, 44100 * 2, 29);
             var reference = VorbisEncoding.encode(new VorbisEncoder(), input, 44100 * 2);
             for (var chunk : new int[]{1, 64, 1023, 4097}) {
@@ -329,7 +331,7 @@ class VorbisEncoderTest {
 
         @Test
         @DisplayName("codes NaN and infinities as silence and loud samples without failing")
-        void hostileSamples() {
+        void hostileSamples() throws Exception {
             var input = VorbisEncoding.signal(VorbisEncoding.Shape.MUSIC, 2, 44100, 20000, 31);
             for (var i = 0; i < 20000; i += 7) {
                 input[0][i] = Float.NaN;
@@ -344,7 +346,7 @@ class VorbisEncoderTest {
 
         @Test
         @DisplayName("an empty stream produces no packets, one sample produces a decodable stream")
-        void tinyInputs() {
+        void tinyInputs() throws Exception {
             var encoder = new VorbisEncoder();
             var packets = new ArrayList<Packet>();
             Codecs.finish(encoder, packets::add);
@@ -357,7 +359,7 @@ class VorbisEncoderTest {
 
         @Test
         @DisplayName("rejects a mismatched input and input after flush")
-        void misuse() {
+        void misuse() throws Exception {
             var encoder = new VorbisEncoder();
             assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
                     new AudioBuffer(ChannelLayout.MONO, 44100, 16), packet -> {
@@ -385,7 +387,7 @@ class VorbisEncoderTest {
 
         @Test
         @DisplayName("a nominal bitrate selects a quality whose bitrate is near it")
-        void nominalBitrate() {
+        void nominalBitrate() throws Exception {
             var input = VorbisEncoding.signal(VorbisEncoding.Shape.MUSIC, 2, 44100, 44100 * 4, 43);
             var previous = 0.0;
             for (var kbps : new int[]{64, 128, 192}) {

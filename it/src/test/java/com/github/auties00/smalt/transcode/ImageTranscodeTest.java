@@ -12,6 +12,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,7 +45,8 @@ class ImageTranscodeTest {
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=1"), options);
     }
 
-    static ImageTranscodeResult transcode(Path input, Path output, ImageTranscodeOptions options) {
+    static ImageTranscodeResult transcode(Path input, Path output, ImageTranscodeOptions options) throws IOException,
+            InterruptedException {
         try (var in = MediaSource.of(input); var out = MediaSink.of(output)) {
             return Transcoder.transcodeImage(in, out, options);
         }
@@ -53,7 +55,8 @@ class ImageTranscodeTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"WEBP, webp", "PNG, png", "JPEG, jpg"})
     @DisplayName("converts and scales a photo to every encodable format")
-    void convert(ImageFormat format, String extension, @TempDir Path directory) {
+    void convert(ImageFormat format, String extension, @TempDir Path directory) throws IOException,
+            InterruptedException {
         var output = directory.resolve("out." + extension);
         var result = transcode(photo(), output, ImageTranscodeOptions.of(format).toBuilder().maxLongEdge(800).build());
         assertEquals(format, result.format());
@@ -66,7 +69,7 @@ class ImageTranscodeTest {
 
     @Test
     @DisplayName("flattens transparency on the background for formats without alpha and keeps it otherwise")
-    void flatten(@TempDir Path directory) {
+    void flatten(@TempDir Path directory) throws IOException, InterruptedException {
         var jpeg = directory.resolve("out.jpg");
         transcode(transparent(), jpeg, ImageTranscodeOptions.of(ImageFormat.JPEG).toBuilder().background(0x000000)
                 .build());
@@ -90,7 +93,8 @@ class ImageTranscodeTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"TIFF, tif", "ICO, ico"})
     @DisplayName("keeps transparency for every other output format that stores it")
-    void keepsAlpha(ImageFormat format, String extension, @TempDir Path directory) {
+    void keepsAlpha(ImageFormat format, String extension, @TempDir Path directory) throws IOException,
+            InterruptedException {
         var output = directory.resolve("out." + extension);
         transcode(transparent(), output, ImageTranscodeOptions.of(format).toBuilder().maxLongEdge(150).build());
         try (var source = MediaSource.of(output)) {
@@ -104,7 +108,8 @@ class ImageTranscodeTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = ';', value = {"gif;", "png;-plays 0 -f apng", "webp;-vf format=bgra -c:v libwebp_anim -loop 0 -lossless 1"})
     @DisplayName("writes the first frame of an animation as a still image")
-    void firstFrame(String extension, String options, @TempDir Path directory) {
+    void firstFrame(String extension, String options, @TempDir Path directory) throws IOException,
+            InterruptedException {
         var input = animation(extension, options == null ? List.of() : List.of(options.split(" ")));
         var output = directory.resolve("out.png");
         var result = transcode(input, output, ImageTranscodeOptions.of(ImageFormat.PNG).toBuilder()
@@ -119,7 +124,8 @@ class ImageTranscodeTest {
     @ParameterizedTest(name = "{0} to {1}")
     @CsvSource(delimiter = ';', value = {"gif;GIF;gif", "gif;PNG;apng", "png;GIF;gif", "png;PNG;apng"})
     @DisplayName("writes animations as animated GIF and APNG through the registry")
-    void animatedOutput(String input, ImageFormat format, String extension, @TempDir Path directory) {
+    void animatedOutput(String input, ImageFormat format, String extension, @TempDir Path directory)
+            throws IOException, InterruptedException {
         var source = animation(input, input.equals("png") ? List.of("-plays", "0", "-f", "apng") : List.of());
         var output = directory.resolve("out." + extension);
         var result = transcode(source, output, ImageTranscodeOptions.of(format).toBuilder().maxLongEdge(80).build());
@@ -164,7 +170,8 @@ class ImageTranscodeTest {
                     }
 
                     @Override
-                    public void write(RgbaPicture picture, long durationMicros) {
+                    public void write(RgbaPicture picture, long durationMicros) throws IOException,
+                            InterruptedException {
                         assertEquals(width, picture.width());
                         assertEquals(height, picture.height());
                         frames.add(new long[]{picture.width(), picture.height(), durationMicros});
@@ -199,7 +206,7 @@ class ImageTranscodeTest {
 
     @Test
     @DisplayName("steps quality and then size down until the output fits the byte budget")
-    void budget(@TempDir Path directory) {
+    void budget(@TempDir Path directory) throws IOException, InterruptedException {
         var output = directory.resolve("out.jpg");
         var result = transcode(photo(), output, ImageTranscodeOptions.of(ImageFormat.JPEG).toBuilder().maxBytes(40_000)
                 .build());
@@ -216,7 +223,8 @@ class ImageTranscodeTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"WEBP, webp", "GIF, gif", "PNG, apng"})
     @DisplayName("fits an animation into a byte budget keeping every frame and the duration")
-    void animatedBudget(ImageFormat format, String extension, @TempDir Path directory) {
+    void animatedBudget(ImageFormat format, String extension, @TempDir Path directory) throws IOException,
+            InterruptedException {
         var input = animation("gif", List.of());
         var free = transcode(input, directory.resolve("free." + extension), ImageTranscodeOptions.of(format));
         assertTrue(free.animated());
@@ -252,7 +260,7 @@ class ImageTranscodeTest {
 
     @Test
     @DisplayName("steps an animation's quality, then its size, then keeps fewer frames until it fits the budget")
-    void animatedBudgetLadder() {
+    void animatedBudgetLadder() throws IOException, InterruptedException {
         // a fake encoder whose output grows with the canvas, the quality and the frame count, so the
         // ladder's outcome is exact: 16 + width * height * quality / 7500 bytes a frame
         var attempts = new ArrayList<int[]>();
@@ -281,7 +289,8 @@ class ImageTranscodeTest {
                     }
 
                     @Override
-                    public void write(RgbaPicture picture, long durationMicros) {
+                    public void write(RgbaPicture picture, long durationMicros) throws IOException,
+                            InterruptedException {
                         assertEquals(width, picture.width());
                         frames.add(durationMicros);
                         sink.write(new byte[16 + width * height * quality / 7500]);
@@ -317,7 +326,7 @@ class ImageTranscodeTest {
 
     @Test
     @DisplayName("keeps the right frames when it drops frames of an animation at its full size")
-    void animatedBudgetKeptFrames() {
+    void animatedBudgetKeptFrames() throws IOException, InterruptedException {
         // 16x12 is already the smallest size the budget shrinks to, so the frames are dropped at full
         // size, where the kept frame is the reader's own picture until the next kept one is read
         var input = Fixtures.read(Fixtures.ffmpeg("gif", List.of("-f", "lavfi", "-i",
@@ -357,7 +366,8 @@ class ImageTranscodeTest {
                     }
 
                     @Override
-                    public void write(RgbaPicture picture, long durationMicros) {
+                    public void write(RgbaPicture picture, long durationMicros) throws IOException,
+                            InterruptedException {
                         written.add(picture.pixels().clone());
                         durations.add(durationMicros);
                         sink.write(new byte[20]);
@@ -383,7 +393,8 @@ class ImageTranscodeTest {
         }
     }
 
-    private static ImageTranscodeResult run(byte[] input, AnimationWriters writers, long budget) {
+    private static ImageTranscodeResult run(byte[] input, AnimationWriters writers, long budget) throws IOException,
+            InterruptedException {
         var output = MediaSink.memory();
         var result = new ImageTranscode(MediaSource.of(input), output, ImageTranscodeOptions.of(ImageFormat.WEBP)
                 .toBuilder().maxBytes(budget).build(), writers).run();

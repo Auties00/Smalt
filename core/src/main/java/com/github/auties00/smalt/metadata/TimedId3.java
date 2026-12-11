@@ -98,8 +98,8 @@ public final class TimedId3 {
      * @param packet a packet of the track, holding one ID3v2 tag
      * @param track the track of the packet, whose time base its timestamps count in
      * @return the sample
-     * @throws MediaException.Malformed if the packet does not start with an ID3v2 tag
      * @throws IllegalArgumentException if the packet is not one of the track
+     * @throws MediaException.Malformed if the packet does not start with an ID3v2 tag
      */
     public static TimedId3 of(Packet packet, Track track) throws MediaException {
         Objects.requireNonNull(packet, "packet");

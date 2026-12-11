@@ -16,6 +16,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HeifSequenceBuilder;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class AvifPagesTest {
 
     private static final ImageDecoderOptions WIDE = ImageDecoderOptions.builder().highBitDepth(true).build();
 
-    private static Coded content(int index) {
+    private static Coded content(int index) throws IOException, InterruptedException {
         return tile((index % 2) * 64, (index / 2) * 64, "yuv420p");
     }
 
@@ -133,7 +134,7 @@ class AvifPagesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"still", "grid", "alpha", "exif"})
         @DisplayName("decode exactly as the same file under the avif brand")
-        void same(String kind) {
+        void same(String kind) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var coded = content(0);
             var tiles = List.of(content(0), content(1), content(2), content(3));
@@ -183,7 +184,7 @@ class AvifPagesTest {
 
         @Test
         @DisplayName("an msf1 sequence of AV1 frames without a primary image plays as under the avis brand")
-        void sequence() {
+        void sequence() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var frames = new ArrayList<Coded>();
             for (var i = 0; i < 3; i++) {
@@ -219,7 +220,8 @@ class AvifPagesTest {
          * Three master images (the first primary), an alpha plane of the second, an alternatives group whose first
          * entity is undecodable, a grid of hidden tiles, a thumbnail of the first, a stereo pair and a burst.
          */
-        private static byte[] collection(List<Coded> coded, List<Coded> tiles, Coded alpha) {
+        private static byte[] collection(List<Coded> coded, List<Coded> tiles, Coded alpha) throws IOException,
+                InterruptedException {
             var builder = new HeifBuilder();
             var a = still(builder, coded.get(0));
             var b = still(builder, coded.get(1));
@@ -237,7 +239,7 @@ class AvifPagesTest {
 
         @Test
         @DisplayName("read every master image, each equal to its payload decoded by ffmpeg and to the item on its own")
-        void masters() {
+        void masters() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var coded = List.of(content(0), content(1), content(2), content(3));
             var tiles = List.of(content(0), content(1), content(2), content(3));
@@ -268,7 +270,7 @@ class AvifPagesTest {
 
         @Test
         @DisplayName("apply the options to every page: the reduced-size hint and the bit depth choice")
-        void options() {
+        void options() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = collection(List.of(content(0), content(1), content(2), content(3)),
                     List.of(content(0), content(1), content(2), content(3)), alphaPlane(64, 64));
@@ -281,7 +283,7 @@ class AvifPagesTest {
 
         @Test
         @DisplayName("list an HEVC-coded image as a page that names smalt-mpeg when the artifact is absent")
-        void foreignCoding() {
+        void foreignCoding() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = new HeifBuilder();
             var a = still(builder, content(0));
@@ -297,7 +299,7 @@ class AvifPagesTest {
 
         @Test
         @DisplayName("a grid whose second tile is HEVC-coded is AVIF and names smalt-mpeg for that tile here")
-        void foreignTile() {
+        void foreignTile() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = new HeifBuilder();
             var first = still(builder, content(0));
@@ -309,33 +311,33 @@ class AvifPagesTest {
             builder.primary(grid);
             var data = builder.build();
             assertEquals(ImageFormat.AVIF, Images.detect(MediaSource.of(data)).orElseThrow());
-            for (var operation : List.<Runnable>of(() -> AvifDecoder.decode(MediaSource.of(data)),
+            for (var operation : List.<org.junit.jupiter.api.function.Executable>of(() -> AvifDecoder.decode(MediaSource.of(data)),
                     () -> Images.decode(MediaSource.of(data)))) {
-                var failure = assertThrows(MediaException.Unsupported.class, operation::run);
+                var failure = assertThrows(MediaException.Unsupported.class, operation);
                 assertTrue(failure.getMessage().contains("smalt-mpeg"), failure.getMessage());
             }
         }
 
         @Test
         @DisplayName("a file whose primary image is HEVC-coded is HEIC whatever its brands, and names smalt-mpeg here")
-        void foreignFile() {
+        void foreignFile() throws IOException, InterruptedException {
             var builder = new HeifBuilder().brands("avif", "avif", "mif1", "miaf");
             builder.primary(builder.item("hvc1", new byte[16], plain(HeifBuilder.ispe(64, 64)),
                     essential(HeifBuilder.box("hvcC", new byte[23]))));
             var data = builder.build();
             assertEquals(ImageFormat.AVIF, ImageFormat.detect(data, data.length).orElseThrow());
             assertEquals(ImageFormat.HEIC, Images.detect(MediaSource.of(data)).orElseThrow());
-            for (var operation : List.<Runnable>of(() -> AvifDecoder.decode(MediaSource.of(data)),
+            for (var operation : List.<org.junit.jupiter.api.function.Executable>of(() -> AvifDecoder.decode(MediaSource.of(data)),
                     () -> AvifDecoder.probe(MediaSource.of(data)), () -> AvifDecoder.openPages(MediaSource.of(data)),
                     () -> AvifDecoder.openAnimation(MediaSource.of(data)))) {
-                var failure = assertThrows(MediaException.Unsupported.class, operation::run);
+                var failure = assertThrows(MediaException.Unsupported.class, operation);
                 assertTrue(failure.getMessage().contains("smalt-mpeg"), failure.getMessage());
             }
         }
 
         @Test
         @DisplayName("decode an image opaque whose only alpha image is HEVC-coded when smalt-mpeg is absent")
-        void foreignAlpha() {
+        void foreignAlpha() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = new HeifBuilder();
             var a = still(builder, content(0));
@@ -353,7 +355,7 @@ class AvifPagesTest {
 
         @Test
         @DisplayName("count the pages against the frame limit when opening")
-        void frameLimit() {
+        void frameLimit() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = collection(List.of(content(0), content(1), content(2), content(3)),
                     List.of(content(0), content(1), content(2), content(3)), alphaPlane(64, 64));

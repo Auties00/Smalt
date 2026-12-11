@@ -54,7 +54,7 @@ class OpusUnifiedApiTest {
                 .build();
     }
 
-    private static float[] decodeTrack(OpusDecoder decoder, List<byte[]> packets) {
+    private static float[] decodeTrack(OpusDecoder decoder, List<byte[]> packets) throws Exception {
         var out = new float[0];
         for (var data : packets) {
             var collected = new float[1][];
@@ -74,7 +74,7 @@ class OpusUnifiedApiTest {
     class Encoder {
         @Test
         @DisplayName("codes the same packets through the buffering and the per-packet methods")
-        void samePackets() {
+        void samePackets() throws Exception {
             var input = speech(50 * FRAME);
             var perPacket = encodeFrames(new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1)), input, FRAME);
             var buffered = new ArrayList<Packet>();
@@ -89,7 +89,7 @@ class OpusUnifiedApiTest {
 
         @Test
         @DisplayName("timestamps buffered packets after the per-packet frames")
-        void timestamps() {
+        void timestamps() throws Exception {
             var input = speech(5 * FRAME);
             var encoder = new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1));
             encodeFrames(encoder, Arrays.copyOf(input, 3 * FRAME), FRAME);
@@ -102,7 +102,7 @@ class OpusUnifiedApiTest {
 
         @Test
         @DisplayName("refuses per-packet calls while buffered input waits and after a flush")
-        void guards() {
+        void guards() throws Exception {
             var encoder = new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1));
             var packet = new byte[OpusEncoder.maxPacketBytes()];
             Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, RATE, new float[][]{new float[100]}, 100), p -> {
@@ -165,7 +165,7 @@ class OpusUnifiedApiTest {
     class Decoder {
         @Test
         @DisplayName("decodes the same samples through a track-less packet decode and the per-packet methods")
-        void trackless() {
+        void trackless() throws Exception {
             var packets = encodeFrames(new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1)), speech(30 * FRAME), FRAME);
             var planar = decodeTrack(new OpusDecoder(OpusDecoderOptions.of(RATE, 1)), packets);
             var perPacket = new OpusDecoder(OpusDecoderOptions.of(RATE, 1));
@@ -183,7 +183,7 @@ class OpusUnifiedApiTest {
 
         @Test
         @DisplayName("decodes a stereo track to mono natively when the options ask for one channel")
-        void stereoToMono() {
+        void stereoToMono() throws Exception {
             var input = new float[2][48000];
             for (var i = 0; i < input[0].length; i++) {
                 input[0][i] = (float) (0.3 * Math.sin(i * 0.05));

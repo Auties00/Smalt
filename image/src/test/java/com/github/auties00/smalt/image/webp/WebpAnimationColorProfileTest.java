@@ -54,7 +54,7 @@ class WebpAnimationColorProfileTest {
         return encoder.finish();
     }
 
-    private static List<byte[]> decodeFrames(byte[] file) {
+    private static List<byte[]> decodeFrames(byte[] file) throws IOException, InterruptedException {
         var list = new ArrayList<byte[]>();
         try (var reader = WebpDecoder.openAnimation(MediaSource.of(file))) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {
@@ -64,7 +64,7 @@ class WebpAnimationColorProfileTest {
         return list;
     }
 
-    private static void assertProfile(byte[] file, ColorProfile profile) {
+    private static void assertProfile(byte[] file, ColorProfile profile) throws IOException, InterruptedException {
         assertEquals('V', file[12]);
         assertEquals('X', file[15]);
         assertEquals(0x20, file[20] & 0x20, "VP8X ICC flag");
@@ -76,7 +76,7 @@ class WebpAnimationColorProfileTest {
 
     @Test
     @DisplayName("embeds a Display P3 profile in lossless and lossy animations without changing the frames")
-    void animations() throws IOException {
+    void animations() throws IOException, InterruptedException {
         var frames = frames(4);
         for (var base : List.of(WebpAnimationEncoderOptions.lossless(), WebpAnimationEncoderOptions.lossy(70))) {
             var plain = encode(frames, base);
@@ -105,7 +105,7 @@ class WebpAnimationColorProfileTest {
 
     @Test
     @DisplayName("keeps the profile when the animation collapses into a still image")
-    void still() {
+    void still() throws IOException, InterruptedException {
         var frames = frames(1);
         var file = encode(frames, WebpAnimationEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build());
         assertProfile(file, ColorProfile.adobeRgb());
@@ -115,7 +115,7 @@ class WebpAnimationColorProfileTest {
 
     @Test
     @DisplayName("embeds a high-dynamic-range profile in its ICC form and compares, prints and resets the option")
-    void options() {
+    void options() throws IOException, InterruptedException {
         var hdr = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ));
         var file = encode(frames(3), WebpAnimationEncoderOptions.builder().colorProfile(hdr).build());

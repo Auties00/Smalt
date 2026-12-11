@@ -268,7 +268,6 @@ final class SbRowWavefront {
      * @param unit the unit index
      * @param needed the number of encoded superblocks to wait for
      * @throws CancellationException if the wavefront was aborted
-     * @throws IllegalStateException if the thread is interrupted while blocked
      */
     void await(int unit, int needed) {
         var index = unit * STRIDE;
@@ -292,7 +291,6 @@ final class SbRowWavefront {
      * @param unit the unit index
      * @param needed the progress to wait for
      * @throws CancellationException if the wavefront was aborted
-     * @throws IllegalStateException if the thread is interrupted while blocked
      */
     private void block(int unit, int needed) {
         var index = unit * STRIDE;
@@ -304,11 +302,8 @@ final class SbRowWavefront {
                 if (aborted.get()) {
                     throw new CancellationException("another av1 encoder thread failed");
                 }
-                published[unit].await();
+                published[unit].awaitUninterruptibly();
             }
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted while waiting for another av1 encoder thread", exception);
         } finally {
             lock.unlock();
             progress.decrementAndGet(index + 1);

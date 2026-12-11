@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.metadata;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
+import java.io.IOException;
 
 /**
  * Reads the metadata of one image file and plans the rewrite that changes it.
@@ -18,18 +19,20 @@ interface ImageFile {
      *
      * @return the metadata
      */
-    ImageMetadata metadata();
+    ImageMetadata metadata() throws IOException, InterruptedException;
 
     /**
      * Plans the output that carries the resolved metadata.
      *
      * @param target the metadata to write
      * @return the plan of the whole output
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported   if the format cannot store the metadata or cannot be
      *                                      edited
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    EditPlan plan(Resolved target);
+    EditPlan plan(Resolved target) throws IOException, InterruptedException;
 
     /**
      * Returns whether the format embeds a C2PA manifest store, so that an edit may add or replace one.

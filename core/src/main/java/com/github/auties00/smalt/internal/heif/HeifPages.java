@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.PageReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -106,11 +107,14 @@ public final class HeifPages implements PageReader {
      * @param family the family of the decoder opening the file, which shows it when the coding of its image is
      * unknown
      * @return the reader
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file structure is invalid
      * @throws MediaException.Unsupported if the family of the image the file shows has no codec at hand
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader open(MediaSource source, ImageDecoderOptions options, ImageFormat family) {
+    public static PageReader open(MediaSource source, ImageDecoderOptions options, ImageFormat family)
+            throws IOException, InterruptedException {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var format = HeifImageCodec.formatOf(source, file, limits);
@@ -205,7 +209,7 @@ public final class HeifPages implements PageReader {
     private static int choose(MediaSource source, HeifFile file, HeifFile.EntityGroup group,
                               Map<Integer, HeifFile.EntityGroup> alternatives, Set<Integer> masters,
                               Map<Integer, Integer> page, Map<Integer, Boolean> decodable,
-                              ImageDecoderOptions options) {
+                              ImageDecoderOptions options) throws IOException, InterruptedException {
         var first = -1;
         for (var entity : group.entities()) {
             if (!masters.contains(entity) || page.containsKey(entity) || alternatives.get(entity) != group) {
@@ -215,7 +219,12 @@ public final class HeifPages implements PageReader {
                 first = entity;
             }
             var item = file.item(entity);
-            if (decodable.computeIfAbsent(entity, _ -> decodable(source, file, item, options))) {
+            var known = decodable.get(entity);
+            if (known == null) {
+                known = decodable(source, file, item, options);
+                decodable.put(entity, known);
+            }
+            if (known) {
                 return entity;
             }
         }
@@ -230,9 +239,11 @@ public final class HeifPages implements PageReader {
      * @param item the image item
      * @param options the decoding options
      * @return {@code true} when the codec of its family is present and accepts it
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static boolean decodable(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options) {
+    private static boolean decodable(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options)
+            throws IOException, InterruptedException {
         var format = HeifImageCodec.formatOf(file, item);
         var codec = format == null ? null : HeifImageCodec.find(format);
         if (codec == null) {
@@ -280,7 +291,7 @@ public final class HeifPages implements PageReader {
     }
 
     @Override
-    public ImageInfo probe(int index) {
+    public ImageInfo probe(int index) throws IOException, InterruptedException {
         Objects.checkIndex(index, pageCount());
         var info = index == 0 ? shown.probe(source, options.limits())
                 : codecOf(index).probe(source, file, items.get(index - 1), options.limits());
@@ -289,7 +300,7 @@ public final class HeifPages implements PageReader {
     }
 
     @Override
-    public DecodedImage read(int index) {
+    public DecodedImage read(int index) throws IOException, InterruptedException {
         Objects.checkIndex(index, pageCount());
         if (index == 0) {
             return shown.decode(source, options);

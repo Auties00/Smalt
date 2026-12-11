@@ -14,6 +14,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -142,7 +143,8 @@ final class MergedDemuxer implements SegmentedDemuxer {
      * @param track the file's track
      * @param startMicros the start of the file
      */
-    private void forward(int input, int trackId, Track track, long startMicros) {
+    private void forward(int input, int trackId, Track track, long startMicros) throws IOException,
+            InterruptedException {
         if (listener != null) {
             var id = mergedOf.get(input).get(trackId);
             listener.segmentStarted(id, withId(track, id), startMicros);
@@ -260,7 +262,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
     }
 
     @Override
-    public List<Chapter> chapters() {
+    public List<Chapter> chapters() throws IOException, InterruptedException {
         return inputs.getFirst().chapters();
     }
 
@@ -285,7 +287,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
      * <p>The longest duration of the inputs, or {@code -1} when none declares one.
      */
     @Override
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         var longest = -1L;
         for (var input : inputs) {
             longest = Math.max(longest, input.durationMicros());
@@ -294,7 +296,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         while (true) {
             var best = -1;
             var bestMicros = Long.MAX_VALUE;
@@ -358,7 +360,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
     }
 
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an input of the transcode cannot seek");
         }

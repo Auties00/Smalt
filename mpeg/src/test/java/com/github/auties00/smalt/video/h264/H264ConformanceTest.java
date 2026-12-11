@@ -275,14 +275,14 @@ class H264ConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("decodable")
     @DisplayName("decodes every frame bit-exactly")
-    void bitExact(Vector vector) throws IOException {
+    void bitExact(Vector vector) throws Exception {
         check(vector, 1);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("threaded")
     @DisplayName("decodes bit-exactly with four frame threads")
-    void bitExactThreaded(Vector vector) throws IOException {
+    void bitExactThreaded(Vector vector) throws Exception {
         check(vector, 4);
     }
 
@@ -305,7 +305,7 @@ class H264ConformanceTest {
         }
     }
 
-    static void check(Vector vector, int threads) throws IOException {
+    static void check(Vector vector, int threads) throws Exception {
         var archive = archive(vector);
         byte[] stream;
         byte[] reference;
@@ -316,7 +316,7 @@ class H264ConformanceTest {
         var count = new int[1];
         var options = H264DecoderOptions.builder().threads(threads).highBitDepth(vector.wide()).build();
         try (var decoder = new H264Decoder(track(), options)) {
-            java.util.function.Consumer<com.github.auties00.smalt.video.VideoFrame> sink = frame -> {
+            com.github.auties00.smalt.testkit.Throwing.Consumer<com.github.auties00.smalt.video.VideoFrame> sink = frame -> {
                 if (vector.wide()) {
                     compareWide(vector, (Yuv16Picture) frame.picture(), reference, count[0]);
                 } else {

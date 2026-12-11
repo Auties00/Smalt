@@ -16,7 +16,7 @@ import java.util.List;
  */
 @DisplayName("H.264 viewing SEI messages")
 class H264ViewingSeiTest {
-    private static List<VideoFrame> decode(byte[] stream) {
+    private static List<VideoFrame> decode(byte[] stream) throws Exception {
         return H264SeiTest.decode(stream, H264DecoderOptions.defaults(), new ArrayList<>());
     }
 
@@ -26,28 +26,28 @@ class H264ViewingSeiTest {
 
     @Test
     @DisplayName("follow the persistence, cancellation and ignore rules of their kind")
-    void persistence() {
+    void persistence() throws Exception {
         ViewingSeiCases.persistence(false, stream(8, "bframes=0:keyint=4:min-keyint=4:scenecut=0"),
                 H264ViewingSeiTest::decode);
     }
 
     @Test
     @DisplayName("a message for one picture follows it into output order")
-    void outputOrder() {
+    void outputOrder() throws Exception {
         ViewingSeiCases.outputOrder(false, stream(12, "bframes=3:b-adapt=0:keyint=12:scenecut=0"),
                 bytes -> H264SeiTest.write("viewing-order.h264", bytes), H264ViewingSeiTest::decode);
     }
 
     @Test
     @DisplayName("the ambient viewing environment matches ffprobe")
-    void ambientMatchesFfprobe() {
+    void ambientMatchesFfprobe() throws Exception {
         ViewingSeiCases.ambientMatchesFfprobe(false, stream(9, "bframes=0:keyint=3:min-keyint=3:scenecut=0"),
                 bytes -> H264SeiTest.write("viewing-ambient.h264", bytes), H264ViewingSeiTest::decode);
     }
 
     @Test
     @DisplayName("random payloads never break decoding")
-    void randomPayloads() {
+    void randomPayloads() throws Exception {
         ViewingSeiCases.randomPayloads(false, stream(4, "bframes=1"), H264ViewingSeiTest::decode);
     }
 }

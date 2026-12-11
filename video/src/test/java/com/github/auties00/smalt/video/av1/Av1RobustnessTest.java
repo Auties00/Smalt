@@ -66,7 +66,7 @@ class Av1RobustnessTest {
         return VECTORS.stream().sorted();
     }
 
-    static Clip load(Path file) {
+    static Clip load(Path file) throws InterruptedException {
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
@@ -80,7 +80,7 @@ class Av1RobustnessTest {
         }
     }
 
-    static Clip vector(String name) {
+    static Clip vector(String name) throws InterruptedException {
         return load(Conformance.vector("av1-" + name));
     }
 
@@ -212,7 +212,7 @@ class Av1RobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("mutated, dropped, duplicated and emptied packets only throw media exceptions")
-    void mutants(String name) {
+    void mutants(String name) throws InterruptedException {
         var stream = vector(name);
         var random = new Random(name.hashCode());
         var outcomes = new TreeMap<String, Integer>();
@@ -248,7 +248,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("every truncation of a key frame temporal unit")
-    void truncations() {
+    void truncations() throws InterruptedException {
         var stream = vector("av1-1-b8-01-size-66x66.ivf");
         var first = stream.packets().getFirst().data();
         assertTimeoutPreemptively(Duration.ofSeconds(120), () -> {
@@ -263,7 +263,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("random bytes never decode into anything but media exceptions")
-    void noise() {
+    void noise() throws InterruptedException {
         var stream = vector("av1-1-b8-01-size-66x66.ivf");
         var random = new Random(11);
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -279,7 +279,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("frames larger than the limits are rejected before allocation")
-    void limits() {
+    void limits() throws InterruptedException {
         var stream = vector("av1-1-b10-00-quantizer-10.ivf");
         var tight = MediaLimits.builder().maxDimension(256).maxPixels(1 << 20).maxFrames(1_000).maxChannels(4)
                 .maxBytes(1 << 26).build();
@@ -299,7 +299,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("rejects an inter frame before any key frame and ignores empty packets")
-    void startup() {
+    void startup() throws Exception {
         var stream = vector("av1-1-b8-01-size-66x66.ivf");
         var packets = stream.packets();
         try (var decoder = new Av1Decoder(stream.track())) {
@@ -335,7 +335,7 @@ class Av1RobustnessTest {
         @ParameterizedTest(name = "frame delay {0}")
         @ValueSource(ints = {1, 4})
         @DisplayName("recovers bit-exactly at the next key frame after corrupt frames")
-        void recovery(int frameDelay) {
+        void recovery(int frameDelay) throws Exception {
             var foreman = Conformance.vector("foreman_cif.y4m");
             var file = Fixtures.ffmpeg("ivf", List.of("-i", foreman.toString(), "-frames:v", "24", "-vf", "scale=176:144"),
                     List.of("-c:v", "libaom-av1", "-usage", "realtime", "-cpu-used", "8", "-b:v", "200k", "-g", "6",
@@ -389,7 +389,7 @@ class Av1RobustnessTest {
             }
         }
 
-        private static TreeMap<Integer, byte[]> decodeAll(VideoTrack track, List<byte[]> packets) {
+        private static TreeMap<Integer, byte[]> decodeAll(VideoTrack track, List<byte[]> packets) throws Exception {
             var frames = new TreeMap<Integer, byte[]>();
             try (var decoder = new Av1Decoder(track)) {
                 for (var i = 0; i < packets.size(); i++) {

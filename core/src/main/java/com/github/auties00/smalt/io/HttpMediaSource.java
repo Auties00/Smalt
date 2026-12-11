@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.LocalSource;
 
 import java.io.IOException;
@@ -139,20 +138,6 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                 value = value * 10 + (c - '0');
             }
             return value;
-        }
-    }
-
-    /**
-     * Signals a response that no retry can fix: the resource changed or the server answered with a final status.
-     */
-    private static final class FinalFailure extends Exception {
-        /**
-         * Constructs the failure.
-         *
-         * @param message the detail message
-         */
-        FinalFailure(String message) {
-            super(message, null, false, false);
         }
     }
 
@@ -333,9 +318,10 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @return the source
      * @throws IllegalArgumentException if {@code uri} is not an absolute {@code http} or {@code https} URI with a
      * host
-     * @throws MediaException.Io if the resource cannot be fetched
+     * @throws IOException if the resource cannot be fetched
+     * @throws InterruptedException if the thread is interrupted while it waits for the response
      */
-    static MediaSource open(URI uri, HttpSourceOptions options) {
+    static MediaSource open(URI uri, HttpSourceOptions options) throws IOException, InterruptedException {
         Objects.requireNonNull(uri, "uri");
         Objects.requireNonNull(options, "options");
         var scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
@@ -344,12 +330,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
         }
         var client = options.httpClient().orElseGet(() -> SharedClient.CLIENT);
         var blockSize = options.blockSize();
-        HttpResponse<InputStream> response;
-        try {
-            response = sendWithRetries(client, options, uri, "bytes=0-" + (blockSize - 1), null);
-        } catch (FinalFailure failure) {
-            throw io(failure.getMessage());
-        }
+        var response = sendWithRetries(client, options, uri, "bytes=0-" + (blockSize - 1), null);
         var status = response.statusCode();
         var headers = response.headers();
         var encoding = encoding(headers);
@@ -374,12 +355,10 @@ final class HttpMediaSource implements MediaSource, LocalSource {
             var source = new HttpMediaSource(client, options, response.uri(), range.total(), ifRange, entityTag,
                     lastModified);
             try {
-                source.storeFirst(response.body(), range);
-            } catch (RuntimeException exception) {
+                source.storeFirst((TimedBody) response.body(), range);
+            } finally {
                 close(response);
-                throw exception;
             }
-            close(response);
             return source;
         }
         if (status == 200) {
@@ -451,14 +430,12 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @param options the block, cache and retry settings
      * @param uri the resource
      * @return the source
+     * @throws IOException if the resource cannot be fetched
+     * @throws InterruptedException if the thread is interrupted while it waits for the response
      */
-    private static MediaSource openWhole(HttpClient client, HttpSourceOptions options, URI uri) {
-        HttpResponse<InputStream> response;
-        try {
-            response = sendWithRetries(client, options, uri, null, null);
-        } catch (FinalFailure failure) {
-            throw io(failure.getMessage());
-        }
+    private static MediaSource openWhole(HttpClient client, HttpSourceOptions options, URI uri)
+            throws IOException, InterruptedException {
+        var response = sendWithRetries(client, options, uri, null, null);
         if (response.statusCode() != 200) {
             close(response);
             throw io("HTTP status " + response.statusCode() + " for " + uri);
@@ -472,8 +449,10 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @param response the response, of status 200
      * @param options the block, cache and retry settings
      * @return the source
+     * @throws IOException if the content coding of the response cannot be decoded
      */
-    private static MediaSource forwardOnly(HttpResponse<InputStream> response, HttpSourceOptions options) {
+    private static MediaSource forwardOnly(HttpResponse<InputStream> response, HttpSourceOptions options)
+            throws IOException {
         var encoding = encoding(response.headers());
         if (encoding.equals("identity")) {
             var length = response.headers().firstValue("content-length").map(HttpMediaSource::length).orElse(-1L);
@@ -664,16 +643,54 @@ final class HttpMediaSource implements MediaSource, LocalSource {
             queue.add(END);
         }
 
+        /**
+         * {@inheritDoc}
+         *
+         * <p>An interrupt of the wait for the body cancels it, restores the interrupt status and throws
+         * {@link InterruptedIOException}, the form {@link InputStream} allows; this source's own reads use
+         * {@link #readInterruptibly(byte[], int, int)} instead.
+         */
         @Override
         public int read() throws IOException {
-            if (!fill()) {
+            if (!fillForStream()) {
                 return -1;
             }
             return buffer.get() & 0xFF;
         }
 
+        /**
+         * {@inheritDoc}
+         *
+         * <p>An interrupt of the wait for the body cancels it, restores the interrupt status and throws
+         * {@link InterruptedIOException}, the form {@link InputStream} allows; this source's own reads use
+         * {@link #readInterruptibly(byte[], int, int)} instead.
+         */
         @Override
         public int read(byte[] destination, int offset, int length) throws IOException {
+            Objects.checkFromIndexSize(offset, length, destination.length);
+            if (length == 0) {
+                return 0;
+            }
+            if (!fillForStream()) {
+                return -1;
+            }
+            var count = Math.min(length, buffer.remaining());
+            buffer.get(destination, offset, count);
+            return count;
+        }
+
+        /**
+         * Reads as {@link #read(byte[], int, int)} does, but reports an interrupt as {@link InterruptedException}.
+         *
+         * @param destination the destination array
+         * @param offset the index of the first byte written
+         * @param length the maximum number of bytes to read
+         * @return the number of bytes read, or {@code -1} at the end of the body
+         * @throws IOException if the stream is closed, the body failed, or no byte arrives within the timeout
+         * @throws InterruptedException if the thread is interrupted while it waits for the body, which is then
+         * canceled
+         */
+        int readInterruptibly(byte[] destination, int offset, int length) throws IOException, InterruptedException {
             Objects.checkFromIndexSize(offset, length, destination.length);
             if (length == 0) {
                 return 0;
@@ -687,12 +704,32 @@ final class HttpMediaSource implements MediaSource, LocalSource {
         }
 
         /**
+         * Waits as {@link #fill()} does, for the {@link InputStream} methods, which cannot throw
+         * {@link InterruptedException}.
+         *
+         * @return {@code false} at the end of the body
+         * @throws IOException if the stream is closed, the body failed, no byte arrives within the timeout, or the
+         * thread is interrupted ({@link InterruptedIOException}, with the interrupt status restored)
+         */
+        private boolean fillForStream() throws IOException {
+            try {
+                return fill();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                var failure = new InterruptedIOException("interrupted while reading the response body");
+                failure.initCause(exception);
+                throw failure;
+            }
+        }
+
+        /**
          * Waits until a buffer with bytes left is at hand.
          *
          * @return {@code false} at the end of the body
          * @throws IOException if the stream is closed, the body failed, or no byte arrives within the timeout
+         * @throws InterruptedException if the thread is interrupted while it waits, which cancels the body
          */
-        private boolean fill() throws IOException {
+        private boolean fill() throws IOException, InterruptedException {
             while (buffer == null || !buffer.hasRemaining()) {
                 if (buffers != null && buffers.hasNext()) {
                     buffer = buffers.next();
@@ -711,11 +748,8 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                 try {
                     item = queue.poll(timeoutNanos, TimeUnit.NANOSECONDS);
                 } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
                     cancel();
-                    var failure = new InterruptedIOException("interrupted while reading the response body");
-                    failure.initCause(exception);
-                    throw failure;
+                    throw exception;
                 }
                 if (item == null) {
                     cancel();
@@ -776,8 +810,9 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      *
      * @param body the response body
      * @param range the range the body holds, starting at zero
+     * @throws InterruptedException if the thread is interrupted while it waits for the body
      */
-    private void storeFirst(InputStream body, ContentRange range) {
+    private void storeFirst(TimedBody body, ContentRange range) throws InterruptedException {
         var end = Math.min(range.last() + 1, (long) Math.min(fetchBlocks, blockCount) * blockSize);
         var blocks = new byte[(int) ((end + blockSize - 1) / blockSize)][];
         for (var index = 0; index < blocks.length; index++) {
@@ -977,7 +1012,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -1002,12 +1037,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                     return copied;
                 }
                 if (fetching.contains(first)) {
-                    try {
-                        lock.wait();
-                    } catch (InterruptedException exception) {
-                        Thread.currentThread().interrupt();
-                        throw interrupted(exception);
-                    }
+                    lock.wait();
                     continue;
                 }
                 count = plan(position, first, last);
@@ -1132,9 +1162,10 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @param first the index of the first block
      * @param blocks receives the blocks; its length is the number of blocks wanted
      * @return the number of leading blocks fetched, at least 1
-     * @throws MediaException.Io if no block can be fetched
+     * @throws IOException if no block can be fetched
+     * @throws InterruptedException if the thread is interrupted while it waits for a response
      */
-    private int fetch(long first, byte[][] blocks) {
+    private int fetch(long first, byte[][] blocks) throws IOException, InterruptedException {
         var from = first * blockSize;
         var to = Math.min(size, (first + blocks.length) * blockSize);
         synchronized (lock) {
@@ -1146,12 +1177,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
         var failure = new IOException[1];
         var at = from;
         for (var attempt = 0; ; ) {
-            HttpResponse<InputStream> response;
-            try {
-                response = sendWithRetries(client, options, uri, "bytes=" + at + "-" + (to - 1), ifRange);
-            } catch (FinalFailure exception) {
-                throw io(exception.getMessage());
-            }
+            var response = sendWithRetries(client, options, uri, "bytes=" + at + "-" + (to - 1), ifRange);
             var reached = at;
             try {
                 var status = response.statusCode();
@@ -1184,7 +1210,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                 }
                 failure[0] = null;
                 // a server sending more than asked for is read up to the blocks wanted
-                reached = readBlocks(response.body(), from, at, Math.min(to, range.last() + 1), blocks, failure);
+                reached = readBlocks((TimedBody) response.body(), from, at, Math.min(to, range.last() + 1), blocks, failure);
             } finally {
                 close(response);
             }
@@ -1202,7 +1228,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                 }
                 var message = "the response for bytes " + at + " to " + (to - 1) + " of " + uri
                         + " held no byte of them";
-                throw new MediaException.Io(message, failure[0] != null ? failure[0] : new IOException(message));
+                throw failure[0] != null ? new IOException(message, failure[0]) : new IOException(message);
             }
             pause(options, attempt, null);
             attempt++;
@@ -1219,26 +1245,22 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @param blocks the blocks, each {@link #blockSize} bytes long
      * @param failure receives the failure that stopped the read before {@code end}, if any
      * @return the offset just past the last byte read
-     * @throws MediaException.Io if the thread is interrupted while waiting for the body
+     * @throws InterruptedException if the thread is interrupted while it waits for the body
      */
-    private long readBlocks(InputStream body, long from, long start, long end, byte[][] blocks, IOException[] failure) {
+    private long readBlocks(TimedBody body, long from, long start, long end, byte[][] blocks, IOException[] failure)
+            throws InterruptedException {
         var at = start;
         try {
             while (at < end) {
                 var index = (int) ((at - from) / blockSize);
                 var blockStart = from + (long) index * blockSize;
                 var stop = Math.min(end, Math.min(size, blockStart + blockSize));
-                var read = body.read(blocks[index], (int) (at - blockStart), (int) (stop - at));
+                var read = body.readInterruptibly(blocks[index], (int) (at - blockStart), (int) (stop - at));
                 if (read < 0) {
                     throw new IOException("the response body ended " + (end - at) + " bytes early");
                 }
                 at += read;
             }
-        } catch (InterruptedIOException exception) {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new MediaException.Io("interrupted while fetching", exception);
-            }
-            failure[0] = exception;
         } catch (IOException exception) {
             failure[0] = exception;
         }
@@ -1254,11 +1276,13 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @param range the {@code Range} value, or {@code null} for the whole resource
      * @param ifRange the {@code If-Range} value, or {@code null}
      * @return the response, whose body the caller closes, of a status other than a transient one
-     * @throws FinalFailure if a retry waits longer than the source accepts
-     * @throws MediaException.Io if the request fails on every attempt
+     * @throws IOException if the request fails on every attempt, or a retry would wait longer than the source
+     * accepts
+     * @throws InterruptedException if the thread is interrupted while it waits for a response or a retry
      */
     private static HttpResponse<InputStream> sendWithRetries(HttpClient client, HttpSourceOptions options, URI uri,
-                                                             String range, String ifRange) throws FinalFailure {
+                                                             String range, String ifRange)
+            throws IOException, InterruptedException {
         var builder = HttpRequest.newBuilder(uri).GET().timeout(options.requestTimeout())
                 .header("Accept-Encoding", "identity");
         options.headers().forEach((name, values) -> values.forEach(value -> builder.header(name, value)));
@@ -1275,12 +1299,9 @@ final class HttpMediaSource implements MediaSource, LocalSource {
             HttpResponse<InputStream> response;
             try {
                 response = client.send(request, handler);
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                throw interrupted(exception);
             } catch (IOException exception) {
                 if (attempt >= options.retries()) {
-                    throw new MediaException.Io("cannot fetch " + uri, exception);
+                    throw exception;
                 }
                 pause(options, attempt, null);
                 continue;
@@ -1295,7 +1316,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                 throw io("HTTP status " + status + " for " + uri + " after " + (attempt + 1) + " attempts");
             }
             if (retryAfter != null && retryAfter.toSeconds() > MAX_RETRY_AFTER_SECONDS) {
-                throw new FinalFailure("HTTP status " + status + " for " + uri + " with Retry-After " + retryAfter);
+                throw io("HTTP status " + status + " for " + uri + " with Retry-After " + retryAfter);
             }
             pause(options, attempt, retryAfter);
         }
@@ -1345,8 +1366,10 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @param options the block, cache and retry settings
      * @param attempt the number of attempts before this wait, from zero
      * @param retryAfter the server's delay, or {@code null}
+     * @throws InterruptedException if the thread is interrupted while it waits
      */
-    private static void pause(HttpSourceOptions options, int attempt, Duration retryAfter) {
+    private static void pause(HttpSourceOptions options, int attempt, Duration retryAfter)
+            throws InterruptedException {
         Duration delay;
         try {
             delay = options.retryDelay().multipliedBy(1L << Math.min(attempt, 20));
@@ -1359,12 +1382,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
         if (delay.isZero()) {
             return;
         }
-        try {
-            Thread.sleep(delay);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw interrupted(exception);
-        }
+        Thread.sleep(delay);
     }
 
     /**
@@ -1386,30 +1404,18 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @param message the detail message
      * @return the exception
      */
-    private static MediaException.Io io(String message) {
-        return new MediaException.Io(message, new IOException(message));
-    }
-
-    /**
-     * Returns the failure of a request interrupted while waiting.
-     *
-     * @param cause the interruption
-     * @return the exception
-     */
-    private static MediaException.Io interrupted(InterruptedException cause) {
-        var failure = new InterruptedIOException("interrupted while fetching");
-        failure.initCause(cause);
-        return new MediaException.Io("interrupted while fetching", failure);
+    private static IOException io(String message) {
+        return new IOException(message);
     }
 
     /**
      * Fails a read of a closed source.
      *
-     * @throws MediaException.Io if the source is closed
+     * @throws ClosedChannelException if the source is closed
      */
-    private void requireOpen() {
+    private void requireOpen() throws ClosedChannelException {
         if (closed) {
-            throw new MediaException.Io("the source over " + uri + " is closed", new ClosedChannelException());
+            throw new ClosedChannelException();
         }
     }
 

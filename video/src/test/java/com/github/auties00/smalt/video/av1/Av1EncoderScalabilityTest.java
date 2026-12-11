@@ -52,7 +52,7 @@ class Av1EncoderScalabilityTest {
     @ParameterizedTest(name = "{0} spatial x {1} temporal layers")
     @CsvSource({"2, 1", "3, 1", "2, 2", "3, 3"})
     @DisplayName("spatial layers code one frame per layer and every operating point decodes, as dav1d does")
-    void spatialLayers(int spatial, int temporal) throws IOException {
+    void spatialLayers(int spatial, int temporal) throws Exception {
         var frames = 16;
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(600_000).dropFrames(false)
@@ -148,7 +148,7 @@ class Av1EncoderScalabilityTest {
 
     @Test
     @DisplayName("switch frames come at their interval, refresh every slot and decode as dav1d and libaom do")
-    void switchFrames() throws IOException {
+    void switchFrames() throws Exception {
         var frames = 14;
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
         var packets = encode(pictures, 0, frames, 500_000, 4, 1);
@@ -177,7 +177,7 @@ class Av1EncoderScalabilityTest {
     @ParameterizedTest(name = "{0} temporal layers")
     @CsvSource({"1", "3"})
     @DisplayName("a stream spliced at a switch frame of another bitrate decodes across it, as dav1d and libaom do")
-    void switchBetweenStreams(int temporal) throws IOException {
+    void switchBetweenStreams(int temporal) throws Exception {
         var frames = 16;
         var pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
         var low = encode(pictures, 0, frames, 250_000, 8, temporal);
@@ -221,7 +221,7 @@ class Av1EncoderScalabilityTest {
 
     @Test
     @DisplayName("a size change of a spatial stream restarts it with a key frame and new layer sizes")
-    void spatialResize() {
+    void spatialResize() throws Exception {
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(400_000).dropFrames(false)
                 .spatialLayers(2).timeBase(TIME_BASE).build();
         var first = Vp9TestVideo.synthesize(WIDTH, HEIGHT, 3);
@@ -332,7 +332,8 @@ class Av1EncoderScalabilityTest {
      * @param options the decoder options
      * @return copies of the output pictures
      */
-    private static List<Picture> decode(byte[] config, List<Packet> packets, Av1DecoderOptions options) {
+    private static List<Picture> decode(byte[] config, List<Packet> packets, Av1DecoderOptions options)
+            throws Exception {
         var builder = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(TIME_BASE).width(WIDTH).height(HEIGHT);
         if (config != null) {
             builder.codecConfig(config);

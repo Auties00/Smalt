@@ -17,6 +17,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Containers entry points")
 class ContainersApiTest {
-    private static byte[] wav() {
+    private static byte[] wav() throws Exception {
         var pcm = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.STEREO, 4800);
         return MuxSupport.toMemory(List.of(pcm.track()), pcm.packets(), WavMuxer::new);
     }
@@ -60,14 +61,14 @@ class ContainersApiTest {
     class DetectFormat {
         @Test
         @DisplayName("returns the recognized format")
-        void recognized() {
+        void recognized() throws Exception {
             assertEquals(Optional.of(ContainerFormat.WAV), Containers.detect(MediaSource.of(wav())));
         }
 
         @ParameterizedTest(name = "{0}")
         @org.junit.jupiter.params.provider.ValueSource(strings = {"ftyp", "styp", "sidx", "moof", "junk"})
         @DisplayName("recognizes an ISO base media file by its leading box")
-        void leadingBox(String box) {
+        void leadingBox(String box) throws IOException, InterruptedException {
             var file = new byte[64];
             file[3] = 16;
             System.arraycopy(box.getBytes(java.nio.charset.StandardCharsets.US_ASCII), 0, file, 4, 4);
@@ -76,7 +77,7 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("skips a leading ID3v2 tag before recognizing an MPEG audio stream")
-        void id3Prefix() {
+        void id3Prefix() throws IOException, InterruptedException {
             var frame = mp3Frame();
             var file = new byte[10 + 300 + frame.length * 2];
             System.arraycopy(new byte[]{'I', 'D', '3', 4, 0, 0, 0, 0, 2, 44}, 0, file, 0, 10);
@@ -87,7 +88,7 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("returns empty for content that is not a container")
-        void unknown() {
+        void unknown() throws IOException, InterruptedException {
             assertEquals(Optional.empty(), Containers.detect(MediaSource.of(new byte[300])));
             assertEquals(Optional.empty(), Containers.detect(MediaSource.of(new byte[0])));
         }
@@ -98,7 +99,7 @@ class ContainersApiTest {
     class OpenDemuxer {
         @Test
         @DisplayName("opens the demuxer of the recognized format")
-        void opens() {
+        void opens() throws Exception {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(wav()))) {
                 assertEquals(ContainerFormat.WAV, demuxer.format());
                 assertEquals(1, demuxer.tracks().size());
@@ -125,7 +126,7 @@ class ContainersApiTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ContainerFormat.class)
         @DisplayName("creates a muxer for every format that is not read-only")
-        void format(ContainerFormat format) {
+        void format(ContainerFormat format) throws IOException {
             if (format == ContainerFormat.HLS || format == ContainerFormat.DASH || format == ContainerFormat.OTHER) {
                 // an HLS or DASH presentation is many files, written by Packager; OTHER names no single container
                 assertThrows(IllegalArgumentException.class, () -> Containers.openMuxer(format, MediaSink.memory()));
@@ -139,7 +140,7 @@ class ContainersApiTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(OutputContainer.class)
         @DisplayName("creates the muxer of an output profile")
-        void profile(OutputContainer container) {
+        void profile(OutputContainer container) throws IOException {
             try (var muxer = Containers.openMuxer(container, MediaSink.memory())) {
                 switch (container) {
                     case MP4, M4A, MOV -> assertInstanceOf(Mp4Muxer.class, muxer);
@@ -161,7 +162,7 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("lets an MPEG audio file carry tags")
-        void rawTags() {
+        void rawTags() throws IOException, InterruptedException {
             var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1).codec(Codec.MP3)
                     .timeBase(Rational.timeBaseOf(44_100)).sampleRate(44_100).layout(ChannelLayout.STEREO).build();
             var sink = MediaSink.memory();
@@ -181,7 +182,7 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("applies the brand of the profile")
-        void brand() {
+        void brand() throws IOException, InterruptedException {
             var video = VideoTrack.builder().id(1).codec(Codec.VP9).timeBase(Rational.MILLISECONDS).width(16).height(16).build();
             try (var m4a = Containers.openMuxer(OutputContainer.M4A, MediaSink.memory());
                  var mp4 = Containers.openMuxer(OutputContainer.MP4, MediaSink.memory())) {

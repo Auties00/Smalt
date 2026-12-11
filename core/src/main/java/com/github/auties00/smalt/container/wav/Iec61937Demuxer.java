@@ -26,6 +26,7 @@ import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -380,10 +381,13 @@ final class Iec61937Demuxer implements Demuxer {
      * @param dataEnd the offset of the end of the samples, or {@code -1} when unknown
      * @param limits the resource bounds
      * @param start the first burst, as {@link #locate} found it
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the first bursts do not carry a valid access unit
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Iec61937Demuxer(MediaSource source, long dataStart, long dataEnd, MediaLimits limits, Start start) {
+    Iec61937Demuxer(MediaSource source, long dataStart, long dataEnd, MediaLimits limits, Start start)
+            throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         this.dataStart = dataStart;
@@ -443,9 +447,11 @@ final class Iec61937Demuxer implements Demuxer {
      * Reads the first bursts and describes the stream.
      *
      * @return the description
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the first bursts do not carry a valid access unit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Description describe() {
+    private Description describe() throws IOException, InterruptedException {
         var invalid = "IEC 61937 burst without a valid " + family.name() + " access unit";
         if (!nextBurst() || unitCount == 0) {
             throw new MediaException.Malformed(invalid);
@@ -567,7 +573,8 @@ final class Iec61937Demuxer implements Demuxer {
      * @param searchBytes the number of bytes from {@code dataStart} in which the preamble may start
      * @return the first burst, or {@code null} when none starts in the searched range
      */
-    static Start locate(MediaSource source, long dataStart, long dataEnd, long searchBytes) {
+    static Start locate(MediaSource source, long dataStart, long dataEnd, long searchBytes) throws IOException,
+            InterruptedException {
         var end = dataEnd < 0 ? Long.MAX_VALUE : dataEnd;
         var cache = new ReadAheadCache(source, WINDOW, PREAMBLE, end);
         var limit = dataStart + searchBytes > end - PREAMBLE ? end - PREAMBLE : dataStart + searchBytes;
@@ -676,7 +683,7 @@ final class Iec61937Demuxer implements Demuxer {
      * @param position the offset
      * @return {@code true} when {@code Pa} and {@code Pb} start there
      */
-    private boolean preambleAt(long position) {
+    private boolean preambleAt(long position) throws IOException, InterruptedException {
         if (position < dataStart || position > dataEnd - PREAMBLE
                 || cache.readUpTo(position, preamble, 0, PREAMBLE) < PREAMBLE) {
             return false;
@@ -690,7 +697,7 @@ final class Iec61937Demuxer implements Demuxer {
      * @param from the first offset searched
      * @return the offset of the preamble, read into {@link #preamble}, or {@code -1} at the end of the data
      */
-    private long findPreamble(long from) {
+    private long findPreamble(long from) throws IOException, InterruptedException {
         var position = from + ((from - dataStart) & 1);
         var first = littleEndian ? (byte) 0x72 : (byte) 0xF8;
         var second = littleEndian ? (byte) 0xF8 : (byte) 0x72;
@@ -730,7 +737,7 @@ final class Iec61937Demuxer implements Demuxer {
      *
      * @return {@code false} at the end of the bursts
      */
-    private boolean nextBurst() {
+    private boolean nextBurst() throws IOException, InterruptedException {
         unitCount = 0;
         unitIndex = 0;
         while (true) {
@@ -1053,7 +1060,7 @@ final class Iec61937Demuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         try {
             while (true) {
                 var packet = nextUnit();
@@ -1073,7 +1080,7 @@ final class Iec61937Demuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the bursts
      */
-    private Packet nextUnit() {
+    private Packet nextUnit() throws IOException, InterruptedException {
         while (!finished) {
             if (unitIndex < unitCount) {
                 var index = unitIndex++;

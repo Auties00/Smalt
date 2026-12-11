@@ -95,7 +95,7 @@ class Mp4EditListOracleTest {
     @ValueSource(strings = {"500:700:1,1000:200:1,500:2200:1", "1000:1200:1,1500:200:1", "500:200:1,500:200:1,500:1700:1",
             "300:-1:1,1000:700:1,500:1200:1"})
     @DisplayName("presents the samples and timestamps ffprobe reports")
-    void matchesFfprobe(String edits) throws IOException {
+    void matchesFfprobe(String edits) throws IOException, InterruptedException {
         var values = new ArrayList<Long>();
         for (var edit : edits.split(",")) {
             for (var field : edit.split(":")) {

@@ -15,6 +15,7 @@ import com.github.auties00.smalt.subtitle.Subtitles;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.subtitle.CaptionScript;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -86,7 +87,8 @@ class H264CaptionTest {
     /**
      * Encodes video with ffmpeg and rewrites it to Matroska with a caption SEI message in every access unit.
      */
-    static Path captioned(String codec, int bFrames, Map<Integer, byte[]> data) {
+    static Path captioned(String codec, int bFrames, Map<Integer, byte[]> data) throws IOException,
+            InterruptedException {
         var raw = directory().resolve("raw-" + codec + "-" + bFrames + ".mkv");
         Oracle.assumeEncoder(codec);
         var arguments = new ArrayList<>(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
@@ -120,7 +122,7 @@ class H264CaptionTest {
         return file;
     }
 
-    static List<VideoFrame> decode(Path file) {
+    static List<VideoFrame> decode(Path file) throws Exception {
         var frames = new ArrayList<VideoFrame>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var video = (VideoTrack) demuxer.tracks().getFirst();
@@ -137,7 +139,7 @@ class H264CaptionTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"libx264", "libx265"})
     @DisplayName("attach the captions of each picture to its frame, in output order, with B pictures")
-    void decoders(String codec) {
+    void decoders(String codec) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = new HashMap<Integer, byte[]>();
         var file = captioned(codec, 2, data);
@@ -160,7 +162,7 @@ class H264CaptionTest {
 
     @Test
     @DisplayName("write the captions of frames without timestamps into the packets of those frames")
-    void encoderWithoutTimestamps() {
+    void encoderWithoutTimestamps() throws Exception {
         var frames = script().build(12, 2);
         var options = H264EncoderOptions.builder().packetFormat(H264PacketFormat.ANNEX_B).frameRate(FRAME.invert())
                 .timeBase(FRAME).build();
@@ -185,7 +187,7 @@ class H264CaptionTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"10-bit", "field pictures", "field pictures with a reference decoder"})
     @DisplayName("write the captions of frames the extended engine codes into the packets of those frames, once")
-    void extendedEngine(String format) {
+    void extendedEngine(String format) throws Exception {
         var frames = script().build(24, 2);
         var builder = H264EncoderOptions.builder().packetFormat(H264PacketFormat.ANNEX_B).frameRate(FRAME.invert())
                 .timeBase(FRAME).bitrate(400_000);
@@ -217,7 +219,7 @@ class H264CaptionTest {
 
     @Test
     @DisplayName("write the captions of frames back as SEI messages that Smalt and ffmpeg read")
-    void encoder() {
+    void encoder() throws Exception {
         var frames = script().build(60, 2);
         var options = H264EncoderOptions.builder().packetFormat(H264PacketFormat.LENGTH_PREFIXED).frameRate(
                 FRAME.invert()).timeBase(FRAME).build();
@@ -238,7 +240,7 @@ class H264CaptionTest {
             }
             try (var muxer = new MatroskaMuxer(output)) {
                 muxer.addTrack(track);
-                packets.forEach(packet -> muxer.writePacket(packet.withTrackId(track.id())));
+                Throwing.forEach(packets, packet -> muxer.writePacket(packet.withTrackId(track.id())));
                 muxer.finish();
             }
         }
@@ -269,7 +271,7 @@ class H264CaptionTest {
 
     @Test
     @DisplayName("keep captions through a transcode, in the H.264 video and as a SubRip track")
-    void transcode() {
+    void transcode() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = new HashMap<Integer, byte[]>();
         var frames = new CaptionScript().command(1, 1, 0x20).preamble(3, 1, 15, 0).text(5, 1, "kept")

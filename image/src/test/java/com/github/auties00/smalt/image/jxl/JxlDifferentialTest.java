@@ -85,7 +85,7 @@ class JxlDifferentialTest {
         return out;
     }
 
-    static RgbaPicture decodePng(Path file) {
+    static RgbaPicture decodePng(Path file) throws InterruptedException {
         try {
             return (RgbaPicture) Images.decode(MediaSource.of(Files.readAllBytes(file))).picture();
         } catch (IOException exception) {
@@ -99,7 +99,7 @@ class JxlDifferentialTest {
         @ParameterizedTest(name = "cjxl {0}")
         @ValueSource(strings = {"-d 0 -e 1", "-d 0 -e 3", "-d 0 -e 7", "-d 0 -e 9", "-d 0 -e 7 --progressive"})
         @DisplayName("lossless files decode exactly like djxl")
-        void lossless(String flags) {
+        void lossless(String flags) throws InterruptedException {
             compare(flags, LOSSLESS);
         }
 
@@ -109,11 +109,11 @@ class JxlDifferentialTest {
                 "-d 1 --photon_noise_iso=6400", "-d 1 --faster_decoding=4", "-d 1.5 -e 7 --group_order=1",
                 "-d 1 -m 1", "-d 2 -m 1 -e 7"})
         @DisplayName("lossy VarDCT and modular files decode within one level of djxl")
-        void lossy(String flags) {
+        void lossy(String flags) throws InterruptedException {
             compare(flags, LOSSY);
         }
 
-        void compare(String flags, Tolerance tolerance) {
+        void compare(String flags, Tolerance tolerance) throws InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             Oracle.assume(Oracle.Tool.DJXL);
             for (var alpha : List.of(false, true)) {
@@ -157,7 +157,7 @@ class JxlDifferentialTest {
     class Features {
         @Test
         @DisplayName("the conformance spot case renders its spot colors as djxl does by default")
-        void spot() throws IOException {
+        void spot() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.DJXL);
             var directory = Scratch.directory("jxl-features");
             var input = JxlVectors.find("spot").input();
@@ -175,7 +175,7 @@ class JxlDifferentialTest {
         @ValueSource(strings = {"-d 1 -p", "-d 2 --progressive_ac", "-d 1.5 --qprogressive_ac",
                 "-d 1 --progressive_dc=1 -p"})
         @DisplayName("reduced decodes of progressive files match djxl's progressive renders, box averaged")
-        void progressive(String flags) throws IOException {
+        void progressive(String flags) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             Oracle.assume(Oracle.Tool.DJXL);
             var directory = Scratch.directory("jxl-features");
@@ -227,7 +227,7 @@ class JxlDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("jpegs")
     @DisplayName("JPEG files recompressed by cjxl are rebuilt byte for byte")
-    void jpegReconstruction(Path jpeg) throws IOException {
+    void jpegReconstruction(Path jpeg) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.CJXL);
         var jxl = scratch("jpeg-" + jpeg.getFileName() + ".jxl");
         try {

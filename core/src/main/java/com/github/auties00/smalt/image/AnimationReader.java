@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image;
 
 import com.github.auties00.smalt.exception.MediaException;
+import java.io.IOException;
 
 /**
  * Reads the frames of an animated image one at a time, fully composited.
@@ -61,10 +62,12 @@ public interface AnimationReader extends AutoCloseable {
      *
      * @return the frame, whose picture is the canvas and stays valid until the next call, or
      *         {@code null} at the end of the animation
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed     if the frame is corrupt
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    AnimationFrame read() throws MediaException;
+    AnimationFrame read() throws IOException, MediaException, InterruptedException;
 
     /**
      * Returns whether {@link #seek(long)} is supported.
@@ -90,9 +93,11 @@ public interface AnimationReader extends AutoCloseable {
      *
      * @param micros the presentation time in microseconds
      * @throws UnsupportedOperationException if the reader cannot seek ({@link #isSeekable()} is {@code false})
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a frame decoded while seeking is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    default void seek(long micros) throws MediaException {
+    default void seek(long micros) throws IOException, MediaException, InterruptedException {
         throw new UnsupportedOperationException("this animation reader cannot seek");
     }
 

@@ -46,7 +46,8 @@ class AacHeightConformanceTest {
             "al_sbr_gen_48_7.1TopPCE, al_sbr_gen_48_7.1Top, al_sbr_gen_48_7.1Top, 2048",
     })
     @DisplayName("places the height extension's channels as channel configuration 14 does, on the reference waveforms")
-    void conformant(String withExtension, String withConfiguration, String references, int frameLength) {
+    void conformant(String withExtension, String withConfiguration, String references, int frameLength)
+            throws Exception {
         var source = stream(withExtension);
         var program = AudioSpecificConfig.parse(source.config()).programConfig();
         assertEquals(List.of(ProgramConfig.Height.NORMAL, ProgramConfig.Height.NORMAL, ProgramConfig.Height.TOP),

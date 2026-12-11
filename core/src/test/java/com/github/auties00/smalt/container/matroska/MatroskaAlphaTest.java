@@ -87,7 +87,7 @@ class MatroskaAlphaTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"webm", "matroska", "live"})
         @DisplayName("an alpha track keeps its alpha frames through a mux and demux, the other side data too")
-        void roundTrip(String profile) {
+        void roundTrip(String profile) throws Exception {
             var options = switch (profile) {
                 case "webm" -> MatroskaMuxerOptions.webm();
                 case "live" -> MatroskaMuxerOptions.liveWebm();
@@ -116,7 +116,7 @@ class MatroskaAlphaTest {
 
         @Test
         @DisplayName("declares AlphaMode 1 and MaxBlockAdditionID 1, and writes alpha frames as BlockAddID 1")
-        void structure() {
+        void structure() throws Exception {
             var output = MuxSupport.toMemory(List.of(vp8(true)), packets(false),
                     sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.webm()));
             var entry = Ebml.path(output, EbmlIds.SEGMENT, EbmlIds.TRACKS, EbmlIds.TRACK_ENTRY).getFirst();
@@ -141,7 +141,7 @@ class MatroskaAlphaTest {
 
         @Test
         @DisplayName("alpha frames and HDR10+ messages share the BlockAdditions, under the mapping of the HDR10+ id")
-        void withHdr10Plus() {
+        void withHdr10Plus() throws Exception {
             var output = MuxSupport.toMemory(List.of(vp8(true)), packets(true),
                     sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.webm()));
             var entry = Ebml.path(output, EbmlIds.SEGMENT, EbmlIds.TRACKS, EbmlIds.TRACK_ENTRY).getFirst();
@@ -158,7 +158,7 @@ class MatroskaAlphaTest {
 
         @Test
         @DisplayName("a track without alpha writes no AlphaMode and drops the alpha frames of its packets")
-        void opaqueTrack() {
+        void opaqueTrack() throws Exception {
             var output = MuxSupport.toMemory(List.of(vp8(false)), packets(false),
                     sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.webm()));
             var entry = Ebml.path(output, EbmlIds.SEGMENT, EbmlIds.TRACKS, EbmlIds.TRACK_ENTRY).getFirst();
@@ -172,7 +172,7 @@ class MatroskaAlphaTest {
 
         @Test
         @DisplayName("ffprobe reads the alpha mode of a written track")
-        void ffprobe() {
+        void ffprobe() throws Exception {
             Oracle.assume(Oracle.Tool.FFPROBE);
             var output = MuxSupport.toMemory(List.of(vp8(true)), packets(false),
                     sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.webm()));
@@ -189,7 +189,7 @@ class MatroskaAlphaTest {
     class Demuxing {
         @Test
         @DisplayName("BlockAdditional 1 is the alpha frame only on a track whose AlphaMode is 1")
-        void alphaModeGates() {
+        void alphaModeGates() throws IOException, InterruptedException {
             var frame = new byte[]{1, 2, 3, 4};
             var alpha = new byte[]{5, 6, 7};
             var opaque = new byte[]{8, 9};
@@ -226,7 +226,7 @@ class MatroskaAlphaTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"vp8-alpha.webm", "vp9-alpha.webm"})
         @DisplayName("the files ffmpeg writes with libvpx carry an alpha frame in every block")
-        void ffmpegFiles(String name) throws IOException {
+        void ffmpegFiles(String name) throws IOException, InterruptedException {
             var demuxed = MuxSupport.demux(Files.readAllBytes(SAMPLES.resolve(name)));
             var track = videoTrack(demuxed.tracks());
             assertTrue(track.hasAlpha());
@@ -255,7 +255,7 @@ class MatroskaAlphaTest {
 
         @Test
         @DisplayName("VideoReader returns pictures whose alpha plane is the luma of each block's alpha frame")
-        void rawVideo() {
+        void rawVideo() throws Exception {
             var random = new Random(11);
             var colors = new ArrayList<byte[]>();
             var alphas = new ArrayList<byte[]>();

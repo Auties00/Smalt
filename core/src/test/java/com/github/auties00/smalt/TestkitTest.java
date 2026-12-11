@@ -13,6 +13,7 @@ import com.github.auties00.smalt.testkit.Packets;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -64,7 +65,7 @@ class TestkitTest {
 
     @Test
     @DisplayName("reads every packet, or the packets of one track")
-    void packets() {
+    void packets() throws IOException, InterruptedException {
         var queue = new ArrayDeque<>(List.of(new Packet(1, new byte[1], 0, 0, 1, true),
                 new Packet(2, new byte[1], 0, 0, 1, true), new Packet(1, new byte[1], 1, 1, 1, true)));
         assertEquals(3, Packets.readAll(demuxer(new ArrayDeque<>(queue))).size());

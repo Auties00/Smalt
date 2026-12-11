@@ -2,6 +2,7 @@ package com.github.auties00.smalt.testkit.audio;
 
 import com.github.auties00.smalt.exception.MediaException;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -109,7 +110,7 @@ public final class AudioMutations {
      * @return the outcome counts, keyed by {@code "ok"} or the exception class simple name
      */
     public static Map<String, Integer> assertRobust(List<byte[]> inputs, int variantsPerInput, long seed,
-                                                    Duration perVariant, Consumer<byte[]> action) {
+                                                    Duration perVariant, Throwing.Consumer<byte[]> action) {
         var outcomes = new TreeMap<String, Integer>();
         var index = 0;
         for (var input : inputs) {

@@ -1,8 +1,10 @@
 package com.github.auties00.smalt.internal.limits;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.region.RegionOutsideImageException;
 
+import java.io.IOException;
 import java.util.function.Supplier;
 
 /**
@@ -75,6 +77,57 @@ public final class Guards {
             throw new MediaException.Malformed("corrupt " + what, exception);
         }
     }
+
+    /**
+     * Runs a decoding body that reads a source under the decoder policy: as
+     * {@link #malformed(String, Supplier)} does, while the {@link IOException} and {@link InterruptedException} of
+     * the source pass through unchanged.
+     *
+     * @param what the input, a noun phrase for messages
+     * @param body the work to run
+     * @param <T> the result type
+     * @return the result of {@code body}
+     * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if {@code body} throws a runtime exception that is not a
+     * {@link MediaException}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     */
+    public static <T> T reading(String what, IoSupplier<T> body) throws IOException, InterruptedException {
+        try {
+            return body.get();
+        } catch (MediaException | RegionOutsideImageException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new MediaException.Malformed("corrupt " + what, exception);
+        }
+    }
+
+    /**
+     * Runs a decoding body that reads a source under the decoder policy, except that an
+     * {@link IllegalArgumentException} passes through unchanged: as
+     * {@link #malformedExceptArguments(String, Supplier)} does, while the {@link IOException} and
+     * {@link InterruptedException} of the source pass through unchanged.
+     *
+     * @param what the input, a noun phrase for messages
+     * @param body the work to run
+     * @param <T> the result type
+     * @return the result of {@code body}
+     * @throws IllegalArgumentException if {@code body} throws it
+     * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if {@code body} throws a runtime exception that is neither
+     * a {@link MediaException} nor an {@link IllegalArgumentException}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     */
+    public static <T> T readingExceptArguments(String what, IoSupplier<T> body) throws IOException, InterruptedException {
+        try {
+            return body.get();
+        } catch (MediaException | IllegalArgumentException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new MediaException.Malformed("corrupt " + what, exception);
+        }
+    }
+
 
     /**
      * Translates a runtime failure under the decoder policy, for entry points that catch it

@@ -138,7 +138,7 @@ public class Ac3Benchmark {
         return output.toByteArray();
     }
 
-    private static void decode(List<byte[]> units, Codec codec, Blackhole blackhole) {
+    private static void decode(List<byte[]> units, Codec codec, Blackhole blackhole) throws Exception {
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(codec))) {
             var timestamp = 0L;
             for (var unit : units) {
@@ -149,22 +149,22 @@ public class Ac3Benchmark {
     }
 
     @Benchmark
-    public void decodeAc3Surround448k(Media media, Blackhole blackhole) {
+    public void decodeAc3Surround448k(Media media, Blackhole blackhole) throws Exception {
         decode(media.ac3, Codec.AC3, blackhole);
     }
 
     @Benchmark
-    public void decodeEac3Surround384k(Media media, Blackhole blackhole) {
+    public void decodeEac3Surround384k(Media media, Blackhole blackhole) throws Exception {
         decode(media.eac3, Codec.EAC3, blackhole);
     }
 
     @Benchmark
-    public void decodeEac3Atmos71(Media media, Blackhole blackhole) {
+    public void decodeEac3Atmos71(Media media, Blackhole blackhole) throws Exception {
         decode(media.atmos, Codec.EAC3, blackhole);
     }
 
     @Benchmark
-    public void encodeAc3Surround448k(Media media, Blackhole blackhole) {
+    public void encodeAc3Surround448k(Media media, Blackhole blackhole) throws Exception {
         try (var encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.SURROUND_5_1).toBuilder().bitrate(448000).build())) {
             Codecs.encode(encoder, media.input, blackhole::consume);
             Codecs.finish(encoder, blackhole::consume);
@@ -172,7 +172,7 @@ public class Ac3Benchmark {
     }
 
     @Benchmark
-    public void encodeEac3Surround448k(Media media, Blackhole blackhole) {
+    public void encodeEac3Surround448k(Media media, Blackhole blackhole) throws Exception {
         try (var encoder = new Eac3Encoder(Eac3EncoderOptions.of(48000, ChannelLayout.SURROUND_5_1).toBuilder().bitrate(448000).build())) {
             Codecs.encode(encoder, media.input, blackhole::consume);
             Codecs.finish(encoder, blackhole::consume);
@@ -180,7 +180,7 @@ public class Ac3Benchmark {
     }
 
     @Benchmark
-    public void encodeEac3Surround448kRealtime(Media media, Blackhole blackhole) {
+    public void encodeEac3Surround448kRealtime(Media media, Blackhole blackhole) throws Exception {
         var options = Eac3EncoderOptions.forRealtime().toBuilder().format(48000, ChannelLayout.SURROUND_5_1).bitrate(448000).build();
         try (var encoder = new Eac3Encoder(options)) {
             Codecs.encode(encoder, media.input, blackhole::consume);
@@ -188,7 +188,7 @@ public class Ac3Benchmark {
         }
     }
 
-    private static void encode(Eac3EncoderOptions options, AudioBuffer input, Blackhole blackhole) {
+    private static void encode(Eac3EncoderOptions options, AudioBuffer input, Blackhole blackhole) throws Exception {
         try (var encoder = new Eac3Encoder(options)) {
             Codecs.encode(encoder, input, blackhole::consume);
             Codecs.finish(encoder, blackhole::consume);
@@ -200,28 +200,28 @@ public class Ac3Benchmark {
     }
 
     @Benchmark
-    public void encodeEac3Surround448kNoSpectralExtension(Media media, Blackhole blackhole) {
+    public void encodeEac3Surround448kNoSpectralExtension(Media media, Blackhole blackhole) throws Exception {
         encode(surround(448000).toBuilder().spectralExtension(false).build(), media.input, blackhole);
     }
 
     @Benchmark
-    public void encodeEac3Surround448kHybridTransform(Media media, Blackhole blackhole) {
+    public void encodeEac3Surround448kHybridTransform(Media media, Blackhole blackhole) throws Exception {
         encode(surround(448000).toBuilder().hybridTransform(true).build(), media.input, blackhole);
     }
 
     @Benchmark
-    public void encodeEac3Surround448kPreNoise(Media media, Blackhole blackhole) {
+    public void encodeEac3Surround448kPreNoise(Media media, Blackhole blackhole) throws Exception {
         encode(surround(448000).toBuilder().preNoiseProcessing(true).build(), media.input, blackhole);
     }
 
     @Benchmark
-    public void encodeEac3Surround448kRealtimeNoSpectralExtension(Media media, Blackhole blackhole) {
+    public void encodeEac3Surround448kRealtimeNoSpectralExtension(Media media, Blackhole blackhole) throws Exception {
         encode(Eac3EncoderOptions.forRealtime().toBuilder().format(48000, ChannelLayout.SURROUND_5_1).bitrate(448000)
                 .spectralExtension(false).build(), media.input, blackhole);
     }
 
     @Benchmark
-    public void encodeEac3Surround71(Media media, Blackhole blackhole) {
+    public void encodeEac3Surround71(Media media, Blackhole blackhole) throws Exception {
         encode(Eac3EncoderOptions.of(48000, ChannelLayout.SURROUND_7_1), media.input71, blackhole);
     }
 }

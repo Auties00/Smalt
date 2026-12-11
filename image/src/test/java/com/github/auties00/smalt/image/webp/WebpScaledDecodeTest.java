@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,11 +28,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("WebP reduced-size decoding")
 class WebpScaledDecodeTest {
-    static Stream<String> stills() {
-        return WebpConformanceTest.pamListed().filter(name -> {
+    static Stream<String> stills() throws Exception {
+        var stills = new java.util.ArrayList<String>();
+        for (var name : WebpConformanceTest.pamListed().toList()) {
             var info = WebpDecoder.probe(MediaSource.of(LibwebpTestData.read(name)));
-            return !info.animated() && info.frameCount() == 1 && info.width() > 2 && info.height() > 2;
-        });
+            if (!info.animated() && info.frameCount() == 1 && info.width() > 2 && info.height() > 2) {
+                stills.add(name);
+            }
+        }
+        return stills.stream();
     }
 
     /** Returns the size the javadoc of {@link WebpDecoder#decode(MediaSource, ImageDecoderOptions)} gives. */
@@ -56,7 +61,7 @@ class WebpScaledDecodeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("stills")
     @DisplayName("equals dwebp -scale for hints by width, by height, on both axes and to a few pixels")
-    void matchesDwebp(String name) {
+    void matchesDwebp(String name) throws IOException, InterruptedException {
         var file = LibwebpTestData.read(name);
         var info = WebpDecoder.probe(MediaSource.of(file));
         var width = info.width();
@@ -86,7 +91,7 @@ class WebpScaledDecodeTest {
 
     @Test
     @DisplayName("a hint the image does not exceed in both dimensions decodes at full size")
-    void fullSizeWhenNoReductionFits() {
+    void fullSizeWhenNoReductionFits() throws IOException, InterruptedException {
         var file = LibwebpTestData.read("test.webp");
         var info = WebpDecoder.probe(MediaSource.of(file));
         var full = WebpDecoder.decode(MediaSource.of(file));
@@ -101,7 +106,7 @@ class WebpScaledDecodeTest {
 
     @Test
     @DisplayName("a lossy image reports alpha exactly when it has an ALPH chunk")
-    void alphaFlags() {
+    void alphaFlags() throws IOException, InterruptedException {
         var alpha = WebpDecoder.decode(MediaSource.of(LibwebpTestData.read("lossy_alpha1.webp")),
                 ImageDecoderOptions.builder().minSize(40, 0).build());
         assertTrue(alpha.picture().hasAlpha());
@@ -113,7 +118,7 @@ class WebpScaledDecodeTest {
 
     @Test
     @DisplayName("an animation ignores the hint")
-    void animationIgnoresHint() {
+    void animationIgnoresHint() throws IOException, InterruptedException {
         var encoder = new WebpAnimationEncoder(64, 48);
         for (var i = 0; i < 2; i++) {
             var frame = RgbaPicture.allocate(64, 48, false);

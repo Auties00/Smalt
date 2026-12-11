@@ -46,7 +46,7 @@ class WebVttConformanceTest {
         }
     }
 
-    private static List<SubtitleCue> parse(String text) {
+    private static List<SubtitleCue> parse(String text) throws IOException, InterruptedException {
         return Subtitles.read(MediaSource.of(text.getBytes(StandardCharsets.UTF_8)),
                 SubtitleReaderOptions.builder().sourceMarkup().build());
     }
@@ -58,7 +58,7 @@ class WebVttConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("builds the cues the test's assertions describe")
-    void file(String name) {
+    void file(String name) throws IOException, InterruptedException {
         var test = read(name);
         var separator = test.indexOf("\n===\n");
         assertTrue(separator > 0, name);
@@ -186,7 +186,7 @@ class WebVttConformanceTest {
             "wpt-webvtt-cue-text-text.dat", "wpt-webvtt-cue-text-timestamps.dat",
             "wpt-webvtt-cue-text-tree-building.dat"})
     @DisplayName("parses cue text to the text nodes of the expected tree")
-    void cueText(String name) {
+    void cueText(String name) throws IOException, InterruptedException {
         var tests = read(name).split("(?m)^#data\\n");
         var count = 0;
         for (var test : tests) {
@@ -232,7 +232,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("reads the cues of the region tests (header-regions.html, regions-edge-case.html)")
-    void regions() {
+    void regions() throws IOException, InterruptedException {
         for (var test : List.of(new String[]{"wpt-webvtt-header-regions", "10"},
                 new String[]{"wpt-webvtt-regions-edge-case", "4"})) {
             var html = read(test[0] + ".html");

@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class TranscoderPathTest {
     @Test
     @DisplayName("deletes the output when the input is not an image")
-    void deletesOutput(@TempDir Path directory) throws IOException {
+    void deletesOutput(@TempDir Path directory) throws Exception {
         var pcm = PcmPackets.tone(Codec.PCM_S16LE, 8000, ChannelLayout.MONO, 800);
         var input = Files.write(directory.resolve("tone.wav"),
                 MuxSupport.toMemory(List.of(pcm.track()), pcm.packets(), WavMuxer::new));

@@ -68,7 +68,7 @@ public class H264DecoderBenchmark {
     }
 
     @Benchmark
-    public int decode() {
+    public int decode() throws Exception {
         var count = new int[1];
         try (var decoder = new H264Decoder(track, H264DecoderOptions.builder().threads(threads).build())) {
             for (var packet : packets) {

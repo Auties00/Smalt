@@ -8,6 +8,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -84,7 +85,7 @@ class CafTagsTest {
 
     @Test
     @DisplayName("reads the entries ffmpeg wrote, standard keys as standard tags")
-    void reads() {
+    void reads() throws IOException, InterruptedException {
         var tags = TagEditor.read(MediaSource.of(Fixtures.read(tagged())));
         assertEquals("Caf Title", tags.get(StandardTag.TITLE).orElseThrow());
         assertEquals("Caf Artist", tags.get(StandardTag.ARTIST).orElseThrow());
@@ -95,7 +96,7 @@ class CafTagsTest {
 
     @Test
     @DisplayName("rewrites the info chunk, which ffprobe reads, keeping the packets; a smaller edit stays in place")
-    void writes(@TempDir Path directory) {
+    void writes(@TempDir Path directory) throws IOException, InterruptedException {
         var file = TagFixtures.copy(tagged(), directory);
         var hash = TagFixtures.packetHash(file);
         assertEquals(TagWriteResult.REWRITTEN, TagEditor.write(file, edit()));
@@ -124,7 +125,7 @@ class CafTagsTest {
 
     @Test
     @DisplayName("adds an info chunk before the data chunk, also of unknown size, and of a variable-packet file")
-    void adds(@TempDir Path directory) {
+    void adds(@TempDir Path directory) throws IOException, InterruptedException {
         for (var codec : List.of("pcm_s16le", "alac")) {
             var file = TagFixtures.copy(bare(codec), directory);
             var hash = TagFixtures.packetHash(file);
@@ -148,7 +149,7 @@ class CafTagsTest {
 
     @Test
     @DisplayName("the muxer and the editor store tags under the same keys")
-    void muxer() {
+    void muxer() throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(bare("pcm_s16le"))));
              var muxer = new CafMuxer(sink)) {
@@ -172,7 +173,7 @@ class CafTagsTest {
 
     @Test
     @DisplayName("mutated chunk headers and info entries raise nothing but MediaException")
-    void robustness() {
+    void robustness() throws IOException, InterruptedException {
         var base = Fixtures.read(tagged());
         var random = new Random(0xCAF);
         for (var round = 0; round < 400; round++) {

@@ -18,6 +18,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -105,14 +106,14 @@ class AlacDecoderTest {
         return specs.stream();
     }
 
-    static Demuxer open(Path file) {
+    static Demuxer open(Path file) throws IOException, InterruptedException {
         var source = MediaSource.of(file);
         return file.toString().endsWith(".mkv") ? new MatroskaDemuxer(source)
                 : new Mp4Demuxer(source);
     }
 
     /** Decodes a file with Smalt's integer output into interleaved left-justified 32-bit samples. */
-    static int[] smalt(Path file) {
+    static int[] smalt(Path file) throws Exception {
         var out = new ArrayList<int[]>();
         var total = 0;
         try (var demuxer = open(file)) {
@@ -166,7 +167,7 @@ class AlacDecoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.alac.AlacDecoderTest#specs")
         @DisplayName("decodes ffmpeg's ALAC files bit-exactly as ffmpeg's decoder does")
-        void bitExact(Spec spec) {
+        void bitExact(Spec spec) throws Exception {
             var file = spec.fixture();
             var expected = ffmpeg(file);
             var actual = smalt(file);
@@ -193,7 +194,7 @@ class AlacDecoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("music")
     @DisplayName("decodes ffmpeg's ALAC encodes of real music bit-exactly")
-    void realMusic(String name, String vector, List<String> options) {
+    void realMusic(String name, String vector, List<String> options) throws Exception {
         var source = com.github.auties00.smalt.audio.flac.FlacConformanceCorpus.vector("subset", vector);
         var file = Fixtures.ffmpeg("m4a", List.of("-i", source.toString()), options);
         var expected = ffmpeg(file);
@@ -265,7 +266,7 @@ class AlacDecoderTest {
 
         @Test
         @DisplayName("an uncompressed frame, a partial frame and fill elements decode as written")
-        void handBuilt() {
+        void handBuilt() throws Exception {
             var decoder = new AlacDecoder(track(config(4096, 16, 1, 44100)));
             Codecs.decode(decoder, handBuiltPacket(), buffer -> assertEquals(3, buffer.frames()));
             assertArrayEquals(new int[]{-5, 7, -32768}, java.util.Arrays.copyOf(decoder.lastSamples()[0], 3));
@@ -378,7 +379,7 @@ class AlacDecoderTest {
     class Robustness {
         @Test
         @DisplayName("mutated packets decode or raise MediaException within the time bound")
-        void mutations() {
+        void mutations() throws IOException, InterruptedException {
             var spec = new Spec("stereo", "m4a", 44100, "stereo", 24, List.of(), "music");
             var file = spec.fixture();
             var packets = new ArrayList<byte[]>();

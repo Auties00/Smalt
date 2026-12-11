@@ -54,7 +54,7 @@ class MjpegFieldsTest {
                 OPTIONS.toBuilder().chromaFormat(format).build());
     }
 
-    private static YuvPicture still(byte[] jpeg) {
+    private static YuvPicture still(byte[] jpeg) throws IOException, InterruptedException {
         return (YuvPicture) JpegDecoder.decode(MediaSource.of(jpeg)).picture();
     }
 
@@ -64,7 +64,7 @@ class MjpegFieldsTest {
         return scan == null ? builder.build() : builder.interlacing(scan).build();
     }
 
-    private static Picture decode(VideoTrack track, byte[] frame) {
+    private static Picture decode(VideoTrack track, byte[] frame) throws Exception {
         var pictures = new ArrayList<Picture>();
         Codecs.decode(new MjpegDecoder(track), new Packet(1, frame, 0, 0, 1, true),
                 video -> pictures.add(video.picture()));
@@ -74,7 +74,7 @@ class MjpegFieldsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ChromaFormat.class)
     @DisplayName("weave two AVI1 fields in the order the track declares, the odd field at the bottom when it declares none")
-    void avi1(ChromaFormat format) {
+    void avi1(ChromaFormat format) throws Exception {
         var first = field(48, 16, format, 1);
         var second = field(48, 16, format, 2);
         var frame = MotionJpegTesting.concat(MotionJpegTesting.withAvi1(first, 1, first.length),
@@ -103,7 +103,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("take the field an AVI1 segment marks as first in time as the first field")
-    void polarity() {
+    void polarity() throws Exception {
         var a = field(32, 8, ChromaFormat.YUV422, 1);
         var b = field(32, 8, ChromaFormat.YUV422, 2);
         var frame = MotionJpegTesting.concat(MotionJpegTesting.withAvi1(a, 2, a.length),
@@ -118,7 +118,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("find the second field through the AVI1 field size across padding that is not fill bytes")
-    void fieldSize() {
+    void fieldSize() throws IOException, InterruptedException {
         var a = field(32, 8, ChromaFormat.YUV420, 1);
         var b = field(32, 8, ChromaFormat.YUV420, 2);
         var padding = new byte[]{1, 2, 3, 4, 5};
@@ -133,7 +133,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("weave QuickTime Motion-JPEG format A fields through their APP1 next-field offsets")
-    void formatA() {
+    void formatA() throws Exception {
         var a = field(40, 12, ChromaFormat.YUV420, 3);
         var b = field(40, 12, ChromaFormat.YUV420, 4);
         var firstField = MotionJpegTesting.withMjpgSegment(a, a.length + 44 + 7, 7);
@@ -149,7 +149,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("go into QuickTime as mjpa when they are format A, and ffmpeg weaves them as Smalt does")
-    void formatAInQuickTime(@TempDir Path directory) throws IOException {
+    void formatAInQuickTime(@TempDir Path directory) throws Exception {
         var frames = new ArrayList<byte[]>();
         for (var i = 0; i < 3; i++) {
             var a = field(64, 24, ChromaFormat.YUV422, 2 * i);
@@ -192,7 +192,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("weave fields of odd height and crop to a lower track")
-    void oddHeights() {
+    void oddHeights() throws Exception {
         var top = MotionJpegTesting.yuvPattern(24, 13, ChromaFormat.YUV420, 1);
         var bottom = MotionJpegTesting.yuvPattern(24, 12, ChromaFormat.YUV420, 2);
         var a = JpegEncoder.encode(top, OPTIONS);
@@ -212,7 +212,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("fill an interlaced track from a single field, and leave progressive frames alone")
-    void singleField() {
+    void singleField() throws Exception {
         var a = field(32, 12, ChromaFormat.YUV422, 5);
         var marked = MotionJpegTesting.withAvi1(a, 1, a.length);
         var doubled = MotionJpegTesting.planes(MotionJpegTesting.weave(still(a), still(a), 24));
@@ -229,7 +229,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("ignore a second image that does not pair with the first or when the first fills the track")
-    void unpaired() {
+    void unpaired() throws Exception {
         var a = field(32, 12, ChromaFormat.YUV422, 1);
         var single = MotionJpegTesting.planes(still(a));
         var cases = List.of(MotionJpegTesting.concat(a, field(16, 12, ChromaFormat.YUV422, 2)),
@@ -245,7 +245,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("decode the first field alone, doubled in an interlaced track, when the second image is damaged")
-    void damagedSecondField() {
+    void damagedSecondField() throws Exception {
         var a = field(32, 12, ChromaFormat.YUV420, 1);
         var b = field(32, 12, ChromaFormat.YUV420, 2);
         // a stale or damaged second image: SOI, then a segment whose length runs past the end of the frame
@@ -272,7 +272,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("weave 12-bit fields at 12 bits under highBitDepth")
-    void twelveBit() throws IOException {
+    void twelveBit() throws IOException, InterruptedException {
         byte[] jpeg;
         try (var input = MjpegFieldsTest.class.getResourceAsStream("cjpeg12/33x65-yuv420-baseline.jpg")) {
             jpeg = input.readAllBytes();

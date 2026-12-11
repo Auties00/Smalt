@@ -84,7 +84,8 @@ class Mp4MuxerTest {
     }
 
     /** Demuxes a file and muxes every track into a new file. */
-    static Path remux(Path input, String name, Mp4MuxerOptions options, Consumer<Mp4Muxer> configure) {
+    static Path remux(Path input, String name, Mp4MuxerOptions options, Consumer<Mp4Muxer> configure)
+            throws InterruptedException {
         var target = output(name);
         try (var source = MediaSource.of(input); var demuxer = new Mp4Demuxer(source);
              var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -151,7 +152,7 @@ class Mp4MuxerTest {
         return false;
     }
 
-    static boolean isFastStart(Path file) {
+    static boolean isFastStart(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file)) {
             return TopLevelScan.scan(source, true).isFastStart();
         }
@@ -160,7 +161,7 @@ class Mp4MuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("remuxCases")
     @DisplayName("fast-start remux probes identically and decodes cleanly")
-    void fastStart(RemuxCase fixture) {
+    void fastStart(RemuxCase fixture) throws IOException, InterruptedException {
         var input = fixture.file().get();
         var output = remux(input, fixture.name() + "-faststart", Mp4MuxerOptions.mp4(), muxer -> {
         });
@@ -172,7 +173,7 @@ class Mp4MuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("remuxCases")
     @DisplayName("progressive remux probes identically with moov after mdat")
-    void progressive(RemuxCase fixture) {
+    void progressive(RemuxCase fixture) throws IOException, InterruptedException {
         var input = fixture.file().get();
         var output = remux(input, fixture.name() + "-progressive", Mp4MuxerOptions.mp4().toBuilder().fastStart(false)
                 .build(), muxer -> {
@@ -186,7 +187,7 @@ class Mp4MuxerTest {
     class Layout {
         @Test
         @DisplayName("writes 64-bit chunk offsets and mdat size when forced")
-        void co64() {
+        void co64() throws InterruptedException {
             var input = Mp4Fixtures.h264Aac(true, List.of(), "mp4");
             for (var fast : List.of(true, false)) {
                 var output = remux(input, "co64-" + fast, Mp4MuxerOptions.mp4().toBuilder().fastStart(fast)
@@ -200,7 +201,7 @@ class Mp4MuxerTest {
 
         @Test
         @DisplayName("declares the M4A brand for audio files")
-        void m4aBrand() {
+        void m4aBrand() throws InterruptedException {
             var input = Fixtures.ffmpeg("m4a", Mp4Fixtures.audio(44100, 1.2), List.of("-c:a", "aac", "-ac", "2"));
             var output = remux(input, "m4a-brand", Mp4MuxerOptions.m4a(), muxer -> {
             });
@@ -212,7 +213,7 @@ class Mp4MuxerTest {
 
         @Test
         @DisplayName("keeps small interleaved chunks")
-        void interleaving() {
+        void interleaving() throws Exception {
             var input = Mp4Fixtures.h264Aac(true, List.of(), "mp4");
             var output = remux(input, "interleave-100ms", Mp4MuxerOptions.mp4().toBuilder().interleaveMicros(100_000)
                     .build(), muxer -> {
@@ -230,7 +231,7 @@ class Mp4MuxerTest {
 
         @Test
         @DisplayName("spills the fast-start spool to a temporary file past the memory threshold")
-        void spill() throws IOException {
+        void spill() throws IOException, InterruptedException {
             var input = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=2"),
                     List.of("-vf", "noise=alls=100:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0"));
             assertTrue(Files.size(input) > MdatSpool.MEMORY_LIMIT, "fixture exceeds the in-memory spool");
@@ -246,7 +247,7 @@ class Mp4MuxerTest {
 
         @Test
         @DisplayName("writes an empty but valid file without packets")
-        void empty() throws IOException {
+        void empty() throws IOException, InterruptedException {
             var target = output("empty");
             try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     StandardOpenOption.TRUNCATE_EXISTING); var muxer = new Mp4Muxer(MediaSink.of(channel),
@@ -266,7 +267,7 @@ class Mp4MuxerTest {
     class Contract {
         @Test
         @DisplayName("rejects codecs, brands and orders it cannot write")
-        void rejects() throws IOException {
+        void rejects() throws IOException, InterruptedException {
             var target = output("rejects");
             try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     StandardOpenOption.TRUNCATE_EXISTING); var muxer = new Mp4Muxer(MediaSink.of(channel),
@@ -308,7 +309,7 @@ class Mp4MuxerTest {
     class ThreeGpp {
         @Test
         @DisplayName("carries the codecs of 3GPP TS 26.244 only")
-        void codecs() {
+        void codecs() throws IOException {
             var brand = Mp4MuxerOptions.Brand.THREE_GPP;
             for (var codec : List.of(Codec.H263, Codec.MPEG4_PART2, Codec.H264, Codec.AMR_NB, Codec.AMR_WB, Codec.AAC,
                     Codec.MOV_TEXT)) {
@@ -328,7 +329,7 @@ class Mp4MuxerTest {
 
         @Test
         @DisplayName("writes the 3gp6 file type, compatible with 3gp5, 3gp4 and isom, which the demuxer reads back")
-        void fileType() throws IOException {
+        void fileType() throws IOException, InterruptedException {
             assertEquals(Mp4MuxerOptions.Brand.THREE_GPP, Mp4MuxerOptions.threeGpp().brand());
             assertEquals(Mp4MuxerOptions.threeGpp(), Mp4MuxerOptions.builder().brand(Mp4MuxerOptions.Brand.THREE_GPP)
                     .build());

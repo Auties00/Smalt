@@ -6,6 +6,7 @@ import com.github.auties00.smalt.internal.io.FourCc;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,11 +92,13 @@ public record HeifMovie(List<Track> tracks) {
      * @param file the parsed file structure, which must have a {@code moov} box
      * @param limits the bounds of the box size and of the sample counts
      * @return the movie
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box structure is invalid
      * @throws MediaException.LimitExceeded if the box or a sample count exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static HeifMovie parse(MediaSource source, HeifFile file, MediaLimits limits) {
+    public static HeifMovie parse(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
+            InterruptedException {
         if (!file.hasMovie()) {
             throw new MediaException.Malformed("heif: the file has no moov box");
         }

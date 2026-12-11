@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -165,7 +166,7 @@ public final class WebpAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() {
+    public AnimationFrame read() throws IOException, InterruptedException {
         if (!advance()) {
             return null;
         }
@@ -180,7 +181,7 @@ public final class WebpAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
-    private boolean advance() {
+    private boolean advance() throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (failed) {
                 throw new IllegalStateException("the animation reader failed");
@@ -207,7 +208,7 @@ public final class WebpAnimationReader implements AnimationReader {
      *
      * @param frame the frame header
      */
-    private void render(WebpParser.Frame frame) {
+    private void render(WebpParser.Frame frame) throws IOException, InterruptedException {
         var width = layout.canvasWidth;
         var height = layout.canvasHeight;
         var stride = width * 4;

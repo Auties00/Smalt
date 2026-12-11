@@ -3,6 +3,7 @@ package com.github.auties00.smalt.transcode;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.tags.TagCarry;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.TagMode;
@@ -10,10 +11,10 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * Declares the output tracks of a transcode to its muxer once all of them are known, holding the
@@ -37,7 +38,7 @@ final class OutputMuxer implements AutoCloseable {
     /**
      * Creates the muxer once every track is declared.
      */
-    private final Supplier<Muxer> factory;
+    private final IoSupplier<Muxer> factory;
 
     /**
      * The muxer receiving the tracks and packets, or {@code null} before every track is declared.
@@ -95,7 +96,7 @@ final class OutputMuxer implements AutoCloseable {
      * @param limits the limits, whose {@link MediaLimits#maxBytes()} bounds the payload held before every track is
      * declared
      */
-    OutputMuxer(Supplier<Muxer> factory, int capacity, MediaLimits limits) {
+    OutputMuxer(IoSupplier<Muxer> factory, int capacity, MediaLimits limits) {
         this.factory = Objects.requireNonNull(factory, "factory");
         this.limits = Objects.requireNonNull(limits, "limits");
         this.tracks = new Track[capacity];
@@ -146,8 +147,10 @@ final class OutputMuxer implements AutoCloseable {
      * @param track the track, whose identifier was reserved
      * @throws IllegalArgumentException if the muxer rejects a track
      * @throws IllegalStateException if the track was already declared
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void declare(Track track) {
+    void declare(Track track) throws IOException, InterruptedException {
         var index = track.id() - 1;
         if (index < 0 || index >= reserved || tracks[index] != null) {
             throw new IllegalStateException("output track " + track.id() + " is not reserved or already declared");
@@ -181,7 +184,7 @@ final class OutputMuxer implements AutoCloseable {
     /**
      * Creates the muxer, adds every declared track to it, sets the tags and writes the held packets.
      */
-    private void start() {
+    private void start() throws IOException, InterruptedException {
         muxer = factory.get();
         started = true;
         for (var index = 0; index < reserved; index++) {
@@ -200,10 +203,12 @@ final class OutputMuxer implements AutoCloseable {
      * Writes a packet of a declared or reserved track.
      *
      * @param packet the packet, addressed to its output track
+     * @throws IOException if writing the sink fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxBytes()} bytes are held
      * before every track is declared
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void write(Packet packet) {
+    void write(Packet packet) throws IOException, InterruptedException {
         if (started) {
             muxer.writePacket(packet);
             return;
@@ -225,7 +230,7 @@ final class OutputMuxer implements AutoCloseable {
      * @param id the track identifier
      * @param config the final configuration
      */
-    void updateCodecConfig(int id, byte[] config) {
+    void updateCodecConfig(int id, byte[] config) throws IOException, InterruptedException {
         if (started) {
             muxer.updateCodecConfig(id, config);
         } else if (tracks[id - 1] instanceof AudioTrack audio) {
@@ -237,8 +242,10 @@ final class OutputMuxer implements AutoCloseable {
      * Completes the output.
      *
      * @throws IllegalStateException if a reserved track was never declared
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void finish() {
+    void finish() throws IOException, InterruptedException {
         if (!started) {
             throw new IllegalStateException("an output track was never declared");
         }

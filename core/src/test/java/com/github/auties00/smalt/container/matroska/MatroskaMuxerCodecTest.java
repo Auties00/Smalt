@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -119,7 +120,7 @@ class MatroskaMuxerCodecTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("remuxes into Matroska and back with equal packets, and ffmpeg decodes the same stream")
-    void remux(Case fixture) {
+    void remux(Case fixture) throws Exception {
         var file = fixture.file().get();
         var source = MuxSupport.demux(Fixtures.read(file));
         var track = source.tracks().stream().filter(candidate -> candidate.codec() == fixture.codec()).findFirst()
@@ -211,7 +212,7 @@ class MatroskaMuxerCodecTest {
         @ParameterizedTest(name = "live {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("flips the sign bit of signed 8-bit samples and byte-swaps big-endian floats and 64-bit integers")
-        void conversions(boolean live) {
+        void conversions(boolean live) throws Exception {
             var options = MatroskaMuxerOptions.matroska().toBuilder().live(live).build();
             var signed = new byte[256];
             for (var index = 0; index < signed.length; index++) {
@@ -292,7 +293,7 @@ class MatroskaMuxerCodecTest {
 
         @Test
         @DisplayName("writes the handler as codec identifier, the configuration and timed blocks, with a track type per prefix")
-        void roundTrip() {
+        void roundTrip() throws Exception {
             var config = new byte[]{1, 2, 3, 4, 5};
             var tracks = List.<Track>of(pcm(1), data(2, "S_HDMV/TEXTST", null), data(3, "M_SMALT/TEST", config),
                     data(4, "B_VOBBTN", null));
@@ -347,7 +348,7 @@ class MatroskaMuxerCodecTest {
 
         @Test
         @DisplayName("writes WebVTT kinds other than metadata as subtitle tracks")
-        void webVttKinds() {
+        void webVttKinds() throws Exception {
             var tracks = List.<Track>of(data(1, "D_WEBVTT/CAPTIONS", null), data(2, "D_WEBVTT/METADATA", null),
                     data(3, "D_WEBVTT/DESCRIPTIONS", null));
             var structure = MatroskaStructure.check(MuxSupport.toMemory(tracks, List.of(), MatroskaMuxer::new));
@@ -408,7 +409,7 @@ class MatroskaMuxerCodecTest {
 
         @Test
         @DisplayName("declares AMR tracks without a rate or layout as mono at the codec rate")
-        void amrDefaults() {
+        void amrDefaults() throws Exception {
             var track = AudioTrack.builder().id(0).codec(Codec.AMR_WB).timeBase(Rational.timeBaseOf(16_000)).build();
             var frame = new byte[61];
             frame[0] = 0x44;
@@ -422,7 +423,7 @@ class MatroskaMuxerCodecTest {
 
         @Test
         @DisplayName("writes a Furse-Malham layout of 64-bit PCM with the Ambisonic B-format sub-format and reads it back")
-        void ambisonicPcm() {
+        void ambisonicPcm() throws Exception {
             // KSDATAFORMAT_SUBTYPE_AMBISONIC_B_FORMAT_PCM and KSDATAFORMAT_SUBTYPE_PCM
             var bFormat = java.util.HexFormat.of().parseHex("010000002107d3118644c8c1ca000000");
             var standard = java.util.HexFormat.of().parseHex("0100000000001000800000aa00389b71");

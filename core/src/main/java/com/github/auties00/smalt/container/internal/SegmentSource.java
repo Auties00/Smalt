@@ -8,6 +8,7 @@ import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -156,12 +157,14 @@ public final class SegmentSource implements MediaSource {
      * @param parts the parts, in order
      * @param resolver opens the files
      * @param limits bounds the decrypted part held in memory
+     * @throws IOException if reading a file fails
      * @throws MediaException.Unsupported if a file cannot be resolved
      * @throws MediaException.Malformed if a byte range lies outside its file, or an encrypted part is not whole
      * blocks or its padding is invalid
-     * @throws MediaException.Io if reading a file fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public SegmentSource(List<Part> parts, DataReferenceResolver resolver, MediaLimits limits) {
+    public SegmentSource(List<Part> parts, DataReferenceResolver resolver, MediaLimits limits) throws IOException,
+            InterruptedException {
         this.parts = List.copyOf(parts);
         this.resolver = Objects.requireNonNull(resolver, "resolver");
         this.limits = Objects.requireNonNull(limits, "limits");
@@ -183,7 +186,7 @@ public final class SegmentSource implements MediaSource {
      * @param index the index of the part to measure
      * @return the size, after decryption
      */
-    private long sizeOf(int index) {
+    private long sizeOf(int index) throws IOException, InterruptedException {
         var part = parts.get(index);
         var file = file(index);
         var fileSize = file.size();
@@ -214,16 +217,17 @@ public final class SegmentSource implements MediaSource {
      *
      * @param index the index of the part
      * @return the file
+     * @throws IOException if every location that resolves fails to open
      * @throws MediaException.Unsupported if no location can be resolved
-     * @throws MediaException.Io if every location that resolves fails to open
      * @throws MediaException.LimitExceeded if a file of unknown length exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private synchronized MediaSource file(int index) {
+    private synchronized MediaSource file(int index) throws IOException, InterruptedException {
         if (locations[index] != null) {
             return file(locations[index]);
         }
         var candidates = parts.get(index).locations();
-        RuntimeException failure = null;
+        Exception failure = null;
         for (var attempt = 0; attempt < candidates.size(); attempt++) {
             var position = (working + attempt) % candidates.size();
             var location = candidates.get(position);
@@ -232,7 +236,7 @@ public final class SegmentSource implements MediaSource {
                 locations[index] = location;
                 working = position;
                 return file;
-            } catch (MediaException.Unsupported | MediaException.Io exception) {
+            } catch (MediaException.Unsupported | IOException exception) {
                 if (failure == null) {
                     failure = exception;
                 } else {
@@ -240,7 +244,10 @@ public final class SegmentSource implements MediaSource {
                 }
             }
         }
-        throw failure;
+        if (failure instanceof IOException io) {
+            throw io;
+        }
+        throw (MediaException.Unsupported) failure;
     }
 
     /**
@@ -248,10 +255,12 @@ public final class SegmentSource implements MediaSource {
      *
      * @param uri the location of the file
      * @return the file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the resolver cannot supply it
      * @throws MediaException.LimitExceeded if a file of unknown length exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private synchronized MediaSource file(String uri) {
+    private synchronized MediaSource file(String uri) throws IOException, InterruptedException {
         if (closed) {
             throw new IllegalStateException("the segment source is closed");
         }
@@ -287,7 +296,8 @@ public final class SegmentSource implements MediaSource {
     }
 
     @Override
-    public synchronized int read(long position, byte[] buffer, int offset, int length) {
+    public synchronized int read(long position, byte[] buffer, int offset, int length) throws IOException,
+            InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("position " + position);
@@ -327,7 +337,7 @@ public final class SegmentSource implements MediaSource {
      * @param index the index of the part
      * @return the plaintext
      */
-    private byte[] decrypt(int index) {
+    private byte[] decrypt(int index) throws IOException, InterruptedException {
         if (decryptedPart == index) {
             return decrypted;
         }

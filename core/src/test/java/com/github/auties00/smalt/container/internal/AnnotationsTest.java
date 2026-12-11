@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.FlacPicture;
 import com.github.auties00.smalt.internal.tags.VorbisComment;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -123,7 +124,7 @@ class AnnotationsTest {
 
         @Test
         @DisplayName("routes chapters and pictures to the collector")
-        void routes() {
+        void routes() throws IOException, InterruptedException {
             var picture = AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "cover", new byte[]{1, 2, 3});
             var encoded = Base64.getEncoder().encodeToString(FlacPicture.encode(picture));
             var data = block("vendor", 4, "TITLE=t", "CHAPTER001=00:00:01.000", "CHAPTER001NAME=One",

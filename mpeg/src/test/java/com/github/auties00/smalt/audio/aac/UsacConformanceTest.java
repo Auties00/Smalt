@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.aac;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -129,7 +130,7 @@ class UsacConformanceTest {
         return builder.build();
     }
 
-    static void check(String reference, Path mp4, Path wav) {
+    static void check(String reference, Path mp4, Path wav) throws Exception {
         var stream = AacTestSupport.parseMp4(Fixtures.read(mp4));
         AacTestSupport.Decoded decoded;
         try (var decoder = new AacDecoder(stream.track(), optionsOf(reference))) {
@@ -217,7 +218,7 @@ class UsacConformanceTest {
     }
 
     /** Decodes the first track of a file through {@link com.github.auties00.smalt.container.Containers}. */
-    static float[][] decodeContainer(byte[] data, AacDecoderOptions options) {
+    static float[][] decodeContainer(byte[] data, AacDecoderOptions options) throws Exception {
         var chunks = new java.util.ArrayList<float[][]>();
         try (var demuxer = com.github.auties00.smalt.container.Containers.openDemuxer(
                 com.github.auties00.smalt.io.MediaSource.of(data))) {
@@ -286,7 +287,7 @@ class UsacConformanceTest {
          */
         @org.junit.jupiter.api.Test
         @DisplayName("the loudness metadata stream matches its reference within the 16-bit criterion")
-        void targetLevel() {
+        void targetLevel() throws Exception {
             var decoded = decodeContainer(Fixtures.read(Conformance.vector("aac-usac-xhe_target_level.m4a")),
                     AacDecoderOptions.builder().targetLevel(4 * 24).drcEffect(AacDrcEffect.NONE).build());
             var fate = samples(Fixtures.read(Conformance.vector("aac-usac-xhe_target_level.s16")));
@@ -351,7 +352,7 @@ class UsacConformanceTest {
         @org.junit.jupiter.params.ParameterizedTest(name = "{0} kbit/s")
         @org.junit.jupiter.params.provider.ValueSource(strings = {"16", "32", "64", "128"})
         @DisplayName("each representation decodes to stereo 48 kHz for the duration of its segments")
-        void representation(String rate) {
+        void representation(String rate) throws Exception {
             var names = new java.util.ArrayList<String>();
             names.add(SET + "-eng-2-xheaac-" + rate + "kbps_init.mp4");
             names.addAll(segments(rate, 0, SEGMENTS - 1));
@@ -380,7 +381,7 @@ class UsacConformanceTest {
          */
         @org.junit.jupiter.api.Test
         @DisplayName("switching representation at every segment gives each segment the decode of its representation")
-        void switching() {
+        void switching() throws Exception {
             var names = new java.util.ArrayList<String>();
             names.add(SET + "-eng-2-xheaac-16kbps_init.mp4");
             for (var n = 0; n < SEGMENTS; n++) {

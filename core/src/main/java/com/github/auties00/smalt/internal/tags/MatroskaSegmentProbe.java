@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.HexFormat;
 
@@ -50,8 +51,10 @@ public final class MatroskaSegmentProbe {
      * @param source the source, not closed
      * @return the identifiers, or {@code null} when the source is not a Matroska file or its {@code Info} cannot be
      * found
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Identifiers probe(MediaSource source) {
+    public static Identifiers probe(MediaSource source) throws IOException, InterruptedException {
         try {
             var size = source.size();
             var head = read(source, 0, 16);
@@ -138,7 +141,7 @@ public final class MatroskaSegmentProbe {
      * @param length the number of bytes wanted
      * @return the bytes read
      */
-    private static byte[] read(MediaSource source, long position, int length) {
+    private static byte[] read(MediaSource source, long position, int length) throws IOException, InterruptedException {
         var bytes = new byte[length];
         var read = SourceBytes.readAvailable(source, position, bytes, 0, length);
         return read == length ? bytes : Arrays.copyOf(bytes, Math.max(read, 0));

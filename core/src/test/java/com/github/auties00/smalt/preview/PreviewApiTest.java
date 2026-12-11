@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DisplayName("Preview additions")
 class PreviewApiTest {
     /** A one-second 8 kHz stereo WAVE file whose channels hold different ramps. */
-    static byte[] wav() {
+    static byte[] wav() throws IOException, InterruptedException {
         var frames = 8000;
         var data = ByteBuffer.allocate(frames * 4).order(ByteOrder.LITTLE_ENDIAN);
         for (var frame = 0; frame < frames; frame++) {
@@ -80,7 +80,7 @@ class PreviewApiTest {
     class Measure {
         @Test
         @DisplayName("equals a WaveformMeter fed the decoded source")
-        void source() {
+        void source() throws IOException, InterruptedException {
             var data = wav();
             assertSameWaveform(Waveform.measure(MediaSource.of(data), WaveformOptions.defaults()),
                     Waveform.measure(MediaSource.of(data)));
@@ -97,7 +97,7 @@ class PreviewApiTest {
 
         @Test
         @DisplayName("opens and closes a file on disk")
-        void path(@TempDir Path directory) throws IOException {
+        void path(@TempDir Path directory) throws IOException, InterruptedException {
             var data = wav();
             var file = file(directory, data);
             assertSameWaveform(Waveform.measure(MediaSource.of(data)), Waveform.measure(file));
@@ -145,7 +145,7 @@ class PreviewApiTest {
 
         @Test
         @DisplayName("Path overloads fail as the source overloads do on input without pictures")
-        void audioOnly(@TempDir Path directory) throws IOException {
+        void audioOnly(@TempDir Path directory) throws IOException, InterruptedException {
             var data = wav();
             var file = file(directory, data);
             assertThrows(MediaException.Unsupported.class, () -> Thumbnails.at(MediaSource.of(data), 0));

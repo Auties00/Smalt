@@ -174,11 +174,11 @@ class JxlEncoderTest {
         return out;
     }
 
-    static RgbaPicture decode(byte[] file) {
+    static RgbaPicture decode(byte[] file) throws IOException, InterruptedException {
         return (RgbaPicture) JxlDecoder.decode(MediaSource.of(file)).picture();
     }
 
-    static RgbaPicture djxl(byte[] file, String name) {
+    static RgbaPicture djxl(byte[] file, String name) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.DJXL);
         var jxl = scratch(name + ".jxl");
         var png = scratch(name + ".png");
@@ -188,7 +188,7 @@ class JxlEncoderTest {
     }
 
     /** Decodes a file with djxl to 16-bit RGBA. */
-    static Rgba16Picture djxl16(byte[] file, String name) {
+    static Rgba16Picture djxl16(byte[] file, String name) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.DJXL);
         var jxl = scratch(name + ".jxl");
         var png = scratch(name + ".png");
@@ -198,7 +198,7 @@ class JxlEncoderTest {
                 .highBitDepth(true).build()).picture();
     }
 
-    static Rgba16Picture decode16(byte[] file) {
+    static Rgba16Picture decode16(byte[] file) throws IOException, InterruptedException {
         return (Rgba16Picture) JxlDecoder.decode(MediaSource.of(file), ImageDecoderOptions.builder()
                 .highBitDepth(true).build()).picture();
     }
@@ -248,7 +248,7 @@ class JxlEncoderTest {
 
     /** Decodes a PNG to 8-bit RGBA, forcing an alpha channel so that pictures compare sample for sample. */
     static final class ImageOps8 {
-        static RgbaPicture rgba(byte[] png) {
+        static RgbaPicture rgba(byte[] png) throws IOException, InterruptedException {
             var picture = (RgbaPicture) Images.decode(MediaSource.of(png)).picture();
             return RgbaPicture.of(picture.width(), picture.height(), picture.stride(), picture.pixels(), true);
         }
@@ -279,7 +279,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "effort {0} {1}")
         @MethodSource("com.github.auties00.smalt.image.jxl.JxlEncoderTest#efforts")
         @DisplayName("decodes to the exact samples in Smalt and in djxl")
-        void efforts(int effort, String name) {
+        void efforts(int effort, String name) throws IOException, InterruptedException {
             var source = named(name);
             var options = JxlEncoderOptions.lossless().toBuilder().effort(effort).build();
             var file = JxlEncoder.encode(source, options);
@@ -291,7 +291,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "{0}x{1}")
         @CsvSource({"1, 1", "1, 300", "300, 1", "257, 257", "2100, 30", "513, 700", "8, 2049"})
         @DisplayName("keeps every sample at sizes across group and LF group boundaries")
-        void sizes(int width, int height) {
+        void sizes(int width, int height) throws IOException, InterruptedException {
             var source = photo(width, height, true, width * 7L + height);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless());
             assertSamePixels(width + "x" + height, source, decode(file));
@@ -300,7 +300,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("is smaller than the PNG of the same pixels and close to cjxl at the same effort")
-        void size() {
+        void size() throws IOException, InterruptedException {
             var source = photo(300, 260, false, 3);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless());
             assertTrue(file.length < Images.encode(source, ImageFormat.PNG).length,
@@ -317,7 +317,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("codes flat screen content at effort 1 in fewer bytes than cjxl -e 1, exactly for djxl")
-        void fastRuns() {
+        void fastRuns() throws IOException, InterruptedException {
             var source = graphics(320, 240);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().effort(1).build());
             assertSamePixels("Smalt", source, withAlpha(decode(file)));
@@ -336,7 +336,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "alpha {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("keeps 16-bit samples")
-        void deepSamples(boolean alpha) {
+        void deepSamples(boolean alpha) throws IOException, InterruptedException {
             var source = deep(97, 61, alpha);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless());
             var decoded = (Rgba16Picture) JxlDecoder.decode(MediaSource.of(file),
@@ -347,7 +347,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("keeps floating-point samples and extra channels bit for bit")
-        void floats() {
+        void floats() throws IOException, InterruptedException {
             var layout = PixelLayout.of(Channel.of(ChannelType.RED), Channel.of(ChannelType.GREEN),
                     Channel.of(ChannelType.BLUE), Channel.of(ChannelType.ALPHA), Channel.of(ChannelType.DEPTH));
             var w = 45;
@@ -375,7 +375,7 @@ class JxlEncoderTest {
         @CsvSource({"ramp,1", "ramp,3", "ramp,5", "ramp,7", "ramp,9", "signed,1", "signed,3", "signed,5", "signed,7",
                 "signed,9"})
         @DisplayName("keeps floating-point samples whose bit patterns span 32 bits, as libjxl decodes them")
-        void wideFloatResiduals(String content, int effort) throws IOException {
+        void wideFloatResiduals(String content, int effort) throws IOException, InterruptedException {
             // ramp: 1024 distinct values from 0 to 1 give a palette whose bit patterns jump by about 2^30, so the
             // hybrid integer tokens of its residuals must stay below the first LZ77 length symbol; signed: -0.0,
             // the smallest negative subnormal, huge and negative values among values from 0 to 1, whose W + N - NW
@@ -426,7 +426,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "cjxl effort {0}")
         @ValueSource(ints = {1, 2, 3, 5, 7, 9})
         @DisplayName("decodes cjxl's lossless files of floating-point samples whose W + N - NW overflows 32 bits")
-        void libjxlWideFloats(int effort) throws IOException {
+        void libjxlWideFloats(int effort) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             // effort 2 codes with libjxl's fixed gradient tree, which its decoder reads through the saturating
             // gradient lookup table: -0.0, negative and huge values among values from 0 to 1 make the property
@@ -469,7 +469,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("keeps CMYK inks and their profile")
-        void cmyk() {
+        void cmyk() throws IOException, InterruptedException {
             var source = SyntheticProfiles.cmykPicture(64, 40);
             var profile = ColorProfile.parse(SyntheticProfiles.cmyk());
             var file = JxlEncoder.encode(source, JxlEncoderOptions.defaults().toBuilder().colorProfile(profile).build());
@@ -494,7 +494,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("rejects profiles that do not describe the samples, and codes gray ones of a gray profile as gray")
-        void profileChannels() {
+        void profileChannels() throws IOException, InterruptedException {
             var gray = ColorProfile.grayGamma22();
             var color = photo(30, 20, false, 16);
             assertThrows(IllegalArgumentException.class, () -> JxlEncoder.encode(color, JxlEncoderOptions.lossless()
@@ -515,7 +515,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("embeds a non-sRGB profile and keeps the samples")
-        void iccProfile() {
+        void iccProfile() throws IOException, InterruptedException {
             var source = photo(70, 50, false, 6);
             var profile = ColorProfile.adobeRgb();
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().colorProfile(profile).build());
@@ -562,7 +562,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "distance {0}")
         @ValueSource(floats = {0.5f, 1.0f, 2.0f, 4.0f, 8.0f})
         @DisplayName("loses quality and size steadily with the distance")
-        void distances(float distance) {
+        void distances(float distance) throws IOException, InterruptedException {
             var source = photo(256, 192, false, 7);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.ofDistance(distance));
             var decoded = decode(file);
@@ -583,7 +583,8 @@ class JxlEncoderTest {
                 "photo, 3.0, 5, 1.5, 1.10", "photo, 0.5, 7, 1.5, 1.10", "graphics, 1.0, 5, 0.75, 1.08",
                 "graphics, 3.0, 5, 0.75, 1.08"})
         @DisplayName("scores close to cjxl at the same distance and effort and size")
-        void againstCjxl(String name, float distance, int effort, double points, double sizeRatio) {
+        void againstCjxl(String name, float distance, int effort, double points, double sizeRatio) throws IOException,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             var source = name.equals("photo") ? photo(320, 240, false, 8) : graphics(320, 240);
             var options = JxlEncoderOptions.ofDistance(distance).toBuilder().effort(effort).build();
@@ -604,7 +605,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "effort {0}")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
         @DisplayName("decodes in djxl as in Smalt at every effort")
-        void decoders(int effort) {
+        void decoders(int effort) throws IOException, InterruptedException {
             var source = photo(131, 97, true, 9);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.ofDistance(1.5f).toBuilder().effort(effort)
                     .build());
@@ -623,7 +624,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "{0}x{1}")
         @CsvSource({"1, 1", "9, 9", "300, 7", "2100, 40", "520, 260"})
         @DisplayName("encodes every size, with partial blocks, groups and LF groups")
-        void sizes(int width, int height) {
+        void sizes(int width, int height) throws IOException, InterruptedException {
             var source = photo(width, height, false, width + height);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.defaults());
             var decoded = decode(file);
@@ -639,7 +640,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "effort {0}")
         @ValueSource(ints = {3, 7})
         @DisplayName("codes gray pictures as gray XYB images, decoded alike by djxl")
-        void gray(int effort) {
+        void gray(int effort) throws IOException, InterruptedException {
             var source = grayPhoto(150, 90, 14);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.ofDistance(1.0f).toBuilder().effort(effort)
                     .build());
@@ -652,7 +653,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"PQ", "HLG"})
         @DisplayName("writes PQ and HLG profiles as enumerated encodings, exact losslessly and close lossily")
-        void hdr(String name) {
+        void hdr(String name) throws IOException, InterruptedException {
             var transfer = TransferCharacteristics.valueOf(name);
             var profile = ColorProfile.of(new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL,
                     ColorPrimaries.BT2020, transfer));
@@ -681,7 +682,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("keeps 16-bit precision better than 8-bit output would")
-        void deepLossy() {
+        void deepLossy() throws IOException, InterruptedException {
             var source = deep(64, 64, false);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.ofDistance(0.3f));
             var decoded = (Rgba16Picture) JxlDecoder.decode(MediaSource.of(file),
@@ -691,7 +692,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("converts an embedded profile's colors to XYB and back")
-        void iccProfile() {
+        void iccProfile() throws IOException, InterruptedException {
             var source = photo(96, 64, false, 10);
             var profile = ColorProfile.displayP3();
             var file = JxlEncoder.encode(source, JxlEncoderOptions.defaults().toBuilder().colorProfile(profile).build());
@@ -729,7 +730,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("supported")
         @DisplayName("rebuilds the JPEG file byte for byte in Smalt and in djxl")
-        void identity(String name) {
+        void identity(String name) throws IOException, InterruptedException {
             var jpeg = cjpeg(name);
             var jxl = JxlEncoder.recompressJpeg(MediaSource.of(jpeg));
             assertArrayEquals(jpeg, JxlDecoder.reconstructJpeg(MediaSource.of(jxl)).orElseThrow(), "Smalt " + name);
@@ -744,7 +745,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"bicycles_restarts.jpg", "sideways_bench.jpg"})
         @DisplayName("rebuilds libjxl's JPEGs with restart markers and an Exif orientation byte for byte")
-        void libjxlTestData(String name) {
+        void libjxlTestData(String name) throws IOException, InterruptedException {
             var jpeg = read(com.github.auties00.smalt.testkit.Conformance.vector("jxl-testdata-" + name));
             var jxl = JxlEncoder.recompressJpeg(MediaSource.of(jpeg));
             assertArrayEquals(jpeg, JxlDecoder.reconstructJpeg(MediaSource.of(jxl)).orElseThrow(), "Smalt " + name);
@@ -761,7 +762,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("supported")
         @DisplayName("decodes to the pixels of the JPEG file")
-        void pixels(String name) {
+        void pixels(String name) throws IOException, InterruptedException {
             var jpeg = cjpeg(name);
             var jxl = JxlEncoder.recompressJpeg(MediaSource.of(jpeg));
             var expected = Images.decode(MediaSource.of(jpeg)).picture();
@@ -781,7 +782,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"rgb", "rgb-icc", "ycbcr-icc"})
         @DisplayName("rebuilds RGB files and files with an ICC profile in Smalt and in djxl")
-        void colorSpaces(String mode) {
+        void colorSpaces(String mode) throws IOException, InterruptedException {
             var builder = JpegEncoderOptions.builder().quality(85);
             if (mode.startsWith("rgb")) {
                 builder.colorSpace(JpegEncoderOptions.ColorSpace.RGB).chromaFormat(ChromaFormat.YUV444);
@@ -825,7 +826,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("moves EXIF and XMP to their boxes and rebuilds them")
-        void metadata() {
+        void metadata() throws IOException, InterruptedException {
             var jpeg = read(Path.of("src/test/resources/com/github/auties00/smalt/image/fuzz/"
                     + "ImageMetadataFuzzTestInputs/metadata/valid-jpeg-all.jpg"));
             var jxl = JxlEncoder.recompressJpeg(MediaSource.of(jpeg));
@@ -866,7 +867,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("decodes every frame exactly with its duration, merging repeated frames")
-        void lossless() {
+        void lossless() throws IOException, InterruptedException {
             var encoder = new JxlAnimationEncoder(96, 64, JxlEncoderOptions.lossless().toBuilder().loopCount(3).build());
             var frames = List.of(frame(0), frame(1), frame(1), frame(2), frame(3));
             for (var f : frames) {
@@ -891,7 +892,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("decodes in djxl as in Smalt")
-        void djxlFrames() {
+        void djxlFrames() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.DJXL);
             var encoder = new JxlAnimationEncoder(96, 64, JxlEncoderOptions.ofDistance(1.0f));
             for (var k = 0; k < 3; k++) {
@@ -915,7 +916,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("is written by the registry's animation writer")
-        void registry() {
+        void registry() throws IOException, InterruptedException {
             var sink = com.github.auties00.smalt.io.MediaSink.memory();
             try (var writer = Images.openAnimationWriter(ImageFormat.JXL, 96, 64, ImageEncoderOptions.lossless(),
                     sink)) {
@@ -931,7 +932,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("codes lossy frames of an embedded profile as the still encoder codes the picture")
-        void lossyProfile() {
+        void lossyProfile() throws IOException, InterruptedException {
             var options = JxlEncoderOptions.ofDistance(1.0f).toBuilder().colorProfile(ColorProfile.displayP3())
                     .build();
             var encoder = new JxlAnimationEncoder(96, 64, options);
@@ -948,7 +949,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("records the orientation of the options in the header")
-        void orientation() {
+        void orientation() throws IOException, InterruptedException {
             var options = ImageEncoderOptions.lossless().toBuilder().orientation(Orientation.ROTATE_90).build();
             var sink = com.github.auties00.smalt.io.MediaSink.memory();
             try (var writer = Images.openAnimationWriter(ImageFormat.JXL, 96, 64, options, sink)) {
@@ -966,7 +967,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("rejects a frame of another sample depth and goes on after it")
-        void mixedFrames() {
+        void mixedFrames() throws IOException, InterruptedException {
             var encoder = new JxlAnimationEncoder(20, 10);
             encoder.addFrame(photo(20, 10, true, 1), Duration.ofMillis(10));
             assertThrows(IllegalArgumentException.class, () -> encoder.addFrame(deep(20, 10, true),
@@ -999,7 +1000,7 @@ class JxlEncoderTest {
     class Metadata {
         @Test
         @DisplayName("writes EXIF and XMP boxes in a container, and the orientation in the header")
-        void boxes() {
+        void boxes() throws IOException, InterruptedException {
             var exif = new byte[]{'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0};
             var xmp = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"/>".getBytes(StandardCharsets.UTF_8);
             var options = JxlEncoderOptions.lossless().toBuilder().exif(exif).xmp(xmp)
@@ -1024,7 +1025,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("declares level 10 in a jxll box exactly when the image needs it")
-        void level() {
+        void level() throws IOException, InterruptedException {
             assertEquals(List.of(), levelBoxes(JxlEncoder.encode(photo(20, 10, false, 1), JxlEncoderOptions.lossless()
                     .toBuilder().container(true).build())));
             assertEquals(List.of(), levelBoxes(JxlEncoder.encode(deep(20, 10, false), JxlEncoderOptions.defaults()
@@ -1043,7 +1044,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("is the registry's JPEG XL encoder")
-        void registry() {
+        void registry() throws IOException, InterruptedException {
             assertTrue(Images.isEncodable(ImageFormat.JXL));
             assertTrue(Images.isAnimationEncodable(ImageFormat.JXL));
             var source = photo(40, 30, true, 12);

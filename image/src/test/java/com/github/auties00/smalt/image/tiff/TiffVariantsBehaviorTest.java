@@ -22,7 +22,7 @@ class TiffVariantsBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("names")
     @DisplayName("identical pictures under every source behavior and clean faults")
-    void variant(String name) {
+    void variant(String name) throws Exception {
         ImageDecoderAsserts.of("tiff-variants/" + name, TiffVariantSamples.files().get(name)).run();
     }
 }

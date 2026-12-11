@@ -61,7 +61,7 @@ class VorbisRobustnessTest {
         return samples;
     }
 
-    private static void decodeAll(byte[] config, List<byte[]> packets) {
+    private static void decodeAll(byte[] config, List<byte[]> packets) throws Exception {
         VorbisDecoder decoder;
         try {
             decoder = new VorbisDecoder(VorbisStreamBuilder.track(config), OPTIONS);

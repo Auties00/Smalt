@@ -17,6 +17,7 @@ import com.github.auties00.smalt.video.RawPixelFormat;
 import com.github.auties00.smalt.video.RawVideoFormat;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +72,7 @@ public final class Y4mReader implements Demuxer {
      * @throws MediaException.Malformed if the header is missing, malformed or lacks the picture size
      * @throws MediaException.Unsupported if the header names an unknown colorspace
      */
-    public Y4mReader(MediaSource source) {
+    public Y4mReader(MediaSource source) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         var header = readLine();
         if (header == null || !header.startsWith(MAGIC)
@@ -262,7 +263,7 @@ public final class Y4mReader implements Demuxer {
      *
      * @return the line without its line feed, or {@code null} when the input ends first
      */
-    private String readLine() {
+    private String readLine() throws IOException, InterruptedException {
         var line = new ByteArrayOutputStream();
         var chunk = new byte[256];
         while (true) {
@@ -291,7 +292,7 @@ public final class Y4mReader implements Demuxer {
      * @return whether a whole frame follows; {@code false} at the end of the stream
      * @throws MediaException.Malformed if the line is not a {@code FRAME} line
      */
-    private boolean frameLine() {
+    private boolean frameLine() throws IOException, InterruptedException {
         var line = readLine();
         if (line == null || line.isBlank() && (source.size() < 0 || position >= source.size())) {
             return false;
@@ -328,7 +329,7 @@ public final class Y4mReader implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         if (ended) {
             return null;
         }
@@ -357,7 +358,7 @@ public final class Y4mReader implements Demuxer {
     }
 
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         var target = Math.max(0, Math.floorDiv(micros * track.timeBase().denominator(),
                 1_000_000L * track.timeBase().numerator()));
         position = dataStart;

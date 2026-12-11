@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
@@ -92,18 +93,19 @@ public final class TranscodeJob {
      * Runs the transcode on the calling thread.
      *
      * @return what was written
-     * @throws IllegalStateException        if the job already ran, or has several outputs
-     * @throws CancellationException        if the job was canceled or the thread interrupted
      * @throws IllegalArgumentException     if the options select a track the input lacks, or ask
      *                                      for a codec or a stream the container cannot carry
+     * @throws IllegalStateException        if the job already ran, or has several outputs
+     * @throws IOException            if reading the input or writing the output fails
      * @throws MediaException.Unsupported   if the input is not recognized, a stream must be copied
      *                                      but cannot be, or a needed decoder or encoder is
      *                                      missing (the exception names the artifact to add)
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io            if reading the input or writing the output fails
+     * @throws CancellationException        if the job was canceled or the thread interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public TranscodeResult run() throws MediaException {
+    public TranscodeResult run() throws IOException, MediaException, InterruptedException {
         if (outputs.size() > 1) {
             throw new IllegalStateException("the job has " + outputs.size() + " outputs: run it with runAll()");
         }
@@ -114,19 +116,20 @@ public final class TranscodeJob {
      * Runs the transcode of every output on the calling thread, reading the inputs once.
      *
      * @return what was written, one result per output in order
-     * @throws IllegalStateException        if the job already ran
-     * @throws CancellationException        if the job was canceled or the thread interrupted
      * @throws IllegalArgumentException     if the options select a track or an input the job lacks, ask
      *                                      for a codec or a stream the container cannot carry, or the outputs
      *                                      differ in a setting of the input side
+     * @throws IllegalStateException        if the job already ran
+     * @throws IOException            if reading an input or writing an output fails
      * @throws MediaException.Unsupported   if an input is not recognized, a stream must be copied
      *                                      but cannot be, or a needed decoder or encoder is
      *                                      missing (the exception names the artifact to add)
      * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
-     * @throws MediaException.Io            if reading an input or writing an output fails
+     * @throws CancellationException        if the job was canceled or the thread interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public List<TranscodeResult> runAll() throws MediaException {
+    public List<TranscodeResult> runAll() throws IOException, MediaException, InterruptedException {
         if (!ran.compareAndSet(false, true)) {
             throw new IllegalStateException("the job already ran");
         }

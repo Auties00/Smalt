@@ -53,7 +53,7 @@ class TtmlProfilesTest {
             new SubtitleCue(4_000_000, 7_000_000, "{\\k100}Sing {\\k100}a {\\k100}song", "", ""),
             new SubtitleCue(7_000_000, 9_000_000, "{\\an7\\pos(38.4,28.8)}Top left", "", ""));
 
-    private static byte[] write(TtmlProfile profile) {
+    private static byte[] write(TtmlProfile profile) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         Subtitles.writeTtml(CUES, SubtitleMarkup.ASS, profile, sink);
         return sink.toByteArray();
@@ -66,7 +66,7 @@ class TtmlProfilesTest {
     @ParameterizedTest
     @EnumSource(TtmlProfile.class)
     @DisplayName("writes the golden document of the profile")
-    void golden(TtmlProfile profile) throws IOException {
+    void golden(TtmlProfile profile) throws IOException, InterruptedException {
         var actual = new String(write(profile), StandardCharsets.UTF_8);
         var golden = GOLDENS.resolve(file(profile));
         var expected = Files.exists(golden) ? Files.readString(golden, StandardCharsets.UTF_8) : "";
@@ -161,7 +161,7 @@ class TtmlProfilesTest {
     @ParameterizedTest
     @EnumSource(TtmlProfile.class)
     @DisplayName("Smalt reads the speaker, styles and placement back")
-    void readBack(TtmlProfile profile) {
+    void readBack(TtmlProfile profile) throws IOException, InterruptedException {
         var cues = Subtitles.read(MediaSource.of(write(profile)), SubtitleReaderOptions.builder()
                 .markup(SubtitleMarkup.ASS).build());
         assertEquals(0, cues.getFirst().startMicros());
@@ -185,7 +185,7 @@ class TtmlProfilesTest {
 
     @Test
     @DisplayName("WebVTT voices become agents, and the muxer merges documents into its profile")
-    void voicesAndMuxer() {
+    void voicesAndMuxer() throws IOException, InterruptedException {
         var vtt = List.of(new SubtitleCue(0, 1_000_000, "<v Bob>Hi <b>there</b>", "", ""),
                 new SubtitleCue(1_000_000, 2_000_000, "<v Bob>Again", "", ""));
         var sink = MediaSink.memory();

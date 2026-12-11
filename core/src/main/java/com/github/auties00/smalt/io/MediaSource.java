@@ -2,6 +2,7 @@ package com.github.auties00.smalt.io;
 
 import com.github.auties00.smalt.exception.MediaException;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.foreign.Arena;
@@ -13,7 +14,6 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * Provides random-access reads over the bytes of one media input.
@@ -27,7 +27,10 @@ import java.util.function.Supplier;
  *
  * <p>Implementations must be safe for concurrent calls to {@link #read(long, byte[], int, int)},
  * must report the total length through {@link #size()} or {@code -1} when it is unknown, and must
- * translate every I/O failure into {@link MediaException.Io}. {@link #close()} must be idempotent.
+ * let every I/O failure propagate as the {@link IOException} it is. A read that waits and is interrupted throws
+ * {@link InterruptedException}: an implementation over an interruptible channel reports a
+ * {@link java.nio.channels.ClosedByInterruptException} as {@link InterruptedException}, so callers meet one
+ * representation of an interrupt. {@link #close()} must be idempotent.
  */
 public interface MediaSource extends AutoCloseable {
     /**
@@ -52,9 +55,10 @@ public interface MediaSource extends AutoCloseable {
      * when {@code length} is positive and {@code position} is at or past the end
      * @throws IndexOutOfBoundsException if the {@code buffer} range is invalid or {@code position}
      * is negative
-     * @throws MediaException.Io if the underlying read fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    int read(long position, byte[] buffer, int offset, int length);
+    int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException;
 
     /**
      * Reads exactly {@code length} bytes starting at the absolute offset {@code position}.
@@ -69,21 +73,23 @@ public interface MediaSource extends AutoCloseable {
      * @param length the exact number of bytes to read; non-negative
      * @throws IndexOutOfBoundsException if the {@code buffer} range is invalid or {@code position}
      * is negative
-     * @throws MediaException.Malformed if the source ends before {@code length} bytes were read
-     * @throws MediaException.Io if the underlying read fails or returns no byte before the end
+     * @throws java.io.EOFException if the source ends before {@code length} bytes were read
+     * @throws IOException if reading the source fails, or a read returns no byte before the end
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    default void readFully(long position, byte[] buffer, int offset, int length) throws MediaException {
+    default void readFully(long position, byte[] buffer, int offset, int length)
+            throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         var done = 0;
         while (done < length) {
             var read = read(position + done, buffer, offset + done, length - done);
             if (read < 0) {
-                throw new MediaException.Malformed("unexpected end of input at offset " + (position + done)
-                        + " while reading " + length + " bytes");
+                throw new EOFException("the source ends at offset " + (position + done) + ", inside a read of "
+                        + length + " bytes at offset " + position);
             }
             if (read == 0) {
-                var message = "the source returned no bytes at offset " + (position + done) + " before its end";
-                throw new MediaException.Io(message, new IOException(message));
+                throw new IOException("the source returned no bytes at offset " + (position + done)
+                        + " before its end");
             }
             done += read;
         }
@@ -93,7 +99,8 @@ public interface MediaSource extends AutoCloseable {
      * Releases the resources held by this source.
      *
      * <p>A source created over a caller-owned array or channel releases nothing; a source that
-     * opened its own file closes it.
+     * opened its own file closes it. Releasing never fails the call: nothing already read depends on it, so a
+     * built-in source that cannot close a file handle it opened for reading leaves it to the system.
      */
     @Override
     void close();
@@ -203,7 +210,7 @@ public interface MediaSource extends AutoCloseable {
      * in memory up to the {@linkplain StreamSourceOptions#memoryBudget() budget}, then in an
      * encrypted, owner-only spill file that is deleted on close and when the process ends, or,
      * for {@linkplain StreamSourceOptions#isMemoryOnly() memory-only} options, nowhere: the read
-     * that would exceed the budget fails with {@link MediaException.Io} caused by a
+     * that would exceed the budget fails with a
      * {@link com.github.auties00.smalt.exception.MemoryBudgetExceededException}. A read past
      * that point takes more bytes from the stream, under a lock; reads of bytes already taken run
      * concurrently. The demuxers and decoders of this library tell the source which bytes they
@@ -212,8 +219,7 @@ public interface MediaSource extends AutoCloseable {
      * last, keeps its media data until the index is read.
      *
      * <p>The stream is read up to {@code length} bytes and never past them; one that ends sooner
-     * fails the read of the missing bytes with {@link MediaException.Io} caused by an
-     * {@link java.io.EOFException}. The stream is not closed by {@link #close()}, which releases
+     * fails the read of the missing bytes with an {@link java.io.EOFException}. The stream is not closed by {@link #close()}, which releases
      * the kept bytes and deletes the spill file.
      *
      * @apiNote A stream cannot seek, so seeking a demuxer back to bytes it has already released
@@ -235,34 +241,34 @@ public interface MediaSource extends AutoCloseable {
      * {@link StreamSourceOptions#defaults() the default options}.
      *
      * <p>The source behaves as {@link #of(InputStream, long, StreamSourceOptions)} describes,
-     * except that the supplier is called once, by the first read that needs the stream, and the
+     * except that the opener is called once, by the first read that needs the stream, and the
      * stream it returns is closed by {@link #close()}.
      *
-     * @param supplier opens the stream; may throw {@link java.io.UncheckedIOException}
+     * @param opener opens the stream
      * @param length the number of bytes of the media, or {@code -1} when unknown
-     * @return a source over the stream {@code supplier} opens
+     * @return a source over the stream {@code opener} opens
      * @throws IllegalArgumentException if {@code length} is below {@code -1}
      */
-    static MediaSource of(Supplier<? extends InputStream> supplier, long length) {
-        return of(supplier, length, StreamSourceOptions.defaults());
+    static MediaSource of(StreamOpener opener, long length) {
+        return of(opener, length, StreamSourceOptions.defaults());
     }
 
     /**
      * Returns a source over a stream opened on first read, read once, front to back.
      *
      * <p>The source behaves as {@link #of(InputStream, long, StreamSourceOptions)} describes,
-     * except that the supplier is called once, by the first read that needs the stream, and the
-     * stream it returns is closed by {@link #close()}. A supplier that throws an
-     * {@link java.io.UncheckedIOException} fails that read with {@link MediaException.Io}.
+     * except that the opener is called once, by the first read that needs the stream, and the
+     * stream it returns is closed by {@link #close()}. The {@link IOException} of an opener that fails is thrown
+     * by that read and by every later read that needs the stream.
      *
-     * @param supplier opens the stream; may throw {@link java.io.UncheckedIOException}
+     * @param opener opens the stream
      * @param length the number of bytes of the media, or {@code -1} when unknown
      * @param options the memory budget and spill directory
-     * @return a source over the stream {@code supplier} opens
+     * @return a source over the stream {@code opener} opens
      * @throws IllegalArgumentException if {@code length} is below {@code -1}
      */
-    static MediaSource of(Supplier<? extends InputStream> supplier, long length, StreamSourceOptions options) {
-        return new StreamMediaSource(null, Objects.requireNonNull(supplier, "supplier"), length, options, false);
+    static MediaSource of(StreamOpener opener, long length, StreamSourceOptions options) {
+        return new StreamMediaSource(null, Objects.requireNonNull(opener, "opener"), length, options, false);
     }
 
     /**
@@ -274,9 +280,9 @@ public interface MediaSource extends AutoCloseable {
      *
      * @param channel the channel to read
      * @return a source over {@code channel}
-     * @throws MediaException.Io if the channel size cannot be read
+     * @throws IOException if the channel size cannot be read
      */
-    static MediaSource of(SeekableByteChannel channel) {
+    static MediaSource of(SeekableByteChannel channel) throws IOException {
         return new ChannelMediaSource(channel, false);
     }
 
@@ -290,10 +296,10 @@ public interface MediaSource extends AutoCloseable {
      * @return a source over the resource
      * @throws IllegalArgumentException if {@code uri} is not an absolute {@code http} or {@code https} URI with
      * a host
-     * @throws MediaException.Io if the first request fails, or its response is neither the resource nor a part
-     * of it
+     * @throws IOException if the first request fails, or its response is neither the resource nor a part of it
+     * @throws InterruptedException if the thread is interrupted while it waits for the first response
      */
-    static MediaSource of(URI uri) {
+    static MediaSource of(URI uri) throws IOException, InterruptedException {
         return of(uri, HttpSourceOptions.defaults());
     }
 
@@ -309,7 +315,7 @@ public interface MediaSource extends AutoCloseable {
      * validator of the first response ({@code If-Range} with its strong entity tag, or with its modification date
      * when it has no entity tag and the date is strong) and every response must keep the length, entity tag and
      * modification date of the first, so a resource that changes while it is read fails the read with
-     * {@link MediaException.Io} rather than mixing two versions. Requests follow the redirects the client
+     * an {@link IOException} rather than mixing two versions. Requests follow the redirects the client
      * follows, and go to the final URI of the first one.
      *
      * <p>When the server ignores the range and sends the whole resource, or does not state its length, the
@@ -336,10 +342,10 @@ public interface MediaSource extends AutoCloseable {
      * @return a source over the resource
      * @throws IllegalArgumentException if {@code uri} is not an absolute {@code http} or {@code https} URI with
      * a host
-     * @throws MediaException.Io if the first request fails, or its response is neither the resource nor a part
-     * of it
+     * @throws IOException if the first request fails, or its response is neither the resource nor a part of it
+     * @throws InterruptedException if the thread is interrupted while it waits for the first response
      */
-    static MediaSource of(URI uri, HttpSourceOptions options) {
+    static MediaSource of(URI uri, HttpSourceOptions options) throws IOException, InterruptedException {
         return HttpMediaSource.open(uri, options);
     }
 
@@ -350,19 +356,14 @@ public interface MediaSource extends AutoCloseable {
      *
      * @param path the file to open
      * @return a source over the file
-     * @throws MediaException.Io if the file cannot be opened or sized
+     * @throws IOException if the file cannot be opened or sized
      */
-    static MediaSource of(Path path) {
+    static MediaSource of(Path path) throws IOException {
         Objects.requireNonNull(path, "path");
-        FileChannel channel;
-        try {
-            channel = FileChannel.open(path, StandardOpenOption.READ);
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot open " + path, exception);
-        }
+        var channel = FileChannel.open(path, StandardOpenOption.READ);
         try {
             return new ChannelMediaSource(channel, true);
-        } catch (RuntimeException exception) {
+        } catch (IOException | RuntimeException exception) {
             try {
                 channel.close();
             } catch (IOException closeFailure) {

@@ -41,7 +41,7 @@ class Vp9EncoderApiTest {
         return packets;
     }
 
-    private static List<YuvPicture> decode(Vp9Decoder decoder, List<Packet> packets) {
+    private static List<YuvPicture> decode(Vp9Decoder decoder, List<Packet> packets) throws Exception {
         var out = new ArrayList<YuvPicture>();
         try (decoder) {
             for (var packet : packets) {
@@ -132,7 +132,7 @@ class Vp9EncoderApiTest {
 
         @Test
         @DisplayName("encodeFrame(frame) returns the packets of encode(frame, output), and requestKeyframe() forces a key frame")
-        void optionalEncodeFrame() {
+        void optionalEncodeFrame() throws Exception {
             var pictures = Vp9TestVideo.synthesize(64, 48, 6);
             var options = Vp9EncoderOptions.forRealtime();
             try (var expected = new Vp9Encoder(64, 48, options); var actual = new Vp9Encoder(64, 48, options)) {
@@ -201,7 +201,7 @@ class Vp9EncoderApiTest {
 
         @Test
         @DisplayName("the one-argument constructor decodes the same pictures as the default options")
-        void decodesSame() {
+        void decodesSame() throws Exception {
             var packets = encode(5);
             var expected = decode(new Vp9Decoder(track()), packets);
             var actual = decode(new Vp9Decoder(track(), VideoDecoderOptions.defaults()), packets);

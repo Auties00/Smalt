@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -20,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * frame, while damage inside the frame still does.
  */
 class FlacTrailingJunkTest {
-    static float[] decode(byte[] data) {
+    static float[] decode(byte[] data) throws Exception {
         try (var demuxer = new FlacDemuxer(MediaSource.of(data))) {
             return AudioPipeline.decode(demuxer, FlacDecoder::new).interleaved();
         }
@@ -29,7 +30,7 @@ class FlacTrailingJunkTest {
     @ParameterizedTest(name = "{0} junk bytes")
     @ValueSource(ints = {1, 2, 17, 300, 5000})
     @DisplayName("decodes a file followed by junk exactly like the clean file")
-    void junk(int size) {
+    void junk(int size) throws Exception {
         var clean = Fixtures.read(Fixtures.tone("flac", 440, 44100, 2, 0.5, List.of("-c:a", "flac")));
         var random = new SplittableRandom(size);
         var dirty = java.util.Arrays.copyOf(clean, clean.length + size);

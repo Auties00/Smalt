@@ -19,10 +19,12 @@ import com.github.auties00.smalt.image.tiff.TiffDecoder;
 import com.github.auties00.smalt.image.tiff.TiffPage;
 import com.github.auties00.smalt.image.tiff.TiffTag;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzGainMaps;
 import com.github.auties00.smalt.testkit.fuzz.FuzzMedia;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -41,22 +43,21 @@ import java.util.zip.DataFormatException;
  */
 class ImageFuzzTest {
     @FuzzTest
-    void jpeg(byte[] data) {
+    void jpeg(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.JPEG, data);
     }
 
     @FuzzTest
-    void png(byte[] data) {
+    void png(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.PNG, data);
         var run = Fuzz.start("pngChunks");
         var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).highBitDepth(true).build();
-        run.value("ancillary chunks", () -> PngDecoder.readAncillaryChunks(MediaSource.of(data), options))
-                .ifPresent(chunks -> {
+        Throwing.ifPresent(run.value("ancillary chunks", () -> PngDecoder.readAncillaryChunks(MediaSource.of(data), options)), chunks -> {
                     chunks.toString();
-                    chunks.modificationTime().ifPresent(time -> run.step("instant", time::toInstant));
-                    chunks.pixelCalibration().ifPresent(calibration -> run.step("physical value",
+                    Throwing.ifPresent(chunks.modificationTime(), time -> run.step("instant", time::toInstant));
+                    Throwing.ifPresent(chunks.pixelCalibration(), calibration -> run.step("physical value",
                             () -> calibration.physicalValue(calibration.originalValue(1, 255))));
-                    chunks.physicalScale().ifPresent(scale -> run.step("scale", scale::widthValue));
+                    Throwing.ifPresent(chunks.physicalScale(), scale -> run.step("scale", scale::widthValue));
                     run.output();
                 });
         run.step("16-bit animation", () -> {
@@ -69,7 +70,7 @@ class ImageFuzzTest {
     }
 
     @FuzzTest
-    void gif(byte[] data) {
+    void gif(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.GIF, data);
         var run = Fuzz.start("gifPlainText");
         var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).build();
@@ -78,30 +79,29 @@ class ImageFuzzTest {
     }
 
     @FuzzTest
-    void webp(byte[] data) {
+    void webp(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.WEBP, data);
     }
 
     @FuzzTest
-    void bmp(byte[] data) {
+    void bmp(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.BMP, data);
     }
 
     @FuzzTest
-    void tiff(byte[] data) {
+    void tiff(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.TIFF, data);
     }
 
     @FuzzTest
-    void tiffTags(byte[] data) {
+    void tiffTags(byte[] data) throws Exception {
         var run = Fuzz.start("tiffTags");
         var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).build();
-        run.value("open", () -> TiffDecoder.openPages(MediaSource.of(data), options)).ifPresent(pages -> {
+        Throwing.ifPresent(run.value("open", () -> TiffDecoder.openPages(MediaSource.of(data), options)), pages -> {
             try (pages) {
                 for (var i = 0; i < Math.min(pages.pageCount(), 8); i++) {
                     var index = i;
-                    run.value("page", () -> pages.page(index)).flatMap(TiffPage::geoTiff)
-                            .ifPresent(geo -> run.step("affine transform", geo::affineTransform));
+                    Throwing.ifPresent(run.value("page", () -> pages.page(index)).flatMap(TiffPage::geoTiff), geo -> run.step("affine transform", geo::affineTransform));
                     run.value("tags", () -> pages.tags(index)).ifPresent(tags -> {
                         run.output();
                         tags.forEach(tag -> {
@@ -118,17 +118,17 @@ class ImageFuzzTest {
     }
 
     @FuzzTest
-    void ico(byte[] data) {
+    void ico(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.ICO, data);
     }
 
     @FuzzTest
-    void jxl(byte[] data) {
+    void jxl(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.JXL, data);
     }
 
     @FuzzTest
-    void jxlFloat(byte[] data) {
+    void jxlFloat(byte[] data) throws Exception {
         var run = Fuzz.start("jxlFloat");
         run.value("decode", () -> JxlDecoder.decodeFloat(MediaSource.of(data), ImageDecoderOptions.builder()
                 .limits(Fuzz.LIMITS)
@@ -142,7 +142,7 @@ class ImageFuzzTest {
     }
 
     @FuzzTest
-    void jxlFeatures(byte[] data) {
+    void jxlFeatures(byte[] data) throws Exception {
         var run = Fuzz.start("jxlFeatures");
         var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).build();
         // the last byte, which mutations of it explore, picks the size hint and the seek time
@@ -172,21 +172,20 @@ class ImageFuzzTest {
     }
 
     @FuzzTest
-    void jxlJpeg(byte[] data) {
+    void jxlJpeg(byte[] data) throws Exception {
         var run = Fuzz.start("jxlJpeg");
         var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).build();
-        run.value("reconstruct", () -> JxlDecoder.reconstructJpeg(MediaSource.of(data), options).orElse(null))
-                .ifPresent(jpeg -> {
+        Throwing.ifPresent(run.value("reconstruct", () -> JxlDecoder.reconstructJpeg(MediaSource.of(data), options).orElse(null)), jpeg -> {
                     run.output();
                     run.step("decode the JPEG", () -> Images.decode(MediaSource.of(jpeg), options));
                 });
     }
 
     @FuzzTest
-    void jxlRecompress(byte[] data) {
+    void jxlRecompress(byte[] data) throws Exception {
         var run = Fuzz.start("jxlRecompress");
-        run.value("recompress", () -> JxlEncoder.recompressJpeg(MediaSource.of(data), JxlEncoderOptions.defaults(),
-                Fuzz.LIMITS)).ifPresent(jxl -> {
+        Throwing.ifPresent(run.value("recompress", () -> JxlEncoder.recompressJpeg(MediaSource.of(data), JxlEncoderOptions.defaults(),
+                Fuzz.LIMITS)), jxl -> {
             run.output();
             var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).build();
             var rebuilt = run.value("reconstruct", () -> JxlDecoder.reconstructJpeg(MediaSource.of(jxl), options)
@@ -216,7 +215,7 @@ class ImageFuzzTest {
     }
 
     @FuzzTest
-    void jpegHdr(byte[] data) {
+    void jpegHdr(byte[] data) throws Exception {
         var run = Fuzz.start("jpegHdr");
         var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).keepChannels(true).build();
         run.value("high dynamic range image", () -> JpegDecoder.decodeHdr(MediaSource.of(data), options))
@@ -225,25 +224,29 @@ class ImageFuzzTest {
     }
 
     @FuzzTest
-    void jpegGainMap(byte[] data) {
+    void jpegGainMap(byte[] data) throws Exception {
         FuzzGainMaps.run("jpegGainMap", data, new FuzzGainMaps.Decoder() {
             @Override
-            public DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+            public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+                    InterruptedException {
                 return JpegDecoder.decode(source, options);
             }
 
             @Override
-            public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) {
+            public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
+                    InterruptedException {
                 return JpegDecoder.decodeGainMap(source, options);
             }
 
             @Override
-            public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) {
+            public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+                    InterruptedException {
                 return JpegDecoder.auxiliaryImages(source, limits);
             }
 
             @Override
-            public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) {
+            public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
+                    throws IOException, InterruptedException {
                 return JpegDecoder.decodeAuxiliaryImage(source, index, options);
             }
         });

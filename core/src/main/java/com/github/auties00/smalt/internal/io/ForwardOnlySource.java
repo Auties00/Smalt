@@ -3,6 +3,7 @@ package com.github.auties00.smalt.internal.io;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -50,10 +51,11 @@ public interface ForwardOnlySource {
      * @return the number of bytes read, less than {@code length} only at the end of the input
      * @throws IndexOutOfBoundsException  if the {@code buffer} range is invalid or
      *                                    {@code position} is negative
+     * @throws IOException          if reading the input fails
      * @throws MediaException.Unsupported if {@code position} is below the watermark
-     * @throws MediaException.Io          if reading the input fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    int readOnce(long position, byte[] buffer, int offset, int length);
+    int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException;
 
     /**
      * Returns whether reading up to {@code end} keeps every byte this source would hold in
@@ -103,11 +105,13 @@ public interface ForwardOnlySource {
      * @return the number of bytes read, less than {@code length} only at the end of the input
      * @throws IndexOutOfBoundsException  if the {@code buffer} range is invalid or
      *                                    {@code position} is negative
+     * @throws IOException          if reading fails
      * @throws MediaException.Unsupported if the source reads its input once and {@code position}
      *                                    is below its watermark
-     * @throws MediaException.Io          if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static int readOnce(MediaSource source, long position, byte[] buffer, int offset, int length) {
+    static int readOnce(MediaSource source, long position, byte[] buffer, int offset, int length) throws IOException,
+            InterruptedException {
         if (source instanceof ForwardOnlySource forward) {
             return forward.readOnce(position, buffer, offset, length);
         }

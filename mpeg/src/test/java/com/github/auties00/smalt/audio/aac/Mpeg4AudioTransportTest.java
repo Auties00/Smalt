@@ -7,6 +7,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.AudioTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -45,7 +46,7 @@ class Mpeg4AudioTransportTest {
         }
     }
 
-    static Stream<Member> members() {
+    static Stream<Member> members() throws IOException, InterruptedException {
         var result = new ArrayList<Member>();
         var set = "mpeg4audio-ed2-adts";
         for (var member : Conformance.archive(set).members()) {
@@ -62,7 +63,7 @@ class Mpeg4AudioTransportTest {
      * Returns whether the decoder decodes the object type of the MP4 file of a stream: AAC Low Complexity, with or
      * without SBR and PS.
      */
-    static boolean decodable(String twin) {
+    static boolean decodable(String twin) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Mpeg4AudioVectors.file(twin)))) {
             var config = demuxer.tracks().stream().filter(AudioTrack.class::isInstance).map(AudioTrack.class::cast)
                     .findFirst().orElseThrow().codecConfig();
@@ -77,7 +78,7 @@ class Mpeg4AudioTransportTest {
     }
 
     /** Decodes the first audio track of a file to one plane per channel. */
-    static float[][] decode(Path file) {
+    static float[][] decode(Path file) throws Exception {
         var chunks = new ArrayList<float[][]>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().stream().filter(candidate -> candidate instanceof AudioTrack)
@@ -114,7 +115,7 @@ class Mpeg4AudioTransportTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("members")
     @DisplayName("decodes to the samples of the stream's MP4 file")
-    void matchesMp4(Member member) {
+    void matchesMp4(Member member) throws Exception {
         var transported = decode(Conformance.archive(member.set()).member(member.path()));
         float[][] reference;
         try {

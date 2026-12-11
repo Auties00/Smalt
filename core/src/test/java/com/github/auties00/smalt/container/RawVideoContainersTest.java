@@ -28,6 +28,7 @@ import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoEncoders;
 import com.github.auties00.smalt.video.VideoEncoderOptions;
 import com.github.auties00.smalt.video.VideoFrame;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -67,7 +68,7 @@ class RawVideoContainersTest {
     }
 
     /** Decodes every frame of the first track and returns the pictures' samples, tightly packed. */
-    static List<byte[]> decode(Demuxer demuxer) {
+    static List<byte[]> decode(Demuxer demuxer) throws Exception {
         var track = (VideoTrack) demuxer.tracks().getFirst();
         assertEquals(Codec.RAW_VIDEO, track.codec());
         var frames = new ArrayList<byte[]>();
@@ -172,7 +173,7 @@ class RawVideoContainersTest {
                 "mkv, rgba, rgba"
         })
         @DisplayName("decode exactly as ffmpeg decodes them")
-        void decodes(String container, String pixelFormat, String reference) {
+        void decodes(String container, String pixelFormat, String reference) throws Exception {
             // Matroska stores Windows bitmap layouts only as a VFW bitmap header
             var file = container.equals("mkv-vfw")
                     ? file("mkv", 33, 17, List.of("-c:v", "rawvideo", "-pix_fmt", pixelFormat, "-allow_raw_vfw", "1"))
@@ -190,7 +191,7 @@ class RawVideoContainersTest {
 
         @Test
         @DisplayName("decode 4:1:1 to 4:2:2 by repeating each chroma sample")
-        void yuv411() {
+        void yuv411() throws Exception {
             for (var container : List.of("mkv")) {
                 var file = file(container, 33, 17, List.of("-c:v", "rawvideo", "-pix_fmt", "yuv411p"));
                 List<byte[]> frames;
@@ -221,7 +222,7 @@ class RawVideoContainersTest {
 
         @Test
         @DisplayName("decode v210 exactly as ffmpeg decodes it")
-        void v210() {
+        void v210() throws Exception {
             var file = file("mov", 34, 17, List.of("-c:v", "v210"));
             try (var demuxer = com.github.auties00.smalt.container.Containers.openDemuxer(
                     MediaSource.of(Fixtures.read(file)))) {
@@ -238,7 +239,7 @@ class RawVideoContainersTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"mov", "mkv"})
         @DisplayName("decode AVrp exactly as ffmpeg decodes it and encode the same frames ffmpeg's encoder writes")
-        void avrp(String container) {
+        void avrp(String container) throws Exception {
             var file = file(container, 70, 9, List.of("-pix_fmt", "gbrp10le", "-c:v", "avrp"));
             var packets = new ArrayList<Packet>();
             VideoTrack track;
@@ -418,7 +419,7 @@ class RawVideoContainersTest {
         }
 
         /** Decodes a file with Smalt and with ffmpeg, compares the RGBA frames and returns the track format. */
-        private static RawVideoFormat assertDecodes(String name, byte[] file) {
+        private static RawVideoFormat assertDecodes(String name, byte[] file) throws Exception {
             var path = Scratch.share(Scratch.directory("raw-palettes").resolve(name), file);
             RawVideoFormat format;
             List<byte[]> frames;
@@ -445,7 +446,7 @@ class RawVideoContainersTest {
         @ParameterizedTest(name = "depth {0}")
         @CsvSource({"1, PAL1", "2, PAL2", "4, PAL4", "8, PAL8", "33, PAL1", "34, PAL2", "36, PAL4", "40, PAL8"})
         @DisplayName("QuickTime indices into the default Macintosh tables and gray ramps decode as ffmpeg does")
-        void quickTimeDefault(int depth, RawPixelFormat expected) {
+        void quickTimeDefault(int depth, RawPixelFormat expected) throws Exception {
             var bits = depth & 0x1F;
             var stride = ((WIDTH * bits + 7) / 8 + 1) / 2 * 2;
             var random = new Random(depth);
@@ -481,7 +482,7 @@ class RawVideoContainersTest {
         @ParameterizedTest(name = "depth {0}")
         @CsvSource({"1", "2", "4", "8"})
         @DisplayName("QuickTime indices into an embedded color table decode as ffmpeg does")
-        void quickTimeEmbedded(int bits) {
+        void quickTimeEmbedded(int bits) throws Exception {
             var random = new Random(100 + bits);
             var entries = bits == 8 ? 37 : 1 << bits;
             var table = randomPalette(random, entries);
@@ -493,7 +494,7 @@ class RawVideoContainersTest {
 
         @Test
         @DisplayName("unpack sub-byte indices with the first pixel in the high bits and check palette sizes")
-        void unpacking() {
+        void unpacking() throws Exception {
             var format = RawVideoFormat.of(RawPixelFormat.PAL2).withPalette(new int[]{0xFF000001, 0xFF000002,
                     0xFF000003});
             assertEquals(2, format.rowBytes(0, 5));
@@ -525,7 +526,7 @@ class RawVideoContainersTest {
         @EnumSource(value = RawPixelFormat.class, names = {"PAL8", "PAL4", "PAL2", "PAL1"},
                 mode = EnumSource.Mode.EXCLUDE)
         @DisplayName("encode a decoded frame back to the same bytes, with padded and bottom-up rows")
-        void roundTrip(RawPixelFormat pixelFormat) {
+        void roundTrip(RawPixelFormat pixelFormat) throws Exception {
             var random = new java.util.Random(pixelFormat.ordinal());
             for (var depth : pixelFormat.hasVariableDepth() ? new int[]{8, 10, 16} : new int[]{
                     pixelFormat.defaultBitDepth()}) {
@@ -622,7 +623,7 @@ class RawVideoContainersTest {
 
         @Test
         @DisplayName("checks configurations, sizes and packets")
-        void validation() {
+        void validation() throws Exception {
             assertEquals(33 * 17 + 2 * 17 * 9, RawVideoFormat.of(RawPixelFormat.YUV420P).frameSize(33, 17));
             assertEquals(100 * 17, RawVideoFormat.of(RawPixelFormat.RGB24).withRowAlignment(2).frameSize(33, 17));
             assertEquals(128 * 2 * 17, RawVideoFormat.of(RawPixelFormat.V210).frameSize(50, 17));
@@ -663,7 +664,7 @@ class RawVideoContainersTest {
 
         @Test
         @DisplayName("is found through the codec registries")
-        void registries() {
+        void registries() throws Exception {
             assertTrue(VideoDecoders.isSupported(Codec.RAW_VIDEO));
             var options = VideoEncoderOptions.of(8, 6, new Rational(25, 1), 1_000_000);
             try (var encoder = VideoEncoders.create(Codec.RAW_VIDEO, options)) {

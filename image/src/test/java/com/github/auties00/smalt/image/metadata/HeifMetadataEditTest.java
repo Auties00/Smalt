@@ -15,6 +15,7 @@ import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.validate.Findings;
 import com.github.auties00.smalt.testkit.validate.IsoBmffValidator;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -57,7 +58,7 @@ class HeifMetadataEditTest {
         return data;
     }
 
-    static HeifFile parse(byte[] file) {
+    static HeifFile parse(byte[] file) throws IOException, InterruptedException {
         return HeifFile.parse(MediaSource.of(file), MediaLimits.DEFAULT);
     }
 
@@ -106,14 +107,14 @@ class HeifMetadataEditTest {
         return children(file, "meta", "iprp", "ipco").size();
     }
 
-    static byte[] primaryCodedData(byte[] file) {
+    static byte[] primaryCodedData(byte[] file) throws IOException, InterruptedException {
         var heif = parse(file);
         return heif.readItem(MediaSource.of(file), heif.primaryItem(), MediaLimits.DEFAULT);
     }
 
     @Test
     @DisplayName("edits a real HEIC whose Exif item data sits at the end of the file, keeping the image and Exif")
-    void exifAtEndOfFile() throws java.io.IOException {
+    void exifAtEndOfFile() throws java.io.IOException, InterruptedException {
         // metadata-extractor-images: the Exif item's extent follows the mdat holding the coded image
         var original = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(
                 "mei-heic-exif-at-eof.heic"));
@@ -144,7 +145,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("replaces the primary item's profile in place when no other item uses it")
-        void replace() {
+        void replace() throws IOException, InterruptedException {
             var original = still(true);
             var edited = ImageMetadataEditor.apply(original, icc(ColorProfile.displayP3()));
             var primary = parse(edited).primaryItem();
@@ -160,7 +161,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("removes the profile and its property, keeping the other properties and their order")
-        void remove() {
+        void remove() throws IOException, InterruptedException {
             var original = still(true);
             var edited = ImageMetadataEditor.apply(original, noIcc());
             var primary = parse(edited).primaryItem();
@@ -176,7 +177,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("adds a profile before the transformative properties of an item that had none")
-        void add() {
+        void add() throws IOException, InterruptedException {
             var edited = ImageMetadataEditor.apply(still(false), icc(ColorProfile.srgb()));
             assertEquals(List.of(HeifProperty.SpatialExtent.class, HeifProperty.ColorNclx.class, HeifProperty.ColorIcc.class,
                     HeifProperty.Rotation.class), kinds(parse(edited).primaryItem()));
@@ -200,7 +201,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("adds a new property when another item shares the profile, which keeps the old one")
-        void sharedReplace() {
+        void sharedReplace() throws IOException, InterruptedException {
             var original = shared();
             var edited = ImageMetadataEditor.apply(original, icc(ColorProfile.displayP3()));
             var heif = parse(edited);
@@ -214,7 +215,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("renumbers the associations of other items after dropping a property")
-        void renumber() {
+        void renumber() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var primary = builder.item("av01", payload(200, 4), plain(ispe(64, 48)), plain(HeifBuilder.icc(OLD_ICC)),
                     essential(HeifBuilder.irot(2)));
@@ -232,7 +233,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("switches the associations to 15-bit indices when the new property needs one")
-        void wideIndices() {
+        void wideIndices() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var primary = builder.item("av01", payload(200, 6), plain(ispe(64, 48)));
             // 1 + 126 properties use every 7-bit index; the new profile needs index 128
@@ -253,7 +254,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("edits the profile together with the EXIF and XMP items")
-        void together() {
+        void together() throws IOException, InterruptedException {
             var edited = ImageMetadataEditor.apply(still(true), ImageMetadataEdit.keepAll().toBuilder()
                     .colorProfile(ColorProfile.adobeRgb())
                     .exif(ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, new ExifValue.Ascii("Ada")))
@@ -344,7 +345,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("moves every chunk, auxiliary, fragment and random-access offset with the data")
-        void offsets() {
+        void offsets() throws IOException, InterruptedException {
             var data = mdatStart(Icc.still(true));
             var offsets = new long[]{data, data + 100, data + 50, data + 10};
             var original = sequence(offsets);
@@ -388,7 +389,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("keeps offsets before the meta box and fails when a moved one no longer fits 32 bits")
-        void limits() {
+        void limits() throws IOException, InterruptedException {
             var data = mdatStart(Icc.still(true));
             var kept = sequence(new long[]{8, data, data, data});
             var edited = ImageMetadataEditor.apply(kept, icc(ColorProfile.displayP3()));
@@ -415,7 +416,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("survives mutated track boxes, raising nothing but MediaException")
-        void hostile() {
+        void hostile() throws IOException, InterruptedException {
             var data = mdatStart(Icc.still(true));
             var seed = sequence(new long[]{data, data, data, data});
             var moov = indexOf(seed, "moov".getBytes(StandardCharsets.US_ASCII)) - 4;
@@ -461,7 +462,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("an animated AVIF keeps every frame and gains the metadata exiftool reads")
-        void animated() {
+        void animated() throws IOException, InterruptedException {
             var original = avif(true);
             assertTrue(indexOf(original, "moov".getBytes(StandardCharsets.US_ASCII)) > 0, "ffmpeg wrote no track");
             var edited = ImageMetadataEditor.apply(original, ImageMetadataEdit.keepAll().toBuilder()
@@ -491,7 +492,7 @@ class HeifMetadataEditTest {
 
         @Test
         @DisplayName("a still AVIF gets, replaces and loses its profile, decoding the same")
-        void still() {
+        void still() throws IOException, InterruptedException {
             var original = avif(false);
             var withP3 = ImageMetadataEditor.apply(original, icc(ColorProfile.displayP3()));
             var withSrgb = ImageMetadataEditor.apply(withP3, icc(ColorProfile.srgb()));

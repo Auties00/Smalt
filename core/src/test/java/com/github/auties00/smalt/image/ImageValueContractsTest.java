@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image;
 
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -117,7 +118,7 @@ class ImageValueContractsTest {
 
         @Test
         @DisplayName("are written by the default AnimationWriter.write reduced to 8 bits")
-        void defaultWrite() {
+        void defaultWrite() throws IOException, InterruptedException {
             var deep = Rgba16Picture.allocate(3, 2, true);
             for (var i = 0; i < deep.pixels().length; i++) {
                 deep.pixels()[i] = (short) (i * 4099 + 17);

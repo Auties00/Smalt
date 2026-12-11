@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.io.Behaviors;
 import com.github.auties00.smalt.testkit.io.IoVariant;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
@@ -14,6 +15,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.opentest4j.AssertionFailedError;
 import org.opentest4j.MultipleFailuresError;
 
@@ -60,7 +62,7 @@ import java.util.function.Function;
  *       more than {@link Builder#maxFaultReads(int)}), and over sources that fail from {@code k} on, both
  *       with whole reads and with reads cut to random sizes (which spread the read indices over the packet
  *       reads of a demuxer that buffers its input), and over a stream read once that fails from a read on;
- *       each run either gives the reference result or ends with a {@link MediaException.Io} caused by the
+ *       each run either gives the reference result or ends with a {@link IOException} caused by the
  *       injected fault, after a prefix of the reference packets;</li>
  *   <li>for a seekable demuxer, seeks to 0, a third, two thirds and the end of the presentation, a time
  *       before zero, and a chained sequence of seeks on one demuxer; after each, the packets read must be
@@ -69,7 +71,7 @@ import java.util.function.Function;
  *       over the one-byte, unknown-length and read-once variants must give the same packets, except
  *       that a read-once source may refuse a seek with {@link MediaException.Unsupported} and must then
  *       stay positioned where it was;</li>
- *   <li>a seek whose first read fails must either succeed or throw {@link MediaException.Io} and leave
+ *   <li>a seek whose first read fails must either succeed or throw {@link IOException} and leave
  *       the demuxer positioned where it was, as {@link Demuxer#seek(long)} requires.</li>
  * </ol>
  * Every run is bounded by a timeout, so a demuxer that loops fails. Failures of all behaviors are
@@ -122,7 +124,7 @@ public final class DemuxerAsserts {
     public static final class Builder {
         private final String name;
         private final byte[] data;
-        private Function<MediaSource, Demuxer> factory = Containers::openDemuxer;
+        private Throwing.Function<MediaSource, Demuxer> factory = Containers::openDemuxer;
         private boolean defaultFactory = true;
         private SeekPrecision precision = SeekPrecision.EXACT;
         private int maxFaultReads = 48;
@@ -142,7 +144,7 @@ public final class DemuxerAsserts {
          * @param factory creates a demuxer over a source, without closing it
          * @return this builder
          */
-        public Builder factory(Function<MediaSource, Demuxer> factory) {
+        public Builder factory(Throwing.Function<MediaSource, Demuxer> factory) {
             this.factory = Objects.requireNonNull(factory, "factory");
             this.defaultFactory = false;
             return this;
@@ -202,7 +204,7 @@ public final class DemuxerAsserts {
          * @throws MultipleFailuresError if any behavior fails
          * @throws AssertionFailedError if the golden dump differs or the reference demux fails
          */
-        public void run() {
+        public void run() throws Exception {
             new Run(this).execute();
         }
     }
@@ -248,7 +250,7 @@ public final class DemuxerAsserts {
             this.options = options;
         }
 
-        void execute() {
+        void execute() throws Exception {
             var counting = SimulatedSource.of(options.data);
             var outcome = demux(counting);
             if (outcome.failure() != null) {
@@ -292,7 +294,7 @@ public final class DemuxerAsserts {
             }
         }
 
-        private void indexReference() {
+        private void indexReference() throws Exception {
             try (var demuxer = open(MediaSource.of(options.data))) {
                 for (var track : demuxer.tracks()) {
                     tracks.put(track.id(), track);
@@ -308,18 +310,18 @@ public final class DemuxerAsserts {
             }
         }
 
-        private Demuxer open(MediaSource source) {
+        private Demuxer open(MediaSource source) throws Exception {
             return Behaviors.withTimeout(options.timeout, options.name, () -> options.factory.apply(source));
         }
 
-        private void seek(Demuxer demuxer, long micros) {
+        private void seek(Demuxer demuxer, long micros) throws Exception {
             Behaviors.withTimeout(options.timeout, options.name, () -> {
                 demuxer.seek(micros);
                 return null;
             });
         }
 
-        private void check(String behavior, Runnable body) {
+        private void check(String behavior, Throwing.Runnable body) {
             try {
                 body.run();
             } catch (Throwable failure) {
@@ -331,7 +333,7 @@ public final class DemuxerAsserts {
             }
         }
 
-        private Outcome demux(MediaSource source) {
+        private Outcome demux(MediaSource source) throws Exception {
             return Behaviors.withTimeout(options.timeout, options.name, () -> {
                 String header = null;
                 var packets = new ArrayList<Packet>();
@@ -411,7 +413,7 @@ public final class DemuxerAsserts {
                     : ", first extra " + actual.get(count)));
         }
 
-        private void checkRecognition() {
+        private void checkRecognition() throws IOException, InterruptedException {
             var expected = Containers.detect(MediaSource.of(options.data));
             for (var variant : IoVariant.alternatives()) {
                 check(variant + " recognition", () -> {
@@ -426,7 +428,7 @@ public final class DemuxerAsserts {
             }
         }
 
-        private void checkVariant(IoVariant variant) {
+        private void checkVariant(IoVariant variant) throws Exception {
             try (var source = variant.open(options.data)) {
                 var outcome = demux(source);
                 var exact = variant.isSized() && !variant.isReadOnce();
@@ -458,7 +460,7 @@ public final class DemuxerAsserts {
             return out.toString();
         }
 
-        private void checkReopen() {
+        private void checkReopen() throws Exception {
             for (var variant : List.of(IoVariant.MEMORY, IoVariant.RANDOM_CHUNKS)) {
                 try (var source = variant.open(options.data)) {
                     compare(variant + " first open", demux(source), true);
@@ -467,7 +469,7 @@ public final class DemuxerAsserts {
             }
         }
 
-        private void checkFaults(long referenceReads) {
+        private void checkFaults(long referenceReads) throws Exception {
             faults("whole reads", referenceReads, (index, permanent) -> SimulatedSource.failing(options.data, index,
                     permanent), referenceHeader);
             var chunked = SimulatedSource.of(options.data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
@@ -500,7 +502,7 @@ public final class DemuxerAsserts {
          * Demuxes over sources that fail once at a spread of read indices and over sources that fail from a
          * read on, reporting at most four of the transient failures.
          */
-        private void faults(String delivery, long reads, FaultySource factory, String expectedHeader) {
+        private void faults(String delivery, long reads, FaultySource factory, String expectedHeader) throws Exception {
             var reported = 0;
             for (var index : Behaviors.faultIndices(reads, options.maxFaultReads)) {
                 var outcome = demux(factory.open(index, false));
@@ -538,12 +540,12 @@ public final class DemuxerAsserts {
                         + outcome.packets().size() + " packets instead of " + reference.size() + ")");
             }
             if (!Behaviors.causedByInjectedFault(outcome.failure())) {
-                return new AssertionFailedError(behavior + ": expected MediaException.Io caused by the injected fault"
+                return new AssertionFailedError(behavior + ": expected IOException caused by the injected fault"
                         + " but got " + outcome.failure(), outcome.failure());
             }
-            if (!(outcome.failure() instanceof MediaException.Io)) {
+            if (!(outcome.failure() instanceof IOException)) {
                 return new AssertionFailedError(behavior + ": the injected fault surfaced as " + outcome.failure()
-                        + " instead of MediaException.Io", outcome.failure());
+                        + " instead of IOException", outcome.failure());
             }
             if (outcome.header() != null && !outcome.header().equals(expectedHeader)) {
                 return new AssertionFailedError(behavior + ": header differs before the failure "
@@ -694,7 +696,7 @@ public final class DemuxerAsserts {
             return end;
         }
 
-        private void checkSeeks() {
+        private void checkSeeks() throws Exception {
             long duration;
             try (var demuxer = open(MediaSource.of(options.data))) {
                 duration = demuxer.durationMicros();
@@ -733,7 +735,7 @@ public final class DemuxerAsserts {
             check("seek with a failing read", () -> failingSeek(List.of(0L, span / 2, end)));
         }
 
-        private List<Packet> readAll(Demuxer demuxer) {
+        private List<Packet> readAll(Demuxer demuxer) throws Exception {
             return Behaviors.withTimeout(options.timeout, options.name, () -> {
                 var packets = new ArrayList<Packet>();
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -743,7 +745,7 @@ public final class DemuxerAsserts {
             });
         }
 
-        private List<Packet> read(Demuxer demuxer, int count) {
+        private List<Packet> read(Demuxer demuxer, int count) throws Exception {
             return Behaviors.withTimeout(options.timeout, options.name, () -> {
                 var packets = new ArrayList<Packet>();
                 for (var i = 0; i < count; i++) {
@@ -757,7 +759,7 @@ public final class DemuxerAsserts {
             });
         }
 
-        private void chainedSeeks(List<Long> targets, Map<Long, List<String>> expected) {
+        private void chainedSeeks(List<Long> targets, Map<Long, List<String>> expected) throws Exception {
             try (var demuxer = open(MediaSource.of(options.data))) {
                 var half = DemuxDump.lines(read(demuxer, reference.size() / 2));
                 comparePackets("chained seeks, first half", referenceLines.subList(0, half.size()), half);
@@ -790,7 +792,8 @@ public final class DemuxerAsserts {
             }
         }
 
-        private void variantSeeks(IoVariant variant, List<Long> targets, Map<Long, List<String>> expected) {
+        private void variantSeeks(IoVariant variant, List<Long> targets, Map<Long, List<String>> expected)
+                throws Exception {
             if (refused.contains(variant)) {
                 return;
             }
@@ -822,7 +825,7 @@ public final class DemuxerAsserts {
             }
         }
 
-        private void failingSeek(List<Long> targets) {
+        private void failingSeek(List<Long> targets) throws Exception {
             for (var target : targets) {
                 var source = SimulatedSource.of(options.data);
                 try (var demuxer = open(source)) {
@@ -830,7 +833,7 @@ public final class DemuxerAsserts {
                     source.failNextRead();
                     try {
                         seek(demuxer, target);
-                    } catch (MediaException.Io failure) {
+                    } catch (IOException failure) {
                         if (!Behaviors.causedByInjectedFault(failure)) {
                             throw failure;
                         }
@@ -850,7 +853,7 @@ public final class DemuxerAsserts {
         /**
          * Checks the packets read after a seek and returns the per-track summary for the dump.
          */
-        private String validateSeek(long target, List<String> lines, long end) {
+        private String validateSeek(long target, List<String> lines, long end) throws Exception {
             if (target >= end && !lines.isEmpty()) {
                 throw new AssertionFailedError("seek to " + target + ", at or past the end of every track (" + end
                         + " us): read " + lines.size() + " packets instead of none, first " + lines.getFirst());
@@ -975,7 +978,7 @@ public final class DemuxerAsserts {
          * must continue the reference bytes from the first timestamp read, and that timestamp must be the
          * target's.
          */
-        private long checkRepacketized(long target, TrackInfo info, List<String> lines) {
+        private long checkRepacketized(long target, TrackInfo info, List<String> lines) throws Exception {
             var packets = new ArrayList<Packet>();
             try (var demuxer = open(MediaSource.of(options.data))) {
                 seek(demuxer, target);

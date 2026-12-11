@@ -30,14 +30,14 @@ class AacCodingToolsTest {
 
     /** Encodes with the tools as given. */
     static HeAacEncoderTest.Encoded encode(AacProfile profile, int rate, ChannelLayout layout, int bitrate,
-                                           boolean noise, boolean intensity, float[][] input) {
+                                           boolean noise, boolean intensity, float[][] input) throws Exception {
         var options = AacEncoderOptions.builder().profile(profile).format(rate, layout).bitrate(bitrate)
                 .noiseSubstitution(noise).intensityStereo(intensity).build();
         return HeAacEncoderTest.encode(options, input);
     }
 
     /** Returns the decoded planes without the encoder delay. */
-    static float[][] aligned(HeAacEncoderTest.Encoded encoded, int rate, int length) {
+    static float[][] aligned(HeAacEncoderTest.Encoded encoded, int rate, int length) throws Exception {
         var planes = HeAacEncoderTest.decode(encoded, rate).planes();
         var delay = encoded.encoder().delay();
         var out = new float[planes.length][];
@@ -98,7 +98,8 @@ class AacCodingToolsTest {
         return 10 * Math.log10(residual / energy);
     }
 
-    Path mp4(String name, HeAacEncoderTest.Encoded encoded, AacProfile profile, int rate, ChannelLayout layout) {
+    Path mp4(String name, HeAacEncoderTest.Encoded encoded, AacProfile profile, int rate, ChannelLayout layout)
+            throws InterruptedException {
         var test = new HeAacEncoderTest();
         test.directory = directory;
         return test.mp4(name, encoded, AacEncoderOptions.builder().profile(profile).format(rate, layout).build());
@@ -109,7 +110,7 @@ class AacCodingToolsTest {
     class Noise {
         @Test
         @DisplayName("is off by default and codes noise-like bands when enabled")
-        void census() {
+        void census() throws Exception {
             var input = HeAacEncoderTest.music(48000, 2, 2);
             var plain = encode(AacProfile.LC, 48000, ChannelLayout.STEREO, 64000, false, false, input);
             var census = BandCensus.of(plain.config(), plain.frames());
@@ -123,7 +124,7 @@ class AacCodingToolsTest {
         @ParameterizedTest(name = "{0} bit/s")
         @ValueSource(ints = {32000, 64000, 96000})
         @DisplayName("ffmpeg decodes the noise to this decoder's band energies, which follow the input's")
-        void ffmpeg(int bitrate) {
+        void ffmpeg(int bitrate) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = HeAacEncoderTest.music(48000, 2, 3);
             var encoded = encode(AacProfile.LC, 48000, ChannelLayout.STEREO, bitrate, true, false, input);
@@ -152,7 +153,7 @@ class AacCodingToolsTest {
     class Intensity {
         @Test
         @DisplayName("codes the correlated bands of a channel pair when enabled")
-        void census() {
+        void census() throws Exception {
             var input = panned(48000, 2, 0.5f);
             var encoded = encode(AacProfile.LC, 48000, ChannelLayout.STEREO, 64000, false, true, input);
             var census = BandCensus.of(encoded.config(), encoded.frames());
@@ -163,7 +164,7 @@ class AacCodingToolsTest {
         @ParameterizedTest(name = "gain {0}")
         @ValueSource(floats = {0.5f, -0.5f, 0.125f})
         @DisplayName("ffmpeg decodes it as this decoder does, keeping the level and phase of the second channel")
-        void ffmpeg(float gain) {
+        void ffmpeg(float gain) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = panned(48000, 3, gain);
             var encoded = encode(AacProfile.LC, 48000, ChannelLayout.STEREO, 64000, false, true, input);
@@ -196,7 +197,7 @@ class AacCodingToolsTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"HE"})
     @DisplayName("both tools code the core of HE-AAC, which ffmpeg decodes cleanly to this decoder's band energies")
-    void profiles(AacProfile profile) {
+    void profiles(AacProfile profile) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = HeAacEncoderTest.music(48000, 2, 3);
         for (var i = 0; i < input[1].length; i++) {

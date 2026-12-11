@@ -21,7 +21,7 @@ class Vp8BehaviorTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"matroska/vp8-alpha.webm"})
     @DisplayName("samples: identical frames under every source behavior and clean faults")
-    void sample(String sample) throws IOException {
+    void sample(String sample) throws Exception {
         ReaderAsserts.video(sample, Files.readAllBytes(SAMPLES.resolve(sample))).run();
     }
 }

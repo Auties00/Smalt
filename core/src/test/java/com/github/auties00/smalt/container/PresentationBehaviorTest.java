@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.container.DemuxerAsserts;
 import com.github.auties00.smalt.testkit.container.DemuxerAsserts.SeekPrecision;
 import com.github.auties00.smalt.testkit.container.PresentationSamples;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -30,7 +31,7 @@ class PresentationBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("presentations")
     @DisplayName("presentations: identical packets under every source behavior, clean faults, contract seeks")
-    void presentation(String name) {
+    void presentation(String name) throws Exception {
         var sample = PresentationSamples.of(name, Long.MAX_VALUE);
         var manifest = PresentationSamples.write(sample, Scratch.directory("presentation-behavior").resolve(name));
         var options = DemuxerOptions.builder().dataReferences(DataReferenceResolver.directory(manifest.getParent()))

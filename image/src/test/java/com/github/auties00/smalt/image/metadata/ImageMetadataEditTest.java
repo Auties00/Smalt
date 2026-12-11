@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifValue;
 import com.github.auties00.smalt.image.jpeg.JpegEncoder;
 import com.github.auties00.smalt.metadata.XmpPacket;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -91,7 +92,7 @@ class ImageMetadataEditTest {
     class ExifBytes {
         @Test
         @DisplayName("returns a copy of the EXIF block that exif() parses, and is empty without one")
-        void copy() {
+        void copy() throws IOException, InterruptedException {
             var exif = new ExifData(Map.of(ExifData.ORIENTATION, ExifValue.ofShort(6)), Map.of(), Map.of());
             var picture = RgbaPicture.allocate(16, 8, false);
             java.util.Arrays.fill(picture.pixels(), (byte) 0x7F);

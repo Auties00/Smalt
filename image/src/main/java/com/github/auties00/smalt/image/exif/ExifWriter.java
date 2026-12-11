@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.exif;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 
+import java.io.IOException;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -171,9 +172,12 @@ public final class ExifWriter {
      * @param edited the directories and thumbnail to store, usually derived from
      * {@code ExifReader.parse(original)}
      * @return the edited block, in the byte order of the original
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the block exceeds what TIFF offsets address
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] rewrite(byte[] original, ExifData edited) throws MediaException.CapacityExceeded {
+    public static byte[] rewrite(byte[] original, ExifData edited) throws IOException, MediaException.CapacityExceeded,
+            InterruptedException {
         Objects.requireNonNull(original, "original");
         Objects.requireNonNull(edited, "edited");
         var order = ExifReader.byteOrder(original);
@@ -615,7 +619,7 @@ public final class ExifWriter {
      * @param ifd0Offset the offset of IFD0
      * @return the directories found, their regions and the thumbnail range
      */
-    private static Scan scan(byte[] tiff, boolean little, long ifd0Offset) {
+    private static Scan scan(byte[] tiff, boolean little, long ifd0Offset) throws IOException, InterruptedException {
         var directories = new HashMap<ExifData.Directory, Scanned>();
         var regions = new ArrayList<long[]>();
         var visited = new java.util.HashSet<Long>();

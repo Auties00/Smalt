@@ -17,6 +17,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoEncoder;
 import com.github.auties00.smalt.video.VideoFrame;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -230,7 +231,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         if (done) {
             throw new IllegalStateException("the writer is finished");
         }

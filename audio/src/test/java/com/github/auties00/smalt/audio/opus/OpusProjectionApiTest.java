@@ -20,6 +20,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -76,7 +77,7 @@ class OpusProjectionApiTest {
     @ParameterizedTest(name = "{0} channels")
     @ValueSource(ints = {4, 6, 9, 11, 16, 18, 25, 27, 36, 38})
     @DisplayName("declares the streams, the demixing matrix and its gain, and separates every channel")
-    void separation(int channels) {
+    void separation(int channels) throws Exception {
         var encoder = encoder(channels, 96000 * channels);
         assertEquals((channels + 1) / 2, encoder.streamCount());
         var bytes = encoder.codecConfig().orElseThrow();
@@ -152,7 +153,7 @@ class OpusProjectionApiTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"ogg", "matroska", "mp4"})
         @DisplayName("keep the demixing matrix of the OpusHead and the decoded samples")
-        void roundTrip(String container) {
+        void roundTrip(String container) throws Exception {
             var channels = 11;
             var encoder = encoder(channels, 320000);
             var packets = OpusMultistreamApiTest.encode(encoder, OpusMultistreamApiTest.tones(unknown(channels), 48000,
@@ -205,7 +206,7 @@ class OpusProjectionApiTest {
     class Robustness {
         @Test
         @DisplayName("decodes any demixing matrix, more output than decoded channels included")
-        void anyMatrix() {
+        void anyMatrix() throws Exception {
             var random = new Random(5);
             var encoder = encoder(4, 128000);
             var packets = OpusMultistreamApiTest.encode(encoder, OpusMultistreamApiTest.tones(unknown(4), 48000, 9600));
@@ -235,7 +236,7 @@ class OpusProjectionApiTest {
 
         @Test
         @DisplayName("reports corrupt and truncated projection packets as malformed")
-        void corruptPackets() {
+        void corruptPackets() throws Exception {
             var encoder = encoder(9, 192000);
             var packets = OpusMultistreamApiTest.encode(encoder, OpusMultistreamApiTest.tones(unknown(9), 48000, 9600));
             var head = encoder.codecConfig().orElseThrow();

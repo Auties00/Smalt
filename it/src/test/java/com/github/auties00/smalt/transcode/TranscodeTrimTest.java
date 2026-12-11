@@ -9,6 +9,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -48,7 +49,7 @@ class TranscodeTrimTest {
                 "-cpu-used", "8", "-g", "30", "-c:a", "libopus", "-shortest"));
     }
 
-    static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) {
+    static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws Exception {
         try (var in = MediaSource.of(input); var out = MediaSink.of(output)) {
             return Transcoder.transcode(in, out, options);
         }
@@ -65,7 +66,7 @@ class TranscodeTrimTest {
                 "0, 1700000, WEBM",
                 "2500000, 5000000, MATROSKA"})
         @DisplayName("keep exactly the frames and samples of the range, starting with the frame shown at the start")
-        void exact(long start, long end, OutputContainer container, @TempDir Path directory) {
+        void exact(long start, long end, OutputContainer container, @TempDir Path directory) throws Exception {
             var input = container == OutputContainer.MP4 ? h264() : vp9();
             var output = directory.resolve("out." + container.extension());
             var options = TranscodeOptions.of(container)
@@ -89,7 +90,7 @@ class TranscodeTrimTest {
 
         @Test
         @DisplayName("limits the duration and starts mid-stream")
-        void maxDuration(@TempDir Path directory) {
+        void maxDuration(@TempDir Path directory) throws Exception {
             var output = directory.resolve("out.webm");
             var options = TranscodeOptions.of(OutputContainer.WEBM).toBuilder().start(3_500_000).maxDuration(10_000_000)
                     .video(VideoTranscodeOptions.builder().mode(StreamMode.ENCODE).build())
@@ -107,7 +108,7 @@ class TranscodeTrimTest {
         @ParameterizedTest(name = "{0}..{1} us")
         @CsvSource({"1500000, 3200000", "400000, 1000000", "0, 2000000", "4000000, 5000000"})
         @DisplayName("start at the preceding key frame and present exactly the range through the MP4 edit lists")
-        void editLists(long start, long end, @TempDir Path directory) {
+        void editLists(long start, long end, @TempDir Path directory) throws Exception {
             var output = directory.resolve("out.mp4");
             var result = transcode(h264(), output, TranscodeOptions.remux(OutputContainer.MP4).toBuilder()
                     .range(start, end).build());
@@ -126,7 +127,7 @@ class TranscodeTrimTest {
 
         @Test
         @DisplayName("keep audio and video in sync in containers without edit lists")
-        void matroska(@TempDir Path directory) {
+        void matroska(@TempDir Path directory) throws Exception {
             var output = directory.resolve("out.webm");
             transcode(vp9(), output, TranscodeOptions.remux(OutputContainer.WEBM).toBuilder()
                     .range(1_500_000, 3_000_000).build());
@@ -228,7 +229,8 @@ class TranscodeTrimTest {
         @ParameterizedTest(name = "{0} from {2} us for at most {3} us at {4} Hz")
         @MethodSource("com.github.auties00.smalt.transcode.TranscodeTrimTest#seekableAudio")
         @DisplayName("decodes encoded audio after a seek to exactly the samples decoding from the start and dropping gives")
-        void encodedAudio(String name, Path input, long start, long maxDuration, int sampleRate, @TempDir Path directory) {
+        void encodedAudio(String name, Path input, long start, long maxDuration, int sampleRate, @TempDir Path directory)
+                throws Exception {
             var audio = AudioTranscodeOptions.builder().mode(StreamMode.ENCODE).codec(Codec.PCM_F32LE).build();
             var options = TranscodeOptions.of(OutputContainer.WAV).toBuilder().start(start).maxDuration(maxDuration)
                     .audio(sampleRate > 0 ? audio.toBuilder().sampleRate(sampleRate).build() : audio).build();
@@ -288,7 +290,7 @@ class TranscodeTrimTest {
     /**
      * Returns every sample of the first audio track of a file, one array per channel.
      */
-    static float[][] decodeAll(Path file) {
+    static float[][] decodeAll(Path file) throws IOException, InterruptedException {
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             return decodeAll(reader);
         }
@@ -297,7 +299,7 @@ class TranscodeTrimTest {
     /**
      * Returns every remaining sample of a reader, one array per channel.
      */
-    static float[][] decodeAll(AudioReader reader) {
+    static float[][] decodeAll(AudioReader reader) throws IOException, InterruptedException {
         var planes = new float[reader.layout().channels()][1 << 16];
         var count = 0;
         for (var block = reader.read(); block != null; block = reader.read()) {

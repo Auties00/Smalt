@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -62,7 +63,7 @@ class TiffSampleEncodingTest {
     @ParameterizedTest(name = "bigEndian={0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("32-bit unsigned samples widen 16-bit ones exactly, with the horizontal predictor, and decode back")
-    void thirtyTwoBit(boolean bigEndian) {
+    void thirtyTwoBit(boolean bigEndian) throws IOException, InterruptedException {
         LibTiff.assume("tiffcp");
         var picture = rgb16(23, 9, 1);
         var file = TiffEncoder.encode(picture, TiffEncoderOptions.builder().depth(TiffEncoderOptions.Depth.THIRTY_TWO)
@@ -91,7 +92,7 @@ class TiffSampleEncodingTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"EIGHT", "SIXTEEN", "THIRTY_TWO"})
     @DisplayName("signed samples store v - 2^(n-1), as libtiff reads them, and decode back")
-    void signed(String depthName) {
+    void signed(String depthName) throws IOException, InterruptedException {
         LibTiff.assume("tiffcp");
         var depth = TiffEncoderOptions.Depth.valueOf(depthName);
         var picture = rgb16(17, 11, 2);
@@ -121,7 +122,7 @@ class TiffSampleEncodingTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"HALF_FLOAT", "DOUBLE"})
     @DisplayName("half and double floats store the float samples rounded or widened, with the floating-point predictor")
-    void floats(String depthName) {
+    void floats(String depthName) throws IOException, InterruptedException {
         LibTiff.assume("tiffcp");
         var depth = TiffEncoderOptions.Depth.valueOf(depthName);
         var random = new Random(3);
@@ -149,7 +150,7 @@ class TiffSampleEncodingTest {
     @ParameterizedTest(name = "16-bit={0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("L*a*b* pages hold the CIE values of sRGB colors and render as libtiff renders them")
-    void lab(boolean wide) {
+    void lab(boolean wide) throws IOException, InterruptedException {
         LibTiff.assume("tiffcp", "tiff2rgba");
         // red, green, blue, white, black: the L*a*b* (D65) of the sRGB primaries, as published to two decimals
         // (Bruce Lindbloom's and EasyRGB's color calculators)
@@ -221,7 +222,7 @@ class TiffSampleEncodingTest {
 
     @Test
     @DisplayName("RGB JPEG streams code the RGB samples without a color transform and decode like libtiff")
-    void rgbJpeg() {
+    void rgbJpeg() throws IOException, InterruptedException {
         LibTiff.assume("tiff2rgba", "tiffcp");
         var picture = TiffEncoderTest.picture(70, 45, false, false, 4);
         var options = TiffEncoderOptions.builder().compression(TiffCompression.JPEG).layout(TiffEncoderOptions.Layout.RGB)
@@ -239,7 +240,7 @@ class TiffSampleEncodingTest {
 
     @Test
     @DisplayName("CMYK JPEG streams hold the ink amounts as TIFF stores them, decoded alike by libtiff and Smalt")
-    void cmykJpeg() {
+    void cmykJpeg() throws IOException, InterruptedException {
         LibTiff.assume("tiffcp");
         var random = new Random(5);
         var picture = Channel8Picture.allocate(40, 24, PixelLayout.CMYK);
@@ -270,7 +271,7 @@ class TiffSampleEncodingTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"YUV420", "MONOCHROME", "RGB"})
     @DisplayName("12-bit JPEG streams decode in libtiff to Smalt's samples")
-    void twelveBitJpeg(String kind) {
+    void twelveBitJpeg(String kind) throws IOException, InterruptedException {
         LibTiff.assume("tiffcp");
         var random = new Random(6);
         var picture = Rgba16Picture.allocate(48, 40, false);

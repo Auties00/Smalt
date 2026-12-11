@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
@@ -123,7 +124,7 @@ class H264MvcConformanceTest {
      * The frames a decode produced: per {@code view_id} the running MD5 and frame count, plus every
      * frame's view and MD5 in output order.
      */
-    static final class Output implements Consumer<VideoFrame> {
+    static final class Output implements Throwing.Consumer<VideoFrame> {
         final Map<Integer, MessageDigest> digests = new LinkedHashMap<>();
 
         final Map<Integer, Integer> counts = new LinkedHashMap<>();
@@ -161,7 +162,7 @@ class H264MvcConformanceTest {
         }
     }
 
-    static Output decode(byte[] stream, H264DecoderOptions options) {
+    static Output decode(byte[] stream, H264DecoderOptions options) throws Exception {
         var output = new Output();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
@@ -203,7 +204,7 @@ class H264MvcConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes every view bit-exactly, access unit by access unit in view order")
-    void allViews(Vector vector) throws IOException {
+    void allViews(Vector vector) throws Exception {
         var output = decode(bitstream(vector), H264DecoderOptions.builder().allViews().build());
         assertViews(vector, output);
     }
@@ -211,7 +212,7 @@ class H264MvcConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("threaded")
     @DisplayName("decodes every view bit-exactly with four frame threads")
-    void allViewsThreaded(Vector vector) throws IOException {
+    void allViewsThreaded(Vector vector) throws Exception {
         var output = decode(bitstream(vector), H264DecoderOptions.builder().allViews().threads(4).build());
         assertViews(vector, output);
     }
@@ -219,7 +220,7 @@ class H264MvcConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("outputs the base view alone by default, without naming its layer")
-    void baseView(Vector vector) throws IOException {
+    void baseView(Vector vector) throws Exception {
         var output = decode(bitstream(vector), H264DecoderOptions.defaults());
         var base = vector.views().getFirst();
         assertEquals(List.of(-1), List.copyOf(output.counts.keySet()), "frames name no layer");
@@ -232,7 +233,7 @@ class H264MvcConformanceTest {
     class Selection {
         @Test
         @DisplayName("decodes a non-base view through the views it predicts from and outputs it alone")
-        void singleView() throws IOException {
+        void singleView() throws Exception {
             var vector = vector("MVCNV-2");
             var output = decode(bitstream(vector), H264DecoderOptions.builder().outputViews(4).build());
             assertEquals(List.of(4), List.copyOf(output.counts.keySet()));
@@ -245,7 +246,7 @@ class H264MvcConformanceTest {
 
         @Test
         @DisplayName("outputs the base view only when the list names it")
-        void namedViews() throws IOException {
+        void namedViews() throws Exception {
             var vector = vector("MVCNV-2");
             var output = decode(bitstream(vector), H264DecoderOptions.builder().outputViews(7, 0).build());
             assertEquals(List.of(0, 7), output.counts.keySet().stream().sorted().toList());
@@ -258,7 +259,7 @@ class H264MvcConformanceTest {
 
         @Test
         @DisplayName("decodes an independently coded non-base view")
-        void independentView() throws IOException {
+        void independentView() throws Exception {
             var vector = vector("MVCNV-3");
             var output = decode(bitstream(vector), H264DecoderOptions.builder().outputViews(2).build());
             assertEquals(vector.view(2).md5(), output.md5(2));
@@ -266,7 +267,7 @@ class H264MvcConformanceTest {
 
         @Test
         @DisplayName("ignores views the stream does not code")
-        void absentView() throws IOException {
+        void absentView() throws Exception {
             var vector = vector("MVCSPS-2");
             var output = decode(bitstream(vector), H264DecoderOptions.builder().outputViews(0, 1, 5).build());
             assertEquals(List.of(0, 1), output.counts.keySet().stream().sorted().toList());
@@ -275,7 +276,7 @@ class H264MvcConformanceTest {
 
         @Test
         @DisplayName("outputs nothing when the list names no coded view")
-        void noCodedView() throws IOException {
+        void noCodedView() throws Exception {
             var vector = vector("MVCDS-4");
             var output = decode(bitstream(vector), H264DecoderOptions.builder().outputViews(9).build());
             assertTrue(output.counts.isEmpty(), "frames output: " + output.counts);
@@ -288,7 +289,7 @@ class H264MvcConformanceTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264MvcConformanceTest#temporalVectors")
         @DisplayName("keeps exactly the access units of the lower temporal layers, unchanged")
-        void maxTemporalId(Vector vector) throws IOException {
+        void maxTemporalId(Vector vector) throws Exception {
             var stream = bitstream(vector);
             var full = decode(stream, H264DecoderOptions.builder().allViews().build());
             for (var temporalId = 0; temporalId < 3; temporalId++) {
@@ -335,7 +336,7 @@ class H264MvcConformanceTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264MvcConformanceTest#lowDelayVectors")
         @DisplayName("outputs the views of each access unit together, in the decode call that completes them")
-        void accessUnits(Vector vector) throws IOException {
+        void accessUnits(Vector vector) throws Exception {
             var stream = bitstream(vector);
             var output = new Output();
             var options = H264DecoderOptions.builder().realtime(true).allViews().build();
@@ -396,7 +397,7 @@ class H264MvcConformanceTest {
     class Damage {
         @Test
         @DisplayName("decodes the base view intact when the non-base views are lost")
-        void lostViews() throws IOException {
+        void lostViews() throws Exception {
             var vector = vector("MVCDS-5");
             var nals = new ArrayList<byte[]>();
             for (var nal : H264TestStreams.nalUnits(bitstream(vector))) {
@@ -411,7 +412,7 @@ class H264MvcConformanceTest {
 
         @Test
         @DisplayName("survives every truncation of a multiview stream")
-        void truncation() throws IOException {
+        void truncation() throws Exception {
             var vector = vector("MVCDS-4");
             var stream = bitstream(vector);
             var options = H264DecoderOptions.builder().allViews().build();
@@ -432,7 +433,7 @@ class H264MvcConformanceTest {
 
         @Test
         @DisplayName("reports frames damaged when an inter-view reference is lost, intact otherwise")
-        void interViewLoss() throws IOException {
+        void interViewLoss() throws Exception {
             var vector = vector("MVCDS-5");
             var nals = H264TestStreams.nalUnits(bitstream(vector));
             var units = mvcAccessUnits(nals);

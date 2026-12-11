@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ogg;
 
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -115,7 +116,7 @@ final class CachingSource implements MediaSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);

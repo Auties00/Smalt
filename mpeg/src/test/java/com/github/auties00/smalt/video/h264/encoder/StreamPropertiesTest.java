@@ -44,7 +44,8 @@ class StreamPropertiesTest {
             "HIGH, 640, 480, 60, High, 31"
     })
     @DisplayName("ffprobe reports the profile, the automatically chosen level, the cropped size and no B-frames")
-    void profileAndLevel(H264Profile profile, int width, int height, int fps, String profileName, int level) {
+    void profileAndLevel(H264Profile profile, int width, int height, int fps, String profileName, int level)
+            throws Exception {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var config = H264Setup.of(width, height, new Rational(fps, 1), new Rational(1, fps), profile, 0,
                 H264RateControl.CONSTANT_QUALITY, 0, 0, 0, 30, 30, H264EncoderSpeed.FASTEST, ColorInfo.BT709_LIMITED, 1);
@@ -62,7 +63,7 @@ class StreamPropertiesTest {
 
     @Test
     @DisplayName("the color description and frame rate are signaled in the VUI")
-    void colorAndTiming() {
+    void colorAndTiming() throws Exception {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var config = H264Setup.of(160, 96, new Rational(30000, 1001), new Rational(1001, 30000), H264Profile.MAIN,
                 0, H264RateControl.CONSTANT_QUALITY, 0, 0, 0, 30, 30, H264EncoderSpeed.FAST, ColorInfo.BT601_LIMITED, 1);
@@ -90,7 +91,7 @@ class StreamPropertiesTest {
 
     @Test
     @DisplayName("an explicit level is written as given, level 1b included")
-    void explicitLevel() {
+    void explicitLevel() throws Exception {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var config = H264Setup.of(176, 144, new Rational(15, 1), new Rational(1, 15), H264Profile.HIGH, 41,
                 H264RateControl.CONSTANT_QUALITY, 0, 0, 0, 30, 30, H264EncoderSpeed.FAST, ColorInfo.BT709_LIMITED, 1);
@@ -109,7 +110,7 @@ class StreamPropertiesTest {
 
     @Test
     @DisplayName("the AVC decoder configuration record carries the parameter sets with 4-byte lengths")
-    void configurationRecord() {
+    void configurationRecord() throws Exception {
         var config = H264Setup.file(320, 240, new Rational(30, 1), 500_000);
         var encoded = EncoderHarness.encode(config, EncoderHarness.sequence(320, 240, 1, 1, 1.0));
         var record = encoded.avcC();

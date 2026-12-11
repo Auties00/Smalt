@@ -16,6 +16,7 @@ import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.TranscodeResult;
 import com.github.auties00.smalt.transcode.TranscodedStream;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -53,7 +54,7 @@ class ChainedStreamDecodeTest {
     }
 
     /** Decodes every track, creating its decoder when its first packet arrives, and returns its samples. */
-    static Map<Integer, float[][]> decodeAll(Supplier<MediaSource> source) {
+    static Map<Integer, float[][]> decodeAll(Supplier<MediaSource> source) throws IOException, InterruptedException {
         var decoders = new LinkedHashMap<Integer, AudioStreamDecoder>();
         var samples = new LinkedHashMap<Integer, float[][]>();
         try (var input = source.get(); var demuxer = new OggDemuxer(input)) {
@@ -95,7 +96,7 @@ class ChainedStreamDecodeTest {
 
     @Test
     @DisplayName("decodes every link of the stream exactly as from memory")
-    void everyLink() {
+    void everyLink() throws IOException, InterruptedException {
         var file = chain();
         var expected = decodeAll(() -> MediaSource.of(file));
         var actual = decodeAll(() -> MediaSource.of(new ByteArrayInputStream(file), -1));
@@ -116,14 +117,14 @@ class ChainedStreamDecodeTest {
 
     @Test
     @DisplayName("reads the first link with AudioReader as from memory")
-    void reader() {
+    void reader() throws IOException, InterruptedException {
         var file = chain();
         assertArrayEquals(read(MediaSource.of(file)), read(MediaSource.of(new ByteArrayInputStream(file), -1)));
     }
 
     @Test
     @DisplayName("transcodes every link to MP4, copying the Opus link and encoding the Vorbis one, as from memory")
-    void transcodesToMp4() {
+    void transcodesToMp4() throws Exception {
         var output = new ByteArrayOutputStream();
         output.writeBytes(Fixtures.read(Fixtures.tone("ogg", 660, 48_000, 1, 0.7, List.of("-c:a", "libopus",
                 "-serial_offset", "200"))));
@@ -157,7 +158,7 @@ class ChainedStreamDecodeTest {
     }
 
     /** The packets of every track of a file, in track order. */
-    static List<List<Packet>> packets(byte[] file) {
+    static List<List<Packet>> packets(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var result = new ArrayList<List<Packet>>();
             var ids = new ArrayList<Integer>();
@@ -173,7 +174,7 @@ class ChainedStreamDecodeTest {
         }
     }
 
-    static float[] read(MediaSource source) {
+    static float[] read(MediaSource source) throws IOException, InterruptedException {
         var samples = new ArrayList<Float>();
         try (source; var reader = AudioReader.open(source)) {
             for (var block = reader.read(); block != null; block = reader.read()) {

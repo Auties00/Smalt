@@ -278,7 +278,7 @@ public final class StillTesting {
     }
 
     /** Decodes a still's OBUs with the module's decoder at its bit depth. */
-    public static Picture decode(byte[] obus, int width, int height) {
+    public static Picture decode(byte[] obus, int width, int height) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(Rational.MICROSECONDS).width(width)
                 .height(height).build();
         var out = new ArrayList<Picture>();

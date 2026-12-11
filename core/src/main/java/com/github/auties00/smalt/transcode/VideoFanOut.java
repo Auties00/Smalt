@@ -8,6 +8,7 @@ import com.github.auties00.smalt.video.VideoDecoder;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -50,7 +51,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     }
 
     @Override
-    public void accept(Packet packet) {
+    public void accept(Packet packet) throws IOException, InterruptedException {
         if (done()) {
             return;
         }
@@ -67,7 +68,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     }
 
     @Override
-    public void startSegment(Track track, long startMicros) {
+    public void startSegment(Track track, long startMicros) throws IOException, InterruptedException {
         if (done()) {
             return;
         }
@@ -95,7 +96,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
      * Hands every frame the decoder has due to each stage still running; the rest are left once all are done, as
      * nothing more is decoded.
      */
-    private void deliverFrames() {
+    private void deliverFrames() throws IOException, InterruptedException {
         while (!done()) {
             var frame = decoder.poll();
             if (frame == null) {
@@ -112,7 +113,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     /**
      * Ends the stream of the decoder and hands the frames it held to the stages.
      */
-    private void drain() {
+    private void drain() throws IOException, InterruptedException {
         decoder.finish();
         deliverFrames();
     }
@@ -120,7 +121,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     /**
      * Drains the decoder into the stages at the end of the input.
      */
-    void finish() {
+    void finish() throws IOException, InterruptedException {
         if (!done()) {
             drain();
         }
