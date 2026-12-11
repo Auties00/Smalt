@@ -16,7 +16,6 @@ import com.github.auties00.smalt.internal.heif.HeifUncompressed;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.FourCc;
 import com.github.auties00.smalt.internal.io.SourceReader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.tiff.Ifd;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
@@ -93,24 +92,22 @@ final class ImageHeaders {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Header read(MediaSource source, ImageFormat format) throws IOException, InterruptedException {
-        return Guards.reading("image headers", () -> {
-            var header = switch (format) {
-                case PNG -> png(source);
-                case JPEG -> jpeg(source);
-                case GIF -> gif(source);
-                case WEBP -> webp(source);
-                case BMP -> bmp(source);
-                case TIFF -> tiff(source);
-                case ICO -> ico(source);
-                case HEIC, AVIF -> heif(source);
-                case JXL -> JxlHeaders.read(source);
-            };
-            if (header.width <= 0 || header.height <= 0) {
-                throw new MediaException.Malformed("the " + format.name().toLowerCase(Locale.ROOT)
-                        + " headers declare no picture size");
-            }
-            return header;
-        });
+        var header = switch (format) {
+            case PNG -> png(source);
+            case JPEG -> jpeg(source);
+            case GIF -> gif(source);
+            case WEBP -> webp(source);
+            case BMP -> bmp(source);
+            case TIFF -> tiff(source);
+            case ICO -> ico(source);
+            case HEIC, AVIF -> heif(source);
+            case JXL -> JxlHeaders.read(source);
+        };
+        if (header.width <= 0 || header.height <= 0) {
+            throw new MediaException.Malformed("the " + format.name().toLowerCase(Locale.ROOT)
+                    + " headers declare no picture size");
+        }
+        return header;
     }
 
     /**

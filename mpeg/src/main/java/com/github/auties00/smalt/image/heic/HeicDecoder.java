@@ -16,7 +16,6 @@ import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.image.heic.internal.HeicFiles;
 import com.github.auties00.smalt.internal.heif.HeifPages;
 import com.github.auties00.smalt.internal.io.IoSupplier;
-import com.github.auties00.smalt.internal.region.RegionOutsideImageException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -384,10 +383,6 @@ public final class HeicDecoder {
     private static <T> T auxiliaryGuarded(IoSupplier<T> operation) throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed HEIC file", exception);
         }
     }
 
@@ -544,8 +539,7 @@ public final class HeicDecoder {
     }
 
     /**
-     * Runs one operation on the shared pool and translates its failures: a {@link MediaException}
-     * passes through, and any other runtime exception becomes {@link MediaException.Malformed}.
+     * Runs one operation on the shared pool.
      *
      * @param operation computes the result
      * @param <T> the type of the result
@@ -554,12 +548,6 @@ public final class HeicDecoder {
     private static <T> T guarded(IoSupplier<T> operation) throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RegionOutsideImageException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed HEIC file", exception);
         }
     }
 }

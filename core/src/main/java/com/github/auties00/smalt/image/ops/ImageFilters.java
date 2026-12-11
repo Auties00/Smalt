@@ -90,11 +90,7 @@ public final class ImageFilters {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(method, "method");
             requireRadius(sigma, "standard deviation");
-            try {
-                return blur(Canvas.toPacked(picture), sigma, method);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return blur(Canvas.toPacked(picture), sigma, method);
         }
     }
 
@@ -117,16 +113,12 @@ public final class ImageFilters {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireRadius(radius, "radius");
-            try {
-                var packed = Canvas.toPacked(picture);
-                return switch (packed) {
-                    case RgbaPicture rgba -> BoxBlur.blur(rgba, (float) radius, (float) radius, 1);
-                    case Rgba16Picture rgba -> BoxBlur.blur16(rgba, (float) radius, (float) radius, 1);
-                    default -> throw new IllegalArgumentException("not a packed picture: " + packed);
-                };
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            var packed = Canvas.toPacked(picture);
+            return switch (packed) {
+                case RgbaPicture rgba -> BoxBlur.blur(rgba, (float) radius, (float) radius, 1);
+                case Rgba16Picture rgba -> BoxBlur.blur16(rgba, (float) radius, (float) radius, 1);
+                default -> throw new IllegalArgumentException("not a packed picture: " + packed);
+            };
         }
     }
 
@@ -179,13 +171,9 @@ public final class ImageFilters {
             if (threshold < 0 || threshold > 255) {
                 throw new IllegalArgumentException("threshold " + threshold + " is outside 0..255");
             }
-            try {
-                var packed = Canvas.toPacked(picture);
-                var blurred = blur(packed, sigma, method);
-                return sharpen(packed, blurred, (int) Math.round(amount * 100), threshold);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            var packed = Canvas.toPacked(picture);
+            var blurred = blur(packed, sigma, method);
+            return sharpen(packed, blurred, (int) Math.round(amount * 100), threshold);
         }
     }
 
@@ -220,11 +208,7 @@ public final class ImageFilters {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(kernel, "kernel");
-            try {
-                return FloatFilter.convolve(Canvas.toPacked(picture), kernel);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return FloatFilter.convolve(Canvas.toPacked(picture), kernel);
         }
     }
 
@@ -248,11 +232,7 @@ public final class ImageFilters {
             if (radius < 1 || radius > MAX_MEDIAN_RADIUS) {
                 throw new IllegalArgumentException("median radius " + radius + " is outside 1.." + MAX_MEDIAN_RADIUS);
             }
-            try {
-                return RankFilter.median(Canvas.toPacked(picture), radius);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return RankFilter.median(Canvas.toPacked(picture), radius);
         }
     }
 
@@ -319,11 +299,7 @@ public final class ImageFilters {
             if (rank < 0 || rank >= side * side) {
                 throw new IllegalArgumentException("rank " + rank + " is outside 0.." + (side * side - 1));
             }
-            try {
-                return RankFilter.filter(Canvas.toPacked(picture), radius, rank);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return RankFilter.filter(Canvas.toPacked(picture), radius, rank);
         }
     }
 
@@ -347,11 +323,7 @@ public final class ImageFilters {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireWindow(radius);
-            try {
-                return ModeFilter.filter(Canvas.toPacked(picture), radius);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ModeFilter.filter(Canvas.toPacked(picture), radius);
         }
     }
 
@@ -470,19 +442,4 @@ public final class ImageFilters {
         }
     }
 
-    /**
-     * Translates an unexpected runtime failure into {@link MediaException.Malformed}, passing
-     * through the exceptions this class documents.
-     *
-     * @param exception the failure
-     * @return the exception to throw
-     */
-    static RuntimeException translate(RuntimeException exception) {
-        if (exception instanceof MediaException
-                || exception instanceof IllegalArgumentException
-                || exception instanceof NullPointerException) {
-            return exception;
-        }
-        return new MediaException.Malformed("picture processing failed: " + exception, exception);
-    }
 }

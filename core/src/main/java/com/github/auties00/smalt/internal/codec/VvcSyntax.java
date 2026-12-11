@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -731,7 +732,7 @@ public final class VvcSyntax {
             }
             return new Vps(id, maxLayers, chosen, layers, ptls[ptlIndex], constraintBytes[ptlIndex],
                     ptlMaxTid[ptlIndex] + 1, width, height, chroma, bitDepth);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
@@ -1081,7 +1082,7 @@ public final class VvcSyntax {
                     levelIdc, maxWidth, maxHeight, width, height, log2MaxPocLsb, pocMsbCycleLen, extraPhBits, alf,
                     ccalf, lmcs, explicitScaling, virtualBoundariesInPh, reorder, latency, buffering, timingUnits,
                     timingScale, constant, fieldSeq, color, sar, tools);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
@@ -1371,10 +1372,10 @@ public final class VvcSyntax {
             var outputFlagPresent = bits.readFlag();
             try {
                 return ppsTail(bits, id, spsId, mixed, width, height, outputFlagPresent);
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 return outputFlagPresent ? null : new Pps(id, spsId, mixed, false, false, null);
             }
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
@@ -1698,7 +1699,7 @@ public final class VvcSyntax {
                 return null;
             }
             return readHeader(bits, sequences, pictures);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
@@ -1798,7 +1799,7 @@ public final class VvcSyntax {
             }
             return references == null || bits.overrun() ? null
                     : new Slice(header, noOutputOfPriorPics, references);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
@@ -1883,7 +1884,7 @@ public final class VvcSyntax {
             return new PictureHeader(sps, gdrOrIrap, nonReference, gdr, pocLsb, recovery, pocMsb, output,
                     pps.mixedNaluTypes(), pps, interAllowed, lmcs, scalingList, true,
                     pps.tools().rplInfoInPh() ? references : null);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return partial;
         }
     }

@@ -304,10 +304,6 @@ final class PictureDecoder {
             sliceDecoder.decodeSlice(task, listener);
         } catch (MediaException.Malformed failure) {
             record(failure);
-        } catch (MediaException failure) {
-            throw failure;
-        } catch (RuntimeException failure) {
-            record(new MediaException.Malformed("corrupt slice data", failure));
         }
         var partitionFailure = sliceDecoder.takePartitionFailure();
         if (partitionFailure != null) {
@@ -490,8 +486,8 @@ final class PictureDecoder {
             if (!owner.damaged && referenceCount > 0 && inheritsDamage()) {
                 owner.damaged = true;
             }
-        } catch (RuntimeException failure) {
-            record(new MediaException.Malformed("corrupt picture", failure));
+        } catch (MediaException failure) {
+            record(failure);
         }
         try {
             if (mbaff) {
@@ -513,8 +509,8 @@ final class PictureDecoder {
                     current.extendFieldBorders(structure == DecoderFrame.BOTTOM ? 1 : 0);
                 }
             }
-        } catch (RuntimeException failure) {
-            record(new MediaException.Malformed("corrupt picture", failure));
+        } catch (MediaException failure) {
+            record(failure);
         } finally {
             frame = null;
             concealSource = null;

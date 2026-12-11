@@ -3,7 +3,6 @@ package com.github.auties00.smalt.metadata;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.FileEdits;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.tags.TagFiles;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -229,7 +228,7 @@ public final class TagEditor {
             InterruptedException {
         Objects.requireNonNull(source, "source");
         var limits = options.limits();
-        return Guards.reading(METADATA, () -> TagFiles.open(source, limits).read());
+        return TagFiles.open(source, limits).read();
     }
 
     /**
@@ -308,8 +307,8 @@ public final class TagEditor {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
-        var outcome = Guards.reading(METADATA, () -> FileEdits.apply(file, options.inPlace(),
-                source -> TagFiles.open(source, options.limits()).plan(tags, options)));
+        var outcome = FileEdits.apply(file, options.inPlace(),
+                source -> TagFiles.open(source, options.limits()).plan(tags, options));
         return switch (outcome) {
             case UNCHANGED -> TagWriteResult.UNCHANGED;
             case IN_PLACE -> TagWriteResult.IN_PLACE;
@@ -339,10 +338,7 @@ public final class TagEditor {
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
-        Guards.reading(METADATA, () -> {
-            TagFiles.open(source, options.limits()).plan(tags, options).writeTo(source, sink);
-            return null;
-        });
+        TagFiles.open(source, options.limits()).plan(tags, options).writeTo(source, sink);
     }
 
     /**
@@ -431,6 +427,6 @@ public final class TagEditor {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
-        return Guards.reading(METADATA, () -> FileEdits.apply(file, TagFiles.open(MediaSource.of(file), options.limits()).plan(tags, options)));
+        return FileEdits.apply(file, TagFiles.open(MediaSource.of(file), options.limits()).plan(tags, options));
     }
 }

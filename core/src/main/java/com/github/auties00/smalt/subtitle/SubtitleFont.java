@@ -4,7 +4,6 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.font.TrueTypeFont;
 import com.github.auties00.smalt.internal.io.SourceBytes;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.subtitle.render.FontFace;
 import com.github.auties00.smalt.io.MediaSource;
@@ -71,7 +70,7 @@ public final class SubtitleFont {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(limits, "limits");
         var copy = Arrays.copyOf(data, data.length);
-        return Guards.malformed("font", () -> new SubtitleFont(TrueTypeFont.read(copy, limits)));
+        return new SubtitleFont(TrueTypeFont.read(copy, limits));
     }
 
     /**
@@ -102,18 +101,16 @@ public final class SubtitleFont {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(limits, "limits");
         var copy = Arrays.copyOf(data, data.length);
-        return Guards.malformed("font", () -> {
-            var count = TrueTypeFont.count(copy, limits);
-            var fonts = new ArrayList<SubtitleFont>();
-            var held = 0L;
-            for (var index = 0; index < count; index++) {
-                var font = TrueTypeFont.read(copy, index, limits);
-                held += font.footprint();
-                LimitChecks.checkAllocation(limits, held);
-                fonts.add(new SubtitleFont(font));
-            }
-            return List.copyOf(fonts);
-        });
+        var count = TrueTypeFont.count(copy, limits);
+        var fonts = new ArrayList<SubtitleFont>();
+        var held = 0L;
+        for (var index = 0; index < count; index++) {
+            var font = TrueTypeFont.read(copy, index, limits);
+            held += font.footprint();
+            LimitChecks.checkAllocation(limits, held);
+            fonts.add(new SubtitleFont(font));
+        }
+        return List.copyOf(fonts);
     }
 
     /**
@@ -150,7 +147,7 @@ public final class SubtitleFont {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         var data = SourceBytes.readAll(source, limits, false);
-        return Guards.malformed("font", () -> new SubtitleFont(TrueTypeFont.read(data, limits)));
+        return new SubtitleFont(TrueTypeFont.read(data, limits));
     }
 
     /**

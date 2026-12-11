@@ -3,6 +3,7 @@
  * Copyright 2018 Google LLC; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.cenc;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 
 import java.util.Arrays;
@@ -190,7 +191,7 @@ public final class Av1Tiles {
                     return null;
                 }
             }
-        } catch (RuntimeException failure) {
+        } catch (MediaException failure) {
             seenFrameHeader = false;
             return null;
         }

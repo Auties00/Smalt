@@ -628,7 +628,7 @@ public final class Vp9FrameDecoder {
             var result = decodeFrame(data, offset, offset + size);
             showResult = showFrame;
             return result;
-        } catch (RuntimeException failure) {
+        } catch (MediaException failure) {
             needResync = true;
             showResult = false;
             if (curFrame != null && curFrame.refCount == 0) {
@@ -637,7 +637,7 @@ public final class Vp9FrameDecoder {
             if (failure instanceof MediaException mediaException) {
                 throw mediaException;
             }
-            throw new MediaException.Malformed("corrupt vp9 frame", failure);
+            throw failure;
         }
     }
 

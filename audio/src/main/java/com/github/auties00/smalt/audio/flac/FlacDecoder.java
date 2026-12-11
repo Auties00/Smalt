@@ -682,13 +682,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the frame is corrupt
      */
     private void decodePacket(Packet packet) {
-        try {
-            decodeFrame(packet.data());
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt FLAC frame", exception);
-        }
+        decodeFrame(packet.data());
     }
 
     /**

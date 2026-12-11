@@ -308,7 +308,7 @@ final class TopLevelScan {
                 }
                 done += count;
             }
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             budget = -1;
             return null;
         }

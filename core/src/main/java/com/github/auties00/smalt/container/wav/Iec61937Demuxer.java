@@ -1061,17 +1061,11 @@ final class Iec61937Demuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, InterruptedException {
-        try {
-            while (true) {
-                var packet = nextUnit();
-                if (packet == null || packet.pts() + packet.duration() > skipBefore) {
-                    return packet;
-                }
+        while (true) {
+            var packet = nextUnit();
+            if (packet == null || packet.pts() + packet.duration() > skipBefore) {
+                return packet;
             }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid IEC 61937 data", exception);
         }
     }
 

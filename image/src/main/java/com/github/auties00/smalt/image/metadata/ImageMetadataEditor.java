@@ -102,11 +102,9 @@ public final class ImageMetadataEditor {
             InterruptedException {
         Objects.requireNonNull(image, "image");
         Objects.requireNonNull(edit, "edit");
-        return ImageFiles.guard(() -> {
-            var file = ImageFiles.open(MediaSource.of(image), edit.limits());
-            var plan = plan(file, edit);
-            return plan.isIdentity(image.length) ? image : FileEdits.apply(image, plan);
-        });
+        var file = ImageFiles.open(MediaSource.of(image), edit.limits());
+        var plan = plan(file, edit);
+        return plan.isIdentity(image.length) ? image : FileEdits.apply(image, plan);
     }
 
     /**
@@ -132,11 +130,8 @@ public final class ImageMetadataEditor {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(edit, "edit");
-        ImageFiles.guard(() -> {
-            var file = ImageFiles.open(source, edit.limits());
-            plan(file, edit).writeTo(source, sink);
-            return null;
-        });
+        var file = ImageFiles.open(source, edit.limits());
+        plan(file, edit).writeTo(source, sink);
     }
 
     /**
@@ -163,10 +158,10 @@ public final class ImageMetadataEditor {
             InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(edit, "edit");
-        ImageFiles.guard(() -> FileEdits.apply(file, true, source -> {
+        FileEdits.apply(file, true, source -> {
             var image = ImageFiles.open(source, edit.limits());
             return plan(image, edit);
-        }));
+        });
     }
 
     /**

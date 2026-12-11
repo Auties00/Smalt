@@ -13,7 +13,6 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.anim.SeekableAnimationReader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -95,14 +94,12 @@ public final class PngDecoder {
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading("PNG datastream", () -> {
-                var reader = new PngReader(source, MediaLimits.DEFAULT, false);
-                reader.readPrelude();
-                var header = reader.header();
-                var frames = reader.animated() ? reader.animationFrames() : 1;
-                return new ImageInfo(ImageFormat.PNG, header.width(), header.height(), reader.hasAlpha(), frames > 1,
-                        frames, reader.orientation());
-            });
+            var reader = new PngReader(source, MediaLimits.DEFAULT, false);
+            reader.readPrelude();
+            var header = reader.header();
+            var frames = reader.animated() ? reader.animationFrames() : 1;
+            return new ImageInfo(ImageFormat.PNG, header.width(), header.height(), reader.hasAlpha(), frames > 1,
+                    frames, reader.orientation());
         }
     }
 
@@ -147,14 +144,12 @@ public final class PngDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading("PNG datastream", () -> {
-                var reader = new PngReader(source, options.limits(), false);
-                var collector = new PngAncillaryChunks.Collector();
-                reader.collectAncillary(collector);
-                reader.readPrelude();
-                reader.readTrailingAncillary();
-                return collector.build();
-            });
+            var reader = new PngReader(source, options.limits(), false);
+            var collector = new PngAncillaryChunks.Collector();
+            reader.collectAncillary(collector);
+            reader.readPrelude();
+            reader.readTrailingAncillary();
+            return collector.build();
         }
     }
 
@@ -212,40 +207,38 @@ public final class PngDecoder {
     private static DecodedImage decodeWhole(MediaSource source, ImageDecoderOptions options) throws IOException,
             InterruptedException {
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading("PNG datastream", () -> {
-                var limits = options.limits();
-                var reader = new PngReader(source, limits, true);
-                reader.releaseWhileReading();
-                reader.readPrelude();
-                var header = reader.header();
-                var width = header.width();
-                var height = header.height();
-                LimitChecks.checkPicture(limits, width, height);
-                var converter = PngRowConverter.of(header, reader.palette(), reader.paletteSize(), reader.transparencyKey());
-                Picture picture;
-                if (options.highBitDepth() && header.bitDepth() == 16) {
-                    LimitChecks.checkAllocation(limits, (long) width * height * 8);
-                    var wide = Rgba16Picture.allocate(width, height, reader.hasAlpha());
-                    try (var pixels = new PngPixelDecoder(header, converter, PngFilterKernel.INSTANCE)) {
-                        pixels.decodeWide(reader, width, height, wide.pixels(), 0, width * 4);
-                    }
-                    picture = wide;
-                } else {
-                    LimitChecks.checkAllocation(limits, (long) width * height * 4);
-                    var rgba = RgbaPicture.allocate(width, height, reader.hasAlpha());
-                    try (var pixels = new PngPixelDecoder(header, converter, PngFilterKernel.INSTANCE)) {
-                        pixels.decode(reader, width, height, rgba.pixels(), 0, width * 4);
-                    }
-                    picture = rgba;
+            var limits = options.limits();
+            var reader = new PngReader(source, limits, true);
+            reader.releaseWhileReading();
+            reader.readPrelude();
+            var header = reader.header();
+            var width = header.width();
+            var height = header.height();
+            LimitChecks.checkPicture(limits, width, height);
+            var converter = PngRowConverter.of(header, reader.palette(), reader.paletteSize(), reader.transparencyKey());
+            Picture picture;
+            if (options.highBitDepth() && header.bitDepth() == 16) {
+                LimitChecks.checkAllocation(limits, (long) width * height * 8);
+                var wide = Rgba16Picture.allocate(width, height, reader.hasAlpha());
+                try (var pixels = new PngPixelDecoder(header, converter, PngFilterKernel.INSTANCE)) {
+                    pixels.decodeWide(reader, width, height, wide.pixels(), 0, width * 4);
                 }
-                reader.finishImageData();
-                reader.readTrailingMetadata();
-                var image = new DecodedImage(picture, ImageFormat.PNG, reader.orientation(), width, height,
-                        Optional.ofNullable(reader.iccProfile()), Optional.ofNullable(reader.exif()),
-                        Optional.ofNullable(reader.xmp()), Optional.ofNullable(reader.colorProfile()),
-                        Optional.ofNullable(reader.density()));
-                return options.convertToSrgb() ? ImageOps.toSrgb(image) : image;
-            });
+                picture = wide;
+            } else {
+                LimitChecks.checkAllocation(limits, (long) width * height * 4);
+                var rgba = RgbaPicture.allocate(width, height, reader.hasAlpha());
+                try (var pixels = new PngPixelDecoder(header, converter, PngFilterKernel.INSTANCE)) {
+                    pixels.decode(reader, width, height, rgba.pixels(), 0, width * 4);
+                }
+                picture = rgba;
+            }
+            reader.finishImageData();
+            reader.readTrailingMetadata();
+            var image = new DecodedImage(picture, ImageFormat.PNG, reader.orientation(), width, height,
+                    Optional.ofNullable(reader.iccProfile()), Optional.ofNullable(reader.exif()),
+                    Optional.ofNullable(reader.xmp()), Optional.ofNullable(reader.colorProfile()),
+                    Optional.ofNullable(reader.density()));
+            return options.convertToSrgb() ? ImageOps.toSrgb(image) : image;
         }
     }
 
@@ -308,17 +301,15 @@ public final class PngDecoder {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.reading("PNG datastream", () -> {
-            var scan = new PngReader(source, options.limits(), false);
-            scan.readPrelude();
-            if (scan.animated()) {
-                scan.validateAnimation();
-            }
-            return SeekableAnimationReader.of(() -> {
-                var reader = new PngReader(source, options.limits(), false);
-                reader.readPrelude();
-                return new ApngAnimationReader(reader, options.limits(), options.highBitDepth());
-            });
+        var scan = new PngReader(source, options.limits(), false);
+        scan.readPrelude();
+        if (scan.animated()) {
+            scan.validateAnimation();
+        }
+        return SeekableAnimationReader.of(() -> {
+            var reader = new PngReader(source, options.limits(), false);
+            reader.readPrelude();
+            return new ApngAnimationReader(reader, options.limits(), options.highBitDepth());
         });
     }
 }

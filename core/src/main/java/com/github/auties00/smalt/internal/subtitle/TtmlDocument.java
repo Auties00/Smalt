@@ -492,8 +492,8 @@ public final class TtmlDocument {
                         try {
                             var charset = Charset.forName(declaration.substring(open + 1, close).strip());
                             return new String(data, charset);
-                        } catch (RuntimeException ignored) {
-                            // an unknown encoding name falls back to UTF-8
+                        } catch (IllegalArgumentException ignored) {
+                            // an unknown or illegal encoding name falls back to UTF-8
                         }
                     }
                 }

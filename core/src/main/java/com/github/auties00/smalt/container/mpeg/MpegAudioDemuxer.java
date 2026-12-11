@@ -306,92 +306,86 @@ public final class MpegAudioDemuxer implements Demuxer {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.kept = new ArrayDeque<>(0);
-        try {
-            var size = source.size();
-            var end = size < 0 ? Long.MAX_VALUE : size;
-            var tags = new LinkedHashMap<String, String>();
-            var annotations = new Annotations();
-            var leading = Id3v2.read(source, 0, end, tags, annotations);
-            var start = leading.end();
-            if (size >= 0 && ForwardOnlySource.isCheapToReach(source, end)) {
-                var tail = new TrailingTags.Tail(source, start);
-                tail.load(end);
-                var trailing = TrailingTags.regions(tail, start, end);
-                end = trailing.isEmpty() ? end : trailing.getFirst().offset();
-                var located = TrailingTags.seekRegions(tail, leading.seekTarget(), start, end);
-                TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
-            }
-            this.metadata = Collections.unmodifiableMap(tags);
-            var cursor = new FrameCursor(source, start, end);
-            if (!cursor.next()) {
-                throw new MediaException.Malformed("no MPEG audio frame found");
-            }
-            var first = new byte[cursor.frameLength];
-            if (!cursor.copy(cursor.frameOffset, first, first.length)) {
-                throw new MediaException.Malformed("truncated first MPEG audio frame");
-            }
-            var header = cursor.frameHeader;
-            var firstOffset = cursor.frameOffset;
-            var info = VbrInfo.parse(header, first);
-            var pending = true;
-            if (info != null) {
-                pending = cursor.next();
-            }
-            this.vbr = info;
-            this.regionStart = start;
-            this.regionEnd = end;
-            if (pending) {
-                this.firstAudio = cursor.frameOffset;
-                this.firstReference = cursor.reference();
-                this.firstFreeFormat = cursor.freeFormatBytes();
-            }
-            LimitChecks.checkChannels(limits, MpegAudioHeader.channels(header));
-            this.trackRate = MpegAudioHeader.sampleRate(header);
-            this.segmentRate = trackRate;
-            var samplesPerFrame = MpegAudioHeader.samplesPerFrame(header);
-            long skip = 0;
-            long duration = -1;
-            if (info != null && info.frames() >= 0) {
-                var total = info.frames() * samplesPerFrame;
-                if (info.hasGapless()) {
-                    skip = info.delay() + DECODER_DELAY;
-                    duration = Math.max(0, total - info.delay() - info.padding());
-                } else {
-                    duration = total;
-                }
-            } else if (!pending) {
-                duration = 0;
-            } else if (size >= 0 && end - start <= SCAN_LIMIT && ForwardOnlySource.isCheapToReach(source, end)) {
-                var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
-                if (budget > 0) {
-                    this.kept = new ArrayDeque<>(expectedKept(cursor.frameLength, end - cursor.frameOffset, budget));
-                }
-                var walk = new FrameCursor(cursor);
-                duration = countSamples(walk, MpegAudioHeader.samplesPerFrame(cursor.frameHeader),
-                        MpegAudioHeader.sampleRate(cursor.frameHeader), cursor, info == null ? first : null, budget);
-                pending = pendingFirst;
-            }
-            this.durationMicros = duration >= 0
-                    ? Rational.timeBaseOf(trackRate).toMicros(duration)
-                    : estimateMicros(header, cursor.freeFormatBytes(), cursor.end() - firstOffset);
-            var layout = MpegAudioHeader.isMono(header) ? ChannelLayout.MONO : ChannelLayout.STEREO;
-            var codec = MpegAudioHeader.layer(header) == 3 ? Codec.MP3 : Codec.MP2;
-            this.track = AudioTrack.builder().id(TRACK_ID).codec(codec).timeBase(Rational.timeBaseOf(trackRate))
-                    .duration(duration)
-                    .sampleRate(trackRate)
-                    .layout(layout)
-                    .skipSamples(skip)
-                    .build();
-            this.tracks = List.of(track);
-            this.cursor = cursor;
-            this.pendingFirst = pending;
-            this.chapters = annotations.chapters(durationMicros);
-            this.pictures = annotations.pictures();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt MPEG audio stream", exception);
+        var size = source.size();
+        var end = size < 0 ? Long.MAX_VALUE : size;
+        var tags = new LinkedHashMap<String, String>();
+        var annotations = new Annotations();
+        var leading = Id3v2.read(source, 0, end, tags, annotations);
+        var start = leading.end();
+        if (size >= 0 && ForwardOnlySource.isCheapToReach(source, end)) {
+            var tail = new TrailingTags.Tail(source, start);
+            tail.load(end);
+            var trailing = TrailingTags.regions(tail, start, end);
+            end = trailing.isEmpty() ? end : trailing.getFirst().offset();
+            var located = TrailingTags.seekRegions(tail, leading.seekTarget(), start, end);
+            TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
         }
+        this.metadata = Collections.unmodifiableMap(tags);
+        var cursor = new FrameCursor(source, start, end);
+        if (!cursor.next()) {
+            throw new MediaException.Malformed("no MPEG audio frame found");
+        }
+        var first = new byte[cursor.frameLength];
+        if (!cursor.copy(cursor.frameOffset, first, first.length)) {
+            throw new MediaException.Malformed("truncated first MPEG audio frame");
+        }
+        var header = cursor.frameHeader;
+        var firstOffset = cursor.frameOffset;
+        var info = VbrInfo.parse(header, first);
+        var pending = true;
+        if (info != null) {
+            pending = cursor.next();
+        }
+        this.vbr = info;
+        this.regionStart = start;
+        this.regionEnd = end;
+        if (pending) {
+            this.firstAudio = cursor.frameOffset;
+            this.firstReference = cursor.reference();
+            this.firstFreeFormat = cursor.freeFormatBytes();
+        }
+        LimitChecks.checkChannels(limits, MpegAudioHeader.channels(header));
+        this.trackRate = MpegAudioHeader.sampleRate(header);
+        this.segmentRate = trackRate;
+        var samplesPerFrame = MpegAudioHeader.samplesPerFrame(header);
+        long skip = 0;
+        long duration = -1;
+        if (info != null && info.frames() >= 0) {
+            var total = info.frames() * samplesPerFrame;
+            if (info.hasGapless()) {
+                skip = info.delay() + DECODER_DELAY;
+                duration = Math.max(0, total - info.delay() - info.padding());
+            } else {
+                duration = total;
+            }
+        } else if (!pending) {
+            duration = 0;
+        } else if (size >= 0 && end - start <= SCAN_LIMIT && ForwardOnlySource.isCheapToReach(source, end)) {
+            var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
+            if (budget > 0) {
+                this.kept = new ArrayDeque<>(expectedKept(cursor.frameLength, end - cursor.frameOffset, budget));
+            }
+            var walk = new FrameCursor(cursor);
+            duration = countSamples(walk, MpegAudioHeader.samplesPerFrame(cursor.frameHeader),
+                    MpegAudioHeader.sampleRate(cursor.frameHeader), cursor, info == null ? first : null, budget);
+            pending = pendingFirst;
+        }
+        this.durationMicros = duration >= 0
+                ? Rational.timeBaseOf(trackRate).toMicros(duration)
+                : estimateMicros(header, cursor.freeFormatBytes(), cursor.end() - firstOffset);
+        var layout = MpegAudioHeader.isMono(header) ? ChannelLayout.MONO : ChannelLayout.STEREO;
+        var codec = MpegAudioHeader.layer(header) == 3 ? Codec.MP3 : Codec.MP2;
+        this.track = AudioTrack.builder().id(TRACK_ID).codec(codec).timeBase(Rational.timeBaseOf(trackRate))
+                .duration(duration)
+                .sampleRate(trackRate)
+                .layout(layout)
+                .skipSamples(skip)
+                .build();
+        this.tracks = List.of(track);
+        this.cursor = cursor;
+        this.pendingFirst = pending;
+        this.chapters = annotations.chapters(durationMicros);
+        this.pictures = annotations.pictures();
     }
 
     /**
@@ -596,18 +590,12 @@ public final class MpegAudioDemuxer implements Demuxer {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an MPEG audio stream of unknown size cannot seek");
         }
-        try {
-            var target = micros <= 0 ? 0 : micros > Long.MAX_VALUE / trackRate ? Long.MAX_VALUE / 4
-                    : micros * trackRate / 1_000_000;
-            if (regionEnd - regionStart <= SCAN_LIMIT) {
-                seekExactly(target);
-            } else {
-                seekEstimated(target);
-            }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt MPEG audio stream", exception);
+        var target = micros <= 0 ? 0 : micros > Long.MAX_VALUE / trackRate ? Long.MAX_VALUE / 4
+                : micros * trackRate / 1_000_000;
+        if (regionEnd - regionStart <= SCAN_LIMIT) {
+            seekExactly(target);
+        } else {
+            seekEstimated(target);
         }
     }
 
@@ -765,29 +753,23 @@ public final class MpegAudioDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            if (replaying) {
-                var packet = kept.poll();
-                if (packet != null || finished) {
-                    return packet;
-                }
-                replaying = false;
+        if (replaying) {
+            var packet = kept.poll();
+            if (packet != null || finished) {
+                return packet;
             }
-            if (pendingFirst) {
-                pendingFirst = false;
-            } else if (!cursor.next()) {
-                return null;
-            }
-            var data = new byte[cursor.frameLength];
-            if (!cursor.copy(cursor.frameOffset, data, data.length)) {
-                return null;
-            }
-            ForwardOnlySource.release(source, cursor.lowestRead());
-            return packet(data, cursor.frameHeader);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt MPEG audio stream", exception);
+            replaying = false;
         }
+        if (pendingFirst) {
+            pendingFirst = false;
+        } else if (!cursor.next()) {
+            return null;
+        }
+        var data = new byte[cursor.frameLength];
+        if (!cursor.copy(cursor.frameOffset, data, data.length)) {
+            return null;
+        }
+        ForwardOnlySource.release(source, cursor.lowestRead());
+        return packet(data, cursor.frameHeader);
     }
 }

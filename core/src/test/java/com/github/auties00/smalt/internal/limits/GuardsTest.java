@@ -7,75 +7,40 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Covers the failure translation of the decoder entry points and the unlimited probe limits.
+ * Covers the explicit input checks and the unlimited probe limits.
  */
 class GuardsTest {
     @Nested
-    @DisplayName("decoder policy")
-    class Decoder {
+    @DisplayName("explicit checks")
+    class Checks {
         @Test
-        @DisplayName("returns the body's result")
-        void result() {
-            assertEquals(42, Guards.malformed("JPEG stream", () -> 42));
+        @DisplayName("accept a range within the bytes available and return its offset")
+        void rangeWithin() throws MediaException.Malformed {
+            assertEquals(0, Guards.checkRange(0, 0, 0, "box"));
+            assertEquals(3, Guards.checkRange(3, 5, 8, "box"));
+            assertEquals(8, Guards.checkRange(8, 0, 8, "box"));
         }
 
         @Test
-        @DisplayName("passes a MediaException through unchanged")
-        void passThrough() {
-            var failure = new MediaException.Unsupported.Feature("jpeg", "arithmetic coding");
-            assertSame(failure, assertThrows(MediaException.Unsupported.class,
-                    () -> Guards.malformed("JPEG stream", () -> {
-                        throw failure;
-                    })));
+        @DisplayName("reject a negative or overflowing range as malformed input, never as a JDK exception")
+        void rangeOutside() {
+            assertThrows(MediaException.Malformed.class, () -> Guards.checkRange(-1, 1, 8, "box"));
+            assertThrows(MediaException.Malformed.class, () -> Guards.checkRange(0, -1, 8, "box"));
+            assertThrows(MediaException.Malformed.class, () -> Guards.checkRange(4, 5, 8, "box"));
+            assertThrows(MediaException.Malformed.class, () -> Guards.checkRange(9, 0, 8, "box"));
+            assertThrows(MediaException.Malformed.class,
+                    () -> Guards.checkRange(Long.MAX_VALUE, Long.MAX_VALUE, 8, "box"));
         }
 
         @Test
-        @DisplayName("turns another runtime exception into Malformed with the cause kept")
-        void malformed() {
-            var cause = new ArrayIndexOutOfBoundsException(3);
-            var failure = assertThrows(MediaException.Malformed.class, () -> Guards.malformed("JPEG stream", () -> {
-                throw cause;
-            }));
-            assertEquals("corrupt JPEG stream", failure.getMessage());
-            assertSame(cause, failure.getCause());
-        }
-
-        @Test
-        @DisplayName("never translates running out of memory or stack")
-        void errors() {
-            assertThrows(OutOfMemoryError.class, () -> Guards.malformed("GIF datastream", () -> {
-                throw new OutOfMemoryError();
-            }));
-            assertThrows(StackOverflowError.class, () -> Guards.malformed("JPEG stream", () -> {
-                throw new StackOverflowError();
-            }));
-        }
-
-        @Test
-        @DisplayName("lets IllegalArgumentException through only in the argument-checking variant")
-        void arguments() {
-            assertThrows(MediaException.Malformed.class, () -> Guards.malformed("JPEG stream", () -> {
-                throw new IllegalArgumentException("bad crop");
-            }));
-            assertThrows(IllegalArgumentException.class, () -> Guards.malformedExceptArguments("JPEG stream", () -> {
-                throw new IllegalArgumentException("bad crop");
-            }));
-            assertThrows(MediaException.Malformed.class, () -> Guards.malformedExceptArguments("JPEG stream", () -> {
-                throw new IllegalStateException();
-            }));
-        }
-
-        @Test
-        @DisplayName("translates a caught exception as the body form does")
-        void translate() {
-            var media = new MediaException.Malformed("bad");
-            assertSame(media, Guards.translate("BMP file", media));
-            var translated = Guards.translate("BMP file", new NegativeArraySizeException());
-            assertEquals("corrupt BMP file", translated.getMessage());
+        @DisplayName("check an index against the size of a table")
+        void index() throws MediaException.Malformed {
+            assertEquals(2, Guards.checkIndex(2, 3, "palette"));
+            assertThrows(MediaException.Malformed.class, () -> Guards.checkIndex(3, 3, "palette"));
+            assertThrows(MediaException.Malformed.class, () -> Guards.checkIndex(-1, 3, "palette"));
         }
     }
 

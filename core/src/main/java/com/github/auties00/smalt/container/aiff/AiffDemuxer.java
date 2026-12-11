@@ -180,176 +180,170 @@ public final class AiffDemuxer implements Demuxer {
     private AiffDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
-        try {
-            var reader = new SourceReader(source, 4096);
-            if (reader.fourCc() != 0x464F524D) {
-                throw new MediaException.Malformed("not an IFF FORM file");
-            }
-            reader.skip(4);
-            var form = reader.fourCc();
-            var aifc = form == 0x41494643;
-            if (!aifc && form != 0x41494646) {
-                throw new MediaException.Malformed("IFF file is not of form AIFF or AIFC");
-            }
-            var tags = new LinkedHashMap<String, String>();
-            var size = source.size();
-            var channels = -1;
-            var frames = 0L;
-            var bits = 0;
-            var sampleRate = 0;
-            var compression = 0x4E4F4E45;
-            var soundStart = -1L;
-            var soundEnd = -1L;
-            var streaming = false;
-            byte[] mark = null;
-            byte[] inst = null;
-            while (size < 0 ? !reader.atEnd() : size - reader.position() >= 8) {
-                var id = reader.fourCc();
-                var chunkSize = reader.u32be();
-                var body = reader.position();
-                switch (id) {
-                    case 0x434F4D4D -> {
-                        if (chunkSize < 18) {
-                            throw new MediaException.Malformed("COMM chunk of " + chunkSize + " bytes is too small");
-                        }
-                        channels = reader.u16be();
-                        frames = reader.u32be();
-                        bits = (short) reader.u16be();
-                        sampleRate = extendedToRate(reader);
-                        if (aifc && chunkSize >= 22) {
-                            compression = reader.fourCc();
-                        }
+        var reader = new SourceReader(source, 4096);
+        if (reader.fourCc() != 0x464F524D) {
+            throw new MediaException.Malformed("not an IFF FORM file");
+        }
+        reader.skip(4);
+        var form = reader.fourCc();
+        var aifc = form == 0x41494643;
+        if (!aifc && form != 0x41494646) {
+            throw new MediaException.Malformed("IFF file is not of form AIFF or AIFC");
+        }
+        var tags = new LinkedHashMap<String, String>();
+        var size = source.size();
+        var channels = -1;
+        var frames = 0L;
+        var bits = 0;
+        var sampleRate = 0;
+        var compression = 0x4E4F4E45;
+        var soundStart = -1L;
+        var soundEnd = -1L;
+        var streaming = false;
+        byte[] mark = null;
+        byte[] inst = null;
+        while (size < 0 ? !reader.atEnd() : size - reader.position() >= 8) {
+            var id = reader.fourCc();
+            var chunkSize = reader.u32be();
+            var body = reader.position();
+            switch (id) {
+                case 0x434F4D4D -> {
+                    if (chunkSize < 18) {
+                        throw new MediaException.Malformed("COMM chunk of " + chunkSize + " bytes is too small");
                     }
-                    case 0x53534E44 -> {
-                        if (chunkSize != 0 && chunkSize < 8) {
-                            throw new MediaException.Malformed("SSND chunk of " + chunkSize + " bytes is too small");
-                        }
-                        var offset = reader.u32be();
-                        reader.skip(4);
-                        soundStart = body + 8 + offset;
-                        if (chunkSize == 0) {
-                            // a writer that could not seek back leaves the SSND size at zero
-                            soundEnd = size;
-                            streaming = true;
-                        } else {
-                            soundEnd = size < 0 ? body + chunkSize : Math.min(size, body + chunkSize);
-                        }
-                    }
-                    case 0x4E414D45 -> text(reader, chunkSize, "NAME", tags);
-                    case 0x41555448 -> text(reader, chunkSize, "AUTH", tags);
-                    case 0x28632920 -> text(reader, chunkSize, "(c) ", tags);
-                    case 0x414E4E4F -> text(reader, chunkSize, "ANNO", tags);
-                    case 0x4D41524B -> mark = chunk(reader, chunkSize, mark);
-                    case 0x494E5354 -> inst = chunk(reader, chunkSize, inst);
-                    case 0x434F4D54 -> {
-                        var comments = new ArrayList<MediaTags.Entry>();
-                        var comment = chunk(reader, chunkSize, null);
-                        if (comment != null) {
-                            RiffMetadataChunks.decodeComments(comment, comments);
-                        }
-                        for (var entry : comments) {
-                            tags.merge("COMT", entry.value(), (previous, next) -> previous + "; " + next);
-                        }
-                    }
-                    case 0x49443320 -> {
-                        if (size < 0 || chunkSize <= size - body) {
-                            Id3v2.skip(source, body, body + chunkSize, tags);
-                        }
-                    }
-                    default -> {
+                    channels = reader.u16be();
+                    frames = reader.u32be();
+                    bits = (short) reader.u16be();
+                    sampleRate = extendedToRate(reader);
+                    if (aifc && chunkSize >= 22) {
+                        compression = reader.fourCc();
                     }
                 }
-                if (streaming || size >= 0 && chunkSize > size - body) {
-                    break;
+                case 0x53534E44 -> {
+                    if (chunkSize != 0 && chunkSize < 8) {
+                        throw new MediaException.Malformed("SSND chunk of " + chunkSize + " bytes is too small");
+                    }
+                    var offset = reader.u32be();
+                    reader.skip(4);
+                    soundStart = body + 8 + offset;
+                    if (chunkSize == 0) {
+                        // a writer that could not seek back leaves the SSND size at zero
+                        soundEnd = size;
+                        streaming = true;
+                    } else {
+                        soundEnd = size < 0 ? body + chunkSize : Math.min(size, body + chunkSize);
+                    }
                 }
-                if (soundStart >= 0 && channels >= 0
-                        && !ForwardOnlySource.isCheapToReach(source, body + chunkSize + (chunkSize & 1) + 8)) {
-                    break;
+                case 0x4E414D45 -> text(reader, chunkSize, "NAME", tags);
+                case 0x41555448 -> text(reader, chunkSize, "AUTH", tags);
+                case 0x28632920 -> text(reader, chunkSize, "(c) ", tags);
+                case 0x414E4E4F -> text(reader, chunkSize, "ANNO", tags);
+                case 0x4D41524B -> mark = chunk(reader, chunkSize, mark);
+                case 0x494E5354 -> inst = chunk(reader, chunkSize, inst);
+                case 0x434F4D54 -> {
+                    var comments = new ArrayList<MediaTags.Entry>();
+                    var comment = chunk(reader, chunkSize, null);
+                    if (comment != null) {
+                        RiffMetadataChunks.decodeComments(comment, comments);
+                    }
+                    for (var entry : comments) {
+                        tags.merge("COMT", entry.value(), (previous, next) -> previous + "; " + next);
+                    }
                 }
-                reader.seek(body + chunkSize + (chunkSize & 1));
-            }
-            if (channels < 0) {
-                throw new MediaException.Malformed("AIFF file without a COMM chunk");
-            }
-            if (soundStart < 0) {
-                throw new MediaException.Malformed("AIFF file without an SSND chunk");
-            }
-            LimitChecks.checkChannels(limits, channels);
-            var coded = compression == 0x696D6134 || compression == 0x47534D20 || compression == 0x4D414333
-                    || compression == 0x4D414336;
-            if (!coded && (bits < 1 || bits > 64)) {
-                throw new MediaException.Malformed("invalid AIFF sample size " + bits);
-            }
-            var codec = codec(compression, bits);
-            if (channels == 0) {
-                throw new MediaException.Malformed("AIFF file of no channels");
-            }
-            if (codec == Codec.GSM && channels != 1) {
-                throw new MediaException.Unsupported.Feature("aifc GSM " + channels + " channels",
-                        "AIFF-C GSM 06.10 of " + channels + " channels is not supported, only mono");
-            }
-            switch (codec) {
-                case ADPCM_IMA_QT -> {
-                    this.frameSize = 34 * channels;
-                    this.frameSamples = 64;
-                }
-                case GSM -> {
-                    this.frameSize = 33;
-                    this.frameSamples = 160;
-                }
-                case MACE3 -> {
-                    this.frameSize = 2 * channels;
-                    this.frameSamples = 6;
-                }
-                case MACE6 -> {
-                    this.frameSize = channels;
-                    this.frameSamples = 6;
+                case 0x49443320 -> {
+                    if (size < 0 || chunkSize <= size - body) {
+                        Id3v2.skip(source, body, body + chunkSize, tags);
+                    }
                 }
                 default -> {
-                    this.frameSize = codec.pcmBitsPerSample().orElseThrow() / 8 * channels;
-                    this.frameSamples = 1;
                 }
             }
-            this.packetFrames = Math.max(1, PACKET_BYTES / frameSize);
-            LimitChecks.checkAllocation(limits, (long) packetFrames * frameSize);
-            this.dataStart = soundStart;
-            var available = soundEnd < 0 ? Long.MAX_VALUE : soundEnd < soundStart ? 0 : (soundEnd - soundStart) / frameSize;
-            this.totalFrames = frames == 0 ? available : Math.min(frames, available);
-            var limit = totalFrames > (Long.MAX_VALUE - soundStart) / frameSize ? Long.MAX_VALUE : soundStart + totalFrames * frameSize;
-            this.data = new ReadAheadCache(source, READ_BLOCK, 0, limit);
-            var markers = RiffMetadataChunks.decodeMarkers(mark == null ? new byte[0] : mark);
-            var loopMarkers = new HashSet<Integer>();
-            var instrument = new ArrayList<MediaTags.Entry>();
-            if (inst != null) {
-                RiffMetadataChunks.decodeInst(inst, markers, instrument, loopMarkers);
+            if (streaming || size >= 0 && chunkSize > size - body) {
+                break;
             }
-            for (var entry : instrument) {
-                tags.putIfAbsent(entry.key(), entry.value());
+            if (soundStart >= 0 && channels >= 0
+                    && !ForwardOnlySource.isCheapToReach(source, body + chunkSize + (chunkSize & 1) + 8)) {
+                break;
             }
-            this.metadata = Collections.unmodifiableMap(tags);
-            var validBits = switch (codec) {
-                case PCM_ALAW, PCM_MULAW -> 8;
-                case PCM_F32BE -> 32;
-                case PCM_F64BE -> 64;
-                case ADPCM_IMA_QT -> 4;
-                case GSM, MACE3, MACE6 -> 0;
-                default -> bits;
-            };
-            this.track = AudioTrack.builder().codec(codec).timeBase(Rational.timeBaseOf(sampleRate))
-                    .duration(totalFrames == Long.MAX_VALUE || totalFrames > Long.MAX_VALUE / frameSamples ? -1
-                            : totalFrames * frameSamples)
-                    .sampleRate(sampleRate)
-                    .layout(ChannelLayout.defaultFor(channels))
-                    .bitsPerSample(validBits)
-                    .build();
-            this.tracks = List.of(track);
-            this.chapters = List.copyOf(RiffMetadataChunks.markerChapters(markers, loopMarkers, sampleRate,
-                    durationMicros()));
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid AIFF file", exception);
+            reader.seek(body + chunkSize + (chunkSize & 1));
         }
+        if (channels < 0) {
+            throw new MediaException.Malformed("AIFF file without a COMM chunk");
+        }
+        if (soundStart < 0) {
+            throw new MediaException.Malformed("AIFF file without an SSND chunk");
+        }
+        LimitChecks.checkChannels(limits, channels);
+        var coded = compression == 0x696D6134 || compression == 0x47534D20 || compression == 0x4D414333
+                || compression == 0x4D414336;
+        if (!coded && (bits < 1 || bits > 64)) {
+            throw new MediaException.Malformed("invalid AIFF sample size " + bits);
+        }
+        var codec = codec(compression, bits);
+        if (channels == 0) {
+            throw new MediaException.Malformed("AIFF file of no channels");
+        }
+        if (codec == Codec.GSM && channels != 1) {
+            throw new MediaException.Unsupported.Feature("aifc GSM " + channels + " channels",
+                    "AIFF-C GSM 06.10 of " + channels + " channels is not supported, only mono");
+        }
+        switch (codec) {
+            case ADPCM_IMA_QT -> {
+                this.frameSize = 34 * channels;
+                this.frameSamples = 64;
+            }
+            case GSM -> {
+                this.frameSize = 33;
+                this.frameSamples = 160;
+            }
+            case MACE3 -> {
+                this.frameSize = 2 * channels;
+                this.frameSamples = 6;
+            }
+            case MACE6 -> {
+                this.frameSize = channels;
+                this.frameSamples = 6;
+            }
+            default -> {
+                this.frameSize = codec.pcmBitsPerSample().orElseThrow() / 8 * channels;
+                this.frameSamples = 1;
+            }
+        }
+        this.packetFrames = Math.max(1, PACKET_BYTES / frameSize);
+        LimitChecks.checkAllocation(limits, (long) packetFrames * frameSize);
+        this.dataStart = soundStart;
+        var available = soundEnd < 0 ? Long.MAX_VALUE : soundEnd < soundStart ? 0 : (soundEnd - soundStart) / frameSize;
+        this.totalFrames = frames == 0 ? available : Math.min(frames, available);
+        var limit = totalFrames > (Long.MAX_VALUE - soundStart) / frameSize ? Long.MAX_VALUE : soundStart + totalFrames * frameSize;
+        this.data = new ReadAheadCache(source, READ_BLOCK, 0, limit);
+        var markers = RiffMetadataChunks.decodeMarkers(mark == null ? new byte[0] : mark);
+        var loopMarkers = new HashSet<Integer>();
+        var instrument = new ArrayList<MediaTags.Entry>();
+        if (inst != null) {
+            RiffMetadataChunks.decodeInst(inst, markers, instrument, loopMarkers);
+        }
+        for (var entry : instrument) {
+            tags.putIfAbsent(entry.key(), entry.value());
+        }
+        this.metadata = Collections.unmodifiableMap(tags);
+        var validBits = switch (codec) {
+            case PCM_ALAW, PCM_MULAW -> 8;
+            case PCM_F32BE -> 32;
+            case PCM_F64BE -> 64;
+            case ADPCM_IMA_QT -> 4;
+            case GSM, MACE3, MACE6 -> 0;
+            default -> bits;
+        };
+        this.track = AudioTrack.builder().codec(codec).timeBase(Rational.timeBaseOf(sampleRate))
+                .duration(totalFrames == Long.MAX_VALUE || totalFrames > Long.MAX_VALUE / frameSamples ? -1
+                        : totalFrames * frameSamples)
+                .sampleRate(sampleRate)
+                .layout(ChannelLayout.defaultFor(channels))
+                .bitsPerSample(validBits)
+                .build();
+        this.tracks = List.of(track);
+        this.chapters = List.copyOf(RiffMetadataChunks.markerChapters(markers, loopMarkers, sampleRate,
+                durationMicros()));
     }
 
     /**
@@ -530,31 +524,25 @@ public final class AiffDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            if (frameIndex >= totalFrames) {
+        if (frameIndex >= totalFrames) {
+            return null;
+        }
+        var frames = (int) Math.min(packetFrames, totalFrames - frameIndex);
+        var data = new byte[frames * frameSize];
+        var position = dataStart + frameIndex * frameSize;
+        var done = this.data.readUpTo(position, data, 0, data.length);
+        if (done < data.length) {
+            frames = done / frameSize;
+            if (frames == 0) {
+                frameIndex = totalFrames;
                 return null;
             }
-            var frames = (int) Math.min(packetFrames, totalFrames - frameIndex);
-            var data = new byte[frames * frameSize];
-            var position = dataStart + frameIndex * frameSize;
-            var done = this.data.readUpTo(position, data, 0, data.length);
-            if (done < data.length) {
-                frames = done / frameSize;
-                if (frames == 0) {
-                    frameIndex = totalFrames;
-                    return null;
-                }
-                data = Arrays.copyOf(data, frames * frameSize);
-            }
-            var time = frameIndex * frameSamples;
-            var packet = new Packet(track.id(), data, time, time, (long) frames * frameSamples, true);
-            frameIndex += frames;
-            ForwardOnlySource.release(source, dataStart + frameIndex * frameSize);
-            return packet;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid AIFF data", exception);
+            data = Arrays.copyOf(data, frames * frameSize);
         }
+        var time = frameIndex * frameSamples;
+        var packet = new Packet(track.id(), data, time, time, (long) frames * frameSamples, true);
+        frameIndex += frames;
+        ForwardOnlySource.release(source, dataStart + frameIndex * frameSize);
+        return packet;
     }
 }

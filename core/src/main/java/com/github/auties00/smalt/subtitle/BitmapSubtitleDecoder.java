@@ -3,7 +3,6 @@ package com.github.auties00.smalt.subtitle;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.subtitle.bitmap.BitmapStream;
 import com.github.auties00.smalt.internal.subtitle.bitmap.Scte27Stream;
 import com.github.auties00.smalt.internal.subtitle.bitmap.TtmlImageStream;
@@ -146,7 +145,7 @@ public final class BitmapSubtitleDecoder {
      */
     public List<BitmapCue> decode(Packet packet) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
-        return Guards.reading(track.codec().displayName() + " packet", () -> decodePacket(packet));
+        return decodePacket(packet);
     }
 
     /**

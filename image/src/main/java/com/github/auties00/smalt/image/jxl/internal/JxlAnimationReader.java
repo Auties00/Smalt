@@ -156,23 +156,17 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      */
     private AnimationFrame decodeNext() {
-        try {
-            var keyframe = codestream.nextKeyframe();
-            if (keyframe == null) {
-                return null;
-            }
-            LimitChecks.checkFrames(limits, ++returned);
-            var output = JxlOutput.toPicture(keyframe.canvas(), codestream.header(), codestream.icc(), false);
-            var picture = (RgbaPicture) output.picture();
-            var duration = micros(keyframe.duration());
-            var frame = new AnimationFrame(picture, timestamp, duration);
-            timestamp += duration;
-            return frame;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed JPEG XL frame", exception);
+        var keyframe = codestream.nextKeyframe();
+        if (keyframe == null) {
+            return null;
         }
+        LimitChecks.checkFrames(limits, ++returned);
+        var output = JxlOutput.toPicture(keyframe.canvas(), codestream.header(), codestream.icc(), false);
+        var picture = (RgbaPicture) output.picture();
+        var duration = micros(keyframe.duration());
+        var frame = new AnimationFrame(picture, timestamp, duration);
+        timestamp += duration;
+        return frame;
     }
 
     /**

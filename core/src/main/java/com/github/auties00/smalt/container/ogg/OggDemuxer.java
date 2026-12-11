@@ -400,157 +400,151 @@ public final class OggDemuxer implements Demuxer {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.limits = limits;
-        try {
-            source = buffered(MeasuredSource.measure(source));
-            CachingSource cache = null;
-            if (!SegmentBacked.isInMemory(source) && !ForwardOnlySource.isForwardOnly(source) && source.size() >= 0) {
-                cache = new CachingSource(source, Math.min(MAX_CACHED_BYTES, limits.maxBytes()));
-                source = cache;
+        source = buffered(MeasuredSource.measure(source));
+        CachingSource cache = null;
+        if (!SegmentBacked.isInMemory(source) && !ForwardOnlySource.isForwardOnly(source) && source.size() >= 0) {
+            cache = new CachingSource(source, Math.min(MAX_CACHED_BYTES, limits.maxBytes()));
+            source = cache;
+        }
+        this.parser = new OggParser(source, limits, false);
+        while (!linkReady(parser) && parser.position() < MAX_HEADER_BYTES && parser.pump()) {
+            // the headers of the first link are consumed as the pages arrive
+        }
+        if (parser.streams.isEmpty()) {
+            throw new MediaException.Malformed("no Ogg logical stream found");
+        }
+        if (cache != null) {
+            cache.start(parser.position());
+        }
+        for (var stream : parser.streams) {
+            if (stream.link == 0 && stream.mapping != null && !stream.headersDone) {
+                throw new MediaException.Malformed("incomplete headers in Ogg logical stream " + stream.index);
             }
-            this.parser = new OggParser(source, limits, false);
-            while (!linkReady(parser) && parser.position() < MAX_HEADER_BYTES && parser.pump()) {
-                // the headers of the first link are consumed as the pages arrive
-            }
-            if (parser.streams.isEmpty()) {
-                throw new MediaException.Malformed("no Ogg logical stream found");
-            }
-            if (cache != null) {
-                cache.start(parser.position());
-            }
-            for (var stream : parser.streams) {
-                if (stream.link == 0 && stream.mapping != null && !stream.headersDone) {
-                    throw new MediaException.Malformed("incomplete headers in Ogg logical stream " + stream.index);
+        }
+        var size = source.size();
+        var firstLink = parser.link(0);
+        var found = new ArrayList<Span>();
+        var reachable = ForwardOnlySource.isCheapToReach(source, size);
+        if (size >= 0 && size <= MAX_SCANNED_BYTES && reachable) {
+            var tail = settledTail(source, size);
+            if (tail != null) {
+                var granules = new HashMap<Integer, Long>();
+                for (var stream : firstLink.streams) {
+                    granules.put(stream.serial, tail.granules().getOrDefault(stream.serial, stream.lastGranule));
                 }
-            }
-            var size = source.size();
-            var firstLink = parser.link(0);
-            var found = new ArrayList<Span>();
-            var reachable = ForwardOnlySource.isCheapToReach(source, size);
-            if (size >= 0 && size <= MAX_SCANNED_BYTES && reachable) {
-                var tail = settledTail(source, size);
-                if (tail != null) {
-                    var granules = new HashMap<Integer, Long>();
-                    for (var stream : firstLink.streams) {
-                        granules.put(stream.serial, tail.granules().getOrDefault(stream.serial, stream.lastGranule));
-                    }
-                    found.add(new Span(firstLink, size, granules, 0, List.of()));
-                    trust(tail.pages(), tail.pageCount());
-                } else {
-                    var scanner = scan(source, limits);
-                    for (var index = 0; index < scanner.links.size(); index++) {
-                        var end = index + 1 < scanner.links.size() ? scanner.links.get(index + 1).start : size;
-                        found.add(new Span(scanner.links.get(index), end, null, 0, List.of()));
-                    }
-                    trust(scanner.recordedPages(), scanner.recordedCount());
-                }
-            } else if (size > MAX_SCANNED_BYTES && reachable) {
-                var serials = serials(firstLink);
-                var tail = tail(source, size, 0, serials, serials, false);
-                if (tail != null) {
-                    found.add(new Span(firstLink, size, tail.granules(), 0, List.of()));
-                    trust(tail.pages(), tail.pageCount());
-                } else {
-                    found.addAll(discover(source, size, firstLink));
-                }
+                found.add(new Span(firstLink, size, granules, 0, List.of()));
+                trust(tail.pages(), tail.pageCount());
             } else {
-                found.add(new Span(firstLink, -1, null, 0, List.of()));
-            }
-            var known = found.getLast().end() >= 0;
-            var result = new ArrayList<Track>();
-            var ids = new HashSet<Integer>();
-            var bases = new HashMap<Integer, Rational>();
-            var tags = new HashMap<Integer, Map<String, String>>();
-            var durations = new long[found.size()];
-            var linkTracks = new ArrayList<List<Track>>();
-            for (var index = 0; index < found.size(); index++) {
-                var span = found.get(index);
-                var spanTracks = new ArrayList<Track>();
-                var linkDuration = -1L;
-                for (var stream : span.link().streams) {
-                    if (stream.mapping == null || !stream.headersDone) {
-                        continue;
-                    }
-                    var lastGranule = !known ? -1 : span.granules() == null ? stream.lastGranule
-                            : span.granules().getOrDefault(stream.serial, -1L);
-                    var track = describe(stream, lastGranule);
-                    linkDuration = Math.max(linkDuration, endMicros(stream, lastGranule));
-                    spanTracks.add(track);
-                    result.add(track);
-                    ids.add(stream.index);
-                    bases.put(stream.index, track.timeBase());
-                    tags.put(stream.index, Collections.unmodifiableMap(stream.trackTags()));
+                var scanner = scan(source, limits);
+                for (var index = 0; index < scanner.links.size(); index++) {
+                    var end = index + 1 < scanner.links.size() ? scanner.links.get(index + 1).start : size;
+                    found.add(new Span(scanner.links.get(index), end, null, 0, List.of()));
                 }
-                durations[index] = linkDuration;
-                linkTracks.add(spanTracks);
+                trust(scanner.recordedPages(), scanner.recordedCount());
             }
-            if (result.isEmpty()) {
-                throw new MediaException.Malformed("no complete Ogg logical stream found");
+        } else if (size > MAX_SCANNED_BYTES && reachable) {
+            var serials = serials(firstLink);
+            var tail = tail(source, size, 0, serials, serials, false);
+            if (tail != null) {
+                found.add(new Span(firstLink, size, tail.granules(), 0, List.of()));
+                trust(tail.pages(), tail.pageCount());
+            } else {
+                found.addAll(discover(source, size, firstLink));
             }
-            var starts = new long[found.size()];
-            for (var index = 1; index < found.size(); index++) {
-                starts[index] = starts[index - 1] + Math.max(0, durations[index - 1]);
-            }
-            var total = starts[found.size() - 1] + Math.max(0, durations[found.size() - 1]);
-            this.durationMicros = known && total > 0 ? total : -1;
-            var planStarts = new long[found.size()];
-            var planIndexes = new int[found.size()];
-            var streamCount = 0;
-            var spans = new ArrayList<Span>();
-            var described = new ArrayList<OggLink>();
-            var allChapters = new ArrayList<Chapter>();
-            for (var index = 0; index < found.size(); index++) {
-                var span = found.get(index).with(starts[index], List.copyOf(linkTracks.get(index)));
-                spans.add(span);
-                planStarts[index] = span.link().start;
-                planIndexes[index] = span.link().streams.getFirst().index;
-                streamCount = Math.max(streamCount, span.link().streams.getLast().index + 1);
-                var linkDuration = known ? durations[index] : -1;
-                var linkChapters = new ArrayList<Chapter>();
-                for (var chapter : span.link().annotations.chapters(linkDuration)) {
-                    linkChapters.add(Chapter.of(chapter.startMicros() + starts[index], chapter.endMicros() + starts[index],
-                            chapter.title().orElse(null)));
+        } else {
+            found.add(new Span(firstLink, -1, null, 0, List.of()));
+        }
+        var known = found.getLast().end() >= 0;
+        var result = new ArrayList<Track>();
+        var ids = new HashSet<Integer>();
+        var bases = new HashMap<Integer, Rational>();
+        var tags = new HashMap<Integer, Map<String, String>>();
+        var durations = new long[found.size()];
+        var linkTracks = new ArrayList<List<Track>>();
+        for (var index = 0; index < found.size(); index++) {
+            var span = found.get(index);
+            var spanTracks = new ArrayList<Track>();
+            var linkDuration = -1L;
+            for (var stream : span.link().streams) {
+                if (stream.mapping == null || !stream.headersDone) {
+                    continue;
                 }
-                allChapters.addAll(linkChapters);
-                var trackList = new ArrayList<Integer>();
-                for (var track : span.tracks()) {
-                    trackList.add(track.id());
-                }
-                described.add(new OggLink(starts[index], linkDuration, trackList, span.link().metadata(), linkChapters,
-                        span.link().annotations.pictures()));
+                var lastGranule = !known ? -1 : span.granules() == null ? stream.lastGranule
+                        : span.granules().getOrDefault(stream.serial, -1L);
+                var track = describe(stream, lastGranule);
+                linkDuration = Math.max(linkDuration, endMicros(stream, lastGranule));
+                spanTracks.add(track);
+                result.add(track);
+                ids.add(stream.index);
+                bases.put(stream.index, track.timeBase());
+                tags.put(stream.index, Collections.unmodifiableMap(stream.trackTags()));
             }
-            this.plan = new OggParser.Plan(planStarts, planIndexes, streamCount);
-            this.linkStarts = starts;
-            this.describedLinks = found.size();
-            this.linkDurations = known ? durations : new long[found.size()];
-            if (!known) {
-                Arrays.fill(linkDurations, -1);
+            durations[index] = linkDuration;
+            linkTracks.add(spanTracks);
+        }
+        if (result.isEmpty()) {
+            throw new MediaException.Malformed("no complete Ogg logical stream found");
+        }
+        var starts = new long[found.size()];
+        for (var index = 1; index < found.size(); index++) {
+            starts[index] = starts[index - 1] + Math.max(0, durations[index - 1]);
+        }
+        var total = starts[found.size() - 1] + Math.max(0, durations[found.size() - 1]);
+        this.durationMicros = known && total > 0 ? total : -1;
+        var planStarts = new long[found.size()];
+        var planIndexes = new int[found.size()];
+        var streamCount = 0;
+        var spans = new ArrayList<Span>();
+        var described = new ArrayList<OggLink>();
+        var allChapters = new ArrayList<Chapter>();
+        for (var index = 0; index < found.size(); index++) {
+            var span = found.get(index).with(starts[index], List.copyOf(linkTracks.get(index)));
+            spans.add(span);
+            planStarts[index] = span.link().start;
+            planIndexes[index] = span.link().streams.getFirst().index;
+            streamCount = Math.max(streamCount, span.link().streams.getLast().index + 1);
+            var linkDuration = known ? durations[index] : -1;
+            var linkChapters = new ArrayList<Chapter>();
+            for (var chapter : span.link().annotations.chapters(linkDuration)) {
+                linkChapters.add(Chapter.of(chapter.startMicros() + starts[index], chapter.endMicros() + starts[index],
+                        chapter.title().orElse(null)));
             }
-            parser.setPlan(plan);
-            parser.setLinkStarts(starts);
-            parser.observeLinks(this::linkStarted);
-            if (trustedPages != null) {
-                parser.trustPages(trustedPages, trustedCount);
+            allChapters.addAll(linkChapters);
+            var trackList = new ArrayList<Integer>();
+            for (var track : span.tracks()) {
+                trackList.add(track.id());
             }
-            this.spans = spans;
-            this.links = List.copyOf(described);
-            this.trackList = result;
-            this.tracks = List.copyOf(result);
-            this.trackIds = ids;
-            this.timeBases = bases;
-            this.trackTags = tags;
-            this.metadata = links.getFirst().metadata();
-            this.chapters = List.copyOf(allChapters);
-            this.pictures = links.getFirst().pictures();
-            this.input = source;
-            this.size = size;
-            this.forwardOnly = ForwardOnlySource.isForwardOnly(source);
-            if (cache != null) {
-                cache.seal();
-            }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid Ogg file", exception);
+            described.add(new OggLink(starts[index], linkDuration, trackList, span.link().metadata(), linkChapters,
+                    span.link().annotations.pictures()));
+        }
+        this.plan = new OggParser.Plan(planStarts, planIndexes, streamCount);
+        this.linkStarts = starts;
+        this.describedLinks = found.size();
+        this.linkDurations = known ? durations : new long[found.size()];
+        if (!known) {
+            Arrays.fill(linkDurations, -1);
+        }
+        parser.setPlan(plan);
+        parser.setLinkStarts(starts);
+        parser.observeLinks(this::linkStarted);
+        if (trustedPages != null) {
+            parser.trustPages(trustedPages, trustedCount);
+        }
+        this.spans = spans;
+        this.links = List.copyOf(described);
+        this.trackList = result;
+        this.tracks = List.copyOf(result);
+        this.trackIds = ids;
+        this.timeBases = bases;
+        this.trackTags = tags;
+        this.metadata = links.getFirst().metadata();
+        this.chapters = List.copyOf(allChapters);
+        this.pictures = links.getFirst().pictures();
+        this.input = source;
+        this.size = size;
+        this.forwardOnly = ForwardOnlySource.isForwardOnly(source);
+        if (cache != null) {
+            cache.seal();
         }
     }
 
@@ -1134,32 +1128,26 @@ public final class OggDemuxer implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            while (true) {
-                if (filter != null) {
-                    var packet = filter.poll();
-                    if (packet != null) {
-                        return packet;
-                    }
-                    if (filter.isTransparent()) {
-                        filter = null;
-                    }
+        while (true) {
+            if (filter != null) {
+                var packet = filter.poll();
+                if (packet != null) {
+                    return packet;
                 }
-                // reading may describe a later link, which can start a filter for a seek by reading
-                var next = nextPacket();
-                if (filter == null) {
-                    return next;
-                }
-                if (next == null) {
-                    filter.finish();
-                } else {
-                    filter.offer(next);
+                if (filter.isTransparent()) {
+                    filter = null;
                 }
             }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid Ogg page", exception);
+            // reading may describe a later link, which can start a filter for a seek by reading
+            var next = nextPacket();
+            if (filter == null) {
+                return next;
+            }
+            if (next == null) {
+                filter.finish();
+            } else {
+                filter.offer(next);
+            }
         }
     }
 
@@ -1246,47 +1234,41 @@ public final class OggDemuxer implements Demuxer {
         if (!hasTimestamps()) {
             throw new UnsupportedOperationException("this Ogg file cannot seek: no stream is timestamped");
         }
-        try {
-            if (seeksByReading()) {
-                seekByReading(micros);
-                return;
-            }
-            readingTarget = Long.MIN_VALUE;
-            var span = spans.get(linkAt(micros, describedLinks));
-            var position = span.end();
-            var located = false;
-            for (var stream : span.link().streams) {
-                if (!trackIds.contains(stream.index) || !stream.mapping.timestamped()) {
-                    continue;
-                }
-                var mapping = stream.mapping;
-                var target = SeekTimes.floor(micros, mapping.timeBase())
-                        - Rational.MICROSECONDS.rescale(span.startMicros(), mapping.timeBase());
-                var page = locatePage(span, stream, target);
-                if (page[1] != -1) {
-                    var keyframe = mapping.keyframeTime(page[1]);
-                    if (keyframe < mapping.granuleToTime(page[1])) {
-                        page = locatePage(span, stream, keyframe);
-                    }
-                }
-                position = Math.min(position, page[0]);
-                located = true;
-            }
-            if (!located) {
-                position = span.link().dataStart;
-            }
-            var replacement = parserAt(span);
-            if (position > span.link().dataStart) {
-                replacement.reposition(position);
-            }
-            parser = replacement;
-            filter = new SeekFilter(span.tracks(), micros);
-            passedTracks = Set.of();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid Ogg page", exception);
+        if (seeksByReading()) {
+            seekByReading(micros);
+            return;
         }
+        readingTarget = Long.MIN_VALUE;
+        var span = spans.get(linkAt(micros, describedLinks));
+        var position = span.end();
+        var located = false;
+        for (var stream : span.link().streams) {
+            if (!trackIds.contains(stream.index) || !stream.mapping.timestamped()) {
+                continue;
+            }
+            var mapping = stream.mapping;
+            var target = SeekTimes.floor(micros, mapping.timeBase())
+                    - Rational.MICROSECONDS.rescale(span.startMicros(), mapping.timeBase());
+            var page = locatePage(span, stream, target);
+            if (page[1] != -1) {
+                var keyframe = mapping.keyframeTime(page[1]);
+                if (keyframe < mapping.granuleToTime(page[1])) {
+                    page = locatePage(span, stream, keyframe);
+                }
+            }
+            position = Math.min(position, page[0]);
+            located = true;
+        }
+        if (!located) {
+            position = span.link().dataStart;
+        }
+        var replacement = parserAt(span);
+        if (position > span.link().dataStart) {
+            replacement.reposition(position);
+        }
+        parser = replacement;
+        filter = new SeekFilter(span.tracks(), micros);
+        passedTracks = Set.of();
     }
 
     /**

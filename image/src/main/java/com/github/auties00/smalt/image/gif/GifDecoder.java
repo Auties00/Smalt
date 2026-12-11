@@ -15,7 +15,6 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.anim.SeekableAnimationReader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -88,11 +87,9 @@ public final class GifDecoder {
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading(WHAT, () -> {
-                var summary = GifSummary.scan(source, MediaLimits.DEFAULT);
-                return new ImageInfo(ImageFormat.GIF, summary.width(), summary.height(), summary.hasAlpha(),
-                        summary.frames() > 1, summary.frames(), Orientation.NORMAL);
-            });
+            var summary = GifSummary.scan(source, MediaLimits.DEFAULT);
+            return new ImageInfo(ImageFormat.GIF, summary.width(), summary.height(), summary.hasAlpha(),
+                    summary.frames() > 1, summary.frames(), Orientation.NORMAL);
         }
     }
 
@@ -156,34 +153,32 @@ public final class GifDecoder {
     private static DecodedImage decodeWhole(MediaSource source, ImageDecoderOptions options) throws IOException,
             InterruptedException {
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading(WHAT, () -> {
-                var limits = options.limits();
-                var reader = new GifReader(source, limits);
-                reader.readHeader();
-                var frame = new GifFrame();
-                var found = reader.nextFrame(frame, true);
-                var width = found ? GifSummary.canvasSide(reader.screenWidth(), frame.left, frame.width)
-                        : reader.screenWidth();
-                var height = found ? GifSummary.canvasSide(reader.screenHeight(), frame.top, frame.height)
-                        : reader.screenHeight();
-                if (width <= 0 || height <= 0) {
-                    throw new MediaException.Malformed("GIF canvas is empty");
-                }
-                LimitChecks.checkPicture(limits, width, height);
-                LimitChecks.checkAllocation(limits, (long) width * height * 4);
-                var canvas = new GifCanvas(width, height, true, limits);
-                var alpha = !found || !canvas.draw(frame) || frame.transparentIndex >= 0
-                        || !frame.covers(width, height);
-                var picture = RgbaPicture.of(width, height, width * 4, canvas.picture().pixels(), alpha);
-                var icc = reader.iccProfile();
-                var aspect = reader.aspectRatio();
-                var density = aspect == 0 ? Optional.<PixelDensity>empty()
-                        : Optional.of(PixelDensity.ofAspectRatio(64, aspect + 15));
-                var image = new DecodedImage(picture, ImageFormat.GIF, Orientation.NORMAL, width, height,
-                        Optional.ofNullable(icc), Optional.empty(), Optional.ofNullable(reader.xmp()), rgbProfile(icc),
-                        density);
-                return options.convertToSrgb() ? ImageOps.toSrgb(image) : image;
-            });
+            var limits = options.limits();
+            var reader = new GifReader(source, limits);
+            reader.readHeader();
+            var frame = new GifFrame();
+            var found = reader.nextFrame(frame, true);
+            var width = found ? GifSummary.canvasSide(reader.screenWidth(), frame.left, frame.width)
+                    : reader.screenWidth();
+            var height = found ? GifSummary.canvasSide(reader.screenHeight(), frame.top, frame.height)
+                    : reader.screenHeight();
+            if (width <= 0 || height <= 0) {
+                throw new MediaException.Malformed("GIF canvas is empty");
+            }
+            LimitChecks.checkPicture(limits, width, height);
+            LimitChecks.checkAllocation(limits, (long) width * height * 4);
+            var canvas = new GifCanvas(width, height, true, limits);
+            var alpha = !found || !canvas.draw(frame) || frame.transparentIndex >= 0
+                    || !frame.covers(width, height);
+            var picture = RgbaPicture.of(width, height, width * 4, canvas.picture().pixels(), alpha);
+            var icc = reader.iccProfile();
+            var aspect = reader.aspectRatio();
+            var density = aspect == 0 ? Optional.<PixelDensity>empty()
+                    : Optional.of(PixelDensity.ofAspectRatio(64, aspect + 15));
+            var image = new DecodedImage(picture, ImageFormat.GIF, Orientation.NORMAL, width, height,
+                    Optional.ofNullable(icc), Optional.empty(), Optional.ofNullable(reader.xmp()), rgbProfile(icc),
+                    density);
+            return options.convertToSrgb() ? ImageOps.toSrgb(image) : image;
         }
     }
 
@@ -226,17 +221,15 @@ public final class GifDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading(WHAT, () -> {
-                var reader = new GifReader(source, options.limits());
-                var texts = new ArrayList<GifPlainText>();
-                reader.collectPlainTexts(texts);
-                reader.readHeader();
-                var frame = new GifFrame();
-                while (reader.nextFrame(frame, false)) {
-                    // the images are skipped
-                }
-                return List.copyOf(texts);
-            });
+            var reader = new GifReader(source, options.limits());
+            var texts = new ArrayList<GifPlainText>();
+            reader.collectPlainTexts(texts);
+            reader.readHeader();
+            var frame = new GifFrame();
+            while (reader.nextFrame(frame, false)) {
+                // the images are skipped
+            }
+            return List.copyOf(texts);
         }
     }
 
@@ -302,17 +295,15 @@ public final class GifDecoder {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.reading(WHAT, () -> {
-            var limits = options.limits();
-            var summary = GifSummary.scan(source, limits);
-            LimitChecks.checkPicture(limits, summary.width(), summary.height());
-            LimitChecks.checkAllocation(limits, (long) summary.width() * summary.height() * 4);
-            LimitChecks.checkFrames(limits, summary.frames());
-            return SeekableAnimationReader.of(() -> {
-                var reader = new GifReader(source, limits);
-                reader.readHeader();
-                return new GifAnimationReader(reader, summary, limits);
-            });
+        var limits = options.limits();
+        var summary = GifSummary.scan(source, limits);
+        LimitChecks.checkPicture(limits, summary.width(), summary.height());
+        LimitChecks.checkAllocation(limits, (long) summary.width() * summary.height() * 4);
+        LimitChecks.checkFrames(limits, summary.frames());
+        return SeekableAnimationReader.of(() -> {
+            var reader = new GifReader(source, limits);
+            reader.readHeader();
+            return new GifAnimationReader(reader, summary, limits);
         });
     }
 }

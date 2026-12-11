@@ -174,17 +174,13 @@ public final class ImageOps {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(upsampling, "upsampling");
-            try {
-                return switch (picture) {
-                    case RgbaPicture rgba -> rgba;
-                    case Rgba16Picture rgba -> HighDepth.toEightBit(rgba);
-                    case YuvPicture yuv -> yuvToRgba(yuv, upsampling, PictureBuffers.FRESH);
-                    case Yuv16Picture yuv -> DeepColor.toRgba(yuv, upsampling);
-                    case ChannelPicture channels -> (RgbaPicture) ChannelOps.toPacked(channels, false);
-                };
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return switch (picture) {
+                case RgbaPicture rgba -> rgba;
+                case Rgba16Picture rgba -> HighDepth.toEightBit(rgba);
+                case YuvPicture yuv -> yuvToRgba(yuv, upsampling, PictureBuffers.FRESH);
+                case Yuv16Picture yuv -> DeepColor.toRgba(yuv, upsampling);
+                case ChannelPicture channels -> (RgbaPicture) ChannelOps.toPacked(channels, false);
+            };
         }
     }
 
@@ -270,23 +266,19 @@ public final class ImageOps {
             Objects.requireNonNull(format, "format");
             Objects.requireNonNull(color, "color");
             Objects.requireNonNull(downsampling, "downsampling");
-            try {
-                return switch (picture) {
-                    case RgbaPicture rgba -> rgbaToYuv(rgba, format, color, downsampling, buffers);
-                    case Rgba16Picture rgba -> HighDepth.toEightBit(DeepColor.fromPacked(rgba, format, color, 8,
-                            downsampling == ChromaDownsampling.ALPHA_WEIGHTED));
-                    case YuvPicture yuv -> yuvToYuv(yuv, format, color, downsampling, buffers);
-                    case Yuv16Picture yuv -> HighDepth.toEightBit(DeepColor.convert(yuv, format, color, 8,
-                            downsampling == ChromaDownsampling.ALPHA_WEIGHTED));
-                    case Channel8Picture channels -> rgbaToYuv((RgbaPicture) ChannelOps.toPacked(channels, false),
-                            format, color, downsampling, buffers);
-                    case ChannelPicture channels -> HighDepth.toEightBit(DeepColor.fromPacked(
-                            (Rgba16Picture) ChannelOps.toPacked(channels, true), format, color, 8,
-                            downsampling == ChromaDownsampling.ALPHA_WEIGHTED));
-                };
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return switch (picture) {
+                case RgbaPicture rgba -> rgbaToYuv(rgba, format, color, downsampling, buffers);
+                case Rgba16Picture rgba -> HighDepth.toEightBit(DeepColor.fromPacked(rgba, format, color, 8,
+                        downsampling == ChromaDownsampling.ALPHA_WEIGHTED));
+                case YuvPicture yuv -> yuvToYuv(yuv, format, color, downsampling, buffers);
+                case Yuv16Picture yuv -> HighDepth.toEightBit(DeepColor.convert(yuv, format, color, 8,
+                        downsampling == ChromaDownsampling.ALPHA_WEIGHTED));
+                case Channel8Picture channels -> rgbaToYuv((RgbaPicture) ChannelOps.toPacked(channels, false),
+                        format, color, downsampling, buffers);
+                case ChannelPicture channels -> HighDepth.toEightBit(DeepColor.fromPacked(
+                        (Rgba16Picture) ChannelOps.toPacked(channels, true), format, color, 8,
+                        downsampling == ChromaDownsampling.ALPHA_WEIGHTED));
+            };
         }
     }
 
@@ -340,17 +332,13 @@ public final class ImageOps {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(upsampling, "upsampling");
-            try {
-                return switch (picture) {
-                    case Rgba16Picture rgba -> rgba;
-                    case RgbaPicture rgba -> HighDepth.toSixteenBit(rgba);
-                    case Yuv16Picture yuv -> DeepColor.toRgba16(yuv, upsampling);
-                    case YuvPicture yuv -> DeepColor.toRgba16(HighDepth.toBitDepth(yuv, 8), upsampling);
-                    case ChannelPicture channels -> (Rgba16Picture) ChannelOps.toPacked(channels, true);
-                };
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return switch (picture) {
+                case Rgba16Picture rgba -> rgba;
+                case RgbaPicture rgba -> HighDepth.toSixteenBit(rgba);
+                case Yuv16Picture yuv -> DeepColor.toRgba16(yuv, upsampling);
+                case YuvPicture yuv -> DeepColor.toRgba16(HighDepth.toBitDepth(yuv, 8), upsampling);
+                case ChannelPicture channels -> (Rgba16Picture) ChannelOps.toPacked(channels, true);
+            };
         }
     }
 
@@ -426,19 +414,15 @@ public final class ImageOps {
             Objects.requireNonNull(downsampling, "downsampling");
             requireBitDepth(bitDepth);
             var weighted = downsampling == ChromaDownsampling.ALPHA_WEIGHTED;
-            try {
-                return switch (picture) {
-                    case RgbaPicture rgba -> DeepColor.fromPacked(rgba, format, color, bitDepth, weighted);
-                    case Rgba16Picture rgba -> DeepColor.fromPacked(rgba, format, color, bitDepth, weighted);
-                    case Yuv16Picture yuv -> DeepColor.convert(yuv, format, color, bitDepth, weighted);
-                    case YuvPicture yuv -> DeepColor.convert(HighDepth.toBitDepth(yuv, 8), format, color, bitDepth,
-                            weighted);
-                    case ChannelPicture channels -> DeepColor.fromPacked(
-                            (Rgba16Picture) ChannelOps.toPacked(channels, true), format, color, bitDepth, weighted);
-                };
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return switch (picture) {
+                case RgbaPicture rgba -> DeepColor.fromPacked(rgba, format, color, bitDepth, weighted);
+                case Rgba16Picture rgba -> DeepColor.fromPacked(rgba, format, color, bitDepth, weighted);
+                case Yuv16Picture yuv -> DeepColor.convert(yuv, format, color, bitDepth, weighted);
+                case YuvPicture yuv -> DeepColor.convert(HighDepth.toBitDepth(yuv, 8), format, color, bitDepth,
+                        weighted);
+                case ChannelPicture channels -> DeepColor.fromPacked(
+                        (Rgba16Picture) ChannelOps.toPacked(channels, true), format, color, bitDepth, weighted);
+            };
         }
     }
 
@@ -506,11 +490,7 @@ public final class ImageOps {
             if (width == picture.width() && height == picture.height()) {
                 return picture;
             }
-            try {
-                return resample(picture, 0, 0, picture.width(), picture.height(), width, height, options);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return resample(picture, 0, 0, picture.width(), picture.height(), width, height, options);
         }
     }
 
@@ -535,11 +515,7 @@ public final class ImageOps {
             if (orientation == Orientation.NORMAL) {
                 return picture;
             }
-            try {
-                return Orienter.orient(picture, orientation);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Orienter.orient(picture, orientation);
         }
     }
 
@@ -570,11 +546,7 @@ public final class ImageOps {
             if (x == 0 && y == 0 && width == picture.width() && height == picture.height()) {
                 return picture;
             }
-            try {
-                return Geometry.crop(picture, x, y, width, height);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Geometry.crop(picture, x, y, width, height);
         }
     }
 
@@ -619,11 +591,7 @@ public final class ImageOps {
             Objects.requireNonNull(picture, "picture");
             requirePositive(canvasWidth, canvasHeight);
             OpChecks.checkResult(picture, canvasWidth, canvasHeight);
-            try {
-                return Geometry.pad(Canvas.toPacked(picture), canvasWidth, canvasHeight, x, y, argbBackground);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Geometry.pad(Canvas.toPacked(picture), canvasWidth, canvasHeight, x, y, argbBackground);
         }
     }
 
@@ -651,11 +619,7 @@ public final class ImageOps {
             if (!picture.hasAlpha()) {
                 return picture;
             }
-            try {
-                return Geometry.flatten(picture, rgbBackground & 0xFFFFFF);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Geometry.flatten(picture, rgbBackground & 0xFFFFFF);
         }
     }
 
@@ -671,11 +635,7 @@ public final class ImageOps {
     public static boolean isOpaque(Picture picture) {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                return Geometry.isOpaque(picture);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Geometry.isOpaque(picture);
         }
     }
 
@@ -789,13 +749,9 @@ public final class ImageOps {
                 fittedHeight = boxHeight;
                 fittedWidth = Math.min(boxWidth, scaleEdge(width, boxHeight, height));
             }
-            try {
-                var fitted = resize(Canvas.toPacked(picture), fittedWidth, fittedHeight, options);
-                return Geometry.pad(fitted, boxWidth, boxHeight, (boxWidth - fittedWidth) / 2,
-                        (boxHeight - fittedHeight) / 2, argbBackground);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            var fitted = resize(Canvas.toPacked(picture), fittedWidth, fittedHeight, options);
+            return Geometry.pad(fitted, boxWidth, boxHeight, (boxWidth - fittedWidth) / 2,
+                    (boxHeight - fittedHeight) / 2, argbBackground);
         }
     }
 
@@ -846,11 +802,7 @@ public final class ImageOps {
             if (square == side) {
                 return crop(picture, x, y, square, square);
             }
-            try {
-                return resample(picture, x, y, square, square, side, side, options);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return resample(picture, x, y, square, square, side, side, options);
         }
     }
 
@@ -911,11 +863,7 @@ public final class ImageOps {
             if (!Double.isFinite(degrees)) {
                 throw new IllegalArgumentException("angle " + degrees + " is not finite");
             }
-            try {
-                return Rotation.rotate(picture, degrees, interpolation, canvas, argbBackground);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Rotation.rotate(picture, degrees, interpolation, canvas, argbBackground);
         }
     }
 
@@ -1001,13 +949,9 @@ public final class ImageOps {
             if (!transform.isInvertible()) {
                 throw new IllegalArgumentException("the affine transform " + transform + " is not invertible");
             }
-            try {
-                var packed = Canvas.toPacked(picture);
-                return Rotation.warp(packed, transform.inverse(), width, height, interpolation, argbBackground,
-                        packed.hasAlpha() || argbBackground >>> 24 != 255);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            var packed = Canvas.toPacked(picture);
+            return Rotation.warp(packed, transform.inverse(), width, height, interpolation, argbBackground,
+                    packed.hasAlpha() || argbBackground >>> 24 != 255);
         }
     }
 
@@ -1129,13 +1073,9 @@ public final class ImageOps {
             Objects.requireNonNull(interpolation, "interpolation");
             requirePositive(width, height);
             OpChecks.checkResult(picture, width, height);
-            try {
-                var packed = Canvas.toPacked(picture);
-                return Rotation.warp(packed, map, width, height, interpolation, argbBackground,
-                        packed.hasAlpha() || argbBackground >>> 24 != 255);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            var packed = Canvas.toPacked(picture);
+            return Rotation.warp(packed, map, width, height, interpolation, argbBackground,
+                    packed.hasAlpha() || argbBackground >>> 24 != 255);
         }
     }
 
@@ -1176,24 +1116,20 @@ public final class ImageOps {
             throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                var packed = Canvas.toPacked(picture);
-                var selected = mask == null ? null : Tone.selection(mask, packed.width(), packed.height());
-                var histograms = Tone.histograms(packed, selected);
-                var channels = packed.hasAlpha() ? 4 : 3;
-                var bins = histograms[0].length;
-                var counts = new long[channels * bins];
-                for (var c = 0; c < channels; c++) {
-                    System.arraycopy(histograms[c], 0, counts, c * bins, bins);
-                }
-                long pixels = 0;
-                for (var count : histograms[0]) {
-                    pixels += count;
-                }
-                return new Histogram(counts, channels, bins, pixels);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
+            var packed = Canvas.toPacked(picture);
+            var selected = mask == null ? null : Tone.selection(mask, packed.width(), packed.height());
+            var histograms = Tone.histograms(packed, selected);
+            var channels = packed.hasAlpha() ? 4 : 3;
+            var bins = histograms[0].length;
+            var counts = new long[channels * bins];
+            for (var c = 0; c < channels; c++) {
+                System.arraycopy(histograms[c], 0, counts, c * bins, bins);
             }
+            long pixels = 0;
+            for (var count : histograms[0]) {
+                pixels += count;
+            }
+            return new Histogram(counts, channels, bins, pixels);
         }
     }
 
@@ -1215,11 +1151,7 @@ public final class ImageOps {
     public static List<ChannelPicture> split(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                return ChannelSplit.split(picture);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ChannelSplit.split(picture);
         }
     }
 
@@ -1245,11 +1177,7 @@ public final class ImageOps {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(layout, "layout");
             var copy = List.copyOf(channels);
-            try {
-                return ChannelSplit.merge(layout, copy);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ChannelSplit.merge(layout, copy);
         }
     }
 
@@ -1279,12 +1207,8 @@ public final class ImageOps {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(alpha, "alpha");
-            try {
-                return ChannelSplit.putAlpha(picture,
-                        ChannelSplit.alphaValues(alpha, picture.width(), picture.height()));
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ChannelSplit.putAlpha(picture,
+                    ChannelSplit.alphaValues(alpha, picture.width(), picture.height()));
         }
     }
 
@@ -1307,13 +1231,9 @@ public final class ImageOps {
         }
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                OpChecks.checkArray((long) picture.width() * picture.height());
-                return ChannelSplit.putAlpha(picture,
-                        ChannelSplit.Values.uniform(alpha, picture.width() * picture.height()));
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            OpChecks.checkArray((long) picture.width() * picture.height());
+            return ChannelSplit.putAlpha(picture,
+                    ChannelSplit.Values.uniform(alpha, picture.width() * picture.height()));
         }
     }
 
@@ -1426,11 +1346,7 @@ public final class ImageOps {
                         + " is too large");
             }
             OpChecks.checkResult(picture, (int) width, (int) height);
-            try {
-                return Canvas.place(Canvas.toPacked(picture), (int) width, (int) height, left, top, mode, argbBackground);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Canvas.place(Canvas.toPacked(picture), (int) width, (int) height, left, top, mode, argbBackground);
         }
     }
 
@@ -1467,11 +1383,7 @@ public final class ImageOps {
             if (x <= 0 && y <= 0 && (long) width - x <= picture.width() && (long) height - y <= picture.height()) {
                 return crop(picture, -x, -y, width, height);
             }
-            try {
-                return Canvas.place(Canvas.toPacked(picture), width, height, x, y, ExtendMode.BACKGROUND, argbBackground);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Canvas.place(Canvas.toPacked(picture), width, height, x, y, ExtendMode.BACKGROUND, argbBackground);
         }
     }
 
@@ -1529,12 +1441,8 @@ public final class ImageOps {
             if (region.width() == width && region.height() == height) {
                 return crop(picture, region.x(), region.y(), width, height);
             }
-            try {
-                return resample(picture, region.x(), region.y(), region.width(), region.height(), width, height,
-                        options);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return resample(picture, region.x(), region.y(), region.width(), region.height(), width, height,
+                    options);
         }
     }
 
@@ -1567,11 +1475,7 @@ public final class ImageOps {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(strategy, "strategy");
             requirePositive(aspectWidth, aspectHeight);
-            try {
-                return SmartCrop.find(picture, aspectWidth, aspectHeight, strategy);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return SmartCrop.find(picture, aspectWidth, aspectHeight, strategy);
         }
     }
 
@@ -1619,15 +1523,11 @@ public final class ImageOps {
     public static YuvPicture toEightBit(Yuv16Picture picture) {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                if (YcgcoR.applies(picture.color().matrix())) {
-                    return HighDepth.toEightBit(DeepColor.convert(picture, picture.chromaFormat(), picture.color(), 8,
-                            false));
-                }
-                return HighDepth.toEightBit(picture);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
+            if (YcgcoR.applies(picture.color().matrix())) {
+                return HighDepth.toEightBit(DeepColor.convert(picture, picture.chromaFormat(), picture.color(), 8,
+                        false));
             }
+            return HighDepth.toEightBit(picture);
         }
     }
 
@@ -1640,11 +1540,7 @@ public final class ImageOps {
     public static RgbaPicture toEightBit(Rgba16Picture picture) {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                return HighDepth.toEightBit(picture);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return HighDepth.toEightBit(picture);
         }
     }
 
@@ -1670,15 +1566,11 @@ public final class ImageOps {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireBitDepth(bitDepth);
-            try {
-                if (YcgcoR.applies(picture.color().matrix())) {
-                    return DeepColor.convert(HighDepth.toBitDepth(picture, 8), picture.chromaFormat(),
-                            picture.color(), bitDepth, false);
-                }
-                return HighDepth.toBitDepth(picture, bitDepth);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
+            if (YcgcoR.applies(picture.color().matrix())) {
+                return DeepColor.convert(HighDepth.toBitDepth(picture, 8), picture.chromaFormat(),
+                        picture.color(), bitDepth, false);
             }
+            return HighDepth.toBitDepth(picture, bitDepth);
         }
     }
 
@@ -1704,14 +1596,10 @@ public final class ImageOps {
             if (picture.bitDepth() == bitDepth) {
                 return picture;
             }
-            try {
-                if (YcgcoR.applies(picture.color().matrix())) {
-                    return DeepColor.convert(picture, picture.chromaFormat(), picture.color(), bitDepth, false);
-                }
-                return HighDepth.toBitDepth(picture, bitDepth);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
+            if (YcgcoR.applies(picture.color().matrix())) {
+                return DeepColor.convert(picture, picture.chromaFormat(), picture.color(), bitDepth, false);
             }
+            return HighDepth.toBitDepth(picture, bitDepth);
         }
     }
 
@@ -1726,11 +1614,7 @@ public final class ImageOps {
     public static Rgba16Picture toSixteenBit(RgbaPicture picture) {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                return HighDepth.toSixteenBit(picture);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return HighDepth.toSixteenBit(picture);
         }
     }
 
@@ -1750,11 +1634,7 @@ public final class ImageOps {
     public static Channel8Picture toChannel8(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                return ChannelOps.toChannel8(picture);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ChannelOps.toChannel8(picture);
         }
     }
 
@@ -1774,11 +1654,7 @@ public final class ImageOps {
     public static Channel16Picture toChannel16(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                return ChannelOps.toChannel16(picture);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ChannelOps.toChannel16(picture);
         }
     }
 
@@ -1799,11 +1675,7 @@ public final class ImageOps {
     public static ChannelFloatPicture toChannelFloat(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
-            try {
-                return ChannelOps.toChannelFloat(picture);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ChannelOps.toChannelFloat(picture);
         }
     }
 
@@ -1889,11 +1761,7 @@ public final class ImageOps {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(transform, "transform");
-            try {
-                return ManagedColor.convert(picture, transform);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ManagedColor.convert(picture, transform);
         }
     }
 
@@ -1935,11 +1803,7 @@ public final class ImageOps {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
-            try {
-                return ManagedColor.toSrgb(picture, options);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ManagedColor.toSrgb(picture, options);
         }
     }
 
@@ -1972,11 +1836,7 @@ public final class ImageOps {
             throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(image, "image");
-            try {
-                return ManagedColor.toSrgb(image, ColorTransformOptions.defaults());
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return ManagedColor.toSrgb(image, ColorTransformOptions.defaults());
         }
     }
 
@@ -1995,11 +1855,7 @@ public final class ImageOps {
             if (tolerance < 0 || tolerance > 255) {
                 throw new IllegalArgumentException("tolerance " + tolerance + " is outside 0..255");
             }
-            try {
-                return Canvas.contentBounds(Canvas.toPacked(picture), argb, tolerance);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Canvas.contentBounds(Canvas.toPacked(picture), argb, tolerance);
         }
     }
 

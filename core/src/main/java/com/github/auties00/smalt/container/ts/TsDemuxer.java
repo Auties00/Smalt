@@ -415,51 +415,45 @@ public final class TsDemuxer implements Demuxer {
         Objects.requireNonNull(options, "options");
         this.limits = options.limits();
         this.sampleAesKeys = options.sampleAesKeys();
-        try {
-            this.geometry = locate(source);
-            if (geometry == null) {
-                throw new MediaException.Malformed("no MPEG transport stream packets found");
+        this.geometry = locate(source);
+        if (geometry == null) {
+            throw new MediaException.Malformed("no MPEG transport stream packets found");
+        }
+        var probe = new Probe(options);
+        probe.run();
+        this.programs = List.copyOf(probe.programs());
+        this.exposed = List.copyOf(probe.selected);
+        this.program = exposed.getFirst();
+        var frozen = new LinkedHashMap<Integer, List<MapVersion>>();
+        probeVersions.forEach((number, list) -> frozen.put(number, List.copyOf(list)));
+        this.versions = Collections.unmodifiableMap(frozen);
+        var described = new LinkedHashMap<Integer, ElementaryParser>();
+        var trackList = new ArrayList<Track>();
+        for (var parser : probe.parsers.values()) {
+            if (parser.configured()) {
+                described.put(parser.trackId(), parser);
+                trackList.add(parser.track());
             }
-            var probe = new Probe(options);
-            probe.run();
-            this.programs = List.copyOf(probe.programs());
-            this.exposed = List.copyOf(probe.selected);
-            this.program = exposed.getFirst();
-            var frozen = new LinkedHashMap<Integer, List<MapVersion>>();
-            probeVersions.forEach((number, list) -> frozen.put(number, List.copyOf(list)));
-            this.versions = Collections.unmodifiableMap(frozen);
-            var described = new LinkedHashMap<Integer, ElementaryParser>();
-            var trackList = new ArrayList<Track>();
-            for (var parser : probe.parsers.values()) {
-                if (parser.configured()) {
-                    described.put(parser.trackId(), parser);
-                    trackList.add(parser.track());
-                }
-            }
-            if (trackList.isEmpty()) {
-                throw new MediaException.Malformed("the transport stream program has no recognized elementary stream");
-            }
-            this.parsers = Collections.unmodifiableMap(described);
-            this.tracks = List.copyOf(trackList);
-            for (var list : versions.values()) {
-                for (var version : list) {
-                    for (var entry : version.entries()) {
-                        if (described.containsKey(entry.trackId())) {
-                            exposedPids.add(entry.pid());
-                            trackPrograms.putIfAbsent(entry.trackId(), version.pmt().number());
-                        }
+        }
+        if (trackList.isEmpty()) {
+            throw new MediaException.Malformed("the transport stream program has no recognized elementary stream");
+        }
+        this.parsers = Collections.unmodifiableMap(described);
+        this.tracks = List.copyOf(trackList);
+        for (var list : versions.values()) {
+            for (var version : list) {
+                for (var entry : version.entries()) {
+                    if (described.containsKey(entry.trackId())) {
+                        exposedPids.add(entry.pid());
+                        trackPrograms.putIfAbsent(entry.trackId(), version.pmt().number());
                     }
                 }
             }
-            this.origin = probe.origin(tracks);
-            this.service = probe.uses(TsDescriptors.SDT_PID) ? null : readService(options.probeBytes());
-            this.durationMicros = measureDuration();
-            restart(geometry.first(), TsClock.NONE);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid MPEG transport stream: " + exception, exception);
         }
+        this.origin = probe.origin(tracks);
+        this.service = probe.uses(TsDescriptors.SDT_PID) ? null : readService(options.probeBytes());
+        this.durationMicros = measureDuration();
+        restart(geometry.first(), TsClock.NONE);
     }
 
     /**
@@ -2101,31 +2095,25 @@ public final class TsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            if (filter != null) {
-                while (true) {
-                    var packet = filter.poll();
-                    if (packet != null) {
-                        return packet;
-                    }
-                    if (filter.isTransparent()) {
-                        filter = null;
-                        return nextPacket();
-                    }
-                    var next = nextPacket();
-                    if (next == null) {
-                        filter.finish();
-                    } else {
-                        filter.offer(next);
-                    }
+        if (filter != null) {
+            while (true) {
+                var packet = filter.poll();
+                if (packet != null) {
+                    return packet;
+                }
+                if (filter.isTransparent()) {
+                    filter = null;
+                    return nextPacket();
+                }
+                var next = nextPacket();
+                if (next == null) {
+                    filter.finish();
+                } else {
+                    filter.offer(next);
                 }
             }
-            return nextPacket();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt MPEG transport stream: " + exception, exception);
         }
+        return nextPacket();
     }
 
     /**
@@ -2175,32 +2163,26 @@ public final class TsDemuxer implements Demuxer {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("mpeg-ts demuxing cannot seek a source of unknown size");
         }
-        try {
-            var target = Math.max(0, micros);
-            if (target == 0) {
-                restart(geometry.first(), TsClock.NONE);
-                filter = null;
-                return;
-            }
-            var targetTicks = Math.floorDiv(target * 9, 100);
-            var start = geometry.first();
-            var backoff = FIRST_BACKOFF;
-            Search search;
-            while (true) {
-                start = bisect(targetTicks - backoff);
-                search = search(start, targetTicks);
-                if (!search.needsEarlier || start == geometry.first()) {
-                    break;
-                }
-                backoff = backoff * 3;
-            }
-            restart(search.restart >= 0 ? search.restart : start, origin + targetTicks);
-            filter = new SeekFilter(tracks, target);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt MPEG transport stream: " + exception, exception);
+        var target = Math.max(0, micros);
+        if (target == 0) {
+            restart(geometry.first(), TsClock.NONE);
+            filter = null;
+            return;
         }
+        var targetTicks = Math.floorDiv(target * 9, 100);
+        var start = geometry.first();
+        var backoff = FIRST_BACKOFF;
+        Search search;
+        while (true) {
+            start = bisect(targetTicks - backoff);
+            search = search(start, targetTicks);
+            if (!search.needsEarlier || start == geometry.first()) {
+                break;
+            }
+            backoff = backoff * 3;
+        }
+        restart(search.restart >= 0 ? search.restart : start, origin + targetTicks);
+        filter = new SeekFilter(tracks, target);
     }
 
     /**

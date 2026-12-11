@@ -6,7 +6,6 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.IoSupplier;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -58,18 +57,6 @@ final class ImageFiles {
             default -> throw new MediaException.Unsupported.Feature(format.name().toLowerCase(Locale.ROOT),
                     "metadata of " + format.name().toLowerCase(Locale.ROOT) + " files cannot be read");
         };
-    }
-
-    /**
-     * Runs an operation on an image file under the decoder policy of {@link Guards}: runtime
-     * failures caused by corrupt input become {@link MediaException.Malformed}.
-     *
-     * @param operation the work to run
-     * @param <T> the result type
-     * @return the result
-     */
-    static <T> T guard(IoSupplier<T> operation) throws IOException, InterruptedException {
-        return Guards.reading("image structure", operation);
     }
 
     /**

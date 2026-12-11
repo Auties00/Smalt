@@ -6,7 +6,6 @@ import com.github.auties00.smalt.internal.caption.CaptionStream;
 import com.github.auties00.smalt.internal.caption.CaptionTimeline;
 import com.github.auties00.smalt.internal.caption.Cea608Decoder;
 import com.github.auties00.smalt.internal.caption.Cea708Decoder;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.subtitle.AssEvents;
 import com.github.auties00.smalt.internal.subtitle.AssScript;
 import com.github.auties00.smalt.internal.subtitle.Markup;
@@ -328,10 +327,7 @@ public final class SubtitleDecoder {
         if (captions != null) {
             requested = markup;
             completed.clear();
-            Guards.malformed(track.codec().displayName() + " packet", () -> {
-                captions.decode(packet.data(), start);
-                return null;
-            });
+            captions.decode(packet.data(), start);
             var result = List.copyOf(completed);
             completed.clear();
             return result;

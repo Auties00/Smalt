@@ -8,7 +8,6 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.heif.HeifPictures;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.plane.Narrow;
@@ -520,25 +519,19 @@ public final class HevcDecoder implements VideoDecoder {
         if (config == null || config.length == 0) {
             return 0;
         }
-        try {
-            if (NalRecords.looksLikeHevc(config)) {
-                var record = NalRecords.parseHevcStrict(config);
-                engine.beginPacket(Packet.NO_TIMESTAMP, 0);
-                for (var unit : record.parameterSets()) {
-                    engine.decodeNal(unit, 0, unit.length);
-                }
-                return record.lengthSize();
+        if (NalRecords.looksLikeHevc(config)) {
+            var record = NalRecords.parseHevcStrict(config);
+            engine.beginPacket(Packet.NO_TIMESTAMP, 0);
+            for (var unit : record.parameterSets()) {
+                engine.decodeNal(unit, 0, unit.length);
             }
-            if (NalUnits.looksLikeAnnexB(config)) {
-                engine.beginPacket(Packet.NO_TIMESTAMP, 0);
-                NalUnits.forEachAnnexB(config, engine::decodeNal);
-            }
-            return 0;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt HEVCDecoderConfigurationRecord", exception);
+            return record.lengthSize();
         }
+        if (NalUnits.looksLikeAnnexB(config)) {
+            engine.beginPacket(Packet.NO_TIMESTAMP, 0);
+            NalUnits.forEachAnnexB(config, engine::decodeNal);
+        }
+        return 0;
     }
 
     /**
@@ -563,8 +556,8 @@ public final class HevcDecoder implements VideoDecoder {
             } else {
                 NalUnits.forEachAnnexB(data, engine::decodeNal);
             }
-        } catch (RuntimeException exception) {
-            failure = Guards.translate("HEVC packet", exception);
+        } catch (MediaException exception) {
+            failure = exception;
         }
         output.open();
     }
@@ -587,14 +580,14 @@ public final class HevcDecoder implements VideoDecoder {
             while (ready.isEmpty() && convertNext()) {
                 // some pictures complete no frame, some several
             }
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             while (engine.next() != null) {
                 // returns the pictures still due to the engine
             }
             ready.clear();
             finishing = false;
             failure = null;
-            throw Guards.translate("HEVC packet", exception);
+            throw exception;
         }
         var frame = ready.poll();
         if (frame != null) {
@@ -646,8 +639,8 @@ public final class HevcDecoder implements VideoDecoder {
         output.requireDrained();
         try (var _ = ParallelBands.operation(operation)) {
             engine.flush();
-        } catch (RuntimeException exception) {
-            failure = Guards.translate("HEVC stream", exception);
+        } catch (MediaException exception) {
+            failure = exception;
         }
         finishing = true;
         output.open();

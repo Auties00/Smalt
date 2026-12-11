@@ -708,21 +708,15 @@ public final class SequenceReader implements AnimationReader {
         if (exhausted) {
             return null;
         }
-        try {
-            wide = highBitDepth;
-            var next = color.next();
-            if (next == null) {
-                return null;
-            }
-            LimitChecks.checkFrames(limits, frames + 1L);
-            var frame = frame(next, alphaOf(next));
-            frames++;
-            return frame;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed HEIC sequence", exception);
+        wide = highBitDepth;
+        var next = color.next();
+        if (next == null) {
+            return null;
         }
+        LimitChecks.checkFrames(limits, frames + 1L);
+        var frame = frame(next, alphaOf(next));
+        frames++;
+        return frame;
     }
 
     /**
@@ -800,13 +794,7 @@ public final class SequenceReader implements AnimationReader {
      */
     @Override
     public void seek(long micros) throws IOException, InterruptedException {
-        try {
-            seekFrom(Math.max(0, micros));
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed HEIC sequence", exception);
-        }
+        seekFrom(Math.max(0, micros));
     }
 
     /**

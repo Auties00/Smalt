@@ -809,16 +809,13 @@ public final class Mp4Demuxer implements Demuxer {
                     "timecode"), TimecodeTags.firstVideo(tracks));
             this.mixedSources = Arrays.stream(active).anyMatch(Mp4Demuxer::hasMixedSources);
             rewind();
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             try {
                 external.close();
             } catch (RuntimeException closing) {
                 exception.addSuppressed(closing);
             }
-            if (exception instanceof MediaException failure) {
-                throw failure;
-            }
-            throw new MediaException.Malformed("corrupt ISO base media file: " + exception, exception);
+            throw exception;
         }
     }
 
@@ -2020,39 +2017,33 @@ public final class Mp4Demuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        try {
-            loadAllFragments();
-            var starts = new int[active.length];
+        loadAllFragments();
+        var starts = new int[active.length];
+        for (var index = 0; index < active.length; index++) {
+            starts[index] = startSample(active[index], micros);
+        }
+        if (forwardOnly && !mixedSources) {
+            var lowest = Long.MAX_VALUE;
             for (var index = 0; index < active.length; index++) {
-                starts[index] = startSample(active[index], micros);
-            }
-            if (forwardOnly && !mixedSources) {
-                var lowest = Long.MAX_VALUE;
-                for (var index = 0; index < active.length; index++) {
-                    var track = active[index];
-                    if (starts[index] < track.samples.count && sourceOf(track, starts[index]) == null) {
-                        lowest = Math.min(lowest, track.samples.offsets[starts[index]]);
-                    }
-                }
-                if (lowest < released && !isHeld(lowest)) {
-                    throw new MediaException.Unsupported.Feature("seek", "seeking to " + micros
-                            + " us needs the bytes at"
-                            + " offset " + lowest + ", which a source read once no longer holds");
+                var track = active[index];
+                if (starts[index] < track.samples.count && sourceOf(track, starts[index]) == null) {
+                    lowest = Math.min(lowest, track.samples.offsets[starts[index]]);
                 }
             }
-            pendingCues.clear();
-            System.arraycopy(starts, 0, cursors, 0, starts.length);
-            resetDescriptions();
-            heapSize = 0;
-            for (var index = 0; index < active.length; index++) {
-                if (cursors[index] < active[index].samples.count) {
-                    heapPush(index);
-                }
+            if (lowest < released && !isHeld(lowest)) {
+                throw new MediaException.Unsupported.Feature("seek", "seeking to " + micros
+                        + " us needs the bytes at"
+                        + " offset " + lowest + ", which a source read once no longer holds");
             }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt ISO base media file: " + exception, exception);
+        }
+        pendingCues.clear();
+        System.arraycopy(starts, 0, cursors, 0, starts.length);
+        resetDescriptions();
+        heapSize = 0;
+        for (var index = 0; index < active.length; index++) {
+            if (cursors[index] < active[index].samples.count) {
+                heapPush(index);
+            }
         }
     }
 
@@ -2113,32 +2104,26 @@ public final class Mp4Demuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            while (true) {
-                var pending = pendingCues.pollFirst();
-                if (pending != null) {
-                    return pending;
-                }
-                var packet = nextPacket();
-                if (packet != null && !quickTimeTextTracks.isEmpty() && quickTimeTextTracks.contains(packet.trackId())) {
-                    return packet.withData(QuickTimeText.sample(packet.data()));
-                }
-                if (packet != null && !captionTracks.isEmpty() && captionTracks.contains(packet.trackId())) {
-                    return packet.withData(QuickTimeCaptions.toCcData(packet.data()));
-                }
-                if (packet == null || webVttTracks.isEmpty() || !webVttTracks.contains(packet.trackId())) {
-                    return packet;
-                }
-                for (var cue : WebVttSamples.decode(packet.data())) {
-                    var sideData = WebVttSamples.sideData(PacketSideData.NONE, cue.identifier(), cue.settings());
-                    pendingCues.addLast(new Packet(packet.trackId(), cue.payload().getBytes(StandardCharsets.UTF_8),
-                            packet.pts(), packet.dts(), packet.duration(), KEY_FLAGS, sideData, packet.sampleIndex()));
-                }
+        while (true) {
+            var pending = pendingCues.pollFirst();
+            if (pending != null) {
+                return pending;
             }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt ISO base media file: " + exception, exception);
+            var packet = nextPacket();
+            if (packet != null && !quickTimeTextTracks.isEmpty() && quickTimeTextTracks.contains(packet.trackId())) {
+                return packet.withData(QuickTimeText.sample(packet.data()));
+            }
+            if (packet != null && !captionTracks.isEmpty() && captionTracks.contains(packet.trackId())) {
+                return packet.withData(QuickTimeCaptions.toCcData(packet.data()));
+            }
+            if (packet == null || webVttTracks.isEmpty() || !webVttTracks.contains(packet.trackId())) {
+                return packet;
+            }
+            for (var cue : WebVttSamples.decode(packet.data())) {
+                var sideData = WebVttSamples.sideData(PacketSideData.NONE, cue.identifier(), cue.settings());
+                pendingCues.addLast(new Packet(packet.trackId(), cue.payload().getBytes(StandardCharsets.UTF_8),
+                        packet.pts(), packet.dts(), packet.duration(), KEY_FLAGS, sideData, packet.sampleIndex()));
+            }
         }
     }
 
@@ -2732,59 +2717,53 @@ public final class Mp4Demuxer implements Demuxer {
         if (keepsEncryption) {
             throw new IllegalStateException("protected samples passed through encrypted are read as packets");
         }
-        try {
-            loadFragments();
-            if (heapSize == 0) {
-                return false;
-            }
-            var trackIndex = heap[0];
-            var track = active[trackIndex];
-            var index = advance();
-            var samples = track.samples;
-            var elsewhere = sourceOf(track, index);
-            if (elsewhere != null) {
-                locateExternal(elsewhere, samples.offsets[index], samples.sizes[index], info);
-            } else {
-                locateSample(samples.offsets[index], samples.sizes[index], info);
-            }
-            if (track.encrypted) {
-                var size = samples.sizes[index];
-                if (plain == null || plain.length < size) {
-                    plain = new byte[Math.max(size, plain == null ? 0 : plain.length * 2)];
-                }
-                System.arraycopy(info.data, info.dataOffset, plain, 0, size);
-                decrypt(track, index, plain, 0, size);
-                info.data = plain;
-                info.dataOffset = 0;
-            }
-            releaseConsumed();
-            describeChange(info, descriptionChange(trackIndex, index));
-            var decode = samples.dts[index] + track.shift;
-            info.trackId = track.id;
-            info.size = samples.sizes[index];
-            info.pts = decode + samples.ctsOffsets[index];
-            info.dts = decode - track.compositionShift;
-            info.duration = Integer.toUnsignedLong(samples.durations[index]);
-            info.keyframe = samples.isKeyframe(index);
-            if (!quickTimeTextTracks.isEmpty() && quickTimeTextTracks.contains(track.id)) {
-                var converted = QuickTimeText.sample(Arrays.copyOfRange(info.data, info.dataOffset,
-                        info.dataOffset + info.size));
-                info.data = converted;
-                info.dataOffset = 0;
-                info.size = converted.length;
-            } else if (!captionTracks.isEmpty() && captionTracks.contains(track.id)) {
-                var converted = QuickTimeCaptions.toCcData(Arrays.copyOfRange(info.data, info.dataOffset,
-                        info.dataOffset + info.size));
-                info.data = converted;
-                info.dataOffset = 0;
-                info.size = converted.length;
-            }
-            return true;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt ISO base media file: " + exception, exception);
+        loadFragments();
+        if (heapSize == 0) {
+            return false;
         }
+        var trackIndex = heap[0];
+        var track = active[trackIndex];
+        var index = advance();
+        var samples = track.samples;
+        var elsewhere = sourceOf(track, index);
+        if (elsewhere != null) {
+            locateExternal(elsewhere, samples.offsets[index], samples.sizes[index], info);
+        } else {
+            locateSample(samples.offsets[index], samples.sizes[index], info);
+        }
+        if (track.encrypted) {
+            var size = samples.sizes[index];
+            if (plain == null || plain.length < size) {
+                plain = new byte[Math.max(size, plain == null ? 0 : plain.length * 2)];
+            }
+            System.arraycopy(info.data, info.dataOffset, plain, 0, size);
+            decrypt(track, index, plain, 0, size);
+            info.data = plain;
+            info.dataOffset = 0;
+        }
+        releaseConsumed();
+        describeChange(info, descriptionChange(trackIndex, index));
+        var decode = samples.dts[index] + track.shift;
+        info.trackId = track.id;
+        info.size = samples.sizes[index];
+        info.pts = decode + samples.ctsOffsets[index];
+        info.dts = decode - track.compositionShift;
+        info.duration = Integer.toUnsignedLong(samples.durations[index]);
+        info.keyframe = samples.isKeyframe(index);
+        if (!quickTimeTextTracks.isEmpty() && quickTimeTextTracks.contains(track.id)) {
+            var converted = QuickTimeText.sample(Arrays.copyOfRange(info.data, info.dataOffset,
+                    info.dataOffset + info.size));
+            info.data = converted;
+            info.dataOffset = 0;
+            info.size = converted.length;
+        } else if (!captionTracks.isEmpty() && captionTracks.contains(track.id)) {
+            var converted = QuickTimeCaptions.toCcData(Arrays.copyOfRange(info.data, info.dataOffset,
+                    info.dataOffset + info.size));
+            info.data = converted;
+            info.dataOffset = 0;
+            info.size = converted.length;
+        }
+        return true;
     }
 
     /**

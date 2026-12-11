@@ -65,13 +65,9 @@ public final class ImageQuantization {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
-            try {
-                var rgba = picture instanceof Yuv16Picture yuv && YcgcoR.applies(yuv.color().matrix())
-                        ? ImageOps.toRgba(yuv) : ImageOps.toRgba(ImageOps.toEightBit(picture));
-                return quantize(rgba, options);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            var rgba = picture instanceof Yuv16Picture yuv && YcgcoR.applies(yuv.color().matrix())
+                    ? ImageOps.toRgba(yuv) : ImageOps.toRgba(ImageOps.toEightBit(picture));
+            return quantize(rgba, options);
         }
     }
 

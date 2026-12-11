@@ -737,21 +737,15 @@ public final class Vp8FrameDecoder {
         if (length == 0) {
             throw new MediaException.Malformed("empty vp8 frame");
         }
-        try {
-            if ((data[offset] & 1) != 0) {
-                throw new MediaException.Malformed("vp8 frame is not a key frame");
-            }
-            var decoder = new Vp8FrameDecoder(limits, true);
-            decoder.rowLimit = rows;
-            decoder.loopFilter = loopFilter;
-            decoder.setThreads(parallel ? 0 : 1);
-            decoder.decode(data, offset, length);
-            return decoder.copyPicture(null);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt vp8 key frame", exception);
+        if ((data[offset] & 1) != 0) {
+            throw new MediaException.Malformed("vp8 frame is not a key frame");
         }
+        var decoder = new Vp8FrameDecoder(limits, true);
+        decoder.rowLimit = rows;
+        decoder.loopFilter = loopFilter;
+        decoder.setThreads(parallel ? 0 : 1);
+        decoder.decode(data, offset, length);
+        return decoder.copyPicture(null);
     }
 
     /**
@@ -830,10 +824,6 @@ public final class Vp8FrameDecoder {
             output = null;
             failed();
             throw exception;
-        } catch (RuntimeException exception) {
-            output = null;
-            failed();
-            throw new MediaException.Malformed("corrupt vp8 frame", exception);
         } finally {
             outputRequested = false;
             outputOffer = null;

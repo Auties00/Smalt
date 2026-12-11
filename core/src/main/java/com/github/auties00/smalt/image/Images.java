@@ -92,7 +92,7 @@ public final class Images {
             var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
             var family = HeifImageCodec.formatOf(source, file, MediaLimits.DEFAULT);
             return family == null ? brands : family;
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             // the decoder the brands name reports the defect when it reads the file
             return brands;
         }

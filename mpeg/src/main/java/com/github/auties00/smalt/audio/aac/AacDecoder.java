@@ -14,7 +14,6 @@ import com.github.auties00.smalt.audio.aac.internal.usac.UsacDecoder;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -197,34 +196,28 @@ public final class AacDecoder implements AudioDecoder {
                 effectRequest(options.drcEffect()), options.boostScale(), options.cutScale());
         this.stage = new OutputStage(options.downmix() == AacDownmix.NONE ? null : new Downmixer(options.downmix()),
                 request);
-        try {
-            if (track.codecConfig().isPresent() && AudioSpecificConfig.objectTypeOf(track.codecConfig().get())
-                    == AudioSpecificConfig.AOT_USAC) {
-                this.config = null;
-                this.decoder = null;
-                this.usac = new UsacDecoder(UsacConfig.parseAudioSpecificConfig(track.codecConfig().get()), limits,
-                        request);
-                return;
-            }
-            this.usac = null;
-            this.config = track.codecConfig().isPresent()
-                    ? AudioSpecificConfig.parse(track.codecConfig().get())
-                    : implicitConfig(track);
-            var fallback = track.layout().orElse(ChannelLayout.STEREO);
-            var mode = sbrMode(config, track.sampleRate(), options.spectralBandReplication());
-            var stereo = mode != FrameDecoder.SbrMode.OFF && mode != FrameDecoder.SbrMode.DETECT_DOWNSAMPLED
-                    && !(config.psSignaled() && !config.ps());
-            var compression = options.compression();
-            var dynamicRange = new DynamicRangeControl(compression != AacCompression.NONE,
-                    compression == AacCompression.HEAVY, options.cutScale(), options.boostScale(),
-                    options.targetLevel().orElse(-1), config.frameLength());
-            this.decoder = new FrameDecoder(config, limits, fallback, mode, stereo, dynamicRange);
-            decoder.setOutputStage(stage);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid AAC configuration", exception);
+        if (track.codecConfig().isPresent() && AudioSpecificConfig.objectTypeOf(track.codecConfig().get())
+                == AudioSpecificConfig.AOT_USAC) {
+            this.config = null;
+            this.decoder = null;
+            this.usac = new UsacDecoder(UsacConfig.parseAudioSpecificConfig(track.codecConfig().get()), limits,
+                    request);
+            return;
         }
+        this.usac = null;
+        this.config = track.codecConfig().isPresent()
+                ? AudioSpecificConfig.parse(track.codecConfig().get())
+                : implicitConfig(track);
+        var fallback = track.layout().orElse(ChannelLayout.STEREO);
+        var mode = sbrMode(config, track.sampleRate(), options.spectralBandReplication());
+        var stereo = mode != FrameDecoder.SbrMode.OFF && mode != FrameDecoder.SbrMode.DETECT_DOWNSAMPLED
+                && !(config.psSignaled() && !config.ps());
+        var compression = options.compression();
+        var dynamicRange = new DynamicRangeControl(compression != AacCompression.NONE,
+                compression == AacCompression.HEAVY, options.cutScale(), options.boostScale(),
+                options.targetLevel().orElse(-1), config.frameLength());
+        this.decoder = new FrameDecoder(config, limits, fallback, mode, stereo, dynamicRange);
+        decoder.setOutputStage(stage);
     }
 
     /**
@@ -404,11 +397,7 @@ public final class AacDecoder implements AudioDecoder {
         if (usac == null) {
             decoder.submit(data, 0, data.length);
         } else {
-            try {
-                replacement = usac.reconfigure(data, 0, data.length);
-            } catch (RuntimeException exception) {
-                throw Guards.translate("USAC packet", exception);
-            }
+            replacement = usac.reconfigure(data, 0, data.length);
             accessUnit = data;
         }
         output.open();
@@ -431,11 +420,11 @@ public final class AacDecoder implements AudioDecoder {
                 output.open();
             }
             return block;
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             accessUnit = null;
             concealing = 0;
             finishing = false;
-            throw Guards.translate(usac != null ? "USAC packet" : "AAC packet", exception);
+            throw exception;
         }
     }
 

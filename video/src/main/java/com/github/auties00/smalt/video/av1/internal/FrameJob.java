@@ -354,8 +354,6 @@ final class FrameJob {
             storeCdfs();
         } catch (MediaException exception) {
             error = exception;
-        } catch (RuntimeException exception) {
-            error = new MediaException.Malformed("corrupt av1 packet", exception);
         } finally {
             if (error != null) {
                 progress.fail();

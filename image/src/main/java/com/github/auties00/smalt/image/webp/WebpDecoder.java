@@ -23,7 +23,6 @@ import com.github.auties00.smalt.image.webp.internal.lossless.Vp8lDecoder;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpParser;
 import com.github.auties00.smalt.internal.anim.SeekableAnimationReader;
 import com.github.auties00.smalt.internal.io.SourceReader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
@@ -87,16 +86,14 @@ public final class WebpDecoder {
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading("WebP file", () -> {
-                var layout = WebpParser.parse(source, LimitChecks.UNLIMITED);
-                var orientation = Orientation.NORMAL;
-                if (layout.exif != null && layout.exif.size() <= 1 << 20) {
-                    var exif = FrameDecoder.read(new SourceReader(source, 4096), layout.exif, MediaLimits.DEFAULT);
-                    orientation = ExifReader.orientation(TiffExif.stripExifPrefix(exif));
-                }
-                return new ImageInfo(ImageFormat.WEBP, layout.canvasWidth, layout.canvasHeight, layout.declaresAlpha(),
-                        layout.animated && layout.frameCount > 1, layout.frames(), orientation);
-            });
+            var layout = WebpParser.parse(source, LimitChecks.UNLIMITED);
+            var orientation = Orientation.NORMAL;
+            if (layout.exif != null && layout.exif.size() <= 1 << 20) {
+                var exif = FrameDecoder.read(new SourceReader(source, 4096), layout.exif, MediaLimits.DEFAULT);
+                orientation = ExifReader.orientation(TiffExif.stripExifPrefix(exif));
+            }
+            return new ImageInfo(ImageFormat.WEBP, layout.canvasWidth, layout.canvasHeight, layout.declaresAlpha(),
+                    layout.animated && layout.frameCount > 1, layout.frames(), orientation);
         }
     }
 
@@ -156,52 +153,50 @@ public final class WebpDecoder {
             return ImageRegions.decode(options, () -> probe(source), whole -> decode(source, whole));
         }
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading("WebP file", () -> {
-                var limits = options.limits();
-                var region = options.region().orElse(null);
-                // the limits of a region bound the rows it decodes, which the decoders check, not the canvas
-                var layout = WebpParser.parse(source, region == null ? limits : limits.toBuilder()
-                        .maxDimension(Math.max(limits.maxDimension(), MAX_SIDE))
-                        .maxPixels(Math.max(limits.maxPixels(), (long) MAX_SIDE * MAX_SIDE)).build());
-                var rows = Integer.MAX_VALUE;
-                if (region != null) {
-                    ImageRegions.check(region, layout.canvasWidth, layout.canvasHeight);
-                    var grown = ImageRegions.expand(region, layout.canvasWidth, layout.canvasHeight);
-                    rows = grown.y() + grown.height();
+            var limits = options.limits();
+            var region = options.region().orElse(null);
+            // the limits of a region bound the rows it decodes, which the decoders check, not the canvas
+            var layout = WebpParser.parse(source, region == null ? limits : limits.toBuilder()
+                    .maxDimension(Math.max(limits.maxDimension(), MAX_SIDE))
+                    .maxPixels(Math.max(limits.maxPixels(), (long) MAX_SIDE * MAX_SIDE)).build());
+            var rows = Integer.MAX_VALUE;
+            if (region != null) {
+                ImageRegions.check(region, layout.canvasWidth, layout.canvasHeight);
+                var grown = ImageRegions.expand(region, layout.canvasWidth, layout.canvasHeight);
+                rows = grown.y() + grown.height();
+            }
+            var in = new SourceReader(source, 16 * 1024);
+            var scaled = layout.animated ? null : scaledSize(layout.imageWidth, layout.imageHeight, options);
+            Picture picture;
+            if (layout.animated) {
+                var reader = new WebpAnimationReader(source, layout, limits);
+                var first = reader.read();
+                if (first == null) {
+                    throw new MediaException.Malformed("animation holds no frame");
                 }
-                var in = new SourceReader(source, 16 * 1024);
-                var scaled = layout.animated ? null : scaledSize(layout.imageWidth, layout.imageHeight, options);
-                Picture picture;
-                if (layout.animated) {
-                    var reader = new WebpAnimationReader(source, layout, limits);
-                    var first = reader.read();
-                    if (first == null) {
-                        throw new MediaException.Malformed("animation holds no frame");
-                    }
-                    picture = first.picture();
-                } else if (scaled != null) {
-                    picture = decodeScaled(in, layout, limits, scaled[0], scaled[1]);
-                } else if (layout.lossless) {
-                    picture = decodeLossless(in, layout, limits, rows);
-                } else {
-                    var vp8 = FrameDecoder.read(in, layout.image, limits);
-                    var alph = layout.alpha == null ? null : FrameDecoder.read(in, layout.alpha, limits);
-                    picture = rows == Integer.MAX_VALUE
-                            ? FrameDecoder.decodeLossy(vp8, alph, layout.imageWidth, layout.imageHeight, limits)
-                            : FrameDecoder.decodeLossyRows(vp8, alph, layout.imageWidth, layout.imageHeight, limits,
-                            rows);
-                }
-                var icc = layout.iccp == null ? null : FrameDecoder.read(in, layout.iccp, limits);
-                var exif = layout.exif == null ? null : TiffExif.stripExifPrefix(FrameDecoder.read(in, layout.exif, limits));
-                var orientation = exif == null ? Orientation.NORMAL : ExifReader.orientation(exif);
-                var xmp = layout.xmp == null ? null : FrameDecoder.read(in, layout.xmp, limits);
-                var image = new DecodedImage(picture, ImageFormat.WEBP, orientation, layout.canvasWidth,
-                        layout.canvasHeight, Optional.ofNullable(icc), Optional.ofNullable(exif))
-                        .withXmp(Optional.ofNullable(xmp));
-                var converted = options.convertToSrgb() ? ImageOps.toSrgb(image) : image;
-                return region == null ? converted
-                        : ImageRegions.withPicture(converted, ImageOps.crop(converted.picture(), region));
-            });
+                picture = first.picture();
+            } else if (scaled != null) {
+                picture = decodeScaled(in, layout, limits, scaled[0], scaled[1]);
+            } else if (layout.lossless) {
+                picture = decodeLossless(in, layout, limits, rows);
+            } else {
+                var vp8 = FrameDecoder.read(in, layout.image, limits);
+                var alph = layout.alpha == null ? null : FrameDecoder.read(in, layout.alpha, limits);
+                picture = rows == Integer.MAX_VALUE
+                        ? FrameDecoder.decodeLossy(vp8, alph, layout.imageWidth, layout.imageHeight, limits)
+                        : FrameDecoder.decodeLossyRows(vp8, alph, layout.imageWidth, layout.imageHeight, limits,
+                        rows);
+            }
+            var icc = layout.iccp == null ? null : FrameDecoder.read(in, layout.iccp, limits);
+            var exif = layout.exif == null ? null : TiffExif.stripExifPrefix(FrameDecoder.read(in, layout.exif, limits));
+            var orientation = exif == null ? Orientation.NORMAL : ExifReader.orientation(exif);
+            var xmp = layout.xmp == null ? null : FrameDecoder.read(in, layout.xmp, limits);
+            var image = new DecodedImage(picture, ImageFormat.WEBP, orientation, layout.canvasWidth,
+                    layout.canvasHeight, Optional.ofNullable(icc), Optional.ofNullable(exif))
+                    .withXmp(Optional.ofNullable(xmp));
+            var converted = options.convertToSrgb() ? ImageOps.toSrgb(image) : image;
+            return region == null ? converted
+                    : ImageRegions.withPicture(converted, ImageOps.crop(converted.picture(), region));
         }
     }
 
@@ -239,15 +234,13 @@ public final class WebpDecoder {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.reading("WebP file", () -> {
-            var limits = options.limits();
-            var layout = WebpParser.parse(source, limits);
-            if (layout.animated) {
-                return SeekableAnimationReader.of(() -> new WebpAnimationReader(source, layout, limits));
-            }
-            return SeekableAnimationReader.of(() -> new StillAnimationReader(layout.canvasWidth, layout.canvasHeight,
-                    () -> decodeStillRgba(source, layout, limits)));
-        });
+        var limits = options.limits();
+        var layout = WebpParser.parse(source, limits);
+        if (layout.animated) {
+            return SeekableAnimationReader.of(() -> new WebpAnimationReader(source, layout, limits));
+        }
+        return SeekableAnimationReader.of(() -> new StillAnimationReader(layout.canvasWidth, layout.canvasHeight,
+                () -> decodeStillRgba(source, layout, limits)));
     }
 
     /**
@@ -347,17 +340,15 @@ public final class WebpDecoder {
      */
     private static RgbaPicture decodeStillRgba(MediaSource source, WebpParser.Layout layout, MediaLimits limits)
             throws IOException, InterruptedException {
-        return Guards.reading("WebP file", () -> {
-            var in = new SourceReader(source, 16 * 1024);
-            if (layout.lossless) {
-                return decodeLossless(in, layout, limits);
-            }
-            var width = layout.imageWidth;
-            var height = layout.imageHeight;
-            LimitChecks.checkAllocation(limits, (long) width * height * 4);
-            var rgba = new byte[width * height * 4];
-            FrameDecoder.decodeInto(in, layout.image, false, layout.alpha, width, height, limits, rgba, 0, width * 4);
-            return RgbaPicture.of(width, height, width * 4, rgba, layout.alpha != null);
-        });
+        var in = new SourceReader(source, 16 * 1024);
+        if (layout.lossless) {
+            return decodeLossless(in, layout, limits);
+        }
+        var width = layout.imageWidth;
+        var height = layout.imageHeight;
+        LimitChecks.checkAllocation(limits, (long) width * height * 4);
+        var rgba = new byte[width * height * 4];
+        FrameDecoder.decodeInto(in, layout.image, false, layout.alpha, width, height, limits, rgba, 0, width * 4);
+        return RgbaPicture.of(width, height, width * 4, rgba, layout.alpha != null);
     }
 }

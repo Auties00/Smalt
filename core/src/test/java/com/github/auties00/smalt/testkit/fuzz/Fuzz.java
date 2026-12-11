@@ -12,8 +12,9 @@ import java.util.Optional;
  * exception the entry point may throw is a {@link com.github.auties00.smalt.exception.MediaException} (or, for a
  * parser of another channel, the family its run names); anything else
  * (an unchecked exception, an {@link Error} such as {@link OutOfMemoryError} or {@link StackOverflowError})
- * propagates out of the target and is a finding. Smalt's entry points turn the internal failures of their
- * bodies into {@code MediaException}s, so a rejection that only hides one is a finding too ({@link #check}).
+ * propagates out of the target and is a finding. Smalt reports bad input only through explicit validation and never
+ * translates an internal failure into a {@code MediaException}, so a rejection whose cause is such a failure is a
+ * finding too ({@link #check}).
  * The targets decode under {@link #LIMITS}, so a valid
  * input never needs more than a few hundred megabytes, and they cap the packets, frames and pages they
  * read, so that every input finishes in bounded time; the fuzzer's per-input timeout and the replay
@@ -98,18 +99,13 @@ public final class Fuzz {
     /**
      * Fails when a rejection only reports an internal failure of the entry point that threw it.
      *
-     * <p>The entry points run their bodies under a guard that turns any other runtime exception into a
-     * {@link MediaException.Malformed} caused by it, so that a caller only ever sees {@code MediaException}s. For a fuzz
-     * target such a rejection is a finding when its cause chain holds a failure no check of the input throws: an
-     * {@link Error}, an {@link IndexOutOfBoundsException}, a {@link NegativeArraySizeException}, a
-     * {@link NullPointerException}, a {@link ClassCastException}, an {@link ArrayStoreException}, a buffer underflow
-     * or overflow, a {@link java.util.NoSuchElementException}, a
-     * {@link java.util.ConcurrentModificationException}, an {@link UnsupportedOperationException} or a division by
-     * zero. Running out of memory under {@link #LIMITS} or out of stack is never translated, so it escapes the target
-     * as the {@link Error} it is and is a finding of its own. An
-     * {@link IllegalArgumentException} or {@link IllegalStateException} in the chain is a rejection: Smalt throws
-     * them on purpose, for example when a muxer refuses a packet the input timed wrongly, and its entry points
-     * translate them knowingly.
+     * <p>Smalt never catches a runtime exception or an {@link Error} to report it as a media failure; the only
+     * catches of JDK exceptions are narrow ones at the statement that raises them. For a fuzz target a rejection
+     * is a finding when its cause chain holds a failure no check of the input throws: an {@link Error}, an
+     * {@link IndexOutOfBoundsException}, a {@link NegativeArraySizeException}, a {@link NullPointerException}, a
+     * {@link ClassCastException}, an {@link ArrayStoreException}, a buffer underflow or overflow, a
+     * {@link java.util.NoSuchElementException}, a {@link java.util.ConcurrentModificationException}, an
+     * {@link UnsupportedOperationException} or a division by zero.
      *
      * @param step the target and step, for the message
      * @param exception the exception the step threw

@@ -217,9 +217,6 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
         } catch (MediaException failure) {
             frame.damaged = true;
             error = failure;
-        } catch (RuntimeException | Error failure) {
-            frame.damaged = true;
-            error = new MediaException.Malformed("corrupt HEVC picture", failure);
         } finally {
             slices.clear();
             frame.publishDone();

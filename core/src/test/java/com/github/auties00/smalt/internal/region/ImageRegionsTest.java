@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.internal.region;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -9,7 +8,6 @@ import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.testkit.image.RegionAsserts;
 import java.io.IOException;
@@ -22,7 +20,6 @@ import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -93,19 +90,11 @@ class ImageRegionsTest {
     }
 
     @Test
-    @DisplayName("a region outside the image is an argument error that the decoder guards pass through")
+    @DisplayName("a region outside the image is an argument error")
     void outside() {
-        var failure = assertThrows(IllegalArgumentException.class,
-                () -> ImageRegions.check(new Region(5, 0, 6, 1), 10, 10));
-        assertInstanceOf(RegionOutsideImageException.class, failure);
+        assertThrows(IllegalArgumentException.class, () -> ImageRegions.check(new Region(5, 0, 6, 1), 10, 10));
         ImageRegions.check(new Region(5, 9, 5, 1), 10, 10);
-        assertThrows(RegionOutsideImageException.class, () -> Guards.malformed("test", () -> {
-            ImageRegions.check(new Region(0, 10, 1, 1), 10, 10);
-            return null;
-        }));
-        assertThrows(MediaException.Malformed.class, () -> Guards.malformed("test", () -> {
-            throw new IllegalArgumentException("a corrupt input");
-        }));
+        assertThrows(IllegalArgumentException.class, () -> ImageRegions.check(new Region(0, 10, 1, 1), 10, 10));
     }
 
     @Test

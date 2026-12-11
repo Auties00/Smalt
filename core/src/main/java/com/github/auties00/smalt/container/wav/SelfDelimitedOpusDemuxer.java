@@ -462,26 +462,20 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, InterruptedException {
-        try {
-            while (position < dataEnd && parse(position)) {
-                var at = position;
-                var time = timestamp;
-                position += storedLength;
-                timestamp += samples;
-                if (time + samples <= skipBefore) {
-                    continue;
-                }
-                var data = new byte[standardLength];
-                cache.readUpTo(at, data, 0, droppedAt);
-                cache.readUpTo(at + droppedAt + droppedSize, data, droppedAt, standardLength - droppedAt);
-                ForwardOnlySource.release(source, position);
-                return new Packet(track.id(), data, time, time, samples, true);
+        while (position < dataEnd && parse(position)) {
+            var at = position;
+            var time = timestamp;
+            position += storedLength;
+            timestamp += samples;
+            if (time + samples <= skipBefore) {
+                continue;
             }
-            return null;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid WAVE Opus data", exception);
+            var data = new byte[standardLength];
+            cache.readUpTo(at, data, 0, droppedAt);
+            cache.readUpTo(at + droppedAt + droppedSize, data, droppedAt, standardLength - droppedAt);
+            ForwardOnlySource.release(source, position);
+            return new Packet(track.id(), data, time, time, samples, true);
         }
+        return null;
     }
 }

@@ -366,11 +366,7 @@ public final class AmrDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the frame decoder fails on the payload
      */
     private void decodeFrame(int channel, int type, boolean quality, byte[] data, int offset, int length) {
-        try {
-            frames[channel].decode(type, quality, data, offset, length, pcm[channel], 0);
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt AMR frame", exception);
-        }
+        frames[channel].decode(type, quality, data, offset, length, pcm[channel], 0);
     }
 
     /**

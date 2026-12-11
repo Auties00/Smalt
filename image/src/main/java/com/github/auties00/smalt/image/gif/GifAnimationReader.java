@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.image.gif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.io.IOException;
@@ -229,9 +229,9 @@ final class GifAnimationReader implements AnimationReader {
                 }
                 duration = frame.delay * 10;
                 return true;
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 ended = true;
-                throw Guards.translate("GIF frame", exception);
+                throw exception;
             }
         }
     }
@@ -317,7 +317,7 @@ final class GifAnimationReader implements AnimationReader {
                 if (!reader.nextFrame(slot.frame, true)) {
                     break;
                 }
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 slot.readFailure = exception;
                 return s + 1;
             }
@@ -402,7 +402,7 @@ final class GifAnimationReader implements AnimationReader {
                     indices = new byte[(int) total];
                 }
                 decoded = lzw.decode(frame.data, frame.dataLength, frame.minimumCodeSize, indices, (int) total);
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 decodeFailure = exception;
             }
         }

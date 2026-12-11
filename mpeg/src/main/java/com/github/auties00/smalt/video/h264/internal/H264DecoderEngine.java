@@ -1438,7 +1438,7 @@ public final class H264DecoderEngine {
             if (lowDelay) {
                 try {
                     finishPicture();
-                } catch (RuntimeException ignored) {
+                } catch (MediaException ignored) {
                     current = null;
                 }
                 packetError = null;

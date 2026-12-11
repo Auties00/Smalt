@@ -428,24 +428,18 @@ public final class RawAacPayloadDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, InterruptedException {
-        try {
-            while (true) {
-                var block = nextBlock();
-                if (block == null) {
-                    return null;
-                }
-                ForwardOnlySource.release(source, position);
-                var time = timestamp;
-                timestamp += frameLength;
-                if (time + frameLength <= skipBefore) {
-                    continue;
-                }
-                return new Packet(track.id(), block, time, time, frameLength, KEY, PacketSideData.NONE);
+        while (true) {
+            var block = nextBlock();
+            if (block == null) {
+                return null;
             }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid raw AAC data", exception);
+            ForwardOnlySource.release(source, position);
+            var time = timestamp;
+            timestamp += frameLength;
+            if (time + frameLength <= skipBefore) {
+                continue;
+            }
+            return new Packet(track.id(), block, time, time, frameLength, KEY, PacketSideData.NONE);
         }
     }
 }

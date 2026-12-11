@@ -77,11 +77,7 @@ public final class ImageCompositing {
             Objects.requireNonNull(base, "base");
             Objects.requireNonNull(overlay, "overlay");
             Objects.requireNonNull(options, "options");
-            try {
-                return Blender.composite(Canvas.toPacked(base), Canvas.toPacked(overlay), x, y, options);
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
-            }
+            return Blender.composite(Canvas.toPacked(base), Canvas.toPacked(overlay), x, y, options);
         }
     }
 
@@ -108,19 +104,15 @@ public final class ImageCompositing {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(mark, "mark");
             Objects.requireNonNull(options, "options");
-            try {
-                var overlay = Canvas.toPacked(mark);
-                if (options.scale() > 0) {
-                    var width = (int) Math.max(1, Math.round(picture.width() * options.scale()));
-                    var height = (int) Math.max(1, Math.round((double) width * overlay.height() / overlay.width()));
-                    overlay = ImageOps.resize(overlay, width, height, options.filter());
-                }
-                var x = options.anchor().x(picture.width(), overlay.width(), options.marginX());
-                var y = options.anchor().y(picture.height(), overlay.height(), options.marginY());
-                return Blender.composite(Canvas.toPacked(picture), overlay, x, y, options.composite());
-            } catch (RuntimeException exception) {
-                throw OpChecks.translate(exception);
+            var overlay = Canvas.toPacked(mark);
+            if (options.scale() > 0) {
+                var width = (int) Math.max(1, Math.round(picture.width() * options.scale()));
+                var height = (int) Math.max(1, Math.round((double) width * overlay.height() / overlay.width()));
+                overlay = ImageOps.resize(overlay, width, height, options.filter());
             }
+            var x = options.anchor().x(picture.width(), overlay.width(), options.marginX());
+            var y = options.anchor().y(picture.height(), overlay.height(), options.marginY());
+            return Blender.composite(Canvas.toPacked(picture), overlay, x, y, options.composite());
         }
     }
 }

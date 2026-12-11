@@ -10,7 +10,6 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -433,22 +432,18 @@ public final class Mp3Decoder implements AudioDecoder {
             }
             return null;
         }
-        try {
-            var size = MpegAudioHeader.frameBytes(header, 0);
-            if (size == 0) {
-                size = freeFormatSize(data, offset, header);
-            } else {
-                size += MpegAudioHeader.padding(header);
-            }
-            // the emphasis field, the last two bits of the header
-            emphasis = header & 3;
-            var block = decodeFrame(header, data, offset, Math.min(size, length - offset), codedCorrupt);
-            coded = data;
-            codedOffset = offset + size;
-            return block;
-        } catch (RuntimeException exception) {
-            throw Guards.translate("MP3 packet", exception);
+        var size = MpegAudioHeader.frameBytes(header, 0);
+        if (size == 0) {
+            size = freeFormatSize(data, offset, header);
+        } else {
+            size += MpegAudioHeader.padding(header);
         }
+        // the emphasis field, the last two bits of the header
+        emphasis = header & 3;
+        var block = decodeFrame(header, data, offset, Math.min(size, length - offset), codedCorrupt);
+        coded = data;
+        codedOffset = offset + size;
+        return block;
     }
 
     /**

@@ -2,7 +2,6 @@ package com.github.auties00.smalt.subtitle;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.caption.CcData;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.track.Codec;
@@ -63,7 +62,7 @@ public final class ClosedCaptions {
     public static byte[] ccData(Track track, Packet packet) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(packet, "packet");
-        return Guards.malformed("closed captions", () -> read(track, packet));
+        return read(track, packet);
     }
 
     /**
@@ -146,7 +145,7 @@ public final class ClosedCaptions {
                 default -> NalRecords.parseAvc(config);
             };
             return parsed == null ? 4 : parsed.lengthSize();
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return 4;
         }
     }

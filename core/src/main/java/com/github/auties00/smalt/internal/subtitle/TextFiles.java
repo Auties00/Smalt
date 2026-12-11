@@ -59,7 +59,8 @@ public final class TextFiles {
     private static Charset charset(String name, Charset fallback) {
         try {
             return Charset.forName(name);
-        } catch (RuntimeException exception) {
+        } catch (IllegalArgumentException exception) {
+            // an unknown or illegal charset name
             return fallback;
         }
     }
@@ -304,7 +305,7 @@ public final class TextFiles {
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(data, 0, length)).toString();
-        } catch (CharacterCodingException | RuntimeException exception) {
+        } catch (CharacterCodingException exception) {
             return null;
         }
     }

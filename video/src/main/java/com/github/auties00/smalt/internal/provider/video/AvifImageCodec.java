@@ -17,7 +17,6 @@ import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifImageCodec;
 import com.github.auties00.smalt.internal.heif.HeifItem;
 import com.github.auties00.smalt.internal.io.IoSupplier;
-import com.github.auties00.smalt.internal.region.RegionOutsideImageException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -114,7 +113,7 @@ public final class AvifImageCodec implements HeifImageCodec {
     }
 
     /**
-     * Runs one operation on the shared pool and translates its failures as {@link AvifDecoder} does.
+     * Runs one operation on the shared pool.
      *
      * @param operation computes the result
      * @param <T> the type of the result
@@ -123,12 +122,6 @@ public final class AvifImageCodec implements HeifImageCodec {
     private static <T> T guarded(IoSupplier<T> operation) throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RegionOutsideImageException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed AVIF file", exception);
         }
     }
 }

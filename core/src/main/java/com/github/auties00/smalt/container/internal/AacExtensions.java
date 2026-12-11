@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.audio.AudioDecoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -102,7 +103,7 @@ public final class AacExtensions {
             }
             return objectType == AOT_SBR || objectType == AOT_PS
                     || (objectType == AOT_LC && coreRate <= MAX_IMPLICIT_CORE_RATE);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return false;
         }
     }
@@ -153,7 +154,7 @@ public final class AacExtensions {
             decoder.decode(new Packet(probe.id(), packet, 0, 0, Packet.UNKNOWN_DURATION, true));
             var buffer = decoder.poll();
             return buffer == null ? null : new Format(buffer.sampleRate(), buffer.layout());
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }

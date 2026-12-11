@@ -610,34 +610,28 @@ public final class DtsFramesDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, InterruptedException {
-        try {
-            while (true) {
-                var length = measure();
-                if (length < 0) {
-                    return null;
-                }
-                var at = (int) (position - bufferStart);
-                var samples = DtsConfigs.samples(header, 0);
-                byte[] data;
-                if (form.packed) {
-                    data = new byte[frameBytes];
-                    DtsConfigs.unpack(buffer, at, data, 0, frameBytes);
-                } else {
-                    data = Arrays.copyOfRange(buffer, at, at + length);
-                }
-                position += length;
-                ForwardOnlySource.release(source, position);
-                var time = timestamp;
-                timestamp += samples;
-                if (time + samples <= skipBefore) {
-                    continue;
-                }
-                return new Packet(track.id(), data, time, time, samples, KEY, PacketSideData.NONE);
+        while (true) {
+            var length = measure();
+            if (length < 0) {
+                return null;
             }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid DTS data", exception);
+            var at = (int) (position - bufferStart);
+            var samples = DtsConfigs.samples(header, 0);
+            byte[] data;
+            if (form.packed) {
+                data = new byte[frameBytes];
+                DtsConfigs.unpack(buffer, at, data, 0, frameBytes);
+            } else {
+                data = Arrays.copyOfRange(buffer, at, at + length);
+            }
+            position += length;
+            ForwardOnlySource.release(source, position);
+            var time = timestamp;
+            timestamp += samples;
+            if (time + samples <= skipBefore) {
+                continue;
+            }
+            return new Packet(track.id(), data, time, time, samples, KEY, PacketSideData.NONE);
         }
     }
 }

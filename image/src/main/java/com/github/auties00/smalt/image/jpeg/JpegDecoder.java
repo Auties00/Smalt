@@ -41,7 +41,6 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.internal.gainmap.AppleGainMaps;
 import com.github.auties00.smalt.internal.io.SourceBytes;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
@@ -137,7 +136,7 @@ public final class JpegDecoder {
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading(WHAT, () -> JpegProbe.probe(source));
+            return JpegProbe.probe(source);
         }
     }
 
@@ -265,20 +264,18 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading(WHAT, () -> {
-                var data = SourceBytes.readAll(source, options.limits(), true);
-                var reader = new JpegReader(data, 0, data.length, options.limits());
-                var frame = reader.readHeaders();
-                reader.checkSupported();
-                var region = options.region().orElse(null);
-                DecodedImage image;
-                if (region == null) {
-                    image = decodeImage(reader, frame, options, null);
-                } else {
-                    image = decodeRegion(reader, frame, options, region);
-                }
-                return image.withDensity(Optional.ofNullable(reader.density()));
-            });
+            var data = SourceBytes.readAll(source, options.limits(), true);
+            var reader = new JpegReader(data, 0, data.length, options.limits());
+            var frame = reader.readHeaders();
+            reader.checkSupported();
+            var region = options.region().orElse(null);
+            DecodedImage image;
+            if (region == null) {
+                image = decodeImage(reader, frame, options, null);
+            } else {
+                image = decodeRegion(reader, frame, options, region);
+            }
+            return image.withDensity(Optional.ofNullable(reader.density()));
         }
     }
 
@@ -329,35 +326,33 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading(WHAT, () -> {
-                var data = SourceBytes.readAll(source, options.limits(), true);
-                var secondaries = UltraHdr.secondaries(data, options.limits());
-                for (var secondary : secondaries) {
-                    if (secondary.metadata() == null) {
-                        continue;
-                    }
-                    var image = secondary.image();
-                    var decoded = decode(MediaSource.of(data, image.offset(), image.length()), plain(options));
-                    var profile = decoded.colorProfile().filter(value -> value.colorSpace() == ProfileColorSpace.RGB);
-                    return Optional.of(new GainMap(secondary.metadata(), decoded.picture(), profile,
-                            Optional.empty()));
+            var data = SourceBytes.readAll(source, options.limits(), true);
+            var secondaries = UltraHdr.secondaries(data, options.limits());
+            for (var secondary : secondaries) {
+                if (secondary.metadata() == null) {
+                    continue;
                 }
-                for (var secondary : secondaries) {
-                    if (!secondary.isApple()) {
-                        continue;
-                    }
-                    var image = secondary.image();
-                    var decoded = decode(MediaSource.of(data, image.offset(), image.length()), plain(options));
-                    var reader = new JpegReader(data, 0, data.length, options.limits());
-                    reader.readHeaders();
-                    var primaryXmp = reader.xmp(options.limits());
-                    var packets = new ArrayList<XmpPacket>();
-                    packets.add(secondary.xmp());
-                    packets.add(primaryXmp == null ? null : parseXmp(primaryXmp, options.limits()));
-                    return AppleGainMaps.convert(decoded.picture(), reader.exif(), packets);
+                var image = secondary.image();
+                var decoded = decode(MediaSource.of(data, image.offset(), image.length()), plain(options));
+                var profile = decoded.colorProfile().filter(value -> value.colorSpace() == ProfileColorSpace.RGB);
+                return Optional.of(new GainMap(secondary.metadata(), decoded.picture(), profile,
+                        Optional.empty()));
+            }
+            for (var secondary : secondaries) {
+                if (!secondary.isApple()) {
+                    continue;
                 }
-                return Optional.<GainMap>empty();
-            });
+                var image = secondary.image();
+                var decoded = decode(MediaSource.of(data, image.offset(), image.length()), plain(options));
+                var reader = new JpegReader(data, 0, data.length, options.limits());
+                reader.readHeaders();
+                var primaryXmp = reader.xmp(options.limits());
+                var packets = new ArrayList<XmpPacket>();
+                packets.add(secondary.xmp());
+                packets.add(primaryXmp == null ? null : parseXmp(primaryXmp, options.limits()));
+                return AppleGainMaps.convert(decoded.picture(), reader.exif(), packets);
+            }
+            return Optional.<GainMap>empty();
         }
     }
 
@@ -423,19 +418,17 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading(WHAT, () -> {
-                var data = SourceBytes.readAll(source, options.limits(), true);
-                var hdr = JpegXt.decode(data, options.limits());
-                if (hdr == null) {
-                    return Optional.<DecodedImage>empty();
-                }
-                var reader = new JpegReader(data, 0, data.length, options.limits());
-                reader.readHeaders();
-                var exif = reader.exif();
-                var orientation = exif == null ? Orientation.NORMAL : ExifReader.orientation(exif);
-                return Optional.of(RasterOutput.finish(hdr.picture(), ImageFormat.JPEG, orientation, hdr.profile(),
-                        null, options));
-            });
+            var data = SourceBytes.readAll(source, options.limits(), true);
+            var hdr = JpegXt.decode(data, options.limits());
+            if (hdr == null) {
+                return Optional.<DecodedImage>empty();
+            }
+            var reader = new JpegReader(data, 0, data.length, options.limits());
+            reader.readHeaders();
+            var exif = reader.exif();
+            var orientation = exif == null ? Orientation.NORMAL : ExifReader.orientation(exif);
+            return Optional.of(RasterOutput.finish(hdr.picture(), ImageFormat.JPEG, orientation, hdr.profile(),
+                    null, options));
         }
     }
 
@@ -479,10 +472,8 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading(WHAT, () -> {
-                var data = SourceBytes.readAll(source, limits, true);
-                return List.copyOf(listed(data, limits).stream().map(Listed::description).toList());
-            });
+            var data = SourceBytes.readAll(source, limits, true);
+            return List.copyOf(listed(data, limits).stream().map(Listed::description).toList());
         }
     }
 
@@ -527,8 +518,8 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var data = Guards.reading(WHAT, () -> SourceBytes.readAll(source, options.limits(), true));
-            var listed = Guards.reading(WHAT, () -> listed(data, options.limits()));
+            var data = SourceBytes.readAll(source, options.limits(), true);
+            var listed = listed(data, options.limits());
             Objects.checkIndex(index, listed.size());
             var image = listed.get(index).image();
             return decode(MediaSource.of(data, image.offset(), image.length()), options.toBuilder().wholeImage()

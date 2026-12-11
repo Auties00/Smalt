@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.codec.NalConfigs;
@@ -969,7 +970,7 @@ final class NalParser extends ElementaryParser {
         try {
             var first = sequenceSets.getFirst();
             info = vvc ? VideoConfigs.vvcSps(first) : hevc ? VideoConfigs.hevcSps(first) : VideoConfigs.avcSps(first);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             info = null;
         }
         var builder = VideoTrack.builder()

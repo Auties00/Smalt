@@ -270,13 +270,13 @@ final class PictureDecoder implements IntConsumer {
                     if (failure == null) {
                         failure = exception;
                     }
-                } catch (RuntimeException exception) {
+                } catch (MediaException exception) {
                     if (exception instanceof MediaException) {
                         throw exception;
                     }
                     frame.damaged = true;
                     if (failure == null) {
-                        failure = new MediaException.Malformed("corrupt HEVC slice segment", exception);
+                        failure = exception;
                     }
                 }
             }

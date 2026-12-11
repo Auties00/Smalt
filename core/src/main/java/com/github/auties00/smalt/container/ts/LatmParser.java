@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.internal.AacExtensions;
@@ -128,7 +129,7 @@ final class LatmParser extends FrameParser {
                 var samples = toTimestampRate(config.frameSamples(), rate);
                 output.emit(payload, samples, samples);
             }
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             // a damaged element loses its payloads; the stream continues at the next sync word
         }
     }

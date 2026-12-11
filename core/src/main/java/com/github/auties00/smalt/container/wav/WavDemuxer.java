@@ -391,111 +391,105 @@ public final class WavDemuxer implements Demuxer {
     private WavDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
-        try {
-            var header = new Header();
-            parse(new SourceReader(source, 4096), header);
-            if (header.payload == Payload.PCM && header.channels == 2
-                    && (header.codec == Codec.PCM_S16LE || header.codec == Codec.PCM_S16BE)) {
-                detectBursts(header);
-            }
-            if (header.payload != Payload.PCM && header.payload != Payload.ADPCM && header.payload != Payload.ATRAC
-                    && header.payload != Payload.OPAQUE) {
-                this.coded = openPayload(header);
-                for (var entry : coded.metadata().entrySet()) {
-                    header.metadata.putIfAbsent(entry.getKey(), entry.getValue());
-                }
-                this.metadata = Collections.unmodifiableMap(header.metadata);
-                var inner = (AudioTrack) coded.tracks().getFirst();
-                if (inner.duration() < 0 && header.sampleCount() > 0) {
-                    inner = inner.toBuilder().duration(Rational.timeBaseOf(header.sampleRate)
-                            .rescale(header.sampleCount(), inner.timeBase())).build();
-                }
-                this.track = inner;
-                this.tracks = List.of(track);
-                this.cueChapters = cueChapters(header, inner.durationMicros().orElse(-1));
-                this.frameSize = 1;
-                this.packetFrames = 1;
-                this.opaque = false;
-                this.unitSamples = 0;
-                this.channels = header.channels;
-                this.codeSize = 0;
-                this.sampleLimit = -1;
-                this.dataStart = header.dataStart;
-                this.dataEnd = header.dataEnd;
-                this.data = null;
-                return;
-            }
-            this.coded = null;
-            if (header.payload == Payload.PCM) {
-                var adm = AdmLayouts.layout(header.chna, header.axml, header.channels, true, limits);
-                if (adm != null) {
-                    header.layout = adm;
-                }
+        var header = new Header();
+        parse(new SourceReader(source, 4096), header);
+        if (header.payload == Payload.PCM && header.channels == 2
+                && (header.codec == Codec.PCM_S16LE || header.codec == Codec.PCM_S16BE)) {
+            detectBursts(header);
+        }
+        if (header.payload != Payload.PCM && header.payload != Payload.ADPCM && header.payload != Payload.ATRAC
+                && header.payload != Payload.OPAQUE) {
+            this.coded = openPayload(header);
+            for (var entry : coded.metadata().entrySet()) {
+                header.metadata.putIfAbsent(entry.getKey(), entry.getValue());
             }
             this.metadata = Collections.unmodifiableMap(header.metadata);
-            this.frameSize = header.blockAlign;
+            var inner = (AudioTrack) coded.tracks().getFirst();
+            if (inner.duration() < 0 && header.sampleCount() > 0) {
+                inner = inner.toBuilder().duration(Rational.timeBaseOf(header.sampleRate)
+                        .rescale(header.sampleCount(), inner.timeBase())).build();
+            }
+            this.track = inner;
+            this.tracks = List.of(track);
+            this.cueChapters = cueChapters(header, inner.durationMicros().orElse(-1));
+            this.frameSize = 1;
+            this.packetFrames = 1;
+            this.opaque = false;
+            this.unitSamples = 0;
             this.channels = header.channels;
+            this.codeSize = 0;
+            this.sampleLimit = -1;
             this.dataStart = header.dataStart;
             this.dataEnd = header.dataEnd;
-            this.position = dataStart;
-            this.data = new ReadAheadCache(source, READ_BLOCK, 0, dataEnd < 0 ? Long.MAX_VALUE : dataEnd);
-            long frames;
-            var skip = 0L;
-            var timeBase = Rational.timeBaseOf(header.sampleRate);
-            this.opaque = header.payload == Payload.OPAQUE;
-            if (opaque) {
-                this.unitSamples = 0;
-                this.codeSize = 0;
-                this.sampleLimit = -1;
-                var blocksPerSecond = Math.max(1, header.byteRate / frameSize);
-                // a Windows Media Audio packet is one block
-                this.packetFrames = WaveFormat.isWma(header.codec) ? 1 : (int) Math.max(1, Math.min(
-                        Long.highestOneBit(Math.max(1, blocksPerSecond / 10)), MAX_PACKET_BYTES / frameSize));
-                frames = dataEnd < 0 ? -1 : (dataEnd - dataStart + frameSize - 1) / frameSize;
-                timeBase = new Rational(frameSize, header.byteRate).reduce();
-            } else if (header.payload == Payload.ATRAC) {
-                this.unitSamples = header.unitSamples;
-                this.codeSize = 0;
-                this.packetFrames = 1;
-                this.sampleLimit = -1;
-                skip = Math.max(0, header.codec == Codec.ATRAC9 ? header.factDelay : header.factSkip);
-                var coded = dataEnd < 0 ? -1 : (dataEnd - dataStart + frameSize - 1) / frameSize * unitSamples;
-                frames = header.sampleCount() >= 0 ? header.sampleCount() : coded < 0 ? -1 : Math.max(0, coded - skip);
-            } else if (header.payload == Payload.ADPCM) {
-                this.unitSamples = header.unitSamples;
-                this.codeSize = header.codeSize;
-                this.packetFrames = adpcmPacketUnits(header);
-                var codedSamples = dataEnd < 0 ? -1 : codedSamples(header.codec, dataEnd - dataStart);
-                var factSamples = header.sampleCount();
-                if (factSamples > 0) {
-                    frames = codedSamples < 0 ? factSamples : Math.min(codedSamples, factSamples);
-                } else {
-                    frames = codedSamples;
-                }
-                this.sampleLimit = frames;
-            } else {
-                this.unitSamples = 0;
-                this.codeSize = 0;
-                this.sampleLimit = -1;
-                this.packetFrames = Math.max(1, Math.min(Integer.highestOneBit(Math.max(1, header.sampleRate / 10)),
-                        MAX_PACKET_BYTES / frameSize));
-                frames = dataEnd < 0 ? -1 : (dataEnd - dataStart) / frameSize;
-            }
-            this.track = AudioTrack.builder().codec(header.codec).timeBase(timeBase)
-                    .duration(frames)
-                    .codecConfig(header.config)
-                    .sampleRate(header.sampleRate)
-                    .layout(header.layout)
-                    .bitsPerSample(header.validBits)
-                    .skipSamples(skip)
-                    .build();
-            this.tracks = List.of(track);
-            this.cueChapters = cueChapters(header, track.durationMicros().orElse(-1));
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid WAVE file", exception);
+            this.data = null;
+            return;
         }
+        this.coded = null;
+        if (header.payload == Payload.PCM) {
+            var adm = AdmLayouts.layout(header.chna, header.axml, header.channels, true, limits);
+            if (adm != null) {
+                header.layout = adm;
+            }
+        }
+        this.metadata = Collections.unmodifiableMap(header.metadata);
+        this.frameSize = header.blockAlign;
+        this.channels = header.channels;
+        this.dataStart = header.dataStart;
+        this.dataEnd = header.dataEnd;
+        this.position = dataStart;
+        this.data = new ReadAheadCache(source, READ_BLOCK, 0, dataEnd < 0 ? Long.MAX_VALUE : dataEnd);
+        long frames;
+        var skip = 0L;
+        var timeBase = Rational.timeBaseOf(header.sampleRate);
+        this.opaque = header.payload == Payload.OPAQUE;
+        if (opaque) {
+            this.unitSamples = 0;
+            this.codeSize = 0;
+            this.sampleLimit = -1;
+            var blocksPerSecond = Math.max(1, header.byteRate / frameSize);
+            // a Windows Media Audio packet is one block
+            this.packetFrames = WaveFormat.isWma(header.codec) ? 1 : (int) Math.max(1, Math.min(
+                    Long.highestOneBit(Math.max(1, blocksPerSecond / 10)), MAX_PACKET_BYTES / frameSize));
+            frames = dataEnd < 0 ? -1 : (dataEnd - dataStart + frameSize - 1) / frameSize;
+            timeBase = new Rational(frameSize, header.byteRate).reduce();
+        } else if (header.payload == Payload.ATRAC) {
+            this.unitSamples = header.unitSamples;
+            this.codeSize = 0;
+            this.packetFrames = 1;
+            this.sampleLimit = -1;
+            skip = Math.max(0, header.codec == Codec.ATRAC9 ? header.factDelay : header.factSkip);
+            var coded = dataEnd < 0 ? -1 : (dataEnd - dataStart + frameSize - 1) / frameSize * unitSamples;
+            frames = header.sampleCount() >= 0 ? header.sampleCount() : coded < 0 ? -1 : Math.max(0, coded - skip);
+        } else if (header.payload == Payload.ADPCM) {
+            this.unitSamples = header.unitSamples;
+            this.codeSize = header.codeSize;
+            this.packetFrames = adpcmPacketUnits(header);
+            var codedSamples = dataEnd < 0 ? -1 : codedSamples(header.codec, dataEnd - dataStart);
+            var factSamples = header.sampleCount();
+            if (factSamples > 0) {
+                frames = codedSamples < 0 ? factSamples : Math.min(codedSamples, factSamples);
+            } else {
+                frames = codedSamples;
+            }
+            this.sampleLimit = frames;
+        } else {
+            this.unitSamples = 0;
+            this.codeSize = 0;
+            this.sampleLimit = -1;
+            this.packetFrames = Math.max(1, Math.min(Integer.highestOneBit(Math.max(1, header.sampleRate / 10)),
+                    MAX_PACKET_BYTES / frameSize));
+            frames = dataEnd < 0 ? -1 : (dataEnd - dataStart) / frameSize;
+        }
+        this.track = AudioTrack.builder().codec(header.codec).timeBase(timeBase)
+                .duration(frames)
+                .codecConfig(header.config)
+                .sampleRate(header.sampleRate)
+                .layout(header.layout)
+                .bitsPerSample(header.validBits)
+                .skipSamples(skip)
+                .build();
+        this.tracks = List.of(track);
+        this.cueChapters = cueChapters(header, track.durationMicros().orElse(-1));
     }
 
     /**
@@ -1635,13 +1629,7 @@ public final class WavDemuxer implements Demuxer {
         if (coded != null) {
             return coded.read();
         }
-        try {
-            return nextPacket();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid WAVE data", exception);
-        }
+        return nextPacket();
     }
 
     /**

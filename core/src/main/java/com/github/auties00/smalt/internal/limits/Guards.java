@@ -1,30 +1,20 @@
 package com.github.auties00.smalt.internal.limits;
 
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.io.IoSupplier;
-import com.github.auties00.smalt.internal.region.RegionOutsideImageException;
-
-import java.io.IOException;
-import java.util.function.Supplier;
 
 /**
- * Runs the body of a public decoder entry point and translates the runtime exceptions that escape it into the
- * {@link MediaException.Malformed} the entry point documents.
+ * Checks the positions, lengths and counts that untrusted input declares, before a parser or decoder uses them.
  *
- * <p>Decoders read untrusted input, so a runtime failure of their body is reported as the input's fault:
- * <ul>
- *   <li>a {@link MediaException} passes through unchanged, and so does the {@link IllegalArgumentException}
- *       of a decoding region outside the image ({@link RegionOutsideImageException});</li>
- *   <li>any other {@link RuntimeException} becomes {@link MediaException.Malformed} with the
- *       failure as its cause.</li>
- * </ul>
- * An {@link Error} is never translated: memory is bounded by the {@link com.github.auties00.smalt.MediaLimits}
- * checks that run before each allocation an input sizes, and recursion by explicit depth counters.
+ * <p>Explicit validation is the only source of {@link MediaException.Malformed}: nothing in the module catches a
+ * runtime exception or an {@link Error} to report it as a media failure. A parser checks every value it reads before
+ * it indexes an array, sizes an allocation or recurses with it: a position or length with the methods of this class,
+ * an allocation that the input sizes with {@link LimitChecks}, a nesting depth with an explicit counter checked by
+ * {@link LimitChecks#checkDepth}. A deliberate implicit bounds check, where one is cheaper than the explicit one on
+ * a hot path, is a narrow local {@code catch} of the exact JDK exception at the statement that raises it. An
+ * exception the virtual machine raises anywhere else escapes the entry point unchecked: it is a defect of the module,
+ * not a property of the input.
  *
- * <p>Messages name the input with the {@code what} argument, a noun phrase such as {@code "JPEG stream"}:
- * {@snippet :
- * corrupt JPEG stream
- * }
+ * <p>Messages name the input with the {@code what} argument, a noun phrase such as {@code "JPEG segment"}.
  * This class is thread-safe.
  */
 public final class Guards {
@@ -36,112 +26,37 @@ public final class Guards {
     }
 
     /**
-     * Runs a decoding body under the decoder policy.
+     * Checks that a range declared by the input lies within the bytes available.
      *
-     * @param what the input, a noun phrase for messages
-     * @param body the work to run
-     * @param <T> the result type
-     * @return the result of {@code body}
-     * @throws MediaException.Malformed if {@code body} throws a runtime exception that is not a
-     * {@link MediaException}
+     * @param offset the first byte of the range, as the input declares it
+     * @param length the length of the range, as the input declares it
+     * @param size the number of bytes available
+     * @param what the structure that declares the range, a noun phrase for messages
+     * @return {@code offset}
+     * @throws MediaException.Malformed if {@code offset} or {@code length} is negative or the range ends past
+     * {@code size}
      */
-    public static <T> T malformed(String what, Supplier<T> body) {
-        try {
-            return body.get();
-        } catch (MediaException | RegionOutsideImageException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt " + what, exception);
+    public static int checkRange(long offset, long length, long size, String what) throws MediaException.Malformed {
+        if (offset < 0 || length < 0 || offset > size || length > size - offset) {
+            throw new MediaException.Malformed(what + " at " + offset + " of " + length + " bytes exceeds the "
+                    + size + " bytes available");
         }
+        return (int) offset;
     }
 
     /**
-     * Runs a decoding body under the decoder policy, except that an
-     * {@link IllegalArgumentException} passes through unchanged, for entry points whose body
-     * validates caller arguments that only the input makes checkable.
+     * Checks that an index declared by the input selects an entry of a table.
      *
-     * @param what the input, a noun phrase for messages
-     * @param body the work to run
-     * @param <T> the result type
-     * @return the result of {@code body}
-     * @throws IllegalArgumentException if {@code body} throws it
-     * @throws MediaException.Malformed if {@code body} throws a runtime exception that is neither
-     * a {@link MediaException} nor an {@link IllegalArgumentException}
+     * @param index the index, as the input declares it
+     * @param size the number of entries
+     * @param what the table, a noun phrase for messages
+     * @return {@code index}
+     * @throws MediaException.Malformed if {@code index} is negative or at least {@code size}
      */
-    public static <T> T malformedExceptArguments(String what, Supplier<T> body) {
-        try {
-            return body.get();
-        } catch (MediaException | IllegalArgumentException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt " + what, exception);
+    public static int checkIndex(long index, long size, String what) throws MediaException.Malformed {
+        if (index < 0 || index >= size) {
+            throw new MediaException.Malformed(what + " index " + index + " is outside the " + size + " entries");
         }
-    }
-
-    /**
-     * Runs a decoding body that reads a source under the decoder policy: as
-     * {@link #malformed(String, Supplier)} does, while the {@link IOException} and {@link InterruptedException} of
-     * the source pass through unchanged.
-     *
-     * @param what the input, a noun phrase for messages
-     * @param body the work to run
-     * @param <T> the result type
-     * @return the result of {@code body}
-     * @throws IOException if reading the source fails
-     * @throws MediaException.Malformed if {@code body} throws a runtime exception that is not a
-     * {@link MediaException}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
-     */
-    public static <T> T reading(String what, IoSupplier<T> body) throws IOException, InterruptedException {
-        try {
-            return body.get();
-        } catch (MediaException | RegionOutsideImageException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt " + what, exception);
-        }
-    }
-
-    /**
-     * Runs a decoding body that reads a source under the decoder policy, except that an
-     * {@link IllegalArgumentException} passes through unchanged: as
-     * {@link #malformedExceptArguments(String, Supplier)} does, while the {@link IOException} and
-     * {@link InterruptedException} of the source pass through unchanged.
-     *
-     * @param what the input, a noun phrase for messages
-     * @param body the work to run
-     * @param <T> the result type
-     * @return the result of {@code body}
-     * @throws IllegalArgumentException if {@code body} throws it
-     * @throws IOException if reading the source fails
-     * @throws MediaException.Malformed if {@code body} throws a runtime exception that is neither
-     * a {@link MediaException} nor an {@link IllegalArgumentException}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
-     */
-    public static <T> T readingExceptArguments(String what, IoSupplier<T> body) throws IOException, InterruptedException {
-        try {
-            return body.get();
-        } catch (MediaException | IllegalArgumentException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt " + what, exception);
-        }
-    }
-
-
-    /**
-     * Translates a runtime failure under the decoder policy, for entry points that catch it
-     * themselves, such as inside a {@code try}-with-resources block.
-     *
-     * @param what the input, a noun phrase for messages
-     * @param failure the caught failure
-     * @return {@code failure} itself when it is a {@link MediaException}, otherwise a
-     * {@link MediaException.Malformed} caused by it
-     */
-    public static MediaException translate(String what, RuntimeException failure) {
-        if (failure instanceof MediaException media) {
-            return media;
-        }
-        return new MediaException.Malformed("corrupt " + what, failure);
+        return (int) index;
     }
 }

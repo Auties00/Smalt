@@ -15,7 +15,6 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.png.PngDecoder;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.SourceBytes;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -123,7 +122,7 @@ public final class IcoDecoder {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.reading(WHAT, () -> Directory.read(source, options.limits()).entries());
+        return Directory.read(source, options.limits()).entries();
     }
 
     /**
@@ -162,11 +161,11 @@ public final class IcoDecoder {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return ImageRegions.decode(options, () -> probe(source), whole -> Guards.reading(WHAT, () -> {
+        return ImageRegions.decode(options, () -> probe(source), whole -> {
             var directory = Directory.read(source, whole.limits());
             var index = choose(directory.entries(), whole.minWidth(), whole.minHeight());
             return directory.decode(index, whole.toBuilder().fullSize().build());
-        }));
+        });
     }
 
     /**
@@ -189,10 +188,9 @@ public final class IcoDecoder {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        var directory = Guards.reading(WHAT, () -> Directory.read(source, options.limits()));
+        var directory = Directory.read(source, options.limits());
         Objects.checkIndex(index, directory.entries().size());
-        return ImageRegions.decode(options, null, whole -> Guards.reading(WHAT,
-                () -> directory.decode(index, whole)));
+        return ImageRegions.decode(options, null, whole -> directory.decode(index, whole));
     }
 
     /**
@@ -219,7 +217,7 @@ public final class IcoDecoder {
         if (region.isPresent()) {
             return ImageRegions.cropPages(openPages(source, options.toBuilder().wholeImage().build()), region.get());
         }
-        var directory = Guards.reading(WHAT, () -> Directory.read(source, options.limits()));
+        var directory = Directory.read(source, options.limits());
         var full = options.toBuilder().fullSize().build();
         return new PageReader() {
             @Override
@@ -235,7 +233,7 @@ public final class IcoDecoder {
             @Override
             public DecodedImage read(int index) throws IOException, InterruptedException {
                 Objects.checkIndex(index, pageCount());
-                return Guards.reading(WHAT, () -> directory.decode(index, full));
+                return directory.decode(index, full);
             }
         };
     }
