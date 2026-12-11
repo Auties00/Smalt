@@ -945,7 +945,7 @@ public final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Placed codedGrid(HeifItem item, HeifGrid grid, List<HeifItem> tiles, HeifItem alpha, int width,
-                             int height, boolean wide, int depth, int[] area) throws IOException, InterruptedException {
+                             int height, boolean wide, int depth, int[] area) throws IOException, InterruptedException, ChannelTiles {
         for (var tile : tiles) {
             requireSupported(tile);
         }
@@ -1058,7 +1058,7 @@ public final class StillDecoder {
     /**
      * Signals that a grid of coded tiles holds a tile that decodes to a channel picture.
      */
-    private static final class ChannelTiles extends RuntimeException {
+    private static final class ChannelTiles extends Exception {
         /**
          * Constructs the signal, without a stack trace.
          */
@@ -1117,9 +1117,11 @@ public final class StillDecoder {
 
     /**
      * Receives one decoded tile.
+     *
+     * @param <X> the checked exception, other than those of the source, the sink may throw
      */
     @FunctionalInterface
-    private interface TileSink {
+    private interface TileSink<X extends Exception> {
         /**
          * Copies a decoded tile into the canvas.
          *
@@ -1127,7 +1129,7 @@ public final class StillDecoder {
          * @param decoders the decoders of the calling thread, free for further items
          * @param frame the decoded tile, valid until the next call on {@code decoders}
          */
-        void accept(int index, Decoders decoders, CodedFrame frame) throws IOException, InterruptedException;
+        void accept(int index, Decoders decoders, CodedFrame frame) throws IOException, X, InterruptedException;
     }
 
     /**
@@ -1136,13 +1138,14 @@ public final class StillDecoder {
      * @param tiles the coded tile items in row-major order
      * @param indices the indices of the tiles to decode
      * @param sink receives every decoded tile
+     * @param <X> the checked exception, other than those of the source, the sink may throw
      */
-    private void decodeTiles(List<HeifItem> tiles, List<Integer> indices, TileSink sink) throws IOException,
-            InterruptedException {
+    private <X extends Exception> void decodeTiles(List<HeifItem> tiles, List<Integer> indices, TileSink<X> sink)
+            throws IOException, X, InterruptedException {
         var count = indices.size();
         var workers = Math.min(count, ParallelBands.enabled() ? 1 + ParallelBands.available() : 1);
         var next = new AtomicInteger();
-        ParallelBands.runIo(workers, worker -> {
+        ParallelBands.<X>runIo(workers, worker -> {
             var tileDecoders = new Decoders(1);
             for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
                 var index = (int) indices.get(k);

@@ -456,11 +456,8 @@ final class ImageTranscode {
                     written++;
                 }
                 writer.finish();
-            } catch (IOException | InterruptedException | RuntimeException failure) {
-                if (sink.exceeded) {
-                    return new AnimationAttempt(null, ops.outputWidth(), ops.outputHeight(), written, sink.reached);
-                }
-                throw failure;
+            } catch (BudgetSink.OverBudget over) {
+                return new AnimationAttempt(null, ops.outputWidth(), ops.outputHeight(), written, sink.reached);
             }
             var data = sink.memory.toByteArray();
             return new AnimationAttempt(data, ops.outputWidth(), ops.outputHeight(), written, data.length);
@@ -546,11 +543,17 @@ final class ImageTranscode {
      */
     private static final class BudgetSink implements MediaSink {
         /**
-         * Signals that an encoding passed the budget; it carries no stack trace.
+         * Signals that an encoding passed the budget: the sink refuses the write, which fails as a sink does. It
+         * carries no stack trace and is caught by the transcode that owns the sink.
          */
-        private static final class OverBudget extends RuntimeException {
+        private static final class OverBudget extends IOException {
             private OverBudget() {
-                super("the encoding passed the byte budget", null, false, false);
+                super("the encoding passed the byte budget", null);
+            }
+
+            @Override
+            public synchronized Throwable fillInStackTrace() {
+                return this;
             }
         }
 
@@ -591,7 +594,7 @@ final class ImageTranscode {
         }
 
         @Override
-        public void write(ByteBuffer data) {
+        public void write(ByteBuffer data) throws OverBudget {
             if (exceeded || memory.position() + data.remaining() > budget) {
                 if (!exceeded) {
                     reached = memory.position() + data.remaining();

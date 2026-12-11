@@ -611,7 +611,7 @@ public final class AacRawBlocks {
     /**
      * Walks a channel pair element.
      */
-    private void channelPair() {
+    private void channelPair() throws Truncated {
         skip(4);
         var common = read(1) != 0;
         if (common) {
@@ -631,7 +631,7 @@ public final class AacRawBlocks {
     /**
      * Walks a coupling channel element.
      */
-    private void couplingChannel() {
+    private void couplingChannel() throws Truncated {
         skip(4);
         var independent = read(1) != 0;
         var targets = read(3) + 1;
@@ -717,7 +717,7 @@ public final class AacRawBlocks {
      *
      * @param commonWindow whether the {@code ics_info} was read for a channel pair
      */
-    private void channelStream(boolean commonWindow) {
+    private void channelStream(boolean commonWindow) throws Truncated {
         skip(8);
         if (!commonWindow) {
             info(false);
@@ -802,7 +802,7 @@ public final class AacRawBlocks {
     /**
      * Walks the section data, recording the codebook of every band.
      */
-    private void sections() {
+    private void sections() throws Truncated {
         var lengthBits = windowCount == 8 ? 3 : 5;
         var escape = (1 << lengthBits) - 1;
         var end = (long) limit << 3;
@@ -922,7 +922,7 @@ public final class AacRawBlocks {
     /**
      * Walks the Huffman-coded spectral data.
      */
-    private void spectralData() {
+    private void spectralData() throws Truncated {
         var offsets = windowCount == 8 ? shortOffsets : longOffsets;
         var end = (long) limit << 3;
         for (var group = 0; group < groupCount; group++) {
@@ -1176,7 +1176,7 @@ public final class AacRawBlocks {
     /**
      * Signals a block that runs past the bytes available; one preallocated instance, without a stack trace.
      */
-    private static final class Truncated extends RuntimeException {
+    private static final class Truncated extends Exception {
         /**
          * Constructs the instance.
          */
