@@ -10,7 +10,6 @@ import com.github.auties00.smalt.track.Packet;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,35 +22,38 @@ import java.util.concurrent.TimeUnit;
  * report their warnings, decoded-output digests, and transport packet inspection.
  */
 final class TsTesting {
-    static final Path OUTPUT = Scratch.directory("ts-output");
+    private static Path output;
+
+    static synchronized Path output() throws IOException {
+        if (output == null) {
+            output = Scratch.directory("ts-output");
+        }
+        return output;
+    }
 
     private TsTesting() {
         throw new AssertionError();
     }
 
     /** Returns an ffmpeg-generated file of test video and a tone, with the given output options. */
-    static Path av(String extension, double seconds, List<String> output) {
+    static Path av(String extension, double seconds, List<String> output) throws IOException {
         return Fixtures.ffmpeg(extension, List.of(
                 "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=" + seconds,
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=" + seconds), output);
     }
 
     /** Returns an ffmpeg-generated tone with the given output options. */
-    static Path tone(String extension, int rate, int channels, double seconds, List<String> output) {
+    static Path tone(String extension, int rate, int channels, double seconds, List<String> output) throws IOException {
         return Fixtures.tone(extension, 440, rate, channels, seconds, output);
     }
 
     /** Writes bytes under {@code target/ts-output} and validates them with the test kit's container validators. */
-    static Path save(String name, byte[] data) {
-        try {
-            Files.createDirectories(OUTPUT);
-            var file = OUTPUT.resolve(name);
-            Files.write(file, data);
-            com.github.auties00.smalt.testkit.validate.Validators.assertValid(file);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path save(String name, byte[] data) throws IOException {
+        Files.createDirectories(output());
+        var file = output().resolve(name);
+        Files.write(file, data);
+        com.github.auties00.smalt.testkit.validate.Validators.assertValid(file);
+        return file;
     }
 
     /** Returns an absolute path with forward slashes, the form ffmpeg resolves manifest URLs against. */
@@ -63,19 +65,19 @@ final class TsTesting {
      * Runs ffmpeg on an input, decoding every stream to nothing, and returns what it printed at
      * warning level; fails when ffmpeg exits with an error under {@code -xerror}.
      */
-    static String decodeWarnings(String input) {
+    static String decodeWarnings(String input) throws IOException {
         return run(List.of("-hide_banner", "-nostdin", "-v", "warning", "-xerror", "-i", input, "-map", "0", "-f", "null", "-"));
     }
 
     /** Returns the MD5 of every decoded frame of one stream kind ({@code v} or {@code a}). */
-    static String decodedMd5(Path input, String kind) {
+    static String decodedMd5(Path input, String kind) throws IOException {
         var output = run(List.of("-hide_banner", "-nostdin", "-v", "error", "-i", ffmpegPath(input), "-map", "0:" + kind + ":0",
                 "-f", "md5", "-"));
         return output.lines().filter(line -> line.startsWith("MD5=")).findFirst().orElseThrow(() -> new AssertionError(output));
     }
 
     /** Runs ffmpeg and returns its combined output, failing on a non-zero exit. */
-    static String run(List<String> arguments) {
+    static String run(List<String> arguments) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var command = new ArrayList<String>();
         command.add(Oracle.find(Oracle.Tool.FFMPEG).orElseThrow().toString());
@@ -101,8 +103,6 @@ final class TsTesting {
                 throw new AssertionError("ffmpeg exited with " + process.exitValue() + ": " + command + "\n" + text);
             }
             return text;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new AssertionError(exception);

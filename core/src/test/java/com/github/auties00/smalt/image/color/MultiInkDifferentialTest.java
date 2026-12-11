@@ -10,7 +10,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -38,22 +37,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * units of 100 for L*a*b* outputs); and the colorant tables as Little CMS reads them.
  */
 class MultiInkDifferentialTest {
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (InputStream in = MultiInkDifferentialTest.class.getResourceAsStream("inks/" + name)) {
             if (in == null) {
                 throw new IllegalArgumentException("missing resource " + name);
             }
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static ColorProfile profile(String name) {
+    static ColorProfile profile(String name) throws IOException {
         return ColorProfile.parse(resource(name + ".icc"));
     }
 
-    static List<String[]> table(String name) {
+    static List<String[]> table(String name) throws IOException {
         var rows = new ArrayList<String[]>();
         for (var line : new String(resource(name), StandardCharsets.UTF_8).split("\r?\n")) {
             if (!line.isEmpty()) {
@@ -193,7 +190,7 @@ class MultiInkDifferentialTest {
         return out;
     }
 
-    static List<ColorProfile> chain(String names) {
+    static List<ColorProfile> chain(String names) throws IOException {
         var chain = new ArrayList<ColorProfile>();
         for (var name : names.split(",")) {
             chain.add(profile(name));
@@ -201,14 +198,14 @@ class MultiInkDifferentialTest {
         return chain;
     }
 
-    static Stream<Arguments> cases() {
+    static Stream<Arguments> cases() throws IOException {
         return table("cases.tsv").stream().map(row -> Arguments.of(row[0], row[1], row[2], row[3], row[4]));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("transforms match Little CMS at every depth")
-    void matchesLittleCms(String name, String profiles, String intent, String bpc, String input) {
+    void matchesLittleCms(String name, String profiles, String intent, String bpc, String input) throws IOException {
         var transform = ColorTransform.create(chain(profiles), LcmsOracleTest.options(intent, bpc));
         var channels = Integer.parseInt(input);
         assertEquals(channels, transform.inputChannels());
@@ -292,7 +289,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("the gamut check of a proof on twelve or fifteen inks checks each color instead of a table")
-    void gamutCheckOfManyInks() {
+    void gamutCheckOfManyInks() throws IOException {
         var srgb = profile("lcms-srgb");
         var alarm = new int[]{0xFFFF, 0, 0xFFFF};
         var proofing = ProofingOptions.builder().gamutCheck(true).alarm(alarm).build();
@@ -330,7 +327,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("multi-ink profiles report their space, channel count and colorants as Little CMS reads them")
-    void colorants() {
+    void colorants() throws IOException {
         var rows = table("colorants.tsv");
         assertEquals(67, rows.size());
         for (var row : rows) {
@@ -381,7 +378,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("transforms report the spaces and colorants of their source and target channels")
-    void transformColorants() {
+    void transformColorants() throws IOException {
         var ink8 = profile("ink8");
         var srgb = ColorProfile.srgb();
         var toSrgb = ColorTransform.create(ink8, srgb);
@@ -439,7 +436,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("damaged colorant tables are malformed")
-    void damagedColorants() {
+    void damagedColorants() throws IOException {
         var bytes = resource("ink5.icc");
         var at = tagOffset(bytes, "clrt");
         var many = bytes.clone();
@@ -470,7 +467,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("device links built from ink transforms carry the colorants of both ends")
-    void deviceLinkColorants() {
+    void deviceLinkColorants() throws IOException {
         var ink5 = profile("ink5");
         var ink7 = profile("ink7");
         var link = ColorProfile.parse(ColorProfile.deviceLink(ColorTransform.create(ink5, ink7)).toByteArray());

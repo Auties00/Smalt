@@ -48,7 +48,7 @@ class WebpContainerTest {
                 .toBuilder().exact(true).build());
     }
 
-    static Path lossyStillPath() {
+    static Path lossyStillPath() throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = Fixtures.testImage("png", 50, 30, List.of("-pix_fmt", "rgb24"));
         var out = WebpTestSupport.scratchPath("container-lossy.webp");
@@ -71,7 +71,7 @@ class WebpContainerTest {
         return WebpContainer.parse(file).stream().map(WebpContainer.Chunk::fourCc).toList();
     }
 
-    static void assertWebpinfoClean(byte[] file, String name) {
+    static void assertWebpinfoClean(byte[] file, String name) throws IOException {
         var path = WebpTestSupport.scratch(name, file);
         var info = WebpTestSupport.runTool("webpinfo", List.of(path.toString()));
         assertTrue(info.contains("No error detected"), info);
@@ -167,7 +167,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("converts a simple lossy file, which dwebp still decodes identically")
-        void lossy() {
+        void lossy() throws IOException {
             var path = lossyStillPath();
             var file = WebpTestSupport.readFile(path);
             var tagged = WebpContainer.withExif(file, exifWithOrientation(3));

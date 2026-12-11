@@ -61,16 +61,16 @@ class WebpLosslessEncoderTest {
             this.filter = filter;
         }
 
-        Path png() {
+        Path png() throws IOException {
             return Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", source), List.of("-frames:v", "1", "-vf", filter));
         }
 
-        RgbaPicture picture() {
+        RgbaPicture picture() throws IOException {
             return RgbaPicture.of(width, height, width * 4, Oracle.decodeVideo(png(), "rgba", 1), true);
         }
     }
 
-    static RgbaPicture testsrc(int width, int height) {
+    static RgbaPicture testsrc(int width, int height) throws IOException {
         var png = Fixtures.testImage("png", width, height, List.of("-pix_fmt", "rgba"));
         var rgba = Oracle.decodeVideo(png, "rgba", 1);
         return RgbaPicture.of(width, height, width * 4, rgba, true);
@@ -148,7 +148,7 @@ class WebpLosslessEncoderTest {
     @ParameterizedTest(name = "{0} -m {1} -q {2} exact={3}")
     @MethodSource("cwebpMatrix")
     @DisplayName("writes the same bytes as cwebp -lossless")
-    void identicalToCwebp(Source source, int method, int quality, boolean exact) {
+    void identicalToCwebp(Source source, int method, int quality, boolean exact) throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = source.png();
         var out = WebpTestSupport.scratchPath("cwebp-ll-" + source + "-m" + method + "-q" + quality + (exact ? "-exact" : "") + ".webp");
@@ -166,7 +166,7 @@ class WebpLosslessEncoderTest {
     @ParameterizedTest(name = "method {0}")
     @ValueSource(ints = {0, 2, 4, 6})
     @DisplayName("stays within 10% of cwebp -lossless at equal method on a 320x240 frame")
-    void sizeVsCwebp(int method) {
+    void sizeVsCwebp(int method) throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = Fixtures.testImage("png", 320, 240, List.of("-pix_fmt", "rgba"));
         var picture = RgbaPicture.of(320, 240, 320 * 4, Oracle.decodeVideo(png, "rgba", 1), true);
@@ -291,7 +291,7 @@ class WebpLosslessEncoderTest {
 
         @Test
         @DisplayName("is described consistently by webpmux -info")
-        void webpmux() {
+        void webpmux() throws IOException {
             var file = WebpEncoder.encode(random(9, 7, 1, true), WebpEncoderOptions.lossless().toBuilder()
                     .extendedFormat(true).build());
             var path = WebpTestSupport.scratch("ll-extended.webp", file);

@@ -91,7 +91,7 @@ class CencKeysTest {
         return demux(file, DemuxerOptions.builder().decryptionKeys(keys).build());
     }
 
-    private static java.nio.file.Path clip() {
+    private static java.nio.file.Path clip() throws IOException {
         return Fixtures.testVideo("mp4", 320, 192, 3, List.of("-c:v", "libx264", "-profile:v", "high", "-bf", "2",
                 "-g", "30", "-c:a", "aac", "-b:a", "96k"));
     }

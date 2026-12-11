@@ -25,7 +25,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -332,16 +331,12 @@ class HlsDemuxerTest {
     class Packaged {
         private Path pack(String name, PackagingOptions options) throws IOException, InterruptedException {
             var directory = Scratch.directory("hls-demuxer").resolve(name);
-            try {
-                if (Files.isDirectory(directory)) {
-                    try (var stale = Files.list(directory)) {
-                        for (var file : stale.toList()) {
-                            Files.delete(file);
-                        }
+            if (Files.isDirectory(directory)) {
+                try (var stale = Files.list(directory)) {
+                    for (var file : stale.toList()) {
+                        Files.delete(file);
                     }
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             var clip = Path.of("src", "test", "resources", "samples", "mp4", "faststart.mp4");
             try (var source = MediaSource.of(clip)) {
@@ -407,11 +402,7 @@ class HlsDemuxerTest {
                 if (!Files.isRegularFile(file)) {
                     return Optional.empty();
                 }
-                try {
-                    return Optional.of(MediaSource.of(new java.io.ByteArrayInputStream(Files.readAllBytes(file)), -1));
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+                return Optional.of(MediaSource.of(new java.io.ByteArrayInputStream(Files.readAllBytes(file)), -1));
             };
             try (var demuxer = new HlsDemuxer(MediaSource.of(master), DemuxerOptions.builder()
                     .dataReferences(streaming).build())) {

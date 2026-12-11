@@ -36,7 +36,7 @@ class TranscodeTrimTest {
     /**
      * Returns a 5-second 320x240 30 fps H.264 + AAC MP4 whose only key frame is the first one.
      */
-    static Path h264() {
+    static Path h264() throws IOException {
         return Fixtures.testVideo("mp4", 320, 240, 5, List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-bf", "2",
                 "-g", "300", "-c:a", "aac", "-shortest"));
     }
@@ -44,7 +44,7 @@ class TranscodeTrimTest {
     /**
      * Returns a 5-second 320x240 30 fps VP9 + Opus WebM with a key frame every second.
      */
-    static Path vp9() {
+    static Path vp9() throws IOException {
         return Fixtures.testVideo("webm", 320, 240, 5, List.of("-c:v", "libvpx-vp9", "-b:v", "300k", "-deadline", "realtime",
                 "-cpu-used", "8", "-g", "30", "-c:a", "libopus", "-shortest"));
     }
@@ -261,12 +261,12 @@ class TranscodeTrimTest {
     /**
      * Returns six seconds of a two-channel sweep encoded by ffmpeg.
      */
-    static Path sweep(String extension, int sampleRate, List<String> options) {
+    static Path sweep(String extension, int sampleRate, List<String> options) throws IOException {
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", "aevalsrc=0.3*sin(2*PI*(200+150*t)*t)|0.25*sin(2*PI*330*t+3*sin(5*t)):s="
                 + sampleRate + ":d=6"), options);
     }
 
-    static Stream<Arguments> seekableAudio() {
+    static Stream<Arguments> seekableAudio() throws IOException {
         var files = List.of(
                 Arguments.of("ogg opus", sweep("opus", 48_000, List.of("-c:a", "libopus", "-f", "ogg"))),
                 Arguments.of("webm opus", sweep("webm", 48_000, List.of("-c:a", "libopus"))),
@@ -322,7 +322,7 @@ class TranscodeTrimTest {
     /**
      * Returns the index of the source frame closest to the first frame of an output.
      */
-    static int matchingSourceFrame(Path input, Path output, int expected) {
+    static int matchingSourceFrame(Path input, Path output, int expected) throws IOException {
         var first = Oracle.decodeVideo(output, "gray", 1);
         var source = Oracle.decodeVideo(input, "gray", expected + 4);
         var frameSize = first.length;

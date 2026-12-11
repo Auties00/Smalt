@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.testkit;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -32,13 +31,9 @@ public final class Scratch {
      * @param name the directory name under {@code target}
      * @return the directory
      */
-    public static Path directory(String name) {
+    public static Path directory(String name) throws IOException {
         var directory = FORK.isEmpty() ? Path.of("target", name) : Path.of("target", name, FORK);
-        try {
-            return Files.createDirectories(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        return Files.createDirectories(directory);
     }
 
     /**
@@ -50,28 +45,24 @@ public final class Scratch {
      * @param data the contents
      * @return the file
      */
-    public static Path share(Path file, byte[] data) {
-        try {
-            if (holds(file, data)) {
-                return file;
-            }
-            var parent = file.toAbsolutePath().getParent();
-            Files.createDirectories(parent);
-            var temporary = Files.createTempFile(parent, "scratch-", ".tmp");
-            Files.write(temporary, data);
-            try {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException exception) {
-                // Windows refuses to replace a file another process has open: another fork wrote it first
-                Files.deleteIfExists(temporary);
-                if (!holds(file, data)) {
-                    throw exception;
-                }
-            }
+    public static Path share(Path file, byte[] data) throws IOException {
+        if (holds(file, data)) {
             return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
+        var parent = file.toAbsolutePath().getParent();
+        Files.createDirectories(parent);
+        var temporary = Files.createTempFile(parent, "scratch-", ".tmp");
+        Files.write(temporary, data);
+        try {
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException exception) {
+            // Windows refuses to replace a file another process has open: another fork wrote it first
+            Files.deleteIfExists(temporary);
+            if (!holds(file, data)) {
+                throw exception;
+            }
+        }
+        return file;
     }
 
     private static boolean holds(Path file, byte[] data) throws IOException {

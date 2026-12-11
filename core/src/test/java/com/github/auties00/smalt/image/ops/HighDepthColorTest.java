@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -652,7 +653,7 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#zimgCases")
         @DisplayName("16-bit RGBA to 4:4:4 Y'CbCr matches zimg within one code value")
-        void forward(MatrixCoefficients matrix, ColorRange range, int depth) {
+        void forward(MatrixCoefficients matrix, ColorRange range, int depth) throws IOException {
             var random = new SplittableRandom(depth * 7L + matrix.ordinal());
             var rgba = Rgba16Picture.allocate(WIDTH, HEIGHT, false);
             var planes = new short[3][WIDTH * HEIGHT];
@@ -681,7 +682,7 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#zimgCases")
         @DisplayName("4:4:4 Y'CbCr to 16-bit RGBA matches zimg within one level")
-        void inverse(MatrixCoefficients matrix, ColorRange range, int depth) {
+        void inverse(MatrixCoefficients matrix, ColorRange range, int depth) throws IOException {
             var random = new SplittableRandom(depth * 11L + range.ordinal());
             var planes = new short[3][WIDTH * HEIGHT];
             for (var plane : planes) {

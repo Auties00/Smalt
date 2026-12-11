@@ -45,7 +45,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -210,7 +209,7 @@ class HevcEncoderFieldSeiTest {
      * Runs ffprobe on an Annex B stream and returns the side data it reports for each frame in output order, one
      * string per frame, empty for a frame without side data.
      */
-    private static List<String> ffprobeSideData(String name, byte[] annexB) {
+    private static List<String> ffprobeSideData(String name, byte[] annexB) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var file = HevcEncoderHarness.write(name + ".hevc", annexB);
         var result = Oracle.execute(Oracle.Tool.FFPROBE, Duration.ofMinutes(2), null, List.of("-v", "error",
@@ -225,7 +224,7 @@ class HevcEncoderFieldSeiTest {
      * Decodes an Annex B stream with ffmpeg through the showinfo filter, without applying the display matrix, and
      * returns the side data lines it logs for each frame in output order.
      */
-    private static List<String> showinfo(String name, byte[] annexB) {
+    private static List<String> showinfo(String name, byte[] annexB) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = HevcEncoderHarness.write(name + ".hevc", annexB);
         var result = Oracle.execute(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), null, List.of("-hide_banner",
@@ -315,7 +314,8 @@ class HevcEncoderFieldSeiTest {
         }
 
         /** Decodes a stream with TAppDecoder, which must verify every hash and write Smalt's woven frames. */
-        private static void hm(String name, HevcEncoderHarness.Encoded encoded, byte[] expected, int pictures) {
+        private static void hm(String name, HevcEncoderHarness.Encoded encoded, byte[] expected, int pictures)
+                throws IOException {
             Oracle.assume(Oracle.Tool.HMDEC);
             var stream = HevcEncoderHarness.write(name + ".hevc", encoded.annexB());
             var output = stream.resolveSibling(name + "-hm.yuv");
@@ -326,11 +326,7 @@ class HevcEncoderFieldSeiTest {
             assertFalse(log.contains("ERROR"), name + ": " + log);
             var verified = log.lines().filter(line -> line.startsWith("POC") && line.contains(",(OK)]")).count();
             assertEquals(pictures, verified, name + ": verified hashes in " + log);
-            try {
-                EXACT.assertWithin(name + ": TAppDecoder", Files.readAllBytes(output), expected);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            EXACT.assertWithin(name + ": TAppDecoder", Files.readAllBytes(output), expected);
         }
 
         @Test
@@ -578,11 +574,7 @@ class HevcEncoderFieldSeiTest {
                     "-loglevel", "error", "-y", "-f", "lavfi", "-i", "movie=" + file.toAbsolutePath().toString()
                             .replace('\\', '/').replace(":", "\\\\:") + "[out0+subcc]", "-map", "0:1", srt.toString()));
             assertEquals(0, result.exitCode(), "ffmpeg failed: " + result.stderr());
-            try {
-                assertTrue(Files.readString(srt).contains("Encoded by Smalt"), Files.readString(srt));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            assertTrue(Files.readString(srt).contains("Encoded by Smalt"), Files.readString(srt));
         }
 
         @ParameterizedTest(name = "{0}")

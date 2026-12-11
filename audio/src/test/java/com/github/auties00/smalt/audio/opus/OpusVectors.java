@@ -4,7 +4,6 @@ import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -32,7 +31,7 @@ final class OpusVectors {
     }
 
     /** Returns the directory holding the unpacked vectors, unpacking the hosted tarball when needed. */
-    static synchronized Path directory() {
+    static synchronized Path directory() throws IOException {
         if (directory != null) {
             return directory;
         }
@@ -40,23 +39,19 @@ final class OpusVectors {
         var cache = Conformance.cache("opus");
         var target = cache.resolve("opus_testvectors-rfc8251");
         if (!Files.isRegularFile(target.resolve("testvector12m.dec"))) {
-            try {
-                var temporary = Files.createTempDirectory(cache, "opus-vectors-");
-                try (var input = new GZIPInputStream(Files.newInputStream(tarball), 1 << 16)) {
-                    untar(input, temporary);
-                }
-                if (Files.isDirectory(target)) {
-                    try (var files = Files.list(target)) {
-                        for (var file : files.toList()) {
-                            Files.delete(file);
-                        }
-                    }
-                    Files.delete(target);
-                }
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+            var temporary = Files.createTempDirectory(cache, "opus-vectors-");
+            try (var input = new GZIPInputStream(Files.newInputStream(tarball), 1 << 16)) {
+                untar(input, temporary);
             }
+            if (Files.isDirectory(target)) {
+                try (var files = Files.list(target)) {
+                    for (var file : files.toList()) {
+                        Files.delete(file);
+                    }
+                }
+                Files.delete(target);
+            }
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
         }
         directory = target;
         return target;
@@ -95,37 +90,29 @@ final class OpusVectors {
     }
 
     /** Parses an {@code opus_demo} bitstream: per packet a BE length, a BE final range, the bytes. */
-    static List<BitPacket> readBit(Path file) {
-        try {
-            var bytes = Files.readAllBytes(file);
-            var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
-            var packets = new ArrayList<BitPacket>();
-            while (buffer.remaining() >= 8) {
-                var length = buffer.getInt();
-                var range = buffer.getInt();
-                if (length < 0 || length > buffer.remaining()) {
-                    throw new IllegalStateException("corrupt .bit file " + file);
-                }
-                var data = new byte[length];
-                buffer.get(data);
-                packets.add(new BitPacket(data, range));
+    static List<BitPacket> readBit(Path file) throws IOException {
+        var bytes = Files.readAllBytes(file);
+        var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
+        var packets = new ArrayList<BitPacket>();
+        while (buffer.remaining() >= 8) {
+            var length = buffer.getInt();
+            var range = buffer.getInt();
+            if (length < 0 || length > buffer.remaining()) {
+                throw new IllegalStateException("corrupt .bit file " + file);
             }
-            return packets;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            var data = new byte[length];
+            buffer.get(data);
+            packets.add(new BitPacket(data, range));
         }
+        return packets;
     }
 
     /** Reads a little-endian 16-bit PCM file. */
-    static short[] readPcm16(Path file) {
-        try {
-            var bytes = Files.readAllBytes(file);
-            var samples = new short[bytes.length / 2];
-            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
-            return samples;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static short[] readPcm16(Path file) throws IOException {
+        var bytes = Files.readAllBytes(file);
+        var samples = new short[bytes.length / 2];
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
+        return samples;
     }
 
     /** Converts float samples to 16-bit exactly as libopus's {@code FLOAT2INT16}. */

@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -134,7 +133,7 @@ class AvifRegionTest {
         return files;
     }
 
-    static Map<String, byte[]> resources() {
+    static Map<String, byte[]> resources() throws IOException {
         var files = new LinkedHashMap<String, byte[]>();
         for (var directory : List.of(Path.of("src", "test", "resources", "samples", "avif"),
                 Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "fuzz",
@@ -143,8 +142,6 @@ class AvifRegionTest {
                 for (var file : list.filter(path -> path.toString().endsWith(".avif")).sorted().toList()) {
                     files.put(file.getFileName().toString(), Files.readAllBytes(file));
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
         return files;
@@ -186,7 +183,7 @@ class AvifRegionTest {
 
     @TestFactory
     @DisplayName("a region of every committed sample equals the crop of the whole image")
-    Stream<DynamicTest> samples() {
+    Stream<DynamicTest> samples() throws IOException {
         return cases(resources(), optionSets());
     }
 

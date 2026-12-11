@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,7 +39,7 @@ class Vp8DifferentialTest {
 
     static final String TESTSRC = "testsrc2=size=%dx%d:rate=30:duration=%s";
 
-    static Path encode(int width, int height, String seconds, String source, List<String> options) {
+    static Path encode(int width, int height, String seconds, String source, List<String> options) throws IOException {
         var input = List.of("-f", "lavfi", "-i", source == null ? TESTSRC.formatted(width, height, seconds)
                 : source.formatted(width, height, seconds));
         var output = new ArrayList<>(List.of("-c:v", "libvpx"));
@@ -49,7 +48,7 @@ class Vp8DifferentialTest {
         return Fixtures.ffmpeg("ivf", input, output);
     }
 
-    static Path encodeTwoPass(int width, int height, String seconds, List<String> options) {
+    static Path encodeTwoPass(int width, int height, String seconds, List<String> options) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var key = width + "x" + height + ":" + seconds + ":" + String.join(" ", options);
         try {
@@ -74,14 +73,12 @@ class Vp8DifferentialTest {
             Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), pass2);
             Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             return target;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (java.security.NoSuchAlgorithmException exception) {
             throw new IllegalStateException(exception);
         }
     }
 
-    static byte[] ffmpegDecode(Path file, String decoder) {
+    static byte[] ffmpegDecode(Path file, String decoder) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-c:v", decoder,
                 "-i", file.toString(), "-f", "rawvideo", "-pix_fmt", "yuv420p", "-fps_mode", "passthrough", "-"));
     }

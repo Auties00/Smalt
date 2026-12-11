@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MPEG-4 Part 2 and H.263 elementary stream timing")
 class Mpeg4TimingTest {
-    private static Path encode(String extension, String filter, List<String> codec) {
+    private static Path encode(String extension, String filter, List<String> codec) throws IOException {
         var output = new ArrayList<>(List.of("-vf", filter, "-fps_mode", "passthrough", "-an"));
         output.addAll(codec);
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=30:duration=4"),
@@ -33,7 +33,7 @@ class Mpeg4TimingTest {
     }
 
     /** Copies the pictures of a file into an elementary stream, MPEG-4 with its headers before every key picture. */
-    private static byte[] copyToElementary(Path file, String format) {
+    private static byte[] copyToElementary(Path file, String format) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error", "-i", file.toString(), "-c", "copy"));
         if (format.equals("m4v")) {
             arguments.addAll(List.of("-bsf:v", "dump_extra"));

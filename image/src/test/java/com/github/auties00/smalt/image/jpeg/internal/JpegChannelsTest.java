@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,19 +43,15 @@ class JpegChannelsTest {
         return JpegDecoder.decode(MediaSource.of(jpeg), options);
     }
 
-    static byte[] skia(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] skia(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector(name));
     }
 
-    static byte[] mandrill() {
+    static byte[] mandrill() throws IOException {
         return skia("skia-image-mandrill_cmyk.jpg");
     }
 
-    static byte[] cmyk() {
+    static byte[] cmyk() throws IOException {
         return skia("skia-image-CMYK.jpg");
     }
 

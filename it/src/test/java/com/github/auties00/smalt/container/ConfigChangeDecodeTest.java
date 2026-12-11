@@ -27,7 +27,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ConfigChangeDecodeTest {
     private static final Path OUTPUT = Path.of("target", "config-change");
 
-    private static Path clip(String extension, String size, String channels, List<String> extra) {
+    private static Path clip(String extension, String size, String channels, List<String> extra) throws IOException {
         var options = new ArrayList<>(List.of("-c:v", "libx264", "-g", "5", "-bf", "2", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-ac", channels, "-threads", "1"));
         options.addAll(extra);
@@ -62,31 +61,23 @@ class ConfigChangeDecodeTest {
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.5"), options);
     }
 
-    private static Path first(String extension) {
+    private static Path first(String extension) throws IOException {
         return clip(extension, "64x48", "2", List.of());
     }
 
-    private static Path second(String extension) {
+    private static Path second(String extension) throws IOException {
         return clip(extension, "96x64", "1", extension.equals("ts") ? List.of("-output_ts_offset", "2") : List.of());
     }
 
-    private static Path save(String name, byte[] data) {
-        try {
-            Files.createDirectories(OUTPUT);
-            var file = OUTPUT.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path save(String name, byte[] data) throws IOException {
+        Files.createDirectories(OUTPUT);
+        var file = OUTPUT.resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
-    private static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /** Returns a digest of every plane of a picture, row by row, with its size. */
@@ -246,7 +237,7 @@ class ConfigChangeDecodeTest {
         }
     }
 
-    private static byte[] latm(String channels, List<String> extra) {
+    private static byte[] latm(String channels, List<String> extra) throws IOException {
         var options = new ArrayList<>(List.of("-c:a", "aac", "-ac", channels, "-mpegts_flags", "latm"));
         options.addAll(extra);
         return read(Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.5"),

@@ -62,7 +62,7 @@ class Mp4IntegerAtomsTest {
         VALUES.put("shwm", "0");
     }
 
-    static Path untagged() {
+    static Path untagged() throws IOException {
         return MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac"));
     }
 
@@ -79,7 +79,7 @@ class Mp4IntegerAtomsTest {
     }
 
     /** Runs ExifTool and returns the numeric values of the item list. */
-    static Map<String, String> exiftool(Path file) {
+    static Map<String, String> exiftool(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var json = new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1), List.of("-j", "-n", "-ItemList:all",
                 file.toString())), StandardCharsets.UTF_8);

@@ -5,7 +5,6 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,68 +25,56 @@ final class WebpTools {
     }
 
     /** Returns an RGB PNG rendered from an ffmpeg lavfi source scaled to the given size. */
-    static Path png(String source, int width, int height) {
+    static Path png(String source, int width, int height) throws IOException {
         return Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", source + ",scale=" + width + ":" + height + ",format=rgb24"),
                 List.of("-frames:v", "1", "-update", "1"));
     }
 
     /** Returns raw I420 data rendered from an ffmpeg lavfi source scaled to the given size. */
-    static byte[] yuv(String source, int width, int height) {
+    static byte[] yuv(String source, int width, int height) throws IOException {
         return Fixtures.read(Fixtures.ffmpeg("yuv", List.of("-f", "lavfi", "-i", source + ",scale=" + width + ":" + height),
                 List.of("-frames:v", "1", "-pix_fmt", "yuv420p", "-f", "rawvideo")));
     }
 
     /** Encodes an input with cwebp, caching the result. */
-    static byte[] cwebp(Path input, List<String> options) {
+    static byte[] cwebp(Path input, List<String> options) throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var key = input.getFileName() + "|" + String.join(" ", options);
         var target = CACHE.resolve("cwebp-" + hash(key) + ".webp");
-        try {
-            if (!Files.isRegularFile(target)) {
-                Files.createDirectories(CACHE);
-                var temporary = Files.createTempFile(CACHE, "cwebp-", ".webp");
-                var arguments = new ArrayList<>(List.of("-quiet"));
-                arguments.addAll(options);
-                arguments.addAll(List.of(input.toString(), "-o", temporary.toString()));
-                Oracle.run(Oracle.Tool.CWEBP, Duration.ofMinutes(5), arguments);
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            return Files.readAllBytes(target);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+        if (!Files.isRegularFile(target)) {
+            Files.createDirectories(CACHE);
+            var temporary = Files.createTempFile(CACHE, "cwebp-", ".webp");
+            var arguments = new ArrayList<>(List.of("-quiet"));
+            arguments.addAll(options);
+            arguments.addAll(List.of(input.toString(), "-o", temporary.toString()));
+            Oracle.run(Oracle.Tool.CWEBP, Duration.ofMinutes(5), arguments);
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
         }
+        return Files.readAllBytes(target);
     }
 
     /** Encodes raw I420 input with cwebp (its -s mode), caching the result. */
-    static byte[] cwebpYuv(byte[] yuv, int width, int height, List<String> options) {
+    static byte[] cwebpYuv(byte[] yuv, int width, int height, List<String> options) throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
-        try {
-            Files.createDirectories(CACHE);
-            var input = CACHE.resolve("i420-" + hash(HexFormat.of().formatHex(sha(yuv))) + ".yuv");
-            Scratch.share(input, yuv);
-            var arguments = new ArrayList<>(List.of("-s", Integer.toString(width), Integer.toString(height)));
-            arguments.addAll(options);
-            return cwebp(input, arguments);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(CACHE);
+        var input = CACHE.resolve("i420-" + hash(HexFormat.of().formatHex(sha(yuv))) + ".yuv");
+        Scratch.share(input, yuv);
+        var arguments = new ArrayList<>(List.of("-s", Integer.toString(width), Integer.toString(height)));
+        arguments.addAll(options);
+        return cwebp(input, arguments);
     }
 
     /** Decodes a WebP file with dwebp to raw planar YUV (dwebp -yuv layout). */
-    static byte[] dwebpYuv(byte[] webp) {
+    static byte[] dwebpYuv(byte[] webp) throws IOException {
         Oracle.assume(Oracle.Tool.DWEBP);
+        Files.createDirectories(CACHE);
+        var input = Files.createTempFile(CACHE, "dwebp-", ".webp");
         try {
-            Files.createDirectories(CACHE);
-            var input = Files.createTempFile(CACHE, "dwebp-", ".webp");
-            try {
-                Files.write(input, webp);
-                return Oracle.run(Oracle.Tool.DWEBP, Duration.ofMinutes(5),
-                        List.of("-nodither", "-yuv", input.toString(), "-o", "-"));
-            } finally {
-                Files.deleteIfExists(input);
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            Files.write(input, webp);
+            return Oracle.run(Oracle.Tool.DWEBP, Duration.ofMinutes(5),
+                    List.of("-nodither", "-yuv", input.toString(), "-o", "-"));
+        } finally {
+            Files.deleteIfExists(input);
         }
     }
 

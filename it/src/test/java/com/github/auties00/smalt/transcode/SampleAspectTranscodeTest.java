@@ -35,7 +35,7 @@ class SampleAspectTranscodeTest {
     /**
      * A 176x144 H.264 clip whose MP4 declares 16:11 samples, displayed 256x144.
      */
-    static Path anamorphic() {
+    static Path anamorphic() throws IOException {
         var square = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=1"),
                 List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
         return Fixtures.ffmpeg("mp4", List.of("-i", square.toString()), List.of("-c", "copy", "-aspect", "16:9"));
@@ -50,7 +50,7 @@ class SampleAspectTranscodeTest {
     record Probe(int width, int height, String sampleAspect) {
     }
 
-    static Probe probe(Path file) {
+    static Probe probe(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var text = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-show_entries", "stream=width,height,sample_aspect_ratio", "-of",
@@ -162,7 +162,7 @@ class SampleAspectTranscodeTest {
 
     @Test
     @DisplayName("rejects squaring samples so wide that the picture would exceed the limits")
-    void limits(@TempDir Path directory) {
+    void limits(@TempDir Path directory) throws IOException {
         var square = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=1"),
                 List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
         var wide = Fixtures.ffmpeg("mp4", List.of("-i", square.toString()), List.of("-c", "copy", "-aspect", "1000:1"));

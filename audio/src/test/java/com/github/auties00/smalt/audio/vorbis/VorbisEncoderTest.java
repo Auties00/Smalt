@@ -50,15 +50,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * carriage with exact lengths, and the encoder contract.
  */
 class VorbisEncoderTest {
-    static Path save(String name, String suffix, byte[] data) {
-        try {
-            var file = Files.createTempFile("vorbisenc-" + name, suffix);
-            file.toFile().deleteOnExit();
-            Files.write(file, data);
-            return file;
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    static Path save(String name, String suffix, byte[] data) throws IOException {
+        var file = Files.createTempFile("vorbisenc-" + name, suffix);
+        file.toFile().deleteOnExit();
+        Files.write(file, data);
+        return file;
     }
 
     static VorbisEncoder encoder(int rate, int channels, float quality) {

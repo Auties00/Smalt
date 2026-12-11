@@ -74,7 +74,7 @@ class HeicAvcTest {
         }
 
         /** The ffmpeg decode of the first {@code frames} access units, last picture. */
-        Planes reference(int frames) {
+        Planes reference(int frames) throws IOException {
             return HeicReference.decode("h264", HeicReference.annexBAvc(config, samples.subList(0, frames)), frames,
                     width, height, format(), depth());
         }

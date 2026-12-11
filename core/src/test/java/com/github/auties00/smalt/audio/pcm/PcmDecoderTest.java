@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -233,13 +234,9 @@ class PcmDecoderTest {
     }
 
     /** Reads a file of the ITU-T STL as its 16-bit little-endian words. */
-    static short[] stlWords(String vector) {
+    static short[] stlWords(String vector) throws IOException {
         byte[] bytes;
-        try {
-            bytes = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(vector));
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+        bytes = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         var words = new short[bytes.length / 2];
         java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(words);
         return words;

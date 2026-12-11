@@ -249,7 +249,7 @@ class ExtendedVocabularyTest {
         };
     }
 
-    private static String exiftool(Path file, String... groups) {
+    private static String exiftool(Path file, String... groups) throws IOException {
         var arguments = new java.util.ArrayList<>(List.of("-j", "-n"));
         arguments.addAll(List.of(groups));
         arguments.add(file.toString());

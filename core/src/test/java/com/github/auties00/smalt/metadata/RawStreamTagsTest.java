@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RawStreamTagsTest {
     /** A raw stream under test. */
     record Case(String name, String extension, List<String> options, String encoder, ContainerFormat format) {
-        Path file() {
+        Path file() throws IOException {
             if (encoder != null) {
                 Oracle.assumeEncoder(encoder);
             }

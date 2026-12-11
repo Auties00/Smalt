@@ -33,7 +33,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -69,7 +68,7 @@ class HevcMultilayerVectorTest {
         }
     }
 
-    static List<Layer> layers() {
+    static List<Layer> layers() throws IOException {
         try (var input = HevcMultilayerVectorTest.class.getResourceAsStream("multilayer/multilayer.tsv")) {
             var result = new ArrayList<Layer>();
             for (var line : new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\n")) {
@@ -82,27 +81,23 @@ class HevcMultilayerVectorTest {
                         List.of(columns[6].split(","))));
             }
             return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static Stream<Arguments> layersOnThreads() {
+    static Stream<Arguments> layersOnThreads() throws IOException {
         // the external AVC base layer of the hybrid stream is not HEVC; AvcBase decodes that stream
         return layers().stream().filter(layer -> !layer.name().contains("avcbase"))
                 .flatMap(layer -> Stream.of(Arguments.of(layer, 1), Arguments.of(layer, 4)));
     }
 
-    static Layer layer(String name, int layer) {
+    static Layer layer(String name, int layer) throws IOException {
         return layers().stream().filter(entry -> entry.name().equals(name) && entry.layer() == layer).findFirst()
                 .orElseThrow();
     }
 
-    static byte[] stream(String name) {
+    static byte[] stream(String name) throws IOException {
         try (var input = HevcMultilayerVectorTest.class.getResourceAsStream("multilayer/" + name + ".hevc")) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -235,8 +230,6 @@ class HevcMultilayerVectorTest {
             byte[] avc;
             try (var input = HevcMultilayerVectorTest.class.getResourceAsStream("multilayer/" + NAME + ".264")) {
                 avc = input.readAllBytes();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             assertEquals(base.streamSha256(), sha256(avc), "AVC stream");
             var pictures = new ArrayList<byte[]>();
@@ -293,7 +286,7 @@ class HevcMultilayerVectorTest {
 
         @Test
         @DisplayName("the public decoder reports a stream whose base layer is coded outside it as unsupported")
-        void unsupported() {
+        void unsupported() throws IOException {
             var stream = stream(NAME);
             assertThrows(MediaException.Unsupported.class, () -> decode(stream, options(1).outputLayerSet(1).build()));
         }
@@ -701,7 +694,7 @@ class HevcMultilayerVectorTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("names")
         @DisplayName("truncated and damaged streams fail only with media exceptions")
-        void damaged(String name) {
+        void damaged(String name) throws IOException {
             var stream = stream(name);
             var random = new Random(name.hashCode());
             assertTimeoutPreemptively(Duration.ofMinutes(3), () -> {

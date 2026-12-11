@@ -40,7 +40,7 @@ public class JxlBenchmark {
         byte[] file;
 
         @Setup(Level.Trial)
-        public void setup() {
+        public void setup() throws IOException {
             file = JxlVectors.read(JxlVectors.find(name).input());
         }
     }

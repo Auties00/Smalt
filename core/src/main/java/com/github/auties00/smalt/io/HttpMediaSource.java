@@ -355,7 +355,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
             var source = new HttpMediaSource(client, options, response.uri(), range.total(), ifRange, entityTag,
                     lastModified);
             try {
-                source.storeFirst((TimedBody) response.body(), range);
+                source.storeFirst(response.body(), range);
             } finally {
                 close(response);
             }
@@ -812,7 +812,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @param range the range the body holds, starting at zero
      * @throws InterruptedException if the thread is interrupted while it waits for the body
      */
-    private void storeFirst(TimedBody body, ContentRange range) throws InterruptedException {
+    private void storeFirst(InputStream body, ContentRange range) throws InterruptedException {
         var end = Math.min(range.last() + 1, (long) Math.min(fetchBlocks, blockCount) * blockSize);
         var blocks = new byte[(int) ((end + blockSize - 1) / blockSize)][];
         for (var index = 0; index < blocks.length; index++) {
@@ -1210,7 +1210,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                 }
                 failure[0] = null;
                 // a server sending more than asked for is read up to the blocks wanted
-                reached = readBlocks((TimedBody) response.body(), from, at, Math.min(to, range.last() + 1), blocks, failure);
+                reached = readBlocks(response.body(), from, at, Math.min(to, range.last() + 1), blocks, failure);
             } finally {
                 close(response);
             }
@@ -1247,7 +1247,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * @return the offset just past the last byte read
      * @throws InterruptedException if the thread is interrupted while it waits for the body
      */
-    private long readBlocks(TimedBody body, long from, long start, long end, byte[][] blocks, IOException[] failure)
+    private long readBlocks(InputStream body, long from, long start, long end, byte[][] blocks, IOException[] failure)
             throws InterruptedException {
         var at = start;
         try {
@@ -1255,7 +1255,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                 var index = (int) ((at - from) / blockSize);
                 var blockStart = from + (long) index * blockSize;
                 var stop = Math.min(end, Math.min(size, blockStart + blockSize));
-                var read = body.readInterruptibly(blocks[index], (int) (at - blockStart), (int) (stop - at));
+                var read = readBody(body, blocks[index], (int) (at - blockStart), (int) (stop - at));
                 if (read < 0) {
                     throw new IOException("the response body ended " + (end - at) + " bytes early");
                 }
@@ -1265,6 +1265,38 @@ final class HttpMediaSource implements MediaSource, LocalSource {
             failure[0] = exception;
         }
         return at;
+    }
+
+    /**
+     * Reads from a response body, reporting an interrupt of the wait as {@link InterruptedException}.
+     *
+     * <p>The body is this source's own {@link TimedBody} unless the {@link HttpClient} of the options delivers
+     * another stream; an {@link InterruptedIOException} of such a stream that leaves the interrupt status set is
+     * the interrupt, so the status is cleared and it becomes the cause of the {@code InterruptedException}.
+     *
+     * @param body the response body
+     * @param destination the destination array
+     * @param offset the index of the first byte written
+     * @param length the maximum number of bytes to read
+     * @return the number of bytes read, or {@code -1} at the end of the body
+     * @throws IOException if reading the body fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the body
+     */
+    private static int readBody(InputStream body, byte[] destination, int offset, int length)
+            throws IOException, InterruptedException {
+        if (body instanceof TimedBody timed) {
+            return timed.readInterruptibly(destination, offset, length);
+        }
+        try {
+            return body.read(destination, offset, length);
+        } catch (InterruptedIOException exception) {
+            if (!Thread.interrupted()) {
+                throw exception;
+            }
+            var interrupt = new InterruptedException("interrupted while reading the response body");
+            interrupt.initCause(exception);
+            throw interrupt;
+        }
     }
 
     /**

@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -40,7 +39,7 @@ class WideAdaptiveQuantizationQualityTest {
 
     private static final int FRAMES = 40;
 
-    private static Path source(String name) {
+    private static Path source(String name) throws IOException {
         var input = switch (name) {
             case "testsrc2" -> List.of("-f", "lavfi", "-i", "testsrc2=size=" + WIDTH + "x" + HEIGHT + ":rate=30");
             case "mandelbrot" -> List.of("-f", "lavfi", "-i", "mandelbrot=size=" + WIDTH + "x" + HEIGHT + ":rate=30");
@@ -52,13 +51,9 @@ class WideAdaptiveQuantizationQualityTest {
                 "-pix_fmt", "yuv420p10le"));
     }
 
-    private static List<Yuv16Picture> pictures(Path raw) {
+    private static List<Yuv16Picture> pictures(Path raw) throws IOException {
         byte[] data;
-        try {
-            data = Files.readAllBytes(raw);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        data = Files.readAllBytes(raw);
         var lumaSize = WIDTH * HEIGHT;
         var chromaSize = lumaSize / 4;
         var frameBytes = 2 * (lumaSize + 2 * chromaSize);

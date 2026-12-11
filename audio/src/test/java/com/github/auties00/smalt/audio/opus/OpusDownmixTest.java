@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.opus.internal.celt.MathOps;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -78,7 +79,7 @@ class OpusDownmixTest {
         return out;
     }
 
-    static List<byte[]> encode(String line, byte[][] head) {
+    static List<byte[]> encode(String line, byte[][] head) throws IOException {
         var f = line.split(" ");
         var bitstream = new ByteArrayOutputStream();
         var packets = OpusProjectionGoldenTest.encode(f, 6 * 1275 + 12 + 2, bitstream);

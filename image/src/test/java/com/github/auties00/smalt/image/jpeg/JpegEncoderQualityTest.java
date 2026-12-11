@@ -52,7 +52,7 @@ class JpegEncoderQualityTest {
                         + "geq=r='255*X/W':g='255*Y/H':b='128+127*sin(X/37)*cos(Y/23)'"));
     }
 
-    private static Path raw(String filter, String pixelFormat) {
+    private static Path raw(String filter, String pixelFormat) throws IOException {
         return Fixtures.ffmpeg("raw", List.of("-f", "lavfi", "-i", filter),
                 List.of("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", pixelFormat));
     }
@@ -109,7 +109,7 @@ class JpegEncoderQualityTest {
      * scaled luminance and chrominance tables as intra matrices, which makes ffmpeg write exactly
      * libjpeg's quantization tables except for its fixed DC quantizer of 8.
      */
-    private static Path ffmpegEquivalent(Path yuv, int quality) {
+    private static Path ffmpegEquivalent(Path yuv, int quality) throws IOException {
         var luma = com.github.auties00.smalt.image.jpeg.internal.JpegWriter.scaledTable(
                 com.github.auties00.smalt.image.jpeg.internal.JpegTables.STD_LUMINANCE_QUANT, quality);
         var chroma = com.github.auties00.smalt.image.jpeg.internal.JpegWriter.scaledTable(

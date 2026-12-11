@@ -55,7 +55,7 @@ class TiffPyramidTest {
         return out;
     }
 
-    private static byte[] libtiffDirectory(byte[] file, int directory) {
+    private static byte[] libtiffDirectory(byte[] file, int directory) throws IOException {
         var in = LibTiff.write("pyramid.tif", file);
         var out = LibTiff.temp("pyramid-dir.tif");
         LibTiff.run("tiffcp", List.of(in + "," + directory, out.toString()));

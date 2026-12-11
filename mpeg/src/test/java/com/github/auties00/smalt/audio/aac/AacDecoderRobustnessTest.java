@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -68,7 +69,7 @@ class AacDecoderRobustnessTest {
         return failures;
     }
 
-    static List<AacTestSupport.Stream> corpus() {
+    static List<AacTestSupport.Stream> corpus() throws IOException {
         var streams = new ArrayList<AacTestSupport.Stream>();
         streams.add(AacTestSupport.parseAdts(Fixtures.read(AacDecoderDifferentialTest.fixture("tones", 1, 48000, 1, "aac", "-b:a", "16000"))));
         streams.add(AacTestSupport.parseAdts(Fixtures.read(AacDecoderDifferentialTest.fixture("clicks", 2, 44100, 1, "aac", "-b:a", "128000"))));
@@ -83,7 +84,7 @@ class AacDecoderRobustnessTest {
         @ParameterizedTest(name = "stream {0}")
         @ValueSource(ints = {0, 1, 2, 3})
         @DisplayName("decode or raise MediaException for bit flips, truncations and garbage")
-        void mutations(int index) {
+        void mutations(int index) throws IOException {
             var stream = corpus().get(index);
             assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
                 var random = new Random(index * 7919L);
@@ -136,7 +137,7 @@ class AacDecoderRobustnessTest {
 
         @Test
         @DisplayName("reports a truncated block as malformed")
-        void truncated() {
+        void truncated() throws IOException {
             var stream = corpus().get(1);
             var frame = stream.frames().get(5);
             var decoder = new AacDecoder(stream.track());
@@ -150,7 +151,7 @@ class AacDecoderRobustnessTest {
     class Configurations {
         @Test
         @DisplayName("construct or raise MediaException for any bytes")
-        void randomConfigurations() {
+        void randomConfigurations() throws IOException {
             var valid = List.of("1190", "1210", "2b118800", "131056e598", "140006040000000056e5a8", "1300058c01000108800056e598",
                     "11b0", "1188", "f8ee2000", "0000", "0988", "1988", "2190", "998900", "999100");
             var random = new Random(42);
@@ -205,7 +206,7 @@ class AacDecoderRobustnessTest {
 
         @Test
         @DisplayName("enforces the channel limit on program configurations")
-        void channelLimit() {
+        void channelLimit() throws IOException {
             var stream = corpus().get(3);
             var limits = MediaLimits.builder().maxDimension(16384).maxPixels(1L << 27).maxFrames(1000).maxChannels(2)
                     .maxBytes(1L << 30).build();
@@ -237,7 +238,7 @@ class AacDecoderRobustnessTest {
         assertEquals(0, decodeTolerantly(decoder, frames));
     }
 
-    static Stream<String> unsupportedTools() {
+    static Stream<String> unsupportedTools() throws IOException {
         return com.github.auties00.smalt.testkit.Conformance.archive("mpeg4audio-ed2-streams").members().stream()
                 .map(member -> member.substring(member.lastIndexOf('/') + 1)).filter(name -> name.matches("(er_(ad|eld)_ldmps_.*|al_sbr_esbr.*)\\.mp4"))
                 .map(name -> name.substring(0, name.length() - 4)).sorted();
@@ -252,7 +253,7 @@ class AacDecoderRobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("unsupportedTools")
     @DisplayName("streams of unsupported tools decode their core or fail cleanly")
-    void unsupportedTool(String stream) {
+    void unsupportedTool(String stream) throws IOException {
         var data = Fixtures.read(Mpeg4AudioVectors.file(stream + ".mp4"));
         org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofMinutes(1), () -> {
             try {

@@ -33,7 +33,7 @@ class WebpAnimationTest {
     static final int H = 48;
 
     /** Returns the raw RGBA frames of a lavfi source, as ffmpeg renders them. */
-    static List<byte[]> sourceFrames(String lavfi, int frames) {
+    static List<byte[]> sourceFrames(String lavfi, int frames) throws IOException {
         var raw = Fixtures.ffmpeg("rgba", List.of("-f", "lavfi", "-i", lavfi), List.of("-frames:v", Integer.toString(frames), "-f", "rawvideo", "-pix_fmt", "rgba"));
         var bytes = Fixtures.read(raw);
         var frameSize = W * H * 4;
@@ -239,7 +239,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("is accepted by webpmux")
-        void webpmux() {
+        void webpmux() throws IOException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 6);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .loopCount(3).build());

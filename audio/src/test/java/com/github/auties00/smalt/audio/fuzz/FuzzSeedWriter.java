@@ -115,7 +115,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the ALAC encoder target")
-    void alacEncoder() {
+    void alacEncoder() throws IOException {
         write(AudioFuzzTest.class, "alacEncoder", "valid-stereo-16.bin", alacSeed(new byte[]{0, 1, 0}, 3000, false));
         write(AudioFuzzTest.class, "alacEncoder", "valid-surround-24.bin", alacSeed(new byte[]{2, 5, 2}, 500, false));
         write(AudioFuzzTest.class, "alacEncoder", "valid-mono-32-fast.bin", alacSeed(new byte[]{3, 0, 7}, 5000, true));
@@ -164,7 +164,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seed of the Opus DRED target")
-    void opusDred() {
+    void opusDred() throws IOException {
         // a second of a voiced 140 Hz tone at 48 kHz through Smalt's encoder with one second of DRED, which takes
         // bitrate only with an expected loss: the first packet from 600 ms on that carries the redundancy, whose
         // latents then cover the tone before it
@@ -202,7 +202,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the Opus quality extension target")
-    void opusQext() {
+    void opusQext() throws IOException {
         // a chord with harmonics up to 40 kHz through Smalt's encoder with the quality extension: a 20 ms packet at
         // 96 kHz (extra bands up to 48 kHz), one at 48 kHz (20 to 24 kHz), and a 40 ms packet whose two frames each
         // carry extension 124
@@ -237,7 +237,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the Opus bandwidth extension target")
-    void opusBwe() {
+    void opusBwe() throws IOException {
         // wideband SILK packets of Smalt's encoder, which the decoder extends at 48 kHz: 20 ms mono at complexity 7
         // with a concealed frame after every packet (options 3 | 8), and 10 ms stereo at complexity 4 with a reset
         // halfway (options 0x10)

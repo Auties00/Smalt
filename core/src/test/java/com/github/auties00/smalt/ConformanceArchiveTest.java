@@ -1,6 +1,7 @@
 package com.github.auties00.smalt;
 
 import com.github.auties00.smalt.testkit.Conformance;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
@@ -39,14 +40,14 @@ class ConformanceArchiveTest {
 
     @Test
     @DisplayName("rejects a member outside the set")
-    void outside() {
+    void outside() throws IOException {
         var archive = Conformance.archive(SET);
         assertThrows(IllegalArgumentException.class, () -> archive.member("absent/member.mp4"));
     }
 
     @Test
     @DisplayName("fails on an archive set or a vector the manifests do not list")
-    void unlisted() {
+    void unlisted() throws IOException {
         assertTrue(assertThrows(AssertionFailedError.class, () -> Conformance.archive("no-such-set"))
                 .getMessage().contains("not listed"));
         assertTrue(assertThrows(AssertionFailedError.class, () -> Conformance.vector("no-such-vector.bin"))

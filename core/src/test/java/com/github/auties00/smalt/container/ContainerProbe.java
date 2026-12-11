@@ -71,12 +71,12 @@ public final class ContainerProbe {
     }
 
     /** Runs ffprobe on a file. */
-    public static Probe probe(Path file) {
+    public static Probe probe(Path file) throws IOException {
         return probe(file, List.of());
     }
 
     /** Runs ffprobe on a file with input options, such as a demuxer's private options. */
-    public static Probe probe(Path file, List<String> inputOptions) {
+    public static Probe probe(Path file, List<String> inputOptions) throws IOException {
         return probe(file.toString(), inputOptions);
     }
 
@@ -84,7 +84,7 @@ public final class ContainerProbe {
      * Runs ffprobe on a file named as ffprobe is to see it, with input options; ffmpeg resolves some relative
      * names (the aliases of QuickTime data references) only against a path with {@code /} separators.
      */
-    public static Probe probe(String file, List<String> inputOptions) {
+    public static Probe probe(String file, List<String> inputOptions) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var arguments = new ArrayList<>(List.of("-v", "error",
                 "-show_entries", "packet=stream_index,pts,dts,duration,size,flags,data_hash:packet_side_data=",
@@ -131,7 +131,7 @@ public final class ContainerProbe {
     }
 
     /** Runs ffprobe for the bytes of every packet of a file, in the order of {@link Probe#packets()}. */
-    public static List<byte[]> packetData(Path file) {
+    public static List<byte[]> packetData(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(2), List.of("-v", "error",
                 "-show_entries", "packet=data:packet_side_data=", "-show_data", "-of", "compact", file.toString()));

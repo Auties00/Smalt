@@ -44,21 +44,21 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @DisplayName("APE and appended ID3v2 tags")
 class ApeAndAppendedTagsTest {
-    static Path bare(String extension, List<String> options) {
+    static Path bare(String extension, List<String> options) throws IOException {
         var input = List.of("-f", "lavfi", "-i", TagFixtures.AUDIO);
         return Fixtures.ffmpeg(extension, input, options);
     }
 
-    static byte[] bareMp3() {
+    static byte[] bareMp3() throws IOException {
         return Fixtures.read(bare("mp3", List.of("-c:a", "libmp3lame", "-b:a", "64k", "-id3v2_version", "0", "-write_xing",
                 "0")));
     }
 
-    static byte[] bareAdts() {
+    static byte[] bareAdts() throws IOException {
         return Fixtures.read(bare("aac", List.of("-c:a", "aac", "-b:a", "64k", "-f", "adts")));
     }
 
-    static byte[] bareFlac() {
+    static byte[] bareFlac() throws IOException {
         return Fixtures.read(bare("flac", List.of("-c:a", "flac")));
     }
 
@@ -87,12 +87,12 @@ class ApeAndAppendedTagsTest {
                 apeFooter(2000, size, items.length, header ? 0x80000000 : 0));
     }
 
-    static byte[] cover() {
+    static byte[] cover() throws IOException {
         return Fixtures.read(TagFixtures.cover());
     }
 
     /** The APE tag the tests append: text, multi-value text, a custom key, cover art and a binary item. */
-    static byte[] sampleApe(boolean header) {
+    static byte[] sampleApe(boolean header) throws IOException {
         return ape(header, text("Title", "APE Title è"), text("Artist", "Ape One\u0000Ape Two"), text("Album", "APE Album"),
                 text("Year", "2019"), text("Track", "2/7"), text("REPLAYGAIN_TRACK_GAIN", "-4.20 dB"),
                 item("Cover Art (Front)", 2, concat("front.png\0".getBytes(StandardCharsets.UTF_8), cover())),
@@ -215,14 +215,10 @@ class ApeAndAppendedTagsTest {
         }
     }
 
-    static Path write(Path directory, String name, byte[] data) {
-        try {
-            var file = directory.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    static Path write(Path directory, String name, byte[] data) throws IOException {
+        var file = directory.resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     static final TagWriteOptions ALWAYS = TagWriteOptions.builder().apeMode(TagWriteOptions.ApeMode.ALWAYS).build();
@@ -474,7 +470,7 @@ class ApeAndAppendedTagsTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mp3", "adts", "flac"})
     @DisplayName("mutated trailing and SEEK-located tags raise nothing but MediaException")
-    void robustness(String container) {
+    void robustness(String container) throws IOException {
         var bare = switch (container) {
             case "mp3" -> bareMp3();
             case "adts" -> bareAdts();

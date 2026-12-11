@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
@@ -27,7 +28,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -88,7 +88,7 @@ class Vp8VideoEncoderTest {
      * Encodes pictures, checking that the module's decoder reproduces the reconstruction of every
      * coded frame.
      */
-    static Run encode(Vp8Setup config, IntFunction<YuvPicture> frames, int count, boolean keepRecon,
+    static Run encode(Vp8Setup config, Throwing.IntFunction<YuvPicture> frames, int count, boolean keepRecon,
                       IntPredicate forceKey, IntFunction<Vp8Setup> reconfigure) throws Exception {
         var packets = new ArrayList<Packet>();
         var recons = new ArrayList<byte[]>();
@@ -161,16 +161,12 @@ class Vp8VideoEncoderTest {
     }
 
     /** Returns the first frames of a raw clip of the hosted test data, read lazily. */
-    static IntFunction<YuvPicture> clip(String name, int width, int height, int frames) throws IOException {
+    static Throwing.IntFunction<YuvPicture> clip(String name, int width, int height, int frames) throws IOException {
         var clip = RtTestVideo.clip(name);
         assertTrue(Files.size(clip) >= (long) frames * width * height * 3 / 2,
                 "clip " + name + " is shorter than " + frames + " frames");
         return i -> {
-            try {
-                return RtTestVideo.read(clip, width, height, i, 1).getFirst();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            return RtTestVideo.read(clip, width, height, i, 1).getFirst();
         };
     }
 
@@ -555,7 +551,7 @@ class Vp8VideoEncoderTest {
         @DisplayName("a smaller overshoot limit makes the first moving frames after a still scene smaller")
         void overshoot() throws Exception {
             var moving = RtTestVideo.synthesize(160, 96, 30);
-            IntFunction<YuvPicture> frames = i -> i < 60 ? moving.getFirst() : moving.get(i - 60);
+            Throwing.IntFunction<YuvPicture> frames = i -> i < 60 ? moving.getFirst() : moving.get(i - 60);
             var c = config(160, 96, 200_000);
             var loose = encode(c, frames, 90, false, i -> false, null);
             var tight = encode(c.withRateTolerance(100, 15), frames, 90, false, i -> false, null);
@@ -569,7 +565,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("key frames after the first keep the quantizer of the frames before them")
-        void ambientKeyFrames() throws IOException {
+        void ambientKeyFrames() throws IOException, Exception {
             var c = Vp8Setup.of(640, 480, new Rational(30, 1), new Rational(1, 30), 500_000, 4, 63, 60, 6,
                     true, 1, true, 1000, 500, 600, 1, 1);
             var frames = clip("johnny480.yuv", 640, 480, 181);

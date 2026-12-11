@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.audio.opus;
 
+import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -130,7 +132,7 @@ class OpusDnnGoldenTest {
     }
 
     /** Encodes a configuration with the stream encoder, as dnn.c "enc" does, into opus_demo form. */
-    static List<byte[]> encode(String[] f, ByteArrayOutputStream bitstream) {
+    static List<byte[]> encode(String[] f, ByteArrayOutputStream bitstream) throws IOException {
         var config = options(f);
         var input = OpusEncoderGoldenTest.input(f[1]);
         var encoder = new OpusStreamEncoder(config.sampleRate(), config.channels(), config.application().code());
@@ -186,8 +188,8 @@ class OpusDnnGoldenTest {
         }
     }
 
-    static List<byte[]> packets(String name) {
-        return PACKETS.computeIfAbsent(name, key -> encode(encoder(key), null));
+    static List<byte[]> packets(String name) throws IOException {
+        return Caches.get(PACKETS, name, key -> encode(encoder(key), null));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -218,7 +220,7 @@ class OpusDnnGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("decoders")
     @DisplayName("conceals, enhances and rebuilds from DRED like the libopus neural build")
-    void decoderBitExact(String line) {
+    void decoderBitExact(String line) throws IOException {
         var t = line.split(" ");
         var channels = Integer.parseInt(encoder(t[1])[3]);
         var options = OpusDecoderOptions.builder().sampleRate(Integer.parseInt(t[2])).channels(channels)
@@ -230,7 +232,7 @@ class OpusDnnGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bweDecoders")
     @DisplayName("extends wideband SILK speech to fullband like the libopus neural build with OPUS_SET_OSCE_BWE")
-    void bandwidthExtensionBitExact(String line) {
+    void bandwidthExtensionBitExact(String line) throws IOException {
         var t = line.split(" ");
         var names = t[1].split("\\+");
         var streams = new ArrayList<List<byte[]>>();
@@ -338,30 +340,28 @@ class OpusDnnGoldenTest {
         }
     }
 
-    static Stream<OsceCase> osce() {
+    static Stream<OsceCase> osce() throws IOException {
         return osceCases("osce-goldens.tsv");
     }
 
-    static Stream<OsceCase> osceBwe() {
+    static Stream<OsceCase> osceBwe() throws IOException {
         return osceCases("osce-bwe-goldens.tsv");
     }
 
-    private static Stream<OsceCase> osceCases(String resource) {
+    private static Stream<OsceCase> osceCases(String resource) throws IOException {
         try (var in = OpusDnnGoldenTest.class.getResourceAsStream(resource)) {
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines()
                     .filter(line -> !line.isBlank() && !line.startsWith("#"))
                     .map(line -> line.split("\t"))
                     .map(f -> new OsceCase(f[0], Integer.parseInt(f[1]), f[2], Integer.parseInt(f[3])))
                     .toList().stream();
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
         }
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("osce")
     @DisplayName("decodes the OSCE test bitstreams of real speech as the libopus neural build does, LACE at 6 and NoLACE at 10")
-    void osceBitExact(OsceCase test) {
+    void osceBitExact(OsceCase test) throws IOException {
         decodeOsce(test, OpusDecoderOptions.builder().sampleRate(16000).channels(1).complexity(test.complexity())
                 .build());
     }
@@ -369,12 +369,12 @@ class OpusDnnGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("osceBwe")
     @DisplayName("extends the OSCE test bitstreams of real speech to 48 kHz fullband as the libopus neural build does")
-    void osceBandwidthExtensionBitExact(OsceCase test) {
+    void osceBandwidthExtensionBitExact(OsceCase test) throws IOException {
         decodeOsce(test, OpusDecoderOptions.builder().sampleRate(48000).channels(1).complexity(test.complexity())
                 .bandwidthExtension(true).build());
     }
 
-    private static void decodeOsce(OsceCase test, OpusDecoderOptions options) {
+    private static void decodeOsce(OsceCase test, OpusDecoderOptions options) throws IOException {
         // the SILK wideband bitstreams of osce_testvectors_v0 (6, 12 and 24 kbit/s and switching, encoder
         // complexity 0 and 10) carry the encoder's final range of every packet, which the decoder must reproduce
         var file = com.github.auties00.smalt.testkit.Conformance.archive("opus-osce-v0-en-subset")

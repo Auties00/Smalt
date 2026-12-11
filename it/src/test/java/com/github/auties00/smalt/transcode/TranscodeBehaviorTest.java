@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * sample operations of the transcode API, checked against ffmpeg.
  */
 class TranscodeBehaviorTest {
-    static Path clip() {
+    static Path clip() throws IOException {
         return Fixtures.testVideo("mp4", 320, 240, 3, List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
                 "-shortest"));
     }

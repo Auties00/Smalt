@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -49,12 +48,12 @@ class HevcMetadataSeiTest {
         return HevcSeiTest.decode(stream, HevcDecoderOptions.defaults(), new ArrayList<>());
     }
 
-    private static byte[] stream(int frames, String parameters) {
+    private static byte[] stream(int frames, String parameters) throws IOException {
         return Fixtures.read(HevcSeiTest.x265("64x64", frames, "yuv420p", parameters));
     }
 
     /** An x265 stream at 30000/1001 frames per second, whose time codes count 30 frames per second. */
-    private static byte[] ntsc(int frames) {
+    private static byte[] ntsc(int frames) throws IOException {
         return Fixtures.read(Fixtures.ffmpeg("hevc", List.of("-f", "lavfi", "-i", "testsrc2=size=64x64:rate=30000/1001"),
                 List.of("-frames:v", Integer.toString(frames), "-c:v", "libx265", "-x265-params",
                         "log-level=error:bframes=0", "-f", "hevc")));
@@ -148,7 +147,7 @@ class HevcMetadataSeiTest {
     }
 
     /** Decodes a stream with HM's TAppDecoder and returns the SEI messages it parsed, in decoding order. */
-    private static List<HmMessage> hmMessages(byte[] stream) {
+    private static List<HmMessage> hmMessages(byte[] stream) throws IOException {
         Oracle.assume(Oracle.Tool.HMDEC);
         var file = HevcSeiTest.write("metadata-hm.hevc", stream);
         var dump = file.resolveSibling("metadata-hm-sei.txt");
@@ -156,11 +155,7 @@ class HevcMetadataSeiTest {
                 List.of("-b", file.toString(), "--OutputDecodedSEIMessagesFilename=" + dump));
         assertEquals(0, result.exitCode(), "TAppDecoder failed: " + new String(result.stdout(), StandardCharsets.UTF_8));
         List<String> lines;
-        try {
-            lines = Files.readAllLines(dump);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        lines = Files.readAllLines(dump);
         var messages = new ArrayList<HmMessage>();
         Map<String, List<String>> values = null;
         for (var line : lines) {
@@ -185,12 +180,12 @@ class HevcMetadataSeiTest {
     private record Stream(VideoTrack track, List<Packet> packets) {
     }
 
-    private static Stream read(String vector) throws InterruptedException {
+    private static Stream read(String vector) throws IOException, InterruptedException {
         return read(vector, 0);
     }
 
     /** Reads the packets of the video track of a vector with the given index among its video tracks. */
-    private static Stream read(String vector, int video) throws InterruptedException {
+    private static Stream read(String vector, int video) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Files.readAllBytes(Conformance.vector(vector))))) {
             var track = (VideoTrack) demuxer.tracks().stream().filter(VideoTrack.class::isInstance).skip(video)
                     .findFirst().orElseThrow();
@@ -201,8 +196,6 @@ class HevcMetadataSeiTest {
                 }
             }
             return new Stream(track, packets);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -361,11 +354,7 @@ class HevcMetadataSeiTest {
                 "--log-level", "error", "-o", output.toString()));
         assertEquals(0, result.exitCode(), "x265 failed: " + result.stderr());
         byte[] stream;
-        try {
-            stream = Files.readAllBytes(output);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        stream = Files.readAllBytes(output);
         var frames = decode(stream);
         assertEquals(count, frames.size());
         var probed = MetadataSeiCases.probe(output);

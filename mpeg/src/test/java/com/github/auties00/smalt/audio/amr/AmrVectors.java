@@ -5,7 +5,6 @@ import com.github.auties00.smalt.testkit.Conformance;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -51,7 +50,7 @@ final class AmrVectors {
     /**
      * Returns the root of the extracted AMR-NB linear sequences, extracting them when needed.
      */
-    static Path narrowband() {
+    static Path narrowband() throws IOException {
         var archive = Conformance.vector("3gpp-26074-i00.zip");
         return extracted(archive, "3gpp-26074-i00", name -> {
             var upper = name.toUpperCase(Locale.ROOT);
@@ -68,7 +67,7 @@ final class AmrVectors {
      * Returns the root of the extracted A-law, mu-law and VAD option 2 AMR-NB sequences, extracting
      * them when needed.
      */
-    static Path narrowbandExtended() {
+    static Path narrowbandExtended() throws IOException {
         var archive = Conformance.vector("3gpp-26074-i00.zip");
         return extracted(archive, "3gpp-26074-i00-ext", name -> {
             var upper = name.toUpperCase(Locale.ROOT);
@@ -86,7 +85,7 @@ final class AmrVectors {
     /**
      * Returns the root of the extracted AMR-WB sequences, extracting them when needed.
      */
-    static Path wideband() {
+    static Path wideband() throws IOException {
         var archive = Conformance.vector("3gpp-26174-i00.zip");
         return extracted(archive, "3gpp-26174-i00", name -> {
             var upper = name.toUpperCase(Locale.ROOT);
@@ -98,15 +97,11 @@ final class AmrVectors {
     /**
      * Reads a file of little-endian 16-bit words.
      */
-    static short[] words(Path file) {
-        try {
-            var bytes = Files.readAllBytes(file);
-            var words = new short[bytes.length / 2];
-            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(words);
-            return words;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static short[] words(Path file) throws IOException {
+        var bytes = Files.readAllBytes(file);
+        var words = new short[bytes.length / 2];
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(words);
+        return words;
     }
 
     /**
@@ -121,32 +116,28 @@ final class AmrVectors {
     /**
      * Finds a file below a root by name, ignoring case.
      */
-    static Path find(Path root, String name) {
+    static Path find(Path root, String name) throws IOException {
         try (Stream<Path> files = Files.walk(root)) {
             return files.filter(Files::isRegularFile)
                     .filter(file -> file.getFileName().toString().equalsIgnoreCase(name))
                     .findFirst()
                     .orElseThrow(() -> new IllegalArgumentException(name + " not found below " + root));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
     /**
      * Lists the files below a root whose name matches a predicate, sorted by path.
      */
-    static java.util.List<Path> list(Path root, Predicate<String> name) {
+    static java.util.List<Path> list(Path root, Predicate<String> name) throws IOException {
         try (Stream<Path> files = Files.walk(root)) {
             return files.filter(Files::isRegularFile)
                     .filter(file -> name.test(file.getFileName().toString()))
                     .sorted(Comparator.comparing(Path::toString))
                     .toList();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static Path extracted(Path archive, String name, Predicate<String> keep) {
+    private static Path extracted(Path archive, String name, Predicate<String> keep) throws IOException {
         var cache = Conformance.cache("amr");
         var target = cache.resolve(name);
         var marker = target.resolve(".complete");
@@ -154,20 +145,16 @@ final class AmrVectors {
             if (Files.isRegularFile(marker)) {
                 return target;
             }
-            try {
-                var temporary = Files.createTempDirectory(cache, name + "-");
-                try (var input = Files.newInputStream(archive)) {
-                    unzip(input, temporary, keep, 0);
-                }
-                Files.writeString(temporary.resolve(".complete"), "ok");
-                if (Files.exists(target)) {
-                    delete(target);
-                }
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-                return target;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+            var temporary = Files.createTempDirectory(cache, name + "-");
+            try (var input = Files.newInputStream(archive)) {
+                unzip(input, temporary, keep, 0);
             }
+            Files.writeString(temporary.resolve(".complete"), "ok");
+            if (Files.exists(target)) {
+                delete(target);
+            }
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+            return target;
         }
     }
 

@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -48,14 +47,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MP4 spatial audio box")
 class SpatialAudioTest {
-    private static final Path OUTPUT = Scratch.directory("mp4-spatial-audio");
+    private static Path output;
+
+    private static synchronized Path output() throws IOException {
+        if (output == null) {
+            output = Scratch.directory("mp4-spatial-audio");
+        }
+        return output;
+    }
 
     private static final ChannelLayout HEAD_LOCKED = ChannelLayout.ofAmbisonics(Ambisonics.of(1),
             List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT));
 
     private static Path write(String name, Mp4MuxerOptions.Brand brand, ChannelLayout layout)
-            throws InterruptedException {
-        var target = OUTPUT.resolve(name + (brand == Mp4MuxerOptions.Brand.QUICKTIME ? ".mov" : ".mp4"));
+            throws IOException, InterruptedException {
+        var target = output().resolve(name + (brand == Mp4MuxerOptions.Brand.QUICKTIME ? ".mov" : ".mp4"));
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(48000))
                 .sampleRate(48000).layout(layout).build();
         try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -69,8 +75,6 @@ class SpatialAudioTest {
                 muxer.writePacket(new Packet(1, data, index * 480L, index * 480L, 480, true));
             }
             muxer.finish();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return target;
     }
@@ -152,19 +156,15 @@ class SpatialAudioTest {
         return -1;
     }
 
-    private static Path foreign(int channels, byte[] box, String name) {
+    private static Path foreign(int channels, byte[] box, String name) throws IOException {
         var pan = new StringBuilder("pan=" + channels + "C");
         for (var c = 0; c < channels; c++) {
             pan.append("|c").append(c).append('=').append(1.0 / (c + 1)).append("*c0");
         }
         var mov = Fixtures.ffmpeg("mov", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.2"),
                 List.of("-af", pan.toString(), "-c:a", "pcm_s16le"));
-        var target = OUTPUT.resolve(name + ".mov");
-        try {
-            Files.write(target, inject(Fixtures.read(mov), box));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        var target = output().resolve(name + ".mov");
+        Files.write(target, inject(Fixtures.read(mov), box));
         return target;
     }
 
@@ -192,7 +192,7 @@ class SpatialAudioTest {
 
         @Test
         @DisplayName("writes the fields of the RFC, the head-locked flag and the channel map")
-        void fields() throws InterruptedException {
+        void fields() throws IOException, InterruptedException {
             var order1 = sa3d(Fixtures.read(write("fields-1", Mp4MuxerOptions.Brand.MP4, ChannelLayout.ofAmbisonics(1))));
             assertArrayEquals(Arrays.copyOfRange(box(0, 0, 1, 0, 0, 4, 0, 1, 2, 3), 8, 36), order1);
             var locked = sa3d(Fixtures.read(write("fields-locked", Mp4MuxerOptions.Brand.QUICKTIME, HEAD_LOCKED)));
@@ -223,7 +223,7 @@ class SpatialAudioTest {
         @ParameterizedTest
         @EnumSource(value = Mp4MuxerOptions.Brand.class, names = {"MP4", "QUICKTIME"})
         @DisplayName("ffprobe reads Smalt's box as an ambisonic layout")
-        void ffprobe(Mp4MuxerOptions.Brand brand) throws InterruptedException {
+        void ffprobe(Mp4MuxerOptions.Brand brand) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFPROBE);
             var cases = List.of(ChannelLayout.ofAmbisonics(1), HEAD_LOCKED, ChannelLayout.ofAmbisonics(2),
                     ChannelLayout.ofAmbisonics(new Ambisonics(Ambisonics.Normalization.SN3D, List.of(0, 3, 1, 2))));

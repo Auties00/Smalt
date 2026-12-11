@@ -41,7 +41,7 @@ class HevcDisplayWindowTest {
     /**
      * An x265 stream; the display window option is in chroma sample units, left, top, right, bottom.
      */
-    static Path stream(String sar, String window) {
+    static Path stream(String sar, String window) throws IOException {
         var params = "log-level=error" + (window == null ? "" : ":display-window=" + window);
         return Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.2"),
                 List.of("-vf", "setsar=" + sar, "-c:v", "libx265", "-x265-params", params, "-pix_fmt", "yuv420p"));

@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.audio.aac;
 
+import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.testkit.Conformance;
+import java.io.IOException;
 import org.junit.jupiter.api.Assertions;
 
 import java.nio.file.Path;
@@ -32,14 +34,14 @@ public final class Mpeg4AudioVectors {
      * @param name the file name, for example {@code al00_48.mp4} or {@code al00_48.wav}
      * @return the file
      */
-    public static Path file(String name) {
+    public static Path file(String name) throws IOException {
         var vector = "mpeg4audio-" + name;
         if (Conformance.listed(vector)) {
             return Conformance.vector(vector);
         }
         var sets = name.endsWith(".wav") ? REFERENCES : STREAMS;
         for (var set : sets) {
-            var member = MEMBERS.computeIfAbsent(set, Mpeg4AudioVectors::index).get(name);
+            var member = Caches.get(MEMBERS, set, Mpeg4AudioVectors::index).get(name);
             if (member != null) {
                 return Conformance.archive(set).member(member);
             }
@@ -53,19 +55,19 @@ public final class Mpeg4AudioVectors {
      * @param name the file name
      * @return whether {@link #file(String)} finds it
      */
-    public static boolean exists(String name) {
+    public static boolean exists(String name) throws IOException {
         if (Conformance.listed("mpeg4audio-" + name)) {
             return true;
         }
         for (var set : name.endsWith(".wav") ? REFERENCES : STREAMS) {
-            if (MEMBERS.computeIfAbsent(set, Mpeg4AudioVectors::index).containsKey(name)) {
+            if (Caches.get(MEMBERS, set, Mpeg4AudioVectors::index).containsKey(name)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static Map<String, String> index(String set) {
+    private static Map<String, String> index(String set) throws IOException {
         var result = new HashMap<String, String>();
         for (var member : Conformance.archive(set).members()) {
             result.put(member.substring(member.lastIndexOf('/') + 1), member);

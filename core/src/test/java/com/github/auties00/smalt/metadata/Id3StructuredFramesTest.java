@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.loudness.ReplayGain;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -313,7 +314,7 @@ class Id3StructuredFramesTest {
         return concat(header, content);
     }
 
-    static String exiftool(Path file) {
+    static String exiftool(Path file) throws IOException {
         var arguments = new ArrayList<>(List.of("-j", "-n", "-a", "-ID3:all", file.toString()));
         return new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1), arguments), StandardCharsets.UTF_8);
     }

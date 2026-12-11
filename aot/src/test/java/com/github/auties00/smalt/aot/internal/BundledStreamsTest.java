@@ -13,7 +13,6 @@ import org.junit.jupiter.params.provider.FieldSource;
 
 import java.util.function.Consumer;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -52,7 +51,7 @@ class BundledStreamsTest {
         return List.copyOf(files);
     }
 
-    private static Map<String, String> pins() {
+    private static Map<String, String> pins() throws IOException {
         try (var input = BundledStreamsTest.class.getResourceAsStream("streams.sha256")) {
             assertNotNull(input);
             var pins = new HashMap<String, String>();
@@ -62,8 +61,6 @@ class BundledStreamsTest {
                 }
             }
             return pins;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -82,7 +79,7 @@ class BundledStreamsTest {
     @ParameterizedTest(name = "{0}")
     @FieldSource("FILES")
     @DisplayName("every stream a workload reads is the pinned copy of its test vector")
-    void pinned(String path) {
+    void pinned(String path) throws IOException {
         var pins = pins();
         assertTrue(pins.containsKey(path), path + " is not pinned");
         assertEquals(pins.get(path), hex("SHA-256", TrainingStreams.bytes(path)), path);
@@ -90,7 +87,7 @@ class BundledStreamsTest {
 
     @Test
     @DisplayName("every pinned stream is read by a workload")
-    void noStrays() {
+    void noStrays() throws IOException {
         assertEquals(Set.copyOf(FILES), pins().keySet());
     }
 

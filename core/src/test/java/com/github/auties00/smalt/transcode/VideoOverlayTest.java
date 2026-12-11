@@ -28,7 +28,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -198,11 +197,9 @@ class VideoOverlayTest {
         assertEquals(512, frame.u()[3 * frame.uvStride() + 3], 2);
     }
 
-    static SubtitleFont font() {
+    static SubtitleFont font() throws IOException {
         try (var stream = VideoOverlayTest.class.getResourceAsStream("/com/github/auties00/smalt/subtitle/smalt-test.ttf")) {
             return SubtitleFont.of(stream.readAllBytes());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -217,7 +214,7 @@ class VideoOverlayTest {
         return received;
     }
 
-    static OverlayStep step(List<Shown> received, List<SubtitleCue> cues, Picture watermark) {
+    static OverlayStep step(List<Shown> received, List<SubtitleCue> cues, Picture watermark) throws IOException {
         var sink = new FrameSink() {
             @Override
             public void accept(Picture picture, long time, long duration, FieldOrder scan) {

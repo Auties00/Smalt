@@ -77,7 +77,7 @@ class JavaSoundReadTest {
             this.video = video;
         }
 
-        Path path() {
+        Path path() throws IOException {
             if (video) {
                 return Fixtures.testVideo(extension, 160, 120, 1.5, options);
             }

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.internal.simd.Simd;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -47,7 +48,7 @@ public class ColorTransformBenchmark {
     private int stride;
 
     @Setup(Level.Trial)
-    public void setup() {
+    public void setup() throws IOException {
         if (!Simd.ENABLED) {
             throw new IllegalStateException("the Vector API is not enabled in the benchmark JVM");
         }

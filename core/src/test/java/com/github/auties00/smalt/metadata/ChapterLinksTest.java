@@ -38,13 +38,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Chapter URLs, images and skip types")
 class ChapterLinksTest {
-    private static AttachedPicture image() {
+    private static AttachedPicture image() throws IOException {
         return AttachedPicture.of(AttachedPicture.Type.OTHER, "image/png", "chapter art",
                 Fixtures.read(TagFixtures.cover()));
     }
 
     /** Returns the chapters of a file with URLs and an image added. */
-    private static List<Chapter> linked(List<Chapter> chapters) {
+    private static List<Chapter> linked(List<Chapter> chapters) throws IOException {
         var result = new ArrayList<Chapter>();
         for (var index = 0; index < chapters.size(); index++) {
             var chapter = chapters.get(index).withUrl("https://example.com/chapter/" + (index + 1));
@@ -53,7 +53,7 @@ class ChapterLinksTest {
         return result;
     }
 
-    private static String run(String tool, String... arguments) {
+    private static String run(String tool, String... arguments) throws IOException {
         Oracle.assume(tool);
         return new String(Oracle.run(tool, Duration.ofMinutes(2), null, List.of(arguments)), StandardCharsets.UTF_8);
     }
@@ -174,7 +174,7 @@ class ChapterLinksTest {
 
     @Test
     @DisplayName("the chapter copies keep or replace the URL, image and skip type")
-    void api() {
+    void api() throws IOException {
         var chapter = Chapter.of(0, 1000, "A").withUrl("https://example.com/").withImage(image())
                 .withSkipType(Chapter.SkipType.PREVIEW);
         var moved = chapter.withSpan(500, 2000);

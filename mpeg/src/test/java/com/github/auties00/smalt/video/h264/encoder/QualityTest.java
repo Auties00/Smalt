@@ -17,7 +17,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -40,7 +39,7 @@ class QualityTest {
     /** The vector of the Xiph "foreman" CIF clip (ITU-T/COST test sequence). */
     private static final String FOREMAN = "foreman_cif.y4m";
 
-    private static Path source(String name) {
+    private static Path source(String name) throws IOException {
         var input = switch (name) {
             case "testsrc2" -> List.of("-f", "lavfi", "-i", "testsrc2=size=" + WIDTH + "x" + HEIGHT + ":rate=" + FPS);
             case "mandelbrot" -> List.of("-f", "lavfi", "-i", "mandelbrot=size=" + WIDTH + "x" + HEIGHT + ":rate=" + FPS);
@@ -54,13 +53,9 @@ class QualityTest {
                 "yuv420p"));
     }
 
-    private static List<YuvPicture> pictures(Path raw) {
+    private static List<YuvPicture> pictures(Path raw) throws IOException {
         byte[] data;
-        try {
-            data = Files.readAllBytes(raw);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        data = Files.readAllBytes(raw);
         var frameSize = WIDTH * HEIGHT * 3 / 2;
         var pictures = new ArrayList<YuvPicture>();
         for (var i = 0; i < FRAMES; i++) {
@@ -91,7 +86,7 @@ class QualityTest {
         return new double[]{bits * FPS / FRAMES / 1000, metrics[0], metrics[1]};
     }
 
-    private static double[] x264(Path raw, String preset, String profile, int kbps) {
+    private static double[] x264(Path raw, String preset, String profile, int kbps) throws IOException {
         var out = EncoderHarness.workFile("quality-x264-" + raw.getFileName() + "-" + preset + "-" + kbps + ".264");
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-y", "-f", "rawvideo", "-pix_fmt",
                 "yuv420p", "-s", WIDTH + "x" + HEIGHT, "-r", Integer.toString(FPS), "-i", raw.toString(), "-c:v",
@@ -100,11 +95,7 @@ class QualityTest {
                 "h264", out.toString()));
         var metrics = EncoderReport.measure(raw, out, WIDTH, HEIGHT, FPS, FRAMES);
         long size;
-        try {
-            size = Files.size(out);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        size = Files.size(out);
         return new double[]{size * 8.0 * FPS / FRAMES / 1000, metrics[0], metrics[1]};
     }
 

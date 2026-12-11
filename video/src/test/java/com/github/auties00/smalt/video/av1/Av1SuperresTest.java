@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,7 +53,7 @@ class Av1SuperresTest {
             return name;
         }
 
-        byte[] stream() {
+        byte[] stream() throws IOException {
             try (var input = Av1SuperresTest.class.getResourceAsStream("superres/" + name + ".ivf")) {
                 if (input == null) {
                     throw new IllegalStateException("missing vector " + name);
@@ -62,13 +61,11 @@ class Av1SuperresTest {
                 var data = input.readAllBytes();
                 assertEquals(streamSha256, sha256(data), name + " stream");
                 return data;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
     }
 
-    static Stream<Vector> vectors() {
+    static Stream<Vector> vectors() throws IOException {
         try (var input = Av1SuperresTest.class.getResourceAsStream("superres/superres.tsv")) {
             var vectors = new ArrayList<Vector>();
             for (var line : new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\n")) {
@@ -79,20 +76,18 @@ class Av1SuperresTest {
                 vectors.add(new Vector(columns[0], Integer.parseInt(columns[1]), columns[2], columns[3]));
             }
             return vectors.stream();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("decodes every frame like libaom")
-    void decoder(Vector vector) throws IOException, InterruptedException {
+    void decoder(Vector vector) throws IOException, Exception, InterruptedException {
         var data = vector.stream();
         var frames = new int[1];
         var decoded = decodeInternal(data, frames);
         assertEquals(vector.frames(), frames[0], vector + " frames");
-        Oracle.find("aomdec").ifPresent(aomdec -> assertArrayEquals(aomdec(data), decoded, vector + " against aomdec"));
+        Throwing.ifPresent(Oracle.find("aomdec"), aomdec -> assertArrayEquals(aomdec(data), decoded, vector + " against aomdec"));
         assertEquals(vector.decodedSha256(), sha256(decoded), vector + " decoded");
     }
 
@@ -120,7 +115,7 @@ class Av1SuperresTest {
         assertEquals(vector.decodedSha256(), sha256(out.toByteArray()), vector + " decoded");
     }
 
-    static Stream<Vector> eightBitVectors() {
+    static Stream<Vector> eightBitVectors() throws IOException {
         return vectors().filter(vector -> !vector.name().matches(".*(10bit|12bit|mono).*"));
     }
 
@@ -174,19 +169,15 @@ class Av1SuperresTest {
         }
     }
 
-    private byte[] aomdec(byte[] data) {
-        try {
-            var input = Files.createTempFile(directory, "stream-", ".ivf");
-            Files.write(input, data);
-            var output = Path.of(input + ".yuv");
-            Oracle.run("aomdec", Duration.ofMinutes(2), null, List.of("--rawvideo", "-o", output.toString(),
-                    input.toString()));
-            var decoded = Files.readAllBytes(output);
-            assertTrue(decoded.length > 0, "aomdec wrote nothing");
-            return decoded;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private byte[] aomdec(byte[] data) throws IOException {
+        var input = Files.createTempFile(directory, "stream-", ".ivf");
+        Files.write(input, data);
+        var output = Path.of(input + ".yuv");
+        Oracle.run("aomdec", Duration.ofMinutes(2), null, List.of("--rawvideo", "-o", output.toString(),
+                input.toString()));
+        var decoded = Files.readAllBytes(output);
+        assertTrue(decoded.length > 0, "aomdec wrote nothing");
+        return decoded;
     }
 
     private static String sha256(byte[] data) {

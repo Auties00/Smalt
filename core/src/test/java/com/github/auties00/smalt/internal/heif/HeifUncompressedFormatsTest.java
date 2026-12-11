@@ -23,7 +23,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -597,13 +596,11 @@ class HeifUncompressedFormatsTest {
     @Nested
     @DisplayName("generic compression")
     class Compression {
-        private static byte[] resource(String name) {
+        private static byte[] resource(String name) throws IOException {
             try (var in = HeifUncompressedFormatsTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/internal/compress/brotli/" + name)) {
                 assertNotNull(in, name);
                 return in.readAllBytes();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
 
@@ -741,7 +738,7 @@ class HeifUncompressedFormatsTest {
 
         @Test
         @DisplayName("data that inflates past the byte limit fails with LimitExceeded")
-        void bombs() {
+        void bombs() throws IOException {
             var limits = MediaLimits.DEFAULT.toBuilder().maxBytes(100_000).build();
             var zeros = new byte[1 << 20];
             var components = List.of(Component.of(MONO, 8));

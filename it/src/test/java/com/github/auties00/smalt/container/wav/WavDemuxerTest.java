@@ -374,7 +374,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("resists hundreds of random mutations")
-    void mutations() {
+    void mutations() throws IOException {
         var inputs = List.of(
                 Fixtures.read(Fixtures.tone("wav", 440, 8000, 2, 0.2, List.of("-c:a", "pcm_s16le"))),
                 Fixtures.read(Fixtures.tone("wav", 440, 8000, 6, 0.1, List.of("-c:a", "pcm_s24le"))),
@@ -401,7 +401,7 @@ class WavDemuxerTest {
         return decodeAny(Fixtures.read(copy), com.github.auties00.smalt.container.matroska.MatroskaDemuxer::new);
     }
 
-    static byte[] spdifWav(Path raw, int rate) {
+    static byte[] spdifWav(Path raw, int rate) throws IOException {
         var bursts = Fixtures.read(Fixtures.ffmpeg("spdif", List.of("-i", raw.toString()), List.of("-c", "copy", "-f", "spdif")));
         var builder = new WavBuilder();
         return builder.chunk("fmt ", builder.format(1, 2, rate, 4, 16)).chunk("data", bursts).build();

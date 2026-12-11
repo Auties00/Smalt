@@ -44,7 +44,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -68,7 +67,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class H264CaptionTest {
     private static final Rational FRAME = new Rational(1001, 30000);
 
-    static Path directory() {
+    static Path directory() throws IOException {
         return Scratch.directory("h264-captions");
     }
 
@@ -114,11 +113,7 @@ class H264CaptionTest {
             muxer.finish();
         }
         var file = directory().resolve("captioned-" + codec + "-" + bFrames + ".mkv");
-        try {
-            Files.write(file, output.toByteArray());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.write(file, output.toByteArray());
         return file;
     }
 
@@ -245,11 +240,7 @@ class H264CaptionTest {
             }
         }
         var file = directory().resolve("encoded.mkv");
-        try {
-            Files.write(file, output.toByteArray());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.write(file, output.toByteArray());
         var decoded = decode(file);
         for (var index = 0; index < decoded.size(); index++) {
             assertArrayEquals(frames[index], decoded.get(index).sideData().closedCaptions().orElseThrow());
@@ -262,11 +253,7 @@ class H264CaptionTest {
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-hide_banner", "-loglevel", "error", "-y",
                 "-f", "lavfi", "-i", "movie=" + file.toAbsolutePath().toString().replace('\\', '/')
                         .replace(":", "\\\\:") + "[out0+subcc]", "-map", "0:1", srt.toString()));
-        try {
-            assertTrue(Files.readString(srt).contains("Encoded by Smalt"));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        assertTrue(Files.readString(srt).contains("Encoded by Smalt"));
     }
 
     @Test

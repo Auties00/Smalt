@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AiffMarkersTest {
     private static final int RATE = 44100;
 
-    private static byte[] plain() {
+    private static byte[] plain() throws IOException {
         return Fixtures.read(Fixtures.tone("aiff", 440, RATE, 1, 2, List.of("-c:a", "pcm_s16be")));
     }
 

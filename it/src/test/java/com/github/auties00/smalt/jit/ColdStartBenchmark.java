@@ -86,7 +86,7 @@ public class ColdStartBenchmark {
     private float[][] music;
 
     @Setup
-    public void setup() {
+    public void setup() throws IOException {
         System.setProperty("smalt.simd", mode.equals("SCALAR") ? "false" : "true");
         var recording = Conformance.vector("librivox-art_of_war_03-04_64kb.mp3");
         switch (workload.split(":")[0]) {

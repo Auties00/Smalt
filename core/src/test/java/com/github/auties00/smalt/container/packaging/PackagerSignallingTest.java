@@ -399,7 +399,7 @@ class PackagerSignallingTest {
     }
 
     /** Counts the video frames ffprobe finds ATSC A/53 caption side data on. */
-    private static int captionFrames(Path file) {
+    private static int captionFrames(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(5), List.of("-v", "error",
                 "-select_streams", "v", "-show_entries", "frame=pts:side_data=side_data_type", "-of", "compact",

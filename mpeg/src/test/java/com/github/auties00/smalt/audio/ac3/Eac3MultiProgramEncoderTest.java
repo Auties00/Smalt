@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -87,12 +86,8 @@ class Eac3MultiProgramEncoderTest {
         return copy;
     }
 
-    private Path write(String name, byte[] data) {
-        try {
-            return Files.write(directory.resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private Path write(String name, byte[] data) throws IOException {
+        return Files.write(directory.resolve(name), data);
     }
 
     private static List<Eac3EncoderOptions> mainAndCommentary() {

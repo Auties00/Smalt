@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,7 +48,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class AmrReferenceCodingTest {
     private static final int SECONDS = 3;
 
-    private static final Map<String, String[]> PINNED = pinned();
+    private static Map<String, String[]> pinned;
+
+    private static synchronized Map<String, String[]> pinned() throws IOException {
+        if (pinned == null) {
+            pinned = readPinned();
+        }
+        return pinned;
+    }
 
     // with the reference coders on PATH, -Dsmalt.amr.record=<file> writes the rows of reference-coding.tsv there
     private static final String RECORD = System.getProperty("smalt.amr.record");
@@ -121,7 +127,7 @@ class AmrReferenceCodingTest {
                 return;
             }
         }
-        var pinned = PINNED.get(key);
+        var pinned = pinned().get(key);
         assertNotNull(pinned, "no pinned digests for " + key);
         assertEquals(pinned[0], sha256(stream), key + " stream (" + encoder + " on PATH compares the bytes)");
         assertEquals(pinned[1], sha256(AmrTestSupport.bytes(decoded)),
@@ -130,8 +136,8 @@ class AmrReferenceCodingTest {
 
     @Test
     @DisplayName("pins the digests of every case")
-    void complete() {
-        assertEquals(cases().count(), PINNED.size());
+    void complete() throws IOException {
+        assertEquals(cases().count(), pinned().size());
     }
 
     static short[] signal(Signal signal) {
@@ -221,29 +227,25 @@ class AmrReferenceCodingTest {
         return packets;
     }
 
-    private byte[] referenceEncode(String tool, short[] pcm, AmrMode[] modes, boolean dtx) {
-        try {
-            var input = Files.createTempFile(directory, "input-", ".raw");
-            Files.write(input, AmrTestSupport.bytes(pcm));
-            var output = Path.of(input + ".amr");
-            var arguments = new ArrayList<String>();
-            if (dtx) {
-                arguments.add("-dtx");
-            }
-            var modeFile = Path.of(input + ".mod");
-            var lines = new StringBuilder();
-            for (var mode : modes) {
-                lines.append(referenceName(mode)).append('\n');
-            }
-            Files.writeString(modeFile, lines, StandardCharsets.US_ASCII);
-            arguments.add("-modefile=" + modeFile);
-            arguments.add(input.toString());
-            arguments.add(output.toString());
-            Oracle.run(tool, Duration.ofMinutes(2), null, arguments);
-            return Files.readAllBytes(output);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+    private byte[] referenceEncode(String tool, short[] pcm, AmrMode[] modes, boolean dtx) throws IOException {
+        var input = Files.createTempFile(directory, "input-", ".raw");
+        Files.write(input, AmrTestSupport.bytes(pcm));
+        var output = Path.of(input + ".amr");
+        var arguments = new ArrayList<String>();
+        if (dtx) {
+            arguments.add("-dtx");
         }
+        var modeFile = Path.of(input + ".mod");
+        var lines = new StringBuilder();
+        for (var mode : modes) {
+            lines.append(referenceName(mode)).append('\n');
+        }
+        Files.writeString(modeFile, lines, StandardCharsets.US_ASCII);
+        arguments.add("-modefile=" + modeFile);
+        arguments.add(input.toString());
+        arguments.add(output.toString());
+        Oracle.run(tool, Duration.ofMinutes(2), null, arguments);
+        return Files.readAllBytes(output);
     }
 
     private static String referenceName(AmrMode mode) {
@@ -260,26 +262,18 @@ class AmrReferenceCodingTest {
         };
     }
 
-    private short[] referenceDecode(byte[] stream) {
-        try {
-            var input = Files.createTempFile(directory, "stream-", ".amr");
-            Files.write(input, stream);
-            var output = Path.of(input + ".raw");
-            Oracle.run("smalt-amrnb-ref", Duration.ofMinutes(2), null, List.of(input.toString(), output.toString()));
-            return AmrTestSupport.words(Files.readAllBytes(output));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private short[] referenceDecode(byte[] stream) throws IOException {
+        var input = Files.createTempFile(directory, "stream-", ".amr");
+        Files.write(input, stream);
+        var output = Path.of(input + ".raw");
+        Oracle.run("smalt-amrnb-ref", Duration.ofMinutes(2), null, List.of(input.toString(), output.toString()));
+        return AmrTestSupport.words(Files.readAllBytes(output));
     }
 
-    private static void record(String row) {
+    private static void record(String row) throws IOException {
         synchronized (RECORD_LOCK) {
-            try {
-                Files.writeString(Path.of(RECORD), row + "\n", StandardCharsets.US_ASCII, StandardOpenOption.CREATE,
-                        StandardOpenOption.APPEND);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            Files.writeString(Path.of(RECORD), row + "\n", StandardCharsets.US_ASCII, StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
         }
     }
 
@@ -291,7 +285,7 @@ class AmrReferenceCodingTest {
         }
     }
 
-    private static Map<String, String[]> pinned() {
+    private static Map<String, String[]> readPinned() throws IOException {
         var rows = new HashMap<String, String[]>();
         try (var input = AmrReferenceCodingTest.class.getResourceAsStream("reference-coding.tsv")) {
             if (input == null) {
@@ -304,8 +298,6 @@ class AmrReferenceCodingTest {
                 var columns = line.strip().split("\t");
                 rows.put(columns[0] + "\t" + columns[1] + "\t" + columns[2], new String[]{columns[3], columns[4]});
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return rows;
     }

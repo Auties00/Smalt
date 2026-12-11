@@ -3,6 +3,7 @@ package com.github.auties00.smalt.jit;
 import com.github.auties00.smalt.internal.simd.Simd;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.testkit.jit.KernelGuard;
+import java.io.IOException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
@@ -34,7 +35,7 @@ class KernelGuardSelfTest {
     private KernelGuard guard;
 
     @BeforeEach
-    void guard() {
+    void guard() throws IOException {
         Skip.unlessVector(Simd.ENABLED);
         var classes = Path.of("target", "test-classes");
         guard = KernelGuard.of(List.of(classes), List.of(classes), test -> !test.startsWith(FIXTURES),
@@ -58,7 +59,7 @@ class KernelGuardSelfTest {
 
     @TestFactory
     @DisplayName("passes the clean kernel in every scenario, compiled by C2")
-    Stream<DynamicTest> clean() {
+    Stream<DynamicTest> clean() throws IOException {
         var scenarios = new ArrayList<>(List.of(KernelGuard.Scenario.tiered(), KernelGuard.Scenario.c2Only(),
                 KernelGuard.Scenario.polluted(true), KernelGuard.Scenario.stress(1)));
         scenarios.addAll(KernelGuard.Scenario.widths());
@@ -120,7 +121,7 @@ class KernelGuardSelfTest {
 
     @TestFactory
     @DisplayName("fails the broken kernel at every vector width")
-    Stream<DynamicTest> broken() {
+    Stream<DynamicTest> broken() throws IOException {
         var scenarios = new ArrayList<>(List.of(KernelGuard.Scenario.tiered()));
         scenarios.addAll(KernelGuard.Scenario.widths());
         return scenarios.stream().map(scenario -> DynamicTest.dynamicTest(scenario.name(), () -> {

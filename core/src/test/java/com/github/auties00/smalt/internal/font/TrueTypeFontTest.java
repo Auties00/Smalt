@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -32,15 +31,13 @@ class TrueTypeFontTest {
     /** The SHA-256 of the committed font, so that a regenerated font that changed is noticed. */
     static final String SHA256 = "4556687c0e7985390b3826a04b8b109aa7266675bad31df3503cf236a08fe5fa";
 
-    static byte[] fontBytes() {
+    static byte[] fontBytes() throws IOException {
         try (var stream = TrueTypeFontTest.class.getResourceAsStream("/com/github/auties00/smalt/subtitle/smalt-test.ttf")) {
             return stream.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static TrueTypeFont font() {
+    static TrueTypeFont font() throws IOException {
         return TrueTypeFont.read(fontBytes(), MediaLimits.DEFAULT);
     }
 
@@ -58,14 +55,14 @@ class TrueTypeFontTest {
 
     @Test
     @DisplayName("reads the committed font, which the generator pins")
-    void pinned() throws NoSuchAlgorithmException {
+    void pinned() throws IOException, NoSuchAlgorithmException {
         var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(fontBytes()));
         assertEquals(SHA256, digest);
     }
 
     @Test
     @DisplayName("reads the metrics of the font")
-    void metrics() {
+    void metrics() throws IOException {
         var font = font();
         assertEquals(1000, font.unitsPerEm());
         assertEquals(800, font.ascender());
@@ -81,7 +78,7 @@ class TrueTypeFontTest {
 
     @Test
     @DisplayName("maps characters through the format 12 subtable, supplementary planes included")
-    void cmap() {
+    void cmap() throws IOException {
         var font = font();
         assertEquals(1, font.glyph(' '));
         assertEquals(2, font.glyph('#'));
@@ -99,7 +96,7 @@ class TrueTypeFontTest {
 
     @Test
     @DisplayName("maps characters through the format 4 subtable when it is the only one")
-    void format4() {
+    void format4() throws IOException {
         var data = fontBytes();
         // drop the format 12 record: the cmap table then lists only its format 4 subtable
         var cmap = tableOffset(data, "cmap");
@@ -128,7 +125,7 @@ class TrueTypeFontTest {
     class Outlines {
         @Test
         @DisplayName("reads simple glyphs and resolves composites by offsets, scales and matched points")
-        void composites() {
+        void composites() throws IOException {
             var font = font();
             var square = font.outline(2);
             assertArrayEquals(new double[]{0, 0, 1000, 1000}, square.xs());
@@ -147,7 +144,7 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("covers an aligned square exactly, and its edge pixels by the covered fraction")
-        void squareCoverage() {
+        void squareCoverage() throws IOException {
             var outline = font().outline(2);
             var raster = new Rasterizer(12, 12);
             outline.flatten(0.01, 0, 1, 11, 0.05, raster);
@@ -168,7 +165,7 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("covers the areas of a triangle, a disc made of off-curve points only and a ring")
-        void areas() {
+        void areas() throws IOException {
             var font = font();
             assertEquals(0.5 * 50 * 50, area(font.outline(3), 0.05, 60, 2, 55), 0.5 * 50 * 50 * 0.01);
             // eight quadratic arcs through the octagon of radius 400 / cos(22.5 degrees) enclose about pi r^2
@@ -183,7 +180,7 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("slants an outline by the shear")
-        void shear() {
+        void shear() throws IOException {
             var outline = font().outline(2);
             var upright = new Rasterizer(40, 24);
             outline.flatten(0.02, 0, 2, 22, 0.05, upright);
@@ -205,7 +202,7 @@ class TrueTypeFontTest {
     class Damaged {
         @Test
         @DisplayName("reads the first font of a collection")
-        void collection() {
+        void collection() throws IOException {
             var font = fontBytes();
             var shift = 16;
             var collection = ByteBuffer.allocate(shift + font.length);
@@ -223,7 +220,7 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("reads the outlines the tables hold whatever the tag says, and rejects other files")
-        void kinds() {
+        void kinds() throws IOException {
             var data = fontBytes();
             data[0] = 'O';
             data[1] = 'T';
@@ -238,7 +235,7 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("fails every truncation and corruption with a media exception only")
-        void corruption() {
+        void corruption() throws IOException {
             var data = fontBytes();
             for (var length = 0; length < data.length; length++) {
                 exercise(java.util.Arrays.copyOf(data, length));

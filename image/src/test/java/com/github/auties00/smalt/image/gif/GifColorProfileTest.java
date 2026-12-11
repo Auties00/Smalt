@@ -417,16 +417,12 @@ class GifColorProfileTest {
             return "magick";
         }
 
-        static byte[] displayP3() {
+        static byte[] displayP3() throws IOException {
             return read(Conformance.vector("compact-icc-DisplayP3-v4.icc"));
         }
 
-        static byte[] read(Path file) {
-            try {
-                return Files.readAllBytes(file);
-            } catch (IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
-            }
+        static byte[] read(Path file) throws IOException {
+            return Files.readAllBytes(file);
         }
 
         @Test

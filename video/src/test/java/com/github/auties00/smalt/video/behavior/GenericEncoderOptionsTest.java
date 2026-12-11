@@ -89,7 +89,7 @@ class GenericEncoderOptionsTest {
     }
 
     /** {@return frames of ffmpeg's testsrc2 pattern as raw video of a planar 8-bit pixel format} */
-    private static byte[] sourceRaw(String pixelFormat) {
+    private static byte[] sourceRaw(String pixelFormat) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-f", "lavfi", "-i",
                 "testsrc2=size=" + WIDTH + "x" + HEIGHT + ":rate=25", "-frames:v", Integer.toString(FRAMES),
                 "-f", "rawvideo", "-pix_fmt", pixelFormat, "-"));
@@ -162,7 +162,7 @@ class GenericEncoderOptionsTest {
     }
 
     /** {@return ffprobe's value of one entry of the first video stream} */
-    private static String probe(Path file, String entry) {
+    private static String probe(Path file, String entry) throws IOException {
         return new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-show_entries", "stream=" + entry, "-of", "csv=p=0", file.toString())),
                 StandardCharsets.US_ASCII).strip();

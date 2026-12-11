@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.aac;
 
+import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -42,7 +43,7 @@ class UsacConformanceTest {
 
     @TestFactory
     @DisplayName("one sequence of each tool matches its reference")
-    Stream<DynamicTest> smoke() {
+    Stream<DynamicTest> smoke() throws IOException {
         var archive = Conformance.archive("iso-23003-3-usac-smoke");
         var streams = new HashMap<String, Path>();
         return archive.members().stream().sorted().flatMap(member -> {
@@ -52,7 +53,7 @@ class UsacConformanceTest {
             }
             return Stream.of(DynamicTest.dynamicTest(name, () -> {
                 var stream = streamOf(name);
-                var mp4 = streams.computeIfAbsent(stream, key -> archive.member("compressedMp4/" + key + ".mp4"));
+                var mp4 = Caches.get(streams, stream, key -> archive.member("compressedMp4/" + key + ".mp4"));
                 check(name, mp4, archive.member(member));
             }));
         });
@@ -60,7 +61,7 @@ class UsacConformanceTest {
 
     @TestFactory
     @DisplayName("the DRC sequence plays under every effect request and target level")
-    Stream<DynamicTest> drcEffects() {
+    Stream<DynamicTest> drcEffects() throws IOException {
         var archive = Conformance.archive("iso-23003-3-usac-smoke");
         var mp4 = archive.member("compressedMp4/Ext_2_c1_LnDrc1_0x03.mp4");
         var stream = AacTestSupport.parseMp4(Fixtures.read(mp4));
@@ -85,7 +86,7 @@ class UsacConformanceTest {
 
     @TestFactory
     @DisplayName("every sequence decodes, and matches its reference at the lowest sampling rate of its test case")
-    Stream<DynamicTest> full() {
+    Stream<DynamicTest> full() throws IOException {
         var streams = Conformance.archive("iso-23003-3-usac-streams");
         var references = Conformance.archive("iso-23003-3-usac-references");
         Map<String, String> referenceOf = new HashMap<>();
@@ -409,14 +410,12 @@ class UsacConformanceTest {
     }
 
     /** Reads a resource of this test's package. */
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (var input = UsacConformanceTest.class.getResourceAsStream(name)) {
             if (input == null) {
                 throw new IllegalStateException("missing resource " + name);
             }
             return input.readAllBytes();
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
         }
     }
 }

@@ -64,7 +64,7 @@ class Vp9AlphaDifferentialTest {
     /** An alpha plane decoded from the alpha frame of another picture would be far below this. */
     private static final Tolerance PAIRED = Tolerance.psnr(30);
 
-    private static Path ffmpegClip(int width, int height, int frames, List<String> options) {
+    private static Path ffmpegClip(int width, int height, int frames, List<String> options) throws IOException {
         Oracle.assumeEncoder("libvpx-vp9");
         var output = new ArrayList<>(List.of("-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-threads", "1"));
         output.addAll(options);
@@ -400,7 +400,7 @@ class Vp9AlphaDifferentialTest {
      * older than the pinned one skips the test as {@code oracle:ffmpeg-version} (or fails it when
      * {@code smalt.test.requireOracles} requires ffmpeg); every other failure fails it.
      */
-    private static byte[] libvpxDecode(List<String> arguments) {
+    private static byte[] libvpxDecode(List<String> arguments) throws IOException {
         var result = Oracle.execute(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(5), null, arguments);
         if (result.exitCode() == 0) {
             return result.stdout();
@@ -418,7 +418,7 @@ class Vp9AlphaDifferentialTest {
     }
 
     /** {@return the release number of the ffmpeg on {@code PATH}, or {@code null} for a development build} */
-    private static int[] ffmpegRelease() {
+    private static int[] ffmpegRelease() throws IOException {
         var banner = Oracle.runMerged(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(1), List.of("-version"));
         var matcher = java.util.regex.Pattern.compile("^ffmpeg version n?(\\d+)\\.(\\d+)(?:\\.(\\d+))?[ -]")
                 .matcher(banner);

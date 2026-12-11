@@ -8,7 +8,6 @@ import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,28 +24,35 @@ import java.util.Random;
  * and format-level extraction of the compressed pixel data that edits must not touch.
  */
 final class MetadataSupport {
-    static final Path DIRECTORY = Scratch.directory("metadata-fixtures");
+    private static Path directory;
+
+    static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("metadata-fixtures");
+        }
+        return directory;
+    }
 
     private MetadataSupport() {
     }
 
-    static byte[] jpeg() {
+    static byte[] jpeg() throws IOException {
         return Fixtures.read(Fixtures.testImage("jpg", 96, 64, List.of("-q:v", "3")));
     }
 
-    static byte[] png() {
+    static byte[] png() throws IOException {
         return Fixtures.read(Fixtures.testImage("png", 96, 64, List.of()));
     }
 
-    static byte[] webp() {
+    static byte[] webp() throws IOException {
         return Fixtures.read(Fixtures.testImage("webp", 96, 64, List.of("-c:v", "libwebp", "-lossless", "0")));
     }
 
-    static byte[] webpLossless() {
+    static byte[] webpLossless() throws IOException {
         return Fixtures.read(Fixtures.testImage("webp", 96, 64, List.of("-c:v", "libwebp", "-lossless", "1")));
     }
 
-    static byte[] gif() {
+    static byte[] gif() throws IOException {
         return Fixtures.read(Fixtures.testImage("gif", 96, 64, List.of()));
     }
 
@@ -60,25 +66,21 @@ final class MetadataSupport {
         return RgbaPicture.of(40, 24, 160, pixels, false);
     }
 
-    static Path save(String name, byte[] data) {
-        try {
-            Files.createDirectories(DIRECTORY);
-            var file = DIRECTORY.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path save(String name, byte[] data) throws IOException {
+        Files.createDirectories(directory());
+        var file = directory().resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /** Runs exiftool with arguments, returning its standard output. */
-    static String exiftool(List<String> arguments) {
+    static String exiftool(List<String> arguments) throws IOException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         return new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1), arguments), StandardCharsets.UTF_8);
     }
 
     /** Writes tags with exiftool into a copy of an image and returns the result. */
-    static byte[] exiftoolWrite(String name, byte[] image, List<String> assignments) {
+    static byte[] exiftoolWrite(String name, byte[] image, List<String> assignments) throws IOException {
         var file = save(name, image);
         var arguments = new ArrayList<>(List.of("-overwrite_original", "-charset", "iptc=UTF8", "-codedcharacterset=UTF8"));
         arguments.addAll(assignments);
@@ -88,7 +90,7 @@ final class MetadataSupport {
     }
 
     /** Reads every tag exiftool sees, keyed {@code Group1:Tag} with numeric values. */
-    static Map<String, String> exiftoolRead(byte[] image, String name) {
+    static Map<String, String> exiftoolRead(byte[] image, String name) throws IOException {
         var file = save(name, image);
         var output = exiftool(List.of("-a", "-G1", "-s", "-n", "-charset", "UTF8", file.toString()));
         var result = new LinkedHashMap<String, String>();
@@ -109,7 +111,7 @@ final class MetadataSupport {
     }
 
     /** Returns the warnings exiftool's validation reports. */
-    static List<String> exiftoolWarnings(byte[] image, String name) {
+    static List<String> exiftoolWarnings(byte[] image, String name) throws IOException {
         var file = save(name, image);
         var output = exiftool(List.of("-validate", "-warning", "-a", "-s", file.toString()));
         var result = new ArrayList<String>();

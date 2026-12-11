@@ -110,7 +110,7 @@ class MpegCencConformanceTest {
 
     @Test
     @DisplayName("needs the rolled key of the seig groups")
-    void rolledKey() {
+    void rolledKey() throws IOException {
         var file = Conformance.vector("mpegff-video_cenc_roll.mp4");
         assertThrows(MediaException.MissingKey.class, () -> demux(file, "roll", keys(KEY_1, false)));
     }

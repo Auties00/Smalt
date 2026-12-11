@@ -63,7 +63,7 @@ class Mp3DecoderTest {
         return difference.snr();
     }
 
-    static float[] floatReference(Path file, String decoder) {
+    static float[] floatReference(Path file, String decoder) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(2), List.of("-v", "error", "-c:a", decoder,
                 "-i", file.toString(), "-map", "0:a:0", "-f", "f32le", "-"));
         var samples = new float[raw.length / 4];

@@ -109,7 +109,7 @@ class NaturalContentEncodeTest {
     }
 
     /** Reads the first {@link #FRAMES} frames of a clip as raw planar video of its pixel format. */
-    static byte[] source(Clip clip) {
+    static byte[] source(Clip clip) throws IOException {
         var file = Conformance.vector(clip.vector()).toString();
         var input = clip.raw()
                 ? List.of("-f", "rawvideo", "-pix_fmt", clip.pixelFormat(), "-s", WIDTH + "x" + HEIGHT, "-i", file)

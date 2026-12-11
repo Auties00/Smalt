@@ -24,6 +24,7 @@ import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoReader;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("HEVC decoder")
 class HevcDecoderTest {
     private static Path x265(String extension, String size, double seconds, String pixelFormat, String params,
-                             List<String> extra) {
+                             List<String> extra) throws IOException {
         var output = new ArrayList<>(List.of("-pix_fmt", pixelFormat, "-c:v", "libx265", "-x265-params",
                 "log-level=error" + (params.isEmpty() ? "" : ":" + params)));
         output.addAll(extra);
@@ -360,7 +361,7 @@ class HevcDecoderTest {
     class Lifecycle {
         @Test
         @DisplayName("rejects pictures larger than the limits before allocating them")
-        void limits() {
+        void limits() throws IOException {
             var stream = Fixtures.read(x265("hevc", "128x96", 0.04, "yuv420p", "", List.of("-f", "hevc")));
             var options = HevcDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(64 * 64).build()).build();
             assertThrows(MediaException.LimitExceeded.class, () -> decodeAll(stream, options, null));

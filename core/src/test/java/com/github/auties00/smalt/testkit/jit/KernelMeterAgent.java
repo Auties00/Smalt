@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.testkit.jit;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.ClassTransform;
@@ -57,27 +56,23 @@ public final class KernelMeterAgent {
      * @param arguments the path of the configuration file
      * @param instrumentation the instrumentation
      */
-    public static void premain(String arguments, Instrumentation instrumentation) {
+    public static void premain(String arguments, Instrumentation instrumentation) throws IOException {
         var types = new HashSet<String>();
         var tests = new HashSet<String>();
         var setup = new HashSet<String>();
-        try {
-            for (var line : Files.readAllLines(Path.of(arguments))) {
-                var space = line.indexOf(' ');
-                if (space < 0) {
-                    continue;
-                }
-                var internal = line.substring(space + 1).strip().replace('.', '/');
-                switch (line.substring(0, space)) {
-                    case "type" -> types.add(internal);
-                    case "test" -> tests.add(internal);
-                    case "setup" -> setup.add(line.substring(space + 1).strip());
-                    default -> {
-                    }
+        for (var line : Files.readAllLines(Path.of(arguments))) {
+            var space = line.indexOf(' ');
+            if (space < 0) {
+                continue;
+            }
+            var internal = line.substring(space + 1).strip().replace('.', '/');
+            switch (line.substring(0, space)) {
+                case "type" -> types.add(internal);
+                case "test" -> tests.add(internal);
+                case "setup" -> setup.add(line.substring(space + 1).strip());
+                default -> {
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         instrumentation.addTransformer(new Transformer(Set.copyOf(types), Set.copyOf(tests), Set.copyOf(setup)));
     }

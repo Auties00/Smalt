@@ -11,7 +11,6 @@ import com.github.auties00.smalt.video.VideoFrame;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -39,7 +38,7 @@ final class HevcRandomVectors {
             return name;
         }
 
-        byte[] stream() {
+        byte[] stream() throws IOException {
             try (var input = HevcRandomVectors.class.getResourceAsStream("random/" + name + ".hevc")) {
                 if (input == null) {
                     throw new IllegalStateException("missing vector " + name);
@@ -47,17 +46,15 @@ final class HevcRandomVectors {
                 var data = input.readAllBytes();
                 assertEquals(streamSha256, hex(digest("SHA-256").digest(data)), name + " stream");
                 return data;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
 
-        List<List<byte[]>> accessUnits() {
+        List<List<byte[]>> accessUnits() throws IOException {
             return HevcTestStreams.accessUnits(HevcTestStreams.nalUnits(stream()));
         }
     }
 
-    static List<Vector> all() {
+    static List<Vector> all() throws IOException {
         try (var input = HevcRandomVectors.class.getResourceAsStream("random/vectors.tsv")) {
             var vectors = new ArrayList<Vector>();
             for (var line : new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\n")) {
@@ -71,12 +68,10 @@ final class HevcRandomVectors {
                         List.of(columns[8].split(","))));
             }
             return vectors;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static Vector named(String name) {
+    static Vector named(String name) throws IOException {
         return all().stream().filter(vector -> vector.name().equals(name)).findFirst().orElseThrow();
     }
 

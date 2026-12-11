@@ -281,7 +281,7 @@ class HevcMultilayerConformanceTest {
      * Decodes a stream with the engine and returns every output picture, uncropped as the reference
      * decoder logs it, with its layer and picture order count.
      */
-    static List<Logged> decodeLogged(byte[] stream, int ols, int threads) {
+    static List<Logged> decodeLogged(byte[] stream, int ols, int threads) throws Exception {
         var result = new ArrayList<Logged>();
         HevcTestStreams.run(new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, ols, false), stream,
                 frame -> result.add(log(frame)));
@@ -504,7 +504,7 @@ class HevcMultilayerConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("logged")
     @DisplayName("each output layer set matches the reference decoder's output picture log")
-    void outputLayerSets(OutputLayerSet set) throws IOException {
+    void outputLayerSets(OutputLayerSet set) throws IOException, Exception {
         byte[] stream;
         try (var zip = archive(set.vector())) {
             stream = entry(zip, set.vector().bitstream());
@@ -554,7 +554,7 @@ class HevcMultilayerConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("threadedSets")
     @DisplayName("decodes the layers bit-exactly on several threads")
-    void outputLayerSetsThreaded(OutputLayerSet set) throws IOException {
+    void outputLayerSetsThreaded(OutputLayerSet set) throws IOException, Exception {
         byte[] stream;
         try (var zip = archive(set.vector())) {
             stream = entry(zip, set.vector().bitstream());
@@ -666,7 +666,7 @@ class HevcMultilayerConformanceTest {
         @ParameterizedTest(name = "on {0} threads")
         @org.junit.jupiter.params.provider.ValueSource(ints = {1, 4})
         @DisplayName("HYBRID_A decodes its enhancement layer over the base layer pictures the archive supplies")
-        void hybrid(int threads) throws IOException {
+        void hybrid(int threads) throws IOException, Exception {
             byte[] stream;
             byte[] base;
             String log;

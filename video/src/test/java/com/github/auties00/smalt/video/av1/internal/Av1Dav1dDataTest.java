@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1.internal;
 
+import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSource;
@@ -11,7 +12,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -66,13 +66,9 @@ class Av1Dav1dDataTest {
     record Entry(String md5, boolean filmGrain, boolean obu, int limit) {
     }
 
-    private static Map<String, Entry> entries(String meson) {
+    private static Map<String, Entry> entries(String meson) throws IOException {
         String text;
-        try {
-            text = Files.readString(Conformance.vector(meson), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        text = Files.readString(Conformance.vector(meson), StandardCharsets.UTF_8);
         var entries = new HashMap<String, Entry>();
         var matcher = ENTRY.matcher(text);
         while (matcher.find()) {
@@ -98,7 +94,7 @@ class Av1Dav1dDataTest {
         return entries;
     }
 
-    static Stream<Stream5> streams() {
+    static Stream<Stream5> streams() throws IOException {
         var cache = new HashMap<String, Map<String, Entry>>();
         var streams = new ArrayList<Stream5>();
         for (var name : Conformance.vectors("dav1d-")) {
@@ -109,7 +105,7 @@ class Av1Dav1dDataTest {
             var parts = name.split("-", 5);
             var directory = parts[0] + "-" + parts[1] + "-" + parts[2] + "-" + parts[3];
             var file = parts[4];
-            var entry = cache.computeIfAbsent(directory + "-meson.build", Av1Dav1dDataTest::entries).get(file);
+            var entry = Caches.get(cache, directory + "-meson.build", Av1Dav1dDataTest::entries).get(file);
             if (entry == null) {
                 // 309_odd_width.ivf is in dav1d-test-data's issues directory without a line in its meson.build:
                 // libaom's decode, through ffmpeg, gives the expected output instead
@@ -120,7 +116,7 @@ class Av1Dav1dDataTest {
         }
         // the film grain lists also hash libaom's film grain vectors, hosted under their libaom names
         for (var depth : List.of("8", "10")) {
-            var entries = cache.computeIfAbsent("dav1d-" + depth + "-bit-film_grain-meson.build",
+            var entries = Caches.get(cache, "dav1d-" + depth + "-bit-film_grain-meson.build",
                     Av1Dav1dDataTest::entries);
             var file = "av1-1-b" + depth + "-23-film_grain-50.ivf";
             var entry = entries.get(file);
@@ -158,7 +154,7 @@ class Av1Dav1dDataTest {
     }
 
     /** Returns the MD5 of libaom's decode of an 8-bit 4:2:0 stream, through ffmpeg, laid out as dav1d hashes it. */
-    private static String libaomMd5(Path file) {
+    private static String libaomMd5(Path file) throws IOException {
         var raw = com.github.auties00.smalt.testkit.Oracle.run(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG,
                 java.time.Duration.ofMinutes(5), List.of("-v", "error", "-c:v", "libaom-av1", "-i", file.toString(),
                         "-f", "rawvideo", "-pix_fmt", "yuv420p", "-fps_mode", "passthrough", "-"));
@@ -218,11 +214,7 @@ class Av1Dav1dDataTest {
     static List<byte[]> temporalUnits(Path file, boolean annexB, Av1Context context) throws IOException,
             InterruptedException {
         byte[] data;
-        try {
-            data = Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        data = Files.readAllBytes(file);
         var units = new ArrayList<byte[]>();
         if (data.length >= 4 && data[0] == 'D' && data[1] == 'K' && data[2] == 'I' && data[3] == 'F') {
             // dav1d's IVF reader skips a 32-byte header whatever its header size field says

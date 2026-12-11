@@ -421,7 +421,7 @@ class H264InterlacedTest {
     }
 
     /** An x264 MBAFF stream of 60 frames at 320x240 with an IDR every 30 frames and no B frames. */
-    private static List<byte[]> mbaffStream() {
+    private static List<byte[]> mbaffStream() throws IOException {
         var file = Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=2"),
                 List.of("-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-x264-params",
                         "keyint=30:min-keyint=30:scenecut=0:ref=2:bframes=0:interlaced=1:tff=1", "-pix_fmt",

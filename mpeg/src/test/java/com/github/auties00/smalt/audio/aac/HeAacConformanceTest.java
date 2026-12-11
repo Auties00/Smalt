@@ -5,6 +5,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Complexity core below the crossover.
  */
 class HeAacConformanceTest {
-    static Path file(String name) {
+    static Path file(String name) throws IOException {
         return Mpeg4AudioVectors.file(name + ".mp4");
     }
 
@@ -73,7 +74,7 @@ class HeAacConformanceTest {
      * ({@code al_sbr_hq_<stream>_fNN}), in the channel order of a decode of it: each output channel takes the
      * reference closest to it, as {@link Normative} pairs them.
      */
-    static float[][] channelReferences(String name, float[][] decoded) {
+    static float[][] channelReferences(String name, float[][] decoded) throws IOException {
         var prefix = "al_sbr_hq_" + name.substring(7);
         var references = com.github.auties00.smalt.testkit.Conformance.archive("mpeg4audio-ed2-references")
                 .members().stream().map(member -> member.substring(member.lastIndexOf('/') + 1))
@@ -105,7 +106,7 @@ class HeAacConformanceTest {
      * channel of each stream must meet the 16-bit criterion against them, a multichannel stream's references holding
      * one channel each, each matching one output channel.
      */
-    static Stream<String> normative() {
+    static Stream<String> normative() throws IOException {
         var streams = new java.util.TreeSet<String>();
         for (var member : com.github.auties00.smalt.testkit.Conformance.archive("mpeg4audio-ed2-references").members()) {
             var name = member.substring(member.lastIndexOf('/') + 1);

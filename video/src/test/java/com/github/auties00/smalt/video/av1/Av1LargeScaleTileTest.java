@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,7 +49,7 @@ class Av1LargeScaleTileTest {
             return name;
         }
 
-        byte[] stream() {
+        byte[] stream() throws IOException {
             try (var input = Av1LargeScaleTileTest.class.getResourceAsStream("lightfield/" + name)) {
                 if (input == null) {
                     throw new IllegalStateException("missing vector " + name);
@@ -58,13 +57,11 @@ class Av1LargeScaleTileTest {
                 var data = input.readAllBytes();
                 assertEquals(streamSha256, Av1AnnexBTest.sha256(data), name + " stream");
                 return data;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
     }
 
-    static Stream<Vector> vectors() {
+    static Stream<Vector> vectors() throws IOException {
         try (var input = Av1LargeScaleTileTest.class.getResourceAsStream("lightfield/lightfield.tsv")) {
             var vectors = new ArrayList<Vector>();
             for (var line : new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\n")) {
@@ -76,8 +73,6 @@ class Av1LargeScaleTileTest {
                         columns[3], columns[4]));
             }
             return vectors.stream();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

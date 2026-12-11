@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -49,23 +48,21 @@ class MultiInkConversionTest {
     /** The ink of each channel of {@code ink8.icc}, as an index of {@link #NAMES}. */
     private static final int[] PERMUTATION8 = {3, 0, 1, 2, 4, 5, 6, 7};
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         return resource("inks", name);
     }
 
-    static byte[] resource(String directory, String name) {
+    static byte[] resource(String directory, String name) throws IOException {
         try (InputStream in = MultiInkConversionTest.class.getResourceAsStream(
                 "/com/github/auties00/smalt/image/color/" + directory + "/" + name)) {
             if (in == null) {
                 throw new IllegalArgumentException("missing resource " + name);
             }
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static ColorProfile profile(String name) {
+    static ColorProfile profile(String name) throws IOException {
         return ColorProfile.parse(resource(name + ".icc"));
     }
 
@@ -112,7 +109,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("inks listed in another order than the profile's channels are read by name")
-    void permutedInks() {
+    void permutedInks() throws IOException {
         var ink8 = profile("ink8");
         var srgb = profile("lcms-srgb");
         var in = inputs8(8);
@@ -155,7 +152,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("spot colors named by the profile's colorants join the process inks")
-    void spotChannels() {
+    void spotChannels() throws IOException {
         var ink5 = profile("ink5");
         var srgb = profile("lcms-srgb");
         var in = inputs8(5);
@@ -213,7 +210,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("premultiplied separations are divided by their alpha before the transform")
-    void premultiplied() {
+    void premultiplied() throws IOException {
         var ink5 = profile("ink5");
         var srgb = ColorProfile.srgb();
         var random = new SplittableRandom(55);
@@ -255,7 +252,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("floating-point separations convert in floating point, read by name")
-    void floatingPoint() {
+    void floatingPoint() throws IOException {
         var ink7 = profile("ink7");
         var srgb = ColorProfile.srgb();
         var random = new SplittableRandom(7);
@@ -282,7 +279,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("RGB pictures convert to separations named by the target's colorants")
-    void rgbToInks() {
+    void rgbToInks() throws IOException {
         var srgb = profile("lcms-srgb");
         var in = inputs8(3);
         var pixels = in.length / 3;
@@ -329,7 +326,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("device links between ink sets name the inks they write")
-    void deviceLink() {
+    void deviceLink() throws IOException {
         var link = profile("link-ink5-ink7");
         var in = inputs8(5);
         var pixels = in.length / 5;
@@ -341,7 +338,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("a device link to CMYK makes a CMYK picture")
-    void cmykLink() {
+    void cmykLink() throws IOException {
         var link = ColorProfile.parse(resource("advanced", "link-rgb-cmyk-v4.icc"));
         var transform = ColorTransform.create(List.of(link));
         var random = new SplittableRandom(4);
@@ -361,7 +358,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("separations that do not fit their profile are rejected or left without color management")
-    void mismatches() {
+    void mismatches() throws IOException {
         var ink8 = profile("ink8");
         var srgb = ColorProfile.srgb();
         var five = Channel8Picture.allocate(3, 3, PixelLayout.ofInks(NAMES.subList(0, 5)));

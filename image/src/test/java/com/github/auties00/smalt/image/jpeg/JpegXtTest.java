@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -42,12 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JpegXtTest {
     private static final ImageDecoderOptions FLOAT = ImageDecoderOptions.builder().keepChannels(true).build();
 
-    private static byte[] vector(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] vector(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector(name));
     }
 
     /**
@@ -135,7 +130,7 @@ class JpegXtTest {
     class Damaged {
         @Test
         @DisplayName("a base layer that no longer matches the legacy checksum is malformed")
-        void checksum() {
+        void checksum() throws IOException {
             var file = vector("jpegxt-b-default.jpg");
             var edited = file.clone();
             edited[edited.length - 10] ^= 0x01;
@@ -146,7 +141,7 @@ class JpegXtTest {
 
         @Test
         @DisplayName("a JPEG XT file of another profile is unsupported")
-        void otherProfile() {
+        void otherProfile() throws IOException {
             var file = vector("jpegxt-b-default.jpg");
             var at = indexOf(file, "xrxd".getBytes(StandardCharsets.ISO_8859_1));
             var edited = file.clone();
@@ -158,7 +153,7 @@ class JpegXtTest {
 
         @Test
         @DisplayName("a merging specification that refers to an undefined curve is malformed")
-        void undefinedCurve() {
+        void undefinedCurve() throws IOException {
             var file = vector("jpegxt-b-default.jpg");
             var at = indexOf(file, "OCON".getBytes(StandardCharsets.ISO_8859_1));
             var edited = file.clone();
@@ -170,7 +165,7 @@ class JpegXtTest {
 
         @Test
         @DisplayName("a JPEG-HDR file missing a residual segment is malformed")
-        void missingResidual() {
+        void missingResidual() throws IOException {
             var file = vector("jpegxt-hdr-noise.jpg");
             var at = indexOf(file, new byte[]{(byte) 0xFF, (byte) 0xEB, 0, 0, 'D', 'D', 0, 2}, 2, 4);
             var length = (file[at + 2] & 0xFF) << 8 | (file[at + 3] & 0xFF);
@@ -184,7 +179,7 @@ class JpegXtTest {
 
         @Test
         @DisplayName("a JPEG-HDR header without a required field is malformed")
-        void missingField() {
+        void missingField() throws IOException {
             var file = vector("jpegxt-hdr-default.jpg");
             var at = indexOf(file, "<nf=".getBytes(StandardCharsets.ISO_8859_1));
             var edited = file.clone();
@@ -196,7 +191,7 @@ class JpegXtTest {
 
         @Test
         @DisplayName("a JPEG-HDR file of another format version is unsupported")
-        void otherVersion() {
+        void otherVersion() throws IOException {
             var file = vector("jpegxt-hdr-default.jpg");
             var at = indexOf(file, new byte[]{'D', 'D', 0, 1});
             var edited = file.clone();

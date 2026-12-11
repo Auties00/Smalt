@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MatroskaTagEditTest {
     static final String VIDEO = "testsrc2=size=96x64:rate=10:duration=3";
 
-    static Stream<Arguments> files() {
+    static Stream<Arguments> files() throws IOException {
         return Stream.of(
                 Arguments.of("cues after clusters", Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", VIDEO),
                         List.of("-c:v", "libx264", "-preset", "ultrafast", "-g", "5", "-metadata", "title=Old", "-write_crc32", "0"))),

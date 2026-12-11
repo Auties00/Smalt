@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -123,7 +122,7 @@ class JpegRegionTest {
         return files;
     }
 
-    static Map<String, byte[]> resources() {
+    static Map<String, byte[]> resources() throws IOException {
         var files = new LinkedHashMap<String, byte[]>();
         for (var directory : List.of(Path.of("src", "test", "resources", "samples", "jpeg"),
                 Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "image", "jpeg"))) {
@@ -135,8 +134,6 @@ class JpegRegionTest {
                         .sorted().toList()) {
                     files.put(directory.relativize(file).toString(), Files.readAllBytes(file));
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
         return files;
@@ -189,7 +186,7 @@ class JpegRegionTest {
 
     @TestFactory
     @DisplayName("a region of every committed JPEG file equals the crop of the whole image")
-    Stream<DynamicTest> samples() {
+    Stream<DynamicTest> samples() throws IOException {
         return cases(resources(), List.of(ImageDecoderOptions.defaults()), 3);
     }
 

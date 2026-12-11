@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("MPEG-TS track tags")
 class TsTrackTagsTest {
     /** An H.264 track and two AAC tracks. */
-    static Path ffmpegFixture(List<String> extra) {
+    static Path ffmpegFixture(List<String> extra) throws IOException {
         var output = new java.util.ArrayList<>(List.of("-map", "0:v", "-map", "1:a", "-map", "2:a", "-shortest",
                 "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "64k",
                 "-metadata:s:a:0", "language=eng", "-f", "mpegts"));

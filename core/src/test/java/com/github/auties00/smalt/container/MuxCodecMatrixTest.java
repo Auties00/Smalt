@@ -31,7 +31,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,7 +94,7 @@ class MuxCodecMatrixTest {
      * @param pixelFormat the ffmpeg pixel format both are decoded to, or {@code null} for audio
      * @param outcome what the case expects
      */
-    record Case(String name, Supplier<Path> input, Codec codec, Target target, String probeName, boolean samePayloads,
+    record Case(String name, Throwing.Supplier<Path> input, Codec codec, Target target, String probeName, boolean samePayloads,
                 String pixelFormat, Outcome outcome) {
         @Override
         public String toString() {
@@ -103,12 +102,12 @@ class MuxCodecMatrixTest {
         }
     }
 
-    static Path copied(String vector, String extension, String map) {
+    static Path copied(String vector, String extension, String map) throws IOException {
         return Fixtures.ffmpeg(extension, List.of("-i", Conformance.vector(vector).toString()),
                 List.of("-map", map, "-c", "copy"));
     }
 
-    static Path rawVideo(String extension, String pixelFormat, String codec) {
+    static Path rawVideo(String extension, String pixelFormat, String codec) throws IOException {
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", "testsrc2=size=66x30:rate=10:duration=0.5"),
                 extension.equals("mkv") ? List.of("-c:v", codec, "-pix_fmt", pixelFormat, "-allow_raw_vfw", "1")
                         : List.of("-c:v", codec, "-pix_fmt", pixelFormat));
@@ -116,7 +115,7 @@ class MuxCodecMatrixTest {
 
     static List<Case> cases() {
         var cases = new ArrayList<Case>();
-        Supplier<Path> dts = () -> Fixtures.ffmpeg("mka", List.of("-f", "lavfi", "-i",
+        Throwing.Supplier<Path> dts = () -> Fixtures.ffmpeg("mka", List.of("-f", "lavfi", "-i",
                 "sine=frequency=440:sample_rate=48000:duration=1"), List.of("-ac", "2", "-strict", "-2", "-c:a", "dca"));
         cases.add(new Case("DTS to Matroska", dts, Codec.DTS, MATROSKA, "dts", true, null, Outcome.DECODES));
         // Smalt has no TrueHD elementary stream demuxer: the Atmos vector goes in through ffmpeg's Matroska muxer
@@ -142,7 +141,7 @@ class MuxCodecMatrixTest {
                 // layouts with a QuickTime sample entry but no FourCC or bitmap go to Matroska as V_QUICKTIME
                 new Raw("rgb48be", "rawvideo", "mov", List.of(MATROSKA, QUICKTIME), null),
                 new Raw("gray16be", "rawvideo", "mov", List.of(MATROSKA, QUICKTIME), null))) {
-            Supplier<Path> input = () -> rawVideo(raw.extension(), raw.pixelFormat(), raw.codec());
+            Throwing.Supplier<Path> input = () -> rawVideo(raw.extension(), raw.pixelFormat(), raw.codec());
             var probe = raw.codec().equals("v210") ? "v210" : "rawvideo";
             for (var target : all) {
                 var outcome = !raw.stored().contains(target) ? Outcome.REFUSED
@@ -154,7 +153,7 @@ class MuxCodecMatrixTest {
         return cases;
     }
 
-    static byte[] decodeFrames(Path file, String pixelFormat) {
+    static byte[] decodeFrames(Path file, String pixelFormat) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", pixelFormat, "-"));
     }

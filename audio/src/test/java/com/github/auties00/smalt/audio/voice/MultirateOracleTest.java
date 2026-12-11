@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.voice;
 
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -30,7 +31,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MultirateOracleTest {
     static final int SECONDS = 6;
     static final int MANAGED_SECONDS = 15;
-    private static final Map<String, String> GOLDENS = OracleHarness.loadGoldens("oracle-goldens-multirate.txt");
+    private static Map<String, String> goldens;
+
+    private static synchronized Map<String, String> goldens() throws IOException {
+        if (goldens == null) {
+            goldens = OracleHarness.loadGoldens("oracle-goldens-multirate.txt");
+        }
+        return goldens;
+    }
 
     private static final VoiceProcessorOptions NOTHING = VoiceProcessorOptions.defaults().toBuilder()
             .echoCancellation(EchoCancellation.OFF).noiseSuppression(NoiseSuppression.OFF).build();
@@ -296,28 +304,28 @@ class MultirateOracleTest {
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("otherRates")
     @DisplayName("any rate and different capture, output and render rates are bit-exact")
-    void otherRateCases(int index, String options, String name) {
+    void otherRateCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("highPassFilter")
     @DisplayName("the high-pass filter is bit-exact alone, on the lowest band and designed for the full band")
-    void highPassFilterCases(int index, String options, String name) {
+    void highPassFilterCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("gains")
     @DisplayName("the pre-gain and post-gain are bit-exact, saturation included")
-    void gainCases(int index, String options, String name) {
+    void gainCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("voiceDetection")
     @DisplayName("the speech probability equals the reference detector's on the reference output")
-    void voiceDetectionCases(int index, String options, String name) {
+    void voiceDetectionCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
@@ -340,14 +348,14 @@ class MultirateOracleTest {
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("managedAnalog")
     @DisplayName("the managed analog gain controller is bit-exact with and without clipping prediction")
-    void managedAnalogCases(int index, String options, String name) {
+    void managedAnalogCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("levelControl")
     @DisplayName("the level controller and its input volume controller are bit-exact at every rate")
-    void levelControlCases(int index, String options, String name) {
+    void levelControlCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
@@ -362,39 +370,39 @@ class MultirateOracleTest {
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("standardEchoCancellation")
     @DisplayName("the standard echo canceller is bit-exact on every band and channel layout")
-    void standardEchoCancellationCases(int index, String options, String name) {
+    void standardEchoCancellationCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("passthrough")
     @DisplayName("resampling and band splitting alone are bit-exact")
-    void passthroughCases(int index, String options, String name) {
+    void passthroughCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("noiseSuppression")
     @DisplayName("noise suppression is bit-exact on every band and channel")
-    void noiseSuppressionCases(int index, String options, String name) {
+    void noiseSuppressionCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("gainControl")
     @DisplayName("the legacy gain controller is bit-exact on every band and channel in every mode")
-    void gainControlCases(int index, String options, String name) {
+    void gainControlCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
     @ParameterizedTest(name = "{1}, {2}")
     @MethodSource("mobileEchoCancellation")
     @DisplayName("the mobile echo canceller is bit-exact on every band and channel pair")
-    void mobileEchoCancellationCases(int index, String options, String name) {
+    void mobileEchoCancellationCases(int index, String options, String name) throws IOException {
         verify(index);
     }
 
-    static void verify(int index) {
+    static void verify(int index) throws IOException {
         var c = cases().get(index);
         var streams = c.streams().get();
         var result = OracleHarness.run(c.options(), streams);
@@ -408,6 +416,6 @@ class MultirateOracleTest {
         assertTrue(result.flushedMaxDifference() <= 1e-10,
                 () -> "max |java - oracle| with flushing = " + result.flushedMaxDifference());
         var key = OracleHarness.key(c.options(), streams);
-        assertEquals(GOLDENS.get(key), result.oracleDigest(), "golden digest of the oracle output for " + key);
+        assertEquals(goldens().get(key), result.oracleDigest(), "golden digest of the oracle output for " + key);
     }
 }

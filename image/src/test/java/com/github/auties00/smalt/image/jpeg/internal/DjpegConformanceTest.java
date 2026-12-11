@@ -14,7 +14,6 @@ import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -34,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DjpegConformanceTest {
     private static final String BASE = "/com/github/auties00/smalt/image/jpeg/";
 
-    static List<Arguments> cases() {
+    static List<Arguments> cases() throws IOException {
         var cases = new ArrayList<Arguments>();
         try (var reader = new BufferedReader(new InputStreamReader(
                 DjpegConformanceTest.class.getResourceAsStream(BASE + "djpeg-md5.csv"), StandardCharsets.US_ASCII))) {
@@ -47,17 +46,13 @@ class DjpegConformanceTest {
                 var denominator = Integer.parseInt(f[6].substring(2));
                 cases.add(Arguments.of(f[0], f[3], f[4], Integer.parseInt(f[5]), Integer.numberOfTrailingZeros(denominator), f[7]));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return cases;
     }
 
-    static byte[] resource(String file) {
+    static byte[] resource(String file) throws IOException {
         try (var input = DjpegConformanceTest.class.getResourceAsStream(BASE + "cjpeg/" + file)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -72,7 +67,8 @@ class DjpegConformanceTest {
     @ParameterizedTest(name = "{0} scale 1/{4}")
     @MethodSource("cases")
     @DisplayName("matches djpeg -dct int bit for bit")
-    void matchesDjpeg(String file, String layout, String mode, int restart, int scaleShift, String md5) {
+    void matchesDjpeg(String file, String layout, String mode, int restart, int scaleShift, String md5)
+            throws IOException {
         assertEquals(md5, md5(DjpegEmulator.decode(resource(file), scaleShift)));
     }
 

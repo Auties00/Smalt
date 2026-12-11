@@ -45,7 +45,7 @@ class MatroskaTimelineMkvmergeTest {
         return copy;
     }
 
-    private static void mkvmerge(String... arguments) {
+    private static void mkvmerge(String... arguments) throws IOException {
         Oracle.run("mkvmerge", Duration.ofMinutes(2), null, List.of(arguments));
     }
 

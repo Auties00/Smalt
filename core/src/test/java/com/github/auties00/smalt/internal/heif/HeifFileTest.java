@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import java.io.EOFException;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -288,7 +289,7 @@ class HeifFileTest {
         }
 
         @Test
-        @DisplayName("raises only MediaException on every truncation and on random corruption")
+        @DisplayName("raises only MediaException or EOFException on every truncation and on random corruption")
         void hostile() {
             var data = simple();
             assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
@@ -299,8 +300,8 @@ class HeifFileTest {
                         for (var item : file.items()) {
                             item.properties();
                         }
-                    } catch (MediaException expected) {
-                        // truncation may fail, but only with a MediaException
+                    } catch (MediaException | EOFException expected) {
+                        // truncation may fail, but only with a MediaException or at the end of the source
                     }
                 }
                 var random = new Random(7);
@@ -316,8 +317,8 @@ class HeifFileTest {
                                 file.readItem(MediaSource.of(mutated), item, MediaLimits.DEFAULT);
                             }
                         }
-                    } catch (MediaException expected) {
-                        // corruption may fail, but only with a MediaException
+                    } catch (MediaException | EOFException expected) {
+                        // corruption may fail, but only with a MediaException or at the end of the source
                     }
                 }
             });

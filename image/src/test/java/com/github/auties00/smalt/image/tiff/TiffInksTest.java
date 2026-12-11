@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TiffInksTest {
     private static final String VECTORS = "/com/github/auties00/smalt/image/tiff/inks/";
 
-    private static byte[] vector(String name) {
+    private static byte[] vector(String name) throws IOException {
         return TiffJpeg12Test.resource(VECTORS + name);
     }
 

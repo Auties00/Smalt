@@ -30,7 +30,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -66,12 +65,8 @@ class JxlFeaturesTest {
         }
     }
 
-    static byte[] resource(String name) {
-        try {
-            return Files.readAllBytes(path(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] resource(String name) throws IOException {
+        return Files.readAllBytes(path(name));
     }
 
     static DecodedImage decode(String name, ImageDecoderOptions options) throws IOException, InterruptedException {
@@ -119,7 +114,7 @@ class JxlFeaturesTest {
     }
 
     /** The RGBA bytes of the first frame of a djxl float32 decode, clamped and rounded to 8 bits. */
-    static byte[] npy(String name) {
+    static byte[] npy(String name) throws IOException {
         var reference = JxlVectors.Reference.read(path(name));
         var out = new byte[reference.width() * reference.height() * 4];
         for (var y = 0; y < reference.height(); y++) {
@@ -704,12 +699,8 @@ class JxlFeaturesTest {
     @Nested
     @DisplayName("libjxl test data")
     class LibjxlTestData {
-        private static byte[] read(String name) {
-            try {
-                return Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector("jxl-testdata-" + name));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+        private static byte[] read(String name) throws IOException {
+            return Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector("jxl-testdata-" + name));
         }
 
         private static byte[] png(String name) throws IOException, InterruptedException {
@@ -768,13 +759,9 @@ class JxlFeaturesTest {
             com.github.auties00.smalt.testkit.Oracle.run(com.github.auties00.smalt.testkit.Oracle.Tool.DJXL,
                     java.time.Duration.ofMinutes(2), List.of(input.toString(), output.toString(), "--quiet"));
             byte[] expected;
-            try {
-                expected = com.github.auties00.smalt.testkit.image.RasterTesting.tight(ImageOps.toRgba(
-                        ImageOps.toEightBit(com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(
-                                Files.readAllBytes(output)), ImageDecoderOptions.defaults()).picture())));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            expected = com.github.auties00.smalt.testkit.image.RasterTesting.tight(ImageOps.toRgba(
+                    ImageOps.toEightBit(com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(
+                            Files.readAllBytes(output)), ImageDecoderOptions.defaults()).picture())));
             var ours = com.github.auties00.smalt.testkit.image.RasterTesting.tight(ImageOps.toRgba(
                     ImageOps.toEightBit(JxlDecoder.decode(MediaSource.of(file)).picture())));
             Tolerance.maxAbs(1).assertWithin(name, expected, ours);

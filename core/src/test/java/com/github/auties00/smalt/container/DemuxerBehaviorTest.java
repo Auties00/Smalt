@@ -61,7 +61,7 @@ class DemuxerBehaviorTest {
             // RealText text stays on screen under the text shown after it, until the window closes
             "subtitle/cues.rt", SeekPrecision.AT_OR_BEFORE);
 
-    static Stream<String> samples() {
+    static Stream<String> samples() throws IOException {
         return BehaviorSamples.list(SAMPLES).stream();
     }
 
@@ -114,7 +114,7 @@ class DemuxerBehaviorTest {
 
     @Test
     @DisplayName("the samples are the files pinned in tools/testdata/behavior/samples.tsv")
-    void pinned() {
+    void pinned() throws IOException {
         BehaviorSamples.assertPinned(SAMPLES);
     }
 

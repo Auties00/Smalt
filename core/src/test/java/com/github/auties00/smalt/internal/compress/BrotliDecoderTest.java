@@ -7,7 +7,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -21,12 +20,10 @@ import static org.junit.jupiter.api.Assertions.*;
  * input), and checks that corrupt streams fail cleanly.
  */
 class BrotliDecoderTest {
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (var in = BrotliDecoderTest.class.getResourceAsStream("/com/github/auties00/smalt/internal/compress/brotli/" + name)) {
             assertNotNull(in, name);
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -45,7 +42,7 @@ class BrotliDecoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("matches the original bytes")
-    void decompress(String name) {
+    void decompress(String name) throws IOException {
         var compressed = resource(name);
         var original = resource(name.substring(0, name.indexOf(".q")));
         assertArrayEquals(original, BrotliDecoder.decompress(compressed, 0, compressed.length, 1 << 20));
@@ -53,7 +50,7 @@ class BrotliDecoderTest {
 
     @Test
     @DisplayName("rejects output beyond the bound")
-    void bound() {
+    void bound() throws IOException {
         var compressed = resource("runs.bin.q9-w22.br");
         assertThrows(MediaException.LimitExceeded.class,
                 () -> BrotliDecoder.decompress(compressed, 0, compressed.length, 100));
@@ -61,7 +58,7 @@ class BrotliDecoderTest {
 
     @Test
     @DisplayName("fails corrupt and truncated streams with a MediaException")
-    void corrupt() {
+    void corrupt() throws IOException {
         var compressed = resource("words.txt.q11-w22.br");
         var random = new Random(5);
         for (var i = 0; i < 400; i++) {

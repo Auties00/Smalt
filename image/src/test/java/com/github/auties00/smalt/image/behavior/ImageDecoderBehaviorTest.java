@@ -100,7 +100,7 @@ class ImageDecoderBehaviorTest {
             "apng-philip-000.png",
             "apng-philip-036.png");
 
-    static Stream<String> samples() {
+    static Stream<String> samples() throws IOException {
         return BehaviorSamples.list(SAMPLES).stream();
     }
 
@@ -126,7 +126,7 @@ class ImageDecoderBehaviorTest {
 
     @Test
     @DisplayName("the samples are the files pinned in tools/testdata/behavior/samples.tsv")
-    void pinned() {
+    void pinned() throws IOException {
         BehaviorSamples.assertPinned(SAMPLES);
     }
 

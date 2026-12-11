@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.voice;
 
 import com.github.auties00.smalt.audio.voice.internal.PushSincResampler;
 import com.github.auties00.smalt.audio.voice.internal.SplittingFilter;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,7 +40,7 @@ class BuildingBlocksOracleTest {
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({"80, 160", "160, 80", "160, 480", "480, 160", "441, 480"})
     @DisplayName("the push sinc resampler equals the reference sample for sample")
-    void resampler(int from, int to) {
+    void resampler(int from, int to) throws IOException {
         var input = signal(from * 300, from * 100, 17 + from);
         var java = new PushSincResampler(from, to);
         var out = new float[to];
@@ -64,7 +65,7 @@ class BuildingBlocksOracleTest {
     @ParameterizedTest(name = "{0} bands")
     @ValueSource(ints = {2, 3})
     @DisplayName("band analysis and synthesis equal the reference sample for sample")
-    void splitter(int bands) {
+    void splitter(int bands) throws IOException {
         var frames = 160 * bands;
         var input = signal(frames * 300, 16000 * bands, 5 + bands);
         var java = new SplittingFilter(1, bands);
@@ -101,7 +102,7 @@ class BuildingBlocksOracleTest {
 
     @Test
     @DisplayName("render frames before the first capture frame are processed as the reference processes them")
-    void earlyRender() {
+    void earlyRender() throws IOException {
         var options = VoiceProcessorOptions.forVoip().toBuilder().gainControl(GainControl.ADAPTIVE_DIGITAL).build();
         var streams = RateScenarios.farEnd(4, 16000, 1, 1, false);
         var java = new VoiceProcessor(options, false, false);

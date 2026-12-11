@@ -239,7 +239,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("are valid presentations")
-        void valid() {
+        void valid() throws IOException {
             var manifest = PresentationSamples.write(sample, Scratch.directory("hls-discontinuity").resolve("ts"));
             Validators.assertValidHls(manifest);
         }
@@ -503,7 +503,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("are valid presentations")
-        void valid() {
+        void valid() throws IOException {
             var manifest = PresentationSamples.write(sample, Scratch.directory("hls-discontinuity").resolve("cmaf"));
             Validators.assertValidHls(manifest);
         }

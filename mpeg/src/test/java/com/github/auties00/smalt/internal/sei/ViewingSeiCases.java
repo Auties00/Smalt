@@ -214,7 +214,7 @@ public final class ViewingSeiCases {
      * @param scratch writes a stream to a scratch file for ffprobe
      * @param decode decodes a stream into its frames
      */
-    public static void outputOrder(boolean hevc, byte[] clean, Function<byte[], Path> scratch,
+    public static void outputOrder(boolean hevc, byte[] clean, Throwing.Function<byte[], Path> scratch,
                                    Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
         var stream = SeiWriter.insert(clean, hevc, true,
                 picture -> List.of(SeiWriter.nal(hevc, 204, aspect(false, 255, picture + 1, 1))));
@@ -253,7 +253,7 @@ public final class ViewingSeiCases {
      * @param scratch writes a stream to a scratch file for ffprobe
      * @param decode decodes a stream into its frames
      */
-    public static void ambientMatchesFfprobe(boolean hevc, byte[] clean, Function<byte[], Path> scratch,
+    public static void ambientMatchesFfprobe(boolean hevc, byte[] clean, Throwing.Function<byte[], Path> scratch,
                                              Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
         Map<Integer, long[]> carried = Map.of(0, new long[]{1_000_000, 15_635, 16_450},
                 1, new long[]{2_500_000, 31_270, 32_900}, 6, new long[]{12_345, 50_000, 1});

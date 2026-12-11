@@ -90,7 +90,7 @@ class Av1ArgonTest {
 
     @TestFactory
     @DisplayName("decode to the reference MD5")
-    Stream<DynamicTest> streams() {
+    Stream<DynamicTest> streams() throws IOException {
         var requested = System.getProperty("smalt.test.argon", "");
         var groups = requested.isBlank() ? GROUPS : Arrays.stream(requested.split(",")).map(String::strip)
                 .filter(name -> !name.isEmpty()).toList();

@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,7 +52,7 @@ class H264SeiTest {
             List.of(new SeiWriter.Interval(0, 127, 40, 6, 6), new SeiWriter.Interval(128, 255, 90, 12, 3)),
             List.of(new SeiWriter.Interval(0, 127, 80, 3, 12), new SeiWriter.Interval(128, 255, 30, 10, 10)));
 
-    static Path x264(String size, int frames, List<String> options) {
+    static Path x264(String size, int frames, List<String> options) throws IOException {
         var arguments = new ArrayList<>(List.of("-vf", "noise=alls=30:allf=t", "-frames:v", Integer.toString(frames),
                 "-c:v", "libx264"));
         arguments.addAll(options);
@@ -61,19 +60,15 @@ class H264SeiTest {
         return Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=25"), arguments);
     }
 
-    static Path write(String name, byte[] data) {
-        try {
-            return Files.write(Scratch.directory("h264-sei").resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(String name, byte[] data) throws IOException {
+        return Files.write(Scratch.directory("h264-sei").resolve(name), data);
     }
 
     static byte[] grainSei(int persistence) {
         return SeiWriter.nal(false, 19, SeiWriter.filmGrain(false, 3, persistence, GRAIN));
     }
 
-    static byte[] ffmpegDecode(Path stream) {
+    static byte[] ffmpegDecode(Path stream) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-i", stream.toString(),
                 "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"));
     }
@@ -236,7 +231,7 @@ class H264SeiTest {
     }
 
     /** Returns the pictures of a stream, numbered in decoding order, in their output order according to ffprobe. */
-    static List<Integer> displayOrder(byte[] stream) {
+    static List<Integer> displayOrder(byte[] stream) throws IOException {
         var probe = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_frames", "-show_entries", "frame=pkt_pos", "-of", "csv=p=0",
                 write("order.264", stream).toString())), StandardCharsets.UTF_8);
@@ -345,7 +340,7 @@ class H264SeiTest {
     }
 
     /** Returns the pic_struct values of the picture timing messages of a stream, as ffmpeg's trace_headers lists them. */
-    static List<Integer> tracedPicStructs(Path stream) {
+    static List<Integer> tracedPicStructs(Path stream) throws IOException {
         var trace = Oracle.runMerged(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "info", "-i",
                 stream.toString(), "-c", "copy", "-bsf:v", "trace_headers", "-f", "null", "-"));
         var result = new ArrayList<Integer>();

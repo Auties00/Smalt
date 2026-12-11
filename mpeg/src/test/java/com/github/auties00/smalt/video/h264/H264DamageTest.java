@@ -96,7 +96,7 @@ class H264DamageTest {
     }
 
     /** An x264 Baseline stream with three reference frames, so damage must follow the references used. */
-    static synchronized List<byte[]> x264Stream() {
+    static synchronized List<byte[]> x264Stream() throws IOException {
         if (x264Stream == null) {
             var file = Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=5"),
                     List.of("-c:v", "libx264", "-profile:v", "baseline", "-preset", "veryfast", "-x264-params",
@@ -637,7 +637,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("unsupported streams still raise Unsupported")
-        void unsupported() {
+        void unsupported() throws IOException {
             var file = Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=64x64:rate=30:duration=0.1"),
                     List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "h264"));
             var units = H264TestStreams.accessUnits(H264TestStreams.nalUnits(Fixtures.read(file)));

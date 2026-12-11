@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -129,13 +130,13 @@ class MpegDrcConformanceTest {
 
     @TestFactory
     @DisplayName("the smoke items match their references")
-    Stream<DynamicTest> smoke() {
+    Stream<DynamicTest> smoke() throws IOException {
         return items(Conformance.archive("iso-23003-4-drc-smoke"));
     }
 
     @TestFactory
     @DisplayName("every time domain item matches its reference")
-    Stream<DynamicTest> full() {
+    Stream<DynamicTest> full() throws IOException {
         return items(Conformance.archive("iso-23003-4-drc"));
     }
 
@@ -159,11 +160,13 @@ class MpegDrcConformanceTest {
         return null;
     }
 
-    private static byte[] read(Conformance.Archive archive, HashMap<String, String> members, String name) {
+    private static byte[] read(Conformance.Archive archive, HashMap<String, String> members, String name)
+            throws IOException {
         return name == null ? null : Fixtures.read(archive.member(members.get(name)));
     }
 
-    private static void run(Conformance.Archive archive, HashMap<String, String> members, String line) {
+    private static void run(Conformance.Archive archive, HashMap<String, String> members, String line)
+            throws IOException {
         var input = readWav(read(archive, members, argument(line, "-if")));
         var delayMode = argument(line, "-dm") == null ? 0 : Integer.parseInt(argument(line, "-dm"));
         var frameSize = argument(line, "-af") == null ? 1024 : Integer.parseInt(argument(line, "-af"));

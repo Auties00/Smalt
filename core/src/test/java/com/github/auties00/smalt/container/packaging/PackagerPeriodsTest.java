@@ -77,7 +77,7 @@ class PackagerPeriodsTest {
     }
 
     /** Returns the presentation times of the key frames ffprobe lists in the video of a file, in seconds. */
-    private static List<Double> keyFrames(Path file) {
+    private static List<Double> keyFrames(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0",
@@ -96,17 +96,13 @@ class PackagerPeriodsTest {
         return times.stream().filter(candidate -> candidate >= time - 1e-9).findFirst().orElseThrow();
     }
 
-    private static Path join(Path directory, String name, List<String> files) {
+    private static Path join(Path directory, String name, List<String> files) throws IOException {
         var out = new ByteArrayOutputStream();
         for (var file : files) {
             out.writeBytes(Presentations.read(directory.resolve(file)));
         }
         var joined = directory.getParent().resolve(directory.getFileName() + "-" + name + ".mp4");
-        try {
-            Files.write(joined, out.toByteArray());
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+        Files.write(joined, out.toByteArray());
         return joined;
     }
 
@@ -201,8 +197,6 @@ class PackagerPeriodsTest {
                     var written = directoryFiles.map(path -> path.getFileName().toString())
                             .filter(name -> name.startsWith(stream + "_") && name.endsWith(".m4s")).count();
                     assertEquals(written, lists.get(stream).size(), stream + ": every segment written is listed");
-                } catch (java.io.IOException exception) {
-                    throw new java.io.UncheckedIOException(exception);
                 }
                 var joined = join(directory, stream, files);
                 var kind = stream.endsWith("video") ? TrackKind.VIDEO : TrackKind.AUDIO;
@@ -350,8 +344,6 @@ class PackagerPeriodsTest {
         try (var listing = Files.list(directory)) {
             listing.map(path -> path.getFileName().toString()).filter(name -> name.startsWith(carrier + "_")
                     && name.endsWith(".m4s")).sorted().forEach(files::add);
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
         }
         var joined = join(directory, carrier, files);
         try (var source = MediaSource.of(joined); var demuxer = new Mp4Demuxer(source)) {
@@ -368,9 +360,13 @@ class PackagerPeriodsTest {
         }
         // each event opens the segment its time falls in
         for (var event : events) {
-            var holder = files.stream().skip(1).filter(name -> contains(Presentations.read(directory.resolve(name)),
-                    event.toBox())).toList();
-            assertEquals(1, holder.size(), "event " + event.id() + " is in one segment");
+            var holders = 0;
+            for (var name : files.subList(1, files.size())) {
+                if (contains(Presentations.read(directory.resolve(name)), event.toBox())) {
+                    holders++;
+                }
+            }
+            assertEquals(1, holders, "event " + event.id() + " is in one segment");
         }
     }
 
@@ -424,8 +420,6 @@ class PackagerPeriodsTest {
                     for (var file : listing.filter(path -> path.toString().endsWith(".m4s")).toList()) {
                         found |= contains(Presentations.read(file), event.toBox());
                     }
-                } catch (java.io.IOException exception) {
-                    throw new java.io.UncheckedIOException(exception);
                 }
                 assertTrue(found, "a segment carries the event");
             }

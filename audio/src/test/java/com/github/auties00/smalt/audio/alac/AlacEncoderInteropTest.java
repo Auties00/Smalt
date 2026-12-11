@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -190,13 +189,9 @@ class AlacEncoderInteropTest {
     }
 
     /** Reads the integer samples of a WAVE file's data chunk. */
-    static int[] wavSamples(Path wav, int bits) {
+    static int[] wavSamples(Path wav, int bits) throws IOException {
         byte[] data;
-        try {
-            data = Files.readAllBytes(wav);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        data = Files.readAllBytes(wav);
         var buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
         var position = 12;
         while (position + 8 <= data.length) {

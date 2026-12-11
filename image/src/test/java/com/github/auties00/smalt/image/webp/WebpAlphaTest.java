@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.webp.internal.alpha.AlphaEncoder;
 import com.github.auties00.smalt.image.webp.internal.alpha.AlphaFilters;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -186,7 +187,7 @@ class WebpAlphaTest {
         return list.stream();
     }
 
-    static Path stickerPng() {
+    static Path stickerPng() throws IOException {
         return Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=" + STICKER_WIDTH + "x" + STICKER_HEIGHT + ":rate=1"),
                 List.of("-frames:v", "1", "-vf", "format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)'"
                         + ":a='clip(315-hypot(X-48,Y-40)*4,0,255)'"));
@@ -206,7 +207,7 @@ class WebpAlphaTest {
     @ParameterizedTest(name = "-alpha_filter {0} -m {1} -alpha_q {2}")
     @MethodSource("cwebpSettings")
     @DisplayName("produces the same ALPH chunk as cwebp")
-    void matchesCwebp(String filter, int method, int quality) {
+    void matchesCwebp(String filter, int method, int quality) throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = stickerPng();
         var out = WebpTestSupport.scratchPath("alph-" + filter + "-" + method + "-" + quality + ".webp");
@@ -235,14 +236,14 @@ class WebpAlphaTest {
             "alpha_no_compression.webp", "lossy_alpha1.webp", "lossy_alpha2.webp", "lossy_alpha3.webp",
             "lossy_alpha4.webp", "big_endian_bug_393.webp"})
     @DisplayName("decodes the corpus ALPH chunks to dwebp's alpha planes")
-    void corpus(String name) {
+    void corpus(String name) throws IOException {
         assertAlphaMatchesDwebp(LibwebpTestData.vector(name));
     }
 
     @ParameterizedTest(name = "-alpha_filter {0} -m {1} -alpha_q {2}")
     @MethodSource("cwebpSettings")
     @DisplayName("decodes cwebp's raw and lossless ALPH chunks to dwebp's alpha planes")
-    void cwebpFiles(String filter, int method, int quality) {
+    void cwebpFiles(String filter, int method, int quality) throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = stickerPng();
         var out = WebpTestSupport.scratchPath("alphd-" + filter + "-" + method + "-" + quality + ".webp");
@@ -252,7 +253,7 @@ class WebpAlphaTest {
         assertAlphaMatchesDwebp(out);
     }
 
-    static void assertAlphaMatchesDwebp(Path path) {
+    static void assertAlphaMatchesDwebp(Path path) throws IOException {
         Oracle.assume(Oracle.Tool.DWEBP);
         var file = WebpTestSupport.readFile(path);
         var alph = chunk(file, "ALPH");

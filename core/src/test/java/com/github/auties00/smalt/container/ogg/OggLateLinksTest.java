@@ -6,6 +6,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.StreamSourceOptions;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.audio.ProbedPacket;
 import com.github.auties00.smalt.testkit.container.DemuxDump;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -339,22 +340,23 @@ class OggLateLinksTest {
     @DisplayName("chains of real codecs")
     class Codecs {
         /** Encodes one link of a chain with ffmpeg, its streams numbered from a distinct serial. */
-        static Path link(String codec, int serial, int rate, int channels, double seconds, int frequency) {
+        static Path link(String codec, int serial, int rate, int channels, double seconds, int frequency)
+                throws IOException {
             return Fixtures.tone("ogg", frequency, rate, channels, seconds, List.of("-c:a", codec,
                     "-serial_offset", Integer.toString(serial)));
         }
 
-        static List<Path> links() {
+        static List<Path> links() throws IOException {
             return List.of(link("libvorbis", 100, 44_100, 2, 1.3, 440), link("libopus", 200, 48_000, 1, 1.1, 660),
                     link("flac", 300, 32_000, 2, 0.9, 880));
         }
 
         @Test
         @DisplayName("reads a Vorbis, Opus and FLAC chain made by ffmpeg exactly as from memory")
-        void ffmpegChain() throws IOException, InterruptedException {
+        void ffmpegChain() throws IOException, Exception, InterruptedException {
             var parts = links();
             var bytes = new ArrayList<byte[]>();
-            parts.forEach(part -> bytes.add(Fixtures.read(part)));
+            Throwing.forEach(parts, part -> bytes.add(Fixtures.read(part)));
             var file = concat(bytes);
             var late = read(() -> unsized(file));
             assertEquals(3, late.tracks().size());
@@ -381,7 +383,7 @@ class OggLateLinksTest {
          * Checks every link against ffprobe on that link alone: the same packet payloads and durations, and
          * timestamps shifted by where the link starts.
          */
-        static void assertMatchesProbe(List<Path> parts, Read late) {
+        static void assertMatchesProbe(List<Path> parts, Read late) throws IOException {
             for (var index = 0; index < parts.size(); index++) {
                 var track = late.tracks().get(index);
                 var shift = Rational.MICROSECONDS.rescale(late.links().get(index).startMicros(), track.timeBase());

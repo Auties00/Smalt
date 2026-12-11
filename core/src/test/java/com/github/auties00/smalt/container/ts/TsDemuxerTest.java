@@ -55,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MPEG-TS demuxer")
 class TsDemuxerTest {
-    static Stream<Arguments> codings() {
+    static Stream<Arguments> codings() throws IOException {
         return Stream.of(
                 Arguments.of("h264 aac", TsTesting.av("ts", 2, List.of("-c:v", "libx264", "-g", "15", "-bf", "2", "-c:a", "aac", "-ac", "2"))),
                 Arguments.of("hevc ac3", TsTesting.av("ts", 2, List.of("-c:v", "libx265", "-x265-params", "log-level=error:keyint=15",
@@ -283,7 +283,7 @@ class TsDemuxerTest {
     @Nested
     @DisplayName("programs")
     class Programs {
-        private Path twoPrograms() {
+        private Path twoPrograms() throws IOException {
             return Fixtures.ffmpeg("ts", List.of(
                     "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=1",
                     "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1",
@@ -435,7 +435,7 @@ class TsDemuxerTest {
     @Nested
     @DisplayName("damaged input")
     class Damaged {
-        private byte[] input() {
+        private byte[] input() throws IOException {
             return Fixtures.read(TsTesting.av("ts", 2, List.of("-c:v", "libx264", "-g", "15", "-c:a", "aac")));
         }
 
@@ -485,7 +485,7 @@ class TsDemuxerTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"h264 aac", "hevc ac3", "opus", "aac latm", "m2ts"})
         @DisplayName("fails only with media exceptions on mutated input, in bounded time")
-        void mutations(String name) {
+        void mutations(String name) throws IOException {
             var file = codings().filter(arguments -> arguments.get()[0].equals(name)).findFirst().orElseThrow().get()[1];
             var input = Fixtures.read((Path) file);
             var variants = Mutations.variants(input, List.of(), name.hashCode(), 120, false);
@@ -520,7 +520,7 @@ class TsDemuxerTest {
     @Nested
     @DisplayName("seeking")
     class Seeking {
-        private Path file() {
+        private Path file() throws IOException {
             return TsTesting.av("ts", 8, List.of("-c:v", "libx264", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
                     "-bf", "2", "-c:a", "aac"));
         }

@@ -10,7 +10,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -41,33 +40,30 @@ class AlacEncoderOracleTest {
     record Reference(byte[] cookie, List<byte[]> packets) {
     }
 
-    static Reference reference(int[][] samples, int bits, int rate, int frameLength, boolean fast, String name) {
+    static Reference reference(int[][] samples, int bits, int rate, int frameLength, boolean fast, String name)
+            throws IOException {
         var directory = Scratch.directory("alac-oracle");
         var input = directory.resolve(name + ".raw");
         var output = directory.resolve(name + ".out");
         var interleaved = AlacSignals.interleave(samples);
         var bytes = ByteBuffer.allocate(interleaved.length * 4).order(ByteOrder.LITTLE_ENDIAN);
         bytes.asIntBuffer().put(interleaved);
-        try {
-            Files.write(input, bytes.array());
-            Oracle.run(Oracle.Tool.ALACENC, Duration.ofMinutes(2), List.of(input.toString(),
-                    Integer.toString(samples.length), Integer.toString(bits), Integer.toString(rate),
-                    Integer.toString(frameLength), fast ? "1" : "0", output.toString()));
-            var data = ByteBuffer.wrap(Files.readAllBytes(output));
-            var cookie = new byte[data.getInt()];
-            data.get(cookie);
-            var packets = new ArrayList<byte[]>();
-            while (data.hasRemaining()) {
-                var packet = new byte[data.getInt()];
-                data.get(packet);
-                packets.add(packet);
-            }
-            Files.deleteIfExists(input);
-            Files.deleteIfExists(output);
-            return new Reference(cookie, packets);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+        Files.write(input, bytes.array());
+        Oracle.run(Oracle.Tool.ALACENC, Duration.ofMinutes(2), List.of(input.toString(),
+                Integer.toString(samples.length), Integer.toString(bits), Integer.toString(rate),
+                Integer.toString(frameLength), fast ? "1" : "0", output.toString()));
+        var data = ByteBuffer.wrap(Files.readAllBytes(output));
+        var cookie = new byte[data.getInt()];
+        data.get(cookie);
+        var packets = new ArrayList<byte[]>();
+        while (data.hasRemaining()) {
+            var packet = new byte[data.getInt()];
+            data.get(packet);
+            packets.add(packet);
         }
+        Files.deleteIfExists(input);
+        Files.deleteIfExists(output);
+        return new Reference(cookie, packets);
     }
 
     static void assertMatches(int[][] samples, int bits, int rate, int frameLength, boolean fast, String name)

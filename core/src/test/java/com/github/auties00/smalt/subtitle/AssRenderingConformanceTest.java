@@ -10,7 +10,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -47,12 +46,8 @@ class AssRenderingConformanceTest {
      */
     private static final int BACKGROUND = 0x30;
 
-    static SubtitleFont font(String name) {
-        try {
-            return SubtitleFont.of(Files.readAllBytes(Conformance.vector(name)));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static SubtitleFont font(String name) throws IOException {
+        return SubtitleFont.of(Files.readAllBytes(Conformance.vector(name)));
     }
 
     static Stream<Arguments> cases() throws IOException {

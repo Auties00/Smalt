@@ -13,6 +13,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -43,7 +44,7 @@ class AacContainerContractTest {
         return buffers;
     }
 
-    static AacTestSupport.Stream stereo() {
+    static AacTestSupport.Stream stereo() throws IOException {
         return AacTestSupport.parseAdts(Fixtures.read(AacDecoderDifferentialTest.fixture("clicks", 2, 48000, 2, "aac", "-b:a", "96000")));
     }
 

@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Covers ICC profile parsing, the built-in profiles, the CICP mapping and the profile factories.
  */
 class ColorProfileTest {
-    static Stream<String> profiles() {
+    static Stream<String> profiles() throws IOException {
         return TestProfiles.names().stream().filter(name -> !name.contains("D65_MAT"));
     }
 
@@ -52,7 +53,7 @@ class ColorProfileTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.color.ColorProfileTest#profiles")
         @DisplayName("reads the header and links to sRGB")
-        void reads(String name) {
+        void reads(String name) throws IOException {
             var profile = TestProfiles.profile(name);
             assertTrue(profile.channels() == 1 || profile.channels() == 3 || profile.channels() == 4);
             assertTrue(profile.version().startsWith("2.") || profile.version().startsWith("4."), profile.version());
@@ -66,7 +67,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("recognizes sRGB profiles of every encoding")
-        void detectsSrgb() {
+        void detectsSrgb() throws IOException {
             for (var name : List.of("compact-icc-sRGB-v4.icc", "compact-icc-sRGB-v2-micro.icc", "compact-icc-sRGB-v2-magic.icc")) {
                 assertTrue(TestProfiles.profile(name).isSrgb(), name);
             }
@@ -78,7 +79,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("rejects an iccMAX profile when a transform needs its tags")
-        void iccMax() {
+        void iccMax() throws IOException {
             var profile = TestProfiles.profile("skia-icc-color.org-sRGB_D65_MAT.icc");
             assertThrows(MediaException.class, () -> ColorTransform.create(profile, ColorProfile.srgb()));
         }
@@ -125,14 +126,14 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("sRGB is byte-identical to the recorded copy the Little CMS oracle uses")
-        void stableBytes() {
+        void stableBytes() throws IOException {
             assertArrayEquals(TestProfiles.resource("builtin-srgb.icc"), ColorProfile.srgb().toByteArray());
         }
 
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"sRGB-v4", "DisplayP3-v4", "AdobeCompat-v4", "ProPhoto-v4", "Rec2020-v4"})
         @DisplayName("convert like the compact ICC profiles of the same space within two code values")
-        void matchesCompactProfiles(String compact) {
+        void matchesCompactProfiles(String compact) throws IOException {
             var builtIn = switch (compact) {
                 case "sRGB-v4" -> ColorProfile.srgb();
                 case "DisplayP3-v4" -> ColorProfile.displayP3();

@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -41,7 +40,7 @@ class H264LayersRobustnessTest {
     /** The NAL unit types a swap picks from: slices, parameter sets and every extension type. */
     private static final int[] TYPES = {1, 5, 7, 8, 13, 14, 15, 16, 19, 20, 21, 30};
 
-    static Stream<Arguments> streams() {
+    static Stream<Arguments> streams() throws Exception {
         var streams = new ArrayList<Arguments>();
         for (var vector : H264SvcStreamsTest.vectors()) {
             streams.add(Arguments.of(vector.name(), vector.bytes()));
@@ -49,12 +48,8 @@ class H264LayersRobustnessTest {
         for (var name : List.of("aux9-cabac-slices", "aux8-cavlc-fields-inverted")) {
             streams.add(Arguments.of(name, H264AuxiliaryAlphaTest.resource(name + ".264")));
         }
-        H264Avc3dEncodedTest.streams().forEach(stream -> {
-            try {
-                streams.add(Arguments.of(stream.name(), H264Avc3dEncodedTest.bytes(stream)));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+        Throwing.forEach(H264Avc3dEncodedTest.streams(), stream -> {
+            streams.add(Arguments.of(stream.name(), H264Avc3dEncodedTest.bytes(stream)));
         });
         return streams.stream();
     }

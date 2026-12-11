@@ -81,7 +81,7 @@ class WavPassthroughTest {
     }
 
     /** A 16-bit stereo PCM file from ffmpeg whose format tag is replaced. */
-    private static byte[] retagged(int tag) {
+    private static byte[] retagged(int tag) throws IOException {
         var file = Fixtures.read(Fixtures.tone("wav", 440, 48000, 2, 0.5, List.of("-c:a", "pcm_s16le")));
         var copy = file.clone();
         var format = new String(copy, StandardCharsets.ISO_8859_1).indexOf("fmt ") + 8;

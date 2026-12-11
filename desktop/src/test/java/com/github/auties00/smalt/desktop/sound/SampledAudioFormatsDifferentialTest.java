@@ -107,7 +107,7 @@ class SampledAudioFormatsDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"ULAW", "ALAW"})
         @DisplayName("every code decodes to the 16-bit value of FFmpeg's G.711 decoder")
-        void decodeLikeFfmpeg(String name) {
+        void decodeLikeFfmpeg(String name) throws IOException {
             var encoding = new AudioFormat.Encoding(name);
             Oracle.assume(Oracle.Tool.FFMPEG);
             var output = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), allCodes(), List.of("-v", "error",

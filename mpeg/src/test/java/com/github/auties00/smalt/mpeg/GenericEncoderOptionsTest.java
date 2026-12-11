@@ -78,7 +78,7 @@ class GenericEncoderOptionsTest {
     }
 
     /** {@return frames of ffmpeg's testsrc2 pattern as raw video of a planar 8-bit pixel format} */
-    private static byte[] sourceRaw(String pixelFormat) {
+    private static byte[] sourceRaw(String pixelFormat) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-f", "lavfi", "-i",
                 "testsrc2=size=" + WIDTH + "x" + HEIGHT + ":rate=25", "-frames:v", Integer.toString(FRAMES),
                 "-f", "rawvideo", "-pix_fmt", pixelFormat, "-"));
@@ -153,7 +153,7 @@ class GenericEncoderOptionsTest {
     }
 
     /** {@return ffprobe's value of one entry of the first video stream} */
-    private static String probe(Path file, String entry) {
+    private static String probe(Path file, String entry) throws IOException {
         return new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-show_entries", "stream=" + entry, "-of", "csv=p=0", file.toString())),
                 StandardCharsets.US_ASCII).strip();
@@ -163,7 +163,7 @@ class GenericEncoderOptionsTest {
      * {@return the {@code chroma_format_idc} of the first sequence parameter set, as ffmpeg's trace_headers reads it;
      * an H.264 SPS below the High profiles does not code it, which infers 4:2:0 (ITU-T H.264 7.4.2.1.1)}
      */
-    private static int chromaFormatIdc(Path file) {
+    private static int chromaFormatIdc(Path file) throws IOException {
         var trace = Oracle.runMerged(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-hide_banner", "-i",
                 file.toString(), "-c", "copy", "-bsf:v", "trace_headers", "-f", "null", "-"));
         var matcher = java.util.regex.Pattern.compile("chroma_format_idc\\s+[01]+ = (\\d+)").matcher(trace);

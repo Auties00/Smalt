@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp9;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -28,7 +29,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -128,7 +128,7 @@ class Vp9VideoEncoderTest {
      * Encodes pictures, checking that the module's decoder reproduces the reconstruction of every
      * coded frame.
      */
-    static Run encode(Vp9Setup config, IntFunction<YuvPicture> frames, int count, boolean keepRecon,
+    static Run encode(Vp9Setup config, Throwing.IntFunction<YuvPicture> frames, int count, boolean keepRecon,
                       IntPredicate forceKey, IntFunction<Vp9Setup> reconfigure) throws Exception {
         var packets = new ArrayList<Packet>();
         var recons = new ArrayList<byte[]>();
@@ -206,16 +206,12 @@ class Vp9VideoEncoderTest {
     }
 
     /** Returns the frames of a hosted clip, read lazily; a missing or short clip fails the test. */
-    static IntFunction<YuvPicture> clip(String name, int width, int height, int frames) throws IOException {
+    static Throwing.IntFunction<YuvPicture> clip(String name, int width, int height, int frames) throws IOException {
         var clip = Vp9TestVideo.clip(name);
         assertTrue(Files.size(clip) >= (long) frames * width * height * 3 / 2,
                 "clip " + name + " holds fewer than " + frames + " frames");
         return i -> {
-            try {
-                return Vp9TestVideo.read(clip, width, height, i, 1).getFirst();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            return Vp9TestVideo.read(clip, width, height, i, 1).getFirst();
         };
     }
 

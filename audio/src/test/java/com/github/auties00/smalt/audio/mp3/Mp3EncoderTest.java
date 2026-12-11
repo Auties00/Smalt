@@ -60,18 +60,14 @@ class Mp3EncoderTest {
         return Mp3EncoderOptions.builder().format(rate, Mp3Encoding.layout(channels)).bitrate(kbps * 1000).build();
     }
 
-    static Path save(String name, byte[] data) {
-        try {
-            var file = Files.createTempFile("mp3enc-" + name, ".mp3");
-            file.toFile().deleteOnExit();
-            Files.write(file, data);
-            return file;
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    static Path save(String name, byte[] data) throws IOException {
+        var file = Files.createTempFile("mp3enc-" + name, ".mp3");
+        file.toFile().deleteOnExit();
+        Files.write(file, data);
+        return file;
     }
 
-    static float[] ffmpegDecode(Path file) {
+    static float[] ffmpegDecode(Path file) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-xerror", "-c:a", "mp3float",
                 "-i", file.toString(), "-f", "f32le", "-"));
         var samples = new float[raw.length / 4];

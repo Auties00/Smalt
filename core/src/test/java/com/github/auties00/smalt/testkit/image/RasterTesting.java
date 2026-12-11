@@ -11,7 +11,6 @@ import com.github.auties00.smalt.testkit.Throwing;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -84,13 +83,13 @@ public final class RasterTesting {
     }
 
     /** Decodes every frame of a file with ffmpeg to tightly packed RGBA, one frame per decoded frame. */
-    public static byte[] ffmpegFrames(Path input, String pixelFormat) {
+    public static byte[] ffmpegFrames(Path input, String pixelFormat) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-i", input.toString(),
                 "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", pixelFormat, "-"));
     }
 
     /** Decodes a file with ffmpeg to rgba64le and reduces every sample with (v * 255 + 32767) / 65535. */
-    public static byte[] ffmpegReduced16(Path input) {
+    public static byte[] ffmpegReduced16(Path input) throws IOException {
         var wide = ffmpegFrames(input, "rgba64le");
         var out = new byte[wide.length / 2];
         for (var i = 0; i < out.length; i++) {
@@ -101,7 +100,7 @@ public final class RasterTesting {
     }
 
     /** Extracts the regular files of a gzip-compressed ustar archive into memory. */
-    public static Map<String, byte[]> untarGz(Path archive) {
+    public static Map<String, byte[]> untarGz(Path archive) throws IOException {
         try (InputStream input = new GZIPInputStream(Files.newInputStream(archive))) {
             var data = input.readAllBytes();
             var files = new LinkedHashMap<String, byte[]>();
@@ -126,20 +125,14 @@ public final class RasterTesting {
                 offset += 512 + (size + 511) / 512 * 512;
             }
             return files;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
     /** Writes bytes to a file under target/raster-tests and returns the path. */
-    public static Path write(String name, byte[] data) {
-        try {
-            var file = Scratch.directory("raster-tests").resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    public static Path write(String name, byte[] data) throws IOException {
+        var file = Scratch.directory("raster-tests").resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /**

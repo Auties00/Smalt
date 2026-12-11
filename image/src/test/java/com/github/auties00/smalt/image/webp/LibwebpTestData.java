@@ -3,7 +3,6 @@ package com.github.auties00.smalt.image.webp;
 import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -161,23 +160,19 @@ final class LibwebpTestData {
         throw new AssertionError();
     }
 
-    static Path vector(String name) {
+    static Path vector(String name) throws IOException {
         if (!NAMES.contains(name)) {
             throw new IllegalArgumentException("unpinned test vector " + name);
         }
         return Conformance.vector("libwebp-test-data-" + name);
     }
 
-    static byte[] read(String name) {
-        try {
-            return Files.readAllBytes(vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(String name) throws IOException {
+        return Files.readAllBytes(vector(name));
     }
 
     /** Returns the md5 of every dwebp output listed in libwebp_tests.md5, keyed by output file name. */
-    static Map<String, String> md5List() {
+    static Map<String, String> md5List() throws IOException {
         var map = new HashMap<String, String>();
         for (var line : new String(read("libwebp_tests.md5"), StandardCharsets.US_ASCII).lines().toList()) {
             var parts = line.trim().split("[ \t]+");

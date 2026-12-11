@@ -50,13 +50,13 @@ class MuxedTagsTest {
         }
     }
 
-    static Path untagged(String extension, List<String> options) {
+    static Path untagged(String extension, List<String> options) throws IOException {
         var output = new ArrayList<>(List.of("-map_metadata", "-1"));
         output.addAll(options);
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", TagFixtures.AUDIO), output);
     }
 
-    static Stream<Arguments> muxers() {
+    static Stream<Arguments> muxers() throws IOException {
         return Stream.of(
                 new Case("mp4", untagged("m4a", List.of("-c:a", "aac")), Mp4Muxer::new, "m4a", true),
                 new Case("fragmented mp4", untagged("m4a", List.of("-c:a", "aac")), FragmentedMp4Muxer::new, "mp4", true),

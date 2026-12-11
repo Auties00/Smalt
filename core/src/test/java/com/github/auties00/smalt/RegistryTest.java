@@ -99,7 +99,7 @@ class RegistryTest {
 
     @Test
     @DisplayName("name smalt-image, smalt-video or smalt-mpeg for images")
-    void imagesAndContainers() {
+    void imagesAndContainers() throws IOException {
         assertFalse(Images.isDecodable(ImageFormat.JPEG));
         assertFalse(Images.isEncodable(ImageFormat.PNG));
         var picture = RgbaPicture.allocate(2, 2, false);

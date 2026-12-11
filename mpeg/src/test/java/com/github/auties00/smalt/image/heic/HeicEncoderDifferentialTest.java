@@ -21,7 +21,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -44,7 +43,14 @@ class HeicEncoderDifferentialTest {
     /** HEVC is a normative decoder: the samples of every reader are those of Smalt's decoder. */
     private static final Tolerance EXACT = Tolerance.exact();
 
-    private static final Path DIRECTORY = Scratch.directory("heic-encoder");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("heic-encoder");
+        }
+        return directory;
+    }
 
     /** The encoder outputs the readers are given. */
     enum Sample {
@@ -84,17 +90,13 @@ class HeicEncoderDifferentialTest {
                     alpha), options.build());
         }
 
-        Path save() {
+        Path save() throws IOException {
             return HeicEncoderDifferentialTest.save(name().toLowerCase(Locale.ROOT) + ".heic", encode());
         }
     }
 
-    static Path save(String name, byte[] data) {
-        try {
-            return Files.write(DIRECTORY.resolve(name), data);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    static Path save(String name, byte[] data) throws IOException {
+        return Files.write(directory().resolve(name), data);
     }
 
     /** Decodes a file with Smalt, keeping the source depth. */
@@ -174,7 +176,7 @@ class HeicEncoderDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Sample.class, names = "ODD", mode = EnumSource.Mode.EXCLUDE)
         @DisplayName("demuxes and decodes the whole file without an error, and the container validators accept it")
-        void cleanly(Sample sample) {
+        void cleanly(Sample sample) throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             Oracle.assertDecodesCleanly(sample.save());
         }

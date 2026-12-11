@@ -15,7 +15,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -60,19 +59,15 @@ class AacEncoderTest {
         return new Encoded(packets, encoder.codecConfig().orElseThrow());
     }
 
-    static Path write(String name, Encoded encoded) {
-        try {
-            Files.createDirectories(WORK);
-            var file = WORK.resolve(name + ".aac");
-            Files.write(file, AacTestSupport.writeAdts(encoded.config(), encoded.frames()));
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(String name, Encoded encoded) throws IOException {
+        Files.createDirectories(WORK);
+        var file = WORK.resolve(name + ".aac");
+        Files.write(file, AacTestSupport.writeAdts(encoded.config(), encoded.frames()));
+        return file;
     }
 
     /** Decodes with ffmpeg and drops the encoder delay. */
-    static float[][] ffmpegDecode(Path file, int channels) {
+    static float[][] ffmpegDecode(Path file, int channels) throws IOException {
         var planes = AacTestSupport.deinterleave(Oracle.decodeAudio(file), channels);
         for (var c = 0; c < channels; c++) {
             planes[c] = Arrays.copyOfRange(planes[c], 1024, planes[c].length);
@@ -81,18 +76,14 @@ class AacEncoderTest {
     }
 
     /** Encodes with ffmpeg's native encoder and decodes the result, dropping its delay. */
-    static float[][] ffmpegRoundTrip(String name, float[][] input, int rate, int bitrate) {
-        try {
-            Files.createDirectories(WORK);
-            var wav = WORK.resolve(name + ".wav");
-            Files.write(wav, TestSignals.wav(input, rate));
-            var output = WORK.resolve(name + "-ffmpeg.aac");
-            Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-y", "-i", wav.toString(),
-                    "-c:a", "aac", "-b:a", Integer.toString(bitrate), "-f", "adts", output.toString()));
-            return ffmpegDecode(output, input.length);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static float[][] ffmpegRoundTrip(String name, float[][] input, int rate, int bitrate) throws IOException {
+        Files.createDirectories(WORK);
+        var wav = WORK.resolve(name + ".wav");
+        Files.write(wav, TestSignals.wav(input, rate));
+        var output = WORK.resolve(name + "-ffmpeg.aac");
+        Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-y", "-i", wav.toString(),
+                "-c:a", "aac", "-b:a", Integer.toString(bitrate), "-f", "adts", output.toString()));
+        return ffmpegDecode(output, input.length);
     }
 
     static ChannelLayout layout(int channels) {

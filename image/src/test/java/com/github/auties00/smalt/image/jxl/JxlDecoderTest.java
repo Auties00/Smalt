@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * decode and JPEG reconstruction.
  */
 class JxlDecoderTest {
-    static byte[] file(String name) {
+    static byte[] file(String name) throws IOException {
         return JxlVectors.read(JxlVectors.find(name).input());
     }
 
@@ -263,7 +263,7 @@ class JxlDecoderTest {
 
         @Test
         @DisplayName("reconstructJpeg(source, options) reads the source under the limits of the options")
-        void reconstructLimits() {
+        void reconstructLimits() throws IOException {
             var tiny = ImageDecoderOptions.builder()
                     .limits(com.github.auties00.smalt.MediaLimits.builder().maxBytes(16).build()).build();
             var cafe = file("cafe");

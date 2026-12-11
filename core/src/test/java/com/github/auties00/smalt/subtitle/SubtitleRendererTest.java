@@ -9,7 +9,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -25,16 +24,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Subtitle rendering")
 class SubtitleRendererTest {
-    static SubtitleFont font() {
+    static SubtitleFont font() throws IOException {
         try (var stream = SubtitleRendererTest.class.getResourceAsStream("smalt-test.ttf")) {
             return SubtitleFont.of(stream.readAllBytes());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
     /** A 20-pixel em on a 400x200 picture, no outline, so the text block is exactly the glyphs plus padding. */
-    static SubtitleStyle plain() {
+    static SubtitleStyle plain() throws IOException {
         return SubtitleStyle.builder(font()).size(0.1).outline(0).build();
     }
 
@@ -74,7 +71,7 @@ class SubtitleRendererTest {
 
     @Test
     @DisplayName("draws em squares at the em size, centered, with the bottom margin below the line")
-    void square() {
+    void square() throws IOException {
         var bitmap = render("###", plain());
         var bounds = textBounds(bitmap, 255);
         assertEquals(60, bounds[2] - bounds[0], "three 20-pixel squares side by side");
@@ -89,7 +86,7 @@ class SubtitleRendererTest {
     @CsvSource({"1, 20, 166", "2, 170, 166", "3, 320, 166", "4, 20, 86", "5, 170, 86", "6, 320, 86",
             "7, 20, 6", "8, 170, 6", "9, 320, 6"})
     @DisplayName("places the text at each keypad position within the margins")
-    void alignments(int alignment, int left, int top) {
+    void alignments(int alignment, int left, int top) throws IOException {
         var style = plain().toBuilder().alignment(alignment).build();
         var bounds = textBounds(render("###", style), 255);
         assertEquals(left, bounds[0], "left");
@@ -98,7 +95,7 @@ class SubtitleRendererTest {
 
     @Test
     @DisplayName("follows the {\\an8} override of SubRip text and the align and line settings of WebVTT")
-    void overrides() {
+    void overrides() throws IOException {
         var top = textBounds(render("{\\an8}###", plain()), 255);
         assertEquals(170, top[0]);
         assertEquals(6, top[1]);
@@ -118,7 +115,7 @@ class SubtitleRendererTest {
 
     @Test
     @DisplayName("wraps at spaces to fit between the margins and breaks at line feeds")
-    void wrapping() {
+    void wrapping() throws IOException {
         // 360 pixels fit between the margins: 18 squares, so each "######" word (120 px) and space (10 px)
         // lets two words a line
         var bounds = textBounds(render("###### ###### ###### ######", plain()), 255);
@@ -132,7 +129,7 @@ class SubtitleRendererTest {
 
     @Test
     @DisplayName("surrounds the text with the outline color")
-    void outline() {
+    void outline() throws IOException {
         var style = SubtitleStyle.builder(font()).size(0.1).outline(0.1).color(0xFFFFFFFF)
                 .outlineColor(0xFF0000FF).build();
         var picture = render("#", style).picture();
@@ -160,7 +157,7 @@ class SubtitleRendererTest {
 
     @Test
     @DisplayName("thickens bold text, slants italic text and underlines underlined text")
-    void styles() {
+    void styles() throws IOException {
         var regular = render("#", plain());
         var bold = render("<b>#</b>", plain());
         assertTrue(covered(bold.picture()) > covered(regular.picture()) + 40, "bold covers more");
@@ -191,7 +188,7 @@ class SubtitleRendererTest {
 
     @Test
     @DisplayName("draws nothing for empty and blank text, and the same bitmap every time")
-    void blank() {
+    void blank() throws IOException {
         assertTrue(SubtitleRenderer.render(SubtitleCue.of(0, 1, ""), SubtitleMarkup.SUBRIP, plain(), 64, 48).isEmpty());
         assertTrue(SubtitleRenderer.render(SubtitleCue.of(0, 1, "   \n "), SubtitleMarkup.SUBRIP, plain(), 64, 48)
                 .isEmpty());

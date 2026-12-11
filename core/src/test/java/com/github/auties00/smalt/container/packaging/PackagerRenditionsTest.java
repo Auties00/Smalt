@@ -42,15 +42,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Packager renditions: alternate audio and subtitles")
 class PackagerRenditionsTest {
-    private static Path high() {
+    private static Path high() throws IOException {
         return Presentations.video("320x240", "400k", 30);
     }
 
-    private static Path low() {
+    private static Path low() throws IOException {
         return Presentations.video("160x120", "150k", 30);
     }
 
-    private static List<Input> ladder(boolean ttml) {
+    private static List<Input> ladder(boolean ttml) throws IOException {
         var inputs = new ArrayList<>(List.of(
                 new Input(high(), builder -> builder.name("high")),
                 new Input(low(), builder -> builder.name("low")),

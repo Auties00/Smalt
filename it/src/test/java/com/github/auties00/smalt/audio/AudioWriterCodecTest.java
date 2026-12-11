@@ -15,7 +15,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -32,7 +31,14 @@ import static org.junit.jupiter.api.Assertions.*;
  * waveform match the SNR bound asks for); lossless codecs return the samples bit for bit.
  */
 class AudioWriterCodecTest {
-    private static final Path DIRECTORY = Scratch.directory("audio-writer");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("audio-writer");
+        }
+        return directory;
+    }
     private static final AtomicInteger OUTPUTS = new AtomicInteger();
     private static final int RATE = 44_100;
     private static final int FRAMES = 2 * RATE + 123;
@@ -239,14 +245,10 @@ class AudioWriterCodecTest {
         return trimmed;
     }
 
-    private static Path save(OutputContainer container, byte[] data) {
-        try {
-            Files.createDirectories(DIRECTORY);
-            var file = DIRECTORY.resolve("writer-" + OUTPUTS.incrementAndGet() + "." + container.extension());
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path save(OutputContainer container, byte[] data) throws IOException {
+        Files.createDirectories(directory());
+        var file = directory().resolve("writer-" + OUTPUTS.incrementAndGet() + "." + container.extension());
+        Files.write(file, data);
+        return file;
     }
 }

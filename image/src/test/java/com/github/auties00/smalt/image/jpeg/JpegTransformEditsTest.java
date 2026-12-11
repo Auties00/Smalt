@@ -640,7 +640,7 @@ class JpegTransformEditsTest {
     @Nested
     @DisplayName("arithmetic output")
     class Arithmetic {
-        static Stream<Arguments> sources() {
+        static Stream<Arguments> sources() throws IOException {
             return Stream.of(
                     Arguments.of("420", JpegTransformsTest.encode(61, 47, ChromaFormat.YUV420, 0)),
                     Arguments.of("gray", JpegTransformsTest.encode(53, 37, ChromaFormat.MONOCHROME, 3)),

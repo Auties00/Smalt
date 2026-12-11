@@ -464,13 +464,14 @@ public final class Ac3FramesDemuxer implements Demuxer {
         var current = timestamp;
         try {
             locate(micros);
-        } catch (RuntimeException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
+            // a failed seek leaves the demuxer where it was
             reader.seek(position);
             timestamp = current;
-            if (exception instanceof MediaException media) {
-                throw media;
+            if (exception instanceof RuntimeException runtime && !(runtime instanceof MediaException)) {
+                throw new MediaException.Malformed("invalid AC-3 stream", runtime);
             }
-            throw new MediaException.Malformed("invalid AC-3 stream", exception);
+            throw exception;
         }
     }
 

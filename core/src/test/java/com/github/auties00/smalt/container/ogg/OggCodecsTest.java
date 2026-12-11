@@ -48,18 +48,18 @@ class OggCodecsTest {
     @TempDir
     Path directory;
 
-    static Path theora(double seconds, int keyframeInterval) {
+    static Path theora(double seconds, int keyframeInterval) throws IOException {
         return Fixtures.testVideo("ogv", 96, 64, seconds, List.of("-c:v", "libtheora", "-g",
                 Integer.toString(keyframeInterval), "-q:v", "6", "-c:a", "libvorbis", "-ac", "1"));
     }
 
-    static Path speex(int rate, List<String> options) {
+    static Path speex(int rate, List<String> options) throws IOException {
         var output = new ArrayList<>(List.of("-c:a", "libspeex"));
         output.addAll(options);
         return Fixtures.tone("spx", 440, rate, 1, 1.3, output);
     }
 
-    static Stream<Arguments> files() {
+    static Stream<Arguments> files() throws IOException {
         return Stream.of(
                 Arguments.of("theora + vorbis", theora(2.0, 12)),
                 Arguments.of("theora long gop", theora(3.0, 45)),
@@ -118,7 +118,7 @@ class OggCodecsTest {
         }
     }
 
-    static String ffprobeCodecs(Path file) {
+    static String ffprobeCodecs(Path file) throws IOException {
         return new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "stream=codec_name", "-of", "csv=p=0", file.toString())), StandardCharsets.UTF_8);
     }

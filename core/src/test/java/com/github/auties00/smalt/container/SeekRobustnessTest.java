@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Seeking damaged and large inputs")
 class SeekRobustnessTest {
-    static Stream<Arguments> inputs() {
+    static Stream<Arguments> inputs() throws IOException {
         var video = List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=25:duration=2", "-f", "lavfi", "-i",
                 "sine=d=2");
         return Stream.of(
@@ -47,7 +47,7 @@ class SeekRobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputs")
     @DisplayName("fails cleanly on damaged inputs while seeking and probing")
-    void damaged(String name, Path file) {
+    void damaged(String name, Path file) throws IOException {
         var input = Fixtures.read(file);
         var variants = Mutations.variants(input, List.of(), name.hashCode(), 60, name.contains("mkv") || name.contains("webm"));
         var outcomes = Mutations.run(variants, Duration.ofSeconds(20), source -> {

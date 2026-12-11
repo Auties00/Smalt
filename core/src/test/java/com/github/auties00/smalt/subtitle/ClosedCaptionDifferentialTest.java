@@ -13,7 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,7 +55,7 @@ class ClosedCaptionDifferentialTest {
     record Cue(long start, long end, String text) {
     }
 
-    static Path directory() {
+    static Path directory() throws IOException {
         return Scratch.directory("caption-differential");
     }
 
@@ -64,7 +63,7 @@ class ClosedCaptionDifferentialTest {
      * Copies the video of a file Smalt does not read (an MPEG-2 elementary stream or program stream) into an MPEG
      * transport stream, leaving the coded pictures and their caption user data as they are.
      */
-    static Path transportStream(Path file) {
+    static Path transportStream(Path file) throws IOException {
         var ts = directory().resolve(file.getFileName() + ".ts");
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-hide_banner", "-loglevel", "error", "-y",
                 "-fflags", "+genpts", "-i", file.toString(), "-map", "0:v:0", "-c", "copy", "-f", "mpegts",
@@ -97,15 +96,11 @@ class ClosedCaptionDifferentialTest {
             muxer.finish();
         }
         var file = directory().resolve("captioned-" + bFrames + ".mkv");
-        try {
-            Files.write(file, output.toByteArray());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.write(file, output.toByteArray());
         return file;
     }
 
-    static List<Cue> ffmpeg(Path video) {
+    static List<Cue> ffmpeg(Path video) throws IOException {
         return ffmpeg(video, List.of());
     }
 
@@ -113,7 +108,7 @@ class ClosedCaptionDifferentialTest {
      * Returns the captions ffmpeg's {@code cc_dec} reads from a video, with options of the caption decoder (such as
      * {@code -data_field second} for the channels of field 2).
      */
-    static List<Cue> ffmpeg(Path video, List<String> decoderOptions) {
+    static List<Cue> ffmpeg(Path video, List<String> decoderOptions) throws IOException {
         var srt = directory().resolve(video.getFileName() + String.join("", decoderOptions) + ".srt");
         var movie = video.toAbsolutePath().toString().replace('\\', '/').replace(":", "\\\\:");
         var arguments = new ArrayList<>(List.of("-hide_banner", "-loglevel", "error", "-y"));
@@ -122,11 +117,7 @@ class ClosedCaptionDifferentialTest {
                 srt.toString()));
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), arguments);
         String text;
-        try {
-            text = Files.readString(srt, StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        text = Files.readString(srt, StandardCharsets.UTF_8);
         var cues = new ArrayList<Cue>();
         for (var block : text.replace("\r\n", "\n").split("\n\n")) {
             var lines = block.strip().split("\n", 3);
@@ -255,17 +246,13 @@ class ClosedCaptionDifferentialTest {
     @org.junit.jupiter.api.Nested
     @DisplayName("caption-inspector assets")
     class CaptionInspector {
-        private static Path vector(String name) {
+        private static Path vector(String name) throws IOException {
             return com.github.auties00.smalt.testkit.Conformance.vector("caption-inspector-" + name);
         }
 
         /** Returns the quoted text fragments of a caption-inspector decode log, in order. */
-        static List<String> fragments(Path log) {
-            try {
-                return fragments(Files.readString(log, StandardCharsets.UTF_8));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+        static List<String> fragments(Path log) throws IOException {
+            return fragments(Files.readString(log, StandardCharsets.UTF_8));
         }
 
         /** Returns the quoted text fragments of the text of a caption-inspector decode log, in order. */
@@ -419,16 +406,12 @@ class ClosedCaptionDifferentialTest {
          * caption (00:00:24,941) reads "UMA TORRE DE WAFFLE?". (CCExtractor also drops the seven characters of the
          * cut-off packet, "-" to U+0633, which Smalt and the log keep.)
          */
-        static List<String> corrected(String log, Path file) {
+        static List<String> corrected(String log, Path file) throws IOException {
             if (!log.endsWith(".708")) {
                 return fragments(file);
             }
             List<String> lines;
-            try {
-                lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            lines = Files.readAllLines(file, StandardCharsets.UTF_8);
             var last = lines.size() - 1;
             while (last >= 0 && !lines.get(last).contains("{TGW:") && !lines.get(last).contains("{DSW:")) {
                 last--;

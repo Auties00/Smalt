@@ -11,7 +11,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,18 +49,14 @@ class LegacyAudioCodecsTest {
         }
     }
 
-    private static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /**
      * Returns ffprobe's packets of the first audio stream, one {@code size,duration} pair per packet.
      */
-    private static List<long[]> ffprobePackets(Path file) {
+    private static List<long[]> ffprobePackets(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var text = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "a:0", "-show_entries", "packet=size,duration", "-of", "csv=p=0",

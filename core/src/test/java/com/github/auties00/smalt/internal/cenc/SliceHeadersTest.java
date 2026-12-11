@@ -36,7 +36,7 @@ class SliceHeadersTest {
     /**
      * Returns the size in bits of each slice header ffmpeg traces, in stream order.
      */
-    private static List<Long> traced(Path file, boolean hevc) {
+    private static List<Long> traced(Path file, boolean hevc) throws IOException {
         var output = Oracle.runMerged(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-nostats", "-v", "info",
                 "-i", file.toString(), "-map", "0:v", "-c", "copy", "-bsf:v", "trace_headers", "-f", "null", "-"));
         var result = new ArrayList<Long>();

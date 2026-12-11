@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OggChainedDecodeTest {
     static final String SOURCE = "aevalsrc=0.3*sin(2*PI*(200+150*t)*t):s=48000:d=";
 
-    static byte[] chain() {
+    static byte[] chain() throws IOException {
         var parts = List.of(
                 Fixtures.ffmpeg("opus", List.of("-f", "lavfi", "-i", SOURCE + "1.5"),
                         List.of("-c:a", "libopus", "-b:a", "48k", "-serial_offset", "10")),

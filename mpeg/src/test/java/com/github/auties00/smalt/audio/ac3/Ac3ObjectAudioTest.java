@@ -8,6 +8,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -43,7 +44,7 @@ class Ac3ObjectAudioTest {
      */
     private static final String LIVING_ROOM = "audio/Living-Room-Atmos_6ch_640kbps_ddp_joc.ec3";
 
-    private static byte[] stream(String member) {
+    private static byte[] stream(String member) throws IOException {
         return Ac3TestSupport.read(Conformance.archive("dolby-ddp-odk-1.4.1-audio").member(member));
     }
 

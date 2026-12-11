@@ -16,7 +16,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.SplittableRandom;
 
@@ -36,13 +35,11 @@ class RasterOutputInksTest {
     private static final int WIDTH = 13;
     private static final int HEIGHT = 5;
 
-    private static byte[] icc() {
+    private static byte[] icc() throws IOException {
         // the two-ink profile of tools/testdata/icc-multi-ink, pinned by TiffInksTest
         try (var input = RasterOutputInksTest.class.getResourceAsStream(
                 "/com/github/auties00/smalt/image/tiff/inks-named/ink2.icc")) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -50,7 +47,7 @@ class RasterOutputInksTest {
 
     @Test
     @DisplayName("8-bit separations convert through their multi-ink profile by default and with convertToSrgb")
-    void eightBit() {
+    void eightBit() throws IOException {
         var icc = icc();
         var profile = ColorProfile.parse(icc);
         var data = new byte[WIDTH * HEIGHT * 2];
@@ -74,7 +71,7 @@ class RasterOutputInksTest {
 
     @Test
     @DisplayName("16-bit separations keep 16 bits with highBitDepth")
-    void sixteenBit() {
+    void sixteenBit() throws IOException {
         var icc = icc();
         var profile = ColorProfile.parse(icc);
         var random = new SplittableRandom(11);
@@ -99,7 +96,7 @@ class RasterOutputInksTest {
 
     @Test
     @DisplayName("kept separations carry their profile, and separations without a fitting one are unsupported")
-    void keptAndUnfit() {
+    void keptAndUnfit() throws IOException {
         var icc = icc();
         var profile = ColorProfile.parse(icc);
         var picture = Channel8Picture.allocate(WIDTH, HEIGHT, UNNAMED);

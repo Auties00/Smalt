@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -85,7 +86,7 @@ class OpusProjectionGoldenTest {
     }
 
     /** Encodes a golden line with the internal encoder, frame by frame, and returns the packets. */
-    static List<byte[]> encode(String[] f, int capacityPerStream, ByteArrayOutputStream bitstream) {
+    static List<byte[]> encode(String[] f, int capacityPerStream, ByteArrayOutputStream bitstream) throws IOException {
         var input = OpusMultistreamGoldenTest.input(f[1]);
         var rate = Integer.parseInt(f[2]);
         var channels = Integer.parseInt(f[3]);
@@ -134,7 +135,7 @@ class OpusProjectionGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("goldens")
     @DisplayName("encodes the reference packets and decodes them to the reference samples")
-    void bitExact(String line) {
+    void bitExact(String line) throws IOException {
         var f = line.split(" ");
         var bitstream = new ByteArrayOutputStream();
         var packets = encode(f, 6 * 1275 + 12 + 2, bitstream);
@@ -172,7 +173,7 @@ class OpusProjectionGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("variableGoldens")
     @DisplayName("codes the streams one after the other with the same result when the packet space is smaller")
-    void sequential(String line) {
+    void sequential(String line) throws IOException {
         var f = line.split(" ");
         var bitstream = new ByteArrayOutputStream();
         encode(f, 6 * 1275 + 12 - 1, bitstream);
@@ -280,7 +281,7 @@ class OpusProjectionGoldenTest {
             "xiph-opus-haydn-trio-family3.opus, 4, 2, 2, 0, 46247, 44397120, 19502489fb8b46bc88fb8a7b76354f446f851d4f7342a6f461db7f824f6ccbfb"})
     @DisplayName("decodes real family 3 files, second and first order, to the samples of libopus's projection decoder")
     void realFiles(String name, int channels, int streams, int coupled, int gain, int packetCount, long samples,
-                   String sha256) {
+                   String sha256) throws IOException {
         // the reference: tools/testdata/opus-oracle msdec with the file's demixing matrix and output gain (proj,
         // 48 kHz, f32) over its packets, untrimmed; every sample of every packet, in coded channel order
         // (projfile_goldens.py prints these lines)

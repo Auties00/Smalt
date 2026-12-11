@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.color;
 
 import com.github.auties00.smalt.testkit.Tolerance;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -32,18 +33,18 @@ class LcmsProofingDifferentialTest {
 
     private static final Tolerance FLOAT = Tolerance.maxAbs(1e-5);
 
-    static Stream<Arguments> cases() {
+    static Stream<Arguments> cases() throws IOException {
         return ProofingFixtures.table("cases.tsv").stream().map(row -> Arguments.of(row[0], row));
     }
 
-    static Stream<Arguments> smaltProfiles() {
+    static Stream<Arguments> smaltProfiles() throws IOException {
         return ProofingFixtures.table("smalt-profiles.tsv").stream().map(row -> Arguments.of(row[0], row[1]));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("smaltProfiles")
     @DisplayName("Smalt writes the profile bytes the Little CMS outputs were computed from")
-    void smaltProfileBytes(String file, String sha256) throws NoSuchAlgorithmException {
+    void smaltProfileBytes(String file, String sha256) throws IOException, NoSuchAlgorithmException {
         var name = file.substring(0, file.length() - ".icc".length());
         var bytes = ProofingFixtures.profile(name).toByteArray();
         var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
@@ -53,7 +54,7 @@ class LcmsProofingDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches Little CMS at 8 bits, 16 bits and in floating point")
-    void matchesLittleCms(String name, String[] row) {
+    void matchesLittleCms(String name, String[] row) throws IOException {
         var transform = ProofingFixtures.transform(row);
         var inputs = transform.inputChannels();
         var outputs = transform.outputChannels();
@@ -152,7 +153,7 @@ class LcmsProofingDifferentialTest {
     }
 
     // named color transforms are compared at 16 bits only, which Little CMS never optimizes
-    private static void named(String name, ColorTransform transform) {
+    private static void named(String name, ColorTransform transform) throws IOException {
         var colors = transform.source().namedColors().size();
         var outputs = transform.outputChannels();
         var indexes = new short[colors + 4];

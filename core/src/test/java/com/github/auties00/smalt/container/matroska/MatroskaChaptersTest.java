@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -80,7 +79,7 @@ class MatroskaChaptersTest {
         return List.of(theatrical, director);
     }
 
-    private static MediaTags tags() {
+    private static MediaTags tags() throws IOException {
         return MediaTags.builder().add("title", "editions").editions(editions())
                 .addAttachment(Attachment.of("DejaVuSans.ttf", "font/ttf", "subtitle font", FONT))
                 .addAttachment(Attachment.of("notes.txt", "text/plain", "", "notes\n".getBytes(StandardCharsets.UTF_8)))
@@ -105,11 +104,11 @@ class MatroskaChaptersTest {
         return MuxSupport.validated("editions", sink.toByteArray());
     }
 
-    private static Path save(String name, byte[] data) {
+    private static Path save(String name, byte[] data) throws IOException {
         return MuxSupport.save(name, data);
     }
 
-    private static String run(String tool, String... arguments) {
+    private static String run(String tool, String... arguments) throws IOException {
         Oracle.assume(tool);
         return new String(Oracle.run(tool, Duration.ofMinutes(2), null, List.of(arguments)), StandardCharsets.UTF_8);
     }
@@ -213,7 +212,7 @@ class MatroskaChaptersTest {
     @Nested
     @DisplayName("WebM")
     class Webm {
-        private static MediaTags theatricalDefault() {
+        private static MediaTags theatricalDefault() throws IOException {
             var theatrical = editions().getFirst();
             var director = editions().get(1);
             return tags().toBuilder().editions(List.of(new ChapterEdition(theatrical.chapters(), true, false,
@@ -343,7 +342,7 @@ class MatroskaChaptersTest {
             return result;
         }
 
-        private static byte[] png(int size) {
+        private static byte[] png(int size) throws IOException {
             return Fixtures.read(Fixtures.testImage("png", size, size, List.of()));
         }
 
@@ -657,11 +656,7 @@ class MatroskaChaptersTest {
             var directory = Files.createTempDirectory("mkvextract-attachments");
             var extracted = directory.resolve("font.ttf");
             run("mkvextract", file.toString(), "attachments", "2:" + extracted);
-            try {
-                assertArrayEquals(FONT, Files.readAllBytes(extracted));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            assertArrayEquals(FONT, Files.readAllBytes(extracted));
         }
     }
 }

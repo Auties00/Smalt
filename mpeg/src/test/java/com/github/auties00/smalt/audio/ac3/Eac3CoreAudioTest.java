@@ -13,7 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -90,25 +89,21 @@ class Eac3CoreAudioTest {
     /**
      * Reads the float samples of a WAVE file.
      */
-    private static float[] samples(Path wav) {
-        try {
-            var bytes = Files.readAllBytes(wav);
-            var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-            var position = 12;
-            while (position + 8 <= bytes.length) {
-                var id = new String(bytes, position, 4, java.nio.charset.StandardCharsets.US_ASCII);
-                var size = buffer.getInt(position + 4);
-                if (id.equals("data")) {
-                    var out = new float[size / 4];
-                    buffer.position(position + 8);
-                    buffer.slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(out);
-                    return out;
-                }
-                position += 8 + size + (size & 1);
+    private static float[] samples(Path wav) throws IOException {
+        var bytes = Files.readAllBytes(wav);
+        var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        var position = 12;
+        while (position + 8 <= bytes.length) {
+            var id = new String(bytes, position, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            var size = buffer.getInt(position + 4);
+            if (id.equals("data")) {
+                var out = new float[size / 4];
+                buffer.position(position + 8);
+                buffer.slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(out);
+                return out;
             }
-            throw new AssertionError("no data chunk in " + wav);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            position += 8 + size + (size & 1);
         }
+        throw new AssertionError("no data chunk in " + wav);
     }
 }

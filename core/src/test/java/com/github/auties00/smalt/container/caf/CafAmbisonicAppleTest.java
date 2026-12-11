@@ -179,7 +179,7 @@ class CafAmbisonicAppleTest {
                 CafMuxer::new));
     }
 
-    private String afinfo(Path file) {
+    private String afinfo(Path file) throws IOException {
         var afinfo = Oracle.find("afinfo").orElseThrow(() -> new AssertionError("macOS without afinfo"));
         var result = Oracle.execute(afinfo, Duration.ofMinutes(1), null, List.of(file.toString()));
         return new String(result.stdout(), StandardCharsets.UTF_8) + result.stderr();
@@ -189,7 +189,7 @@ class CafAmbisonicAppleTest {
         return afinfo.lines().filter(line -> line.startsWith("Channel layout")).findFirst().orElse("");
     }
 
-    private void run(List<String> arguments) {
+    private void run(List<String> arguments) throws IOException {
         var result = Oracle.execute(afconvert, Duration.ofMinutes(2), null, arguments);
         assertEquals(0, result.exitCode(), "afconvert " + arguments + ": " + result.stderr()
                 + new String(result.stdout(), StandardCharsets.UTF_8));

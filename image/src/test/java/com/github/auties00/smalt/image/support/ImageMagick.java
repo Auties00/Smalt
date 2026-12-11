@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.support;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -20,7 +21,7 @@ public final class ImageMagick {
     }
 
     /** Writes a file of an extension to the test scratch directory and returns its path. */
-    public static Path write(String extension, byte[] data) {
+    public static Path write(String extension, byte[] data) throws IOException {
         return RasterTesting.write("magick-" + FILES.incrementAndGet() + "." + extension, data);
     }
 
@@ -38,7 +39,7 @@ public final class ImageMagick {
     }
 
     /** Runs ImageMagick with arguments and returns its standard output. */
-    public static byte[] run(String... arguments) {
+    public static byte[] run(String... arguments) throws IOException {
         return Oracle.run(command(), Duration.ofMinutes(2), null, new ArrayList<>(List.of(arguments)));
     }
 }

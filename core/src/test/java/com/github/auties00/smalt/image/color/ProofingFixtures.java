@@ -4,7 +4,6 @@ import com.github.auties00.smalt.image.Chromaticity;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -32,14 +31,12 @@ final class ProofingFixtures {
         }
     }
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (InputStream in = ProofingFixtures.class.getResourceAsStream("proofing/" + name)) {
             if (in == null) {
                 throw new IllegalArgumentException("missing resource proofing/" + name);
             }
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -47,7 +44,7 @@ final class ProofingFixtures {
         return ProofingFixtures.class.getResource("proofing/" + name) != null;
     }
 
-    static List<String[]> table(String name) {
+    static List<String[]> table(String name) throws IOException {
         var rows = new ArrayList<String[]>();
         for (var line : new String(resource(name), StandardCharsets.UTF_8).split("\r?\n")) {
             if (!line.isEmpty() && !line.startsWith("#")) {
@@ -175,7 +172,7 @@ final class ProofingFixtures {
 
     private static final Map<String, ColorProfile> PROFILES = new LinkedHashMap<>();
 
-    static synchronized ColorProfile profile(String name) {
+    static synchronized ColorProfile profile(String name) throws IOException {
         // resolve may load other profiles, so it cannot run inside computeIfAbsent
         var profile = PROFILES.get(name);
         if (profile == null) {
@@ -185,7 +182,7 @@ final class ProofingFixtures {
         return profile;
     }
 
-    static List<ColorProfile> profiles(String names) {
+    static List<ColorProfile> profiles(String names) throws IOException {
         var list = new ArrayList<ColorProfile>();
         for (var name : names.split(",")) {
             list.add(profile(name));
@@ -193,7 +190,7 @@ final class ProofingFixtures {
         return list;
     }
 
-    private static ColorProfile resolve(String name) {
+    private static ColorProfile resolve(String name) throws IOException {
         return switch (name) {
             case "srgb" -> TestProfiles.profile("compact-icc-sRGB-v4.icc");
             case "p3" -> TestProfiles.profile("compact-icc-DisplayP3-v4.icc");
@@ -285,7 +282,7 @@ final class ProofingFixtures {
                 .build();
     }
 
-    static ColorTransform transform(String[] row) {
+    static ColorTransform transform(String[] row) throws IOException {
         var options = options(row[3], row[4]);
         if (row[1].equals("proof")) {
             var list = profiles(row[2]);

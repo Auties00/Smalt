@@ -101,7 +101,7 @@ public final class RawVideo {
      * Decodes the first video stream of a file with ffmpeg as raw video of a pixel format: its first {@code frames}
      * frames, or all of them when {@code frames} is 0.
      */
-    public static byte[] ffmpegDecode(Path file, String pixelFormat, int frames) {
+    public static byte[] ffmpegDecode(Path file, String pixelFormat, int frames) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error", "-i", file.toString(), "-map", "0:v:0"));
         if (frames > 0) {
             arguments.addAll(List.of("-frames:v", Integer.toString(frames)));

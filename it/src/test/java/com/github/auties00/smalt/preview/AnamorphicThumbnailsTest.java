@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Thumbnails of anamorphic video")
 class AnamorphicThumbnailsTest {
-    static Path square() {
+    static Path square() throws IOException {
         return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=1"),
                 List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
     }

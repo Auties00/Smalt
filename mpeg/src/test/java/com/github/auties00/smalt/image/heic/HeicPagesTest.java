@@ -64,7 +64,7 @@ class HeicPagesTest {
         return HeicDecoder.openPages(MediaSource.of(data));
     }
 
-    private static Coded content(int index) {
+    private static Coded content(int index) throws IOException {
         return tile((index % 3) * 64, (index / 3) * 64, "yuv420p");
     }
 
@@ -76,7 +76,7 @@ class HeicPagesTest {
      */
     private record Collection(byte[] data, int[] masters, Coded[] coded, int alternative, int gridItem,
                               List<Coded> tileContents) {
-        static Collection build() {
+        static Collection build() throws IOException {
             var builder = heic();
             var coded = new Coded[]{content(0), content(1), content(2), content(3), content(4)};
             var a = still(builder, coded[0]);
@@ -116,7 +116,7 @@ class HeicPagesTest {
                     expected.add(collection.coded()[i].reference());
                 }
                 expected.add(collection.coded()[4].reference());
-                expected.add(HeicStructureTest.stitched(collection.tileContents().stream().map(Coded::reference).toList(),
+                expected.add(HeicStructureTest.stitched(HeicStructureTest.references(collection.tileContents()),
                         2, 64, 128, 128));
                 var items = new int[]{collection.masters()[0], collection.masters()[1], collection.masters()[2],
                         collection.alternative(), collection.gridItem()};
@@ -355,7 +355,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("counts the pages against the frame limit when opening")
-        void frameLimit() {
+        void frameLimit() throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var collection = Collection.build();
             var limits = MediaLimits.builder().maxFrames(4).build();

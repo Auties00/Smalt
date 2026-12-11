@@ -175,7 +175,7 @@ class AmrDemuxerTest {
 
     @Test
     @DisplayName("resists hundreds of random mutations")
-    void mutations() {
+    void mutations() throws IOException {
         var inputs = List.of(
                 Fixtures.read(Fixtures.tone("amr", 440, 8000, 1, 0.3, List.of("-c:a", "libopencore_amrnb"))),
                 Fixtures.read(Fixtures.tone("amr", 440, 16000, 1, 0.3, List.of("-c:a", "libvo_amrwbenc"))));

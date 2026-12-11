@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -186,7 +187,7 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("reads FFmpeg's P010 frame, the same layout, into the 10-bit samples FFmpeg unpacks")
-        void matchesFfmpeg() {
+        void matchesFfmpeg() throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 48;

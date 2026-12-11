@@ -5,7 +5,6 @@ import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -45,13 +44,13 @@ final class BmpOracles {
         return Oracle.find("python3").or(() -> Oracle.find("python")).map(Path::toString);
     }
 
-    static Path file(String what, byte[] bmp) {
+    static Path file(String what, byte[] bmp) throws IOException {
         return RasterTesting.write("bmp-oracle-" + FILES.incrementAndGet() + "-" + what.replaceAll("[^A-Za-z0-9]", "_")
                 + ".bmp", bmp).toAbsolutePath();
     }
 
     /** Reads files with ImageIO in one JVM, returning RGBA8 per file or {@code null} where the reader failed. */
-    static List<byte[]> imageIo(List<byte[]> files) {
+    static List<byte[]> imageIo(List<byte[]> files) throws IOException {
         var command = new ArrayList<String>();
         command.add(ProcessHandle.current().info().command().orElseThrow());
         command.add(DIRECTORY.resolve("ImageIoBmpDump.java").toAbsolutePath().toString());
@@ -59,7 +58,7 @@ final class BmpOracles {
     }
 
     /** Reads files with Pillow, or returns {@code null} when Python or Pillow is missing. */
-    static List<byte[]> pillow(List<byte[]> files) {
+    static List<byte[]> pillow(List<byte[]> files) throws IOException {
         var python = python();
         if (python.isEmpty()) {
             return null;
@@ -72,14 +71,15 @@ final class BmpOracles {
     }
 
     /** Returns ffmpeg's RGBA decode of a file, or {@code null} when ffmpeg rejects it. */
-    static byte[] ffmpeg(byte[] bmp) {
+    static byte[] ffmpeg(byte[] bmp) throws IOException {
         var path = file("ffmpeg", bmp);
         var result = Oracle.execute(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(1), null, List.of("-v", "error",
                 "-i", path.toString(), "-f", "rawvideo", "-pix_fmt", "rgba", "-"));
         return result.exitCode() == 0 ? result.stdout() : null;
     }
 
-    private static List<byte[]> run(List<String> command, List<byte[]> files, String reader, int missingStatus) {
+    private static List<byte[]> run(List<String> command, List<byte[]> files, String reader, int missingStatus)
+            throws IOException {
         var paths = new ArrayList<Path>();
         for (var data : files) {
             var path = file(reader, data);
@@ -105,8 +105,6 @@ final class BmpOracles {
                 results.add(Files.isRegularFile(output) ? Files.readAllBytes(output) : null);
             }
             return results;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);

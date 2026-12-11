@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.ContainerProbe;
@@ -23,7 +24,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,7 +33,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Mp4Muxer codec coverage")
 class Mp4MuxerCodecCoverageTest {
-    record Case(String name, Supplier<Path> fixture, Mp4MuxerOptions.Brand brand, Codec codec, String probeCodec,
+    record Case(String name, Throwing.Supplier<Path> fixture, Mp4MuxerOptions.Brand brand, Codec codec, String probeCodec,
                 int format) {
         @Override
         public String toString() {
@@ -59,7 +58,7 @@ class Mp4MuxerCodecCoverageTest {
         }
     }
 
-    static Path fixture(String extension, List<String> inputs, List<String> outputs) {
+    static Path fixture(String extension, List<String> inputs, List<String> outputs) throws IOException {
         return Fixtures.ffmpeg(extension, inputs, outputs);
     }
 
@@ -140,19 +139,15 @@ class Mp4MuxerCodecCoverageTest {
         return cases;
     }
 
-    static Path output(String name) {
-        try {
-            Files.createDirectories(Mp4MuxerTest.OUTPUT);
-            return Mp4MuxerTest.OUTPUT.resolve("coverage-" + name.replaceAll("[^A-Za-z0-9]+", "-") + ".mp4");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path output(String name) throws IOException {
+        Files.createDirectories(Mp4MuxerTest.output());
+        return Mp4MuxerTest.output().resolve("coverage-" + name.replaceAll("[^A-Za-z0-9]+", "-") + ".mp4");
     }
 
     /**
      * Demuxes a fixture with the demuxer of its container and muxes the tracks the brand carries.
      */
-    static Path mux(Path input, String name, Mp4MuxerOptions.Brand brand) throws InterruptedException {
+    static Path mux(Path input, String name, Mp4MuxerOptions.Brand brand) throws IOException, InterruptedException {
         var target = output(name);
         try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source);
              var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -172,8 +167,6 @@ class Mp4MuxerCodecCoverageTest {
                 }
             }
             muxer.finish();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return target;
     }
@@ -194,14 +187,14 @@ class Mp4MuxerCodecCoverageTest {
         return out.toByteArray();
     }
 
-    static String decodedMd5(Path file) {
+    static String decodedMd5(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var output = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:a:0", "-c:a", "pcm_f64le", "-f", "md5", "-"));
         return new String(output, StandardCharsets.US_ASCII).trim();
     }
 
-    static int sampleEntryType(Path file) {
+    static int sampleEntryType(Path file) throws IOException {
         var data = Fixtures.read(file);
         var stsd = indexOf(data, "stsd");
         assertTrue(stsd > 0, "stsd present");
@@ -340,8 +333,6 @@ class Mp4MuxerCodecCoverageTest {
                     muxer.writePacket(packet);
                 }
                 muxer.finish();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             assertEquals(BoxTypes.MJPA, sampleEntryType(target));
             var read = ContainerProbe.demux(target, Mp4Demuxer::new);
@@ -397,7 +388,7 @@ class Mp4MuxerCodecCoverageTest {
             data[offset + 3] = (byte) value;
         }
 
-        static String videoMd5(Path file) {
+        static String videoMd5(Path file) throws IOException {
             var output = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                     "-map", "0:v:0", "-f", "md5", "-"));
             return new String(output, StandardCharsets.US_ASCII).trim();
@@ -422,7 +413,7 @@ class Mp4MuxerCodecCoverageTest {
         }
 
         static Path write(String name, Mp4MuxerOptions.Brand brand, AudioTrack track, List<byte[]> packets, long firstPts)
-                throws InterruptedException {
+                throws IOException, InterruptedException {
             var target = output(name);
             try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     StandardOpenOption.READ, StandardOpenOption.TRUNCATE_EXISTING);
@@ -434,8 +425,6 @@ class Mp4MuxerCodecCoverageTest {
                     time += 7;
                 }
                 muxer.finish();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             return target;
         }
@@ -615,8 +604,6 @@ class Mp4MuxerCodecCoverageTest {
                 muxer.addTrack(track(Codec.PCM_S24LE, 48000, ChannelLayout.STEREO));
                 assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(1, new byte[7], 0, 0,
                         Packet.UNKNOWN_DURATION, true)));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             assertFalse(Mp4Muxer.supports(Mp4MuxerOptions.Brand.MP4, Codec.PCM_U8));
             assertFalse(Mp4Muxer.supports(Mp4MuxerOptions.Brand.MP4, Codec.PCM_ALAW));
@@ -695,8 +682,6 @@ class Mp4MuxerCodecCoverageTest {
                 muxer.writePacket(packet);
             }
             muxer.finish();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         Mp4MuxerTest.assertSameProbe(input, target);
         assertTrue(only(demux(target), TrackKind.VIDEO) instanceof VideoTrack);

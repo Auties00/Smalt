@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.voice.internal.agc;
 
 import com.github.auties00.smalt.audio.voice.RateScenarios;
 import com.github.auties00.smalt.audio.voice.WasmApmOracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -27,7 +28,7 @@ class VoiceDetectorOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("scenarios")
     @DisplayName("reports the same levels and voice probabilities")
-    void matches(String name, RateScenarios.Streams streams) {
+    void matches(String name, RateScenarios.Streams streams) throws IOException {
         var java = new VoiceDetector();
         var reference = new double[7];
         var frame = new short[160];

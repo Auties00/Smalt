@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp9;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -25,7 +26,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -143,7 +143,7 @@ class Vp9EncoderScalabilityTest {
     }
 
     /** Returns the mean luma PSNR of a run's reconstructions against their sources. */
-    static double psnr(IntFunction<YuvPicture> source, Run run) {
+    static double psnr(Throwing.IntFunction<YuvPicture> source, Run run) throws Exception {
         var total = 0.0;
         for (var i = 0; i < run.recon().size(); i++) {
             total += Quality.psnr(Vp9VideoEncoderTest.i420(source.apply(i)), run.recon().get(i));
@@ -445,7 +445,7 @@ class Vp9EncoderScalabilityTest {
          * Encodes pictures, checking that the module's decoder shows the top layer's
          * reconstruction of every superframe, and keeps every layer's reconstruction.
          */
-        static Layered encode(int width, int height, Vp9EncoderOptions options, IntFunction<YuvPicture> pictures,
+        static Layered encode(int width, int height, Vp9EncoderOptions options, Throwing.IntFunction<YuvPicture> pictures,
                               int count) throws Exception {
             var layers = options.spatialLayers();
             var packets = new ArrayList<Packet>();
@@ -534,7 +534,7 @@ class Vp9EncoderScalabilityTest {
         }
 
         /** Returns the MD5 of every frame a decoder of ffmpeg outputs, in their own sizes. */
-        static List<String> frameMd5s(java.nio.file.Path ivf, String decoder) {
+        static List<String> frameMd5s(java.nio.file.Path ivf, String decoder) throws IOException {
             var output = new String(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-c:v",
                     decoder, "-i", ivf.toString(), "-noautoscale", "-fps_mode", "passthrough", "-pix_fmt", "yuv420p",
                     "-f", "framemd5", "-")), java.nio.charset.StandardCharsets.US_ASCII);

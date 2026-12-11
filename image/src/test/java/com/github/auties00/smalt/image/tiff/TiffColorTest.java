@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -212,12 +211,8 @@ class TiffColorTest {
     @Nested
     @DisplayName("color profiles")
     class Profiles {
-        static byte[] cmykProfile() {
-            try {
-                return Files.readAllBytes(Conformance.vector("skia-icc-misc-US_Web_Coated_SWOP_CMYK.icc"));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+        static byte[] cmykProfile() throws IOException {
+            return Files.readAllBytes(Conformance.vector("skia-icc-misc-US_Web_Coated_SWOP_CMYK.icc"));
         }
 
         static byte[] cmyk(int samples, byte[] icc) {

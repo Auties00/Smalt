@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Packager trick play")
 class PackagerTrickPlayTest {
-    private static Path input() {
+    private static Path input() throws IOException {
         return Presentations.video("320x240", "400k", 15);
     }
 

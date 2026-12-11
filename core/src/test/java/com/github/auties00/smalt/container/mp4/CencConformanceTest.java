@@ -162,7 +162,7 @@ class CencConformanceTest {
 
         @Test
         @DisplayName("reports a protected sample without auxiliary information as malformed")
-        void missingAuxiliaryInformation() {
+        void missingAuxiliaryInformation() throws IOException {
             var file = Conformance.vector("chromium-bear-1280x720-a_frag-cenc_missing-saiz-saio.mp4");
             assertThrows(MediaException.Malformed.class, () -> demux(file, KEYS));
         }

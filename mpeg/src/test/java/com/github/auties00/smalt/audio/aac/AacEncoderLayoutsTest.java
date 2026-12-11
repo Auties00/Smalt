@@ -29,7 +29,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
@@ -60,7 +59,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AacEncoderLayoutsTest {
     private static final int RATE = 48000;
 
-    private static final Path WORK = Scratch.directory("aac-encoder-layouts");
+    private static Path work;
+
+    private static synchronized Path work() throws IOException {
+        if (work == null) {
+            work = Scratch.directory("aac-encoder-layouts");
+        }
+        return work;
+    }
 
     record Case(String name, ChannelLayout layout, int configuration) {
         @Override
@@ -162,7 +168,7 @@ class AacEncoderLayoutsTest {
 
     /** Writes the packets of an encode into an M4A file. */
     static Path mp4(String name, AacEncoderTest.Encoded encoded, int rate, ChannelLayout layout)
-            throws InterruptedException {
+            throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.m4a())) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(rate)).duration(-1)
@@ -171,11 +177,9 @@ class AacEncoderLayoutsTest {
                 muxer.writePacket(packet);
             }
             muxer.finish();
-            var file = WORK.resolve(name.replaceAll("[^A-Za-z0-9.]+", "-") + ".m4a");
+            var file = work().resolve(name.replaceAll("[^A-Za-z0-9.]+", "-") + ".m4a");
             Files.write(file, sink.toByteArray());
             return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -236,7 +240,7 @@ class AacEncoderLayoutsTest {
             Map.entry("7.1(top)", "FL+FR+FC+LFE+BL+BR+TFL+TFR"),
             Map.entry("octagonal", "FL+FR+FC+BL+BR+BC+SL+SR"));
 
-    static Reference ffmpegDecode(Path file) {
+    static Reference ffmpegDecode(Path file) throws IOException {
         var probe = Oracle.probe(file);
         var layout = Pattern.compile("\"channel_layout\": \"([^\"]*)\"").matcher(probe);
         var count = Pattern.compile("\"channels\": (\\d+)").matcher(probe);

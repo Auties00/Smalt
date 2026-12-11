@@ -45,7 +45,7 @@ class Vp9DifferentialTest {
     /** VP9 reconstruction is normative, so every shown frame equals libvpx's and ffmpeg's decodes; frame MD5s compare equal. */
     static final Tolerance TOLERANCE = Tolerance.exact();
 
-    static Path encode(String label, int width, int height, List<String> options, int frames) {
+    static Path encode(String label, int width, int height, List<String> options, int frames) throws IOException {
         var input = List.of("-i", Conformance.vector("foreman_cif.y4m").toString());
         var output = new ArrayList<>(List.of("-vf", "scale=" + width + ":" + height));
         output.addAll(List.of("-frames:v", Integer.toString(frames), "-c:v", "libvpx-vp9"));
@@ -114,7 +114,7 @@ class Vp9DifferentialTest {
         return out.toByteArray();
     }
 
-    static byte[] ffmpegDecode(Path file, String decoder, String pixelFormat) {
+    static byte[] ffmpegDecode(Path file, String decoder, String pixelFormat) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-c:v", decoder,
                 "-i", file.toString(), "-f", "rawvideo", "-pix_fmt", pixelFormat, "-fps_mode", "passthrough", "-"));
     }
@@ -232,7 +232,7 @@ class Vp9DifferentialTest {
     }
 
     /** Returns the per-frame MD5s of ffmpeg's decode of a file through one decoder, in output order. */
-    static List<String> ffmpegFrameMd5s(Path file, String decoder, List<String> outputArguments) {
+    static List<String> ffmpegFrameMd5s(Path file, String decoder, List<String> outputArguments) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error", "-c:v", decoder, "-i", file.toString(), "-fps_mode",
                 "passthrough"));
         arguments.addAll(outputArguments);

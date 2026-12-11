@@ -40,7 +40,7 @@ class AdtsDemuxerTest {
     record Frame(long pts, long duration, int size, long pos) {
     }
 
-    static List<Frame> probeFrames(Path file) {
+    static List<Frame> probeFrames(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "packet=pts,duration,size,pos", "-of", "compact=p=0:nk=1", file.toString())), StandardCharsets.UTF_8);
@@ -93,7 +93,7 @@ class AdtsDemuxerTest {
         return List.of(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350).indexOf(rate);
     }
 
-    static byte[] ffmpegAdts(int channels, int rate, double seconds) {
+    static byte[] ffmpegAdts(int channels, int rate, double seconds) throws IOException {
         return Fixtures.read(Fixtures.tone("aac", 440, rate, channels, seconds, List.of("-c:a", "aac", "-f", "adts")));
     }
 
@@ -329,7 +329,7 @@ class AdtsDemuxerTest {
 
         @Test
         @DisplayName("resists hundreds of random mutations")
-        void mutations() {
+        void mutations() throws IOException {
             var inputs = List.of(ffmpegAdts(2, 44100, 0.3), ffmpegAdts(1, 16000, 0.3));
             var stats = AudioMutations.assertRobust(inputs, 200, 0xADL, Duration.ofSeconds(5), bytes -> packets(bytes));
             System.out.println("AdtsDemuxer mutation outcomes: " + stats);
@@ -406,7 +406,7 @@ class AdtsDemuxerTest {
 
         @Test
         @DisplayName("resists hundreds of random mutations through a source that is not in memory")
-        void mutations() {
+        void mutations() throws IOException {
             var inputs = List.of(ffmpegAdts(2, 44100, 1.5), ffmpegAdts(1, 16000, 2));
             var stats = AudioMutations.assertRobust(inputs, 200, 0xADA, Duration.ofSeconds(5), bytes -> {
                 try (var demuxer = new AdtsDemuxer(new CountingSource(bytes))) {

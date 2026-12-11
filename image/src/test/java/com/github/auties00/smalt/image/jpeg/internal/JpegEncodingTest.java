@@ -18,6 +18,7 @@ import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions.Sampling;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions.Scan;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
+import java.util.zip.ZipException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -365,14 +365,12 @@ class JpegEncodingTest {
     @Nested
     @DisplayName("the ITU-T T.83 compliance stream P1")
     class Compliance {
-        static byte[] entry(String name) {
+        static byte[] entry(String name) throws IOException, ZipException {
             var archive = Conformance.vector("itu-t83-data-files.zip");
             try (var zip = new ZipFile(archive.toFile())) {
                 try (var input = zip.getInputStream(zip.getEntry(name))) {
                     return input.readAllBytes();
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
 
@@ -381,7 +379,7 @@ class JpegEncodingTest {
         // of one MCU row. Without its COM segment the stream is exactly what the encoder writes for its samples.
         @Test
         @DisplayName("is what the arithmetic lossless encoder writes for its samples, byte for byte")
-        void reencoded() {
+        void reencoded() throws IOException {
             var expected = withoutComments(entry("T83_process15/P1.JPG"));
             var layout = new FrameLayout(255, 257, 8, true, ColorSpace.CMYK, new int[]{200, 150, 100, 50},
                     new int[]{1, 1, 3, 1}, new int[]{1, 2, 1, 4}, new int[4], new int[]{0, 1, 2, 3});

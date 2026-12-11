@@ -25,7 +25,6 @@ import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -54,7 +53,7 @@ class MjpegLosslessTest {
         }
     }
 
-    static List<Vector> vectors() {
+    static List<Vector> vectors() throws IOException {
         var vectors = new ArrayList<Vector>();
         try (var reader = new BufferedReader(new InputStreamReader(
                 MjpegLosslessTest.class.getResourceAsStream("mjpeg-md5.csv"), StandardCharsets.US_ASCII))) {
@@ -67,17 +66,13 @@ class MjpegLosslessTest {
                 vectors.add(new Vector(f[0], f[1], Integer.parseInt(f[2]), Integer.parseInt(f[3]),
                         Integer.parseInt(f[4]), f[5]));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return vectors;
     }
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var input = MjpegLosslessTest.class.getResourceAsStream(name)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

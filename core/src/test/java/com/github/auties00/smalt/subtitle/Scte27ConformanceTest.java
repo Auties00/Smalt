@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -159,7 +158,7 @@ class Scte27ConformanceTest {
         return cues;
     }
 
-    private static byte[] inflate(byte[] data) {
+    private static byte[] inflate(byte[] data) throws IOException {
         var inflater = new Inflater();
         try {
             inflater.setInput(data);
@@ -168,13 +167,13 @@ class Scte27ConformanceTest {
             while (!inflater.finished()) {
                 var count = inflater.inflate(buffer);
                 if (count == 0 && inflater.needsInput()) {
-                    throw new UncheckedIOException(new IOException("a truncated reference picture"));
+                    throw new IOException("a truncated reference picture");
                 }
                 out.write(buffer, 0, count);
             }
             return out.toByteArray();
         } catch (DataFormatException exception) {
-            throw new UncheckedIOException(new IOException(exception));
+            throw new IOException(exception);
         } finally {
             inflater.end();
         }

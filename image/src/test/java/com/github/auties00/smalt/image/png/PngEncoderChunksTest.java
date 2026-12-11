@@ -103,7 +103,7 @@ class PngEncoderChunksTest {
                 "16-bit truecolor with a tRNS key, 16, 3, 16"
         })
         @DisplayName("writes one value per channel, capped at the sample depth, before PLTE")
-        void values(String name, int bits, int channels, int stored) {
+        void values(String name, int bits, int channels, int stored) throws IOException {
             var c = PngEncoderFormatsTest.cases(61, 37).stream().filter(it -> it.name().equals(name)).findFirst()
                     .orElseThrow();
             var png = PngEncoder.encode(c.picture().get(), PngEncoderOptions.builder().significantBits(bits).build());
@@ -248,7 +248,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("writes pHYs in meters or as an aspect ratio")
-        void physicalDimensions() {
+        void physicalDimensions() throws IOException {
             var dpi = PngEncoder.encode(colorPhoto(), PngEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(300)).build());
             var phys = chunk(dpi, "pHYs").data();
@@ -288,7 +288,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("orders every chunk as PNG 3rd edition Table 7 requires")
-        void order() {
+        void order() throws IOException {
             var picture = narrow(40, 30, true, (x, y) -> 0xFF00_0000 | ((x % 5) * 0x30_2010 + 1));
             var png = PngEncoder.encode(picture, PngEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb())
                     .gamma(0.5).chromaticities(PngChromaticities.ofSrgb()).significantBits(6)
@@ -531,7 +531,7 @@ class PngEncoderChunksTest {
 
     private static Map<String, byte[]> suite;
 
-    private static synchronized Map<String, byte[]> suite() {
+    private static synchronized Map<String, byte[]> suite() throws IOException {
         if (suite == null) {
             suite = RasterTesting.untarGz(Conformance.vector("PngSuite-2017jul19.tgz"));
         }

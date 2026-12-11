@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,24 +33,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MP4 multi-segment edit lists through the readers")
 class EditListDecodeTest {
-    private static Path video() {
+    private static Path video() throws IOException {
         return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=3"),
                 List.of("-c:v", "libx264", "-g", "5", "-keyint_min", "5", "-sc_threshold", "0", "-bf", "2",
                         "-pix_fmt", "yuv420p", "-threads", "1", "-video_track_timescale", "1000"));
     }
 
-    private static Path audio() {
+    private static Path audio() throws IOException {
         return Fixtures.ffmpeg("m4a", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2"),
                 // perceptual noise substitution draws from a generator whose state a jump resets
                 List.of("-c:a", "aac", "-b:a", "96k", "-aac_pns", "0"));
     }
 
-    private static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /** Replaces the edit list of the first track of a file whose moov is its last box. */
@@ -321,7 +316,7 @@ class EditListDecodeTest {
         return report.toString();
     }
 
-    static byte[] sine(String... encoder) {
+    static byte[] sine(String... encoder) throws IOException {
         var options = new ArrayList<>(List.of("-c:a"));
         options.addAll(List.of(encoder));
         return read(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2"),

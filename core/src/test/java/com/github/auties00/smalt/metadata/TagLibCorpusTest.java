@@ -10,7 +10,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,12 +37,12 @@ class TagLibCorpusTest {
     private static final Map<String, StandardTag> COMPARED = Map.of("title", StandardTag.TITLE, "artist",
             StandardTag.ARTIST, "album", StandardTag.ALBUM, "genre", StandardTag.GENRE);
 
-    static List<String> files() {
+    static List<String> files() throws IOException {
         return Conformance.vectors("taglib-");
     }
 
     /** Runs ffprobe for the format and stream tags of a file; empty when ffprobe cannot read it. */
-    static Optional<Map<String, String>> ffprobeTags(Path file) {
+    static Optional<Map<String, String>> ffprobeTags(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var result = Oracle.execute(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), null, List.of("-v", "error",
                 "-show_entries", "format_tags:stream_tags", "-of", "flat", file.toString()));
@@ -102,11 +101,7 @@ class TagLibCorpusTest {
             }
         }
         byte[] bytes;
-        try {
-            bytes = Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        bytes = Files.readAllBytes(file);
         byte[] written;
         try {
             written = TagEditor.write(bytes, tags.get(), TagWriteOptions.defaults());

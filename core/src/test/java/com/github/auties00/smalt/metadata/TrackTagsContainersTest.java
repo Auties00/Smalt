@@ -57,7 +57,7 @@ class TrackTagsContainersTest {
      */
 
     /** A video track and two audio tracks, ids 1 to 3. */
-    static Path fixture() {
+    static Path fixture() throws IOException {
         return Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", TagFixtures.VIDEO, "-f", "lavfi", "-i", TagFixtures.AUDIO,
                         "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=44100:duration=2"),
                 List.of("-map", "0:v", "-map", "1:a", "-map", "2:a", "-shortest", "-c:v", "libx264", "-preset", "ultrafast",
@@ -334,7 +334,7 @@ class TrackTagsContainersTest {
         }
     }
 
-    static String exiftool(Path file) {
+    static String exiftool(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         return new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1), List.of("-j", file.toString())),
                 StandardCharsets.UTF_8);

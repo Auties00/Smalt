@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MPEG-TS muxer")
 class TsMuxerTest {
-    static Stream<Arguments> inputs() {
+    static Stream<Arguments> inputs() throws IOException {
         return Stream.of(
                 Arguments.of("h264 aac mp4", TsTesting.av("mp4", 2, List.of("-c:v", "libx264", "-g", "15", "-bf", "2", "-c:a", "aac"))),
                 Arguments.of("h264 pts-only mkv", TsTesting.av("mkv", 2, List.of("-c:v", "libx264", "-g", "15", "-bf", "3", "-c:a", "aac"))),
@@ -232,7 +232,7 @@ class TsMuxerTest {
     @Nested
     @DisplayName("layout and timing")
     class LayoutAndTiming {
-        private Path input() {
+        private Path input() throws IOException {
             return TsTesting.av("mp4", 3, List.of("-c:v", "libx264", "-g", "30", "-c:a", "aac"));
         }
 

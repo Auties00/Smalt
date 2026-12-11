@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.voice;
 
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -31,7 +32,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Voice processor against the WebRTC APM oracle")
 class VoiceProcessorOracleTest {
     static final int SECONDS = 15;
-    private static final Map<String, String> GOLDENS = OracleHarness.loadGoldens("oracle-goldens.txt");
+    private static Map<String, String> goldens;
+
+    private static synchronized Map<String, String> goldens() throws IOException {
+        if (goldens == null) {
+            goldens = OracleHarness.loadGoldens("oracle-goldens.txt");
+        }
+        return goldens;
+    }
     private static List<VoiceScenarios.Scenario> suite;
 
     private static synchronized List<VoiceScenarios.Scenario> suite() {
@@ -130,46 +138,46 @@ class VoiceProcessorOracleTest {
     @ParameterizedTest(name = "{1}")
     @MethodSource("voip")
     @DisplayName("voice call options (high-pass, AEC3, noise suppression HIGH) are bit-exact")
-    void voipOptions(String options, String name) {
+    void voipOptions(String options, String name) throws IOException {
         verify("voip", options, name);
     }
 
     @ParameterizedTest(name = "{0}, {1}")
     @MethodSource("noiseSuppression")
     @DisplayName("noise suppression alone is bit-exact at every level")
-    void noiseSuppressionOnly(String options, String name) {
+    void noiseSuppressionOnly(String options, String name) throws IOException {
         verify("ns", options, name);
     }
 
     @ParameterizedTest(name = "{1}")
     @MethodSource("echoCancellation")
     @DisplayName("echo cancellation alone is bit-exact")
-    void echoCancellationOnly(String options, String name) {
+    void echoCancellationOnly(String options, String name) throws IOException {
         verify("aec", options, name);
     }
 
     @ParameterizedTest(name = "{1}")
     @MethodSource("voipWithGainControl")
     @DisplayName("voice call options with the adaptive digital gain controller are bit-exact")
-    void voipWithGainControl(String options, String name) {
+    void voipWithGainControl(String options, String name) throws IOException {
         verify("voip+agc", options, name);
     }
 
     @ParameterizedTest(name = "{0}, {1}")
     @MethodSource("gainControl")
     @DisplayName("the gain controller alone is bit-exact in every mode and tuning")
-    void gainControlOnly(String options, String name) {
+    void gainControlOnly(String options, String name) throws IOException {
         verify("agc", options, name);
     }
 
     @ParameterizedTest(name = "{0}, {1}")
     @MethodSource("mobileEchoCancellation")
     @DisplayName("the mobile echo canceller is bit-exact alone, with noise suppression and with gain control")
-    void mobileEchoCancellationCases(String options, String name) {
+    void mobileEchoCancellationCases(String options, String name) throws IOException {
         verify("aecm", options, name);
     }
 
-    private static void verify(String group, String description, String name) {
+    private static void verify(String group, String description, String name) throws IOException {
         var match = cases().stream()
                 .filter(c -> c.group().equals(group) && c.scenario().equals(name)
                         && OracleHarness.describe(c.options()).equals(description))
@@ -186,41 +194,37 @@ class VoiceProcessorOracleTest {
         assertTrue(result.flushedMaxDifference() <= 1e-10,
                 () -> "max |java - oracle| with flushing = " + result.flushedMaxDifference());
         var key = OracleHarness.key(match.options(), streams);
-        assertEquals(GOLDENS.get(key), result.oracleDigest(), "golden digest of the oracle output for " + key);
+        assertEquals(goldens().get(key), result.oracleDigest(), "golden digest of the oracle output for " + key);
     }
 
     /** The 17 clips of speakers p232 and p257 of the Edinburgh DataShare noisy speech test set (48 kHz). */
-    static Stream<String> edinburghClips() {
+    static Stream<String> edinburghClips() throws IOException {
         return com.github.auties00.smalt.testkit.Conformance.archive("edinburgh-noisy-testset-subset").members().stream()
                 .map(member -> member.substring(member.lastIndexOf('/') + 1));
     }
 
     /** Reads a 16-bit mono WAVE file of the Edinburgh test sets (noisy set; the clean set feeds OpusEncoderQualityTest). */
-    static short[] edinburgh(String set, String clip) {
-        try {
-            var data = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.archive(set)
-                    .member(set.contains("noisy") ? "noisy_testset_wav/" + clip : "clean_testset_wav/" + clip));
-            var buffer = java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-            var offset = 12;
-            while (offset + 8 <= data.length) {
-                var id = new String(data, offset, 4, java.nio.charset.StandardCharsets.US_ASCII);
-                var size = buffer.getInt(offset + 4);
-                if (id.equals("fmt ")) {
-                    assertEquals(1, buffer.getShort(offset + 10), clip + " channels");
-                    assertEquals(48000, buffer.getInt(offset + 12), clip + " rate");
-                    assertEquals(16, buffer.getShort(offset + 22), clip + " bits");
-                } else if (id.equals("data")) {
-                    var samples = new short[Math.min(size, data.length - offset - 8) / 2];
-                    buffer.position(offset + 8);
-                    buffer.slice().order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
-                    return samples;
-                }
-                offset += 8 + size + (size & 1);
+    static short[] edinburgh(String set, String clip) throws IOException {
+        var data = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.archive(set)
+                .member(set.contains("noisy") ? "noisy_testset_wav/" + clip : "clean_testset_wav/" + clip));
+        var buffer = java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        var offset = 12;
+        while (offset + 8 <= data.length) {
+            var id = new String(data, offset, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            var size = buffer.getInt(offset + 4);
+            if (id.equals("fmt ")) {
+                assertEquals(1, buffer.getShort(offset + 10), clip + " channels");
+                assertEquals(48000, buffer.getInt(offset + 12), clip + " rate");
+                assertEquals(16, buffer.getShort(offset + 22), clip + " bits");
+            } else if (id.equals("data")) {
+                var samples = new short[Math.min(size, data.length - offset - 8) / 2];
+                buffer.position(offset + 8);
+                buffer.slice().order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
+                return samples;
             }
-            throw new AssertionError(clip + " has no data chunk");
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
+            offset += 8 + size + (size & 1);
         }
+        throw new AssertionError(clip + " has no data chunk");
     }
 
     private static final VoiceProcessorOptions SPEECH_NS = NOTHING.toBuilder().sampleRate(48000)
@@ -232,7 +236,7 @@ class VoiceProcessorOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("edinburghClips")
     @DisplayName("noise suppression and the digital gain controller are bit-exact on real noisy speech at 48 kHz")
-    void realNoisySpeech(String clip) {
+    void realNoisySpeech(String clip) throws IOException {
         var capture = edinburgh("edinburgh-noisy-testset-subset", clip);
         var frames = capture.length / 480;
         var streams = new RateScenarios.Streams("edinburgh " + clip, 48000, 1, 1, new short[frames * 480],

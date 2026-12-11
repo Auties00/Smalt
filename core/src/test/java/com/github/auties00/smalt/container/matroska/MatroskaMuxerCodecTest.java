@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
@@ -32,7 +33,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MatroskaMuxer codec coverage")
 class MatroskaMuxerCodecTest {
-    record Case(String name, Supplier<Path> file, Codec codec, String codecId, Codec read, String probeName,
+    record Case(String name, Throwing.Supplier<Path> file, Codec codec, String codecId, Codec read, String probeName,
                 int conversion) {
         @Override
         public String toString() {
@@ -112,7 +112,7 @@ class MatroskaMuxerCodecTest {
         return out;
     }
 
-    static byte[] decodeFrames(Path file) {
+    static byte[] decodeFrames(Path file) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"));
     }

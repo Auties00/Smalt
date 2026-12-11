@@ -14,7 +14,6 @@ import com.dylibso.chicory.wasm.WasmModule;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.function.Function;
 
@@ -42,20 +41,23 @@ public final class WasmAecmOracle implements AutoCloseable {
                 .toList();
     }
 
-    private static final class Compiled {
-        static final WasmModule MODULE;
-        static final Function<Instance, Machine> MACHINE;
+    /** The oracle module, parsed and compiled on first use. */
+    private record Compiled(WasmModule module, Function<Instance, Machine> machine) {
+        private static Compiled compiled;
 
-        static {
-            try (var in = WasmAecmOracle.class.getResourceAsStream("apm.wasm")) {
-                if (in == null) {
-                    throw new IllegalStateException("apm.wasm not found next to WasmAecmOracle");
+        static synchronized Compiled get() throws IOException {
+            if (compiled == null) {
+                WasmModule module;
+                try (var in = WasmAecmOracle.class.getResourceAsStream("apm.wasm")) {
+                    if (in == null) {
+                        throw new IllegalStateException("apm.wasm not found next to WasmAecmOracle");
+                    }
+                    module = Parser.parse(in);
                 }
-                MODULE = Parser.parse(in);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                compiled = new Compiled(module,
+                        MachineFactoryCompiler.builder(module).withInterpreterFallback(InterpreterFallback.FAIL).compile());
             }
-            MACHINE = MachineFactoryCompiler.builder(MODULE).withInterpreterFallback(InterpreterFallback.FAIL).compile();
+            return compiled;
         }
     }
 
@@ -74,13 +76,13 @@ public final class WasmAecmOracle implements AutoCloseable {
      * Creates the reference canceller: {@code WebRtcAecm_Create}, {@code WebRtcAecm_Init(16000)}
      * and {@code WebRtcAecm_set_config(echoMode, comfortNoise)}.
      */
-    public WasmAecmOracle(int echoMode, boolean comfortNoise) {
+    public WasmAecmOracle(int echoMode, boolean comfortNoise) throws IOException {
         this.wasi = WasiPreview1.builder()
                 .withOptions(WasiOptions.builder().withStdout(OutputStream.nullOutputStream())
                         .withStderr(OutputStream.nullOutputStream()).build())
                 .build();
         var imports = ImportValues.builder().addFunction(wasi.toHostFunctions()).build();
-        var instance = Instance.builder(Compiled.MODULE).withImportValues(imports).withMachineFactory(Compiled.MACHINE).build();
+        var instance = Instance.builder(Compiled.get().module()).withImportValues(imports).withMachineFactory(Compiled.get().machine()).build();
         this.memory = instance.memory();
         instance.export("_initialize").apply();
         var malloc = instance.export("malloc");

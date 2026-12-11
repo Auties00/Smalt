@@ -108,7 +108,7 @@ class X11HelpersTest {
 
         @Test
         @DisplayName("a directory that does not exist cannot be watched")
-        void missing() {
+        void missing() throws IOException {
             assertEquals(null, DevWatch.start(Scratch.directory("dev-watch").resolve("absent"), () -> {
             }));
         }

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.opus.internal.silk;
 
 import com.github.auties00.smalt.audio.opus.internal.celt.RangeDecoder;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -35,7 +36,7 @@ public class SilkDecoderBenchmark {
     private final RangeDecoder dec = new RangeDecoder();
 
     @Setup
-    public void setup() {
+    public void setup() throws IOException {
         var parts = config.split(":");
         apiRate = Integer.parseInt(parts[1]);
         apiChannels = Integer.parseInt(parts[2]);

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -100,12 +101,12 @@ class OpusDecoderDifferentialTest {
     }
 
     /** Decodes with libopus through ffmpeg, float output, pre-skip and end trimming applied. */
-    static float[] decodeLibopus(Path file) {
+    static float[] decodeLibopus(Path file) throws IOException {
         return decodeLibopus(file, List.of());
     }
 
     /** Decodes with libopus through ffmpeg with extra decoder options, float output, trimming applied. */
-    static float[] decodeLibopus(Path file, List<String> decoderOptions) {
+    static float[] decodeLibopus(Path file, List<String> decoderOptions) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error", "-request_sample_fmt", "flt", "-c:a", "libopus"));
         arguments.addAll(decoderOptions);
         arguments.addAll(List.of("-i", file.toString(), "-f", "f32le", "-"));

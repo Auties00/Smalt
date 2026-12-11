@@ -53,14 +53,14 @@ class MpegAudioDemuxerTest {
         return List.of("-f", "lavfi", "-i", "aevalsrc=exprs=" + exprs + ":s=" + rate + ":d=" + seconds);
     }
 
-    static Path encode(String extension, int rate, int channels, double seconds, String... codec) {
+    static Path encode(String extension, int rate, int channels, double seconds, String... codec) throws IOException {
         var output = new ArrayList<>(List.of("-ar", Integer.toString(rate), "-ac", Integer.toString(channels)));
         output.addAll(List.of(codec));
         return Fixtures.ffmpeg(extension, signal(rate, channels, seconds), output);
     }
 
     /** A plain stream without ID3v2, Xing or ID3v1, to wrap in hand-made tags. */
-    static byte[] bare(int rate, int channels) {
+    static byte[] bare(int rate, int channels) throws IOException {
         return Fixtures.read(encode("mp3", rate, channels, 1.2, "-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0",
                 "-id3v2_version", "0"));
     }
@@ -79,7 +79,7 @@ class MpegAudioDemuxerTest {
         return packets.stream().map(packet -> ProbedPacket.crc32(packet.data())).toList();
     }
 
-    static Rational ffprobeTimeBase(Path file) {
+    static Rational ffprobeTimeBase(Path file) throws IOException {
         var text = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "a:0", "-show_entries", "stream=time_base", "-of", "csv=p=0", file.toString())),
                 StandardCharsets.UTF_8).trim();
@@ -87,7 +87,7 @@ class MpegAudioDemuxerTest {
         return new Rational(Long.parseLong(parts[0]), Long.parseLong(parts[1]));
     }
 
-    static String ffprobeEncoder(Path file) {
+    static String ffprobeEncoder(Path file) throws IOException {
         return new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "format_tags=encoder", "-of", "default=noprint_wrappers=1:nokey=1", file.toString())),
                 StandardCharsets.UTF_8).trim();
@@ -431,7 +431,7 @@ class MpegAudioDemuxerTest {
 
     @Test
     @DisplayName("inputs without MPEG audio frames are rejected as Malformed")
-    void notMpeg() {
+    void notMpeg() throws IOException {
         assertThrows(MediaException.Malformed.class, () -> open(new byte[0]));
         var noise = new byte[200_000];
         new SplittableRandom(5).nextBytes(noise);

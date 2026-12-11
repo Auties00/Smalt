@@ -8,7 +8,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -47,18 +46,16 @@ class Hevc3dVectorTest {
         }
     }
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (var input = Hevc3dVectorTest.class.getResourceAsStream("threeD/" + name)) {
             if (input == null) {
                 throw new IllegalStateException("missing vector " + name);
             }
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static Stream<Vector> vectors() {
+    static Stream<Vector> vectors() throws IOException {
         var vectors = new TreeMap<String, Vector>();
         for (var line : new String(resource("vectors.tsv"), StandardCharsets.US_ASCII).split("\n")) {
             if (line.isBlank()) {
@@ -73,14 +70,14 @@ class Hevc3dVectorTest {
         return vectors.values().stream();
     }
 
-    static Stream<Arguments> threads() {
+    static Stream<Arguments> threads() throws IOException {
         return vectors().flatMap(vector -> Stream.of(Arguments.of(vector, 1), Arguments.of(vector, 4)));
     }
 
     @ParameterizedTest(name = "{0} on {1} threads")
     @MethodSource("threads")
     @DisplayName("every picture of every layer matches the reference decoder")
-    void pictures(Vector vector, int threads) throws NoSuchAlgorithmException {
+    void pictures(Vector vector, int threads) throws IOException, NoSuchAlgorithmException, Exception {
         var stream = resource(vector.name() + ".hevc");
         assertEquals(vector.sha256(), HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(stream)),
                 vector + " stream");
@@ -99,7 +96,7 @@ class Hevc3dVectorTest {
         assertEquals(vector.pictures(), decoded, vector + " pictures");
     }
 
-    static Stream<Arguments> mutations() {
+    static Stream<Arguments> mutations() throws IOException {
         return vectors().flatMap(vector -> Stream.of("bit flips", "truncation", "parameter sets", "dropped")
                 .map(mutation -> Arguments.of(vector, mutation)));
     }
@@ -107,7 +104,7 @@ class Hevc3dVectorTest {
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("mutations")
     @DisplayName("damaged streams decoded on every layer fail only with MediaException")
-    void damaged(Vector vector, String mutation) {
+    void damaged(Vector vector, String mutation) throws IOException {
         var stream = resource(vector.name() + ".hevc");
         var nals = HevcTestStreams.nalUnits(stream);
         var vps = HevcMultilayerConformanceTest.vps(stream);

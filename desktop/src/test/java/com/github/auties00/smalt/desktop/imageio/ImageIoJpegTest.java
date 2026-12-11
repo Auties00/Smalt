@@ -96,7 +96,7 @@ class ImageIoJpegTest {
     }
 
     /** Codes a PNM with {@code cjpeg} and the given options. */
-    private static byte[] cjpeg(byte[] pnm, String... options) {
+    private static byte[] cjpeg(byte[] pnm, String... options) throws IOException {
         Oracle.assume(Oracle.Tool.CJPEG);
         return Oracle.run(Oracle.Tool.CJPEG, TIMEOUT, pnm, List.of(options));
     }

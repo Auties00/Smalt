@@ -322,7 +322,7 @@ final class VideoStreams {
     /**
      * Runs rounds in order.
      *
-     * @param rounds the rounds
+     * @param rounds the training rounds to run, in order
      * @throws Exception if a round fails
      */
     static void runAll(List<TrainingRound> rounds) throws Exception {

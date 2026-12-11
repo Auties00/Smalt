@@ -148,7 +148,7 @@ class WebpDifferentialTest {
     @Nested
     @DisplayName("gif2webp")
     class Gif2webp {
-        static Path gif() {
+        static Path gif() throws IOException {
             return Fixtures.ffmpeg("gif", List.of("-f", "lavfi", "-i", "testsrc2=size=" + W + "x" + H + ":rate=5:duration=1.2"),
                     List.of("-vf", "split[a][b];[a]palettegen[p];[b][p]paletteuse"));
         }
@@ -195,7 +195,7 @@ class WebpDifferentialTest {
     @Nested
     @DisplayName("img2webp")
     class Img2webp {
-        static List<Path> pngFrames(int count) {
+        static List<Path> pngFrames(int count) throws IOException {
             var list = new ArrayList<Path>();
             for (var i = 0; i < count; i++) {
                 list.add(Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=" + W + "x" + H + ":rate=5"),
@@ -279,7 +279,7 @@ class WebpDifferentialTest {
 
     @Test
     @DisplayName("webpinfo finds no error in this module's still and animated output")
-    void webpinfo() {
+    void webpinfo() throws IOException {
         var rgba = new byte[W * H * 4];
         new java.util.Random(1).nextBytes(rgba);
         var still = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, rgba, true), WebpEncoderOptions.lossless()

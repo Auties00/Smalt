@@ -48,7 +48,7 @@ class HeAacSignalingTest {
                 .sampleRate(declaredRate).build();
     }
 
-    static AacTestSupport.Stream stream(String name) {
+    static AacTestSupport.Stream stream(String name) throws IOException {
         return AacTestSupport.parseMp4(Fixtures.read(HeAacConformanceTest.file(name)));
     }
 
@@ -176,7 +176,7 @@ class HeAacSignalingTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"al_sbr_cm_48_2", "al_sbr_ps_01", "al960_sbr_ps_00", "al_sbr_sr_48_2_fsaac48"})
         @DisplayName("decodes or raises MediaException for bit flips, truncations and garbage")
-        void mutations(String name) {
+        void mutations(String name) throws IOException {
             var stream = stream(name);
             assertTimeoutPreemptively(Duration.ofSeconds(120), () -> {
                 var random = new Random(name.hashCode());
@@ -318,7 +318,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("ships with its licence")
-        void licence() {
+        void licence() throws IOException {
             var text = new String(Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(
                     "aac-CT_DecoderCheck-license.txt")), java.nio.charset.StandardCharsets.ISO_8859_1);
             assertTrue(text.contains("DecoderCheck Package"), "licence of the package");

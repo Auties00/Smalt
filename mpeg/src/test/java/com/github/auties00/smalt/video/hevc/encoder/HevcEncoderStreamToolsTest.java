@@ -21,7 +21,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -511,18 +510,14 @@ class HevcEncoderStreamToolsTest {
         @DisplayName("the reference model")
         class Model {
             /** A stream libx265 coded with a hypothetical reference decoder through ffmpeg, a black-box reference. */
-            private byte[] x265() {
+            private byte[] x265() throws IOException {
                 Oracle.assumeEncoder("libx265");
                 var file = Fixtures.ffmpeg("hevc", List.of("-f", "lavfi", "-i", "testsrc2=size=160x96:rate=25,"
                                 + "noise=alls=20:allf=t+u"),
                         List.of("-frames:v", "75", "-c:v", "libx265", "-preset", "veryfast", "-x265-params",
                                 "hrd=1:keyint=25:vbv-maxrate=200:vbv-bufsize=100:aud=1:log-level=error", "-b:v", "150k",
                                 "-f", "hevc"));
-                try {
-                    return Files.readAllBytes(file);
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+                return Files.readAllBytes(file);
             }
 
             private static List<Long> unknown(List<HevcHrdVerifier.Nal> nals) {
@@ -531,7 +526,7 @@ class HevcEncoderStreamToolsTest {
 
             @Test
             @DisplayName("accepts libx265's stream")
-            void acceptsReference() {
+            void acceptsReference() throws IOException {
                 var nals = HevcHrdVerifier.annexB(x265());
                 var report = HevcHrdVerifier.verify(nals, unknown(nals), null);
                 assertEquals(75, report.accessUnits());
@@ -540,7 +535,7 @@ class HevcEncoderStreamToolsTest {
 
             @Test
             @DisplayName("rejects an access unit too large to arrive before its removal")
-            void rejectsUnderflow() {
+            void rejectsUnderflow() throws IOException {
                 var nals = new ArrayList<>(HevcHrdVerifier.annexB(x265()));
                 var index = 0;
                 for (var i = 0; i < nals.size(); i++) {
@@ -582,7 +577,7 @@ class HevcEncoderStreamToolsTest {
         }
 
         /** Returns every syntax element ffmpeg's trace_headers filter reports, in order, as name and value pairs. */
-        static List<String[]> trace(Path file) {
+        static List<String[]> trace(Path file) throws IOException {
             var text = Oracle.runMerged(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "trace", "-f", "hevc",
                     "-i", file.toString(), "-c", "copy", "-bsf:v", "trace_headers", "-f", "null", "-"));
             var pattern = Pattern.compile("\\[trace_headers @ [^\\]]*\\]\\s+\\d+\\s+(\\S+)\\s+[01]+ = (-?\\d+)");

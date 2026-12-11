@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("MPEG-TS MPEG-4 Part 2")
 class TsMpeg4Test {
     /** Returns an ffmpeg-encoded MPEG-4 Part 2 file with B-frames and a non-square pixel aspect. */
-    static Path source(String extension) {
+    static Path source(String extension) throws IOException {
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=2"),
                 List.of("-c:v", "mpeg4", "-g", "12", "-bf", "2", "-q:v", "4", "-aspect", "16:9"));
     }

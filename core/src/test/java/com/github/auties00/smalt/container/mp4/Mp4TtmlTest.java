@@ -32,7 +32,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -86,28 +85,24 @@ class Mp4TtmlTest {
         return new Packet(trackId, data, start, start, duration, true);
     }
 
-    static Path srt() {
-        try {
-            var directory = Files.createDirectories(Path.of("target", "media-fixtures"));
-            var srt = directory.resolve("ttml-cues.srt");
-            Files.writeString(srt, """
-                    1
-                    00:00:00,400 --> 00:00:01,200
-                    Hello <i>world</i>
+    static Path srt() throws IOException {
+        var directory = Files.createDirectories(Path.of("target", "media-fixtures"));
+        var srt = directory.resolve("ttml-cues.srt");
+        Files.writeString(srt, """
+                1
+                00:00:00,400 --> 00:00:01,200
+                Hello <i>world</i>
 
-                    2
-                    00:00:01,500 --> 00:00:02,500
-                    Second & line
-                    third
-                    """, StandardCharsets.UTF_8);
-            return srt;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+                2
+                00:00:01,500 --> 00:00:02,500
+                Second & line
+                third
+                """, StandardCharsets.UTF_8);
+        return srt;
     }
 
     /** An MP4 file written by ffmpeg holding its TTML encoding of {@link #srt()}, after the given media. */
-    static Path ffmpegTtml(List<String> media, List<String> codecs) {
+    static Path ffmpegTtml(List<String> media, List<String> codecs) throws IOException {
         var inputs = new ArrayList<>(media);
         inputs.addAll(List.of("-i", srt().toString()));
         var outputs = new ArrayList<String>();
@@ -1041,18 +1036,14 @@ class Mp4TtmlTest {
         }
 
         /** The DASH-IF IMSC 1 image subtitle representation, its segments joined after the initialization segment. */
-        static byte[] dashImages() {
+        static byte[] dashImages() throws IOException {
             var archive = com.github.auties00.smalt.testkit.Conformance.archive("dash-livesim-testpic_2s-imsc1_img_eng");
             var members = new ArrayList<>(archive.members());
             members.sort(Comparator.comparingInt(member -> member.contains("init") ? -1
                     : Integer.parseInt(member.replaceAll(".*/([0-9]+)\\.cmft$", "$1"))));
             var out = new ByteArrayOutputStream();
             for (var member : members) {
-                try {
-                    out.writeBytes(Files.readAllBytes(archive.member(member)));
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+                out.writeBytes(Files.readAllBytes(archive.member(member)));
             }
             return out.toByteArray();
         }

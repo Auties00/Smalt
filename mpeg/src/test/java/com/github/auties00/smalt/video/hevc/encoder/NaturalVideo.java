@@ -8,7 +8,6 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.StandardOpenOption;
@@ -35,7 +34,8 @@ public final class NaturalVideo {
      * @param height the window height
      * @return the pictures
      */
-    public static List<Picture> y4m(String vector, int frames, int left, int top, int width, int height) {
+    public static List<Picture> y4m(String vector, int frames, int left, int top, int width, int height)
+            throws IOException {
         try (var channel = FileChannel.open(Conformance.vector(vector), StandardOpenOption.READ)) {
             var head = java.nio.ByteBuffer.allocate(256);
             channel.read(head, 0);
@@ -86,8 +86,6 @@ public final class NaturalVideo {
                         .luma(luma, width).chroma(u, v, cw).build());
             }
             return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -105,7 +103,7 @@ public final class NaturalVideo {
      * @return the pictures
      */
     public static List<Picture> yuv420p10(String vector, int sourceWidth, int sourceHeight, int frames, int left,
-                                          int top, int width, int height) {
+                                          int top, int width, int height) throws IOException {
         try (var channel = FileChannel.open(Conformance.vector(vector), StandardOpenOption.READ)) {
             var lumaSize = (long) sourceWidth * sourceHeight;
             var chromaSize = lumaSize / 4;
@@ -125,8 +123,6 @@ public final class NaturalVideo {
                         .color(ColorInfo.BT709_LIMITED).luma(luma, width).chroma(u, v, width / 2).build());
             }
             return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("HEIC conformance")
 class HeicConformanceTest {
-    private static MediaSource source(Path path) {
+    private static MediaSource source(Path path) throws IOException {
         return MediaSource.of(HeicVectors.read(path));
     }
 
@@ -691,7 +691,7 @@ class HeicConformanceTest {
                 "mei-heic-NegativeArraySizeException.ItemInfoBox.init.heif",
                 "mei-heic-NullPointerException.HeifPictureHandler.processBox.heif"})
         @DisplayName("damaged and hostile files fail cleanly")
-        void damaged(String name) {
+        void damaged(String name) throws IOException {
             var bytes = HeicVectors.read(Conformance.vector(name));
             assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
                 try {

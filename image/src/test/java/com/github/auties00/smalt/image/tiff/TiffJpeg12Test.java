@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -40,15 +39,13 @@ class TiffJpeg12Test {
     private static final String TIFF = "/com/github/auties00/smalt/image/tiff/";
     private static final ImageDecoderOptions WIDE = ImageDecoderOptions.builder().highBitDepth(true).build();
 
-    static byte[] resource(String path) {
+    static byte[] resource(String path) throws IOException {
         try (var input = TiffJpeg12Test.class.getResourceAsStream(path)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static List<String> lines(String path) {
+    static List<String> lines(String path) throws IOException {
         var lines = new ArrayList<String>();
         for (var line : new String(resource(path), StandardCharsets.US_ASCII).split("\n")) {
             if (!line.isBlank() && !line.startsWith("#")) {
@@ -116,7 +113,7 @@ class TiffJpeg12Test {
         return out.toByteArray();
     }
 
-    static List<Arguments> libtiffCases() {
+    static List<Arguments> libtiffCases() throws IOException {
         var cases = new ArrayList<Arguments>();
         for (var line : lines(TIFF + "jpeg12.csv")) {
             var f = line.split(";");
@@ -195,7 +192,7 @@ class TiffJpeg12Test {
         return tags;
     }
 
-    static List<Arguments> singleStripCases() {
+    static List<Arguments> singleStripCases() throws IOException {
         var cases = new ArrayList<Arguments>();
         for (var line : lines(JPEG + "djpeg12-md5.csv")) {
             var f = line.split(",");
@@ -256,7 +253,7 @@ class TiffJpeg12Test {
     @ParameterizedTest(name = "BitsPerSample {0}, JPEG file {1}")
     @CsvSource({"8, 227x149-yuv420-baseline.jpg", "12, 8"})
     @DisplayName("rejects a JPEG whose precision differs from BitsPerSample")
-    void precisionMismatch(int bits, String file) {
+    void precisionMismatch(int bits, String file) throws IOException {
         var jpeg = file.equals("8") ? eightBit() : resource(JPEG + "cjpeg12/" + file);
         var tiff = TiffFiles.of(227, 149, 3, bits).data(jpeg).tag(259, 7).photometric(6).tag(530, 2, 2).bytes();
         var thrown = assertThrows(MediaException.Malformed.class, () -> TiffDecoder.decode(MediaSource.of(tiff), WIDE));
@@ -287,7 +284,7 @@ class TiffJpeg12Test {
 
     @Test
     @DisplayName("rejects 12-bit old-style JPEG and 10-bit JPEG as unsupported")
-    void unsupportedDepths() {
+    void unsupportedDepths() throws IOException {
         var jpeg = resource(JPEG + "cjpeg12/227x149-yuv420-baseline.jpg");
         var oldStyle = TiffFiles.of(227, 149, 3, 12).data(jpeg).tag(259, 6).photometric(6).bytes();
         assertThrows(MediaException.Unsupported.class, () -> TiffDecoder.decode(MediaSource.of(oldStyle), WIDE));

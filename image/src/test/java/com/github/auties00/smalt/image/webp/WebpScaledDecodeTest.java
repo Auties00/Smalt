@@ -47,7 +47,7 @@ class WebpScaledDecodeTest {
         return new int[]{(int) Math.ceil((double) width * minHeight / height), minHeight};
     }
 
-    private static byte[] dwebpScaled(byte[] file, String name, int width, int height) {
+    private static byte[] dwebpScaled(byte[] file, String name, int width, int height) throws IOException {
         Oracle.assume(Oracle.Tool.DWEBP);
         var input = WebpTestSupport.scratch("scale-" + WebpTestSupport.SCRATCH_COUNTER.incrementAndGet() + ".webp",
                 file);

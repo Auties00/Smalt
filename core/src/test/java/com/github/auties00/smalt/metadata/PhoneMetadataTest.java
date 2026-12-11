@@ -53,11 +53,11 @@ class PhoneMetadataTest {
 
     static final Path ANDROID = SAMPLES.resolve("location-xmp.mp4");
 
-    static byte[] phone() {
+    static byte[] phone() throws IOException {
         return Fixtures.read(PHONE);
     }
 
-    static byte[] android() {
+    static byte[] android() throws IOException {
         return Fixtures.read(ANDROID);
     }
 
@@ -136,7 +136,7 @@ class PhoneMetadataTest {
     }
 
     /** Returns the ffprobe format tags whose key names a place. */
-    static Map<String, String> probedLocations(Path file) {
+    static Map<String, String> probedLocations(Path file) throws IOException {
         var result = new LinkedHashMap<String, String>();
         TagFixtures.ffprobeTags(file).forEach((key, value) -> {
             if (key.contains("location") || key.contains("xyz")) {
@@ -147,7 +147,7 @@ class PhoneMetadataTest {
     }
 
     /** Returns the tags ExifTool reads, keyed by group and name, as {@code -j -G1 -n} prints them. */
-    static Map<String, String> exiftool(Path file) {
+    static Map<String, String> exiftool(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var json = new String(Oracle.run(Oracle.Tool.EXIFTOOL, java.time.Duration.ofMinutes(1), List.of("-j", "-G1",
                 "-n", file.toString())), StandardCharsets.UTF_8);
@@ -161,7 +161,7 @@ class PhoneMetadataTest {
     }
 
     /** Returns the ExifTool tags that record a place: GPS tags and location information. */
-    static Map<String, String> exiftoolLocations(Path file) {
+    static Map<String, String> exiftoolLocations(Path file) throws IOException {
         var result = new LinkedHashMap<String, String>();
         exiftool(file).forEach((key, value) -> {
             var name = key.substring(key.indexOf(':') + 1).toLowerCase(java.util.Locale.ROOT);
@@ -262,7 +262,7 @@ class PhoneMetadataTest {
     @Nested
     @DisplayName("stripping the location")
     class Stripping {
-        static Stream<Arguments> files() {
+        static Stream<Arguments> files() throws IOException {
             var mov = Fixtures.ffmpeg("mov", List.of("-f", "lavfi", "-i", TagFixtures.VIDEO), List.of("-c:v", "mpeg4",
                     "-metadata", "location=+37.3349-122.0090/", "-metadata", "title=Kept"));
             var mp4 = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", TagFixtures.VIDEO, "-f", "lavfi", "-i",

@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.Arrays;
@@ -56,18 +55,14 @@ class WavAtrac3Test {
         }
     }
 
-    static byte[] bytes(String vector) {
-        try {
-            return Files.readAllBytes(Conformance.vector(vector));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] bytes(String vector) throws IOException {
+        return Files.readAllBytes(Conformance.vector(vector));
     }
 
     /**
      * Returns the payloads of the packets ffmpeg reads from the first audio stream of a file, concatenated.
      */
-    static byte[] ffmpegPayload(java.nio.file.Path file) {
+    static byte[] ffmpegPayload(java.nio.file.Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:a:0", "-c", "copy", "-f", "data", "-"));
@@ -79,12 +74,12 @@ class WavAtrac3Test {
         return out.toByteArray();
     }
 
-    static String ffprobeCodec(java.nio.file.Path file) {
+    static String ffprobeCodec(java.nio.file.Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         return ContainerProbe.probe(file).streams().getFirst().codecName();
     }
 
-    static long ffprobeDurationTs(java.nio.file.Path file) {
+    static long ffprobeDurationTs(java.nio.file.Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "stream=duration_ts", "-of", "default=nw=1:nk=1", file.toString()))).trim();
@@ -174,7 +169,7 @@ class WavAtrac3Test {
         })
         @Test
         @DisplayName("rejects a format without a block alignment")
-        void invalid() {
+        void invalid() throws IOException {
             var file = bytes("wav-fate-atrac3-mc_sich_at3_132_small.wav").clone();
             // nBlockAlign of the fmt chunk
             file[12 + 8 + 12] = 0;
@@ -235,7 +230,7 @@ class WavAtrac3Test {
 
     @Test
     @DisplayName("maps the format tag and the sub-format GUID to the codecs")
-    void mapping() {
+    void mapping() throws IOException {
         var at3 = WavMuxerCodedTest.chunks(bytes("wav-fate-atrac3-mc_sich_at3_132_small.wav")).get("fmt ");
         var at3p = WavMuxerCodedTest.chunks(bytes("wav-samples-atrac3p-SND0.at3")).get("fmt ");
         var formats = Map.of(Codec.ATRAC3, at3, Codec.ATRAC3PLUS, at3p);

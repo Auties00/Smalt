@@ -219,8 +219,8 @@ public interface MediaSource extends AutoCloseable {
      * last, keeps its media data until the index is read.
      *
      * <p>The stream is read up to {@code length} bytes and never past them; one that ends sooner
-     * fails the read of the missing bytes with an {@link java.io.EOFException}. The stream is not closed by {@link #close()}, which releases
-     * the kept bytes and deletes the spill file.
+     * fails the read of the missing bytes with an {@link java.io.EOFException}. The stream is not
+     * closed by {@link #close()}, which releases the kept bytes and deletes the spill file.
      *
      * @apiNote A stream cannot seek, so seeking a demuxer back to bytes it has already released
      * fails with {@link MediaException.Unsupported}; use {@link #of(Path)} or

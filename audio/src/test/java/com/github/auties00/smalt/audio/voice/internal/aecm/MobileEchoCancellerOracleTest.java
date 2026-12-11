@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.voice.internal.aecm;
 
 import com.github.auties00.smalt.audio.voice.WasmAecmOracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -56,7 +57,8 @@ class MobileEchoCancellerOracleTest {
         }
     }
 
-    private static void verify(int echoMode, boolean comfortNoise, WasmAecmOracle.Stream stream, Drive drive) {
+    private static void verify(int echoMode, boolean comfortNoise, WasmAecmOracle.Stream stream, Drive drive)
+            throws IOException {
         var java = new MobileEchoCanceller(echoMode, comfortNoise);
         try (var oracle = new WasmAecmOracle(echoMode, comfortNoise)) {
             var render = stream.render();
@@ -114,14 +116,14 @@ class MobileEchoCancellerOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("scenarios")
     @DisplayName("every scenario is bit-exact at the speakerphone mode with a 120 ms delay")
-    void everyScenario(String name) {
+    void everyScenario(String name) throws IOException {
         verify(3, false, scenario(name), Drive.constant(120));
     }
 
     @ParameterizedTest(name = "mode {0}, comfort noise {1}")
     @MethodSource("modes")
     @DisplayName("every echo mode is bit-exact with and without comfort noise in double talk")
-    void everyMode(int mode, boolean comfortNoise) {
+    void everyMode(int mode, boolean comfortNoise) throws IOException {
         verify(mode, comfortNoise, scenario("double talk"), Drive.constant(50));
     }
 
@@ -131,20 +133,20 @@ class MobileEchoCancellerOracleTest {
         @ParameterizedTest(name = "{0} ms")
         @ValueSource(ints = {0, 50, 120})
         @DisplayName("a constant delay is bit-exact")
-        void constant(int delayMs) {
+        void constant(int delayMs) throws IOException {
             verify(3, true, scenario("far-end 100 ms"), Drive.constant(delayMs));
         }
 
         @Test
         @DisplayName("a delay that jumps and jitters mid-stream is bit-exact")
-        void changing() {
+        void changing() throws IOException {
             verify(3, true, scenario("echo-path change"),
                     new Drive(frame -> frame < 300 ? 40 : 180 + (frame % 7) * 3, frame -> 1, false, true));
         }
 
         @Test
         @DisplayName("delays outside [0, 500] ms are clamped with the same warning")
-        void clamped() {
+        void clamped() throws IOException {
             verify(3, false, scenario("far-end 250 ms"),
                     new Drive(frame -> frame % 50 < 25 ? -20 : 640, frame -> 1, false, true));
         }
@@ -155,19 +157,19 @@ class MobileEchoCancellerOracleTest {
     class NearEnd {
         @Test
         @DisplayName("a separate clean near-end signal is bit-exact")
-        void clean() {
+        void clean() throws IOException {
             verify(3, true, scenario("double talk"), new Drive(frame -> 60, frame -> 1, true, false));
         }
 
         @Test
         @DisplayName("a clean near-end signal processed in place is bit-exact")
-        void cleanInPlace() {
+        void cleanInPlace() throws IOException {
             verify(1, false, scenario("far-end 20 ms"), new Drive(frame -> 60, frame -> 1, true, true));
         }
 
         @Test
         @DisplayName("an output separate from the noisy input is bit-exact")
-        void separateOutput() {
+        void separateOutput() throws IOException {
             verify(4, true, scenario("clipping"), new Drive(frame -> 80, frame -> 1, false, false));
         }
     }
@@ -177,7 +179,7 @@ class MobileEchoCancellerOracleTest {
     class Pacing {
         @Test
         @DisplayName("bursts of far-end frames between near-end frames are bit-exact")
-        void bursts() {
+        void bursts() throws IOException {
             var pattern = new int[]{0, 2, 1, 1, 3, 0, 0, 1, 2, 0};
             verify(3, true, scenario("far-end 100 ms"),
                     new Drive(frame -> 100, frame -> pattern[frame % pattern.length], false, true));
@@ -185,7 +187,7 @@ class MobileEchoCancellerOracleTest {
 
         @Test
         @DisplayName("far-end starvation and recovery are bit-exact")
-        void starvation() {
+        void starvation() throws IOException {
             verify(2, true, scenario("render pauses"),
                     new Drive(frame -> 70, frame -> frame >= 200 && frame < 400 ? 0 : frame >= 400 && frame < 420 ? 4 : 1,
                             false, true));
@@ -193,7 +195,7 @@ class MobileEchoCancellerOracleTest {
 
         @Test
         @DisplayName("an overfull far-end queue is bit-exact")
-        void overfull() {
+        void overfull() throws IOException {
             verify(3, false, scenario("double talk"), new Drive(frame -> 30, frame -> frame < 60 ? 3 : 1, false, true));
         }
     }

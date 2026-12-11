@@ -31,13 +31,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @DisplayName("CAF tags")
 class CafTagsTest {
-    static Path tagged() {
+    static Path tagged() throws IOException {
         return Fixtures.ffmpeg("caf", List.of("-f", "lavfi", "-i", TagFixtures.AUDIO), List.of("-c:a", "pcm_s16le",
                 "-metadata", "title=Caf Title", "-metadata", "artist=Caf Artist", "-metadata", "track number=4",
                 "-metadata", "key signature=C#m"));
     }
 
-    static Path bare(String codec) {
+    static Path bare(String codec) throws IOException {
         return Fixtures.ffmpeg("caf", List.of("-f", "lavfi", "-i", TagFixtures.AUDIO), List.of("-c:a", codec,
                 "-map_metadata", "-1", "-fflags", "+bitexact"));
     }
@@ -165,7 +165,7 @@ class CafTagsTest {
 
     @Test
     @DisplayName("refuses pictures, which CAF cannot store")
-    void refuses() {
+    void refuses() throws IOException {
         var file = Fixtures.read(bare("pcm_s16le"));
         assertThrows(MediaException.Unsupported.class, () -> TagEditor.write(file, TagFixtures.sample(),
                 TagWriteOptions.defaults()));

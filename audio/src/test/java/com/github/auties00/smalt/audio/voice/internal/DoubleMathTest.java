@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.voice.internal;
 
 import com.github.auties00.smalt.audio.voice.WasmApmOracle;
+import java.io.IOException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -23,7 +24,7 @@ class DoubleMathTest {
     private static WasmApmOracle.Libm libm;
 
     @BeforeAll
-    static void open() {
+    static void open() throws IOException {
         libm = new WasmApmOracle.Libm();
     }
 

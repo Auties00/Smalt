@@ -4,7 +4,6 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
@@ -156,24 +155,20 @@ public final class SparseMedia {
      * @param file the file
      * @return the file
      */
-    public Path save(Path file) {
-        try {
-            Files.deleteIfExists(file);
-            try (var channel = FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
-                    StandardOpenOption.SPARSE)) {
-                for (Map.Entry<Long, byte[]> entry : pages.entrySet()) {
-                    var position = entry.getKey() * PAGE;
-                    var length = (int) Math.min(PAGE, size - position);
-                    channel.write(ByteBuffer.wrap(entry.getValue(), 0, length), position);
-                }
-                if (channel.size() < size) {
-                    channel.write(ByteBuffer.wrap(new byte[1]), size - 1);
-                }
+    public Path save(Path file) throws IOException {
+        Files.deleteIfExists(file);
+        try (var channel = FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
+                StandardOpenOption.SPARSE)) {
+            for (Map.Entry<Long, byte[]> entry : pages.entrySet()) {
+                var position = entry.getKey() * PAGE;
+                var length = (int) Math.min(PAGE, size - position);
+                channel.write(ByteBuffer.wrap(entry.getValue(), 0, length), position);
             }
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            if (channel.size() < size) {
+                channel.write(ByteBuffer.wrap(new byte[1]), size - 1);
+            }
         }
+        return file;
     }
 
     /** A seekable sink into the file. */

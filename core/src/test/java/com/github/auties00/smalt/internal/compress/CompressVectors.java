@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.internal.compress;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -44,17 +43,17 @@ public final class CompressVectors {
      * @param format {@code bzip2} or {@code lzo}
      * @return the vectors, in manifest order
      */
-    public static List<Vector> of(String format) {
+    public static List<Vector> of(String format) throws IOException {
         var directory = DIRECTORY.resolve(format);
-        try {
-            return Files.readAllLines(directory.resolve("files.tsv")).stream()
-                    .filter(line -> !line.startsWith("#") && !line.isBlank())
-                    .map(line -> line.split("\t"))
-                    .map(parts -> new Vector(parts[0], Integer.parseInt(parts[1]), parts[2], bytes(directory.resolve(parts[0]))))
-                    .toList();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+        var vectors = new java.util.ArrayList<Vector>();
+        for (var line : Files.readAllLines(directory.resolve("files.tsv"))) {
+            if (line.startsWith("#") || line.isBlank()) {
+                continue;
+            }
+            var parts = line.split("\t");
+            vectors.add(new Vector(parts[0], Integer.parseInt(parts[1]), parts[2], bytes(directory.resolve(parts[0]))));
         }
+        return List.copyOf(vectors);
     }
 
     /**
@@ -64,7 +63,7 @@ public final class CompressVectors {
      * @param name the file name
      * @return the vector
      */
-    public static Vector named(String format, String name) {
+    public static Vector named(String format, String name) throws IOException {
         return of(format).stream().filter(vector -> vector.name().equals(name)).findFirst().orElseThrow();
     }
 
@@ -82,11 +81,7 @@ public final class CompressVectors {
         }
     }
 
-    static byte[] bytes(Path path) {
-        try {
-            return Files.readAllBytes(path);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] bytes(Path path) throws IOException {
+        return Files.readAllBytes(path);
     }
 }

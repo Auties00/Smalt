@@ -10,7 +10,6 @@ import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Throwing;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,7 +28,14 @@ import java.util.function.Supplier;
  * dwebp, digests, libwebp's extra command-line tools, and scratch files.
  */
 final class WebpTestSupport {
-    static final Path SCRATCH = Scratch.directory("webp-scratch");
+    private static Path scratch;
+
+    static synchronized Path scratch() throws IOException {
+        if (scratch == null) {
+            scratch = Scratch.directory("webp-scratch");
+        }
+        return scratch;
+    }
 
     /** Numbers the oracle outputs, keeping their paths short for tools without long-path support. */
     static final java.util.concurrent.atomic.AtomicInteger SCRATCH_COUNTER = new java.util.concurrent.atomic.AtomicInteger();
@@ -143,37 +149,25 @@ final class WebpTestSupport {
         }
     }
 
-    static Path scratch(String name, byte[] data) {
-        try {
-            Files.createDirectories(SCRATCH);
-            var file = SCRATCH.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path scratch(String name, byte[] data) throws IOException {
+        Files.createDirectories(scratch());
+        var file = scratch().resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /** Returns a path in the scratch directory, creating the directory. */
-    static Path scratchPath(String name) {
-        try {
-            Files.createDirectories(SCRATCH);
-            return SCRATCH.resolve(name);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path scratchPath(String name) throws IOException {
+        Files.createDirectories(scratch());
+        return scratch().resolve(name);
     }
 
-    static byte[] readFile(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] readFile(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /** Decodes a file with dwebp to PAM RGBA pixels (skipping when dwebp is absent). */
-    static byte[] dwebpRgba(Path file) {
+    static byte[] dwebpRgba(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.DWEBP);
         var out = scratchPath("dw" + SCRATCH_COUNTER.incrementAndGet() + ".pam");
         Oracle.run(Oracle.Tool.DWEBP, Duration.ofMinutes(2), List.of(file.toString(), "-pam", "-o", out.toString()));
@@ -186,7 +180,7 @@ final class WebpTestSupport {
     }
 
     /** Runs an extra tool, skipping when it is absent, and returns stdout+stderr; fails on a non-zero exit. */
-    static String runTool(String name, List<String> arguments) {
+    static String runTool(String name, List<String> arguments) throws IOException {
         var executable = tool(name);
         Oracle.assume(name);
         var command = new ArrayList<String>();
@@ -204,8 +198,6 @@ final class WebpTestSupport {
                 throw new AssertionError(name + " exited with " + process.exitValue() + ": " + command + "\n" + output);
             }
             return output;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);

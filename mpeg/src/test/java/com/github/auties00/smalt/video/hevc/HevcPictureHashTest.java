@@ -11,7 +11,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -43,7 +42,7 @@ class HevcPictureHashTest {
             return name;
         }
 
-        byte[] stream() {
+        byte[] stream() throws IOException {
             try (var input = HevcPictureHashTest.class.getResourceAsStream("hash/" + name + ".hevc")) {
                 if (input == null) {
                     throw new IllegalStateException("missing vector " + name);
@@ -51,13 +50,11 @@ class HevcPictureHashTest {
                 var data = input.readAllBytes();
                 assertEquals(streamSha256, sha256(data), name + " stream");
                 return data;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
     }
 
-    static Stream<Vector> vectors() {
+    static Stream<Vector> vectors() throws IOException {
         try (var input = HevcPictureHashTest.class.getResourceAsStream("hash/hash.tsv")) {
             var vectors = new ArrayList<Vector>();
             for (var line : new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\n")) {
@@ -69,8 +66,6 @@ class HevcPictureHashTest {
                         columns[3], columns[4]));
             }
             return vectors.stream();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -84,7 +79,7 @@ class HevcPictureHashTest {
         assertEquals(vector.decodedSha256(), sha256(decoded), vector + " decoded");
     }
 
-    static Stream<Arguments> components() {
+    static Stream<Arguments> components() throws IOException {
         return vectors().flatMap(vector -> {
             var count = vector.name().contains("-400-") ? 1 : 3;
             return IntStream.range(0, count).mapToObj(component -> Arguments.of(vector, component));
@@ -94,7 +89,7 @@ class HevcPictureHashTest {
     @ParameterizedTest(name = "{0} component {1}")
     @MethodSource("components")
     @DisplayName("reports the hash of a color component altered by one bit as a mismatch")
-    void altered(Vector vector, int component) {
+    void altered(Vector vector, int component) throws IOException {
         var nals = new ArrayList<>(HevcTestStreams.splitAnnexB(vector.stream()));
         var length = switch (vector.hashType()) {
             case 1 -> 16;

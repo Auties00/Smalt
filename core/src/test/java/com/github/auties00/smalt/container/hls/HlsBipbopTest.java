@@ -13,7 +13,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,30 +45,26 @@ class HlsBipbopTest {
     private static Path tree;
 
     /** Rebuilds the stream tree once: every vector at its path, the media playlists cut to their hosted segments. */
-    private static synchronized Path tree() {
+    private static synchronized Path tree() throws IOException {
         if (tree != null) {
             return tree;
         }
         var root = Scratch.directory("hls-bipbop");
-        try {
-            for (var name : Conformance.vectors(PREFIX)) {
-                var rest = name.substring(PREFIX.length());
-                var dash = rest.indexOf('-', rest.indexOf('-') + 1);
-                var stream = rest.substring(0, dash);
-                var file = rest.substring(dash + 1);
-                var matcher = DIRECTORY.matcher(file);
-                var relative = matcher.matches() ? matcher.group(1).replace('-', '/') + "/" + matcher.group(2) : file;
-                var target = root.resolve(stream).resolve(relative);
-                Files.createDirectories(target.getParent());
-                Files.copy(Conformance.vector(name), target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        for (var name : Conformance.vectors(PREFIX)) {
+            var rest = name.substring(PREFIX.length());
+            var dash = rest.indexOf('-', rest.indexOf('-') + 1);
+            var stream = rest.substring(0, dash);
+            var file = rest.substring(dash + 1);
+            var matcher = DIRECTORY.matcher(file);
+            var relative = matcher.matches() ? matcher.group(1).replace('-', '/') + "/" + matcher.group(2) : file;
+            var target = root.resolve(stream).resolve(relative);
+            Files.createDirectories(target.getParent());
+            Files.copy(Conformance.vector(name), target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        try (var files = Files.walk(root)) {
+            for (var playlist : files.filter(path -> path.toString().endsWith(".m3u8")).toList()) {
+                cut(playlist);
             }
-            try (var files = Files.walk(root)) {
-                for (var playlist : files.filter(path -> path.toString().endsWith(".m3u8")).toList()) {
-                    cut(playlist);
-                }
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         tree = root;
         return root;
@@ -127,7 +122,7 @@ class HlsBipbopTest {
     }
 
     /** The media playlists of the renditions whose first segments the snapshot holds. */
-    static List<String> renditions() {
+    static List<String> renditions() throws IOException {
         var result = new ArrayList<String>();
         try (var files = Files.walk(tree())) {
             for (var playlist : files.filter(path -> path.getFileName().toString().equals("prog_index.m3u8")
@@ -136,8 +131,6 @@ class HlsBipbopTest {
                     result.add(tree().relativize(playlist).toString().replace('\\', '/'));
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return result;
     }
@@ -168,7 +161,7 @@ class HlsBipbopTest {
     }
 
     /** Returns ffprobe's streams of a playlist that have packets: codec name, codec type and packet count. */
-    private static List<String[]> probe(Path playlist) {
+    private static List<String[]> probe(Path playlist) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(5), List.of("-v", "error",
                 "-allowed_extensions", "ALL", "-count_packets", "-show_entries",
                 "stream=codec_name,codec_type,nb_read_packets", "-of", "csv=p=0", playlist.toString())),

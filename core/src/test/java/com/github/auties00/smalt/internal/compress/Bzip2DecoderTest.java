@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 @DisplayName("bzip2 decoder")
 class Bzip2DecoderTest {
-    static List<CompressVectors.Vector> vectors() {
+    static List<CompressVectors.Vector> vectors() throws IOException {
         return CompressVectors.of("bzip2");
     }
 
@@ -51,7 +51,7 @@ class Bzip2DecoderTest {
 
     @Test
     @DisplayName("covers several blocks, concatenated streams and the randomized block form")
-    void coverage() {
+    void coverage() throws IOException {
         var multi = CompressVectors.named("bzip2", "multi-block-1.bz2");
         assertTrue(multi.size() > 200_000, "level 1 splits the input into three blocks");
         var randomized = CompressVectors.named("bzip2", "randomized.bz2");
@@ -71,7 +71,7 @@ class Bzip2DecoderTest {
 
     @Test
     @DisplayName("decodes a stream inside a larger array and ignores bytes after it")
-    void range() {
+    void range() throws IOException {
         var vector = CompressVectors.named("bzip2", "text-9.bz2");
         var padded = new byte[vector.stream().length + 20];
         System.arraycopy(vector.stream(), 0, padded, 7, vector.stream().length);
@@ -82,7 +82,7 @@ class Bzip2DecoderTest {
 
     @Test
     @DisplayName("rejects a stream whose block or stream CRC does not match")
-    void crc() {
+    void crc() throws IOException {
         var stream = CompressVectors.named("bzip2", "text-9.bz2").stream().clone();
         stream[10] ^= 1;
         var failure = assertThrows(MediaException.Malformed.class,
@@ -107,7 +107,7 @@ class Bzip2DecoderTest {
 
     @Test
     @DisplayName("raises LimitExceeded when the content outgrows the allocation limit")
-    void limit() {
+    void limit() throws IOException {
         var vector = CompressVectors.named("bzip2", "zeros-9.bz2");
         var limits = MediaLimits.builder().maxBytes(100_000).build();
         assertThrows(MediaException.LimitExceeded.class,
@@ -117,7 +117,7 @@ class Bzip2DecoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("rejects every truncation with Malformed")
-    void truncated(CompressVectors.Vector vector) {
+    void truncated(CompressVectors.Vector vector) throws IOException {
         var stream = vector.stream();
         var step = Math.max(1, stream.length / 97);
         // a cut inside the header of the second of two streams leaves bytes that start no stream, which are ignored
@@ -135,7 +135,7 @@ class Bzip2DecoderTest {
 
     @Test
     @DisplayName("fails damaged streams only with a MediaException")
-    void damaged() {
+    void damaged() throws IOException {
         var random = new Random(3);
         var limits = MediaLimits.builder().maxBytes(4 << 20).build();
         for (var vector : vectors()) {

@@ -36,7 +36,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -60,12 +59,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("JPEG gain maps")
 class JpegGainMapTest {
-    static byte[] vector(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] vector(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector(name));
     }
 
     /** A smooth sRGB picture with saturated and dark regions. */

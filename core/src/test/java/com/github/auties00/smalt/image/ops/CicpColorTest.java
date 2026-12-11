@@ -14,6 +14,7 @@ import com.github.auties00.smalt.internal.color.TransferFunction;
 import com.github.auties00.smalt.internal.color.YcbcrModel;
 import com.github.auties00.smalt.internal.color.YcgcoR;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -817,7 +818,8 @@ class CicpColorTest {
         @ParameterizedTest(name = "{0} {1} {2}")
         @MethodSource("oracleDescriptions")
         @DisplayName("R'G'B' to 12-bit Y'CbCr matches zimg within one code value")
-        void forward(MatrixCoefficients matrix, TransferCharacteristics transfer, ColorPrimaries primaries) {
+        void forward(MatrixCoefficients matrix, TransferCharacteristics transfer, ColorPrimaries primaries)
+                throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var color = new ColorInfo(matrix, ColorRange.LIMITED, primaries, transfer);
             var rgba = pattern(false);
@@ -838,7 +840,8 @@ class CicpColorTest {
         @ParameterizedTest(name = "{0} {1} {2}")
         @MethodSource("oracleDescriptions")
         @DisplayName("12-bit Y'CbCr to R'G'B' matches zimg within half a 12-bit step or 0.2% of the linear light")
-        void inverse(MatrixCoefficients matrix, TransferCharacteristics transfer, ColorPrimaries primaries) {
+        void inverse(MatrixCoefficients matrix, TransferCharacteristics transfer, ColorPrimaries primaries)
+                throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var color = new ColorInfo(matrix, ColorRange.LIMITED, primaries, transfer);
             var yuvRaw = Pictures.ffmpeg(input(pattern(false), matrix, transfer), linearInput(matrix) ? "gbrpf32le"
@@ -894,7 +897,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("the oracle itself distinguishes the constant-luminance matrix from BT.2020 non-constant")
-        void oracleSensitivity() {
+        void oracleSensitivity() throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var rgba = pattern(false);
             var matrix = MatrixCoefficients.BT2020_CL;

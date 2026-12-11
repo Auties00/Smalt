@@ -6,7 +6,6 @@ import org.opentest4j.TestAbortedException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -288,9 +287,9 @@ public final class Oracle {
      *
      * @param encoder the encoder name as {@code ffmpeg -encoders} lists it, for example {@code libopencore_amrnb}
      */
-    public static void assumeEncoder(String encoder) {
+    public static void assumeEncoder(String encoder) throws IOException {
         assume(Tool.FFMPEG);
-        if (!Features.ENCODERS.contains(encoder)) {
+        if (!Features.encoders().contains(encoder)) {
             throw missingFeature("the ffmpeg build has no " + encoder + " encoder");
         }
     }
@@ -301,9 +300,9 @@ public final class Oracle {
      *
      * @param filter the filter name as {@code ffmpeg -filters} lists it, for example {@code zscale}
      */
-    public static void assumeFilter(String filter) {
+    public static void assumeFilter(String filter) throws IOException {
         assume(Tool.FFMPEG);
-        if (!Features.FILTERS.contains(filter)) {
+        if (!Features.filters().contains(filter)) {
             throw missingFeature("the ffmpeg build has no " + filter + " filter");
         }
     }
@@ -330,11 +329,26 @@ public final class Oracle {
 
     /** The encoders and filters of the ffmpeg on {@code PATH}, listed once. */
     private static final class Features {
-        static final java.util.Set<String> ENCODERS = list("-encoders");
-        static final java.util.Set<String> FILTERS = list("-filters");
+        private static java.util.Set<String> encoders;
+
+        static synchronized java.util.Set<String> encoders() throws IOException {
+            if (encoders == null) {
+                encoders = list("-encoders");
+            }
+            return encoders;
+        }
+
+        private static java.util.Set<String> filters;
+
+        static synchronized java.util.Set<String> filters() throws IOException {
+            if (filters == null) {
+                filters = list("-filters");
+            }
+            return filters;
+        }
 
         /** Collects the second column of an ffmpeg listing, the component names. */
-        private static java.util.Set<String> list(String option) {
+        private static java.util.Set<String> list(String option) throws IOException {
             var result = execute(executable(Tool.FFMPEG), Duration.ofMinutes(1), null,
                     List.of("-hide_banner", option), null);
             var names = new java.util.HashSet<String>();
@@ -384,7 +398,7 @@ public final class Oracle {
      * @param arguments the command-line arguments
      * @return the captured standard output
      */
-    public static byte[] run(Tool tool, Duration timeout, List<String> arguments) {
+    public static byte[] run(Tool tool, Duration timeout, List<String> arguments) throws IOException {
         return run(tool, timeout, null, arguments);
     }
 
@@ -392,7 +406,7 @@ public final class Oracle {
      * Runs a tool with the given standard input and returns its standard output, failing on a
      * non-zero exit.
      */
-    public static byte[] run(Tool tool, Duration timeout, byte[] stdin, List<String> arguments) {
+    public static byte[] run(Tool tool, Duration timeout, byte[] stdin, List<String> arguments) throws IOException {
         return run(executable(tool), timeout, stdin, arguments);
     }
 
@@ -400,7 +414,8 @@ public final class Oracle {
      * Runs a tool by name with the given standard input and returns its standard output, failing
      * on a non-zero exit; for a tool without a {@link Tool} constant.
      */
-    public static byte[] run(String executable, Duration timeout, byte[] stdin, List<String> arguments) {
+    public static byte[] run(String executable, Duration timeout, byte[] stdin, List<String> arguments)
+            throws IOException {
         assume(executable);
         return run(find(executable).orElseThrow(), timeout, stdin, arguments);
     }
@@ -409,7 +424,7 @@ public final class Oracle {
      * Runs a tool and returns its exit code and both outputs, without failing on a non-zero exit;
      * for tests that inspect the diagnostics of the tool.
      */
-    public static Result execute(Tool tool, Duration timeout, byte[] stdin, List<String> arguments) {
+    public static Result execute(Tool tool, Duration timeout, byte[] stdin, List<String> arguments) throws IOException {
         return execute(executable(tool), timeout, stdin, arguments, null);
     }
 
@@ -423,7 +438,8 @@ public final class Oracle {
      * @param arguments  the command-line arguments
      * @return the exit code and outputs of the last attempt
      */
-    public static Result execute(Path executable, Duration timeout, byte[] stdin, List<String> arguments) {
+    public static Result execute(Path executable, Duration timeout, byte[] stdin, List<String> arguments)
+            throws IOException {
         return execute(executable, timeout, stdin, arguments, null);
     }
 
@@ -431,7 +447,7 @@ public final class Oracle {
      * Runs a tool and returns its standard output followed by its standard error, as one text,
      * failing on a non-zero exit; for tools that report their results on standard error.
      */
-    public static String runMerged(Tool tool, Duration timeout, List<String> arguments) {
+    public static String runMerged(Tool tool, Duration timeout, List<String> arguments) throws IOException {
         var result = execute(executable(tool), timeout, null, arguments, null);
         var text = new String(result.stdout(), java.nio.charset.StandardCharsets.UTF_8) + result.stderr();
         if (result.exitCode() != 0) {
@@ -448,7 +464,8 @@ public final class Oracle {
      *
      * @return the captured standard error
      */
-    public static String run(Tool tool, Duration timeout, List<String> arguments, java.io.OutputStream stdout) {
+    public static String run(Tool tool, Duration timeout, List<String> arguments, java.io.OutputStream stdout)
+            throws IOException {
         var result = execute(executable(tool), timeout, null, arguments, stdout);
         if (result.exitCode() != 0) {
             skipOnMissingFeature(executable(tool), result.stderr());
@@ -464,7 +481,8 @@ public final class Oracle {
         return find(tool).orElseThrow();
     }
 
-    private static byte[] run(Path executable, Duration timeout, byte[] stdin, List<String> arguments) {
+    private static byte[] run(Path executable, Duration timeout, byte[] stdin, List<String> arguments)
+            throws IOException {
         var result = execute(executable, timeout, stdin, arguments, null);
         if (result.exitCode() != 0) {
             skipOnMissingFeature(executable, result.stderr());
@@ -495,7 +513,7 @@ public final class Oracle {
      * the full 300 seconds. A crash or hang that repeats, or one of another tool, is returned or thrown as it is.
      */
     private static Result execute(Path executable, Duration timeout, byte[] stdin, List<String> arguments,
-                                  java.io.OutputStream stdout) {
+                                  java.io.OutputStream stdout) throws IOException {
         var name = executable.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
         var repeatable = stdout == null && (name.startsWith("ffmpeg") || name.startsWith("ffprobe"));
         for (var attempt = 1; ; attempt++) {
@@ -536,7 +554,7 @@ public final class Oracle {
      * full pipe; {@code stdout}, when given, receives the standard output instead of the result.
      */
     private static Result executeOnce(Path executable, Duration timeout, byte[] stdin, List<String> arguments,
-                                      java.io.OutputStream stdout) {
+                                      java.io.OutputStream stdout) throws IOException {
         var command = new ArrayList<String>();
         command.add(executable.toString());
         command.addAll(arguments);
@@ -560,8 +578,6 @@ public final class Oracle {
             var result = new Result(process.exitValue(), out.bytes(), err.result());
             process = null;
             return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);
@@ -577,7 +593,7 @@ public final class Oracle {
      * Decodes the first video stream (or image) of a file to raw frames in the given ffmpeg
      * pixel format, for example {@code rgba}, {@code yuv420p} or {@code gray}.
      */
-    public static byte[] decodeVideo(Path input, String pixelFormat, int maxFrames) {
+    public static byte[] decodeVideo(Path input, String pixelFormat, int maxFrames) throws IOException {
         return decodeVideo(input, List.of(), pixelFormat, maxFrames);
     }
 
@@ -586,7 +602,8 @@ public final class Oracle {
      * arguments placed before {@code -i}, such as {@code -c:v libaom-av1} to pick a decoder or
      * {@code -f h264} to force the input format.
      */
-    public static byte[] decodeVideo(Path input, List<String> inputArguments, String pixelFormat, int maxFrames) {
+    public static byte[] decodeVideo(Path input, List<String> inputArguments, String pixelFormat, int maxFrames)
+            throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(inputArguments);
         arguments.addAll(List.of("-i", input.toString(), "-map", "0:v:0"));
@@ -601,7 +618,7 @@ public final class Oracle {
      * Decodes the first audio stream of a file to interleaved 32-bit little-endian float PCM at
      * its native rate and channel count.
      */
-    public static float[] decodeAudio(Path input) {
+    public static float[] decodeAudio(Path input) throws IOException {
         return decodeAudio(input, List.of());
     }
 
@@ -609,7 +626,7 @@ public final class Oracle {
      * Decodes the first audio stream of a file to interleaved 32-bit little-endian float PCM, with
      * extra ffmpeg arguments placed before {@code -i}.
      */
-    public static float[] decodeAudio(Path input, List<String> inputArguments) {
+    public static float[] decodeAudio(Path input, List<String> inputArguments) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(inputArguments);
         arguments.addAll(List.of("-i", input.toString(), "-map", "0:a:0", "-f", "f32le", "-"));
@@ -622,7 +639,7 @@ public final class Oracle {
     /**
      * Returns ffprobe's JSON description of the streams and format of a file.
      */
-    public static String probe(Path input) {
+    public static String probe(Path input) throws IOException {
         return new String(run(Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error", "-print_format", "json",
                 "-show_format", "-show_streams", input.toString())), java.nio.charset.StandardCharsets.UTF_8);
     }
@@ -632,7 +649,7 @@ public final class Oracle {
      * and fully decodes every stream of it with ffmpeg, failing if a validator finds a problem or ffmpeg reports any
      * error; the conformance check for muxer and encoder output.
      */
-    public static void assertDecodesCleanly(Path input) {
+    public static void assertDecodesCleanly(Path input) throws IOException {
         com.github.auties00.smalt.testkit.validate.Validators.assertValid(input);
         assertFfmpegDecodes(input);
     }
@@ -641,7 +658,7 @@ public final class Oracle {
      * Fully decodes every stream of a file with ffmpeg, failing if ffmpeg reports any error, without the container
      * validators of {@link #assertDecodesCleanly(Path)}.
      */
-    public static void assertFfmpegDecodes(Path input) {
+    public static void assertFfmpegDecodes(Path input) throws IOException {
         run(Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-xerror", "-i", input.toString(), "-f", "null", "-"));
     }
 

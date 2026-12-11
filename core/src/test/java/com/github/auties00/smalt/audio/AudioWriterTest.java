@@ -374,7 +374,7 @@ class AudioWriterTest {
         return validated(container.extension(), sink.toByteArray());
     }
 
-    private static byte[] validated(String extension, byte[] data) {
+    private static byte[] validated(String extension, byte[] data) throws IOException {
         Validators.assertValid("audio-writer-" + OUTPUTS.incrementAndGet() + "." + extension, data);
         return data;
     }

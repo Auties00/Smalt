@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * unknown length that delivers data in small chunks as from a plain byte array.
  */
 class UnsizedSourceTest {
-    static Stream<Arguments> demuxers() {
+    static Stream<Arguments> demuxers() throws IOException {
         return Stream.of(
                 Arguments.of("wav", Fixtures.tone("wav", 440, 44100, 2, 0.5, List.of("-c:a", "pcm_s16le")),
                         (Throwing.Function<MediaSource, Demuxer>) WavDemuxer::new),

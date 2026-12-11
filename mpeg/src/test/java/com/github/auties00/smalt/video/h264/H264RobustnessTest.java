@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,7 +51,7 @@ class H264RobustnessTest {
             return name;
         }
 
-        byte[] bytes() {
+        byte[] bytes() throws IOException {
             if (resource != null) {
                 if (resource.startsWith("chroma422/")) {
                     return H264Chroma422Test.resource(resource.substring("chroma422/".length()));
@@ -69,7 +70,7 @@ class H264RobustnessTest {
             return Fixtures.read(Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=128x96:rate=25"), output));
         }
 
-        List<List<byte[]>> units() {
+        List<List<byte[]>> units() throws IOException {
             return H264TestStreams.accessUnits(H264TestStreams.nalUnits(bytes()));
         }
     }
@@ -331,7 +332,7 @@ class H264RobustnessTest {
     @ParameterizedTest(name = "{0}, {1} threads")
     @MethodSource("configurations")
     @DisplayName("survives corrupt length prefixes and configuration records")
-    void lengthPrefixes(Source source, int threads) {
+    void lengthPrefixes(Source source, int threads) throws IOException {
         var units = source.units();
         var nals = units.stream().flatMap(List::stream).toList();
         assertTimeoutPreemptively(LIMIT, () -> {
@@ -415,7 +416,7 @@ class H264RobustnessTest {
 
     @Test
     @DisplayName("probing mutated and random input raises only MediaException")
-    void probe() {
+    void probe() throws IOException {
         var nals = sources().toList().get(1).units().stream().flatMap(List::stream).toList();
         var sps = nals.stream().filter(nal -> (nal[0] & 0x1F) == 7).findFirst().orElseThrow();
         var record = H264TestStreams.avcC(nals, 4, true);
@@ -480,7 +481,7 @@ class H264RobustnessTest {
 
     @Test
     @DisplayName("slices without parameter sets are rejected as malformed")
-    void missingParameterSets() {
+    void missingParameterSets() throws IOException {
         var units = sources().findFirst().orElseThrow().units();
         var slices = units.stream().flatMap(List::stream).filter(nal -> (nal[0] & 0x1F) == 5 || (nal[0] & 0x1F) == 1).toList();
         var track = H264TestStreams.track(Optional.empty(), Optional.empty());

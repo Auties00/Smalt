@@ -29,7 +29,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -85,23 +84,15 @@ class ReferenceImageDecodeTest {
         return RgbaPicture.of(WIDTH, HEIGHT, WIDTH * 4, pixels, alpha);
     }
 
-    static Path save(String name, byte[] data) {
-        try {
-            Files.createDirectories(DIRECTORY);
-            var file = DIRECTORY.resolve(name);
-            Files.write(file, data);
-            return file.toAbsolutePath();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path save(String name, byte[] data) throws IOException {
+        Files.createDirectories(DIRECTORY);
+        var file = DIRECTORY.resolve(name);
+        Files.write(file, data);
+        return file.toAbsolutePath();
     }
 
-    static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /** Returns the RGBA samples of a decoded picture, without row padding; RGB and gray gain an opaque alpha. */
@@ -209,7 +200,7 @@ class ReferenceImageDecodeTest {
     }
 
     /** Decodes a file with ffmpeg's decoder of its format into tight RGBA frames. */
-    static byte[] ffmpegRgba(Path file, int frames) {
+    static byte[] ffmpegRgba(Path file, int frames) throws IOException {
         return Oracle.decodeVideo(file, "rgba", frames);
     }
 
@@ -271,13 +262,13 @@ class ReferenceImageDecodeTest {
         return out;
     }
 
-    static byte[] dwebp(Path file) {
+    static byte[] dwebp(Path file) throws IOException {
         var out = file.resolveSibling(file.getFileName() + ".pam");
         Oracle.run(Oracle.Tool.DWEBP, Duration.ofMinutes(1), List.of(file.toString(), "-pam", "-o", out.toString()));
         return pnm(read(out));
     }
 
-    static byte[] djpegLuma(Path file) {
+    static byte[] djpegLuma(Path file) throws IOException {
         return Arrays.copyOf(pnmGray(Oracle.run(Oracle.Tool.DJPEG, Duration.ofMinutes(1), List.of("-dct", "int",
                 "-grayscale", "-pnm", file.toString()))), WIDTH * HEIGHT);
     }
@@ -291,7 +282,7 @@ class ReferenceImageDecodeTest {
         return out;
     }
 
-    static byte[] pngdump(Path file) {
+    static byte[] pngdump(Path file) throws IOException {
         return Oracle.run(Oracle.Tool.PNGDUMP, Duration.ofMinutes(1), List.of("pixels", file.toString()));
     }
 

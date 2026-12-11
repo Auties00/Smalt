@@ -19,7 +19,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,28 +38,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TsIntegrationTest {
     private static final Path OUTPUT = Path.of("target", "ts-integration");
 
-    private static Path video(String extension, List<String> options) {
+    private static Path video(String extension, List<String> options) throws IOException {
         return Fixtures.ffmpeg(extension, List.of(
                 "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=2",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2"), options);
     }
 
-    private static Path save(String name, byte[] data) {
-        try {
-            Files.createDirectories(OUTPUT);
-            var file = OUTPUT.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path save(String name, byte[] data) throws IOException {
+        Files.createDirectories(OUTPUT);
+        var file = OUTPUT.resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     private static String path(Path file) {
         return file.toAbsolutePath().toString().replace('\\', '/');
     }
 
-    private static List<String> streams(Path file) {
+    private static List<String> streams(Path file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error", "-count_frames",
                 "-show_entries", "stream=codec_name,nb_read_frames", "-of", "csv=p=0", path(file))), StandardCharsets.UTF_8);
         // a transport stream lists its streams once per program and once on their own

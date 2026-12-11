@@ -43,7 +43,7 @@ class SubtitleFfmpegDifferentialTest {
             SubtitleCue.of(3_000_000, 4_000_000, "Caf\u00E9 & <i>more</i>"),
             SubtitleCue.of(6_120_000, 7_000_000, "\u3053\u3093\u306B\u3061\u306F"));
 
-    private static byte[] ffmpeg(List<String> arguments) {
+    private static byte[] ffmpeg(List<String> arguments) throws IOException {
         var all = new ArrayList<>(List.of("-v", "error", "-xerror"));
         all.addAll(arguments);
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), all);

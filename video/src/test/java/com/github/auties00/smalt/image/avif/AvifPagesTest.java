@@ -57,7 +57,7 @@ class AvifPagesTest {
         return tile((index % 2) * 64, (index / 2) * 64, "yuv420p");
     }
 
-    private static Planes reference(Coded coded) {
+    private static Planes reference(Coded coded) throws IOException {
         return AvifReference.decode(coded.payload(), coded.width(), coded.height(), ChromaFormat.YUV420, 8);
     }
 

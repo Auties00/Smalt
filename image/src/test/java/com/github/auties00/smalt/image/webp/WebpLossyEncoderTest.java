@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * input. Every test needs the VP8 encoder and is skipped until the VP8 workstream is merged.
  */
 class WebpLossyEncoderTest {
-    static RgbaPicture opaque() {
+    static RgbaPicture opaque() throws IOException {
         return WebpLosslessEncoderTest.Source.OPAQUE.picture();
     }
 
@@ -38,7 +39,7 @@ class WebpLossyEncoderTest {
         return rgb;
     }
 
-    static byte[] cwebp(WebpLosslessEncoderTest.Source source, String name, List<String> flags) {
+    static byte[] cwebp(WebpLosslessEncoderTest.Source source, String name, List<String> flags) throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var out = WebpTestSupport.scratchPath(name);
         var arguments = new java.util.ArrayList<>(List.of("-quiet"));

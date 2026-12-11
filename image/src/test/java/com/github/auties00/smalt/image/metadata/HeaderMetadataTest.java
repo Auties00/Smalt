@@ -36,7 +36,7 @@ class HeaderMetadataTest {
     }
 
     /** {@return the value exiftool prints for one tag, or null when it prints none} */
-    private static String exiftool(String file, String tag) {
+    private static String exiftool(String file, String tag) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1),
                 List.of("-b", "-charset", "UTF8", "-" + tag, file)), StandardCharsets.UTF_8);
         return output.isEmpty() ? null : output;
@@ -110,7 +110,7 @@ class HeaderMetadataTest {
                     .text(Map.of("Artist", "Grace Hopper", "Copyright", "public domain"))
                     .build());
             var tags = MetadataSupport.exiftoolRead(edited, "text.tif");
-            assertEquals("one\ntwo", exiftool(MetadataSupport.DIRECTORY.resolve("text.tif").toString(),
+            assertEquals("one\ntwo", exiftool(MetadataSupport.directory().resolve("text.tif").toString(),
                     "IFD0:ImageDescription"));
             assertEquals("Grace Hopper", tags.get("IFD0:Artist"));
             assertEquals("public domain", tags.get("IFD0:Copyright"));

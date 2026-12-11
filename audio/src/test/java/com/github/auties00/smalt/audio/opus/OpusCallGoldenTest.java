@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.opus;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamDecoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -28,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code tools/testdata/opus-oracle/call.c}; {@code call_goldens.py} next to it prints the lines below.
  */
 class OpusCallGoldenTest {
-    static short[] input(String name) {
+    static short[] input(String name) throws IOException {
         if (!name.equals("gated16k")) {
             return OpusEncoderGoldenTest.input(name);
         }

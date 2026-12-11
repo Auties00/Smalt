@@ -42,7 +42,7 @@ class OpusAmbisonicRemuxTest {
     private static final Map<String, Throwing.Function<MediaSink, Muxer>> MUXERS = Map.of(
             "ogg", OggMuxer::new, "mkv", MatroskaMuxer::new, "mp4", Mp4Muxer::new);
 
-    private static Path family2(int channels) {
+    private static Path family2(int channels) throws IOException {
         var pan = new StringBuilder("pan=" + channels + "C");
         for (var c = 0; c < channels; c++) {
             pan.append("|c").append(c).append('=').append(1.0 / (c + 1)).append("*c0");

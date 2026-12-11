@@ -24,6 +24,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import java.util.zip.ZipException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -161,21 +161,19 @@ class LosslessVariantsTest {
         // Components A to D of every T.83 stream: identifiers in frame order and sampling factors of 255x257 samples
         private static final int[][] FACTORS = {{1, 1}, {1, 2}, {3, 1}, {1, 4}};
 
-        static byte[] entry(String name) {
+        static byte[] entry(String name) throws IOException, ZipException {
             var archive = Conformance.vector("itu-t83-data-files.zip");
             try (var zip = new ZipFile(archive.toFile())) {
                 var entry = zip.getEntry(name);
                 try (var input = zip.getInputStream(entry)) {
                     return input.readAllBytes();
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
 
         // The reference samples of components A to D: T83_encoder_8 for the 8-bit streams, and the 16-bit
         // big-endian files of the process directory for the 16-bit ones.
-        static int[][] reference(String directory, int precision) {
+        static int[][] reference(String directory, int precision) throws IOException {
             var out = new int[4][];
             for (var c = 0; c < 4; c++) {
                 var letter = (char) ('A' + c);
@@ -204,7 +202,7 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{1}")
         @MethodSource("streams")
         @DisplayName("decode to their reference samples, every component at its own size")
-        void samples(String directory, String stream, int precision) {
+        void samples(String directory, String stream, int precision) throws IOException {
             var jpeg = entry(directory + "/" + stream + ".JPG");
             var expected = reference(directory, precision);
             var decoded = decodeComponents(jpeg);
@@ -244,7 +242,7 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{1}")
         @MethodSource("streams")
         @DisplayName("are what the test encoder writes for their samples and parameters, entropy-coded byte for byte")
-        void reencoded(String directory, String stream, int precision) {
+        void reencoded(String directory, String stream, int precision) throws IOException {
             var jpeg = entry(directory + "/" + stream + ".JPG");
             var arithmetic = stream.startsWith("P");
             var scans = switch (stream) {
@@ -1275,7 +1273,7 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{0}, pred {1}")
         @MethodSource("ffmpegSettings")
         @DisplayName("ffmpeg's ljpeg encoder's subsampled frames decode to the planes it was given")
-        void ffmpeg(String pixelFormat, int prediction, int[][] factors) {
+        void ffmpeg(String pixelFormat, int prediction, int[][] factors) throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 38;
             var height = 22;
@@ -1309,18 +1307,16 @@ class LosslessVariantsTest {
     @Nested
     @DisplayName("committed vectors")
     class Committed {
-        static byte[] vector(String name) {
+        static byte[] vector(String name) throws IOException {
             try (var input = LosslessVariantsTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/image/jpeg/lossless/variants/" + name)) {
                 return input.readAllBytes();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
 
         @Test
         @DisplayName("are the files variants.sha256 pins")
-        void pinned() throws java.security.NoSuchAlgorithmException {
+        void pinned() throws IOException, java.security.NoSuchAlgorithmException {
             var lines = new String(vector("variants.sha256"), StandardCharsets.US_ASCII).lines()
                     .filter(line -> !line.isBlank()).toList();
             assertEquals(5, lines.size());

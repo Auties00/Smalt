@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.internal.sei.ViewingSeiCases;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.video.VideoFrame;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +21,7 @@ class H264ViewingSeiTest {
         return H264SeiTest.decode(stream, H264DecoderOptions.defaults(), new ArrayList<>());
     }
 
-    private static byte[] stream(int frames, String parameters) {
+    private static byte[] stream(int frames, String parameters) throws IOException {
         return Fixtures.read(H264SeiTest.x264("64x64", frames, List.of("-x264-params", parameters)));
     }
 

@@ -74,7 +74,7 @@ class TestkitTest {
 
     @Test
     @DisplayName("finds tools by name and runs ffmpeg with its streaming and non-failing runners when installed")
-    void oracle() {
+    void oracle() throws IOException {
         assertFalse(Oracle.find("smalt-no-such-tool").isPresent());
         if (Oracle.find(Oracle.Tool.FFMPEG).isEmpty()) {
             return;

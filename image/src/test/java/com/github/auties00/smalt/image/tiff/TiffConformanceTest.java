@@ -64,11 +64,11 @@ class TiffConformanceTest {
             Map.entry("off_luv32.tif", "tiff sgilog compression"),
             Map.entry("text.tif", "tiff thunderscan compression"));
 
-    static Stream<String> pics() {
+    static Stream<String> pics() throws IOException {
         return LibTiff.pics().keySet().stream().filter(name -> name.endsWith(".tif")).sorted();
     }
 
-    static Stream<String> suite() {
+    static Stream<String> suite() throws IOException {
         return LibTiff.sources().keySet().stream().filter(name -> name.endsWith(".tif") || name.endsWith(".tiff"))
                 .filter(name -> !name.startsWith("test_ifd_loop") && !name.equals("tiff_with_subifd_chain.tif"))
                 .sorted();
@@ -131,7 +131,7 @@ class TiffConformanceTest {
         }
     }
 
-    static Stream<String> depths() {
+    static Stream<String> depths() throws IOException {
         return pics().filter(name -> name.startsWith("flower-") && !name.contains("palette"));
     }
 

@@ -12,7 +12,6 @@ import com.github.auties00.smalt.video.hevc.internal.HevcSps;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -185,7 +184,7 @@ final class HevcToolsHarness {
      * @param pictures the number of pictures whose hashes must verify
      * @return the decoded samples in output order
      */
-    static byte[] hm(String name, byte[] annexB, int pictures) {
+    static byte[] hm(String name, byte[] annexB, int pictures) throws IOException {
         Oracle.assume(Oracle.Tool.HMDEC);
         var stream = HevcEncoderHarness.write(name + ".hevc", annexB);
         var output = stream.resolveSibling(name + ".yuv");
@@ -197,10 +196,6 @@ final class HevcToolsHarness {
         // TAppDecoder logs one "POC ..." line per picture, ending in "[MD5:<hashes>,(OK)]" when the hashes verify
         var verified = log.lines().filter(line -> line.startsWith("POC") && line.contains(",(OK)]")).count();
         assertEquals(pictures, verified, name + ": verified hashes in " + log);
-        try {
-            return Files.readAllBytes(output);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        return Files.readAllBytes(output);
     }
 }

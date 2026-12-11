@@ -1,10 +1,12 @@
 package com.github.auties00.smalt.audio.opus;
 
+import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -211,11 +213,11 @@ class OpusEncoderGoldenTest {
     }
 
     /** Returns one of the deterministic inputs, as interleaved 16-bit samples. */
-    static short[] input(String name) {
-        return INPUTS.computeIfAbsent(name, OpusEncoderGoldenTest::build);
+    static short[] input(String name) throws IOException {
+        return Caches.get(INPUTS, name, OpusEncoderGoldenTest::build);
     }
 
-    private static short[] vector(int n) {
+    private static short[] vector(int n) throws IOException {
         return OpusVectors.readPcm16(OpusVectors.directory().resolve(String.format("testvector%02d.dec", n)));
     }
 
@@ -241,7 +243,7 @@ class OpusEncoderGoldenTest {
         return out;
     }
 
-    private static short[] build(String name) {
+    private static short[] build(String name) throws IOException {
         return switch (name) {
             case "speech16k" -> take(vector(3), 3, 1, 10);
             case "speech8k" -> take(vector(3), 6, 1, 10);

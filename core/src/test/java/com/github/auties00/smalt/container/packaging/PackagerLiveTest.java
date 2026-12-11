@@ -243,7 +243,7 @@ class PackagerLiveTest {
      * Returns an H.264 encode of 10 seconds at 30 frames per second with key frames at 0 to 3 seconds and from 5
      * seconds on, so that one-second segments are followed by a two-second one.
      */
-    private static Path irregular() {
+    private static Path irregular() throws IOException {
         return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=10"),
                 List.of("-c:v", "libx264", "-b:v", "150k", "-g", "300", "-keyint_min", "300", "-sc_threshold", "0",
                         "-bf", "0", "-force_key_frames", "0,1,2,3,5,6,7,8,9"));
@@ -296,7 +296,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("fix an automatic target with the first version and reject the longer segment that follows")
-        void automatic() {
+        void automatic() throws IOException {
             var directory = Presentations.directory("target-automatic");
             var output = recording(directory);
             var failure = assertThrows(MediaException.Unsupported.class, () -> pack(output, PackagingOptions.hls()

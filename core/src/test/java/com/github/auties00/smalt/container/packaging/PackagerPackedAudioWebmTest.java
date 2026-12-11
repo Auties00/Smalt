@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -59,7 +58,7 @@ class PackagerPackedAudioWebmTest {
     private static final byte[] KEY_ID = HexFormat.of().parseHex("0f0e0d0c0b0a09080706050403020100");
     private static final long SEGMENT_MICROS = 2_000_000;
 
-    private static Path h264(String size, String rate) {
+    private static Path h264(String size, String rate) throws IOException {
         return Fixtures.ffmpeg("mp4", List.of(
                 "-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=30:duration=7",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=7"),
@@ -67,7 +66,7 @@ class PackagerPackedAudioWebmTest {
                         "-bf", "2", "-c:a", "aac", "-ac", "2", "-b:a", "96k"));
     }
 
-    private static Path vp9(String size, String rate) {
+    private static Path vp9(String size, String rate) throws IOException {
         return Fixtures.ffmpeg("webm", List.of(
                 "-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=30:duration=7",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=7"),
@@ -95,32 +94,24 @@ class PackagerPackedAudioWebmTest {
         }
     }
 
-    private static void deleteAll(Path directory) {
-        try {
-            if (Files.isDirectory(directory)) {
-                try (var files = Files.list(directory)) {
-                    for (var file : files.toList()) {
-                        Files.delete(file);
-                    }
+    private static void deleteAll(Path directory) throws IOException {
+        if (Files.isDirectory(directory)) {
+            try (var files = Files.list(directory)) {
+                for (var file : files.toList()) {
+                    Files.delete(file);
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static byte[] bytes(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] bytes(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /**
      * Runs ffmpeg on a file, playlist or manifest, decoding every stream, and returns what it printed at a level.
      */
-    private static String ffmpegLog(Path manifest, String level) {
+    private static String ffmpegLog(Path manifest, String level) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var command = new ArrayList<>(List.of(Oracle.find(Oracle.Tool.FFMPEG).orElseThrow().toString(), "-hide_banner",
                 "-nostdin", "-v", level, "-xerror"));
@@ -135,8 +126,6 @@ class PackagerPackedAudioWebmTest {
             var text = output.toString(StandardCharsets.UTF_8);
             assertEquals(0, process.exitValue(), "ffmpeg failed:\n" + text);
             return text;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new AssertionError(exception);
@@ -155,7 +144,7 @@ class PackagerPackedAudioWebmTest {
      * Returns the kinds of message ffmpeg prints at warning level reading a file: each message without the context
      * that prefixes it and without the repetition notes.
      */
-    private static Set<String> warningKinds(Path file) {
+    private static Set<String> warningKinds(Path file) throws IOException {
         var kinds = new TreeSet<String>();
         for (var line : ffmpegLog(file, "warning").split("\\R")) {
             var message = line.replaceFirst("^\\[[^\\]]* @ [0-9a-fA-Fx]+] ", "").trim();
@@ -170,7 +159,7 @@ class PackagerPackedAudioWebmTest {
      * Asserts that ffmpeg reads a playlist or manifest without a warning its sources do not give it too (an encoder
      * may write packets its parser warns about).
      */
-    private static void assertNoNewWarnings(Path manifest, Path... sources) {
+    private static void assertNoNewWarnings(Path manifest, Path... sources) throws IOException {
         var allowed = new TreeSet<String>();
         for (var source : sources) {
             allowed.addAll(warningKinds(source));
@@ -183,7 +172,7 @@ class PackagerPackedAudioWebmTest {
     /**
      * Returns the MD5 of each packet ffmpeg reads of one stream of a file, playlist or manifest.
      */
-    private static List<String> ffmpegPackets(Path file, String stream) {
+    private static List<String> ffmpegPackets(Path file, String stream) throws IOException {
         return ffmpegPackets(file, stream, List.of());
     }
 
@@ -191,7 +180,7 @@ class PackagerPackedAudioWebmTest {
      * Returns the MD5 of each packet ffmpeg reads of one stream of a file, playlist or manifest, through extra
      * output options such as a bitstream filter.
      */
-    private static List<String> ffmpegPackets(Path file, String stream, List<String> extra) {
+    private static List<String> ffmpegPackets(Path file, String stream, List<String> extra) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(input(file));
@@ -213,7 +202,7 @@ class PackagerPackedAudioWebmTest {
      * Checks the ID3 timestamps of the packed audio segments of a media playlist: each segment's is the first one's
      * plus the durations the playlist lists before it, in 90 kHz ticks.
      */
-    private static void assertSegmentTimestamps(Path directory, String playlistName) {
+    private static void assertSegmentTimestamps(Path directory, String playlistName) throws IOException {
         var lines = new String(bytes(directory.resolve(playlistName)), StandardCharsets.UTF_8).split("\n");
         var elapsed = 0.0;
         var duration = 0.0;
@@ -512,7 +501,7 @@ class PackagerPackedAudioWebmTest {
      * Checks that the initialization range and the media ranges of each representation of a byte-range manifest
      * tile its file from the first byte to the last.
      */
-    private static void assertRangesTile(Path directory, String mpd) {
+    private static void assertRangesTile(Path directory, String mpd) throws IOException {
         var files = java.util.regex.Pattern.compile("<Initialization sourceURL=\"([^\"]+)\" range=\"0-(\\d+)\"/>")
                 .matcher(mpd);
         var count = 0;

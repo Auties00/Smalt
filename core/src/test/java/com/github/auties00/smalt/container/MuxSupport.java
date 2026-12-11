@@ -11,7 +11,6 @@ import com.github.auties00.smalt.track.Track;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -28,7 +27,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (every output of {@link #toMemory} and {@link #toStream}) and with ffmpeg.
  */
 public final class MuxSupport {
-    private static final Path DIRECTORY = Scratch.directory("mux-output");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("mux-output");
+        }
+        return directory;
+    }
 
     /** Numbers the outputs written for the validators. */
     private static final java.util.concurrent.atomic.AtomicInteger OUTPUTS = new java.util.concurrent.atomic.AtomicInteger();
@@ -81,25 +87,21 @@ public final class MuxSupport {
     }
 
     /** Validates muxed bytes with the container validators of the test kit and returns them. */
-    public static byte[] validated(String name, byte[] data) {
+    public static byte[] validated(String name, byte[] data) throws IOException {
         Validators.assertValid(name + "-" + OUTPUTS.incrementAndGet() + ".bin", data);
         return data;
     }
 
     /** Writes bytes to a file under {@code target/mux-output} for the external tools. */
-    public static Path save(String name, byte[] data) {
-        try {
-            Files.createDirectories(DIRECTORY);
-            var file = DIRECTORY.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    public static Path save(String name, byte[] data) throws IOException {
+        Files.createDirectories(directory());
+        var file = directory().resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /** Asserts that the container validators accept the output and ffmpeg decodes every stream of it without an error. */
-    public static void assertFfmpegClean(String name, byte[] data) {
+    public static void assertFfmpegClean(String name, byte[] data) throws IOException {
         var file = save(name, data);
         Validators.assertValid(file);
         Oracle.assume(Oracle.Tool.FFMPEG);

@@ -5,7 +5,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +28,7 @@ class SmartCropOracleTest {
         }
     }
 
-    static List<Case> cases() {
+    static List<Case> cases() throws IOException {
         var cases = new ArrayList<Case>();
         for (var line : new String(resource("cases.tsv"), StandardCharsets.UTF_8).split("\n")) {
             if (line.isBlank() || line.startsWith("#")) {
@@ -42,21 +41,19 @@ class SmartCropOracleTest {
         return cases;
     }
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var stream = SmartCropOracleTest.class.getResourceAsStream(ROOT + name)) {
             if (stream == null) {
                 throw new IllegalStateException("missing resource " + name);
             }
             return stream.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("chooses the same crop as smartcrop.js")
-    void matches(Case test) {
+    void matches(Case test) throws IOException {
         var pixels = resource(test.name() + ".bin");
         assertEquals(4 * test.width() * test.height(), pixels.length);
         var position = SmartCrop.attention(pixels, test.width(), test.height(), test.cropWidth(), test.cropHeight());

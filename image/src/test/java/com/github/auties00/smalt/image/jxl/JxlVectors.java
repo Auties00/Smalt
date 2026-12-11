@@ -3,7 +3,6 @@ package com.github.auties00.smalt.image.jxl;
 import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.channels.FileChannel;
@@ -31,13 +30,13 @@ final class JxlVectors {
      * @param peak      the peak error bound
      */
     record Case(String name, String reference, double rmse, double peak) {
-        Path input() {
+        Path input() throws IOException {
             // a level 5 case decodes the input of its level 10 case, with the level 5 tolerances
             var source = name.endsWith("_5") ? name.substring(0, name.length() - 2) : name;
             return Conformance.vector("jxl-conformance-" + source + ".jxl");
         }
 
-        Reference referenceDecode() {
+        Reference referenceDecode() throws IOException {
             return Reference.read(Conformance.vector(reference));
         }
 
@@ -49,7 +48,7 @@ final class JxlVectors {
 
     /** A memory-mapped NumPy float32 array of shape (frames, height, width, channels). */
     record Reference(int frames, int height, int width, int channels, FloatBuffer samples) {
-        static Reference read(Path file) {
+        static Reference read(Path file) throws IOException {
             try (var channel = FileChannel.open(file)) {
                 var map = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()).order(ByteOrder.LITTLE_ENDIAN);
                 var headerLength = (map.get(8) & 0xFF) | ((map.get(9) & 0xFF) << 8);
@@ -64,8 +63,6 @@ final class JxlVectors {
                         .order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
                 return new Reference(Integer.parseInt(shape[0].trim()), Integer.parseInt(shape[1].trim()),
                         Integer.parseInt(shape[2].trim()), Integer.parseInt(shape[3].trim()), samples);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
 
@@ -121,12 +118,8 @@ final class JxlVectors {
         return CASES.stream().filter(test -> test.name().equals(name)).findFirst().orElseThrow();
     }
 
-    static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     private JxlVectors() {

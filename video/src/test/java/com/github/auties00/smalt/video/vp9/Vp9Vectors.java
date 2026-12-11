@@ -347,7 +347,7 @@ final class Vp9Vectors {
         throw new AssertionError();
     }
 
-    static Path stream(String name) {
+    static Path stream(String name) throws IOException {
         return Conformance.vector(name);
     }
 

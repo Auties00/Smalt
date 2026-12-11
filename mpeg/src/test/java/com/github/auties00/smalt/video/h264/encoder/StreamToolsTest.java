@@ -36,7 +36,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -168,7 +167,7 @@ class StreamToolsTest {
     }
 
     /** Decodes an Annex B stream with ffmpeg, strictly, into planar 4:2:0 frames. */
-    static List<byte[]> decodeFfmpeg(String name, byte[] stream, int frameSize) {
+    static List<byte[]> decodeFfmpeg(String name, byte[] stream, int frameSize) throws IOException {
         var decoded = EncoderHarness.decodeStrict(EncoderHarness.write(name + ".264", stream));
         var frames = new ArrayList<byte[]>();
         for (var offset = 0; offset + frameSize <= decoded.length; offset += frameSize) {
@@ -179,7 +178,7 @@ class StreamToolsTest {
     }
 
     /** Decodes an Annex B stream with ffmpeg, accepting decoder warnings, into planar 4:2:0 frames. */
-    static List<byte[]> decodeFfmpegLenient(String name, byte[] stream, int frameSize) {
+    static List<byte[]> decodeFfmpegLenient(String name, byte[] stream, int frameSize) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = EncoderHarness.write(name + ".264", stream);
         var executable = Oracle.find(Oracle.Tool.FFMPEG).orElseThrow();
@@ -195,8 +194,6 @@ class StreamToolsTest {
                 frames.add(Arrays.copyOfRange(output, offset, offset + frameSize));
             }
             return frames;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);

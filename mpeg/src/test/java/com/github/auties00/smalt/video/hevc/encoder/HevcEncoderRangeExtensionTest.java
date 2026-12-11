@@ -24,7 +24,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -458,11 +457,7 @@ class HevcEncoderRangeExtensionTest {
             var verified = log.lines().filter(line -> line.startsWith("POC") && line.contains(",(OK)]")).count();
             assertEquals(pictures.size(), verified, name + ": verified hashes in " + log);
             byte[] reference;
-            try {
-                reference = Files.readAllBytes(output);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            reference = Files.readAllBytes(output);
             EXACT.assertWithin(name + ": TAppDecoder", reference, HevcEncoderHarness.raw(decoded));
             if (lossless) {
                 var source = new java.io.ByteArrayOutputStream();

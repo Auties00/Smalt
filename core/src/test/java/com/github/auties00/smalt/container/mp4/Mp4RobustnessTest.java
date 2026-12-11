@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.MemoryChannel;
 import com.github.auties00.smalt.container.Mutations;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +26,7 @@ class Mp4RobustnessTest {
     static final Set<String> CONTAINERS = Set.of("moov", "trak", "mdia", "minf", "stbl", "edts", "dinf", "mvex", "moof", "traf",
             "udta", "meta", "ilst", "stsd", "avc1", "hvc1", "mp4a", "Opus", "alac", "fLaC", "wave", "samr", "s263");
 
-    static List<byte[]> inputs() {
+    static List<byte[]> inputs() throws IOException {
         var inputs = new ArrayList<byte[]>();
         inputs.add(Fixtures.read(Mp4Fixtures.h264Aac(true, List.of(), "mp4")));
         inputs.add(Fixtures.read(Mp4Fixtures.copy(Mp4Fixtures.h264Aac(true, List.of(), "mp4"), "mp4", List.of(),
@@ -72,7 +73,7 @@ class Mp4RobustnessTest {
 
     @Test
     @DisplayName("demuxes and remuxes mutated files without hanging or leaking unchecked exceptions")
-    void mutations() {
+    void mutations() throws IOException {
         var seed = 0x5EED_0001L;
         var total = new java.util.TreeMap<String, Integer>();
         for (var input : inputs()) {

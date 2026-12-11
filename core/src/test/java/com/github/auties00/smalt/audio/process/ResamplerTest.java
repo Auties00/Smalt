@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.process;
 
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -328,7 +329,7 @@ class ResamplerTest {
         @ParameterizedTest(name = "{0} Hz -> {1} Hz")
         @CsvSource({"44100, 16000", "48000, 44100", "8000, 48000", "22050, 16000", "96000, 48000", "44100, 48000", "16000, 48000"})
         @DisplayName("agrees with aresample filter_size=32 cutoff=0.97 at SNR >= 60 dB")
-        void compare(int in, int out) {
+        void compare(int in, int out) throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var low = Math.min(in, out);
             var frames = in * 2;

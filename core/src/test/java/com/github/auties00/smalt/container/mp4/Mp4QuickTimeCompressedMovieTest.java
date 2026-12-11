@@ -20,7 +20,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,12 +45,8 @@ class Mp4QuickTimeCompressedMovieTest {
     @TempDir
     Path work;
 
-    private static byte[] sample(String name) {
-        try {
-            return Files.readAllBytes(SAMPLES.resolve(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] sample(String name) throws IOException {
+        return Files.readAllBytes(SAMPLES.resolve(name));
     }
 
     /** Returns the file with its movie compressed, padded with a free box when the media data follows it. */
@@ -131,7 +126,7 @@ class Mp4QuickTimeCompressedMovieTest {
 
     @Test
     @DisplayName("an algorithm other than zlib is unsupported")
-    void algorithm() {
+    void algorithm() throws IOException {
         var file = sample("mp4/quicktime.mov");
         var other = MovieBoxes.replace(file, "moov", MovieBoxes.cmov(MovieBoxes.movie(file), "adec"));
         var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> demux(other));
@@ -140,7 +135,7 @@ class Mp4QuickTimeCompressedMovieTest {
 
     @Test
     @DisplayName("a damaged, short, nested, incomplete or oversized compressed movie is rejected")
-    void damaged() {
+    void damaged() throws IOException {
         var file = sample("mp4/quicktime.mov");
         var moov = MovieBoxes.movie(file);
         var cmov = MovieBoxes.cmov(moov, "zlib");

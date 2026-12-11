@@ -13,7 +13,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -29,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Huffman optimization and restart intervals (cjpeg-md5.csv).
  */
 class JpegEncoderConformanceTest {
-    static List<Arguments> cjpegMatrix() {
+    static List<Arguments> cjpegMatrix() throws IOException {
         var cases = new ArrayList<Arguments>();
         try (var reader = new BufferedReader(new InputStreamReader(
                 JpegEncoderConformanceTest.class.getResourceAsStream("cjpeg-md5.csv"), StandardCharsets.US_ASCII))) {
@@ -42,8 +41,6 @@ class JpegEncoderConformanceTest {
                 cases.add(Arguments.of(Integer.parseInt(f[0]), Integer.parseInt(f[1]), ChromaFormat.valueOf(f[2]),
                         Integer.parseInt(f[3]), Boolean.parseBoolean(f[4]), Integer.parseInt(f[5]), f[6]));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return cases;
     }
@@ -51,7 +48,8 @@ class JpegEncoderConformanceTest {
     @ParameterizedTest(name = "{0}x{1} {2} q{3} optimize={4} restart={5}")
     @MethodSource("cjpegMatrix")
     @DisplayName("matches cjpeg -dct int byte for byte")
-    void matchesCjpeg(int width, int height, ChromaFormat format, int quality, boolean optimize, int restart, String md5) {
+    void matchesCjpeg(int width, int height, ChromaFormat format, int quality, boolean optimize, int restart, String md5)
+            throws IOException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var rgb = new byte[width * height * 3];
         for (var y = 0; y < height; y++) {
@@ -68,7 +66,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("testorig.ppm at q75 4:2:0 equals libjpeg-turbo's testimgint.jpg (cjpeg -dct int)")
-    void testimgint() {
+    void testimgint() throws IOException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV420));
         assertEquals("9a68f56bc76e466aa7e52f415d0f4a5f", md5(jpeg));
@@ -119,7 +117,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("IJG testimg.ppm at q75 4:2:0 equals IJG's testimg.jpg")
-    void ijgTestimg() {
+    void ijgTestimg() throws IOException {
         var ppm = parsePnm(JpegTestVectors.ijgTestimgPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV420));
         assertArrayEquals(JpegTestVectors.ijgTestimgJpg(), jpeg);

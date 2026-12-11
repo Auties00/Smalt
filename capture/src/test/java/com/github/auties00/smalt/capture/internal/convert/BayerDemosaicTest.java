@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -65,7 +66,8 @@ class BayerDemosaicTest {
      * Demosaics a frame with FFmpeg, whose unscaled Bayer conversion treats the whole frame as one slice
      * only when the filter graph runs on one thread.
      */
-    private static byte[] ffmpeg(BayerDemosaic.Pattern pattern, int bits, int width, int height, byte[] frame) {
+    private static byte[] ffmpeg(BayerDemosaic.Pattern pattern, int bits, int width, int height, byte[] frame)
+            throws IOException {
         var format = "bayer_" + pattern.name().toLowerCase(Locale.ROOT) + (bits == 8 ? "8" : "16le");
         // one filter thread: a sliced conversion treats the rows at each slice edge as frame borders
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), frame, List.of("-v", "error", "-filter_threads", "1", "-f", "rawvideo",
@@ -75,7 +77,7 @@ class BayerDemosaicTest {
     @ParameterizedTest(name = "{0} {1}-bit {2}x{3}")
     @MethodSource("frames")
     @DisplayName("demosaics to FFmpeg's R'G'B' and converts as core converts that R'G'B'")
-    void matchesFfmpeg(BayerDemosaic.Pattern pattern, int bits, int width, int height) {
+    void matchesFfmpeg(BayerDemosaic.Pattern pattern, int bits, int width, int height) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var bytes = bits / 8;
         var frame = frame(31L * width + height + pattern.ordinal() + bits, width, height, bytes);

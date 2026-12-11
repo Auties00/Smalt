@@ -17,7 +17,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -88,11 +87,7 @@ class CaptionEncoderDifferentialTest {
             muxer.finish();
         }
         var file = ClosedCaptionDifferentialTest.directory().resolve(name);
-        try {
-            Files.write(file, output.toByteArray());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.write(file, output.toByteArray());
         return file;
     }
 

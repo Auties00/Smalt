@@ -14,7 +14,6 @@ import com.github.auties00.smalt.track.Track;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -255,24 +254,16 @@ public final class PresentationSamples {
     }
 
     /** Writes a presentation into a directory. */
-    public static Path write(Sample sample, Path directory) {
-        try {
-            Files.createDirectories(directory);
-            for (var entry : sample.files().entrySet()) {
-                Files.write(directory.resolve(entry.getKey()), entry.getValue());
-            }
-            return directory.resolve(sample.manifest());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+    public static Path write(Sample sample, Path directory) throws IOException {
+        Files.createDirectories(directory);
+        for (var entry : sample.files().entrySet()) {
+            Files.write(directory.resolve(entry.getKey()), entry.getValue());
         }
+        return directory.resolve(sample.manifest());
     }
 
-    private static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     private static byte[] bytes(int length, int seed) {

@@ -20,7 +20,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -42,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class Djpeg12ConformanceTest {
     private static final String BASE = "/com/github/auties00/smalt/image/jpeg/";
 
-    static List<Arguments> cases() {
+    static List<Arguments> cases() throws IOException {
         var cases = new ArrayList<Arguments>();
         try (var reader = new BufferedReader(new InputStreamReader(
                 Djpeg12ConformanceTest.class.getResourceAsStream(BASE + "djpeg12-md5.csv"), StandardCharsets.US_ASCII))) {
@@ -55,17 +54,13 @@ class Djpeg12ConformanceTest {
                 var denominator = Integer.parseInt(f[6].substring(2));
                 cases.add(Arguments.of(f[0], f[3], f[4], Integer.parseInt(f[5]), Integer.numberOfTrailingZeros(denominator), f[7]));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return cases;
     }
 
-    static byte[] resource(String file) {
+    static byte[] resource(String file) throws IOException {
         try (var input = Djpeg12ConformanceTest.class.getResourceAsStream(BASE + "cjpeg12/" + file)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -88,7 +83,8 @@ class Djpeg12ConformanceTest {
     @ParameterizedTest(name = "{0} scale 1/{4}")
     @MethodSource("cases")
     @DisplayName("the coefficients transformed and converted like libjpeg match djpeg -dct int bit for bit")
-    void matchesDjpeg(String file, String layout, String mode, int restart, int scaleShift, String md5) {
+    void matchesDjpeg(String file, String layout, String mode, int restart, int scaleShift, String md5)
+            throws IOException {
         assertEquals(md5, md5(DjpegEmulator.decode(resource(file), scaleShift)));
     }
 
@@ -231,7 +227,7 @@ class Djpeg12ConformanceTest {
 
     @Test
     @DisplayName("wide planes are only for 12-bit frames, and each kind of plane has its own accessor")
-    void planeKinds() {
+    void planeKinds() throws IOException {
         var eight = TestJpegWriter.fromPlanes(8, 8, new int[]{1}, new int[]{1}, new int[]{1},
                 new byte[][]{JpegStreamTest.plane(8, 8, 0)}, 90).sequential(new int[]{0});
         assertThrows(IllegalStateException.class, () -> new JpegReader(eight, 0, eight.length, MediaLimits.DEFAULT)
@@ -245,7 +241,7 @@ class Djpeg12ConformanceTest {
 
     @Test
     @DisplayName("checks the 12-bit buffers against the allocation limit at both depths")
-    void limits() {
+    void limits() throws IOException {
         var data = resource("227x149-yuv444-baseline.jpg");
         // an 8-bit plane of this 232x152 padded component takes 35264 bytes, its 12-bit coefficients and planes twice that
         var tight = MediaLimits.builder().maxDimension(4096).maxPixels(1 << 20).maxFrames(1).maxChannels(4)
@@ -262,7 +258,7 @@ class Djpeg12ConformanceTest {
 
     @Test
     @DisplayName("the q100 synthetic pattern reaches 12-bit magnitude categories beyond the 8-bit range")
-    void largeCoefficients() {
+    void largeCoefficients() throws IOException {
         var data = resource("64x48-yuv444-baseline-q100.jpg");
         var coefficients = new JpegReader(data, 0, data.length, MediaLimits.DEFAULT).decodeCoefficients();
         var largest = 0;

@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * result with ffmpeg's {@code -ac 1 -ar 16000} conversion of the same file (sample count and SNR).
  */
 class VoiceNotePipelineTest {
-    static Stream<Arguments> inputs() {
+    static Stream<Arguments> inputs() throws IOException {
         Throwing.Function<MediaSource, Demuxer> wav = WavDemuxer::new;
         Throwing.Function<MediaSource, Demuxer> aiff = AiffDemuxer::new;
         Throwing.Function<MediaSource, Demuxer> flac = FlacDemuxer::new;

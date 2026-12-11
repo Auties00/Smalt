@@ -13,7 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -40,7 +39,7 @@ class OpusEncoderQualityTest {
     }
 
     /** Returns interleaved float PCM of the LibriVox speech at the given rate and channel count. */
-    static float[] speechInput(int sampleRate, int channels, int seconds) {
+    static float[] speechInput(int sampleRate, int channels, int seconds) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var mp3 = Conformance.vector(SPEECH);
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-ss", "20", "-t",
@@ -53,7 +52,7 @@ class OpusEncoderQualityTest {
      * Returns the clean recordings of the Edinburgh DataShare speech test set subset (speakers p232 and p257, 48 kHz),
      * one after the other, resampled by ffmpeg to a rate, mono.
      */
-    static float[] cleanSpeechInput(int sampleRate) {
+    static float[] cleanSpeechInput(int sampleRate) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var archive = Conformance.archive("edinburgh-clean-testset-subset");
         var pcm = new java.io.ByteArrayOutputStream();
@@ -68,7 +67,7 @@ class OpusEncoderQualityTest {
     }
 
     /** Returns interleaved float PCM of the music vector at 48 kHz stereo. */
-    static float[] musicInput(int seconds) {
+    static float[] musicInput(int seconds) throws IOException {
         var pcm = OpusVectors.readPcm16(OpusVectors.directory().resolve("testvector07.dec"));
         var length = Math.min(pcm.length, seconds * 48000 * 2);
         var out = new float[length];
@@ -90,15 +89,11 @@ class OpusEncoderQualityTest {
         return buffer.array();
     }
 
-    static Path temp(String suffix, byte[] content) {
-        try {
-            var file = Files.createTempFile("opus-test-", suffix);
-            file.toFile().deleteOnExit();
-            Files.write(file, content);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path temp(String suffix, byte[] content) throws IOException {
+        var file = Files.createTempFile("opus-test-", suffix);
+        file.toFile().deleteOnExit();
+        Files.write(file, content);
+        return file;
     }
 
     /** Encodes with the encoder under test and decodes the Ogg file with ffmpeg. */
@@ -136,7 +131,7 @@ class OpusEncoderQualityTest {
     }
 
     /** Encodes with ffmpeg's libopus at the same settings and decodes the result. */
-    static Encoded encodeLibopus(OpusEncoderOptions config, float[] input) {
+    static Encoded encodeLibopus(OpusEncoderOptions config, float[] input) throws IOException {
         var pcm = temp(".f32", bytes(input));
         var ogg = pcm.resolveSibling(pcm.getFileName() + ".opus");
         ogg.toFile().deleteOnExit();
@@ -167,15 +162,11 @@ class OpusEncoderQualityTest {
                 bytes * 8.0 * config.sampleRate() / ((double) stream.packets().size() * config.frameSize()));
     }
 
-    static byte[] readAll(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] readAll(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
-    static float[] decodeWithFfmpeg(Path ogg, int sampleRate, int channels) {
+    static float[] decodeWithFfmpeg(Path ogg, int sampleRate, int channels) throws IOException {
         return floats(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", ogg.toString(),
                 "-ar", Integer.toString(sampleRate), "-ac", Integer.toString(channels), "-f", "f32le", "-")));
     }

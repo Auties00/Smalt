@@ -4,6 +4,7 @@ import com.github.auties00.smalt.capture.HdrCaptureSession;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -51,7 +52,7 @@ class PqEncoderTest {
     }
 
     /** Converts the light with zimg to PQ BT.2020 R'G'B', returned as interleaved floats. */
-    private static float[] oracle(float[] light) {
+    private static float[] oracle(float[] light) throws IOException {
         var planes = ByteBuffer.allocate(4 * light.length).order(ByteOrder.LITTLE_ENDIAN);
         // gbrpf32 holds the green, blue and red planes in that order
         for (var channel : new int[]{1, 2, 0}) {
@@ -76,7 +77,7 @@ class PqEncoderTest {
 
     @Test
     @DisplayName("encodes luma and 4:2:0 chroma as zimg's PQ signal quantized by BT.2100")
-    void matchesZimg() {
+    void matchesZimg() throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         Oracle.assumeFilter("zscale");
         var light = light();

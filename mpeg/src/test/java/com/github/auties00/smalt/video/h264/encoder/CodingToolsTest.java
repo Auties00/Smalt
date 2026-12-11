@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.h264.H264Decoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -218,7 +219,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("ffmpeg reads the weighting flags and the weights of the slice headers")
-        void signaling() {
+        void signaling() throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 48;
@@ -376,7 +377,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("ffmpeg reads CAVLC, B slices and the 8x8 transform from the parameter sets and slice headers")
-        void signaling() {
+        void signaling() throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 48;
@@ -422,7 +423,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("the slice headers of B pictures clear direct_spatial_mv_pred_flag")
-        void signaling() {
+        void signaling() throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 48;
@@ -650,7 +651,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("ffmpeg reads seq_scaling_matrix_present_flag from the sequence parameter set")
-        void signaling() {
+        void signaling() throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 32;

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,7 +46,7 @@ class AudioRetimerTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"ac3, AC3", "eac3, EAC3"})
     @DisplayName("counts every sync frame of a packet that holds several")
-    void severalSyncFrames(String encoder, Codec codec) {
+    void severalSyncFrames(String encoder, Codec codec) throws IOException {
         var file = Fixtures.ffmpeg(encoder, List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.5"),
                 List.of("-c:a", encoder, "-b:a", "192k", "-ac", "2"));
         var data = Fixtures.read(file);

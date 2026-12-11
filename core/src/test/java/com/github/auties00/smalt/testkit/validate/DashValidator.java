@@ -76,11 +76,15 @@ public final class DashValidator {
         new DashValidator(findings).run(manifest);
     }
 
-    private static synchronized Schema schema() {
+    private static synchronized Schema schema() throws IOException {
         if (schema == null) {
             var files = new HashMap<String, Path>();
+            var contents = new HashMap<String, byte[]>();
             for (var entry : SCHEMAS.entrySet()) {
-                files.put(entry.getKey(), Conformance.vector(entry.getValue()));
+                var file = Conformance.vector(entry.getValue());
+                files.put(entry.getKey(), file);
+                // read here: the resolver and the LSInput it returns cannot throw IOException
+                contents.put(entry.getKey(), Files.readAllBytes(file));
             }
             try {
                 var factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
@@ -89,12 +93,12 @@ public final class DashValidator {
                         return null;
                     }
                     var name = systemId.substring(systemId.lastIndexOf('/') + 1);
-                    var file = files.get(name);
-                    if (file == null) {
+                    var content = contents.get(name);
+                    if (content == null) {
                         throw new IllegalStateException("the DASH schema imports " + systemId
                                 + ", which tools/testdata/vectors.tsv does not list");
                     }
-                    return new LocalInput(file, systemId, publicId, baseUri);
+                    return new LocalInput(content, systemId, publicId, baseUri);
                 });
                 schema = factory.newSchema(new StreamSource(files.get("DASH-MPD.xsd").toFile()));
             } catch (org.xml.sax.SAXException exception) {
@@ -797,13 +801,13 @@ public final class DashValidator {
 
     /** A schema file the resolver hands to the schema loader. */
     private static final class LocalInput implements LSInput {
-        private final Path file;
+        private final byte[] content;
         private String systemId;
         private String publicId;
         private String baseUri;
 
-        LocalInput(Path file, String systemId, String publicId, String baseUri) {
-            this.file = file;
+        LocalInput(byte[] content, String systemId, String publicId, String baseUri) {
+            this.content = content;
             this.systemId = systemId;
             this.publicId = publicId;
             this.baseUri = baseUri;
@@ -820,11 +824,7 @@ public final class DashValidator {
 
         @Override
         public InputStream getByteStream() {
-            try {
-                return Files.newInputStream(file);
-            } catch (IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
-            }
+            return new java.io.ByteArrayInputStream(content);
         }
 
         @Override

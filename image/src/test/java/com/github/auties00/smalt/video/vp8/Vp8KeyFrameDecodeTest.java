@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpParser;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -67,7 +68,7 @@ class Vp8KeyFrameDecodeTest {
                 Arguments.of(16, 16), Arguments.of(17, 1), Arguments.of(1, 40), Arguments.of(257, 129));
     }
 
-    static void assertMatchesDwebp(byte[] webp) {
+    static void assertMatchesDwebp(byte[] webp) throws IOException {
         var vp8 = Ivf.vp8Chunk(webp);
         var picture = Vp8.decodeKeyFrame(vp8, 0, vp8.length, MediaLimits.DEFAULT);
         assertEquals(ChromaFormat.YUV420, picture.chromaFormat());
@@ -81,27 +82,27 @@ class Vp8KeyFrameDecodeTest {
     @ParameterizedTest(name = "cwebp {0}")
     @MethodSource("qualityMethod")
     @DisplayName("matches dwebp for every quality and method")
-    void qualities(List<String> options) {
+    void qualities(List<String> options) throws IOException {
         assertMatchesDwebp(WebpTools.cwebp(WebpTools.png(SOURCE, 320, 240), options));
     }
 
     @ParameterizedTest(name = "cwebp {0}")
     @MethodSource("variants")
     @DisplayName("matches dwebp for filter, noise shaping and segment variants")
-    void variantsMatch(List<String> options) {
+    void variantsMatch(List<String> options) throws IOException {
         assertMatchesDwebp(WebpTools.cwebp(WebpTools.png(SOURCE, 320, 240), options));
     }
 
     @ParameterizedTest(name = "{0}x{1}")
     @MethodSource("sizes")
     @DisplayName("matches dwebp for odd and tiny sizes")
-    void oddSizes(int width, int height) {
+    void oddSizes(int width, int height) throws IOException {
         assertMatchesDwebp(WebpTools.cwebp(WebpTools.png("testsrc2=size=320x240:rate=1", width, height), List.of("-q", "75")));
     }
 
     @Test
     @DisplayName("matches dwebp for a noisy photographic-like image")
-    void noise() {
+    void noise() throws IOException {
         assertMatchesDwebp(WebpTools.cwebp(WebpTools.png("mandelbrot=size=640x480:rate=1", 640, 480), List.of("-q", "80")));
     }
 
@@ -110,7 +111,7 @@ class Vp8KeyFrameDecodeTest {
     class Rejects {
         @Test
         @DisplayName("an inter frame")
-        void interFrame() {
+        void interFrame() throws IOException {
             var vp8 = Ivf.vp8Chunk(WebpTools.cwebp(WebpTools.png(SOURCE, 64, 48), List.of("-q", "75")));
             vp8[0] |= 1;
             assertThrows(MediaException.Malformed.class, () -> Vp8.decodeKeyFrame(vp8, 0, vp8.length, MediaLimits.DEFAULT));
@@ -118,7 +119,7 @@ class Vp8KeyFrameDecodeTest {
 
         @Test
         @DisplayName("a frame that is not displayable")
-        void hidden() {
+        void hidden() throws IOException {
             var vp8 = Ivf.vp8Chunk(WebpTools.cwebp(WebpTools.png(SOURCE, 64, 48), List.of("-q", "75")));
             vp8[0] &= ~0x10;
             assertThrows(MediaException.Unsupported.class, () -> Vp8.decodeKeyFrame(vp8, 0, vp8.length, MediaLimits.DEFAULT));
@@ -126,7 +127,7 @@ class Vp8KeyFrameDecodeTest {
 
         @Test
         @DisplayName("a frame larger than the limits")
-        void limits() {
+        void limits() throws IOException {
             var vp8 = Ivf.vp8Chunk(WebpTools.cwebp(WebpTools.png(SOURCE, 64, 48), List.of("-q", "75")));
             var limits = MediaLimits.builder().maxDimension(32).maxPixels(1 << 20).maxFrames(1).maxChannels(1)
                     .maxBytes(1 << 20).build();
@@ -135,7 +136,7 @@ class Vp8KeyFrameDecodeTest {
 
         @Test
         @DisplayName("empty and truncated headers")
-        void truncated() {
+        void truncated() throws IOException {
             var vp8 = Ivf.vp8Chunk(WebpTools.cwebp(WebpTools.png(SOURCE, 64, 48), List.of("-q", "75")));
             for (var length = 0; length < 11; length++) {
                 var n = length;

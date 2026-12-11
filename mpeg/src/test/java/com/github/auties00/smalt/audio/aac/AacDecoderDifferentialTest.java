@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -51,13 +52,14 @@ class AacDecoderDifferentialTest {
         return "aevalsrc=" + String.join("|", expressions) + ":s=" + rate + ":d=" + seconds;
     }
 
-    static Path fixture(String kind, int channels, int rate, double seconds, String extension, String... options) {
+    static Path fixture(String kind, int channels, int rate, double seconds, String extension, String... options)
+            throws IOException {
         var output = new ArrayList<>(List.of("-c:a", "aac"));
         output.addAll(List.of(options));
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", signal(kind, channels, rate, seconds)), output);
     }
 
-    static AacTestSupport.Stream parse(Path file) {
+    static AacTestSupport.Stream parse(Path file) throws IOException {
         var bytes = Fixtures.read(file);
         return file.toString().endsWith(".aac") ? AacTestSupport.parseAdts(bytes) : AacTestSupport.parseMp4(bytes);
     }

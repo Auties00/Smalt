@@ -80,7 +80,7 @@ class LegacyTrailingTagsTest {
     }
 
     /** Runs exiftool on a file and returns its tags as {@code Group:Name}. */
-    static Map<String, String> exiftool(Path file) {
+    static Map<String, String> exiftool(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var json = new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1), List.of("-j", "-G1", "-s",
                 "-charset", "Latin", "-ID3v1:all", "-ID3v1_Enh:all", "-Lyrics3:all", file.toString())),

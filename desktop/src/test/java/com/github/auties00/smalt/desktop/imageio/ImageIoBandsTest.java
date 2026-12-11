@@ -27,10 +27,24 @@ class ImageIoBandsTest {
     // testsrc2 rounds odd sizes down to even ones
     private static final int WIDTH = 32;
     private static final int HEIGHT = 20;
-    private static final byte[] RGBA = Fixtures.read(Fixtures.testImage("png", WIDTH, HEIGHT,
-            List.of("-pix_fmt", "rgba")));
-    private static final byte[] RGBA64 = Fixtures.read(Fixtures.testImage("png", WIDTH, HEIGHT,
-            List.of("-pix_fmt", "rgba64be")));
+    private static byte[] rgba;
+
+    private static synchronized byte[] rgba() throws IOException {
+        if (rgba == null) {
+            rgba = Fixtures.read(Fixtures.testImage("png", WIDTH, HEIGHT,
+        List.of("-pix_fmt", "rgba")));
+        }
+        return rgba;
+    }
+    private static byte[] rgba64;
+
+    private static synchronized byte[] rgba64() throws IOException {
+        if (rgba64 == null) {
+            rgba64 = Fixtures.read(Fixtures.testImage("png", WIDTH, HEIGHT,
+        List.of("-pix_fmt", "rgba64be")));
+        }
+        return rgba64;
+    }
 
     interface ReaderTask<T> {
         T run(SmaltImageReader reader) throws IOException, InterruptedException;
@@ -59,8 +73,8 @@ class ImageIoBandsTest {
     @Test
     @DisplayName("selected source bands land in the selected destination bands, the others stay zero")
     void selection() throws IOException, InterruptedException {
-        var full = with(RGBA, reader -> reader.read(0));
-        var selected = with(RGBA, reader -> {
+        var full = with(rgba(), reader -> reader.read(0));
+        var selected = with(rgba(), reader -> {
             var param = reader.getDefaultReadParam();
             param.setSourceBands(new int[]{2, 0});
             param.setDestinationBands(new int[]{0, 3});
@@ -80,8 +94,8 @@ class ImageIoBandsTest {
     @Test
     @DisplayName("one band reads into a gray destination, and a 16-bit band is rescaled to 8 bits")
     void grayDestination() throws IOException, InterruptedException {
-        var deep = with(RGBA64, reader -> reader.read(0));
-        var alpha = with(RGBA64, reader -> {
+        var deep = with(rgba64(), reader -> reader.read(0));
+        var alpha = with(rgba64(), reader -> {
             var param = reader.getDefaultReadParam();
             param.setSourceBands(new int[]{3});
             param.setDestination(new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_BYTE_GRAY));
@@ -99,8 +113,8 @@ class ImageIoBandsTest {
     @Test
     @DisplayName("band selection keeps the source region, subsampling and destination offset")
     void geometry() throws IOException, InterruptedException {
-        var full = with(RGBA, reader -> reader.read(0));
-        var selected = with(RGBA, reader -> {
+        var full = with(rgba(), reader -> reader.read(0));
+        var selected = with(rgba(), reader -> {
             var param = reader.getDefaultReadParam();
             param.setSourceRegion(new Rectangle(4, 3, 20, 15));
             param.setSourceSubsampling(2, 3, 1, 0);
@@ -124,7 +138,7 @@ class ImageIoBandsTest {
     @Test
     @DisplayName("invalid band selections are rejected")
     void invalid() throws IOException, InterruptedException {
-        with(RGBA, reader -> {
+        with(rgba(), reader -> {
             var param = reader.getDefaultReadParam();
             param.setSourceBands(new int[]{4});
             assertThrows(IllegalArgumentException.class, () -> reader.read(0, param));
@@ -140,8 +154,8 @@ class ImageIoBandsTest {
     @Test
     @DisplayName("readRaster returns the first type's samples, 8 or 16 bits, with the selected bands")
     void rasters() throws IOException, InterruptedException {
-        var full = with(RGBA, reader -> reader.read(0));
-        with(RGBA, reader -> {
+        var full = with(rgba(), reader -> reader.read(0));
+        with(rgba(), reader -> {
             assertTrue(reader.canReadRaster());
             var raster = reader.readRaster(0, null);
             assertEquals(4, raster.getNumBands());
@@ -168,8 +182,8 @@ class ImageIoBandsTest {
             }
             return null;
         });
-        var deep = with(RGBA64, reader -> reader.read(0));
-        with(RGBA64, reader -> {
+        var deep = with(rgba64(), reader -> reader.read(0));
+        with(rgba64(), reader -> {
             var raster = reader.readRaster(0, null);
             assertEquals(DataBuffer.TYPE_USHORT, raster.getTransferType());
             ImageIoDeepDifferentialTest.assertSameSamples(deep, new BufferedImage(deep.getColorModel(),

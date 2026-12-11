@@ -58,11 +58,11 @@ class MatroskaTagTargetsTest {
             </Tags>
             """;
 
-    private static byte[] audio() {
+    private static byte[] audio() throws IOException {
         return Fixtures.read(Fixtures.tone("mka", 440, 48000, 1, 2, List.of("-c:a", "flac")));
     }
 
-    private static String run(String tool, String... arguments) {
+    private static String run(String tool, String... arguments) throws IOException {
         Oracle.assume(tool);
         return new String(Oracle.run(tool, Duration.ofMinutes(2), null, List.of(arguments)), StandardCharsets.UTF_8);
     }

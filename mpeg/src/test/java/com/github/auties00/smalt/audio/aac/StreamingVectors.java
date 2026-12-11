@@ -5,12 +5,12 @@ import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 /**
@@ -28,7 +28,7 @@ public final class StreamingVectors {
      * @param vector the name of the set's zip in {@code vectors.tsv}
      * @return the fragmented MP4 file
      */
-    public static byte[] cmaf(String vector) {
+    public static byte[] cmaf(String vector) throws IOException, ZipException {
         try (var zip = new ZipFile(Conformance.vector(vector).toFile())) {
             var entries = zip.stream().filter(entry -> !entry.isDirectory()).toList();
             var init = entries.stream().filter(entry -> entry.getName().endsWith("/init.mp4")).findFirst()
@@ -42,8 +42,6 @@ public final class StreamingVectors {
                 out.writeBytes(zip.getInputStream(segment).readAllBytes());
             }
             return out.toByteArray();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -53,14 +51,10 @@ public final class StreamingVectors {
      * @param vectors the vector names
      * @return the joined file
      */
-    public static byte[] join(List<String> vectors) {
+    public static byte[] join(List<String> vectors) throws IOException {
         var out = new ByteArrayOutputStream();
         for (var vector : vectors) {
-            try {
-                out.writeBytes(Files.readAllBytes(Conformance.vector(vector)));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            out.writeBytes(Files.readAllBytes(Conformance.vector(vector)));
         }
         return out.toByteArray();
     }
@@ -72,11 +66,7 @@ public final class StreamingVectors {
      * @param data the content
      * @return the file
      */
-    public static Path write(String name, byte[] data) {
-        try {
-            return Files.write(Scratch.directory("streaming-vectors").resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    public static Path write(String name, byte[] data) throws IOException {
+        return Files.write(Scratch.directory("streaming-vectors").resolve(name), data);
     }
 }

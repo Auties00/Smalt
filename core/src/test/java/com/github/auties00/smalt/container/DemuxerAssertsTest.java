@@ -41,7 +41,6 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -457,14 +456,13 @@ class DemuxerAssertsTest {
         }
 
         @Test
-        @DisplayName("fail once at the chosen read with IOException caused by the injected fault")
+        @DisplayName("fail once at the chosen read with the injected fault, an IOException")
         void transientFault() throws InjectedFault {
             var source = SimulatedSource.failing(toy(), 2, false);
             source.read(0, new byte[4], 0, 4);
             source.read(4, new byte[4], 0, 4);
-            var failure = assertThrows(IOException.class, () -> source.read(8, new byte[4], 0, 4));
-            assertInstanceOf(SimulatedSource.InjectedFault.class, failure.getCause());
-            assertEquals(2, ((SimulatedSource.InjectedFault) failure.getCause()).readIndex());
+            var failure = assertThrows(SimulatedSource.InjectedFault.class, () -> source.read(8, new byte[4], 0, 4));
+            assertEquals(2, failure.readIndex());
             assertTrue(Behaviors.isCleanFault(failure));
             assertEquals(4, source.read(8, new byte[4], 0, 4));
             assertEquals(1, source.faults());

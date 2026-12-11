@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,7 @@ class OpusUnifiedApiTest {
     private static final int RATE = 16000;
     private static final int FRAME = 320;
 
-    private static float[] speech(int frames) {
+    private static float[] speech(int frames) throws IOException {
         var pcm = OpusCallGoldenTest.input("speech16k");
         var out = new float[frames];
         for (var i = 0; i < frames; i++) {
@@ -133,7 +134,7 @@ class OpusUnifiedApiTest {
 
         @Test
         @DisplayName("emits packets of one size at a constant bitrate")
-        void constantBitrate() {
+        void constantBitrate() throws IOException {
             var encoder = new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1));
             encoder.setBitrate(24_000);
             encoder.setBitrateMode(OpusBitrateMode.CBR);

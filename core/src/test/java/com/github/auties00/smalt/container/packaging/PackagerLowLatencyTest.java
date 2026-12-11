@@ -395,12 +395,13 @@ class PackagerLowLatencyTest {
     private static void write(PackageOutput output, String name, String text) throws IOException, InterruptedException {
         var sink = output.open(name);
         sink.write(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
+        sink.finish();
         sink.close();
     }
 
     @Test
     @DisplayName("reject low latency where it cannot work")
-    void rejects() {
+    void rejects() throws IOException {
         var live = PackagingOptions.hlsCmaf().toBuilder().presentation(PackagingOptions.Presentation.EVENT);
         assertThrows(IllegalArgumentException.class, () -> PackagingOptions.hlsCmaf().toBuilder().lowLatency(200_000)
                 .build(), "on demand");
@@ -462,12 +463,17 @@ class PackagerLowLatencyTest {
                 }
 
                 @Override
-                public void close() throws IOException {
-                    sink.close();
+                public void finish() throws IOException, InterruptedException {
+                    sink.finish();
                     synchronized (CompletedFiles.this) {
                         completed.put(name, bytes.toByteArray());
                         CompletedFiles.this.notifyAll();
                     }
+                }
+
+                @Override
+                public void close() throws IOException {
+                    sink.close();
                 }
             };
         }

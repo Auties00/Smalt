@@ -56,7 +56,7 @@ class HeicStructureTest {
 
     /** A coded HEVC still: its hvcC record, its length-prefixed payload and its size. */
     record Coded(byte[] config, byte[] payload, int width, int height, String pixelFormat) {
-        Planes reference() {
+        Planes reference() throws IOException {
             var format = pixelFormat.startsWith("gray") ? ChromaFormat.MONOCHROME : ChromaFormat.YUV420;
             var depth = pixelFormat.contains("10") ? 10 : 8;
             return HeicReference.decode(HeicReference.annexB(config, List.of(payload)), 1, width, height, format, depth);
@@ -64,7 +64,7 @@ class HeicStructureTest {
     }
 
     /** Encodes one picture with x265 through ffmpeg and takes the Annex B stream apart. */
-    static Coded encode(String filter, int width, int height, String pixelFormat, String x265) {
+    static Coded encode(String filter, int width, int height, String pixelFormat, String x265) throws IOException {
         var path = Fixtures.ffmpeg("hevc", List.of("-f", "lavfi", "-i", "testsrc2=size=256x256:rate=1"),
                 List.of("-frames:v", "1", "-vf", filter + ",format=" + pixelFormat, "-c:v", "libx265", "-preset",
                         "ultrafast", "-x265-params", "log-level=error" + x265));
@@ -86,11 +86,11 @@ class HeicStructureTest {
         return new Coded(hvcC(sets), payload.toByteArray(), width, height, pixelFormat);
     }
 
-    static Coded tile(int x, int y, String pixelFormat) {
+    static Coded tile(int x, int y, String pixelFormat) throws IOException {
         return encode("crop=64:64:" + x + ":" + y, 64, 64, pixelFormat, "");
     }
 
-    static Coded alphaPlane(int width, int height, String x265) {
+    static Coded alphaPlane(int width, int height, String x265) throws IOException {
         return encode("scale=" + width + ":" + height + ",format=gray,geq=lum='X*3+Y'", width, height, "gray", x265);
     }
 
@@ -163,9 +163,18 @@ class HeicStructureTest {
         return grid;
     }
 
-    static List<Coded> tiles(String pixelFormat) {
+    static List<Coded> tiles(String pixelFormat) throws IOException {
         return List.of(tile(0, 0, pixelFormat), tile(64, 0, pixelFormat), tile(0, 64, pixelFormat),
                 tile(64, 64, pixelFormat));
+    }
+
+    /** Decodes the reference of each coded picture, in order. */
+    static List<Planes> references(List<Coded> coded) throws IOException {
+        var references = new ArrayList<Planes>();
+        for (var picture : coded) {
+            references.add(picture.reference());
+        }
+        return references;
     }
 
     static Planes stitched(List<Planes> tiles, int columns, int tileSize, int width, int height) {
@@ -217,7 +226,7 @@ class HeicStructureTest {
             builder.primary(grid(builder, tiles, 2, 120, 100));
             var decoded = HeicDecoder.decode(MediaSource.of(builder.build()),
                     ImageDecoderOptions.builder().highBitDepth(true).build());
-            var expected = stitched(tiles.stream().map(Coded::reference).toList(), 2, 64, 120, 100);
+            var expected = stitched(references(tiles), 2, 64, 120, 100);
             assertPlanes(expected, Planes.of(decoded.picture()));
             if (pixelFormat.contains("10")) {
                 var narrow = HeicDecoder.decode(MediaSource.of(builder.build()));
@@ -231,7 +240,7 @@ class HeicStructureTest {
             var tiles = tiles("yuv420p");
             var alphas = List.of(alphaPlane(64, 64, ""), alphaPlane(64, 64, ""), alphaPlane(64, 64, ""),
                     alphaPlane(64, 64, ""));
-            var expectedAlpha = stitched(alphas.stream().map(Coded::reference).toList(), 2, 64, 128, 128).planes()[0];
+            var expectedAlpha = stitched(references(alphas), 2, 64, 128, 128).planes()[0];
             var perTile = heic();
             perTile.primary(grid(perTile, tiles, 2, 128, 128));
             for (var i = 0; i < 4; i++) {
@@ -251,7 +260,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("reject wrong input counts, uncovered outputs and oversized outputs")
-        void hostile() {
+        void hostile() throws IOException {
             var tiles = tiles("yuv420p");
             var wrongCount = heic();
             var a = still(wrongCount, tiles.get(0));
@@ -515,7 +524,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("reject derivation cycles, chains deeper than the limits and prediction cycles")
-        void hostile() {
+        void hostile() throws IOException {
             var coded = tile(0, 0, "yuv420p");
             var cycle = heic();
             var first = cycle.item("iden", new byte[0], plain(HeifBuilder.ispe(64, 64)));
@@ -591,7 +600,7 @@ class HeicStructureTest {
     class Hostile {
         @Test
         @DisplayName("reject other codecs and unknown essential properties")
-        void unsupported() {
+        void unsupported() throws IOException {
             var coded = tile(0, 0, "yuv420p");
             var av1 = heic();
             av1.primary(av1.item("av01", new byte[16], plain(HeifBuilder.ispe(64, 64))));
@@ -608,7 +617,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("raise only MediaException for truncated and mutated files, in bounded time")
-        void mutations() {
+        void mutations() throws IOException {
             var tiles = List.of(tile(0, 0, "yuv420p"), tile(64, 0, "yuv420p"));
             var builder = heic();
             var ids = new int[2];

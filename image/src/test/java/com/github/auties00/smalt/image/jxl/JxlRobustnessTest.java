@@ -6,6 +6,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -114,7 +115,7 @@ class JxlRobustnessTest {
             "bench_oriented_brg, 30, true"
     })
     @DisplayName("mutants either decode or fail with a MediaException")
-    void mutants(String name, int count, boolean jpeg) {
+    void mutants(String name, int count, boolean jpeg) throws IOException {
         var source = JxlVectors.read(JxlVectors.find(name).input());
         var random = new Random(name.hashCode());
         assertTimeoutPreemptively(Duration.ofMinutes(5), () -> {
@@ -126,7 +127,7 @@ class JxlRobustnessTest {
 
     @Test
     @DisplayName("every truncation of a small file fails cleanly")
-    void truncations() {
+    void truncations() throws IOException {
         var source = JxlVectors.read(JxlVectors.find("grayscale").input());
         assertTimeoutPreemptively(Duration.ofMinutes(5), () -> {
             for (var length = 0; length < source.length; length += Math.max(1, source.length / 200)) {
@@ -138,7 +139,7 @@ class JxlRobustnessTest {
 
     @Test
     @DisplayName("a declared size beyond the limits is rejected before allocating")
-    void limits() {
+    void limits() throws IOException {
         var data = JxlVectors.read(JxlVectors.find("bike").input());
         var tiny = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(1024).build()).build();
         assertThrows(MediaException.LimitExceeded.class, () -> JxlDecoder.decode(MediaSource.of(data), tiny));

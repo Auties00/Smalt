@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -207,7 +208,7 @@ class OpusHeadTest {
             "mozilla-invalid-m0c3.opus", "mozilla-invalid-m1c0.opus", "mozilla-invalid-m1c9.opus",
             "mozilla-invalid-m2c0.opus", "mozilla-invalid-m2c1.opus", "xiph-opus-malformed-testcase.opus"})
     @DisplayName("rejects the invalid channel mappings of real files with a MediaException")
-    void invalidFiles(String name) {
+    void invalidFiles(String name) throws IOException {
         // Mozilla's invalid-* files break RFC 7845 section 5.1.1 (no streams, more coupled streams than streams, a
         // short table, a channel count the family forbids); Xiph's testcase is family 0 with 64 channels
         var head = OggOpusIO.read(com.github.auties00.smalt.testkit.Fixtures.read(

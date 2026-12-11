@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -128,7 +129,7 @@ public final class HdrFixtures {
     }
 
     /** Runs ffprobe with JSON output on a file. */
-    public static String ffprobe(Path file, String... arguments) {
+    public static String ffprobe(Path file, String... arguments) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var list = new ArrayList<>(List.of("-v", "error", "-print_format", "json"));
         list.addAll(List.of(arguments));
@@ -137,7 +138,7 @@ public final class HdrFixtures {
     }
 
     /** Copies a file through ffmpeg ({@code -c copy}) into another container. */
-    public static Path ffmpegCopy(Path input, String name, String... outputArguments) {
+    public static Path ffmpegCopy(Path input, String name, String... outputArguments) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var output = input.resolveSibling(name);
         var list = new ArrayList<>(List.of("-v", "error", "-y", "-i", input.toString(), "-map", "0", "-c", "copy"));

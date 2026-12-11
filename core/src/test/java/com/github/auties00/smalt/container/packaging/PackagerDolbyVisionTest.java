@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,16 +51,14 @@ class PackagerDolbyVisionTest {
     /** The pattern of a decimal bandwidth, the only part of the expected lines that depends on the encode. */
     private static final String RATE = "\\d+";
 
-    private static Path sample(String name) {
+    private static Path sample(String name) throws IOException {
         try (var in = PackagerDolbyVisionTest.class.getResourceAsStream("/samples/" + name)) {
             return Scratch.share(Scratch.directory("packaging-inputs").resolve(name.replace('/', '-')),
                     in.readAllBytes());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static Path av1Encode() {
+    private static Path av1Encode() throws IOException {
         return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=128x96:rate=10:duration=1"),
                 List.of("-c:v", "libaom-av1", "-cpu-used", "8", "-usage", "realtime", "-g", "5", "-pix_fmt",
                         "yuv420p10le"));

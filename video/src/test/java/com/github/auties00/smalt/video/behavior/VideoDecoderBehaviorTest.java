@@ -55,7 +55,7 @@ class VideoDecoderBehaviorTest {
 
     @Test
     @DisplayName("the AVIF samples are the files pinned in tools/testdata/behavior/samples.tsv")
-    void pinned() {
+    void pinned() throws IOException {
         BehaviorSamples.assertPinned(MODULE_SAMPLES);
     }
 

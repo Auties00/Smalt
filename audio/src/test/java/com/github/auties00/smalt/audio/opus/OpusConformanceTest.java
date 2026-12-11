@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamDecoder;
 import com.github.auties00.smalt.testkit.audio.OpusCompare;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -117,7 +118,7 @@ class OpusConformanceTest {
     @ParameterizedTest(name = "testvector{0}")
     @MethodSource("vectorIds")
     @DisplayName("the ported opus_compare accepts each reference against itself")
-    void compareSelf(int vector) {
+    void compareSelf(int vector) throws IOException {
         var directory = OpusVectors.directory();
         var reference = OpusVectors.readPcm16(directory.resolve(String.format("testvector%02d.dec", vector)));
         var result = OpusCompare.compare(reference, reference, 2, 48000);

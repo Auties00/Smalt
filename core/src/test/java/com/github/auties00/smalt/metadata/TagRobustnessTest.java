@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
  */
 @DisplayName("TagEditor robustness")
 class TagRobustnessTest {
-    static Stream<Arguments> files() {
+    static Stream<Arguments> files() throws IOException {
         return Stream.of(
                 Arguments.of("mp3 v2.4", TagFixtures.audio("mp3", List.of("-c:a", "libmp3lame", "-b:a", "32k"))),
                 Arguments.of("mp3 v2.3", TagFixtures.audio("mp3", List.of("-c:a", "libmp3lame", "-b:a", "32k", "-id3v2_version",

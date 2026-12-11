@@ -13,7 +13,6 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -167,7 +166,7 @@ final class AmrTestSupport {
     /**
      * Encodes 16-bit samples with ffmpeg's build of the reference encoder.
      */
-    static byte[] ffmpegEncode(AmrMode mode, boolean dtx, short[] pcm, Path directory) {
+    static byte[] ffmpegEncode(AmrMode mode, boolean dtx, short[] pcm, Path directory) throws IOException {
         var input = write(directory, "input.raw", bytes(pcm));
         var output = directory.resolve("ffmpeg-" + mode + (dtx ? "-dtx" : "") + ".amr");
         var arguments = new ArrayList<>(List.of("-v", "error", "-y", "-f", "s16le", "-ar", Integer.toString(mode.sampleRate()),
@@ -184,7 +183,7 @@ final class AmrTestSupport {
     /**
      * Decodes an {@code .amr} file with ffmpeg's build of the reference decoder.
      */
-    static short[] ffmpegDecode(Codec codec, byte[] file, Path directory) {
+    static short[] ffmpegDecode(Codec codec, byte[] file, Path directory) throws IOException {
         var input = write(directory, "decode-" + System.nanoTime() + ".amr", file);
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error",
                 "-c:a", codec == Codec.AMR_WB ? "libopencore_amrwb" : "libopencore_amrnb", "-i", input.toString(),
@@ -197,7 +196,7 @@ final class AmrTestSupport {
      * error. ffmpeg's native AMR decoders do not implement comfort noise, so they cannot check
      * streams coded with discontinuous transmission.
      */
-    static void assertDecodesCleanly(Codec codec, Path file) {
+    static void assertDecodesCleanly(Codec codec, Path file) throws IOException {
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-xerror",
                 "-c:a", codec == Codec.AMR_WB ? "libopencore_amrwb" : "libopencore_amrnb", "-i", file.toString(),
                 "-f", "null", "-"));
@@ -215,20 +214,12 @@ final class AmrTestSupport {
         return buffer.array();
     }
 
-    static Path write(Path directory, String name, byte[] data) {
-        try {
-            return Files.write(directory.resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(Path directory, String name, byte[] data) throws IOException {
+        return Files.write(directory.resolve(name), data);
     }
 
-    static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /**

@@ -25,7 +25,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -285,7 +284,7 @@ class HrdTest {
 
     @Test
     @DisplayName("a constant bitrate stream with filler decodes in ffmpeg to exactly the encoder's reconstruction")
-    void bitExact() {
+    void bitExact() throws IOException {
         var options = cbr(200_000).packetFormat(H264PacketFormat.LENGTH_PREFIXED).build();
         var pictures = clip(WIDTH, HEIGHT);
         var packets = new ArrayList<Packet>();
@@ -390,18 +389,14 @@ class HrdTest {
     @DisplayName("the reference model")
     class Model {
         /** A constant bitrate stream libx264 coded with nal-hrd=cbr through ffmpeg, a black-box reference. */
-        private byte[] x264() {
+        private byte[] x264() throws IOException {
             Oracle.assumeEncoder("libx264");
             var file = Fixtures.ffmpeg("264", List.of("-f", "lavfi", "-i", "testsrc2=size=160x96:rate=25,"
                             + "noise=alls=20:allf=t+u"),
                     List.of("-frames:v", "75", "-c:v", "libx264", "-preset", "veryfast", "-x264-params",
                             "nal-hrd=cbr:force-cfr=1:keyint=25", "-b:v", "150k", "-minrate", "150k", "-maxrate",
                             "150k", "-bufsize", "75k", "-f", "h264"));
-            try {
-                return Files.readAllBytes(file);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            return Files.readAllBytes(file);
         }
 
         private static List<Long> unknown(List<HrdVerifier.Nal> nals) {
@@ -410,7 +405,7 @@ class HrdTest {
 
         @Test
         @DisplayName("accepts libx264's constant bitrate stream, which carries filler data")
-        void acceptsReference() {
+        void acceptsReference() throws IOException {
             var nals = HrdVerifier.annexB(x264());
             var report = HrdVerifier.verify(nals, unknown(nals), null);
             assertTrue(report.cbr());
@@ -420,7 +415,7 @@ class HrdTest {
 
         @Test
         @DisplayName("rejects the reference stream without its filler data, which then overflows the buffer")
-        void rejectsMissingFiller() {
+        void rejectsMissingFiller() throws IOException {
             var nals = new ArrayList<>(HrdVerifier.annexB(x264()));
             nals.removeIf(nal -> nal.type() == 12);
             var violation = assertThrows(HrdVerifier.Violation.class, () -> HrdVerifier.verify(nals, unknown(nals),
@@ -431,7 +426,7 @@ class HrdTest {
 
         @Test
         @DisplayName("rejects an access unit too large to arrive before its removal")
-        void rejectsUnderflow() {
+        void rejectsUnderflow() throws IOException {
             var nals = new ArrayList<>(HrdVerifier.annexB(x264()));
             var index = 0;
             for (var i = 0; i < nals.size(); i++) {
@@ -534,7 +529,7 @@ class HrdTest {
     }
 
     /** Returns every syntax element ffmpeg's trace_headers filter reports, in order, as name and value pairs. */
-    static List<String[]> trace(java.nio.file.Path file) {
+    static List<String[]> trace(java.nio.file.Path file) throws IOException {
         var text = Oracle.runMerged(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "trace", "-f", "h264",
                 "-i", file.toString(), "-c", "copy", "-bsf:v", "trace_headers", "-f", "null", "-"));
         var pattern = Pattern.compile("\\[trace_headers @ [^\\]]*\\]\\s+\\d+\\s+(\\S+)\\s+[01]+ = (-?\\d+)");

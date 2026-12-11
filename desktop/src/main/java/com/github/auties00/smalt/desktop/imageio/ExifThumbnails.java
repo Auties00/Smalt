@@ -353,7 +353,8 @@ final class ExifThumbnails {
                         bitsAllEight &= bits == 8;
                     }
                 } else if (tag < values.length && length >= 1) {
-                    // entries of other types, such as the RATIONAL resolutions of every thumbnail directory, are skipped
+                    // entries of other types, such as the RATIONAL resolutions of every thumbnail directory,
+                    // are skipped
                     var value = values(entry, type, length);
                     if (value.length >= 1) {
                         values[tag] = value[0];

@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -103,7 +104,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("rejects profiles that are neither RGB nor gray")
-        void rejectsCmyk() {
+        void rejectsCmyk() throws IOException {
             var cmyk = TestProfiles.profile("skia-icc-misc-Coated_FOGRA39_CMYK.icc");
             assertThrows(IllegalArgumentException.class, () -> ImageOps.convertColor(randomRgba(4, 4, false, 5), cmyk,
                     ColorProfile.srgb()));

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.video.hevc.HevcRandomVectors.Vector;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -37,11 +38,11 @@ class HevcRandomAccessTest {
     private static final HevcDecoderOptions VERIFY = HevcDecoderOptions.builder().highBitDepth(true)
             .hashVerification(true).build();
 
-    static Stream<Vector> vectors() {
+    static Stream<Vector> vectors() throws IOException {
         return HevcRandomVectors.all().stream();
     }
 
-    static Stream<Vector> recoveryVectors() {
+    static Stream<Vector> recoveryVectors() throws IOException {
         return vectors().filter(vector -> vector.name().startsWith("rp-"));
     }
 
@@ -56,7 +57,7 @@ class HevcRandomAccessTest {
         assertEquals(vector.height(), frames.getFirst().picture().height());
     }
 
-    static Stream<Arguments> fullDecodes() {
+    static Stream<Arguments> fullDecodes() throws IOException {
         return vectors().flatMap(vector -> Stream.of(Arguments.of(vector, 1), Arguments.of(vector, 4)));
     }
 
@@ -107,13 +108,17 @@ class HevcRandomAccessTest {
         }
     }
 
-    static Stream<Arguments> cuts() {
-        return recoveryVectors().flatMap(vector -> {
+    static Stream<Arguments> cuts() throws IOException {
+        var cuts = new ArrayList<Arguments>();
+        for (var vector : recoveryVectors().toList()) {
             var units = vector.accessUnits();
             var lastRecovery = IntStream.range(1, units.size()).filter(index -> hasRecoveryPoint(units.get(index)))
                     .max().orElseThrow();
-            return IntStream.rangeClosed(1, lastRecovery).mapToObj(cut -> Arguments.of(vector, cut));
-        });
+            for (var cut = 1; cut <= lastRecovery; cut++) {
+                cuts.add(Arguments.of(vector, cut));
+            }
+        }
+        return cuts.stream();
     }
 
     @Test
@@ -165,7 +170,7 @@ class HevcRandomAccessTest {
 
         @Test
         @DisplayName("verifies the hashes again once an IDR picture ends the recovery")
-        void afterIdr() {
+        void afterIdr() throws IOException {
             var vector = HevcRandomVectors.named("rp-ld");
             var units = vector.accessUnits();
             var recovery = nextRecovery(units, 3);
@@ -181,7 +186,7 @@ class HevcRandomAccessTest {
          * Returns rp-ld cut at its fourth access unit with an inserted recovery point reaching the next intra
          * picture, and the decoded picture hash of its last picture corrupted.
          */
-        private static List<List<byte[]>> corruptLastHash(boolean exactMatch) {
+        private static List<List<byte[]>> corruptLastHash(boolean exactMatch) throws IOException {
             var vector = HevcRandomVectors.named("rp-ld");
             var units = corruptHash(vector.accessUnits(), vector.frames() - 1);
             var recovery = nextRecovery(units, 3);

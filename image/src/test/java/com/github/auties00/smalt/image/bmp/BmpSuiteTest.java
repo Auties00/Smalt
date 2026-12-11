@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -43,14 +42,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class BmpSuiteTest {
     private static Map<String, byte[]> files;
 
-    static synchronized Map<String, byte[]> files() {
+    static synchronized Map<String, byte[]> files() throws IOException {
         if (files == null) {
             files = unzip(Conformance.vector("bmpsuite-2.8.zip"));
         }
         return files;
     }
 
-    private static Map<String, byte[]> unzip(Path archive) {
+    private static Map<String, byte[]> unzip(Path archive) throws IOException {
         var result = new LinkedHashMap<String, byte[]>();
         try (var input = new ZipInputStream(Files.newInputStream(archive))) {
             for (var entry = input.getNextEntry(); entry != null; entry = input.getNextEntry()) {
@@ -59,13 +58,11 @@ class BmpSuiteTest {
                     result.put(name.substring(name.indexOf('/') + 1), input.readAllBytes());
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return result;
     }
 
-    private static byte[] file(String name) {
+    private static byte[] file(String name) throws IOException {
         return assertInstanceOf(byte[].class, files().get(name), name);
     }
 
@@ -200,7 +197,7 @@ class BmpSuiteTest {
         assertInstanceOf(RgbaPicture.class, BmpDecoder.decode(MediaSource.of(file("g/rgb24.bmp")), options).picture());
     }
 
-    static Stream<String> editable() {
+    static Stream<String> editable() throws IOException {
         return files().keySet().stream().filter(name -> !name.startsWith("b/") && !name.startsWith("html/")
                 && name.endsWith(".bmp") && !name.equals("q/pal1huffmsb.bmp") && !name.equals("q/rgb24rle24.bmp")
                 && !name.startsWith("x/"));
@@ -235,7 +232,7 @@ class BmpSuiteTest {
         }
     }
 
-    static Stream<String> bad() {
+    static Stream<String> bad() throws IOException {
         return files().keySet().stream().filter(name -> name.startsWith("b/"));
     }
 

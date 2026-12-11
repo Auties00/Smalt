@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Quality;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -712,7 +713,7 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("16-bit gray planes reach at least 60 dB against ffmpeg's scaler")
-        void gray16(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void gray16(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
             var raw = Pictures.testsrc(inWidth, inHeight, "gray16le");
             var plane = fromLittleEndian(raw, 0, inWidth * inHeight);
             var picture = Yuv16Picture.builder().size(inWidth, inHeight).chromaFormat(ChromaFormat.MONOCHROME).bitDepth(16)
@@ -730,7 +731,7 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("10-bit 4:2:0 pictures reach at least 50 dB against ffmpeg's scaler")
-        void yuv420p10(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void yuv420p10(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
             var raw = Pictures.testsrc(inWidth, inHeight, "yuv420p10le");
             var lumaCount = inWidth * inHeight;
             var chromaCount = (inWidth / 2) * (inHeight / 2);

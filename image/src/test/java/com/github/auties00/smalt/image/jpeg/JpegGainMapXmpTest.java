@@ -418,7 +418,7 @@ class JpegGainMapXmpTest {
     @DisplayName("read by the reference tools")
     class Reference {
         /** Runs exiftool on a file and returns its tags as group:name to value. */
-        static Map<String, String> exiftool(Path file) {
+        static Map<String, String> exiftool(Path file) throws IOException {
             var output = new String(Oracle.run(Oracle.Tool.EXIFTOOL, TIMEOUT, List.of("-args", "-G1", "-n",
                     "-charset", "UTF8", file.toString())), StandardCharsets.UTF_8);
             var tags = new LinkedHashMap<String, String>();

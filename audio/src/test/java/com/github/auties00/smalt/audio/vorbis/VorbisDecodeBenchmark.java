@@ -43,7 +43,7 @@ public class VorbisDecodeBenchmark {
     private Packet[] packets;
     private VorbisKernel selected;
 
-    static java.nio.file.Path input() {
+    static java.nio.file.Path input() throws IOException {
         return Fixtures.ffmpeg("ogg", List.of(
                 "-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.25:seed=7:sample_rate=44100:duration=60",
                 "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=44100:duration=60",

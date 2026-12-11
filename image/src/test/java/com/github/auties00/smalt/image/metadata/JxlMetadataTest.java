@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,12 +51,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JxlMetadataTest {
     static final byte[] SIGNATURE = {0, 0, 0, 0x0C, 'J', 'X', 'L', ' ', 0x0D, 0x0A, (byte) 0x87, 0x0A};
 
-    static byte[] seed(String name) {
+    static byte[] seed(String name) throws IOException {
         try (InputStream in = JxlMetadataTest.class.getResourceAsStream(
                 "/com/github/auties00/smalt/image/fuzz/ImageFuzzTestInputs/jxl/" + name)) {
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -183,7 +180,7 @@ class JxlMetadataTest {
     @Nested
     @DisplayName("containers")
     class Containers {
-        static byte[] container(boolean compressed) {
+        static byte[] container(boolean compressed) throws IOException {
             var bare = seed("valid-grayscale.jxl");
             var tiff = exif("Grace").toBytes();
             var xmp = XmpPacket.empty().with(XmpPacket.DC, "title", "Original").toBytes();
@@ -275,7 +272,7 @@ class JxlMetadataTest {
     class Limits {
         @Test
         @DisplayName("ICC profiles, IPTC data, comments and text cannot be stored")
-        void unsupported() {
+        void unsupported() throws IOException {
             var bare = seed("valid-grayscale.jxl");
             assertThrows(MediaException.Unsupported.class, () -> ImageMetadataEditor.apply(bare,
                     ImageMetadataEdit.keepAll().toBuilder().colorProfile(ColorProfile.displayP3()).build()));
@@ -346,12 +343,10 @@ class JxlMetadataTest {
          * segments; {@code tagged.jxl} is libjxl 0.11.2's {@code cjxl tagged.jpg tagged.jxl --lossless_jpeg=1},
          * which splits the codestream into jxlp boxes and compresses the Exif and xml boxes into brob boxes.
          */
-        static byte[] fixture(String name) {
+        static byte[] fixture(String name) throws IOException {
             try (InputStream in = JxlMetadataTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/image/jxl/reconstruction/" + name)) {
                 return in.readAllBytes();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
 
@@ -374,7 +369,7 @@ class JxlMetadataTest {
             assertArrayEquals(expected, JxlDecoder.reconstructJpeg(MediaSource.of(edited)).orElseThrow());
             assertEquals(Orientation.ROTATE_270, ImageMetadata.read(MediaSource.of(edited)).orientation());
             Oracle.assume(Oracle.Tool.DJXL);
-            var rebuilt = MetadataSupport.DIRECTORY.resolve("jbrd-exif-djxl.jpg");
+            var rebuilt = MetadataSupport.directory().resolve("jbrd-exif-djxl.jpg");
             Oracle.run(Oracle.Tool.DJXL, Duration.ofMinutes(2), List.of(MetadataSupport.save("jbrd-exif-edited.jxl", edited)
                     .toString(), rebuilt.toString(), "--quiet"));
             assertArrayEquals(expected, Fixtures.read(rebuilt));
@@ -383,7 +378,7 @@ class JxlMetadataTest {
 
         @Test
         @DisplayName("an EXIF or XMP edit that changes a length the reconstruction data records is refused")
-        void lengthChange() {
+        void lengthChange() throws IOException {
             var file = fixture("tagged.jxl");
             assertThrows(MediaException.Unsupported.class, () -> ImageMetadataEditor.apply(file,
                     ImageMetadataEdit.keepAll().toBuilder().exif(exif("A much longer artist name")).build()));
@@ -395,9 +390,9 @@ class JxlMetadataTest {
 
         @Test
         @DisplayName("djxl rebuilds the JPEG of the committed fixture as Smalt does")
-        void djxlAgrees() {
+        void djxlAgrees() throws IOException {
             Oracle.assume(Oracle.Tool.DJXL);
-            var rebuilt = MetadataSupport.DIRECTORY.resolve("tagged-djxl.jpg");
+            var rebuilt = MetadataSupport.directory().resolve("tagged-djxl.jpg");
             Oracle.run(Oracle.Tool.DJXL, Duration.ofMinutes(2), List.of(MetadataSupport.save("tagged.jxl",
                     fixture("tagged.jxl")).toString(), rebuilt.toString(), "--quiet"));
             assertArrayEquals(fixture("tagged.jpg"), Fixtures.read(rebuilt));
@@ -419,7 +414,7 @@ class JxlMetadataTest {
             var sources = List.of(Fixtures.read(png), tagged);
             for (var index = 0; index < sources.size(); index++) {
                 var input = MetadataSupport.save("cjxl-in-" + compressBoxes + "-" + index + ".png", sources.get(index));
-                var output = MetadataSupport.DIRECTORY.resolve("cjxl-" + compressBoxes + "-" + index + ".jxl");
+                var output = MetadataSupport.directory().resolve("cjxl-" + compressBoxes + "-" + index + ".jxl");
                 Oracle.run(Oracle.Tool.CJXL, Duration.ofMinutes(2), List.of(input.toString(), output.toString(), "-d", "1",
                         "--compress_boxes=" + compressBoxes, "--quiet"));
                 var file = Fixtures.read(output);
@@ -436,9 +431,9 @@ class JxlMetadataTest {
             }
         }
 
-        static byte[] djxl(byte[] jxl, String name) {
+        static byte[] djxl(byte[] jxl, String name) throws IOException {
             var input = MetadataSupport.save("djxl-" + name + ".jxl", jxl);
-            var output = MetadataSupport.DIRECTORY.resolve("djxl-" + name + ".ppm");
+            var output = MetadataSupport.directory().resolve("djxl-" + name + ".ppm");
             Oracle.run(Oracle.Tool.DJXL, Duration.ofMinutes(2), List.of(input.toString(), output.toString(), "--quiet"));
             return Fixtures.read(output);
         }

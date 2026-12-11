@@ -61,7 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RawVideoContainersTest {
     private static final String SOURCE = "testsrc2=size=64x48:rate=10:duration=0.3";
 
-    static Path file(String extension, int width, int height, List<String> options) {
+    static Path file(String extension, int width, int height, List<String> options) throws IOException {
         var output = new ArrayList<>(List.of("-vf", "scale=" + width + ":" + height, "-frames:v", "3"));
         output.addAll(options);
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", SOURCE), output);
@@ -148,7 +148,7 @@ class RawVideoContainersTest {
     }
 
     /** Compares our frames with ffmpeg's decode converted to a pixel format. */
-    static void assertMatchesFfmpeg(Path file, List<byte[]> ours, String pixelFormat) {
+    static void assertMatchesFfmpeg(Path file, List<byte[]> ours, String pixelFormat) throws IOException {
         var reference = Oracle.decodeVideo(file, pixelFormat, 0);
         var frame = ours.getFirst().length;
         assertEquals(reference.length, frame * ours.size(), "decoded size against ffmpeg's " + pixelFormat);

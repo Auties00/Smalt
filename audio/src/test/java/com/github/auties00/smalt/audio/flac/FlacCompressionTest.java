@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.flac;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -16,7 +17,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,7 +31,7 @@ class FlacCompressionTest {
     private static final double TOLERANCE = 1.03;
 
     /** One clip: where it comes from and how ffmpeg prepares it. */
-    record Clip(String name, Supplier<Path> source, int seconds, int rate, int channels, int bits) {
+    record Clip(String name, Throwing.Supplier<Path> source, int seconds, int rate, int channels, int bits) {
         @Override
         public String toString() {
             return name;

@@ -121,7 +121,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("copies a seed of every image format to the probe target, whose header readers live in core")
-    void imageHeaders() {
+    void imageHeaders() throws IOException {
         var images = Path.of("..", "image", "src", "test", "resources", "com", "github", "auties00", "smalt", "image",
                 "fuzz", "ImageFuzzTestInputs");
         for (var seed : List.of("jpeg/valid-baseline-420.jpg", "png/valid-animated.apng", "gif/valid-animated.gif",
@@ -593,7 +593,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seed of every program of a transport stream: two programs sharing an H.264 video")
-    void mpegTsAllPrograms() {
+    void mpegTsAllPrograms() throws IOException {
         var stream = ffmpeg("ts", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=0.5",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000:duration=0.5",
                 "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=16000:duration=0.5"),
@@ -697,7 +697,7 @@ class FuzzSeedWriter {
         write(DemuxerFuzzTest.class, "ogg", "valid-vorbis-kate.ogg", grouped.toByteArray());
     }
 
-    private static List<byte[]> oggPages(Class<?> fuzzClass, String seed) {
+    private static List<byte[]> oggPages(Class<?> fuzzClass, String seed) throws IOException {
         return oggPages(Path.of("src", "test", "resources", fuzzClass.getPackageName().replace('.', '/'),
                 fuzzClass.getSimpleName() + "Inputs", seed));
     }
@@ -705,7 +705,7 @@ class FuzzSeedWriter {
     /**
      * Splits an Ogg file into its pages, each with its header, segment table and body.
      */
-    private static List<byte[]> oggPages(Path file) {
+    private static List<byte[]> oggPages(Path file) throws IOException {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(file);
         var pages = new ArrayList<byte[]>();
         var position = 0;
@@ -861,7 +861,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("copies demuxer seeds to the remux target")
-    void remux() {
+    void remux() throws IOException {
         // the remuxer reads ISO base media, Matroska, MPEG-TS and Ogg files
         for (var seed : List.of("mp4/valid-h264-aac.mp4", "mp4/valid-fragmented.mp4", "mp4/valid-alac.m4a",
                 "matroska/valid-h264-ac3.mkv", "ogg/valid-opus.opus", "mpegTs/valid-h264-aac.ts")) {
@@ -1697,7 +1697,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("scripted responses of the HTTP source target: ranges, a whole body, a retry, chunked, empty")
-    void httpSource() {
+    void httpSource() throws IOException {
         var body = filler(10_000);
         write(HttpSourceFuzzTest.class, "responses", "valid-ranged.bin", HttpSourceFuzzTest.join(
                 HttpSourceFuzzTest.encode(206, "Content-Range: bytes 0-4095/10000\nETag: \"seed\"\n",
@@ -1726,7 +1726,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("transcode seeds: 16-bit PCM WAV tones (one with silent spans) and a SubRip file, joined by FUZZ-TAG")
-    void transcodes() {
+    void transcodes() throws IOException {
         var marker = FuzzPackets.MARKER;
         var srt = "1\n00:00:00,050 --> 00:00:00,150\nHello\n".getBytes(StandardCharsets.US_ASCII);
         write(TranscodeFuzzTest.class, "concat", "valid-two-wavs",
@@ -1808,7 +1808,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the CEA-608 text mode and extended data services and of caption encoding")
-    void closedCaptionEncoding() {
+    void closedCaptionEncoding() throws IOException {
         // field 2: a program name XDS packet ("Seed": 0x01 + 0x03 + 'S' + 'e' + 'e' + 'd' + 0x0F = 404, checksum
         // 128 - 404 mod 128 = 0x6C) interrupted by a T3 Text Restart and continued, then the text of T3 and a
         // carriage return

@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * {@link MediaException}, in bounded time, and decoded samples must stay finite.
  */
 class Mp3RobustnessTest {
-    private static List<byte[]> seeds() {
+    private static List<byte[]> seeds() throws IOException {
         var seeds = new ArrayList<byte[]>();
         seeds.add(Fixtures.read(Mp3Fixtures.lame(44100, 2, 0.4, "-b:a", "192k")));
         seeds.add(Fixtures.read(Mp3Fixtures.lame(22050, 1, 0.5, "-q:a", "2")));
@@ -55,7 +55,7 @@ class Mp3RobustnessTest {
 
     @Test
     @DisplayName("mutated files demux and decode or fail with a MediaException")
-    void mutatedFiles() {
+    void mutatedFiles() throws IOException {
         var outcomes = AudioMutations.assertRobust(seeds(), 200, 20260928L, Duration.ofSeconds(10),
                 Mp3RobustnessTest::decodeAll);
         System.out.println("MP3 file mutation outcomes: " + outcomes);

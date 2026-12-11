@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 @DisplayName("H.264 real-world streams")
 class H264RealWorldTest {
     /** Returns ffmpeg's per-frame MD5s of the first frames of the first video stream of a file. */
-    static List<String> ffmpegFrameMd5s(Path file, int frames) {
+    static List<String> ffmpegFrameMd5s(Path file, int frames) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error", "-i", file.toString(), "-map", "0:v:0"));
         if (frames > 0) {
             arguments.addAll(List.of("-frames:v", Integer.toString(frames)));

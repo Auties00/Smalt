@@ -114,7 +114,7 @@ class Mp3ConformanceTest {
 
     @org.junit.jupiter.api.Test
     @DisplayName("the reference decode of the out-of-bounds VBR tag stream is silence, as ours")
-    void outOfBoundsVbrTagReference() {
+    void outOfBoundsVbrTagReference() throws IOException {
         // minimp3 outputs one frame of zeros for the lone tag frame, which holds no audio; ours outputs nothing
         var reference = Mp3Vectors.readPcm(Mp3Vectors.read(Mp3Vectors.vector("l3-nonstandard-vbrtag-oob-read.pcm")));
         assertTrue(reference.length > 0);

@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,17 +37,13 @@ class Mp4RemuxerTest {
     record Output(Path file, RemuxResult result) {
     }
 
-    static Output remux(Path input, String name, RemuxOptions options) throws InterruptedException {
-        try {
-            Files.createDirectories(Mp4MuxerTest.OUTPUT);
-            var target = Mp4MuxerTest.OUTPUT.resolve("remux-" + name + ".mp4");
-            try (var source = MediaSource.of(input); var channel = FileChannel.open(target, StandardOpenOption.CREATE,
-                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
-                var result = Mp4Remuxer.remux(source, MediaSink.of(channel), options);
-                return new Output(target, result);
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+    static Output remux(Path input, String name, RemuxOptions options) throws IOException, InterruptedException {
+        Files.createDirectories(Mp4MuxerTest.output());
+        var target = Mp4MuxerTest.output().resolve("remux-" + name + ".mp4");
+        try (var source = MediaSource.of(input); var channel = FileChannel.open(target, StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            var result = Mp4Remuxer.remux(source, MediaSink.of(channel), options);
+            return new Output(target, result);
         }
     }
 
@@ -59,7 +54,7 @@ class Mp4RemuxerTest {
     }
 
     /** Asserts that the given streams of two files carry the same packet data in the same order. */
-    static void assertSameData(Path expected, int expectedStream, Path actual, int actualStream) {
+    static void assertSameData(Path expected, int expectedStream, Path actual, int actualStream) throws IOException {
         var want = ContainerProbe.probe(expected).packetsOf(expectedStream);
         var got = ContainerProbe.probe(actual).packetsOf(actualStream);
         assertEquals(want.size(), got.size(), "packet count");
@@ -73,7 +68,7 @@ class Mp4RemuxerTest {
      * Asserts that ffmpeg decodes the first audio stream of both files to the same samples, up to
      * {@code maxShift} interleaved samples of priming the original leaves in its decode.
      */
-    static void assertSameAudio(Path expected, Path actual, int maxShift) {
+    static void assertSameAudio(Path expected, Path actual, int maxShift) throws IOException {
         assertSameAudio(expected, actual, maxShift, 2 * 64);
     }
 
@@ -82,7 +77,7 @@ class Mp4RemuxerTest {
      * {@code maxExtra} interleaved samples longer: ffmpeg trims the end padding of Matroska
      * ({@code DiscardPadding}) but not the end of an MP4 edit list.
      */
-    static void assertSameAudio(Path expected, Path actual, int maxShift, int maxExtra) {
+    static void assertSameAudio(Path expected, Path actual, int maxShift, int maxExtra) throws IOException {
         var want = Oracle.decodeAudio(expected);
         var got = Oracle.decodeAudio(actual);
         var best = 0;
@@ -118,11 +113,7 @@ class Mp4RemuxerTest {
             assertEquals(2, output.result().tracks().size());
             assertEquals(Codec.H264, output.result().tracks().get(0).codec());
             assertEquals(Codec.AAC, output.result().tracks().get(1).codec());
-            try {
-                assertEquals(Files.size(output.file()), output.result().outputSize());
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            assertEquals(Files.size(output.file()), output.result().outputSize());
             assertEquals(1_000_000, output.result().durationMicros(), 40_000);
             var probeIn = ContainerProbe.probe(input);
             var probeOut = ContainerProbe.probe(output.file());
@@ -179,7 +170,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("honors explicit track identifiers and the M4A brand")
-        void selection() throws InterruptedException {
+        void selection() throws IOException, InterruptedException {
             var input = Mp4Fixtures.multiTrack();
             var output = remux(input, "second-audio", RemuxOptions.audio().toBuilder().audioTrack(3).build());
             assertEquals(1, output.result().tracks().size());
@@ -206,7 +197,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("keeps the rotation and edit lists of an iPhone-style HEVC movie")
-        void iphoneMovie() throws InterruptedException {
+        void iphoneMovie() throws IOException, InterruptedException {
             var movie = Fixtures.ffmpeg("mov", Mp4Fixtures.both(160, 120, 1.5, 44100), List.of("-c:v", "libx265", "-x265-params",
                     "log-level=error:bframes=3", "-tag:v", "hvc1", "-c:a", "aac"));
             var rotated = Mp4Fixtures.copy(movie, "mov", List.of("-display_rotation", "-90"), List.of());
@@ -219,7 +210,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("rejects codecs MP4 cannot carry, naming them")
-        void unsupported() throws InterruptedException {
+        void unsupported() throws IOException, InterruptedException {
             var prores = Fixtures.ffmpeg("mov", Mp4Fixtures.both(96, 64, 1, 48000),
                     List.of("-c:v", "prores_ks", "-c:a", "aac"));
             var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> remux(prores, "prores", RemuxOptions.video()));
@@ -256,7 +247,7 @@ class Mp4RemuxerTest {
             assertSameAudio(input, output.file(), 2048);
         }
 
-        static Path largeMatroska() {
+        static Path largeMatroska() throws IOException {
             return Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=2",
                             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2"),
                     List.of("-vf", "noise=alls=100:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-bf", "2",
@@ -344,7 +335,7 @@ class Mp4RemuxerTest {
             try (var source = MediaSource.of("this is not a media file".getBytes())) {
                 assertFalse(Mp4Remuxer.isFastStart(source));
                 var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> Mp4Remuxer.remux(source,
-                        MediaSink.of(FileChannel.open(Mp4MuxerTest.OUTPUT.resolve("never.mp4"),
+                        MediaSink.of(FileChannel.open(Mp4MuxerTest.output().resolve("never.mp4"),
                                 StandardOpenOption.CREATE,
                                 StandardOpenOption.WRITE)),
                         RemuxOptions.video()));

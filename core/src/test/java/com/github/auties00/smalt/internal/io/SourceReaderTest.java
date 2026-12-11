@@ -109,6 +109,6 @@ class SourceReaderTest {
         var target = new byte[3];
         source.readFully(0, target, 0, 3);
         assertArrayEquals(new byte[]{1, 2, 3}, target);
-        assertThrows(MediaException.Malformed.class, () -> source.readFully(1, new byte[3], 0, 3));
+        assertThrows(java.io.EOFException.class, () -> source.readFully(1, new byte[3], 0, 3));
     }
 }

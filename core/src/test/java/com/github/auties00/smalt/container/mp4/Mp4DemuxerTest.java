@@ -240,7 +240,7 @@ class Mp4DemuxerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.mp4.Mp4DemuxerTest#cases")
         @DisplayName("demuxes a source that is not in memory like an in-memory one, reading it forwards")
-        void forwards(Mp4Fixtures.Case fixture) throws java.io.IOException, InterruptedException {
+        void forwards(Mp4Fixtures.Case fixture) throws java.io.IOException, Exception, InterruptedException {
             var data = java.nio.file.Files.readAllBytes(fixture.file().get());
             // an MPEG audio track has its first frame header read to tell Layer III from Layer II, and
             // the read-ahead window of a fragmented file reads the small moof boxes between its mdat boxes

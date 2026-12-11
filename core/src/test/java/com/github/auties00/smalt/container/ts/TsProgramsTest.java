@@ -49,13 +49,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("MPEG-TS programs and services")
 class TsProgramsTest {
     /** An H.264 and AAC stream ffmpeg wrote, with its default service (Service01 by FFmpeg). */
-    static Path av() {
+    static Path av() throws IOException {
         return TsTesting.av("ts", 2, List.of("-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "64k",
                 "-f", "mpegts"));
     }
 
     /** Returns the programs ffprobe lists: for each program number, its tags and the PIDs of its streams. */
-    static Map<Integer, Map<String, String>> ffprobePrograms(Path file) {
+    static Map<Integer, Map<String, String>> ffprobePrograms(Path file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "program=program_id,pmt_pid,pcr_pid:program_tags:program_stream=id", "-of", "compact",
                 file.toString())), StandardCharsets.UTF_8);
