@@ -1574,7 +1574,7 @@ public final class Vp8KeyFrameEncoder {
      * @param search the loop filter search to store the reconstructions in, or {@code null}
      */
     private void codeRow(RowWavefront wave, int row, int first, int end, boolean waits,
-                         TokenBuffer buffer, EncIterator carry, LoopFilterSearch search) {
+                         TokenBuffer buffer, EncIterator carry, LoopFilterSearch search) throws RowWavefront.Aborted {
         it.seek(row, first);
         if (first > 0) {
             it.loadLeft(carry);

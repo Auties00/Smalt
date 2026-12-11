@@ -2,7 +2,6 @@ package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerArray;
@@ -51,8 +50,40 @@ final class SbRowWavefront {
          *
          * @param participant the participant's index, 0 for the calling thread
          * @param unit the unit index
+         * @throws Aborted if another participant failed while the unit waited for another unit
          */
-        void code(int participant, int unit);
+        void code(int participant, int unit) throws Aborted;
+    }
+
+    /**
+     * Consumes the completed units of a frame on another thread.
+     */
+    @FunctionalInterface
+    interface Follower {
+        /**
+         * Consumes the units.
+         *
+         * @throws Aborted if a participant failed while the follower waited for a unit
+         */
+        void run() throws Aborted;
+    }
+
+    /**
+     * Signals to a waiting participant or follower that a participant failed; one preallocated instance,
+     * without a stack trace, caught by {@link #run(int, int, int, UnitCoder, Follower)}.
+     */
+    static final class Aborted extends Exception {
+        /**
+         * The only instance.
+         */
+        private static final Aborted INSTANCE = new Aborted();
+
+        /**
+         * Constructs the instance.
+         */
+        private Aborted() {
+            super("another av1 encoder thread failed", null, false, false);
+        }
     }
 
     /**
@@ -90,7 +121,7 @@ final class SbRowWavefront {
     /**
      * The started helper participants of the current frame.
      */
-    private ParallelBands.Pending<Void, RuntimeException>[] participants = ParallelBands.Pending.array(0);
+    private ParallelBands.Pending<Void, Aborted>[] participants = ParallelBands.Pending.array(0);
 
     /**
      * Creates a wavefront.
@@ -126,9 +157,9 @@ final class SbRowWavefront {
      * @param coder the unit encoder
      * @param follower the task that consumes the completed units, run on another thread
      * @return the follower's handle
-     * @throws CancellationException if a participant failed and the failure was a cancellation
      */
-    ParallelBands.Pending<Void, RuntimeException> run(int units, int extra, int participants, UnitCoder coder, Runnable follower) {
+    ParallelBands.Pending<Void, RuntimeException> run(int units, int extra, int participants, UnitCoder coder,
+                                                      Follower follower) {
         ensure(units + extra);
         for (var unit = 0; unit < units + extra; unit++) {
             progress.set(unit * STRIDE, 0);
@@ -142,11 +173,16 @@ final class SbRowWavefront {
             helpers = Math.min(participants - 1, ParallelBands.available());
         }
         if (helpers == 0) {
-            for (var unit = 0; unit < units; unit++) {
-                coder.code(0, unit);
-                ParallelBands.checkpoint();
+            try {
+                for (var unit = 0; unit < units; unit++) {
+                    coder.code(0, unit);
+                    ParallelBands.checkpoint();
+                }
+            } catch (Aborted impossible) {
+                // the units run in order on this thread, so a unit never waits and nothing aborts it
+                throw new AssertionError(impossible);
             }
-            return ParallelBands.start(follower::run);
+            return follow(follower);
         }
         if (this.participants.length < helpers) {
             this.participants = ParallelBands.Pending.array(helpers);
@@ -158,9 +194,9 @@ final class SbRowWavefront {
                 var index = i + 1;
                 this.participants[i] = ParallelBands.start(() -> participate(index, coder));
             }
-            following = ParallelBands.start(follower::run);
+            following = follow(follower);
             participate(0, coder);
-        } catch (RuntimeException | Error exception) {
+        } catch (Aborted | RuntimeException | Error exception) {
             abort();
             failure = exception;
         }
@@ -175,10 +211,32 @@ final class SbRowWavefront {
                 // the follower fails on the aborted wavefront; the participant's failure is the one reported
             }
         }
-        if (failure instanceof RuntimeException runtime) {
-            throw runtime;
+        switch (failure) {
+            case RuntimeException runtime -> throw runtime;
+            case Error error -> throw error;
+            // only a participant's own failure aborts a frame, and it is reported in preference to the aborts
+            default -> throw new AssertionError("an av1 wavefront aborted without a failure", failure);
         }
-        throw (Error) failure;
+    }
+
+    /**
+     * Starts the follower of a frame.
+     *
+     * <p>Only a failing participant aborts the frame, and {@link #run(int, int, int, UnitCoder, Follower)} then
+     * reports that failure and never returns the follower's handle, so a follower that stops on an abort ends
+     * normally.
+     *
+     * @param follower the follower
+     * @return the follower's handle
+     */
+    private static ParallelBands.Pending<Void, RuntimeException> follow(Follower follower) {
+        return ParallelBands.start(() -> {
+            try {
+                follower.run();
+            } catch (Aborted aborted) {
+                // the participant whose failure aborted the frame reports it
+            }
+        });
     }
 
     /**
@@ -202,13 +260,14 @@ final class SbRowWavefront {
      *
      * @param participant the participant's index
      * @param coder the unit encoder
+     * @throws Aborted if another participant failed
      */
-    private void participate(int participant, UnitCoder coder) {
+    private void participate(int participant, UnitCoder coder) throws Aborted {
         try {
             for (var unit = nextUnit.getAndIncrement(); unit < units; unit = nextUnit.getAndIncrement()) {
                 coder.code(participant, unit);
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Aborted | RuntimeException | Error exception) {
             abort();
             throw exception;
         }
@@ -236,9 +295,12 @@ final class SbRowWavefront {
             participants[i] = null;
             try {
                 participant.join();
+            } catch (Aborted aborted) {
+                if (failure == null) {
+                    failure = aborted;
+                }
             } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof CancellationException
-                        && !(exception instanceof CancellationException)) {
+                if (failure == null || failure instanceof Aborted) {
                     failure = exception;
                 }
             }
@@ -267,14 +329,14 @@ final class SbRowWavefront {
      *
      * @param unit the unit index
      * @param needed the number of encoded superblocks to wait for
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    void await(int unit, int needed) {
+    void await(int unit, int needed) throws Aborted {
         var index = unit * STRIDE;
         var spins = 0;
         while (progress.get(index) < needed) {
             if (aborted.get()) {
-                throw new CancellationException("another av1 encoder thread failed");
+                throw Aborted.INSTANCE;
             }
             if (spins >= SPINS) {
                 block(unit, needed);
@@ -290,9 +352,9 @@ final class SbRowWavefront {
      *
      * @param unit the unit index
      * @param needed the progress to wait for
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    private void block(int unit, int needed) {
+    private void block(int unit, int needed) throws Aborted {
         var index = unit * STRIDE;
         ParallelBands.beginBlocking();
         progress.incrementAndGet(index + 1);
@@ -300,7 +362,7 @@ final class SbRowWavefront {
         try {
             while (progress.get(index) < needed) {
                 if (aborted.get()) {
-                    throw new CancellationException("another av1 encoder thread failed");
+                    throw Aborted.INSTANCE;
                 }
                 published[unit].awaitUninterruptibly();
             }

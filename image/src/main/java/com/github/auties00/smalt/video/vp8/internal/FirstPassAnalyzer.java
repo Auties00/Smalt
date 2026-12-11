@@ -378,8 +378,13 @@ public final class FirstPassAnalyzer {
             }
             wavefront.run(participants, 0, mbRows, rowBody);
         } else {
-            for (var r = 0; r < mbRows; r++) {
-                row(r, scratch[0], null);
+            try {
+                for (var r = 0; r < mbRows; r++) {
+                    row(r, scratch[0], null);
+                }
+            } catch (RowWavefront.Aborted impossible) {
+                // a row analyzed without a wavefront never waits, so nothing aborts it
+                throw new AssertionError(impossible);
             }
         }
         for (var r = 0; r < mbRows; r++) {
@@ -534,7 +539,7 @@ public final class FirstPassAnalyzer {
      * @param participant the index of the participant, from zero
      * @param mbRow the macroblock row
      */
-    private void wavefrontRow(int participant, int mbRow) {
+    private void wavefrontRow(int participant, int mbRow) throws RowWavefront.Aborted {
         row(mbRow, scratch[participant], wavefront);
     }
 
@@ -545,7 +550,7 @@ public final class FirstPassAnalyzer {
      * @param sc the thread's scratch
      * @param wait how to wait for the row above, or {@code null} on a single thread
      */
-    private void row(int mbRow, Scratch sc, RowWavefront wait) {
+    private void row(int mbRow, Scratch sc, RowWavefront wait) throws RowWavefront.Aborted {
         var stride = source.yStride;
         var y = source.y;
         var rec = recon.y;

@@ -973,8 +973,13 @@ public final class WideCore implements EncoderEngine {
         }
         analyzer.start(true, false);
         analysisProgress.reset();
-        for (var mbY = 0; mbY < settings.mbHeight(); mbY++) {
-            analyzer.analyzeRow(frame, mbY, analysisProgress, 0);
+        try {
+            for (var mbY = 0; mbY < settings.mbHeight(); mbY++) {
+                analyzer.analyzeRow(frame, mbY, analysisProgress, 0);
+            }
+        } catch (Wavefront.Aborted impossible) {
+            // the rows run in order on this thread, so a row never waits and nothing aborts it
+            throw new AssertionError(impossible);
         }
         analyzer.finish();
         entry.costs.store(analyzer);

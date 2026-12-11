@@ -802,7 +802,7 @@ final class Vp9RtCoder {
      * @param wavefront the synchronization of the rows, or {@code null} when one thread codes
      * every row in order
      */
-    void codeRow(int tile, int sbRow, Vp9RtTokens tokens, Vp9RtWavefront wavefront) {
+    void codeRow(int tile, int sbRow, Vp9RtTokens tokens, Vp9RtWavefront wavefront) throws Vp9Wavefront.Aborted {
         this.tile = tile;
         this.miColStart = enc.tileMiColStart(tile);
         this.miColEnd = enc.tileMiColStart(tile + 1);

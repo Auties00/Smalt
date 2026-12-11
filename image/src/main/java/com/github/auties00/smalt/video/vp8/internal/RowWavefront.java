@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,8 +40,27 @@ final class RowWavefront {
          *
          * @param participant the index of the participant, from zero, the calling thread's
          * @param row the index of the row to run
+         * @throws Aborted if another participant failed while the row waited for the row above
          */
-        void run(int participant, int row);
+        void run(int participant, int row) throws Aborted;
+    }
+
+    /**
+     * Signals to a participant waiting for the row above that another participant failed; one preallocated
+     * instance, without a stack trace, caught by {@link #run(int, int, int, RowBody, Runnable[])}.
+     */
+    static final class Aborted extends Exception {
+        /**
+         * The only instance.
+         */
+        private static final Aborted INSTANCE = new Aborted();
+
+        /**
+         * Constructs the instance.
+         */
+        private Aborted() {
+            super("another vp8 encoder thread failed", null, false, false);
+        }
     }
 
     /**
@@ -111,7 +130,7 @@ final class RowWavefront {
     /**
      * The started helper participants of the current run.
      */
-    private ParallelBands.Pending<Void, RuntimeException>[] helpers = ParallelBands.Pending.array(0);
+    private ParallelBands.Pending<Void, Aborted>[] helpers = ParallelBands.Pending.array(0);
 
     /**
      * Creates the wavefront of a frame.
@@ -142,7 +161,6 @@ final class RowWavefront {
      * @param firstRow the first row
      * @param endRow the row after the last
      * @param body the code of one row
-     * @throws CancellationException if a participant failed and the failure was a cancellation
      */
     void run(int participants, int firstRow, int endRow, RowBody body) {
         run(participants, firstRow, endRow, body, NO_TASKS);
@@ -160,7 +178,6 @@ final class RowWavefront {
      * @param endRow the row after the last
      * @param body the code of one row
      * @param tasks the tasks, which share no state with each other or with the rows
-     * @throws CancellationException if a participant failed and the failure was a cancellation
      */
     void run(int participants, int firstRow, int endRow, RowBody body, Runnable[] tasks) {
         aborted.set(false);
@@ -179,7 +196,7 @@ final class RowWavefront {
                 helpers[i] = ParallelBands.start(() -> participate(index, endRow, body));
             }
             participate(0, endRow, body);
-        } catch (RuntimeException | Error exception) {
+        } catch (Aborted | RuntimeException | Error exception) {
             abort();
             failure = exception;
         }
@@ -188,11 +205,13 @@ final class RowWavefront {
         if (failure == null) {
             failure = taskFailure.get();
         }
-        if (failure instanceof RuntimeException runtime) {
-            throw runtime;
-        }
-        if (failure instanceof Error error) {
-            throw error;
+        switch (failure) {
+            case null -> {
+            }
+            case RuntimeException runtime -> throw runtime;
+            case Error error -> throw error;
+            // only a participant's own failure aborts a run, and it is reported in preference to the aborts
+            default -> throw new AssertionError("a vp8 wavefront aborted without a failure", failure);
         }
     }
 
@@ -202,8 +221,9 @@ final class RowWavefront {
      * @param participant the index of the participant
      * @param endRow the row after the last
      * @param body the code of one row
+     * @throws Aborted if another participant failed
      */
-    private void participate(int participant, int endRow, RowBody body) {
+    private void participate(int participant, int endRow, RowBody body) throws Aborted {
         var work = tasks;
         for (var task = nextTask.getAndIncrement(); task < work.length; task = nextTask.getAndIncrement()) {
             try {
@@ -216,7 +236,7 @@ final class RowWavefront {
             for (var row = nextRow.getAndIncrement(); row < endRow; row = nextRow.getAndIncrement()) {
                 body.run(participant, row);
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Aborted | RuntimeException | Error exception) {
             abort();
             throw exception;
         }
@@ -224,7 +244,7 @@ final class RowWavefront {
 
     /**
      * Cancels the helpers that no pool thread claimed, waits for the others, and returns the
-     * failure to report: the calling thread's, unless it is a cancellation and a helper failed
+     * failure to report: the calling thread's, unless it is an abort and a helper failed
      * otherwise.
      *
      * @param count the number of started helpers
@@ -245,9 +265,12 @@ final class RowWavefront {
             helpers[i] = null;
             try {
                 helper.join();
+            } catch (Aborted aborted) {
+                if (failure == null) {
+                    failure = aborted;
+                }
             } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof CancellationException
-                        && !(exception instanceof CancellationException)) {
+                if (failure == null || failure instanceof Aborted) {
                     failure = exception;
                 }
             }
@@ -274,10 +297,9 @@ final class RowWavefront {
      * @param row the index of the row waited for
      * @param needed the progress to wait for, positive
      * @return the row's progress, at least {@code needed}
-     * @throws IllegalStateException if the thread is interrupted while parked
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    int await(int row, int needed) {
+    int await(int row, int needed) throws Aborted {
         var index = row * STRIDE;
         var value = progress.get(index);
         if (value >= needed) {
@@ -287,7 +309,7 @@ final class RowWavefront {
         var spins = 0;
         while ((value = progress.get(index)) < needed) {
             if (aborted.get()) {
-                throw new CancellationException("another vp8 encoder thread failed");
+                throw Aborted.INSTANCE;
             }
             if ((++spins & SPIN_CHECK_MASK) == 0 && System.nanoTime() - start >= SPIN_NANOS) {
                 return park(row, needed);
@@ -304,34 +326,33 @@ final class RowWavefront {
      * <p>The participant records itself as the row's waiter and the progress it waits for before
      * it checks the progress again, and {@link #publish} sets the progress before it reads the
      * awaited one; both are volatile accesses, so either the participant sees the new progress or
-     * the publication sees the awaited progress and unparks it once it is reached.
+     * the publication sees the awaited progress and unparks it once it is reached. The wait is
+     * uninterruptible: an interrupt leaves it parked and stays set.
      *
      * @param row the index of the row waited for
      * @param needed the progress to wait for, positive
      * @return the row's progress, at least {@code needed}
-     * @throws IllegalStateException if the thread is interrupted while parked
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    private int park(int row, int needed) {
+    private int park(int row, int needed) throws Aborted {
         var index = row * STRIDE;
         waiters[row] = Thread.currentThread();
         ParallelBands.beginBlocking();
+        var interrupted = false;
         try {
             progress.set(index + 1, needed);
             int value;
             while ((value = progress.get(index)) < needed) {
                 if (aborted.get()) {
-                    throw new CancellationException("another vp8 encoder thread failed");
+                    throw Aborted.INSTANCE;
                 }
-                LockSupport.park(this);
-                if (Thread.currentThread().isInterrupted()) {
-                    throw new IllegalStateException("interrupted while waiting for another vp8 encoder thread");
-                }
+                interrupted |= Uninterruptible.park(this);
             }
             return value;
         } finally {
             progress.set(index + 1, 0);
             ParallelBands.endBlocking();
+            Uninterruptible.restore(interrupted);
         }
     }
 

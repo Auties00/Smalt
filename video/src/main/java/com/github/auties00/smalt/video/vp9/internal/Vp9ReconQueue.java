@@ -90,7 +90,7 @@ final class Vp9ReconQueue {
     /**
      * Starts a superblock row on the parsing thread, waiting until its slab has been released.
      */
-    void beginRow() {
+    void beginRow() throws Vp9Wavefront.Aborted {
         if (parsed >= SLABS) {
             gate.awaitProgress(1, parsed - SLABS + 1);
         }
@@ -172,7 +172,7 @@ final class Vp9ReconQueue {
      *
      * @return the slab index to pass to {@link #blocks} and {@link #coefficients}
      */
-    int awaitRow() {
+    int awaitRow() throws Vp9Wavefront.Aborted {
         gate.awaitProgress(0, reconstructed + 1);
         return reconstructed % SLABS;
     }

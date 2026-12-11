@@ -231,9 +231,22 @@ final class Vp9LoopFilter {
     }
 
     /**
-     * Filters one row of superblocks, optionally as one row of a wavefront.
+     * Filters one row of superblocks alone, with the rows above it already filtered.
      *
-     * <p>In a wavefront, superblock {@code c} is filtered only once the row above has finished
+     * @param frame the frame being filtered
+     * @param miRow the superblock row's first unit row
+     */
+    void filterRow(Vp9Frame frame, int miRow) {
+        var sbCols = (lf.miCols + 7) >> 3;
+        for (var sb = 0; sb < sbCols; sb++) {
+            filterSuperblock(frame, miRow, sb << 3);
+        }
+    }
+
+    /**
+     * Filters one row of superblocks as one row of a wavefront.
+     *
+     * <p>Superblock {@code c} is filtered only once the row above has finished
      * superblock {@code c + 1}: the last superblock of that row whose filtering changes samples
      * this superblock reads (its left edge moves the 8 columns before it), and whose samples this
      * superblock's top edge then changes. Each finished superblock is published, so the result is
@@ -241,24 +254,22 @@ final class Vp9LoopFilter {
      *
      * @param frame the frame being filtered
      * @param miRow the superblock row's first unit row
-     * @param wavefront the wavefront the row belongs to, or {@code null} to filter it alone
-     * @throws java.util.concurrent.CancellationException if the wavefront was aborted
+     * @param wavefront the wavefront the row belongs to
+     * @throws Vp9Wavefront.Aborted if the wavefront was aborted
      */
-    void filterRow(Vp9Frame frame, int miRow, Vp9Wavefront wavefront) {
+    void filterRow(Vp9Frame frame, int miRow, Vp9Wavefront wavefront) throws Vp9Wavefront.Aborted {
         var sbRow = miRow >> 3;
         var sbCols = (lf.miCols + 7) >> 3;
         var above = 0;
         for (var sb = 0; sb < sbCols; sb++) {
-            if (wavefront != null && sbRow > 0) {
+            if (sbRow > 0) {
                 var needed = Math.min(sb + 2, sbCols);
                 if (above < needed) {
                     above = wavefront.awaitProgress(sbRow - 1, needed);
                 }
             }
             filterSuperblock(frame, miRow, sb << 3);
-            if (wavefront != null) {
-                wavefront.publish(sbRow, sb + 1);
-            }
+            wavefront.publish(sbRow, sb + 1);
         }
     }
 

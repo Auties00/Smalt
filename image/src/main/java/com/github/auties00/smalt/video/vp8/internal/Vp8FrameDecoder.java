@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -1874,14 +1875,19 @@ public final class Vp8FrameDecoder {
                 }
             }
             waiter = Thread.currentThread();
-            while (true) {
-                if (count >= needed) {
-                    return true;
+            var interrupted = false;
+            try {
+                while (true) {
+                    if (count >= needed) {
+                        return true;
+                    }
+                    if (finished) {
+                        return count >= needed;
+                    }
+                    interrupted |= Uninterruptible.parkNanos(this, WAIT_NANOS);
                 }
-                if (finished) {
-                    return count >= needed;
-                }
-                LockSupport.parkNanos(this, WAIT_NANOS);
+            } finally {
+                Uninterruptible.restore(interrupted);
             }
         }
     }

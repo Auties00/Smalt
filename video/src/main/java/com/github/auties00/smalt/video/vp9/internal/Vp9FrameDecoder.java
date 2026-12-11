@@ -10,7 +10,6 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.github.auties00.smalt.video.vp9.internal.Vp9Constants.COMPOUND_REFERENCE;
@@ -505,7 +504,7 @@ public final class Vp9FrameDecoder {
     /**
      * The loop filter workers running on helper threads for the current frame.
      */
-    private final List<ParallelBands.Pending<Void, RuntimeException>> filterWorkers = new ArrayList<>();
+    private final List<ParallelBands.Pending<Void, Vp9Wavefront.Aborted>> filterWorkers = new ArrayList<>();
 
     /**
      * The number of superblock rows each tile column has decoded, one wavefront row per column,
@@ -1620,7 +1619,7 @@ public final class Vp9FrameDecoder {
             if (startFilterWorkers(true)) {
                 try {
                     decodeTileColumns(decoder, data, 0, 1);
-                } catch (RuntimeException | Error exception) {
+                } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
                     wavefront.abort();
                     joinFilterWorkers(exception);
                 }
@@ -1638,7 +1637,7 @@ public final class Vp9FrameDecoder {
             front = decodeProgress;
             front.reset(tileCols);
         }
-        var pending = new ArrayList<ParallelBands.Pending<Void, RuntimeException>>(workers - 1);
+        var pending = new ArrayList<ParallelBands.Pending<Void, Vp9Wavefront.Aborted>>(workers - 1);
         var overlap = false;
         Throwable failure = null;
         try {
@@ -1652,14 +1651,18 @@ public final class Vp9FrameDecoder {
             var decoder = tileDecoders.getFirst();
             decoder.progress = front;
             decodeTileColumns(decoder, data, 0, workers);
-        } catch (RuntimeException | Error exception) {
+        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
             failure = exception;
         }
         for (var task : pending) {
             try {
                 task.join();
-            } catch (RuntimeException | Error exception) {
+            } catch (Vp9Wavefront.Aborted aborted) {
                 if (failure == null) {
+                    failure = aborted;
+                }
+            } catch (RuntimeException | Error exception) {
+                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
                     failure = exception;
                 }
             }
@@ -1724,7 +1727,7 @@ public final class Vp9FrameDecoder {
             parser.progress = null;
             parser.recon.progress = front;
         }
-        var pending = new ArrayList<ParallelBands.Pending<Void, RuntimeException>>(2 * workers - 1);
+        var pending = new ArrayList<ParallelBands.Pending<Void, Vp9Wavefront.Aborted>>(2 * workers - 1);
         Throwable failure = null;
         try {
             for (var w = 0; w < workers; w++) {
@@ -1761,15 +1764,18 @@ public final class Vp9FrameDecoder {
             if (filterFront != null) {
                 joinFilter(tileDecoders.getFirst(), loopFilters.getFirst(), frame, sbRows, filterFront);
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
             failure = exception;
         }
         for (var task : pending) {
             try {
                 task.join();
+            } catch (Vp9Wavefront.Aborted aborted) {
+                if (failure == null) {
+                    failure = aborted;
+                }
             } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof CancellationException
-                        && !(exception instanceof CancellationException)) {
+                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
                     failure = exception;
                 }
             }
@@ -1794,7 +1800,7 @@ public final class Vp9FrameDecoder {
      * @param workers the number of parsing decoders, the distance between their columns
      * @param filter the loop filter wavefront, or {@code null} when the frame is not filtered
      */
-    private void parseColumns(Vp9TileDecoder parser, byte[] data, int first, int workers, Vp9Wavefront filter) {
+    private void parseColumns(Vp9TileDecoder parser, byte[] data, int first, int workers, Vp9Wavefront filter) throws Vp9Wavefront.Aborted {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         try {
@@ -1822,7 +1828,7 @@ public final class Vp9FrameDecoder {
      * @param rows the loop filter wavefront, or {@code null} when the frame is not filtered
      */
     private void reconstructColumns(Vp9TileDecoder parser, int first, int workers, Vp9LoopFilter filter,
-                                    Vp9Frame frame, int sbRows, Vp9Wavefront rows) {
+                                    Vp9Frame frame, int sbRows, Vp9Wavefront rows) throws Vp9Wavefront.Aborted {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         var reconstructor = parser.recon;
@@ -1853,7 +1859,7 @@ public final class Vp9FrameDecoder {
      * @param rows the loop filter wavefront
      */
     private void joinFilter(Vp9TileDecoder parser, Vp9LoopFilter filter, Vp9Frame frame, int sbRows,
-                            Vp9Wavefront rows) {
+                            Vp9Wavefront rows) throws Vp9Wavefront.Aborted {
         try {
             filterRows(filter, frame, sbRows, rows, true);
         } catch (RuntimeException | Error exception) {
@@ -1912,7 +1918,7 @@ public final class Vp9FrameDecoder {
                     tileDecoders.get(col).decodeRow(miRow);
                 }
                 if (filterLevel != 0 && miRow > 0) {
-                    filter.filterRow(frame, miRow - 8, null);
+                    filter.filterRow(frame, miRow - 8);
                     filteredSbRows = miRow >> 3;
                 }
             }
@@ -1933,7 +1939,7 @@ public final class Vp9FrameDecoder {
      * @param workers the number of tile decoders, the distance between their columns
      * @throws MediaException.Malformed if a tile is corrupt
      */
-    private void decodeTileColumns(Vp9TileDecoder decoder, byte[] data, int first, int workers) {
+    private void decodeTileColumns(Vp9TileDecoder decoder, byte[] data, int first, int workers) throws Vp9Wavefront.Aborted {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         try {
@@ -1961,7 +1967,7 @@ public final class Vp9FrameDecoder {
      * cancels the workers no helper has claimed and waits for the others. A failing worker aborts
      * the wavefront, and the first failure is rethrown once every worker has stopped.
      *
-     * @implNote This implementation starts workers with {@link ParallelBands#start(Runnable)},
+     * @implNote This implementation starts workers with {@link ParallelBands#start(ParallelBands.Action)},
      * at most as many as {@link ParallelBands#available()} reports free and one fewer
      * than the superblock rows; the result does not depend on their number.
      */
@@ -1971,7 +1977,7 @@ public final class Vp9FrameDecoder {
         if (filteredSbRows > 0 || filterWorkers.isEmpty() && !startFilterWorkers(false)) {
             var filter = loopFilters.getFirst();
             for (var miRow = filteredSbRows << 3; miRow < miRows; miRow += 8) {
-                filter.filterRow(frame, miRow, null);
+                filter.filterRow(frame, miRow);
             }
             return;
         }
@@ -1981,7 +1987,7 @@ public final class Vp9FrameDecoder {
         Throwable failure = null;
         try {
             filterRows(loopFilters.getFirst(), frame, sbRows, wavefront, false);
-        } catch (RuntimeException | Error exception) {
+        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
             wavefront.abort();
             failure = exception;
         }
@@ -2037,7 +2043,7 @@ public final class Vp9FrameDecoder {
      * Cancels the loop filter workers no helper has claimed, waits for the others, forgets them
      * and rethrows the failure to report.
      *
-     * <p>A cancellation caused by another worker's failure is only reported when nothing else
+     * <p>An abort caused by another worker's failure is only reported when nothing else
      * failed.
      *
      * @param failure the failure of the calling thread's own part, or {@code null}
@@ -2051,9 +2057,12 @@ public final class Vp9FrameDecoder {
             }
             try {
                 worker.join();
+            } catch (Vp9Wavefront.Aborted aborted) {
+                if (failure == null) {
+                    failure = aborted;
+                }
             } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof CancellationException
-                        && !(exception instanceof CancellationException)) {
+                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
                     failure = exception;
                 }
             }
@@ -2063,7 +2072,7 @@ public final class Vp9FrameDecoder {
     }
 
     /**
-     * Rethrows a failure unchanged when unchecked, wrapped otherwise.
+     * Rethrows the failure of the threads of a frame.
      *
      * @param failure the failure, or {@code null} for none
      */
@@ -2073,7 +2082,8 @@ public final class Vp9FrameDecoder {
             }
             case RuntimeException runtime -> throw runtime;
             case Error error -> throw error;
-            default -> throw new IllegalStateException(failure);
+            // only a thread's own failure aborts a frame, and it is reported in preference to the aborts
+            default -> throw new AssertionError("a vp9 wavefront aborted without a failure", failure);
         }
     }
 
@@ -2090,10 +2100,10 @@ public final class Vp9FrameDecoder {
      * @param sbRows the number of superblock rows
      * @param front the wavefront
      * @param afterDecode whether to wait for the tile decoders to publish each row
-     * @throws CancellationException if another worker or a tile decoder failed
+     * @throws Vp9Wavefront.Aborted if another worker or a tile decoder failed
      */
     private void filterRows(Vp9LoopFilter filter, Vp9Frame frame, int sbRows, Vp9Wavefront front,
-                            boolean afterDecode) {
+                            boolean afterDecode) throws Vp9Wavefront.Aborted {
         var tileCols = 1 << log2TileCols;
         try {
             for (var row = filterTickets.getAndIncrement(); row < sbRows; row = filterTickets.getAndIncrement()) {

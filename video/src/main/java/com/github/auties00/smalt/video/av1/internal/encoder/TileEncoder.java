@@ -353,8 +353,13 @@ final class TileEncoder {
         var f = frame.f;
         var hdr = f.frameHdr;
         var rowSbEnd = hdr.rowStartSb[tileRow + 1];
-        for (var sby = hdr.rowStartSb[tileRow]; sby < rowSbEnd && sby < f.sbh; sby++) {
-            encodeRow(sby, null, 0, -1);
+        try {
+            for (var sby = hdr.rowStartSb[tileRow]; sby < rowSbEnd && sby < f.sbh; sby++) {
+                encodeRow(sby, null, 0, -1);
+            }
+        } catch (SbRowWavefront.Aborted impossible) {
+            // a row coded without a wavefront never waits, so nothing aborts it
+            throw new AssertionError(impossible);
         }
         return ec.finish();
     }
@@ -422,7 +427,7 @@ final class TileEncoder {
      * @param above the wavefront index of the row above in the same tile, or {@code -1} when
      * this row is the tile's first
      */
-    void encodeRow(int sby, SbRowWavefront wavefront, int unit, int above) {
+    void encodeRow(int sby, SbRowWavefront wavefront, int unit, int above) throws SbRowWavefront.Aborted {
         var f = frame.f;
         var hdr = f.frameHdr;
         var colSbStart = hdr.colStartSb[tileCol];

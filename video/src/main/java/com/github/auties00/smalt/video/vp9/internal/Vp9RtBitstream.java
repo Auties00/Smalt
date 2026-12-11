@@ -126,7 +126,7 @@ final class Vp9RtBitstream {
      * Runs one stage of {@link #writeTilePipelined}, created once so that coding a frame
      * allocates no band.
      */
-    private final ParallelBands.Band<RuntimeException> pipelineStage = this::runPipelineStage;
+    private final ParallelBands.Band<Vp9Wavefront.Aborted> pipelineStage = this::runPipelineStage;
 
     /**
      * The boolean encoder of the tile {@link #writeTilePipelined} codes.
@@ -965,7 +965,13 @@ final class Vp9RtBitstream {
         pipelineWriter = w;
         pipelineTile = tile;
         pipelineTileRow = tileRow;
-        ParallelBands.pipeline(2, pipelineStage);
+        try {
+            ParallelBands.pipeline(2, pipelineStage);
+        } catch (Vp9Wavefront.Aborted aborted) {
+            // only a failure of the recording stage aborts the coding stage, and the pipeline reports the
+            // failure of the earlier stage
+            throw new AssertionError("a vp9 tile pipeline aborted without a failure", aborted);
+        }
     }
 
     /**
@@ -973,8 +979,10 @@ final class Vp9RtBitstream {
      * the booleans of the tile's blocks, stage 1 codes them with {@link #pipelineWriter}.
      *
      * @param stage the stage, 0 or 1
+     * @throws Vp9Wavefront.Aborted if the coding stage waits for booleans the failed recording stage never
+     * publishes
      */
-    private void runPipelineStage(int stage) {
+    private void runPipelineStage(int stage) throws Vp9Wavefront.Aborted {
         var w = pipelineWriter;
         var tile = pipelineTile;
         var tileRow = pipelineTileRow;

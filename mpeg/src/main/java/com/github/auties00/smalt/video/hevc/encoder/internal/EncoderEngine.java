@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -151,7 +150,7 @@ public final class EncoderEngine {
     /**
      * The helper participants of the running wavefront.
      */
-    private final ParallelBands.Pending<Void, RuntimeException>[] participants;
+    private final ParallelBands.Pending<Void, Aborted>[] participants;
 
     /**
      * The operation the calls of this engine form on the module's shared pool.
@@ -1542,9 +1541,9 @@ public final class EncoderEngine {
      *
      * @param w the substream worker
      * @param unit the substream
-     * @throws CancellationException if another substream failed
+     * @throws Aborted if another substream failed
      */
-    private void analyzeRow(RowWorker w, int unit) {
+    private void analyzeRow(RowWorker w, int unit) throws Aborted {
         var d = current;
         if (w.analysisGeneration != generation) {
             w.ctu.setPicture(d, currentSlice, currentRefPlanes, currentLambdaFactor);
@@ -1579,11 +1578,29 @@ public final class EncoderEngine {
      *
      * @param row the row of coding tree blocks
      * @param needed the number of its coding tree blocks that must be done
-     * @throws CancellationException if another row failed
+     * @throws Aborted if another row failed
      */
-    private void await(int row, int needed) {
+    private void await(int row, int needed) throws Aborted {
         if (!progress.await(row, needed)) {
-            throw new CancellationException("another row of the picture failed");
+            throw Aborted.INSTANCE;
+        }
+    }
+
+    /**
+     * Signals to a waiting row of a wavefront that another row failed; one preallocated instance, without a
+     * stack trace, caught by {@link #wavefront(boolean)}.
+     */
+    private static final class Aborted extends Exception {
+        /**
+         * The only instance.
+         */
+        private static final Aborted INSTANCE = new Aborted();
+
+        /**
+         * Constructs the instance.
+         */
+        private Aborted() {
+            super("another row of the picture failed", null, false, false);
         }
     }
 
@@ -1609,7 +1626,7 @@ public final class EncoderEngine {
         Throwable failure = null;
         try {
             participate(analysis);
-        } catch (RuntimeException | Error exception) {
+        } catch (Aborted | RuntimeException | Error exception) {
             failure = exception;
         }
         for (var i = 0; i < helpers; i++) {
@@ -1625,9 +1642,12 @@ public final class EncoderEngine {
             participants[i] = null;
             try {
                 participant.join();
+            } catch (Aborted aborted) {
+                if (failure == null) {
+                    failure = aborted;
+                }
             } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof CancellationException
-                        && !(exception instanceof CancellationException)) {
+                if (failure == null || failure instanceof Aborted) {
                     failure = exception;
                 }
             }
@@ -1637,7 +1657,8 @@ public final class EncoderEngine {
             }
             case RuntimeException exception -> throw exception;
             case Error error -> throw error;
-            default -> throw new IllegalStateException(failure);
+            // only a row's own failure fails the wavefront, and it is reported in preference to the aborts
+            default -> throw new AssertionError("a wavefront aborted without a failure", failure);
         }
     }
 
@@ -1646,7 +1667,7 @@ public final class EncoderEngine {
      *
      * @param analysis whether to analyze the rows, otherwise to write their substreams
      */
-    private void participate(boolean analysis) {
+    private void participate(boolean analysis) throws Aborted {
         var w = workers.poll();
         if (w == null) {
             w = new RowWorker(s);
@@ -1659,7 +1680,7 @@ public final class EncoderEngine {
                     writeRow(w, row);
                 }
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Aborted | RuntimeException | Error exception) {
             progress.fail();
             throw exception;
         } finally {
@@ -1744,9 +1765,9 @@ public final class EncoderEngine {
      *
      * @param w the substream worker
      * @param unit the substream
-     * @throws CancellationException if another substream failed
+     * @throws Aborted if another substream failed
      */
-    private void writeRow(RowWorker w, int unit) {
+    private void writeRow(RowWorker w, int unit) throws Aborted {
         var d = current;
         var syntax = w.syntax;
         var writer = w.writer;

@@ -2,7 +2,6 @@ package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.locks.Condition;
@@ -28,6 +27,21 @@ import java.util.concurrent.locks.ReentrantLock;
  * lives next to its counter, so a publisher takes the lock only while a worker waits for its row.
  */
 final class Vp9Wavefront {
+    /**
+     * Signals to a waiting worker that another worker of the wavefront failed; one instance per wavefront,
+     * without a stack trace, caught where the workers are joined.
+     */
+    static final class Aborted extends Exception {
+        /**
+         * Constructs the signal.
+         *
+         * @param message the detail message, naming the worker that failed
+         */
+        private Aborted(String message) {
+            super(message, null, false, false);
+        }
+    }
+
     /**
      * The busy-wait iterations before a waiting worker blocks, when the constructor names none.
      */
@@ -71,9 +85,9 @@ final class Vp9Wavefront {
     private final int spins;
 
     /**
-     * What the workers are, as failure messages name them.
+     * The signal every wait of this wavefront throws once it is aborted.
      */
-    private final String workers;
+    private final Aborted abortSignal;
 
     /**
      * Constructs a wavefront of loop filter workers.
@@ -94,7 +108,7 @@ final class Vp9Wavefront {
     Vp9Wavefront(int capacity, int spins, String workers) {
         this.capacity = capacity;
         this.spins = spins;
-        this.workers = workers;
+        this.abortSignal = new Aborted("another " + workers + " failed");
         this.progress = new AtomicIntegerArray(capacity * STRIDE);
         this.published = new Condition[capacity];
         for (var row = 0; row < capacity; row++) {
@@ -144,15 +158,15 @@ final class Vp9Wavefront {
      * @param row the row, from 0 to the capacity minus one
      * @param needed the progress to wait for
      * @return the row's progress, at least {@code needed}
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    int awaitProgress(int row, int needed) {
+    int awaitProgress(int row, int needed) throws Aborted {
         var index = row * STRIDE;
         var spun = 0;
         int value;
         while ((value = progress.get(index)) < needed) {
             if (aborted.get()) {
-                throw new CancellationException("another " + workers + " failed");
+                throw abortSignal;
             }
             if (spun >= spins) {
                 return block(row, needed);
@@ -169,9 +183,9 @@ final class Vp9Wavefront {
      * @param row the row, from 0 to the capacity minus one
      * @param needed the progress to wait for
      * @return the row's progress
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    private int block(int row, int needed) {
+    private int block(int row, int needed) throws Aborted {
         var index = row * STRIDE;
         ParallelBands.beginBlocking();
         progress.incrementAndGet(index + 1);
@@ -180,7 +194,7 @@ final class Vp9Wavefront {
             int value;
             while ((value = progress.get(index)) < needed) {
                 if (aborted.get()) {
-                    throw new CancellationException("another " + workers + " failed");
+                    throw abortSignal;
                 }
                 published[row].awaitUninterruptibly();
             }

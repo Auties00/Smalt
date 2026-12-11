@@ -309,7 +309,7 @@ final class Vp9TileDecoder {
      * @param tileCol the tile column
      * @throws MediaException.Malformed if the tile is corrupt
      */
-    void decodeTile(byte[] data, int offset, int size, int tileRow, int tileCol) {
+    void decodeTile(byte[] data, int offset, int size, int tileRow, int tileCol) throws Vp9Wavefront.Aborted {
         startTile(data, offset, size, tileRow, tileCol);
         var rows = queue;
         for (var miRow = miRowStart; miRow < miRowEnd; miRow += 8) {
@@ -346,7 +346,7 @@ final class Vp9TileDecoder {
      *
      * @param rows the queue the parsing decoder fills
      */
-    void reconstructTile(Vp9ReconQueue rows) {
+    void reconstructTile(Vp9ReconQueue rows) throws Vp9Wavefront.Aborted {
         for (var miRow = miRowStart; miRow < miRowEnd; miRow += 8) {
             var slab = rows.awaitRow();
             reconstructRow(rows.blocks(slab), rows.blockLength(slab), rows.coefficients(slab));

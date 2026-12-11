@@ -4,7 +4,6 @@ package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -368,7 +367,7 @@ final class Vp9FirstPassAnalyzer {
     /**
      * The helper participants of the picture being measured.
      */
-    private ParallelBands.Pending<Void, RuntimeException>[] helpers = ParallelBands.Pending.array(0);
+    private ParallelBands.Pending<Void, Vp9Wavefront.Aborted>[] helpers = ParallelBands.Pending.array(0);
 
     /**
      * Holds the scratch memory of one participant.
@@ -638,8 +637,13 @@ final class Vp9FirstPassAnalyzer {
             count = Math.min(Math.min(threads, mbRows) - 1, ParallelBands.available());
         }
         if (count <= 0) {
-            for (var r = 0; r < mbRows; r++) {
-                row(picture, lastPlane, lastSourcePlane, goldenPlane, r, scratch[0], false);
+            try {
+                for (var r = 0; r < mbRows; r++) {
+                    row(picture, lastPlane, lastSourcePlane, goldenPlane, r, scratch[0], false);
+                }
+            } catch (Vp9Wavefront.Aborted impossible) {
+                // rows measured outside the wavefront never wait, so nothing aborts them
+                throw new AssertionError(impossible);
             }
             return;
         }
@@ -663,7 +667,7 @@ final class Vp9FirstPassAnalyzer {
                         sc));
             }
             participate(picture, lastPlane, lastSourcePlane, goldenPlane, scratch[0]);
-        } catch (RuntimeException | Error exception) {
+        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
             progress.abort();
             failure = exception;
         }
@@ -680,18 +684,23 @@ final class Vp9FirstPassAnalyzer {
             helpers[i] = null;
             try {
                 helper.join();
+            } catch (Vp9Wavefront.Aborted aborted) {
+                if (failure == null) {
+                    failure = aborted;
+                }
             } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof CancellationException
-                        && !(exception instanceof CancellationException)) {
+                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
                     failure = exception;
                 }
             }
         }
-        if (failure instanceof RuntimeException runtime) {
-            throw runtime;
-        }
-        if (failure instanceof Error error) {
-            throw error;
+        switch (failure) {
+            case null -> {
+            }
+            case RuntimeException runtime -> throw runtime;
+            case Error error -> throw error;
+            // only a participant's own failure aborts the wavefront, and it is reported in preference to the aborts
+            default -> throw new AssertionError("a vp9 first-pass wavefront aborted without a failure", failure);
         }
     }
 
@@ -705,7 +714,7 @@ final class Vp9FirstPassAnalyzer {
      * @param sc the participant's scratch
      */
     private void participate(Vp9EncPicture picture, byte[] lastPlane, byte[] lastSourcePlane, byte[] goldenPlane,
-                             Scratch sc) {
+                             Scratch sc) throws Vp9Wavefront.Aborted {
         try {
             for (var r = nextRow.getAndIncrement(); r < mbRows; r = nextRow.getAndIncrement()) {
                 row(picture, lastPlane, lastSourcePlane, goldenPlane, r, sc, true);
@@ -729,7 +738,7 @@ final class Vp9FirstPassAnalyzer {
      * @param wavefront whether the row runs in the wavefront, waiting for the row above
      */
     private void row(Vp9EncPicture picture, byte[] lastPlane, byte[] lastSourcePlane, byte[] goldenPlane, int mbRow,
-                     Scratch sc, boolean wavefront) {
+                     Scratch sc, boolean wavefront) throws Vp9Wavefront.Aborted {
         var edsp = Vp9EncDsp.INSTANCE;
         var src = picture.planes[0];
         var rec = recon.planes[0];

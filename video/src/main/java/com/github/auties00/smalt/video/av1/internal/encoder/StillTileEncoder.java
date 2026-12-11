@@ -217,8 +217,13 @@ final class StillTileEncoder implements CoefficientSource {
         bind(tileRow, tileCol);
         var f = frame.f;
         var hdr = f.frameHdr;
-        for (var sby = hdr.rowStartSb[tileRow]; sby < hdr.rowStartSb[tileRow + 1] && sby < f.sbh; sby++) {
-            encodeRow(sby, hdr.colStartSb[tileCol], null, 0, -1);
+        try {
+            for (var sby = hdr.rowStartSb[tileRow]; sby < hdr.rowStartSb[tileRow + 1] && sby < f.sbh; sby++) {
+                encodeRow(sby, hdr.colStartSb[tileCol], null, 0, -1);
+            }
+        } catch (SbRowWavefront.Aborted impossible) {
+            // a row coded without a wavefront never waits, so nothing aborts it
+            throw new AssertionError(impossible);
         }
     }
 
@@ -235,7 +240,7 @@ final class StillTileEncoder implements CoefficientSource {
      * @param unit the wavefront unit of the row
      * @param above the wavefront unit of the row above in the tile, or -1 for the first row
      */
-    void encodeWavefrontRow(int tileRow, int tileCol, int sby, SbRowWavefront wavefront, int unit, int above) {
+    void encodeWavefrontRow(int tileRow, int tileCol, int sby, SbRowWavefront wavefront, int unit, int above) throws SbRowWavefront.Aborted {
         bind(tileRow, tileCol);
         encodeRow(sby, frame.f.frameHdr.colStartSb[tileCol], wavefront, unit, above);
     }
@@ -281,7 +286,7 @@ final class StillTileEncoder implements CoefficientSource {
      * @param unit the wavefront unit of the row
      * @param above the wavefront unit of the row above, or -1
      */
-    private void encodeRow(int sby, int colSbStart, SbRowWavefront wavefront, int unit, int above) {
+    private void encodeRow(int sby, int colSbStart, SbRowWavefront wavefront, int unit, int above) throws SbRowWavefront.Aborted {
         var f = frame.f;
         var sbCount = (ts.colEnd - ts.colStart + f.sbStep - 1) >> f.sbShift;
         var sbInRow = 0;
