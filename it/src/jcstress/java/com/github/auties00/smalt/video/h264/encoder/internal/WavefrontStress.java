@@ -26,7 +26,11 @@ public final class WavefrontStress {
 
         @Actor
         public void waiter() {
-            wavefront.await(0, 1);
+            try {
+                wavefront.await(0, 1);
+            } catch (Wavefront.Aborted impossible) {
+                throw new AssertionError(impossible);
+            }
         }
 
         @Signal
@@ -46,7 +50,7 @@ public final class WavefrontStress {
         public void waiter() {
             try {
                 wavefront.await(0, 1);
-            } catch (java.util.concurrent.CancellationException expected) {
+            } catch (Wavefront.Aborted expected) {
                 // the abort ends the wait
             }
         }
@@ -73,7 +77,11 @@ public final class WavefrontStress {
 
         @Actor
         public void reader(II_Result result) {
-            result.r1 = wavefront.awaitProgress(0, 1);
+            try {
+                result.r1 = wavefront.awaitProgress(0, 1);
+            } catch (Wavefront.Aborted impossible) {
+                throw new AssertionError(impossible);
+            }
             result.r2 = data;
         }
     }

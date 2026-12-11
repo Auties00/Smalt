@@ -79,7 +79,9 @@ import java.util.Objects;
  *         .range(10_000_000, 20_000_000)
  *         .listener(progress -> System.out.println(progress.fraction()))
  *         .build());
- * job.run(); // job.cancel() from another thread stops it
+ * if (job.run() instanceof TranscodeOutcome.Canceled) { // job.cancel() from another thread stopped it
+ *     Files.delete(out);
+ * }
  * }
  */
 public final class Transcoder {
@@ -110,7 +112,7 @@ public final class Transcoder {
      */
     public static TranscodeResult transcode(MediaSource input, MediaSink output, TranscodeOptions options)
             throws IOException, MediaException, InterruptedException {
-        return job(input, output, options).run();
+        return completed(job(input, output, options).run());
     }
 
     /**
@@ -218,7 +220,7 @@ public final class Transcoder {
      */
     public static TranscodeResult transcode(List<TranscodeInput> inputs, MediaSink output, TranscodeOptions options)
             throws IOException, MediaException, InterruptedException {
-        return job(inputs, List.of(new TranscodeOutput(output, options))).run();
+        return completed(job(inputs, List.of(new TranscodeOutput(output, options))).run());
     }
 
     /**
@@ -241,7 +243,7 @@ public final class Transcoder {
      */
     public static List<TranscodeResult> transcode(MediaSource input, List<TranscodeOutput> outputs)
             throws IOException, MediaException, InterruptedException {
-        return job(List.of(TranscodeInput.of(input)), outputs).runAll();
+        return completed(job(List.of(TranscodeInput.of(input)), outputs).runAll());
     }
 
     /**
@@ -263,7 +265,22 @@ public final class Transcoder {
      */
     public static List<TranscodeResult> transcode(List<TranscodeInput> inputs, List<TranscodeOutput> outputs)
             throws IOException, MediaException, InterruptedException {
-        return job(inputs, outputs).runAll();
+        return completed(job(inputs, outputs).runAll());
+    }
+
+    /**
+     * Returns what a job that nothing can cancel wrote.
+     *
+     * @param outcome the outcome of a job this class created and did not hand out
+     * @param <T> the type of what the job wrote
+     * @return what was written
+     */
+    private static <T> T completed(TranscodeOutcome<T> outcome) {
+        return switch (outcome) {
+            case TranscodeOutcome.Completed<T>(var result) -> result;
+            // the job never left this class, so nothing called cancel() on it
+            case TranscodeOutcome.Canceled<T> _ -> throw new AssertionError("a job nobody can cancel was canceled");
+        };
     }
 
     /**

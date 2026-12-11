@@ -21,7 +21,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CancellationException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -101,8 +100,8 @@ class TranscodeBehaviorTest {
         }
 
         @Test
-        @DisplayName("stops with a cancellation exception when the job is canceled mid-run")
-        void cancel(@TempDir Path directory) throws IOException {
+        @DisplayName("stops with a canceled outcome when the job is canceled mid-run")
+        void cancel(@TempDir Path directory) throws Exception {
             var output = MediaSink.memory();
             var job = new TranscodeJob[1];
             var reports = new ArrayList<TranscodeProgress>();
@@ -114,7 +113,7 @@ class TranscodeBehaviorTest {
             }).build();
             try (var in = MediaSource.of(clip())) {
                 job[0] = Transcoder.job(in, output, options);
-                assertThrows(CancellationException.class, job[0]::run);
+                assertInstanceOf(TranscodeOutcome.Canceled.class, job[0].run());
             }
             assertTrue(job[0].isCanceled());
             assertTrue(reports.getLast().positionMicros() < 1_500_000, "stopped early");
@@ -123,13 +122,13 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("stops a whole-file remux when the job is canceled")
-        void cancelRemux() throws IOException {
+        void cancelRemux() throws Exception {
             var job = new TranscodeJob[1];
             var options = TranscodeOptions.of(OutputContainer.MP4).toBuilder().listener(progress -> job[0].cancel())
                     .build();
             try (var in = MediaSource.of(clip())) {
                 job[0] = Transcoder.job(in, MediaSink.memory(), options);
-                assertThrows(CancellationException.class, job[0]::run);
+                assertInstanceOf(TranscodeOutcome.Canceled.class, job[0].run());
             }
         }
 
@@ -146,12 +145,12 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("a job canceled before it runs reads nothing")
-        void canceledBefore() throws IOException {
+        void canceledBefore() throws Exception {
             var output = MediaSink.memory();
             try (var in = MediaSource.of(clip())) {
                 var job = Transcoder.job(in, output, TranscodeOptions.defaults());
                 job.cancel();
-                assertThrows(CancellationException.class, job::run);
+                assertInstanceOf(TranscodeOutcome.Canceled.class, job.run());
             }
             assertEquals(0, output.toByteArray().length);
         }

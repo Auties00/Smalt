@@ -358,7 +358,7 @@ final class VideoEncodeStage implements Stage {
     }
 
     @Override
-    public void accept(Packet packet) throws IOException, InterruptedException {
+    public void accept(Packet packet) throws IOException, InterruptedException, Cancellation.Canceled {
         if (done) {
             return;
         }
@@ -379,7 +379,7 @@ final class VideoEncodeStage implements Stage {
     /**
      * Processes the frames the decoder has due; the rest are left once the stage is done, as it decodes nothing more.
      */
-    private void acceptFrames() throws IOException, InterruptedException {
+    private void acceptFrames() throws IOException, InterruptedException, Cancellation.Canceled {
         while (!done) {
             var frame = decoder.poll();
             if (frame == null) {
@@ -402,7 +402,7 @@ final class VideoEncodeStage implements Stage {
     }
 
     @Override
-    public void startSegment(Track track, long startMicros) throws IOException, InterruptedException {
+    public void startSegment(Track track, long startMicros) throws IOException, InterruptedException, Cancellation.Canceled {
         if (done || decoder == null) {
             return;
         }
@@ -475,7 +475,7 @@ final class VideoEncodeStage implements Stage {
      *
      * @param frame the frame, with timestamps in the input time base
      */
-    void acceptFrame(VideoFrame frame) throws IOException, InterruptedException {
+    void acceptFrame(VideoFrame frame) throws IOException, InterruptedException, Cancellation.Canceled {
         if (done) {
             return;
         }
@@ -665,7 +665,7 @@ final class VideoEncodeStage implements Stage {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, InterruptedException, Cancellation.Canceled {
         if (decoder != null && !done) {
             decoder.finish();
             acceptFrames();

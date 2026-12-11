@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CancellationException;
 
 import static com.github.auties00.smalt.transcode.TranscodeFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -107,11 +106,12 @@ class RenditionsTranscodeTest {
         var same = List.of(new TranscodeOutput(MediaSink.memory(), first), new TranscodeOutput(MediaSink.memory(), first));
         var job = Transcoder.job(List.of(TranscodeInput.of(MediaSource.of(input))), same);
         assertThrows(IllegalStateException.class, job::run);
-        assertEquals(2, job.runAll().size());
+        var completed = assertInstanceOf(TranscodeOutcome.Completed.class, job.runAll());
+        assertEquals(2, ((List<?>) completed.result()).size());
         assertThrows(IllegalStateException.class, job::runAll);
         var canceled = Transcoder.job(List.of(TranscodeInput.of(MediaSource.of(input))), same);
         canceled.cancel();
-        assertThrows(CancellationException.class, canceled::runAll);
+        assertInstanceOf(TranscodeOutcome.Canceled.class, canceled.runAll());
         assertThrows(IllegalArgumentException.class, () -> Transcoder.job(List.of(), same));
         assertThrows(IllegalArgumentException.class, () -> Transcoder.job(List.of(TranscodeInput.of(MediaSource.of(input))),
                 List.of()));

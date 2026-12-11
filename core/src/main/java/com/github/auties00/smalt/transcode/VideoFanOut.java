@@ -51,7 +51,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     }
 
     @Override
-    public void accept(Packet packet) throws IOException, InterruptedException {
+    public void accept(Packet packet) throws IOException, InterruptedException, Cancellation.Canceled {
         if (done()) {
             return;
         }
@@ -68,7 +68,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     }
 
     @Override
-    public void startSegment(Track track, long startMicros) throws IOException, InterruptedException {
+    public void startSegment(Track track, long startMicros) throws IOException, InterruptedException, Cancellation.Canceled {
         if (done()) {
             return;
         }
@@ -96,7 +96,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
      * Hands every frame the decoder has due to each stage still running; the rest are left once all are done, as
      * nothing more is decoded.
      */
-    private void deliverFrames() throws IOException, InterruptedException {
+    private void deliverFrames() throws IOException, InterruptedException, Cancellation.Canceled {
         while (!done()) {
             var frame = decoder.poll();
             if (frame == null) {
@@ -113,7 +113,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     /**
      * Ends the stream of the decoder and hands the frames it held to the stages.
      */
-    private void drain() throws IOException, InterruptedException {
+    private void drain() throws IOException, InterruptedException, Cancellation.Canceled {
         decoder.finish();
         deliverFrames();
     }
@@ -121,7 +121,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     /**
      * Drains the decoder into the stages at the end of the input.
      */
-    void finish() throws IOException, InterruptedException {
+    void finish() throws IOException, InterruptedException, Cancellation.Canceled {
         if (!done()) {
             drain();
         }
