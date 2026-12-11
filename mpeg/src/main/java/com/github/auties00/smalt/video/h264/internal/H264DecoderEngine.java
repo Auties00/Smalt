@@ -3644,8 +3644,7 @@ public final class H264DecoderEngine {
         firstSliceNum = concealSliceNum;
         DecoderFrame concealSource = null;
         for (var other : view.dpb) {
-            if (other != frame && !other.nonExisting && sameStorage(other, frame)
-                    && (concealSource == null || other.id > concealSource.id)) {
+            if (other != frame && !other.nonExisting && (concealSource == null || other.id > concealSource.id)) {
                 concealSource = other;
             }
         }
@@ -3862,21 +3861,25 @@ public final class H264DecoderEngine {
      * @throws MediaException.LimitExceeded if the pictures exceed the limits
      */
     private void activateSps(H264Sps sps, boolean idr) {
-        if (view.activeSps == sps) {
-            return;
-        }
         if (view != baseView) {
+            // checked for every picture: the base view may have changed its format since the last one
             var base = baseView.activeSps;
             if (base == null || base.widthInMbs != sps.widthInMbs || base.frameHeightInMbs != sps.frameHeightInMbs
                     || base.chromaFormatIdc != sps.chromaFormatIdc || base.separateColorPlane != sps.separateColorPlane
                     || base.bitDepthLuma != sps.bitDepthLuma || base.bitDepthChroma != sps.bitDepthChroma) {
                 throw new MediaException.Malformed("view component of another picture format than its base view");
             }
+            if (view.activeSps == sps) {
+                return;
+            }
             if (view.activeSps == null) {
                 view.prevRefFrameNumValid = idr;
             }
             view.activeSps = sps;
             view.dpbSize = sps.dpbFrames();
+            return;
+        }
+        if (view.activeSps == sps) {
             return;
         }
         var formatChanged = view.activeSps == null || view.activeSps.widthInMbs != sps.widthInMbs
@@ -3905,10 +3908,18 @@ public final class H264DecoderEngine {
             awaitAllJobs();
             flushOutput(false);
             drainOutput(true);
-            for (var frame : view.dpb) {
-                frame.mark(DecoderFrame.FRAME, 0);
+            for (var state : views) {
+                if (state == null) {
+                    continue;
+                }
+                // the other views decode in the format of the base view, so their pictures are of no use either
+                for (var frame : state.dpb) {
+                    frame.mark(DecoderFrame.FRAME, 0);
+                }
+                state.dpb.clear();
+                state.pendingPair = null;
+                state.prevRefFrameNumValid = false;
             }
-            view.dpb.clear();
             pool.clear();
             pendingRelease.clear();
             grayFrame = null;
@@ -3975,12 +3986,13 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Adds a frame that no job reads any more to the pool, when it fits the active format.
+     * Adds a frame that no job reads any more to the pool, when it fits the active format, the one of the base view,
+     * which the other views follow at their next picture.
      *
      * @param frame the picture whose buffers become reusable
      */
     private void pool(DecoderFrame frame) {
-        var sps = view.activeSps;
+        var sps = baseView.activeSps;
         if (frame != grayFrame && fits(frame, sps) && pool.size() < view.dpbSize + spareFrames()) {
             pool.add(frame);
         }
@@ -3998,19 +4010,6 @@ public final class H264DecoderEngine {
                 && frame.chromaFormat == sps.chromaFormatIdc && (frame.planes != null) == sps.separateColorPlane
                 && frame.bitDepthLuma == sps.bitDepthLuma
                 && frame.bitDepthChroma == (sps.separateColorPlane ? sps.bitDepthLuma : sps.bitDepthChroma);
-    }
-
-    /**
-     * Returns whether the sample and motion arrays of two frames have the same layout, so that a macroblock lies at
-     * the same index in both.
-     *
-     * @param a a frame
-     * @param b another frame
-     * @return whether their picture size, chroma format and sample type are equal
-     */
-    private static boolean sameStorage(DecoderFrame a, DecoderFrame b) {
-        return a.mbWidth == b.mbWidth && a.mbHeight == b.mbHeight && a.chromaFormat == b.chromaFormat
-                && a.wide == b.wide && (a.planes != null) == (b.planes != null);
     }
 
     /**
@@ -5718,9 +5717,7 @@ public final class H264DecoderEngine {
 
     /**
      * Replaces missing list entries within the active range with a substitute picture so that
-     * corrupt or truncated streams never dereference an absent picture. An entry of another picture size or
-     * sample format, which a damaged stream that switches sequence parameter sets between IDR pictures can
-     * leave in the buffer, counts as missing.
+     * corrupt or truncated streams never dereference an absent picture.
      *
      * @param slice the slice header
      */
@@ -5729,7 +5726,7 @@ public final class H264DecoderEngine {
             var target = lists[list];
             var active = slice.numRefIdxActive[list];
             for (var i = 0; i < active; i++) {
-                if (target[i] == null || !sameStorage(target[i], current)) {
+                if (target[i] == null) {
                     // a missing inter-view reference predicts from a damaged gray frame
                     var frame = slice.mvc ? grayFrame() : substitute();
                     target[i] = frame;
@@ -5755,7 +5752,7 @@ public final class H264DecoderEngine {
     private DecoderFrame substitute() {
         DecoderFrame best = null;
         for (var frame : view.dpb) {
-            if (frame != current && sameStorage(frame, current) && (best == null || frame.id > best.id)) {
+            if (frame != current && (best == null || frame.id > best.id)) {
                 best = frame;
             }
         }
