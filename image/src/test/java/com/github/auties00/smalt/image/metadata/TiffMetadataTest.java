@@ -442,6 +442,39 @@ class TiffMetadataTest {
 
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
+        @DisplayName("leaves a page with a repeated tag as stored when the edit removes nothing it holds")
+        void repeatedTagInPage(boolean little, boolean big) throws IOException, InterruptedException {
+            var image = TiffStructure.build(little, big, List.of(List.of(Field.ascii(0x013B, "Ada")),
+                    List.of(Field.of(255, 99, ints(little, 4, 7)))));
+            // turn the unknown-typed entry of the second page, sorted before ImageWidth, into a second ImageWidth
+            var page = TiffStructure.parse(image).pages().get(1);
+            var entry = page.find(255);
+            TiffStructure.write(image, (int) entry.fieldPosition() - (big ? 12 : 8), 2, 256, little);
+            var edited = ImageMetadataEditor.apply(image, ImageMetadataEdit.builder()
+                    .orientation(Orientation.ROTATE_180).comments(List.of("fuzz")).build());
+            assertArrayEquals(Arrays.copyOfRange(image, (int) page.offset(), (int) page.end()),
+                    Arrays.copyOfRange(edited, (int) page.offset(), (int) page.end()));
+            assertPagesIdentical(image, edited);
+        }
+
+        @ParameterizedTest(name = "little={0} big={1}")
+        @MethodSource("orders")
+        @DisplayName("refuses to rebuild a page whose directory shares bytes with data the file keeps")
+        void pageOverlapsData(boolean little, boolean big) throws IOException, InterruptedException {
+            var image = TiffStructure.build(little, big, List.of(List.of(),
+                    List.of(Field.dir(TiffStructure.GPS, List.of(Field.ascii(1, "N"))))));
+            var parsed = TiffStructure.parse(image);
+            // IFD0's strip starts where the second page's directory does
+            var strip = parsed.ifd0().find(273);
+            TiffStructure.write(image, (int) strip.fieldPosition(), 4, parsed.pages().get(1).offset(), little);
+            var before = image.clone();
+            assertThrows(MediaException.Malformed.class, () -> ImageMetadataEditor.apply(image,
+                    ImageMetadataEdit.stripLocation()));
+            assertArrayEquals(before, image);
+        }
+
+        @ParameterizedTest(name = "little={0} big={1}")
+        @MethodSource("orders")
         @DisplayName("keeps GeoTIFF, private directories and unknown types, and drops what removeOther names")
         void structuralAndOther(boolean little, boolean big) throws IOException, InterruptedException {
             var geoKeys = ints(little, 2, 1, 1, 0, 1, 1024, 0, 1, 2);

@@ -229,8 +229,8 @@ final class TiffRewriter {
      * @return the plan of the whole output
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the edit adds an EXIF thumbnail
-     * @throws MediaException.Malformed if IFD0 is truncated, or the edit changes the C2PA manifest store and the last
-     * directory is
+     * @throws MediaException.Malformed if IFD0 is truncated, the edit changes the C2PA manifest store and the last
+     * directory is, or a page the edit rebuilds has a directory that shares bytes with data the file keeps
      * @throws MediaException.LimitExceeded if the file has more directories to check than the frame limit allows
      * @throws MediaException.CapacityExceeded if a directory has too many entries or the output exceeds what classic
      * TIFF offsets address
@@ -335,10 +335,9 @@ final class TiffRewriter {
         for (var index = 0; index < page.count(); index++) {
             var tag = page.tag(index);
             var resolved = page.find(tag);
-            if (resolved >= 0 ? resolved != index : !seen.add(tag)) {
-                changed = true;
-                continue;
-            }
+            // an entry the first one of its tag shadows is left out of a rebuilt page, but does not make the page change:
+            // only metadata the edit removes does
+            var shadowed = resolved >= 0 ? resolved != index : !seen.add(tag);
             var drop = switch (tag) {
                 case TiffFile.XMP -> target.xmp() instanceof Change.Remove;
                 case TiffFile.IPTC -> target.iptc() instanceof Change.Remove;
@@ -349,6 +348,9 @@ final class TiffRewriter {
                         && !TiffFile.REQUIRED.contains(tag) && !POINTERS.contains(tag)
                         && TiffValues.type(page.type(index)) != null;
             };
+            if (shadowed && !drop) {
+                continue;
+            }
             if (tag == TiffFile.PHOTOSHOP && !drop && target.iptc() instanceof Change.Remove) {
                 var resources = photoshop(page, index);
                 var without = PhotoshopResources.withIptc(resources, null);
@@ -919,6 +921,7 @@ final class TiffRewriter {
      * @param tables the new directories, the rebuilt pages first, IFD0 among them
      * @return the plan
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if a rebuilt page has a directory that shares bytes with data the file keeps
      * @throws MediaException.CapacityExceeded if the output exceeds what classic TIFF offsets address
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -946,8 +949,14 @@ final class TiffRewriter {
         }
         var allocator = new Allocator(holes, end);
         for (var page : pages.values()) {
-            // a rebuilt page keeps its offset, which the directory before it points at
+            // a rebuilt page keeps its offset, which the directory before it points at, so the space its old directory
+            // frees must hold it: a directory that shares bytes with data the output keeps would overwrite them
             page.offset = page.old.offset();
+            var stop = Math.min(page.offset + page.size(this), end);
+            if (page.offset < stop && !holes.covers(page.offset, stop)) {
+                throw new MediaException.Malformed("the TIFF directory at offset " + page.offset
+                        + " overlaps data the file keeps");
+            }
             allocator.reserve(page.offset, page.size(this));
         }
         for (var table : tables) {
