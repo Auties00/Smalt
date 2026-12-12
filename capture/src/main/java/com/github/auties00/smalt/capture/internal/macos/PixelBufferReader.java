@@ -103,8 +103,7 @@ final class PixelBufferReader {
      * @throws CaptureException if the buffer is not a 10-bit biplanar buffer whose attachments describe
      * BT.2020 primaries and matrix with the PQ transfer
      */
-    Yuv16Picture readHdr(MemorySegment pixelBuffer, Yuv16Picture target) throws MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.DeviceFailure {
+    Yuv16Picture readHdr(MemorySegment pixelBuffer, Yuv16Picture target) throws CaptureException.DeviceFailure {
         if (!CoreVideo.lock(pixelBuffer)) {
             return null;
         }

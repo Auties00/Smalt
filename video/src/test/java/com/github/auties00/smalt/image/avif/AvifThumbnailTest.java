@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.avif;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.heif.HeifFile;
@@ -47,7 +48,8 @@ class AvifThumbnailTest {
         return builder.build();
     }
 
-    private static Picture alone(AvifStructureTest.Coded coded) throws IOException, InterruptedException {
+    private static Picture alone(AvifStructureTest.Coded coded) throws IOException, MediaException,
+            InterruptedException {
         var builder = new HeifBuilder();
         builder.primary(still(builder, coded));
         return AvifDecoder.decode(MediaSource.of(builder.build())).picture();
@@ -57,7 +59,8 @@ class AvifThumbnailTest {
     @CsvSource({"40, 30, 64, 48", "20, 10, 32, 24", "64, 48, 64, 48", "65, 20, 128, 96", "0, 30, 64, 48",
             "200, 200, 128, 96"})
     @DisplayName("decode the smallest thumbnail at least as large as the hint, and the image otherwise")
-    void smallest(int minWidth, int minHeight, int width, int height) throws IOException, InterruptedException {
+    void smallest(int minWidth, int minHeight, int width, int height) throws IOException, MediaException,
+            InterruptedException {
         var data = file(HALF, QUARTER);
         var decoded = AvifDecoder.decode(MediaSource.of(data), ImageDecoderOptions.ofMinimumSize(minWidth, minHeight));
         assertEquals(width, decoded.picture().width());
@@ -71,7 +74,7 @@ class AvifThumbnailTest {
 
     @Test
     @DisplayName("skip thumbnails of another aspect ratio or orientation, and corrupt ones")
-    void skipped() throws IOException, InterruptedException {
+    void skipped() throws IOException, MediaException, InterruptedException {
         var builder = new HeifBuilder();
         var primary = still(builder, FULL);
         builder.reference("thmb", still(builder, SQUARE), primary);
@@ -88,7 +91,7 @@ class AvifThumbnailTest {
 
     @Test
     @DisplayName("decode the thumbnail of Microsoft's Tomsk_with_thumbnails.avif under a hint")
-    void tomsk() throws IOException, InterruptedException {
+    void tomsk() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var data = Files.readAllBytes(Conformance.vector("avif-Microsoft-Tomsk_with_thumbnails.avif"));
         var full = AvifDecoder.decode(MediaSource.of(data));
         var reduced = AvifDecoder.decode(MediaSource.of(data), ImageDecoderOptions.ofMinimumSize(160, 90));

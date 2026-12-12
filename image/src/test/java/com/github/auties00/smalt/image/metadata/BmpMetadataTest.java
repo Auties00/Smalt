@@ -51,12 +51,13 @@ class BmpMetadataTest {
         return RgbaPicture.of(width, height, width * 4, pixels, false);
     }
 
-    private static byte[] pixels(byte[] bmp) throws IOException, InterruptedException {
+    private static byte[] pixels(byte[] bmp) throws IOException, MediaException, InterruptedException {
         return RasterTesting.tight(BmpDecoder.decode(MediaSource.of(bmp)).picture());
     }
 
     // an OS/2 1.x bitmap: 12-byte header and a 3-byte color table
-    private static byte[] core(RgbaPicture picture) throws IOException, InterruptedException {
+    private static byte[] core(RgbaPicture picture) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         var eightBit = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(PixelFormat.PALETTE_8).build());
         var colors = ByteArrays.i32le(eightBit, 46);
         var stride = (picture.width() + 3) / 4 * 4;
@@ -78,7 +79,8 @@ class BmpMetadataTest {
         return data;
     }
 
-    static Stream<Arguments> files() throws IOException, InterruptedException {
+    static Stream<Arguments> files() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var picture = picture(19, 7, 0, 1);
         var paletted = picture(21, 5, 256, 2);
         var full = picture(16, 16, 256, 3);
@@ -105,7 +107,7 @@ class BmpMetadataTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("replaces the profile in a V5 header, keeping the color table and the pixels")
-    void replace(String name, byte[] bmp) throws IOException, InterruptedException {
+    void replace(String name, byte[] bmp) throws IOException, MediaException, InterruptedException {
         var profile = ColorProfile.displayP3();
         var edited = ImageMetadataEditor.apply(bmp, ImageMetadataEdit.builder().colorProfile(profile).build());
         assertEquals(124, ByteArrays.i32le(edited, 14), name);
@@ -134,7 +136,7 @@ class BmpMetadataTest {
 
     @Test
     @DisplayName("reads the embedded profile and nothing else")
-    void read() throws IOException, InterruptedException {
+    void read() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var profile = ColorProfile.adobeRgb();
         var bmp = BmpEncoder.encode(picture(5, 5, 0, 7), BmpEncoderOptions.builder().colorProfile(profile).build());
         var metadata = ImageMetadata.read(bmp);
@@ -151,7 +153,7 @@ class BmpMetadataTest {
 
     @Test
     @DisplayName("leaves out an old profile stored between the color table and the pixels")
-    void profileBeforePixels() throws IOException, InterruptedException {
+    void profileBeforePixels() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var picture = picture(9, 4, 0, 8);
         var bmp = BmpEncoder.encode(picture, BmpEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build());
         var icc = ColorProfile.adobeRgb().toByteArray();
@@ -174,7 +176,7 @@ class BmpMetadataTest {
 
     @Test
     @DisplayName("rejects metadata other than a profile, and profiles in bitmap arrays and OS/2 compressions")
-    void unsupported() throws IOException, InterruptedException {
+    void unsupported() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var bmp = BmpEncoder.encode(picture(4, 4, 0, 9));
         assertThrows(MediaException.Unsupported.class, () -> ImageMetadataEditor.apply(bmp,
                 ImageMetadataEdit.builder().exif(ExifData.EMPTY).orientation(Orientation.values()[1]).build()));

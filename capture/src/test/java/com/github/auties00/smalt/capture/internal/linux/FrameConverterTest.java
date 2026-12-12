@@ -5,6 +5,7 @@ import com.github.auties00.smalt.capture.internal.convert.BayerDemosaic;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.ScalarConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -151,7 +152,7 @@ class FrameConverterTest {
     @ParameterizedTest(name = "{0} {1}x{2} padding {3}")
     @MethodSource("rawCases")
     @DisplayName("raw frames convert exactly like the reference")
-    void raw(V4l2PixelFormat format, int width, int height, int padding) {
+    void raw(V4l2PixelFormat format, int width, int height, int padding) throws CaptureException.Unsupported {
         var stride = tightStride(format, width) + padding;
         for (var kernel : kernels()) {
             var converter = new FrameConverter(format, width, height, padding == 0 ? 0 : stride, ColorInfo.BT601_LIMITED, kernel);
@@ -174,7 +175,7 @@ class FrameConverterTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bayerFormats")
     @DisplayName("demosaics raw Bayer frames with padded rows to BT.709 limited-range 4:2:0")
-    void bayer(V4l2PixelFormat format) {
+    void bayer(V4l2PixelFormat format) throws CaptureException.Unsupported {
         var width = 20;
         var height = 10;
         var bytes = format.bytesPerPixel();
@@ -214,7 +215,8 @@ class FrameConverterTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("deepFormats")
     @DisplayName("rounds 16-bit semi-planar 4:2:0 to 8 bits as core rounds a deep picture")
-    void highDepth(V4l2PixelFormat format) {
+    void highDepth(V4l2PixelFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            CaptureException.Unsupported {
         var width = 14;
         var height = 6;
         var stride = 2 * width + 4;
@@ -261,7 +263,7 @@ class FrameConverterTest {
 
     @Test
     @DisplayName("refuses to convert an H.264 or HEVC frame, which is only passed through")
-    void bitstream() {
+    void bitstream() throws CaptureException.Unsupported {
         var converter = new FrameConverter(V4l2PixelFormat.H264, 64, 48, 0, ColorInfo.BT709_LIMITED, new ScalarConversionKernel());
         assertEquals(1, converter.requiredBytes());
         assertThrows(IllegalStateException.class, () -> converter.convert(new byte[100], 100));
@@ -269,7 +271,7 @@ class FrameConverterTest {
 
     @Test
     @DisplayName("the required size follows the V4L2 plane layout")
-    void requiredBytes() {
+    void requiredBytes() throws CaptureException.Unsupported {
         var kernel = new ScalarConversionKernel();
         assertEquals(640 * 480 * 2, new FrameConverter(V4l2PixelFormat.YUYV, 640, 480, 0, ColorInfo.BT601_LIMITED, kernel).requiredBytes());
         assertEquals(640 * 480 * 3 / 2, new FrameConverter(V4l2PixelFormat.NV12, 640, 480, 0, ColorInfo.BT601_LIMITED, kernel).requiredBytes());
@@ -279,7 +281,7 @@ class FrameConverterTest {
 
     @Test
     @DisplayName("the target picture is reused between frames")
-    void reuse() {
+    void reuse() throws CaptureException.Unsupported {
         var converter = new FrameConverter(V4l2PixelFormat.NV12, 16, 16, 0, ColorInfo.BT601_LIMITED, new ScalarConversionKernel());
         var frame = new byte[converter.requiredBytes()];
         assertSame(converter.convert(frame, frame.length), converter.convert(frame, frame.length));
@@ -290,7 +292,7 @@ class FrameConverterTest {
     class Validation {
         @Test
         @DisplayName("short frames are rejected without failing")
-        void shortFrame() {
+        void shortFrame() throws CaptureException.Unsupported {
             var converter = new FrameConverter(V4l2PixelFormat.YUYV, 64, 48, 0, ColorInfo.BT601_LIMITED, new ScalarConversionKernel());
             assertNull(converter.convert(new byte[converter.requiredBytes() - 1], converter.requiredBytes() - 1));
             assertNull(converter.convert(new byte[16], 17));
@@ -322,7 +324,7 @@ class FrameConverterTest {
     @Nested
     @DisplayName("Motion-JPEG")
     class Mjpeg {
-        private YuvPicture convert(byte[] jpeg, int width, int height) {
+        private YuvPicture convert(byte[] jpeg, int width, int height) throws CaptureException.Unsupported {
             var converter = new FrameConverter(V4l2PixelFormat.MJPEG, width, height, 0, ColorInfo.JPEG, new ScalarConversionKernel());
             var frame = new byte[jpeg.length + 64];
             System.arraycopy(jpeg, 0, frame, 0, jpeg.length);
@@ -331,7 +333,7 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("4:2:2 frames without tables have their chroma rows averaged")
-        void yuv422() {
+        void yuv422() throws MediaException, CaptureException.Unsupported {
             var jpeg = MotionJpegTest.tablelessFrame(64, 48, ChromaFormat.YUV422);
             var picture = convert(jpeg, 64, 48);
             assertNotNull(picture);
@@ -355,7 +357,7 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("4:2:0 frames keep their planes and odd sizes are cropped")
-        void yuv420() {
+        void yuv420() throws MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.Unsupported {
             var jpeg = MotionJpegTest.tablelessFrame(35, 19, ChromaFormat.YUV420);
             var picture = convert(jpeg, 35, 19);
             assertNotNull(picture);
@@ -365,7 +367,7 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("4:4:4 and gray frames are reduced to 4:2:0")
-        void otherLayouts() {
+        void otherLayouts() throws MediaException.Unsupported, MediaException, CaptureException.Unsupported {
             var full = JpegEncoder.encode(MotionJpegTest.gradient(32, 32), JpegEncoderOptions.builder().quality(90).chromaFormat(ChromaFormat.YUV444).optimizeHuffman(false).build());
             var picture = convert(full, 32, 32);
             assertNotNull(picture);
@@ -381,7 +383,8 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("corrupt, empty and wrongly sized frames are skipped")
-        void unusable() {
+        void unusable() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                CaptureException.Unsupported {
             var jpeg = MotionJpegTest.tablelessFrame(32, 32, ChromaFormat.YUV422);
             assertNull(convert(jpeg, 64, 32));
             assertNull(convert(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xD9}, 32, 32));

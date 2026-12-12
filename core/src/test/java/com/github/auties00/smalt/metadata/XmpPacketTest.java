@@ -67,7 +67,7 @@ class XmpPacketTest {
     class Parse {
         @Test
         @DisplayName("reads attributes, arrays, language alternatives, structures, resources and CDATA")
-        void forms() {
+        void forms() throws MediaException {
             var packet = XmpPacket.parse(ADOBE);
             assertEquals("5", packet.text(XmpPacket.XMP, "Rating").orElseThrow());
             assertEquals("6", packet.text(XmpPacket.TIFF, "Orientation").orElseThrow());
@@ -93,7 +93,7 @@ class XmpPacketTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"UTF-8", "UTF-16BE", "UTF-16LE"})
         @DisplayName("decodes the encodings a byte order mark announces")
-        void encodings(String charset) {
+        void encodings(String charset) throws MediaException {
             var encoding = java.nio.charset.Charset.forName(charset);
             var bom = charset.equals("UTF-8") ? new byte[0] : charset.equals("UTF-16BE") ? new byte[]{(byte) 0xFE, (byte) 0xFF}
                     : new byte[]{(byte) 0xFF, (byte) 0xFE};
@@ -110,7 +110,7 @@ class XmpPacketTest {
     class Serialization {
         @Test
         @DisplayName("round trips through the canonical form")
-        void roundTrip() {
+        void roundTrip() throws MediaException {
             var packet = XmpPacket.parse(ADOBE);
             var xml = packet.toXml();
             assertTrue(xml.startsWith("<?xpacket begin=\"\uFEFF\""));
@@ -122,14 +122,14 @@ class XmpPacketTest {
 
         @Test
         @DisplayName("escapes markup and drops characters XML cannot hold")
-        void escaping() {
+        void escaping() throws MediaException {
             var packet = XmpPacket.empty().with(XmpPacket.DC, "description", "a < b & \"c\" \u0001\r\n");
             assertEquals("a < b & \"c\" \r\n", XmpPacket.parse(packet.toXml()).text(XmpPacket.DC, "description").orElseThrow());
         }
 
         @Test
         @DisplayName("assigns prefixes to unknown namespaces")
-        void prefixes() {
+        void prefixes() throws MediaException {
             var packet = XmpPacket.empty().with("http://example.com/ns/", "Value", "1").with("http://other.example/", "Value", "2");
             var read = XmpPacket.parse(packet.toXml());
             assertEquals("1", read.text("http://example.com/ns/", "Value").orElseThrow());
@@ -142,7 +142,7 @@ class XmpPacketTest {
     class Edits {
         @Test
         @DisplayName("keep the array kind of existing and Dublin Core properties")
-        void types() {
+        void types() throws MediaException {
             var packet = XmpPacket.parse(ADOBE).with(XmpPacket.DC, "creator", "Linus").with(XmpPacket.DC, "rights", "CC0");
             assertEquals(XmpValue.ordered("Linus"), packet.get(XmpPacket.DC, "creator").orElseThrow());
             assertEquals(XmpValue.alternative("CC0"), packet.get(XmpPacket.DC, "rights").orElseThrow());
@@ -152,7 +152,7 @@ class XmpPacketTest {
 
         @Test
         @DisplayName("remove properties, namespaces and filtered properties")
-        void removal() {
+        void removal() throws MediaException {
             var packet = XmpPacket.parse(ADOBE);
             assertTrue(packet.without(XmpPacket.DC, "title").get(XmpPacket.DC, "title").isEmpty());
             assertTrue(packet.withoutNamespace(XmpPacket.DC).properties().stream().noneMatch(p -> p.namespace().equals(XmpPacket.DC)));
@@ -184,7 +184,7 @@ class XmpPacketTest {
 
         @Test
         @DisplayName("drops control characters, so a namespace holding one is the one written back")
-        void controlCharacters() {
+        void controlCharacters() throws MediaException {
             var xml = "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
                     + "<rdf:Description xmlns:dc=\"http://purl.org\u0001\u0000/dc/elements/1.1/\">"
                     + "<dc:title rdf:parseType=\"Resource\"><dc:x>a\u0002b</dc:x></dc:title>"

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jxl.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +15,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * no frame reads a reference written before them.
  */
 class JxlAnimationReaderTest {
-    static JxlAnimationReader open(String name) throws IOException {
+    static JxlAnimationReader open(String name) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded {
         byte[] data;
         try (var input = JxlAnimationReaderTest.class.getResourceAsStream(
                 "/com/github/auties00/smalt/image/jxl/features/" + name)) {
@@ -27,7 +29,7 @@ class JxlAnimationReaderTest {
 
     @Test
     @DisplayName("frames that replace the whole canvas are starting points")
-    void independent() throws IOException {
+    void independent() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         var restarts = open("indexed.jxl").restarts();
         assertEquals(List.of(1, 2, 3, 4, 5, 6, 7), restarts.stream().map(restart -> restart.start().frameIndex())
                 .toList());
@@ -37,13 +39,13 @@ class JxlAnimationReaderTest {
 
     @Test
     @DisplayName("cropped frames that show the frame before them are not")
-    void dependent() throws IOException {
+    void dependent() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         assertTrue(open("indexed-cropped.jxl").restarts().isEmpty());
     }
 
     @Test
     @DisplayName("a seek to an indexed frame returns it and goes on from there")
-    void seek() throws IOException {
+    void seek() throws IOException, MediaException {
         try (var linear = open("indexed.jxl"); var seeking = open("indexed.jxl")) {
             var frames = new java.util.ArrayList<byte[]>();
             for (var frame = linear.read(); frame != null; frame = linear.read()) {

@@ -88,7 +88,8 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("reads an item from the file its url entry names, and closes it after the read")
-    void external() throws IOException, InterruptedException {
+    void external() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var extents = new HeifBuilder.Extent[]{new HeifBuilder.Extent(10, 20, 0), new HeifBuilder.Extent(150, 33, 0)};
         var data = file(HeifBuilder.urlEntry("media/external.bin"), 1, extents);
         var recorder = new Recorder();
@@ -105,7 +106,8 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("an item in another file is unsupported without a resolver that supplies it")
-    void unresolved() throws IOException, InterruptedException {
+    void unresolved() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         var data = file(HeifBuilder.urlEntry("missing.bin"), 1, new HeifBuilder.Extent(0, 8, 0));
         try (var source = MediaSource.of(data)) {
             var plain = HeifFile.parse(source, MediaLimits.DEFAULT);
@@ -123,7 +125,8 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("a self-contained entry reads the item from the file itself")
-    void selfContained() throws IOException, InterruptedException {
+    void selfContained() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var builder = new HeifBuilder().brands("mif1", "mif1");
         var payload = new byte[]{9, 8, 7, 6, 5, 4};
         var id = builder.item("unci", payload);
@@ -137,7 +140,8 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("an index past the dref box and an extent past the referenced file are malformed")
-    void malformed() throws IOException, InterruptedException {
+    void malformed() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         var data = file(HeifBuilder.urlEntry("external.bin"), 2, new HeifBuilder.Extent(0, 8, 0));
         try (var source = MediaSource.of(data)) {
             var heif = HeifFile.parse(source, MediaLimits.DEFAULT, true, new Recorder());
@@ -154,7 +158,8 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("a damaged dref box fails only the items stored in other files")
-    void damagedDref() throws IOException, InterruptedException {
+    void damagedDref() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         // the dref box declares one entry whose box claims 64 bytes of the 8 that follow
         var damaged = HeifBuilder.box("dinf", HeifBuilder.fullBox("dref", 0, 0,
                 new byte[]{0, 0, 0, 1, 0, 0, 0, 64, 'u', 'r', 'l', ' '}));
@@ -181,7 +186,7 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("parses url, urn and alias entries of a dref box")
-    void entries() {
+    void entries() throws MediaException.Malformed {
         var urn = HeifBuilder.fullBox("urn ", 0, 0, "urn:smalt:x\0dir/x.bin\0".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         var alias = new byte[150 + 4 + 12 + 4];
         alias[50] = 5;

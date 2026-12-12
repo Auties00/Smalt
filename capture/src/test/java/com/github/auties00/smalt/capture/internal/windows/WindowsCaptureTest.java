@@ -122,7 +122,7 @@ class WindowsCaptureTest {
 
     @Test
     @DisplayName("leaves no capture thread running once every session is closed")
-    void noLeakedThreads() throws InterruptedException {
+    void noLeakedThreads() throws CaptureException, InterruptedException {
         var screens = VideoDevices.screens();
         Skip.unlessDevice(!screens.isEmpty(), "screen", "no monitor");
         try (var session = VideoDevices.openCapture(screens.getFirst(), 30)) {
@@ -146,7 +146,7 @@ class WindowsCaptureTest {
     @Nested
     @DisplayName("screens")
     class Screens {
-        private CaptureDevice.Screen primary() {
+        private CaptureDevice.Screen primary() throws CaptureException {
             var screens = VideoDevices.screens();
             Skip.unlessDevice(!screens.isEmpty(), "screen", "no monitor");
             return screens.getFirst();
@@ -154,7 +154,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("lists the monitors with unique ids, the primary one first at the origin")
-        void enumerate() {
+        void enumerate() throws CaptureException {
             var screens = VideoDevices.screens();
             Skip.unlessDevice(!screens.isEmpty(), "screen", "no monitor");
             var ids = new HashSet<String>();
@@ -174,7 +174,7 @@ class WindowsCaptureTest {
         @ParameterizedTest(name = "gdi={0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("captures even-sized, non-black frames with monotonic timestamps starting near zero")
-        void capture(boolean gdi) throws InterruptedException {
+        void capture(boolean gdi) throws CaptureException, InterruptedException {
             var screen = primary();
             try (var session = ScreenSession.open(screen, ScreenCaptureOptions.builder().frameRate(30).build(), gdi)) {
                 assertEquals(!gdi, ((ScreenSession) session).duplicating());
@@ -203,7 +203,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("delivers frames at the requested pace when the reader keeps up")
-        void pace() throws InterruptedException {
+        void pace() throws CaptureException, InterruptedException {
             try (var session = VideoDevices.openCapture(primary(), 20)) {
                 readWithin(session, Duration.ofSeconds(5));
                 var first = -1L;
@@ -226,7 +226,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("delivers frames at a fractional rate's exact period")
-        void fractionalPace() throws InterruptedException {
+        void fractionalPace() throws CaptureException, InterruptedException {
             try (var session = VideoDevices.openCapture(primary(), new Rational(50, 3))) {
                 readWithin(session, Duration.ofSeconds(5));
                 var first = -1L;
@@ -249,7 +249,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("finds a monitor by id, and nothing for an unknown id")
-        void lookup() {
+        void lookup() throws CaptureException {
             var primary = primary();
             assertEquals(Optional.of(primary), VideoDevices.screen(primary.id()));
             assertEquals(Optional.empty(), VideoDevices.screen("\\\\.\\DISPLAY99"));
@@ -257,7 +257,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("openCapture opens a monitor at an integer or a fractional rate")
-        void openCapture() throws InterruptedException {
+        void openCapture() throws CaptureException, InterruptedException {
             var screen = primary();
             try (var session = VideoDevices.openCapture(screen, 30)) {
                 assertEquals(screen, session.device());
@@ -270,7 +270,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("close from another thread unblocks read, which returns null; closing twice is harmless")
-        void closeWhileReading() throws InterruptedException {
+        void closeWhileReading() throws CaptureException, InterruptedException {
             var session = VideoDevices.openCapture(primary(), 1);
             session.read();
             var result = new AtomicReference<Object>("pending");
@@ -294,7 +294,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("reopens the same monitor after closing it, and opens two sessions at once")
-        void reopen() throws InterruptedException {
+        void reopen() throws CaptureException, InterruptedException {
             var screen = primary();
             for (var round = 0; round < 3; round++) {
                 try (var session = VideoDevices.openCapture(screen, 30)) {
@@ -316,7 +316,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("measures the CPU cost per frame")
-        void cost() throws InterruptedException {
+        void cost() throws CaptureException, InterruptedException {
             var screen = primary();
             for (var gdi : new boolean[]{false, true}) {
                 try (var session = ScreenSession.open(screen, ScreenCaptureOptions.builder().frameRate(30).build(), gdi)) {
@@ -388,13 +388,14 @@ class WindowsCaptureTest {
     @Nested
     @DisplayName("cameras")
     class Cameras {
-        private CaptureDevice.Camera camera() throws InterruptedException {
+        private CaptureDevice.Camera camera() throws CaptureException, InterruptedException {
             var cameras = VideoDevices.cameras();
             Skip.unlessDevice(!cameras.isEmpty(), "camera", "no camera");
             return cameras.getFirst();
         }
 
-        private VideoCaptureSession openOrSkip(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+        private VideoCaptureSession openOrSkip(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException,
+                InterruptedException {
             try {
                 return mode == null ? VideoDevices.openCapture(camera) : VideoDevices.openCapture(camera, mode);
             } catch (CaptureException exception) {
@@ -414,7 +415,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("lists the cameras with unique ids and sorted modes")
-        void enumerate() throws InterruptedException {
+        void enumerate() throws CaptureException, InterruptedException {
             var cameras = VideoDevices.cameras();
             var ids = new HashSet<String>();
             for (var camera : cameras) {
@@ -432,7 +433,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("finds a camera by id, and nothing for an unknown id")
-        void lookup() throws InterruptedException {
+        void lookup() throws CaptureException, InterruptedException {
             for (var camera : VideoDevices.cameras()) {
                 assertEquals(Optional.of(camera), VideoDevices.camera(camera.id()));
             }
@@ -441,7 +442,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("captures frames in the default mode with the session's size and increasing timestamps")
-        void capture() throws InterruptedException {
+        void capture() throws CaptureException, InterruptedException {
             var camera = camera();
             try (var session = openOrSkip(camera, null)) {
                 assertEquals(0, session.width() & 1);
@@ -463,7 +464,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("measures the CPU cost per camera frame")
-        void cost() throws InterruptedException {
+        void cost() throws CaptureException, InterruptedException {
             var camera = camera();
             try (var session = openOrSkip(camera, null)) {
                 frameOrSkip(session);
@@ -483,7 +484,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("captures in the smallest listed mode at exactly that size")
-        void mode() throws InterruptedException {
+        void mode() throws CaptureException, InterruptedException {
             var camera = camera();
             Skip.unlessDevice(!camera.modes().isEmpty(), "camera", "the camera lists no mode");
             var mode = camera.modes().getLast();
@@ -497,14 +498,14 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("rejects a mode the camera does not offer")
-        void unsupportedMode() throws InterruptedException {
+        void unsupportedMode() throws CaptureException, InterruptedException {
             var camera = camera();
             assertThrows(CaptureException.Unsupported.class, () -> VideoDevices.openCapture(camera, CaptureMode.of(98, 54, 1000)));
         }
 
         @Test
         @DisplayName("names a pixel format family on every mode and captures in one mode of each decodable family")
-        void families() throws InterruptedException {
+        void families() throws CaptureException, InterruptedException {
             var camera = camera();
             Skip.unlessDevice(!camera.modes().isEmpty(), "camera", "the camera lists no mode");
             var tried = new HashSet<CameraPixelFormat>();
@@ -528,7 +529,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("passes a compressed mode through as owned packets, key frames flagged")
-        void compressed() throws InterruptedException {
+        void compressed() throws CaptureException, InterruptedException {
             var camera = camera();
             var mode = camera.modes().stream().filter(candidate -> candidate.format().compressed()).findFirst();
             Skip.unlessDevice(mode.isPresent(), "camera", "the camera lists no compressed mode");
@@ -555,7 +556,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("takes a photo the caller owns, at the largest decodable size")
-        void photo() throws InterruptedException {
+        void photo() throws CaptureException, InterruptedException {
             var camera = camera();
             YuvPicture photo;
             try {
@@ -589,7 +590,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("close from another thread unblocks read; closing twice and reopening work")
-        void closeAndReopen() throws InterruptedException {
+        void closeAndReopen() throws CaptureException, InterruptedException {
             var camera = camera();
             var session = openOrSkip(camera, null);
             frameOrSkip(session);

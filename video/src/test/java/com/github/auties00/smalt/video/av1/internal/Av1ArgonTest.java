@@ -149,7 +149,7 @@ class Av1ArgonTest {
     }
 
     private static Verdict check(Conformance.Archive archive, java.util.Set<String> members, String group, String name)
-            throws IOException {
+            throws IOException, MediaException {
         var base = ROOT + group + "/";
         var stream = Files.readAllBytes(archive.member(base + "streams/" + name + ".obu"));
         var command = new String(Files.readAllBytes(archive.member(base + "ref_cmd/" + name + ".sh")),
@@ -227,7 +227,7 @@ class Av1ArgonTest {
     }
 
     private static Decoded decode(List<byte[]> units, boolean annexB, int operatingPoint, boolean filmGrain,
-                                  Av1Context.Threading threading) {
+                                  Av1Context.Threading threading) throws MediaException {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("MD5");
@@ -361,7 +361,7 @@ class Av1ArgonTest {
      * does and compares the MD5 of the tiles it writes with the reference.
      */
     private static Verdict checkTileLists(byte[] stream, String command, String reference,
-                                          Av1Context.Threading threading) {
+                                          Av1Context.Threading threading) throws MediaException {
         var arguments = TILE_LIST_COMMAND.matcher(command);
         if (!arguments.find()) {
             throw new IllegalStateException("not a tile list decoder command: " + command);

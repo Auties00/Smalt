@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -50,7 +51,7 @@ public class H264RealtimeBenchmark {
     private long bytes;
 
     @Setup(Level.Trial)
-    public void open() throws IOException {
+    public void open() throws IOException, MediaException.LimitExceeded {
         var width = size.equals("720p") ? 1280 : 848;
         var height = size.equals("720p") ? 720 : 480;
         var bitrate = size.equals("720p") ? 1_500_000 : 800_000;

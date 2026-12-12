@@ -247,7 +247,7 @@ public final class OpusDecoder implements AudioDecoder {
         }
         var config = track.codecConfig().orElse(null);
         var parsed = config != null ? OpusHead.parse(config, options.limits()) : fallbackHead(track);
-        this(options, nativeRemix(parsed, options), track.timeBase());
+        this(options, checkLayout(nativeRemix(parsed, options)), track.timeBase());
     }
 
     /**
@@ -265,28 +265,16 @@ public final class OpusDecoder implements AudioDecoder {
         this(options, OpusHead.family0(options.channels().orElse(2), 0, options.sampleRate()), PACKET_TIME_BASE);
     }
 
-    private OpusDecoder(OpusDecoderOptions options, OpusHead head, Rational timeBase) throws MediaException.Malformed {
+    private OpusDecoder(OpusDecoderOptions options, OpusHead head, Rational timeBase) {
         this.options = options;
         this.sampleRate = options.sampleRate();
         this.timeBase = timeBase;
         var projection = head.mappingFamily() == 3;
         var target = options.channels().orElse(head.channels());
         var mixed = target != head.channels();
-        try {
-            if (projection) {
-                var identity = new int[head.decodedChannels()];
-                for (var i = 0; i < identity.length; i++) {
-                    identity[i] = i;
-                }
-                this.decoder = new OpusMultistreamDecoder(sampleRate, identity.length, head.streamCount(),
-                        head.coupledCount(), identity, options.qualityExtension());
-            } else {
-                this.decoder = new OpusMultistreamDecoder(sampleRate, head.channels(), head.streamCount(),
-                        head.coupledCount(), head.mapping(), options.qualityExtension());
-            }
-        } catch (IllegalArgumentException exception) {
-            throw new MediaException.Malformed("invalid OpusHead channel layout", exception);
-        }
+        // the layout of a stream's OpusHead was checked by checkLayout, and the decoder's own heads are valid
+        this.decoder = new OpusMultistreamDecoder(sampleRate, decodedChannels(head), head.streamCount(),
+                head.coupledCount(), decodedMapping(head), options.qualityExtension());
         if (head.outputGain() != 0) {
             decoder.setGain(head.outputGain());
         }
@@ -353,6 +341,49 @@ public final class OpusDecoder implements AudioDecoder {
             throw new MediaException.Malformed("Opus track without an OpusHead");
         }
         return OpusHead.family0(channels, 0, track.sampleRate());
+    }
+
+    /**
+     * Checks that the multistream decoder can be built for a stream's header: a valid stream and coupled stream
+     * count and a mapping that names only decoded channels or silence.
+     *
+     * @param head the header
+     * @return {@code head}
+     * @throws MediaException.Malformed if the layout is invalid
+     */
+    private static OpusHead checkLayout(OpusHead head) throws MediaException.Malformed {
+        if (!OpusMultistreamDecoder.isValidLayout(decodedChannels(head), head.streamCount(), head.coupledCount(),
+                decodedMapping(head))) {
+            throw new MediaException.Malformed("invalid OpusHead channel layout");
+        }
+        return head;
+    }
+
+    /**
+     * {@return the channels the multistream decoder of a header outputs: the decoded channels of a projection,
+     * which the demixing matrix mixes afterwards, and otherwise the header's channels}
+     *
+     * @param head the header
+     */
+    private static int decodedChannels(OpusHead head) {
+        return head.mappingFamily() == 3 ? head.decodedChannels() : head.channels();
+    }
+
+    /**
+     * {@return the mapping the multistream decoder of a header uses: the identity over the decoded channels of a
+     * projection, and otherwise the header's mapping table}
+     *
+     * @param head the header
+     */
+    private static int[] decodedMapping(OpusHead head) {
+        if (head.mappingFamily() != 3) {
+            return head.mapping();
+        }
+        var identity = new int[head.decodedChannels()];
+        for (var i = 0; i < identity.length; i++) {
+            identity[i] = i;
+        }
+        return identity;
     }
 
     /**
@@ -974,7 +1005,12 @@ public final class OpusDecoder implements AudioDecoder {
         checkSpan(null, 0, 0, pcm.length, pcmOffset, frameSize);
         int result;
         result = stream.decodeDred(dred.internal(), offset, pcm, pcmOffset, frameSize);
-        return decoded(result, frameSize);
+        try {
+            return decoded(result, frameSize);
+        } catch (MediaException.Malformed exception) {
+            // the DRED data was checked when it was parsed from its packet
+            throw withoutPacket(exception);
+        }
     }
 
     /**
@@ -1030,7 +1066,11 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
      */
     public int conceal(short[] pcm, int pcmOffset, int frameSize) {
-        return decode(null, 0, 0, pcm, pcmOffset, frameSize, false);
+        try {
+            return decode(null, 0, 0, pcm, pcmOffset, frameSize, false);
+        } catch (MediaException.Malformed exception) {
+            throw withoutPacket(exception);
+        }
     }
 
     /**
@@ -1047,7 +1087,21 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
      */
     public int conceal(float[] pcm, int pcmOffset, int frameSize) {
-        return decode(null, 0, 0, pcm, pcmOffset, frameSize, false);
+        try {
+            return decode(null, 0, 0, pcm, pcmOffset, frameSize, false);
+        } catch (MediaException.Malformed exception) {
+            throw withoutPacket(exception);
+        }
+    }
+
+    /**
+     * Returns the error for a call without a packet that reports a rejected packet, which only packet data causes.
+     *
+     * @param exception the rejection
+     * @return the error to throw
+     */
+    private static AssertionError withoutPacket(MediaException.Malformed exception) {
+        return new AssertionError("a call without a packet reads no packet data", exception);
     }
 
     /**

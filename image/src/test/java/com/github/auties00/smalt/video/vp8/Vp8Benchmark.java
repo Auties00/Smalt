@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -100,17 +101,18 @@ public class Vp8Benchmark {
     }
 
     @Benchmark
-    public YuvPicture decodeWebp2048() {
+    public YuvPicture decodeWebp2048() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         return Vp8.decodeKeyFrame(webpFrame, 0, webpFrame.length, MediaLimits.DEFAULT);
     }
 
     @Benchmark
-    public byte[] encode512() {
+    public byte[] encode512() throws MediaException.CapacityExceeded {
         return Vp8.encodeKeyFrame(picture512, Vp8KeyFrameSettings.quality(90));
     }
 
     @Benchmark
-    public byte[] encode2048() {
+    public byte[] encode2048() throws MediaException.CapacityExceeded {
         return Vp8.encodeKeyFrame(picture2048, Vp8KeyFrameSettings.quality(90));
     }
 }

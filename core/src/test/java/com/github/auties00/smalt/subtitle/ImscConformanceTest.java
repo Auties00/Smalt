@@ -68,7 +68,7 @@ class ImscConformanceTest {
         return tests.stream();
     }
 
-    private static void check(String name, byte[] data, List<Stretch> expected) throws IOException,
+    private static void check(String name, byte[] data, List<Stretch> expected) throws IOException, MediaException,
             InterruptedException {
         assertEquals(ContainerFormat.TTML, Containers.detect(MediaSource.of(data)).orElseThrow(), name);
         List<SubtitleCue> cues;

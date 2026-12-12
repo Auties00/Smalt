@@ -111,7 +111,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("remuxes the PixelCrop of a Matroska file into a clean aperture")
-    void remuxesCrop() throws IOException, InterruptedException {
+    void remuxesCrop() throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         Mp4Remuxer.remux(MediaSource.of(read(Conformance.vector("smalt-crop-mkvmerge.mkv"))), sink);
         var file = MuxSupport.save("crop-remux.mp4", MuxSupport.validated("crop-remux", sink.toByteArray()));
@@ -189,7 +189,7 @@ class Mp4InformativeBoxesTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mpegff-21_segment.mp4", "mpegff-sg-tl-st.mp4", "mpegff-video-720x480-500000.ismv"})
     @DisplayName("reads the bit rate boxes of conformance files as GPAC dumps them")
-    void readsBitRate(String name) throws IOException, InterruptedException {
+    void readsBitRate(String name) throws IOException, MediaException, InterruptedException {
         var dump = gpac(name);
         var checked = 0;
         try (var demuxer = new Mp4Demuxer(MediaSource.of(read(Conformance.vector(name))))) {
@@ -245,7 +245,7 @@ class Mp4InformativeBoxesTest {
     @ValueSource(strings = {"mpegff-21_segment.mp4", "mpegff-audio-und-128000.isma", "mpegff-data-2-Data3_3.mp4",
             "mpegff-video-720x480-500000.ismv"})
     @DisplayName("reads the producer reference times of conformance files as GPAC dumps them")
-    void readsProducerReferenceTimes(String name) throws IOException, InterruptedException {
+    void readsProducerReferenceTimes(String name) throws IOException, MediaException, InterruptedException {
         var expected = boxes(gpac(name), "ProducerReferenceTimeBox");
         assertFalse(expected.isEmpty());
         try (var demuxer = new Mp4Demuxer(MediaSource.of(read(Conformance.vector(name))))) {
@@ -309,7 +309,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("reads the level assignment and subsegment index of a conformance file as GPAC dumps them")
-    void readsLevels() throws IOException, InterruptedException {
+    void readsLevels() throws IOException, MediaException, InterruptedException {
         var name = "mpegff-sg-tl-st.mp4";
         var dump = gpac(name);
         try (var demuxer = new Mp4Demuxer(MediaSource.of(read(Conformance.vector(name))))) {
@@ -351,7 +351,7 @@ class Mp4InformativeBoxesTest {
     @ValueSource(strings = {"mpegff-trgr_hvc1.mp4", "mpegff-vvc_subpicture_tracks.mp4",
             "mpegff-vvc_mixed_nal_subpicture_tracks.mp4"})
     @DisplayName("reads the track groups of conformance files as GPAC dumps them")
-    void readsTrackGroups(String name) throws IOException, InterruptedException {
+    void readsTrackGroups(String name) throws IOException, MediaException, InterruptedException {
         var dump = gpac(name);
         var checked = 0;
         try (var demuxer = new Mp4Demuxer(MediaSource.of(read(Conformance.vector(name))))) {
@@ -405,7 +405,7 @@ class Mp4InformativeBoxesTest {
 
     @Test
     @DisplayName("keeps the track groups of a conformance file through a remux")
-    void remuxesTrackGroups() throws IOException, InterruptedException {
+    void remuxesTrackGroups() throws IOException, MediaException, InterruptedException {
         var input = read(Conformance.vector("mpegff-trgr_hvc1.mp4"));
         var sink = MediaSink.memory();
         Mp4Remuxer.remux(MediaSource.of(input), sink);
@@ -442,7 +442,9 @@ class Mp4InformativeBoxesTest {
 
     /** Muxes a track's packets into a container of a kind, after letting the test configure the muxer. */
     private static byte[] mux(String container, Track track, List<Packet> packets,
-                              java.util.function.Consumer<Muxer> configure) throws IOException, InterruptedException {
+                              java.util.function.Consumer<Muxer> configure) throws IOException,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         Muxer muxer = switch (container) {
             case "mp4" -> new Mp4Muxer(sink);

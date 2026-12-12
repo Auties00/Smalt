@@ -73,7 +73,8 @@ class HlsDiscontinuityTest {
         }
     }
 
-    private static Read read(String playlist, Map<String, byte[]> files) throws IOException, InterruptedException {
+    private static Read read(String playlist, Map<String, byte[]> files) throws IOException, MediaException,
+            InterruptedException {
         try (var demuxer = new HlsDemuxer(MediaSource.of(utf8(playlist)), options(files))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -128,7 +129,8 @@ class HlsDiscontinuityTest {
     class Playlists {
         @Test
         @DisplayName("number discontinuities from EXT-X-DISCONTINUITY-SEQUENCE and place segments on the timeline, gaps included")
-        void numbering() {
+        void numbering() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("""
                     #EXTM3U
                     #EXT-X-TARGETDURATION:4
@@ -157,7 +159,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("date segments by EXT-X-PROGRAM-DATE-TIME, then by the durations since, in both offset forms")
-        void dates() {
+        void dates() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("""
                     #EXTM3U
                     #EXT-X-TARGETDURATION:4
@@ -182,7 +184,7 @@ class HlsDiscontinuityTest {
         @ValueSource(strings = {"#EXT-X-DISCONTINUITY-SEQUENCE:-1", "#EXT-X-DISCONTINUITY-SEQUENCE:x",
                 "#EXT-X-DISCONTINUITY-SEQUENCE:9223372036854775807\n#EXT-X-DISCONTINUITY"})
         @DisplayName("reject a malformed or overflowing discontinuity sequence number")
-        void malformed(String tag) {
+        void malformed(String tag) throws MediaException.Malformed, MediaException.LimitExceeded {
             var lines = HlsPlaylist.lines("#EXTM3U\n" + tag + "\n#EXTINF:1,\na.ts\n", MediaLimits.DEFAULT);
             assertThrows(MediaException.Malformed.class, () -> HlsPlaylist.media(lines, "", MediaLimits.DEFAULT));
         }
@@ -190,7 +192,8 @@ class HlsDiscontinuityTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yesterday", "2026-01-01T00:00:00", "2026-13-01T00:00:00Z"})
         @DisplayName("leave a segment undated after a date in another form, until the next valid date")
-        void undatedForm(String date) {
+        void undatedForm(String date) throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("#EXTM3U\n#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z"
                     + "\n#EXTINF:1,\na.ts\n#EXT-X-PROGRAM-DATE-TIME:" + date + "\n#EXTINF:1,\nb.ts\n"
                     + "#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:05Z\n#EXTINF:1,\nc.ts\n", MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
@@ -213,7 +216,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("continue the tracks of matching kind and codec and add a track for a new codec")
-        void codecChange() throws IOException, InterruptedException {
+        void codecChange() throws IOException, MediaException, InterruptedException {
             var first = read(side(joined, false), sample.files());
             var second = read(side(joined, true), sample.files());
             var actual = read(joined, sample.files());
@@ -246,7 +249,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("place a section at its EXT-X-PROGRAM-DATE-TIME, measured from the first section's")
-        void programDateTime() throws IOException, InterruptedException {
+        void programDateTime() throws IOException, MediaException, InterruptedException {
             var dated = joined.replace("#EXT-X-PLAYLIST-TYPE:VOD\n",
                             "#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z\n")
                     .replace("#EXT-X-DISCONTINUITY\n", "#EXT-X-DISCONTINUITY\n#EXT-X-PROGRAM-DATE-TIME:"
@@ -260,7 +263,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("align a discontinuity sequence number across the playlists of a master playlist")
-        void alignedRenditions() throws IOException, InterruptedException {
+        void alignedRenditions() throws IOException, MediaException, InterruptedException {
             var files = new LinkedHashMap<>(sample.files());
             files.put("x.m3u8", utf8(joined.replace("#EXT-X-MEDIA-SEQUENCE:0\n",
                     "#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-DISCONTINUITY-SEQUENCE:7\n")));
@@ -292,7 +295,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("time WebVTT cues after a discontinuity by the media section of the same number")
-        void webVtt() throws IOException, InterruptedException {
+        void webVtt() throws IOException, MediaException, InterruptedException {
             var files = new LinkedHashMap<>(sample.files());
             var secondSegment = HlsStitch.body(side(joined, true)).stream().filter(line -> !line.startsWith("#"))
                     .findFirst().orElseThrow();
@@ -331,7 +334,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("seek into either section, the new codec's track starting at a key frame")
-        void seek() throws IOException, InterruptedException {
+        void seek() throws IOException, MediaException, InterruptedException {
             var full = read(joined, sample.files());
             var secondStart = full.track(3).timeBase().toMicros(full.of(3).getFirst().pts());
             try (var demuxer = new HlsDemuxer(MediaSource.of(sample.manifestBytes()), options(sample.files()))) {
@@ -356,7 +359,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("seek back after reading the first packets of the second section, which are read again")
-        void seekBackFromSectionStart() throws IOException, InterruptedException {
+        void seekBackFromSectionStart() throws IOException, MediaException, InterruptedException {
             var full = read(joined, sample.files());
             var firstOfSecond = full.packets().indexOf(full.of(3).getFirst());
             try (var demuxer = new HlsDemuxer(MediaSource.of(sample.manifestBytes()), options(sample.files()))) {
@@ -389,7 +392,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("read hundreds of sections, each a new timeline, one after the other")
-        void manySections() throws IOException, InterruptedException {
+        void manySections() throws IOException, MediaException, InterruptedException {
             var first = HlsStitch.body(side(joined, false));
             var segment = first.stream().filter(line -> !line.startsWith("#")).findFirst().orElseThrow();
             var extinf = first.get(first.indexOf(segment) - 1);
@@ -424,7 +427,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("read the key frames of an I-frame playlist across a discontinuity")
-        void iFrames() throws IOException, InterruptedException {
+        void iFrames() throws IOException, MediaException, InterruptedException {
             var iframes = PresentationSamples.of("hls-iframes", Long.MAX_VALUE);
             var playlist = text(iframes.manifestBytes());
             var joined = HlsStitch.join(List.of(playlist, playlist), true, List.of())
@@ -475,7 +478,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("continue an H.264 track whose initialization section changes, with the new configuration")
-        void configChange() throws IOException, InterruptedException {
+        void configChange() throws IOException, MediaException, InterruptedException {
             var first = read(side(joined, false), sample.files());
             var second = read(side(joined, true), sample.files());
             var actual = read(joined, sample.files());
@@ -510,7 +513,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("give the configuration of the section a seek lands in on its first packet, unless it is the track's")
-        void seek() throws IOException, InterruptedException {
+        void seek() throws IOException, MediaException, InterruptedException {
             var first = read(side(joined, false), sample.files());
             var second = read(side(joined, true), sample.files());
             var full = read(joined, sample.files());
@@ -538,7 +541,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("read a change of initialization section alone as the same timeline")
-        void mapChangeAlone() throws IOException, InterruptedException {
+        void mapChangeAlone() throws IOException, MediaException, InterruptedException {
             var cmaf = PresentationSamples.of("hls-cmaf", Long.MAX_VALUE);
             var files = new LinkedHashMap<>(cmaf.files());
             var playlist = text(files.get("clip_video.m3u8"));
@@ -566,7 +569,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("add a track of a kind that appears only after the discontinuity")
-        void lateKind() throws IOException, InterruptedException {
+        void lateKind() throws IOException, MediaException, InterruptedException {
             var cmaf = PresentationSamples.of("hls-cmaf", Long.MAX_VALUE);
             var files = new LinkedHashMap<>(sample.files());
             files.putAll(cmaf.files());

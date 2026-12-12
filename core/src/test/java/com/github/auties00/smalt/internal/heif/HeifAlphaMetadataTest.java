@@ -57,7 +57,8 @@ class HeifAlphaMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(ints = {8, 10, 12, 16})
         @DisplayName("resamples the luma of a strided 4:2:0 alpha picture like ImageOps does a tight monochrome copy")
-        void luma(int depth) {
+        void luma(int depth) throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(depth);
             var width = 7;
             var height = 5;
@@ -117,7 +118,8 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("keeps a constant plane constant and the triangle filter inside the source range")
-        void bounded() {
+        void bounded() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var luma = new byte[16];
             Arrays.fill(luma, (byte) 200);
             var flat = YuvPicture.builder().size(4, 4).chromaFormat(ChromaFormat.MONOCHROME).color(ColorInfo.JPEG).luma(luma, 4).build();
@@ -199,7 +201,8 @@ class HeifAlphaMetadataTest {
         @ParameterizedTest(name = "luma {0} bits")
         @ValueSource(ints = {8, 10, 12})
         @DisplayName("shifts the planes of a shallower component up to the canvas depth, and narrows each at its own depth")
-        void mixedDepths(int lumaDepth) {
+        void mixedDepths(int lumaDepth) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var chromaDepth = lumaDepth == 12 ? 8 : 12;
             var depth = Math.max(lumaDepth, chromaDepth);
             var random = new SplittableRandom(lumaDepth);
@@ -244,7 +247,7 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("writes the top-left region of an alpha picture of another depth into a region")
-        void alphaRegion() {
+        void alphaRegion() throws MediaException.Malformed, MediaException.LimitExceeded {
             var canvas = new HeifCanvas("heic", MediaLimits.DEFAULT, 4, 2, ChromaFormat.MONOCHROME, 10, true, true);
             var alpha = YuvPicture.builder().size(3, 1).chromaFormat(ChromaFormat.MONOCHROME).color(ColorInfo.JPEG)
                     .luma(new byte[]{0, (byte) 128, (byte) 255}, 3).build();
@@ -258,7 +261,8 @@ class HeifAlphaMetadataTest {
     @Nested
     @DisplayName("XMP items")
     class Xmp {
-        private static HeifFile parse(byte[] data) throws IOException, InterruptedException {
+        private static HeifFile parse(byte[] data) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
         }
 
@@ -272,7 +276,8 @@ class HeifAlphaMetadataTest {
             return builder.build();
         }
 
-        private static byte[] xmpOf(byte[] data, MediaLimits limits) throws IOException, InterruptedException {
+        private static byte[] xmpOf(byte[] data, MediaLimits limits) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var heif = HeifFile.parse(MediaSource.of(data), limits);
             return heif.xmpOf(MediaSource.of(data), heif.primaryItem(), limits);
         }
@@ -322,7 +327,8 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("reads the content encoding of mime items and leaves it empty when absent")
-        void contentEncoding() throws IOException, InterruptedException {
+        void contentEncoding() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var encoded = parse(file("application/rdf+xml", "deflate", deflate(PACKET, false)));
             var mime = encoded.descriptionsOf(encoded.primaryItem().id()).getFirst();
             assertEquals("deflate", mime.contentEncoding());
@@ -334,7 +340,8 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("returns the packet of an unencoded, zlib, raw deflate and gzip item, with any content type parameters")
-        void encodings() throws IOException, InterruptedException {
+        void encodings() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             assertArrayEquals(PACKET, xmpOf(file("application/rdf+xml", null, PACKET), MediaLimits.DEFAULT));
             assertArrayEquals(PACKET, xmpOf(file("application/rdf+xml; charset=utf-8", "", PACKET), MediaLimits.DEFAULT));
             assertArrayEquals(PACKET, xmpOf(file("Application/RDF+XML", "identity", PACKET), MediaLimits.DEFAULT));
@@ -349,7 +356,8 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("leaves out other content types, unknown encodings, corrupt and oversized packets")
-        void leftOut() throws IOException, InterruptedException {
+        void leftOut() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             assertNull(xmpOf(file("text/plain", null, PACKET), MediaLimits.DEFAULT));
             assertNull(xmpOf(file("application/rdf+xml", "br", PACKET), MediaLimits.DEFAULT));
             var compressed = deflate(PACKET, false);
@@ -380,7 +388,8 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("takes the packet of the first input of a derived item that has none")
-        void lineage() throws IOException, InterruptedException {
+        void lineage() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var builder = new HeifBuilder();
             var tile = builder.item("av01", new byte[]{1, 2, 3}, plain(HeifBuilder.ispe(4, 4)),
                     essential(HeifBuilder.av1C(AV1C)));

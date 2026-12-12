@@ -54,7 +54,7 @@ class RegistryTest {
 
     @Test
     @DisplayName("decode PCM and name smalt-mpeg for AAC, H.264 and HEVC")
-    void decoders() throws IOException, InterruptedException {
+    void decoders() throws IOException, MediaException, InterruptedException {
         assertTrue(AudioDecoders.isSupported(Codec.PCM_S16LE));
         assertFalse(AudioDecoders.isSupported(Codec.AAC));
         assertFalse(VideoDecoders.isSupported(Codec.H264));

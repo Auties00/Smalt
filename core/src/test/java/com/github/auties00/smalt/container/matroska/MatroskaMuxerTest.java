@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.matroska;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
@@ -152,7 +153,7 @@ class MatroskaMuxerTest {
     @ParameterizedTest(name = "{0} samples")
     @org.junit.jupiter.params.provider.ValueSource(ints = {1, 1000, 69_999, 70_000, 70_001})
     @DisplayName("ends the segment Duration on the last sample, finer than a millisecond, so no sample is cut")
-    void exactDuration(int samples) throws IOException, InterruptedException {
+    void exactDuration(int samples) throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(new Rational(1, 44_100))
                 .sampleRate(44_100).layout(ChannelLayout.MONO).build();
         var sink = MediaSink.memory();
@@ -187,7 +188,8 @@ class MatroskaMuxerTest {
     class Description {
         @Test
         @DisplayName("writes language, flags, color and frame rate")
-        void metadata() throws IOException, InterruptedException {
+        void metadata() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
+                MediaException.LimitExceeded, InterruptedException {
             var input = Fixtures.read(Fixtures.testVideo("webm", 160, 120, 1, List.of("-c:v", "libvpx-vp9", "-deadline", "realtime",
                     "-cpu-used", "8", "-c:a", "libopus")));
             var source = MuxSupport.demux(input);
@@ -356,7 +358,7 @@ class MatroskaMuxerTest {
 
         @Test
         @DisplayName("rejects timestamps that do not fit microseconds")
-        void hugeTimestamps() {
+        void hugeTimestamps() throws MediaException.Malformed, MediaException.Unsupported {
             var track = AudioTrack.builder()
                     .id(0)
                     .codec(Codec.PCM_S16LE)
@@ -376,7 +378,8 @@ class MatroskaMuxerTest {
 
         @Test
         @DisplayName("rejects H.264 in WebM, undeclared tracks and tracks added late")
-        void rejections() throws IOException, InterruptedException {
+        void rejections() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var h264 = VideoTrack.builder()
                     .id(0)
                     .codec(Codec.H264)
@@ -423,7 +426,8 @@ class MatroskaMuxerTest {
     @MethodSource("aacTrims")
     @DisplayName("declares the AAC frame as DefaultDuration and trims only a shortened last packet with DiscardPadding")
     void aacDiscardPadding(int coreRate, int outputRate, Rational timeBase, int frameSamples, int lastSamples)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException, InterruptedException {
         var rate = outputRate == 0 ? coreRate : outputRate;
         var track = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(timeBase)
                 .codecConfig(com.github.auties00.smalt.internal.codec.AudioConfigs.audioSpecificConfig(2, coreRate, 2,

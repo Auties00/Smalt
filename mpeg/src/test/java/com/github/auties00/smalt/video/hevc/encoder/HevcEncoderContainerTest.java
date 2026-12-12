@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -34,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HevcEncoderContainerTest {
     @Test
     @DisplayName("VideoEncoders creates the HEVC encoder, at 10 bits when asked")
-    void provider() {
+    void provider() throws MediaException.Unsupported, MediaException.LimitExceeded {
         assertTrue(VideoEncoders.isSupported(Codec.HEVC));
         var options = VideoEncoderOptions.of(64, 48, new Rational(25, 1), 200_000);
         try (var encoder = VideoEncoders.create(Codec.HEVC, options)) {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.ArrayList;
 import java.util.Arrays;
 
@@ -42,7 +43,8 @@ public final class ComponentFrames {
      * @param scans the scan layout
      * @return the stream
      */
-    public static byte[] write(int width, int height, int[] h, int[] v, int seed, Scans scans) {
+    public static byte[] write(int width, int height, int[] h, int[] v, int seed, Scans scans)
+            throws MediaException.Malformed {
         return write(width, height, h, v, seed, scans, false, -1);
     }
 
@@ -60,7 +62,7 @@ public final class ComponentFrames {
      * @return the stream
      */
     public static byte[] write(int width, int height, int[] h, int[] v, int seed, Scans scans, boolean jfif,
-                               int adobeTransform) {
+                               int adobeTransform) throws MediaException.Malformed {
         var count = h.length;
         var hMax = Arrays.stream(h).max().orElseThrow();
         var vMax = Arrays.stream(v).max().orElseThrow();

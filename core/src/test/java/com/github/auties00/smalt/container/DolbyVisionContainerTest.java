@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.internal.codec.DolbyVisionConfigs;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
@@ -125,7 +126,8 @@ class DolbyVisionContainerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("samples")
         @DisplayName("report the base codec, the configuration and one RPU per packet, and probe the configuration")
-        void read(String name, DolbyVision expected, int rpuProfile) throws IOException, InterruptedException {
+        void read(String name, DolbyVision expected, int rpuProfile) throws IOException, MediaException.Malformed,
+                MediaException, InterruptedException {
             var data = sample(name);
             var demuxed = MuxSupport.demux(data);
             var track = video(demuxed);
@@ -144,7 +146,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("read the same RPUs from the MP4 sample and ffmpeg's Matroska and MPEG-TS copies of it")
-        void sameRpus() throws IOException, InterruptedException {
+        void sameRpus() throws IOException, MediaException, InterruptedException {
             var source = rpus(MuxSupport.demux(sample("mp4/dolby-vision-p84.mp4")));
             assertSameRpus(source, rpus(MuxSupport.demux(sample("matroska/dolby-vision-p84.mkv"))), "matroska");
             assertSameRpus(source, rpus(MuxSupport.demux(sample("ts/dolby-vision-p84.ts"))), "ts");
@@ -408,7 +410,8 @@ class DolbyVisionContainerTest {
         @ParameterizedTest(name = "{0} -> {1}")
         @CsvSource({"dvvC, dvwC, true", "dvvC, dvcC, true", "dvvC, dvvX, false"})
         @DisplayName("read a configuration box of any of the three types and ignore other boxes")
-        void boxTypes(String from, String to, boolean configured) throws IOException, InterruptedException {
+        void boxTypes(String from, String to, boolean configured) throws IOException, MediaException,
+                InterruptedException {
             var data = sample("mp4/dolby-vision-p84.mp4").clone();
             var text = new String(data, StandardCharsets.ISO_8859_1);
             var index = text.indexOf(from);
@@ -425,7 +428,7 @@ class DolbyVisionContainerTest {
 
         @Test
         @DisplayName("ignore a configuration record cut to four bytes")
-        void shortRecord() throws IOException, InterruptedException {
+        void shortRecord() throws IOException, MediaException, InterruptedException {
             var data = sample("mp4/dolby-vision-p84.mp4").clone();
             var index = new String(data, StandardCharsets.ISO_8859_1).indexOf("dvvC");
             // shrink the box to 12 bytes and turn the rest of its payload into a free box

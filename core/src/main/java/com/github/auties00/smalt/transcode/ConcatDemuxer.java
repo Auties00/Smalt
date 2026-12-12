@@ -119,6 +119,11 @@ final class ConcatDemuxer implements SegmentedDemuxer {
     private final long[] lastDts;
 
     /**
+     * The duration each file declared when the demuxer was built, in microseconds, or -1 when it declared none.
+     */
+    private final long[] durations;
+
+    /**
      * Constructs a demuxer over the files' demuxers, which it owns.
      *
      * @param files the demuxers, in playing order, each at its start
@@ -133,6 +138,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
         this.positions = new ArrayList<>();
         var total = 0L;
         var known = true;
+        this.durations = new long[this.files.size()];
         for (var index = 0; index < this.files.size(); index++) {
             var demuxer = this.files.get(index);
             var own = demuxer.tracks();
@@ -155,6 +161,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
             fileTracks.add(List.copyOf(mapped));
             positions.add(byId);
             var duration = demuxer.durationMicros();
+            durations[index] = duration < 0 ? -1 : duration;
             known &= duration >= 0;
             total += Math.max(0, duration);
         }
@@ -292,18 +299,18 @@ final class ConcatDemuxer implements SegmentedDemuxer {
     /**
      * {@inheritDoc}
      *
-     * <p>The chapters of every file, each file's moved by the durations the earlier files declare; the chapters of
-     * the files after one without a declared duration are left out.
+     * <p>The chapters of every file, each file's moved by the durations the earlier files declared when this demuxer
+     * was built; the chapters of the files after one without a declared duration are left out.
      */
     @Override
-    public List<Chapter> chapters() throws IOException, MediaException, InterruptedException {
+    public List<Chapter> chapters() throws IOException, InterruptedException {
         var result = new ArrayList<Chapter>();
         var offset = 0L;
-        for (var demuxer : files) {
-            for (var chapter : demuxer.chapters()) {
+        for (var index = 0; index < files.size(); index++) {
+            for (var chapter : files.get(index).chapters()) {
                 result.add(shifted(chapter, offset));
             }
-            var duration = demuxer.durationMicros();
+            var duration = durations[index];
             if (duration < 0) {
                 break;
             }

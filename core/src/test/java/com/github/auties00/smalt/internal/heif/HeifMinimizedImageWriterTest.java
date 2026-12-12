@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.heif;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -40,7 +41,8 @@ class HeifMinimizedImageWriterTest {
 
     private static final byte[] TIFF = {'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0};
 
-    private static HeifFile parse(byte[] data) throws IOException, InterruptedException {
+    private static HeifFile parse(byte[] data) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
     }
 
@@ -58,7 +60,9 @@ class HeifMinimizedImageWriterTest {
     /**
      * Returns the content a {@code mif3} file describes, read back through its equivalent items.
      */
-    private static MinimizedImageWriter.Content read(byte[] data) throws IOException, InterruptedException {
+    private static MinimizedImageWriter.Content read(byte[] data) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature, MediaException.Unsupported,
+            InterruptedException {
         var file = parse(data);
         var source = MediaSource.of(data);
         var image = file.primaryItem();
@@ -96,7 +100,8 @@ class HeifMinimizedImageWriterTest {
     @ParameterizedTest
     @ValueSource(strings = {"heif-libheif-simple_osm_tile_alpha.avif", "heif-libheif-simple_osm_tile_meta.avif"})
     @DisplayName("rewrite libheif's mif3 files byte for byte from the items they describe")
-    void rewritesLibheif(String vector) throws IOException, InterruptedException {
+    void rewritesLibheif(String vector) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
         var data = Fixtures.read(Conformance.vector(vector));
         var written = MinimizedImageWriter.write(read(data)).orElseThrow();
         assertArrayEquals(data, written);
@@ -105,7 +110,9 @@ class HeifMinimizedImageWriterTest {
     @ParameterizedTest
     @EnumSource(value = ChromaFormat.class, names = {"MONOCHROME", "YUV420", "YUV422", "YUV444"})
     @DisplayName("write the chroma format, bit depth, alpha, ICC profile, Exif and XMP data the reader expands")
-    void roundTrip(ChromaFormat format) throws IOException, InterruptedException {
+    void roundTrip(ChromaFormat format) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            InterruptedException {
         var color = format == ChromaFormat.MONOCHROME
                 ? new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.LIMITED, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ)
@@ -147,7 +154,8 @@ class HeifMinimizedImageWriterTest {
     @ParameterizedTest
     @EnumSource(Orientation.class)
     @DisplayName("code every orientation as the rotation and mirroring a meta box gives it")
-    void orientations(Orientation orientation) throws IOException, InterruptedException {
+    void orientations(Orientation orientation) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var data = MinimizedImageWriter.write(content(ChromaFormat.YUV420, 8, ColorInfo.JPEG, null, orientation,
                 false, null, null)).orElseThrow();
         var image = parse(data).primaryItem();
@@ -170,7 +178,8 @@ class HeifMinimizedImageWriterTest {
 
     @Test
     @DisplayName("write the content light level and mastering display as the HDR properties of the image")
-    void hdr() throws IOException, InterruptedException {
+    void hdr() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         var display = new MasteringDisplay(new Chromaticity(0.708, 0.292), new Chromaticity(0.17, 0.797),
                 new Chromaticity(0.131, 0.046), new Chromaticity(0.3127, 0.329), 1000, 0.005);
         var color = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
@@ -214,7 +223,7 @@ class HeifMinimizedImageWriterTest {
 
     @Test
     @DisplayName("serialize a sample transform that parses back to the same expression")
-    void sampleTransform() {
+    void sampleTransform() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         for (var bits : new int[]{8, 16, 32, 64}) {
             var transform = new HeifSampleTransform(bits, new int[]{0, 1, 130, 2, 0, 131, 128},
                     new long[]{-16, 0, 0, 0, 100, 0, 0}, 2);

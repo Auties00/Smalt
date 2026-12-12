@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video;
 
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -28,7 +29,8 @@ class VideoReaderTest {
     private static final int FRAMES = 6;
     private static final int INTERVAL_MILLIS = 100;
 
-    private static byte[] file() throws IOException, InterruptedException {
+    private static byte[] file() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var format = RawVideoFormat.of(RawPixelFormat.GRAY);
         var sink = MediaSink.memory();
         try (var encoder = new RawVideoEncoder(format, 16, 16, new Rational(1000, 1), null);

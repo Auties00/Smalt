@@ -156,7 +156,7 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
      * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels
      */
     static MacSnapshotSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
-            throws CaptureException {
+            throws CaptureException.AccessDenied, CaptureException.Unsupported, CaptureException.DeviceFailure {
         MacDisplays.requireCapturePermission();
         var displayId = MacDisplays.displayId(screen);
         var captured = CaptureArea.of(options, screen.width(), screen.height(), "the screen " + screen.name());

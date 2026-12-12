@@ -93,7 +93,7 @@ class EditingCodecsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Sample.class)
     @DisplayName("demuxes every packet as ffmpeg does and refuses to decode, naming the codec")
-    void demux(Sample sample) throws IOException, InterruptedException {
+    void demux(Sample sample) throws IOException, MediaException, InterruptedException {
         var file = Conformance.vector(sample.vector);
         var demuxed = MuxSupport.demux(Fixtures.read(file));
         var track = (VideoTrack) demuxed.tracks().stream().filter(candidate -> candidate instanceof VideoTrack video

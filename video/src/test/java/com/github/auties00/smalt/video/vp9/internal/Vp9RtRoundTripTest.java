@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -25,14 +26,14 @@ class Vp9RtRoundTripTest {
     static final long TICK = Vp9RtEncoder.TICKS_PER_SECOND / 30;
 
     static Vp9RtEncoder encoder(int width, int height, int bitrate, int speed, boolean errorResilient,
-                                boolean cyclicRefresh) {
+                                boolean cyclicRefresh) throws MediaException.LimitExceeded {
         var enc = new Vp9RtEncoder(width, height, 1, 6, 1, MediaLimits.DEFAULT);
         enc.configure(Vp9TestVideo.rtOptions(bitrate, speed).errorResilient(errorResilient)
                 .adaptiveQuantization(cyclicRefresh).build());
         return enc;
     }
 
-    static List<byte[]> roundTrip(Vp9RtEncoder enc, List<YuvPicture> pictures, int forceKeyAt) {
+    static List<byte[]> roundTrip(Vp9RtEncoder enc, List<YuvPicture> pictures, int forceKeyAt) throws MediaException {
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, false);
         var packets = new ArrayList<byte[]>();
         var recon = YuvPicture.allocate(enc.width, enc.height, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
@@ -77,7 +78,7 @@ class Vp9RtRoundTripTest {
     @ParameterizedTest(name = "{0}x{1} speed {2}")
     @CsvSource({"64, 64, 6", "352, 288, 6", "176, 144, 5", "200, 150, 7", "352, 288, 8", "352, 288, 9"})
     @DisplayName("synthetic video decodes to the reconstruction")
-    void synthetic(int width, int height, int speed) {
+    void synthetic(int width, int height, int speed) throws MediaException.LimitExceeded, MediaException {
         var enc = encoder(width, height, 300_000, speed, true, true);
         var packets = roundTrip(enc, Vp9TestVideo.synthesize(width, height, 30), -1);
         assertEquals(30, packets.size());
@@ -86,7 +87,7 @@ class Vp9RtRoundTripTest {
     @ParameterizedTest(name = "{0} layers")
     @CsvSource({"2", "3"})
     @DisplayName("temporal layers decode whole and without their upper layers")
-    void temporalLayers(int layers) {
+    void temporalLayers(int layers) throws MediaException.LimitExceeded, MediaException {
         var width = 320;
         var height = 240;
         var enc = new Vp9RtEncoder(width, height, layers, 0, 1, MediaLimits.DEFAULT);
@@ -112,7 +113,7 @@ class Vp9RtRoundTripTest {
 
     @Test
     @DisplayName("non error resilient streams use the previous frame's vectors and still decode")
-    void nonResilient() {
+    void nonResilient() throws MediaException.LimitExceeded, MediaException {
         var enc = encoder(320, 240, 400_000, 6, false, true);
         roundTrip(enc, Vp9TestVideo.synthesize(320, 240, 30), 12);
     }

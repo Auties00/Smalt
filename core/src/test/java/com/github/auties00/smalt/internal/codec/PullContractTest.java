@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PullContractTest {
     private static final int RATE = 8000;
 
-    private static PcmDecoder pcm() {
+    private static PcmDecoder pcm() throws MediaException {
         return new PcmDecoder(AudioTrack.builder().id(0).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(RATE))
                 .sampleRate(RATE).layout(ChannelLayout.MONO).build());
     }
@@ -60,7 +60,7 @@ class PullContractTest {
     class Audio {
         @Test
         @DisplayName("returns null before the first packet and after the last block, as often as it is polled")
-        void drained() {
+        void drained() throws MediaException {
             var decoder = pcm();
             assertNull(decoder.poll());
             decoder.decode(packet(0, (byte) 0, (byte) 64));
@@ -73,7 +73,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("rejects the next call until a poll returned null, and stays usable")
-        void undrained() {
+        void undrained() throws MediaException {
             var decoder = pcm();
             decoder.decode(packet(0, (byte) 0, (byte) 64));
             assertThrows(IllegalStateException.class, () -> decoder.decode(packet(1, (byte) 0, (byte) 32)));
@@ -91,7 +91,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("holds a packet without a block to the same rule")
-        void emptyPacket() {
+        void emptyPacket() throws MediaException {
             var decoder = pcm();
             decoder.decode(packet(0, (byte) 1));
             assertThrows(IllegalStateException.class, () -> decoder.decode(packet(1, (byte) 0, (byte) 32)));
@@ -102,7 +102,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("produces a concealed span block by block, as floats only")
-        void concealment() {
+        void concealment() throws MediaException {
             var decoder = pcm();
             assertEquals(400, decoder.conceal(400));
             assertThrows(IllegalStateException.class, decoder::pollIntegers);
@@ -141,7 +141,7 @@ class PullContractTest {
             assertTrue(bytes < 10_000, bytes + " bytes for 10000 packets");
         }
 
-        private static void decodeOnce(PcmDecoder decoder, Packet packet, AudioBuffer expected) {
+        private static void decodeOnce(PcmDecoder decoder, Packet packet, AudioBuffer expected) throws MediaException {
             decoder.decode(packet);
             if (decoder.poll() != expected || decoder.poll() != null) {
                 throw new AssertionError("expected one recycled block");
@@ -152,14 +152,14 @@ class PullContractTest {
     @Nested
     @DisplayName("a video decoder")
     class Video {
-        private static RawVideoDecoder raw() {
+        private static RawVideoDecoder raw() throws MediaException {
             return new RawVideoDecoder(VideoTrack.builder().id(0).codec(Codec.RAW_VIDEO).timeBase(new Rational(1, 25))
                     .width(2).height(2).codecConfig(RawVideoFormat.of(RawPixelFormat.GRAY).toCodecConfig()).build());
         }
 
         @Test
         @DisplayName("recycles one picture, rejects a packet before the last one is drained and skips a corrupt one")
-        void rawVideo() {
+        void rawVideo() throws MediaException {
             var decoder = raw();
             assertNull(decoder.poll());
             assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(0, (byte) 1)));

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.sound;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioReaderOptions;
@@ -85,7 +86,8 @@ class JavaSoundReadTest {
         }
     }
 
-    static float[] reference(Path path, AudioReaderOptions options) throws IOException, InterruptedException {
+    static float[] reference(Path path, AudioReaderOptions options) throws IOException, MediaException,
+            InterruptedException {
         var samples = new float[0];
         var count = 0;
         try (var source = MediaSource.of(path); var reader = AudioReader.open(source, options)) {

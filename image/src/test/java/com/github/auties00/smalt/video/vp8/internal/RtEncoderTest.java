@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -34,7 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RtEncoderTest {
     static final long TICK = RtEncoder.TICKS_PER_SECOND / 30;
 
-    static RtEncoder encoder(int width, int height, int bitrate, int layers, int speed, boolean errorResilient) {
+    static RtEncoder encoder(int width, int height, int bitrate, int layers, int speed, boolean errorResilient)
+            throws MediaException.LimitExceeded {
         var options = Vp8EncoderOptions.builder().bitrate(bitrate).temporalLayers(layers)
                 .speed(Vp8EncoderSpeed.of(speed)).errorResilient(errorResilient).noPeriodicKeyframes()
                 .bufferSize(Duration.ofMillis(1000)).initialBufferLevel(Duration.ofMillis(500))
@@ -86,7 +88,7 @@ class RtEncoderTest {
 
     @Test
     @DisplayName("a mostly static scene refreshes the golden frame about every 40 frames, only without error resilience")
-    void goldenRefresh() {
+    void goldenRefresh() throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
         for (var errorResilient : new boolean[]{false, true}) {
             var encoder = encoder(176, 144, 300_000, 1, 6, errorResilient);
             var refreshes = new ArrayList<Integer>();

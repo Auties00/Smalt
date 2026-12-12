@@ -65,7 +65,8 @@ class HeicLosslessTest {
     }
 
     /** Returns the tight RGBA samples of a picture, alpha replaced by 255 when the picture carries none. */
-    static byte[] rgba(Picture picture, boolean alpha) {
+    static byte[] rgba(Picture picture, boolean alpha) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var rgba = ImageOps.toRgba(picture);
         var out = new byte[rgba.width() * rgba.height() * 4];
         for (var y = 0; y < rgba.height(); y++) {
@@ -82,7 +83,8 @@ class HeicLosslessTest {
     @ParameterizedTest(name = "{0}x{1} alpha={2} grid={3}")
     @CsvSource({"61,47,false,0", "64,48,true,0", "37,23,true,0", "1,1,false,0", "150,100,false,64", "130,70,true,64"})
     @DisplayName("an 8-bit RGB picture decodes to its exact pixels, coded as 4:4:4 with the identity matrix")
-    void rgb(int width, int height, boolean alpha, int grid) throws IOException, InterruptedException {
+    void rgb(int width, int height, boolean alpha, int grid) throws IOException, MediaException.Unsupported,
+            MediaException, InterruptedException {
         var source = noisy(width, height, width * 31L + height, alpha);
         var builder = HeicEncoderOptions.forLossless().toBuilder().threads(1);
         if (grid > 0) {
@@ -102,7 +104,8 @@ class HeicLosslessTest {
 
     @Test
     @DisplayName("the image item announces Main 4:4:4 Still Picture with 4:4:4 chroma and no clean aperture")
-    void signaling() throws IOException, InterruptedException {
+    void signaling() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         var bytes = HeicEncoder.encode(noisy(33, 17, 1, false), HeicEncoderOptions.forLossless());
         var item = parse(bytes).primaryItem();
         var hvcC = item.property(HeifProperty.HevcConfiguration.class).record();
@@ -116,7 +119,8 @@ class HeicLosslessTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ChromaFormat.class, names = {"YUV420", "YUV422", "YUV444"})
     @DisplayName("planar pictures keep their chroma format, depth and samples")
-    void planar(ChromaFormat format) throws IOException, InterruptedException {
+    void planar(ChromaFormat format) throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         for (var depth : new int[]{8, 10}) {
             var random = new Random(depth * 7L + format.ordinal());
             var width = 45;
@@ -141,7 +145,7 @@ class HeicLosslessTest {
 
     @Test
     @DisplayName("a monochrome picture keeps its luma exactly, with neutral chroma")
-    void monochrome() throws IOException, InterruptedException {
+    void monochrome() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var source = Yuv16Picture.allocate(20, 14, ChromaFormat.MONOCHROME, 8, false, ColorInfo.BT709_LIMITED);
         var random = new Random(3);
         for (var i = 0; i < source.y().length; i++) {
@@ -159,7 +163,8 @@ class HeicLosslessTest {
 
     @Test
     @DisplayName("an animation decodes frame by frame to its exact pixels")
-    void animation() throws IOException, InterruptedException {
+    void animation() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var sink = MediaSink.memory();
         var frames = new ArrayList<RgbaPicture>();
         try (var writer = HeicEncoder.openAnimationWriter(37, 23, fast().lossless(true).build(), sink)) {
@@ -186,7 +191,7 @@ class HeicLosslessTest {
 
     @Test
     @DisplayName("a lossless request through Images codes the picture losslessly")
-    void provider() throws IOException, InterruptedException {
+    void provider() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var source = noisy(29, 19, 9, false);
         var bytes = Images.encode(source, ImageFormat.HEIC, ImageEncoderOptions.lossless());
         var decoded = Images.decode(MediaSource.of(bytes));
@@ -196,7 +201,8 @@ class HeicLosslessTest {
 
     @Test
     @DisplayName("a lossless request through Images rejects samples deeper than 10 bits unless they are exactly 8-bit")
-    void providerDepth() throws IOException, InterruptedException {
+    void providerDepth() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+            MediaException, InterruptedException {
         var source = noisy(13, 9, 21, true);
         var widened = ImageOps.toSixteenBit(source);
         var exact = Images.decode(MediaSource.of(Images.encode(widened, ImageFormat.HEIC,
@@ -212,7 +218,7 @@ class HeicLosslessTest {
 
     @Test
     @DisplayName("the identity matrix is accepted only for lossless images, and YCgCo-R never")
-    void validation() throws IOException, InterruptedException {
+    void validation() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var identity = ColorInfo.JPEG.withMatrix(MatrixCoefficients.IDENTITY);
         assertThrows(IllegalArgumentException.class, () -> HeicEncoderOptions.builder().color(identity).build());
         HeicEncoderOptions.builder().color(identity).lossless(true).build();
@@ -230,7 +236,7 @@ class HeicLosslessTest {
     }
 
     /** Returns the planes of a Y'CbCr picture as 16-bit samples. */
-    private static short[] planes(Picture picture) {
+    private static short[] planes(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var yuv = picture instanceof Yuv16Picture p ? p : ImageOps.toBitDepth((YuvPicture) picture, 8);
         var cw = yuv.chromaWidth();
         var ch = yuv.chromaHeight();

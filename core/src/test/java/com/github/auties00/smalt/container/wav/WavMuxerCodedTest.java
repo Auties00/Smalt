@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
@@ -106,14 +107,14 @@ class WavMuxerCodedTest {
     record Stream_(AudioTrack track, List<Packet> packets) {
     }
 
-    static Stream_ demux(byte[] file) throws IOException, InterruptedException {
+    static Stream_ demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = AudioPipeline.firstAudio(demuxer);
             return new Stream_(track, AudioPipeline.packets(demuxer, track.id()));
         }
     }
 
-    static Stream_ demuxWav(byte[] file) throws IOException, InterruptedException {
+    static Stream_ demuxWav(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             return new Stream_(track, AudioPipeline.packets(demuxer, track.id()));
@@ -162,7 +163,9 @@ class WavMuxerCodedTest {
      * Returns the bytes the {@code data} chunk stores for each packet: ADTS framed for AAC, self-delimited (by the
      * independent converter of {@link WavCodedPayloadTest}) for Opus, the packet otherwise.
      */
-    static List<byte[]> stored(Stream_ stream, int tag) throws IOException, InterruptedException {
+    static List<byte[]> stored(Stream_ stream, int tag) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var stored = new java.util.ArrayList<byte[]>();
         for (var packet : stream.packets()) {
             stored.add(switch (tag) {
@@ -174,7 +177,9 @@ class WavMuxerCodedTest {
         return stored;
     }
 
-    static byte[] adtsFrame(AudioTrack track, Packet packet) throws IOException, InterruptedException {
+    static byte[] adtsFrame(AudioTrack track, Packet packet) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new AdtsMuxer(sink)) {
             muxer.addTrack(track);
@@ -467,7 +472,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("rejects packets that break the framing rules")
-        void malformed() throws IOException {
+        void malformed() throws IOException, MediaException.Malformed, MediaException.Unsupported {
             var track = AudioTrack.builder().id(0).codec(Codec.OPUS).timeBase(Rational.timeBaseOf(48000)).sampleRate(48000)
                     .layout(ChannelLayout.MONO).build();
             var bad = List.of(new byte[0], new byte[]{0x79, 1, 2, 3}, new byte[]{0x7A, (byte) 253},

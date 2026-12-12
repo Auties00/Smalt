@@ -93,7 +93,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("fails calls after close, and close is idempotent")
-        void closed() {
+        void closed() throws MediaException {
             var decoder = new H264Decoder(ANNEX_B, H264DecoderOptions.builder().threads(2).build());
             decoder.close();
             decoder.close();
@@ -315,7 +315,7 @@ class H264DecoderTest {
     class Probing {
         @Test
         @DisplayName("probes an Annex B stream, an avcC record and a bare SPS alike")
-        void probe() throws IOException {
+        void probe() throws IOException, MediaException {
             var bytes = Fixtures.read(encode("1920x1080", 1, "yuv420p", List.of("-profile:v", "high")));
             var nals = H264TestStreams.nalUnits(bytes);
             var sps = nals.stream().filter(nal -> (nal[0] & 0x1F) == 7).findFirst().orElseThrow();
@@ -345,7 +345,8 @@ class H264DecoderTest {
         @ParameterizedTest(name = "{0} {1}")
         @CsvSource({"yuv444p, '', false", "yuv444p, -qp:0, true", "yuv420p, -qp:0, true", "yuv422p10le, -qp:0, true"})
         @DisplayName("reports 4:4:4 and lossless streams as supported by the decoder")
-        void chroma444AndLossless(String pixelFormat, String option, boolean bypass) throws IOException {
+        void chroma444AndLossless(String pixelFormat, String option, boolean bypass) throws IOException,
+                MediaException {
             var options = option.isEmpty() ? List.<String>of() : List.of(option.split(":", 2));
             var info = H264StreamInfo.probe(Fixtures.read(encode("64x64", 1, pixelFormat, options)));
             assertEquals(pixelFormat.startsWith("yuv444") ? ChromaFormat.YUV444 : pixelFormat.startsWith("yuv422")
@@ -358,7 +359,7 @@ class H264DecoderTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"yuv422p, 122, 8", "yuv422p10le, 122, 10"})
         @DisplayName("reports 4:2:2 streams as supported by the decoder")
-        void chroma422(String pixelFormat, int profile, int depth) throws IOException {
+        void chroma422(String pixelFormat, int profile, int depth) throws IOException, MediaException {
             var info = H264StreamInfo.probe(Fixtures.read(encode("64x64", 1, pixelFormat, List.of())));
             assertEquals(ChromaFormat.YUV422, info.chromaFormat());
             assertEquals(profile, info.profileIdc());
@@ -369,7 +370,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("reports 10-bit streams as supported by the decoder")
-        void highBitDepth() throws IOException {
+        void highBitDepth() throws IOException, MediaException {
             var info = H264StreamInfo.probe(Fixtures.read(encode("64x64", 1, "yuv420p10le", List.of())));
             assertEquals(110, info.profileIdc());
             assertEquals(10, info.bitDepthLuma());
@@ -379,7 +380,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("reports interlaced streams as supported by the decoder")
-        void interlaced() throws IOException {
+        void interlaced() throws IOException, MediaException {
             var info = H264StreamInfo.probe(Fixtures.read(encode("64x64", 1, "yuv420p",
                     List.of("-x264-params", "interlaced=1:tff=1"))));
             assertFalse(info.frameMbsOnly());
@@ -398,7 +399,7 @@ class H264DecoderTest {
         @CsvSource({"66, 0x00, true", "77, 0x00, true", "88, 0x00, true", "88, 0x10, true", "88, 0x80, true",
                 "88, 0x40, true", "88, 0xC0, true"})
         @DisplayName("reports Baseline, Main and Extended profile streams as supported")
-        void extended(int profile, String flags, boolean supported) {
+        void extended(int profile, String flags, boolean supported) throws MediaException {
             var info = H264StreamInfo.probe(sps(profile, Integer.decode(flags), 30));
             assertEquals(supported, info.decoderSupported());
         }
@@ -407,7 +408,7 @@ class H264DecoderTest {
         @CsvSource({"66, 11, 0x10, LEVEL_1B", "77, 11, 0x10, LEVEL_1B", "88, 11, 0x10, LEVEL_1B",
                 "66, 11, 0x00, LEVEL_1_1", "66, 9, 0x00, LEVEL_1B"})
         @DisplayName("recognizes level 1b in both of its encodings")
-        void level1b(int profile, int level, String flags, String expected) {
+        void level1b(int profile, int level, String flags, String expected) throws MediaException {
             var info = H264StreamInfo.probe(sps(profile, Integer.decode(flags), level));
             assertEquals(level, info.levelIdc());
             assertEquals(Optional.of(com.github.auties00.smalt.video.h264.encoder.H264Level.valueOf(expected)),

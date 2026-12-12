@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
@@ -46,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MP4 packet sample indexes")
 class Mp4SampleIndexTest {
-    private static List<Packet> read(Mp4Demuxer demuxer) throws IOException, InterruptedException {
+    private static List<Packet> read(Mp4Demuxer demuxer) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -63,7 +64,7 @@ class Mp4SampleIndexTest {
 
     @Test
     @DisplayName("numbers the samples of a track from zero in decoding order")
-    void sequential() throws IOException, InterruptedException {
+    void sequential() throws IOException, MediaException, InterruptedException {
         try (var demuxer = new Mp4Demuxer(MediaSource.of(videoFile(null)))) {
             var packets = read(demuxer);
             assertEquals(DISPLAY.length, packets.size());
@@ -76,7 +77,7 @@ class Mp4SampleIndexTest {
 
     @Test
     @DisplayName("gives each packet of an edit list's presentation the index of the media sample it presents")
-    void presentation() throws IOException, InterruptedException {
+    void presentation() throws IOException, MediaException, InterruptedException {
         var data = videoFile(elst(400, 500, 1, 200, -1, 1, 300, 350, 0, 250, 1050, 1));
         try (var demuxer = new Mp4Demuxer(MediaSource.of(data))) {
             var packets = read(demuxer);
@@ -90,7 +91,7 @@ class Mp4SampleIndexTest {
 
     @Test
     @DisplayName("keeps numbering across movie fragments")
-    void fragments() throws IOException, InterruptedException {
+    void fragments() throws IOException, MediaException, InterruptedException {
         var data = fragmentedFile(new byte[0], stsd(avc1()), 1, 0);
         try (var demuxer = new Mp4Demuxer(MediaSource.of(data))) {
             var packets = read(demuxer);
@@ -103,7 +104,7 @@ class Mp4SampleIndexTest {
     @ParameterizedTest(name = "seek to {0} ms")
     @ValueSource(ints = {0, 150, 399, 400, 650, 900, 1150})
     @DisplayName("restarts at the index of the sync sample a seek chooses")
-    void seek(int millis) throws IOException, InterruptedException {
+    void seek(int millis) throws IOException, MediaException, InterruptedException {
         for (var data : List.of(videoFile(null), fragmentedFile(new byte[0], stsd(avc1()), 1, 0))) {
             try (var demuxer = new Mp4Demuxer(MediaSource.of(data))) {
                 var all = read(demuxer);
@@ -184,7 +185,7 @@ class Mp4SampleIndexTest {
 
     @Test
     @DisplayName("gives a packet of grouped PCM frames the index of its first frame, with and without edits")
-    void pcm() throws IOException, InterruptedException {
+    void pcm() throws IOException, MediaException, InterruptedException {
         for (var edts : new byte[][]{null, elst(1000, 500, 1, 500, -1, 1, 1500, 1800, 1)}) {
             try (var demuxer = new Mp4Demuxer(MediaSource.of(pcmFile(edts)))) {
                 var packets = read(demuxer);

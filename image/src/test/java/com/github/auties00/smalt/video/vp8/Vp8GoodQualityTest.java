@@ -61,7 +61,8 @@ class Vp8GoodQualityTest {
         return packets;
     }
 
-    static Vp8FirstPassStats firstPass(Vp8EncoderOptions options, List<YuvPicture> pictures) {
+    static Vp8FirstPassStats firstPass(Vp8EncoderOptions options, List<YuvPicture> pictures)
+            throws MediaException.LimitExceeded {
         var pass = new Vp8FirstPass(WIDTH, HEIGHT, options);
         for (var i = 0; i < pictures.size(); i++) {
             pass.add(new VideoFrame(pictures.get(i), i * 3000L, 3000, false));
@@ -131,7 +132,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("each usage rejects the settings of the other")
-        void combinations() {
+        void combinations() throws MediaException.LimitExceeded {
             assertThrows(IllegalArgumentException.class, () -> Vp8EncoderOptions.builder()
                     .rateControl(Vp8RateControl.VARIABLE_BITRATE).build());
             assertThrows(IllegalArgumentException.class, () -> Vp8EncoderOptions.builder()
@@ -160,7 +161,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("first-pass statistics of another picture size are rejected")
-        void statsSize() {
+        void statsSize() throws MediaException.LimitExceeded {
             var options = Vp8EncoderOptions.ofBitrate(300_000);
             var stats = firstPass(options, clip(3));
             var second = options.toBuilder().firstPassStats(stats).build();
@@ -169,7 +170,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("encodeFrame refuses the good-quality usage, which holds frames back")
-        void encodeFrame() {
+        void encodeFrame() throws MediaException.LimitExceeded {
             try (var encoder = new Vp8Encoder(WIDTH, HEIGHT, Vp8EncoderOptions.ofQuality(30))) {
                 var frame = new VideoFrame(clip(1).getFirst(), 0, 3000, false);
                 assertThrows(IllegalStateException.class, () -> encoder.encodeFrame(frame));
@@ -178,7 +179,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("a running good-quality encoder changes only its bitrate, quantizers and quality level")
-        void reconfigure() {
+        void reconfigure() throws MediaException.LimitExceeded, MediaException.Unsupported {
             try (var encoder = new Vp8Encoder(WIDTH, HEIGHT, Vp8EncoderOptions.ofBitrate(300_000))) {
                 encoder.setTargetBitrate(500_000);
                 assertEquals(500_000, encoder.options().bitrate());
@@ -193,7 +194,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("the best-quality usage takes the rate controls and speeds of the good-quality usage")
-        void bestQuality() {
+        void bestQuality() throws MediaException.LimitExceeded {
             var best = Vp8EncoderOptions.ofQuality(30).toBuilder().usage(Vp8EncoderUsage.BEST_QUALITY).build();
             assertEquals(Vp8EncoderUsage.BEST_QUALITY, best.usage());
             assertThrows(IllegalArgumentException.class,
@@ -210,7 +211,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("first-pass statistics survive serialization and reject malformed data")
-        void serialization() {
+        void serialization() throws MediaException {
             var stats = firstPass(Vp8EncoderOptions.ofBitrate(300_000), clip(5));
             var bytes = stats.toByteArray();
             var restored = Vp8FirstPassStats.fromByteArray(bytes);

@@ -137,11 +137,13 @@ class JpegTransformsTest {
         return picture;
     }
 
-    static byte[] encode(int width, int height, ChromaFormat format, int restart) {
+    static byte[] encode(int width, int height, ChromaFormat format, int restart) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return encode(width, height, format, restart, 88);
     }
 
-    static byte[] encode(int width, int height, ChromaFormat format, int restart, int quality) {
+    static byte[] encode(int width, int height, ChromaFormat format, int restart, int quality)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var options = JpegEncoderOptions.ofQuality(quality).toBuilder().chromaFormat(format).optimizeHuffman(false)
                 .restartInterval(restart).build();
         return JpegEncoder.encode(picture(width, height, width * 31 + height), options);
@@ -171,7 +173,7 @@ class JpegTransformsTest {
         }
     }
 
-    private static Map<String, byte[]> sources() throws IOException, InterruptedException {
+    private static Map<String, byte[]> sources() throws IOException, MediaException, InterruptedException {
         var sources = new LinkedHashMap<String, byte[]>();
         sources.put("testorig", JpegTestVectors.testorig());
         sources.put("testimgari", JpegTestVectors.testimgari());
@@ -290,7 +292,7 @@ class JpegTransformsTest {
                 List.of("-crop", (width + 1) + "fx" + (height + 1) + "+0+1", "-progressive"));
     }
 
-    static Stream<Arguments> pairs() throws IOException, InterruptedException {
+    static Stream<Arguments> pairs() throws IOException, MediaException, InterruptedException {
         var list = new ArrayList<Arguments>();
         for (var entry : sources().entrySet()) {
             var info = JpegDecoder.probe(MediaSource.of(entry.getValue()));
@@ -327,14 +329,14 @@ class JpegTransformsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegTransformsTest#recordedTwelveBit")
         @DisplayName("writes the bytes libjpeg-turbo 3.1.3 jpegtran wrote")
-        void identical(String name, String file, List<String> switches, String md5) throws IOException,
+        void identical(String name, String file, List<String> switches, String md5) throws IOException, MediaException,
                 InterruptedException {
             var source = twelveBit(file);
             if (md5.equals("fails")) {
                 if (JpegTransformEditsTest.jpegtranCannotDrop(source, switches)) {
                     return;
                 }
-                var thrown = assertThrows(RuntimeException.class,
+                var thrown = assertThrows(Exception.class,
                         () -> JpegTransforms.transform(MediaSource.of(source), options(switches)));
                 assertTrue(thrown instanceof MediaException || thrown instanceof IllegalArgumentException, thrown.toString());
                 return;
@@ -348,7 +350,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("four quarter turns give back the source's coefficients")
-        void fourTurns() throws IOException, InterruptedException {
+        void fourTurns() throws IOException, MediaException, InterruptedException {
             var source = twelveBit("64x48-yuv444-baseline-q100.jpg");
             var turned = source;
             for (var i = 0; i < 4; i++) {
@@ -371,13 +373,14 @@ class JpegTransformsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegTransformsTest#pairs")
         @DisplayName("writes the same bytes as jpegtran")
-        void identical(String name, byte[] source, List<String> switches) throws IOException, InterruptedException {
+        void identical(String name, byte[] source, List<String> switches) throws IOException, MediaException,
+                InterruptedException {
             byte[] expected;
             try {
                 expected = run("jpegtran", switches, source);
             } catch (ToolFailure failure) {
                 // a crop that does not fit the transformed image is an argument error, anything else a media error
-                var thrown = assertThrows(RuntimeException.class,
+                var thrown = assertThrows(Exception.class,
                         () -> JpegTransforms.transform(MediaSource.of(source), options(switches)));
                 assertTrue(thrown instanceof MediaException || thrown instanceof IllegalArgumentException, thrown.toString());
                 return;
@@ -396,7 +399,7 @@ class JpegTransformsTest {
     class Algebra {
         @Test
         @DisplayName("four quarter turns of a perfect image give back the original coefficients")
-        void fourTurns() throws IOException, InterruptedException {
+        void fourTurns() throws IOException, MediaException, InterruptedException {
             var source = encode(64, 48, ChromaFormat.YUV420, 0);
             var options = JpegTransformOptions.jpegtran().toBuilder().transform(Orientation.ROTATE_90).build();
             var rotated = source;
@@ -409,7 +412,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("two flips, two transposes and two half turns cancel out")
-        void involutions() throws IOException, InterruptedException {
+        void involutions() throws IOException, MediaException, InterruptedException {
             var source = encode(48, 64, ChromaFormat.YUV422, 0);
             var identity = JpegTransforms.transform(MediaSource.of(source), JpegTransformOptions.jpegtran());
             for (var transform : List.of(Orientation.FLIP_HORIZONTAL, Orientation.FLIP_VERTICAL,
@@ -422,7 +425,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("progressive and sequential codings of the same coefficients decode identically")
-        void codings() throws IOException, InterruptedException {
+        void codings() throws IOException, MediaException, InterruptedException {
             var source = encode(61, 47, ChromaFormat.YUV420, 0);
             var progressive = JpegTransforms.progressive(MediaSource.of(source));
             var baseline = JpegTransforms.sequential(MediaSource.of(progressive));
@@ -436,7 +439,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("rotation swaps the dimensions and trimming drops the partial MCU")
-        void dimensions() throws IOException, InterruptedException {
+        void dimensions() throws IOException, MediaException, InterruptedException {
             var source = encode(61, 47, ChromaFormat.YUV420, 0);
             var rotated = JpegTransforms.rotate(MediaSource.of(source), 90);
             var info = JpegDecoder.probe(MediaSource.of(rotated));
@@ -453,7 +456,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("a crop outside the image or a grayscale conversion of RGB is rejected")
-        void rejects() throws IOException {
+        void rejects() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = encode(32, 32, ChromaFormat.YUV420, 0);
             assertThrows(IllegalArgumentException.class, () -> JpegTransforms.crop(MediaSource.of(source), new Region(30, 0, 8, 8)));
             assertThrows(IllegalArgumentException.class, () -> new Region(-1, 0, 8, 8));
@@ -469,7 +472,7 @@ class JpegTransformsTest {
     class Exif {
         @Test
         @DisplayName("auto-orientation rotates the image and its thumbnail and resets the orientation")
-        void autoOrient() throws IOException, InterruptedException {
+        void autoOrient() throws IOException, MediaException, InterruptedException {
             var source = withExif(encode(64, 48, ChromaFormat.YUV420, 0), 6, true);
             var upright = JpegTransforms.autoOrient(MediaSource.of(source));
             var info = JpegDecoder.probe(MediaSource.of(upright));
@@ -490,7 +493,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("an image already upright is only re-encoded")
-        void alreadyUpright() throws IOException, InterruptedException {
+        void alreadyUpright() throws IOException, MediaException, InterruptedException {
             var source = withExif(encode(40, 24, ChromaFormat.YUV444, 0), 1, false);
             var upright = JpegTransforms.autoOrient(MediaSource.of(source));
             var info = JpegDecoder.probe(MediaSource.of(upright));
@@ -501,7 +504,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("a rotation keeps the EXIF segment and records the new size in it")
-        void imageSize() throws IOException, InterruptedException {
+        void imageSize() throws IOException, MediaException, InterruptedException {
             var source = withExif(encode(64, 48, ChromaFormat.YUV420, 0), 1, false);
             var rotated = JpegTransforms.rotate(MediaSource.of(source), 270);
             var exif = ExifReader.parse(exifBlock(rotated));
@@ -518,7 +521,7 @@ class JpegTransformsTest {
     class Robustness {
         @Test
         @DisplayName("mutated files fail only with media exceptions, promptly")
-        void mutations() throws IOException, InterruptedException {
+        void mutations() throws IOException, MediaException, InterruptedException {
             var base = encode(40, 30, ChromaFormat.YUV420, 2);
             var progressive = JpegTransforms.progressive(MediaSource.of(base));
             var random = new Random(29);
@@ -579,7 +582,8 @@ class JpegTransformsTest {
         return Arrays.copyOf(buffer.array(), buffer.position());
     }
 
-    static byte[] withExif(byte[] jpeg, int orientation, boolean thumbnail) throws IOException, InterruptedException {
+    static byte[] withExif(byte[] jpeg, int orientation, boolean thumbnail) throws IOException, MediaException,
+            InterruptedException {
         var info = JpegDecoder.probe(MediaSource.of(jpeg));
         var thumb = thumbnail ? encode(24, 16, ChromaFormat.YUV420, 0) : null;
         var block = tiff(orientation, info.width(), info.height(), thumb);
@@ -657,7 +661,8 @@ class JpegTransformsTest {
     @Nested
     @DisplayName("sink-last transform and sequential")
     class SinkLastAndSequential {
-        private static byte[] progressiveJpeg() throws IOException, InterruptedException {
+        private static byte[] progressiveJpeg() throws IOException, MediaException.CapacityExceeded, MediaException,
+                InterruptedException {
             var picture = RgbaPicture.allocate(40, 24, false);
             var pixels = picture.pixels();
             for (var i = 0; i < pixels.length; i += 4) {
@@ -671,7 +676,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("transform(source, sink, options) writes what transform(source, options) returns")
-        void sinkLast() throws IOException, InterruptedException {
+        void sinkLast() throws IOException, MediaException, InterruptedException {
             var jpeg = progressiveJpeg();
             var options = JpegTransformOptions.of(Orientation.ROTATE_90);
             var sink = MediaSink.memory();
@@ -681,7 +686,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("sequential(source) transforms under the defaults")
-        void sequential() throws IOException, InterruptedException {
+        void sequential() throws IOException, MediaException, InterruptedException {
             var jpeg = progressiveJpeg();
             assertArrayEquals(JpegTransforms.transform(MediaSource.of(jpeg), JpegTransformOptions.defaults()),
                     JpegTransforms.sequential(MediaSource.of(jpeg)));

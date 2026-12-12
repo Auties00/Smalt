@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.avif;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -181,7 +182,8 @@ final class AvifReference {
      * Reconstructs the primary image of a file at its source depth, cropped by its clean aperture,
      * with its alpha plane when it has a single alpha item.
      */
-    static Planes primary(byte[] data) throws IOException, InterruptedException {
+    static Planes primary(byte[] data) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT);
         var primary = file.primaryItem();
@@ -199,7 +201,8 @@ final class AvifReference {
     }
 
     private static Planes reconstruct(MediaSource source, HeifFile file, HeifItem item, boolean alpha)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                   MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         if (item.type().equals("av01")) {
             var config = item.property(HeifProperty.Av1Configuration.class);
             var extent = item.property(HeifProperty.SpatialExtent.class);

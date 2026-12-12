@@ -4,6 +4,7 @@ import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -46,7 +47,7 @@ class CoreAudioTapUnansweredLiveTest {
 
     @Test
     @DisplayName("opening ends by itself, reads wait for the answer, and closing the session ends them without waiting")
-    void closeBounded() throws InterruptedException {
+    void closeBounded() throws CaptureException, InterruptedException {
         var part = Skip.setting("smalt.test.audioLoopback", "SMALT_TEST_AUDIO_LOOPBACK").split("\\|", -1)[0].toLowerCase(Locale.ROOT);
         AudioDevice.Output device = AudioDevices.outputs().stream().filter(output -> output.name().toLowerCase(Locale.ROOT).contains(part)).findFirst().orElseThrow();
         var permission = CoreAudio.tapPermission();

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.preview;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
@@ -347,7 +348,7 @@ class ThumbnailsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.preview.ThumbnailsTest#animations")
         @DisplayName("seeks forwards and backwards to the frame displayed at a time")
-        void seeks(String name, Path file) throws IOException, InterruptedException {
+        void seeks(String name, Path file) throws IOException, MediaException, InterruptedException {
             var bytes = Fixtures.read(file);
             var frames = new ArrayList<byte[]>();
             var times = new ArrayList<Long>();

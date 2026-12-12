@@ -207,7 +207,7 @@ class FlacIntegerOutputTest {
                     .format(rate, ChannelLayout.STEREO).build(), samples);
         }
 
-        private static int[][] integers(AudioTrack track, List<Packet> packets) {
+        private static int[][] integers(AudioTrack track, List<Packet> packets) throws MediaException {
             var options = com.github.auties00.smalt.audio.AudioStreamDecoderOptions.builder()
                     .sampleFormat(SampleFormat.INTEGER).build();
             try (var decoder = com.github.auties00.smalt.audio.AudioStreamDecoder.create(track, options)) {
@@ -224,7 +224,7 @@ class FlacIntegerOutputTest {
             }
         }
 
-        private static float[][] floats(AudioTrack track, List<Packet> packets) {
+        private static float[][] floats(AudioTrack track, List<Packet> packets) throws MediaException {
             try (var decoder = com.github.auties00.smalt.audio.AudioStreamDecoder.create(track)) {
                 var out = new float[2][40_000];
                 var total = 0;

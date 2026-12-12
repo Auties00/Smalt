@@ -68,7 +68,7 @@ class OggDemuxerTest {
                 Arguments.of("flac 5.1", Fixtures.tone("oga", 440, 48000, 6, 0.6, List.of("-c:a", "flac"))));
     }
 
-    static List<Packet> demux(Path file) throws IOException, InterruptedException {
+    static List<Packet> demux(Path file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(file)))) {
             return AudioPipeline.packets(demuxer, 0);
         }
@@ -77,7 +77,7 @@ class OggDemuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("fixtures")
     @DisplayName("returns exactly the packets, timestamps and durations ffprobe reports")
-    void matchesFfprobe(String name, Path file) throws IOException, InterruptedException {
+    void matchesFfprobe(String name, Path file) throws IOException, MediaException, InterruptedException {
         var expected = ProbedPacket.probe(file);
         var actual = demux(file).stream().map(ProbedPacket::of).toList();
         assertEquals(expected.size(), actual.size(), "packet count");
@@ -102,7 +102,7 @@ class OggDemuxerTest {
     class Description {
         @Test
         @DisplayName("describes an Opus stream with its OpusHead, pre-skip-aware duration and tags")
-        void opusTrack() throws IOException, InterruptedException {
+        void opusTrack() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.tone("opus", 440, 48000, 2, 1.013, List.of("-c:a", "libopus", "-metadata", "title=Hello"));
             try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(file)))) {
                 var track = (AudioTrack) demuxer.tracks().getFirst();
@@ -120,7 +120,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("describes a Vorbis stream with Xiph-laced headers and Vorbis channel order")
-        void vorbisTrack() throws IOException, InterruptedException {
+        void vorbisTrack() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.tone("ogg", 440, 44100, 6, 0.5, List.of("-c:a", "libvorbis"));
             try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(file)))) {
                 var track = (AudioTrack) demuxer.tracks().getFirst();
@@ -141,7 +141,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("describes a FLAC stream with fLaC and STREAMINFO as codec configuration")
-        void flacTrack() throws IOException, InterruptedException {
+        void flacTrack() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.tone("oga", 440, 32000, 2, 0.5, List.of("-c:a", "flac", "-sample_fmt", "s32"));
             try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(file)))) {
                 var track = (AudioTrack) demuxer.tracks().getFirst();
@@ -164,7 +164,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("reassembles a comment header that spans several pages")
-        void longTags() throws IOException, InterruptedException {
+        void longTags() throws IOException, MediaException, InterruptedException {
             var comment = "x".repeat(150_000);
             // the command line cannot carry 150 kB, so the comment goes through an ffmetadata file
             var metadata = Path.of("target", "ogg-long-comment.ffmeta");
@@ -180,7 +180,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("recognizes Speex as an audio track")
-        void speex() throws IOException, InterruptedException {
+        void speex() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.tone("spx", 440, 16000, 1, 0.5, List.of("-c:a", "libspeex"));
             try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(file)))) {
                 var track = (AudioTrack) demuxer.tracks().getFirst();
@@ -194,7 +194,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("describes grouped Theora and Vorbis streams as separate tracks")
-        void multiplexed() throws IOException, InterruptedException {
+        void multiplexed() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.testVideo("ogv", 64, 48, 0.5, List.of("-c:v", "libtheora", "-c:a", "libvorbis", "-ac", "2"));
             try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(file)))) {
                 assertEquals(2, demuxer.tracks().size());
@@ -216,7 +216,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("reports a skeleton stream as a data track")
-        void skeleton() throws IOException, InterruptedException {
+        void skeleton() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.tone("ogg", 440, 48000, 1, 0.3, List.of("-c:a", "libvorbis"));
             var bytes = withSkeleton(Fixtures.read(file));
             try (var demuxer = new OggDemuxer(MediaSource.of(bytes))) {
@@ -302,7 +302,7 @@ class OggDemuxerTest {
     class Recovery {
         @Test
         @DisplayName("skips garbage between pages and returns the same packets")
-        void garbage() throws IOException, InterruptedException {
+        void garbage() throws IOException, MediaException, InterruptedException {
             var original = Fixtures.read(opus(2, 48000, 1.5));
             var output = new ByteArrayOutputStream();
             var random = new SplittableRandom(7);
@@ -323,7 +323,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("drops only the packets of a page whose CRC fails")
-        void badCrc() throws IOException, InterruptedException {
+        void badCrc() throws IOException, MediaException, InterruptedException {
             var original = Fixtures.read(Fixtures.tone("opus", 440, 48000, 1, 2.0,
                     List.of("-c:a", "libopus", "-page_duration", "100000")));
             var offsets = pageOffsets(original);
@@ -341,7 +341,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("stops cleanly on a file truncated at any point")
-        void truncation() throws IOException, InterruptedException {
+        void truncation() throws IOException, MediaException, InterruptedException {
             var original = Fixtures.read(opus(2, 48000, 0.6));
             var full = packets(original).size();
             for (var length = 0; length < original.length; length += 97) {
@@ -388,7 +388,7 @@ class OggDemuxerTest {
         return bytes;
     }
 
-    static List<Packet> packets(byte[] data) throws IOException, InterruptedException {
+    static List<Packet> packets(byte[] data) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(data))) {
             return AudioPipeline.packets(demuxer, 0);
         }
@@ -406,7 +406,7 @@ class OggDemuxerTest {
     class Chained {
         @Test
         @DisplayName("exposes each link as a track whose timestamps continue the previous link")
-        void chainedOpus() throws IOException, InterruptedException {
+        void chainedOpus() throws IOException, MediaException, InterruptedException {
             var first = Fixtures.read(opus(2, 48000, 1.0));
             var second = Fixtures.read(Fixtures.tone("opus", 880, 48000, 1, 0.5, List.of("-c:a", "libopus", "-serial_offset", "77")));
             var chained = new byte[first.length + second.length];
@@ -434,7 +434,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("demuxes chained Vorbis and FLAC links, whose time base comes from their headers, in full")
-        void chainedHeaderTimeBase() throws IOException, InterruptedException {
+        void chainedHeaderTimeBase() throws IOException, MediaException, InterruptedException {
             var parts = List.of(
                     Fixtures.read(Fixtures.tone("ogg", 440, 44100, 2, 0.6, List.of("-c:a", "libvorbis"))),
                     Fixtures.read(Fixtures.tone("oga", 550, 32000, 1, 0.5, List.of("-c:a", "flac"))),
@@ -474,7 +474,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("handles a chain whose links reuse the same serial number")
-        void reusedSerial() throws IOException, InterruptedException {
+        void reusedSerial() throws IOException, MediaException, InterruptedException {
             var first = Fixtures.read(opus(1, 48000, 0.4));
             var chained = new byte[first.length * 2];
             System.arraycopy(first, 0, chained, 0, first.length);
@@ -511,7 +511,7 @@ class OggDemuxerTest {
             return output.toByteArray();
         }
 
-        static AudioTrack track(byte[] data) throws IOException, InterruptedException {
+        static AudioTrack track(byte[] data) throws IOException, MediaException, InterruptedException {
             try (var demuxer = new OggDemuxer(MediaSource.of(data))) {
                 return (AudioTrack) demuxer.tracks().getFirst();
             }
@@ -519,7 +519,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("keeps a stream that starts after granule zero without skipping")
-        void lateStart() throws IOException, InterruptedException {
+        void lateStart() throws IOException, MediaException, InterruptedException {
             var data = opusStream(3 * 960 + 1000, 6 * 960 + 1000 - 100, 3, 3);
             var packets = packets(data);
             assertEquals(1000 - 312, packets.getFirst().pts());
@@ -534,7 +534,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("asks readers to skip the samples before granule zero of a stream that starts early")
-        void earlyStart() throws IOException, InterruptedException {
+        void earlyStart() throws IOException, MediaException, InterruptedException {
             var data = opusStream(3 * 960 - 500, 6 * 960 - 500, 3, 3);
             var packets = packets(data);
             assertEquals(-500 - 312, packets.getFirst().pts());
@@ -545,7 +545,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("anchors a single-page stream at granule zero because its granule carries end trimming")
-        void singlePage() throws IOException, InterruptedException {
+        void singlePage() throws IOException, MediaException, InterruptedException {
             var head = new byte[19];
             System.arraycopy("OpusHead".getBytes(), 0, head, 0, 8);
             head[8] = 1;
@@ -568,7 +568,9 @@ class OggDemuxerTest {
     @Nested
     @DisplayName("large files")
     class Large {
-        static byte[] bigOpus(int serial, int packets, int size) throws IOException, InterruptedException {
+        static byte[] bigOpus(int serial, int packets, int size) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                InterruptedException {
             var head = new byte[19];
             System.arraycopy("OpusHead".getBytes(), 0, head, 0, 8);
             head[8] = 1;
@@ -596,7 +598,8 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("reads the duration of a file above the scan limit from its last pages")
-        void tailDuration() throws IOException, InterruptedException {
+        void tailDuration() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var data = bigOpus(5, 56_000, 1275);
             assertTrue(data.length > 64 << 20);
             assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
@@ -609,7 +612,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("falls back to a full scan when the end of a large file belongs to a later link")
-        void chainedLarge() throws IOException, InterruptedException {
+        void chainedLarge() throws IOException, MediaException, InterruptedException {
             var first = bigOpus(5, 56_000, 1275);
             var second = bigOpus(6, 100, 100);
             var chained = new byte[first.length + second.length];
@@ -657,7 +660,8 @@ class OggDemuxerTest {
     @Nested
     @DisplayName("single pass")
     class SinglePass {
-        static void assertSameDemux(byte[] data, MediaSource source) throws IOException, InterruptedException {
+        static void assertSameDemux(byte[] data, MediaSource source) throws IOException, MediaException,
+                InterruptedException {
             try (var counted = new OggDemuxer(source);
                  var memory = new OggDemuxer(MediaSource.of(data))) {
                 assertEquals(memory.tracks().size(), counted.tracks().size());
@@ -671,7 +675,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("reads every byte of a file once, its last pages at construction and the rest while demuxing")
-        void readsOnce() throws IOException, InterruptedException {
+        void readsOnce() throws IOException, MediaException, InterruptedException {
             var data = Fixtures.read(opus(2, 48000, 60, "-b:a", "128k"));
             assertTrue(data.length > 512 * 1024);
             var source = new CountingSource(data);
@@ -681,7 +685,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("reads a grouped file whose streams end far apart once, although construction scans it completely")
-        void scannedOnce() throws IOException, InterruptedException {
+        void scannedOnce() throws IOException, MediaException, InterruptedException {
             var data = Fixtures.read(Fixtures.ffmpeg("ogg", List.of(
                     "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=40",
                     "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=1"),
@@ -694,7 +698,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("reads a small file that is not in memory with a single read")
-        void smallFile() throws IOException, InterruptedException {
+        void smallFile() throws IOException, MediaException, InterruptedException {
             var data = Fixtures.read(opus(1, 48000, 3));
             var source = new CountingSource(data);
             assertSameDemux(data, source);

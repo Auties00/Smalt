@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -84,7 +85,8 @@ class TiffEncoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("options")
     @DisplayName("every option combination round-trips losslessly through the decoder")
-    void roundTrip(TiffEncoderOptions options) throws IOException, InterruptedException {
+    void roundTrip(TiffEncoderOptions options) throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         for (var source : new RgbaPicture[]{picture(53, 37, true, false, 1), picture(53, 37, false, true, 2), picture(1, 1, false, false, 3)}) {
             var encoded = TiffEncoder.encode(source, options);
             var decoded = TiffDecoder.decode(MediaSource.of(encoded)).picture();
@@ -118,7 +120,8 @@ class TiffEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.tiff.TiffEncoderTest#options")
         @DisplayName("libtiff reads the exact samples back (tiffcp to uncompressed)")
-        void libtiffSamples(TiffEncoderOptions options) throws IOException, InterruptedException {
+        void libtiffSamples(TiffEncoderOptions options) throws IOException, MediaException.Unsupported,
+                MediaException.CapacityExceeded, InterruptedException {
             LibTiff.assume("tiffcp");
             var source = picture(41, 29, true, false, 7);
             var encoded = TiffEncoder.encode(source, options.toBuilder().layout(TiffEncoderOptions.Layout.RGBA)
@@ -138,7 +141,8 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("libtiff's RGBA reader agrees pixel for pixel, premultiplying unassociated alpha")
-        void libtiffPixels() throws IOException, InterruptedException {
+        void libtiffPixels() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                InterruptedException {
             LibTiff.assume("tiff2rgba");
             var source = picture(64, 48, true, false, 9);
             for (var options : List.of(TiffEncoderOptions.defaults(), TiffEncoderOptions.deflate().toBuilder()
@@ -152,7 +156,8 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("ffmpeg decodes the output to the same pixels")
-        void ffmpeg() throws IOException, InterruptedException {
+        void ffmpeg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             for (var alpha : new boolean[]{false, true}) {
                 var source = picture(66, 34, alpha, false, 11);
@@ -171,7 +176,7 @@ class TiffEncoderTest {
     class Structure {
         @Test
         @DisplayName("writes pages of different sizes and depths that both readers count and decode")
-        void multiPage() throws IOException, InterruptedException {
+        void multiPage() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var pages = List.<Picture>of(picture(40, 30, false, false, 1), picture16(17, 9, true, 2), picture(5, 70, true, true, 3));
             var sink = MediaSink.memory();
             var encoder = new TiffEncoder(TiffEncoderOptions.deflate(), sink);
@@ -204,7 +209,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("embeds the color profile's ICC bytes in every page")
-        void iccProfile() throws IOException, InterruptedException {
+        void iccProfile() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             var profile = ColorProfile.displayP3().toByteArray();
             var file = TiffEncoder.encode(List.of(picture(8, 8, false, false, 1), picture(4, 4, false, false, 2)),
                     TiffEncoderOptions.builder().colorProfile(ColorProfile.parse(profile)).build());
@@ -218,7 +223,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("describes its pages: tiles, strips, predictor, compression, byte order and BigTIFF")
-        void pageDescription() throws IOException, InterruptedException {
+        void pageDescription() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var file = TiffEncoder.encode(picture(70, 50, true, false, 1),
                     TiffEncoderOptions.deflate().toBuilder().tiles(32, 48).bigEndian(true).bigTiff(true).build());
             assertEquals('M', file[0]);
@@ -240,7 +245,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("the core prober reads BigTIFF and multi-page headers")
-        void prober() throws IOException, InterruptedException {
+        void prober() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var file = TiffEncoder.encode(List.of(picture(30, 20, true, false, 1), picture(5, 5, false, false, 2)),
                     TiffEncoderOptions.builder().bigTiff(true).bigEndian(true).build());
             var image = com.github.auties00.smalt.Media.probe(MediaSource.of(file)).image().orElseThrow();
@@ -253,7 +258,8 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("streams to a sink that cannot seek")
-        void streaming() throws IOException, InterruptedException {
+        void streaming() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                InterruptedException {
             var stream = new java.io.ByteArrayOutputStream();
             var sink = MediaSink.of(stream);
             assertFalse(sink.isSeekable());
@@ -264,7 +270,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("is reached through the registry")
-        void registry() throws IOException, InterruptedException {
+        void registry() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             assertTrue(Images.isEncodable(ImageFormat.TIFF));
             assertTrue(Images.isDecodable(ImageFormat.TIFF));
             var source = picture(12, 7, true, false, 5);
@@ -304,7 +310,8 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("rejects encoding after finish and finishing twice or empty")
-        void lifecycle() throws IOException, InterruptedException {
+        void lifecycle() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                InterruptedException {
             var encoder = new TiffEncoder(MediaSink.memory());
             assertThrows(IllegalStateException.class, encoder::finish);
             encoder.addPage(picture(2, 2, false, false, 1));
@@ -316,7 +323,8 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("predictors and compression shrink a smooth picture in the expected order")
-        void sizes() throws IOException, InterruptedException {
+        void sizes() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                InterruptedException {
             var source = picture(256, 128, false, false, 3);
             var none = TiffEncoder.encode(source, TiffEncoderOptions.uncompressed()).length;
             var lzw = TiffEncoder.encode(source, TiffEncoderOptions.builder().predictor(TiffPredictor.NONE).build())
@@ -357,7 +365,8 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("encode(pictures) writes what encode(pictures, defaults()) writes")
-        void encodeList() throws IOException, InterruptedException {
+        void encodeList() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                InterruptedException {
             var pages = List.of(picture(9, 7, false, false, 1), picture(5, 4, true, false, 2));
             assertArrayEquals(TiffEncoder.encode(pages, TiffEncoderOptions.defaults()), TiffEncoder.encode(pages));
         }

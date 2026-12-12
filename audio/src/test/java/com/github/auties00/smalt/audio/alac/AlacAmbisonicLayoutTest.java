@@ -9,6 +9,7 @@ import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -60,7 +61,7 @@ class AlacAmbisonicLayoutTest {
 
     @Test
     @DisplayName("ffmpeg's ALAC with an injected spatial audio box reads back in the PCM's order, bit for bit")
-    void ffmpeg() throws IOException, InterruptedException {
+    void ffmpeg() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var directory = Files.createDirectories(Path.of("target", "alac-ambisonic"));
         var raw = Files.write(directory.resolve("order1.raw"), AmbisonicFixtures.pcm(4));
@@ -76,13 +77,13 @@ class AlacAmbisonicLayoutTest {
 
     @Test
     @DisplayName("the decoder reports the coded channel of each output channel, the center coded first")
-    void codedOrder() {
+    void codedOrder() throws MediaException {
         assertEquals(List.of(1, 2, 0, 3), codedOrder(4));
         assertEquals(List.of(1, 2, 0, 5, 3, 4), codedOrder(6));
         assertEquals(List.of(0, 1), codedOrder(2));
     }
 
-    private static List<Integer> codedOrder(int channels) {
+    private static List<Integer> codedOrder(int channels) throws MediaException {
         var encoder = new AlacEncoder(AlacEncoderOptions.builder().format(RATE, ChannelLayout.defaultFor(channels))
                 .build());
         var track = AudioTrack.builder().id(1).codec(Codec.ALAC).timeBase(Rational.timeBaseOf(RATE)).sampleRate(RATE)
@@ -114,7 +115,8 @@ class AlacAmbisonicLayoutTest {
     }
 
     /** Checks that the integer output of a file is the fixture PCM, channel for channel. */
-    private static void assertExact(byte[] file, ChannelLayout layout) throws IOException, InterruptedException {
+    private static void assertExact(byte[] file, ChannelLayout layout) throws IOException, MediaException,
+            InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             var options = AudioStreamDecoderOptions.builder().sampleFormat(SampleFormat.INTEGER).build();

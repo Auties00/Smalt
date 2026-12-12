@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -81,7 +82,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("tone-maps PQ video to BT.709 as ImageOps.toSrgb renders the decoded pictures")
-    void hdrToSdr() {
+    void hdrToSdr() throws MediaException, MediaException.Unsupported {
         var source = hdrPicture();
         var converted = conversion(ColorInfo.BT709_LIMITED, ChromaFormat.YUV444, 0).apply(source);
         var yuv = assertInstanceOf(YuvPicture.class, converted);
@@ -108,7 +109,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("tone-maps 4:2:0 PQ video as toSrgb renders it once subsampled the same way")
-    void hdrToSdr420() {
+    void hdrToSdr420() throws MediaException.Unsupported, MediaException {
         var source = ImageOps.toYuv16(ImageOps.toRgba16(hdrPicture()), ChromaFormat.YUV420, HDR10, 10);
         var converted = assertInstanceOf(YuvPicture.class, conversion(ColorInfo.BT709_LIMITED, null, 0).apply(source));
         assertEquals(ChromaFormat.YUV420, converted.chromaFormat());
@@ -127,7 +128,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("clips instead of rolling off when the conversion options ask for it")
-    void clipping() {
+    void clipping() throws MediaException, MediaException.Unsupported {
         var source = hdrPicture();
         var clipped = conversion(ColorInfo.BT709_LIMITED, ChromaFormat.YUV444, 0);
         var rolled = clipped.apply(source);
@@ -150,7 +151,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("places standard-dynamic-range grays at the BT.2408 reference white of a PQ target")
-    void sdrToPq() {
+    void sdrToPq() throws MediaException {
         var source = YuvPicture.allocate(220, 2, ChromaFormat.YUV444, false, ColorInfo.BT709_LIMITED);
         for (var x = 0; x < 220; x++) {
             source.y()[x] = (byte) (16 + x);
@@ -187,7 +188,8 @@ class VideoColorTest {
     @org.junit.jupiter.params.ParameterizedTest(name = "{0} {1} {2} bits to {3}")
     @org.junit.jupiter.params.provider.MethodSource("roundTrips")
     @DisplayName("converts standard-dynamic-range colors to PQ or HLG so that converting back restores them")
-    void sdrColorsRoundTrip(ColorInfo color, ChromaFormat format, int depth, ColorInfo target) {
+    void sdrColorsRoundTrip(ColorInfo color, ChromaFormat format, int depth, ColorInfo target)
+            throws MediaException.Unsupported, MediaException {
         // 2x2 blocks of one color, so that 4:2:0 subsampling keeps every color
         var source = RgbaPicture.allocate(64, 4, false);
         var random = new java.util.SplittableRandom(7);
@@ -245,7 +247,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("converts standard-dynamic-range colors to PQ so that clipping to sRGB restores them")
-    void sdrColorsToSrgb() {
+    void sdrColorsToSrgb() throws MediaException.Unsupported, MediaException {
         var source = RgbaPicture.allocate(64, 4, false);
         var random = new java.util.SplittableRandom(7);
         for (var index = 0; index < source.pixels().length; index++) {
@@ -265,7 +267,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("places standard-dynamic-range white at HLG signal 0.75")
-    void sdrToHlg() {
+    void sdrToHlg() throws MediaException {
         var source = YuvPicture.allocate(4, 2, ChromaFormat.YUV444, false, ColorInfo.BT709_LIMITED);
         Arrays.fill(source.y(), (byte) 235);
         var converted = assertInstanceOf(Yuv16Picture.class, conversion(HLG, ChromaFormat.YUV444, 0).apply(source));
@@ -274,7 +276,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("converts BT.2020 colors to BT.709 with the BT.2087 matrix")
-    void gamut() {
+    void gamut() throws MediaException.Unsupported, MediaException {
         var bt2020 = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.FULL, ColorPrimaries.BT2020,
                 TransferCharacteristics.BT709);
         var full709 = ColorInfo.BT709_LIMITED.withRange(ColorRange.FULL);
@@ -308,7 +310,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("changes only the matrix and range between colors that share primaries and transfer")
-    void matrixOnly() {
+    void matrixOnly() throws MediaException, MediaException.Unsupported {
         var source = YuvPicture.allocate(16, 8, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
         for (var index = 0; index < source.y().length; index++) {
             source.y()[index] = (byte) (20 + index);
@@ -326,7 +328,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("passes a picture already in the target format through unchanged")
-    void unchanged() {
+    void unchanged() throws MediaException {
         var source = YuvPicture.allocate(8, 8, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
         assertSame(source, conversion(null, null, 0).apply(source));
         var deep = hdrPicture();
@@ -337,7 +339,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("codes PQ and HLG output at 10 bits and the rest at 8 bits unless a depth is set")
-    void depths() {
+    void depths() throws MediaException {
         var color = conversion(null, null, 0);
         assertEquals(10, color.outputDepth(HDR10));
         assertEquals(10, color.outputDepth(HLG));
@@ -349,7 +351,7 @@ class VideoColorTest {
 
     @Test
     @DisplayName("takes the mastering display and content light level of the track when pictures lack them")
-    void trackMetadata() {
+    void trackMetadata() throws MediaException, MediaException.Unsupported {
         var mastering = new MasteringDisplay(new Chromaticity(0.708, 0.292), new Chromaticity(0.17, 0.797),
                 new Chromaticity(0.131, 0.046), new Chromaticity(0.3127, 0.329), 4000, 0.005);
         var level = new ContentLightLevel(3000, 400);

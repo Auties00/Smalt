@@ -66,7 +66,8 @@ class BmpSuiteTest {
         return assertInstanceOf(byte[].class, files().get(name), name);
     }
 
-    private static byte[] reference(String name) throws IOException, InterruptedException {
+    private static byte[] reference(String name) throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         var data = file("html/" + name);
         var image = name.endsWith(".jpg") ? JpegDecoder.decode(MediaSource.of(data)) : PngDecoder.decode(MediaSource.of(data));
         return RasterTesting.tight(ImageOps.toRgba(image.picture()));
@@ -116,7 +117,8 @@ class BmpSuiteTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("references")
     @DisplayName("decodes every good and questionable file to its reference image")
-    void reference(String name, String reference, int tolerance) throws IOException, InterruptedException {
+    void reference(String name, String reference, int tolerance) throws IOException, MediaException,
+            InterruptedException {
         var picture = BmpDecoder.decode(MediaSource.of(file(name))).picture();
         assertVisible(reference(reference), RasterTesting.tight(picture), picture.width(), tolerance, name);
     }
@@ -138,7 +140,7 @@ class BmpSuiteTest {
 
     @Test
     @DisplayName("applies the embedded profile of rgb24prof2.bmp, which swaps red and green back")
-    void swappedProfile() throws IOException, InterruptedException {
+    void swappedProfile() throws IOException, MediaException, InterruptedException {
         var data = file("q/rgb24prof2.bmp");
         var plain = BmpDecoder.decode(MediaSource.of(data));
         assertTrue(plain.iccProfile().isPresent());
@@ -159,7 +161,7 @@ class BmpSuiteTest {
 
     @Test
     @DisplayName("ignores the linked profile of rgb24lprof.bmp and reports the calibrated space of pal8v4.bmp")
-    void colorSpaces() throws IOException, InterruptedException {
+    void colorSpaces() throws IOException, MediaException, InterruptedException {
         var linked = BmpDecoder.decode(MediaSource.of(file("q/rgb24lprof.bmp")));
         assertTrue(linked.iccProfile().isEmpty());
         assertTrue(linked.colorProfile().isEmpty());
@@ -173,7 +175,7 @@ class BmpSuiteTest {
 
     @Test
     @DisplayName("keeps 64-bit and wide-mask pixels at 16 bits on request")
-    void highBitDepth() throws IOException, InterruptedException {
+    void highBitDepth() throws IOException, MediaException, InterruptedException {
         var options = ImageDecoderOptions.builder().highBitDepth(true).build();
         var wide = assertInstanceOf(Rgba16Picture.class, BmpDecoder.decode(MediaSource.of(file("q/rgba64.bmp")), options).picture());
         var narrow = (RgbaPicture) BmpDecoder.decode(MediaSource.of(file("q/rgba64.bmp"))).picture();
@@ -206,7 +208,7 @@ class BmpSuiteTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("editable")
     @DisplayName("replaces and removes the ICC profile of every good and questionable file, keeping its pixels")
-    void profileEdits(String name) throws IOException, InterruptedException {
+    void profileEdits(String name) throws IOException, MediaException, InterruptedException {
         var data = file(name);
         var pixels = RasterTesting.tight(BmpDecoder.decode(MediaSource.of(data)).picture());
         var icc = ColorProfile.displayP3().toByteArray();

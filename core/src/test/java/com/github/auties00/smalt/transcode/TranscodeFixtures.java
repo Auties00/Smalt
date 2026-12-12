@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -205,14 +206,14 @@ final class TranscodeFixtures {
     /**
      * Decodes every sample of the first audio track.
      */
-    static float[][] audio(byte[] file) throws IOException, InterruptedException {
+    static float[][] audio(byte[] file) throws IOException, MediaException, InterruptedException {
         return PcmTranscodeTest.samples(file);
     }
 
     /**
      * Returns the sampling rate of the first audio track.
      */
-    static int sampleRate(byte[] file) throws IOException, InterruptedException {
+    static int sampleRate(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             return reader.sampleRate();
         }
@@ -236,7 +237,7 @@ final class TranscodeFixtures {
     /**
      * Returns the packets of every track of a file, by track in demuxer order.
      */
-    static List<Stream> demux(byte[] file) throws IOException, InterruptedException {
+    static List<Stream> demux(byte[] file) throws IOException, MediaException, InterruptedException {
         var streams = new ArrayList<Stream>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var byId = new java.util.LinkedHashMap<Integer, List<Packet>>();

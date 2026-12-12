@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -68,7 +69,7 @@ class ColorTransformTest {
                 "compact-icc-sRGB-v4.icc, compact-icc-sGrey-v4.icc"
         })
         @DisplayName("matrix/TRC transforms match the floating-point pipeline within 16 units")
-        void matrixShaperAccuracy(String source, String target) throws IOException {
+        void matrixShaperAccuracy(String source, String target) throws IOException, MediaException {
             var from = TestProfiles.profile(source);
             var to = TestProfiles.profile(target);
             var transform = ColorTransform.create(from, to);
@@ -104,7 +105,7 @@ class ColorTransformTest {
                 "skia-icc-misc-Coated_FOGRA39_CMYK.icc, compact-icc-sRGB-v4.icc, 2"
         })
         @DisplayName("agree with the 8-bit transforms and are at least as close to the pipeline")
-        void consistentWithEightBit(String source, String target, int tolerance) throws IOException {
+        void consistentWithEightBit(String source, String target, int tolerance) throws IOException, MediaException {
             var from = TestProfiles.profile(source);
             var to = TestProfiles.profile(target);
             var transform = ColorTransform.create(from, to);
@@ -148,7 +149,7 @@ class ColorTransformTest {
     class HighDynamicRange {
         @Test
         @DisplayName("PQ maps the 203 cd/m2 reference white to sRGB white without compression and black to black")
-        void pqWhite() {
+        void pqWhite() throws MediaException {
             var transform = ColorTransform.create(hdr(TransferCharacteristics.PQ, 0), ColorProfile.srgb(),
                     ColorTransformOptions.builder().toneMapping(ToneMapping.CLIP).build());
             var white = Hdr.nitsToPq(203);
@@ -167,7 +168,7 @@ class ColorTransformTest {
 
         @Test
         @DisplayName("BT.2390 rolls highlights off where clipping saturates")
-        void rollOff() {
+        void rollOff() throws MediaException {
             var profile = hdr(TransferCharacteristics.PQ, 1000);
             var tonemapped = ColorTransform.create(profile, ColorProfile.srgb());
             var clipped = ColorTransform.create(profile, ColorProfile.srgb(),
@@ -189,7 +190,7 @@ class ColorTransformTest {
 
         @Test
         @DisplayName("HLG maps its 75% reference level to sRGB white")
-        void hlg() {
+        void hlg() throws MediaException {
             var transform = ColorTransform.create(hdr(TransferCharacteristics.HLG, 0), ColorProfile.srgb(),
                     ColorTransformOptions.builder().toneMapping(ToneMapping.CLIP).build());
             var white = toSrgb8(transform, 0.75, 0.75, 0.75);
@@ -199,7 +200,7 @@ class ColorTransformTest {
 
         @Test
         @DisplayName("8-bit and 16-bit inputs give the same result")
-        void depths() {
+        void depths() throws MediaException {
             var transform = ColorTransform.create(hdr(TransferCharacteristics.PQ, 4000), ColorProfile.srgb());
             var narrow = new byte[]{(byte) 130, (byte) 160, (byte) 190};
             var wide = new short[]{(short) (130 * 257), (short) (160 * 257), (short) (190 * 257)};
@@ -218,7 +219,7 @@ class ColorTransformTest {
     class Intents {
         @Test
         @DisplayName("a lookup-table profile honors its intents and black point compensation")
-        void differ() throws IOException {
+        void differ() throws IOException, MediaException {
             var cmyk = TestProfiles.profile("skia-icc-misc-Coated_FOGRA39_CMYK.icc");
             var input = TestProfiles.inputs(ProfileColorSpace.CMYK);
             var pixels = input.length / 4;
@@ -243,7 +244,7 @@ class ColorTransformTest {
     class Contract {
         @Test
         @DisplayName("checks its arguments")
-        void arguments() {
+        void arguments() throws MediaException {
             var transform = ColorTransform.create(ColorProfile.displayP3(), ColorProfile.srgb());
             assertEquals(3, transform.inputChannels());
             assertEquals(3, transform.outputChannels());
@@ -259,7 +260,7 @@ class ColorTransformTest {
 
         @Test
         @DisplayName("works in place and leaves extra samples untouched")
-        void inPlace() {
+        void inPlace() throws MediaException {
             var transform = ColorTransform.create(ColorProfile.adobeRgb(), ColorProfile.srgb());
             var random = new SplittableRandom(3);
             var rgba = new byte[4 * 1000];
@@ -279,7 +280,7 @@ class ColorTransformTest {
 
         @Test
         @DisplayName("reuses recent transforms")
-        void cache() {
+        void cache() throws MediaException {
             var a = ColorTransform.create(ColorProfile.displayP3(), ColorProfile.srgb());
             var b = ColorTransform.create(ColorProfile.parse(ColorProfile.displayP3().toByteArray()), ColorProfile.srgb());
             assertSame(a, b);

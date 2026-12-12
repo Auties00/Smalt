@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.hls;
 
 import com.github.auties00.smalt.container.DemuxAssertions;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -138,7 +139,7 @@ class HlsBipbopTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("renditions")
     @DisplayName("reads each rendition as ffprobe does: its streams, codecs and packets; an I-frame playlist's frames")
-    void rendition(String relative) throws IOException, InterruptedException {
+    void rendition(String relative) throws IOException, MediaException, InterruptedException {
         var playlist = tree().resolve(relative);
         if (relative.endsWith("iframe_index.m3u8")) {
             // ffmpeg 7.1 reads an I-frame playlist as a media playlist of whole segments; RFC 8216 4.3.3.6 makes each
@@ -182,7 +183,7 @@ class HlsBipbopTest {
      * count ffprobe gives, and each stream matched once.
      */
     private static void assertStreams(String what, List<String[]> probed, HlsDemuxer demuxer, boolean transportStream)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var expected = new ArrayList<>(probed);
         var counts = new HashMap<Integer, Integer>();
         Map<Integer, com.github.auties00.smalt.track.Track> tracks = new java.util.TreeMap<>();
@@ -218,7 +219,7 @@ class HlsBipbopTest {
             "adv-fmp4, 600000, a3", "adv-fmp4, 770000, a2"})
     @DisplayName("read the variant a bandwidth limit selects with the renditions of its groups, as ffprobe reads their "
             + "playlists")
-    void variant(String stream, long limit, String audio) throws IOException, InterruptedException {
+    void variant(String stream, long limit, String audio) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var root = tree().resolve(stream);
         // the variant of the lowest resolution, the only one the snapshot holds segments of, at three audio bit rates
@@ -235,7 +236,7 @@ class HlsBipbopTest {
 
     @Test
     @DisplayName("list the variants of a master playlist with their attributes")
-    void variants() throws IOException, InterruptedException {
+    void variants() throws IOException, MediaException, InterruptedException {
         try (var demuxer = HlsDemuxer.open(tree().resolve("adv-ts").resolve("master.m3u8"), DemuxerOptions.defaults(),
                 HlsDemuxerOptions.builder().variantSelector(HlsDemuxerOptions.VariantSelector.lowestBandwidth())
                         .build())) {

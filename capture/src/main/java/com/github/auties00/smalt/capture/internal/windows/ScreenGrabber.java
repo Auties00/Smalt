@@ -81,8 +81,7 @@ sealed interface ScreenGrabber extends AutoCloseable permits DuplicationGrabber,
      * @param out the picture receiving the captured area, of the session's size
      * @return the outcome; {@code out} was written only for {@link Result#CHANGED}
      */
-    default Result grabHdr(Yuv16Picture out) throws MediaException.CapacityExceeded, MediaException.Unsupported,
-            MediaException.LimitExceeded, CaptureException, CaptureException.DeviceFailure {
+    default Result grabHdr(Yuv16Picture out) throws CaptureException, CaptureException.DeviceFailure {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " does not capture in high dynamic range");
     }
 

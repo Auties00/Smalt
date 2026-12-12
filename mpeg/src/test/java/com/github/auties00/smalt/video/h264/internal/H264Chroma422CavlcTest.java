@@ -160,7 +160,7 @@ class H264Chroma422CavlcTest {
         return reader;
     }
 
-    private static int[] decode(CavlcReader cavlc, H264BitReader reader) {
+    private static int[] decode(CavlcReader cavlc, H264BitReader reader) throws MediaException.Malformed {
         var coefficients = new int[8];
         cavlc.residualBlock(reader, -2, 8, coefficients, 0, H264Tables.CHROMA_DC_SCAN, 0, 1, 0, null, 0);
         return coefficients;
@@ -168,7 +168,7 @@ class H264Chroma422CavlcTest {
 
     @Test
     @DisplayName("decodes every coeff_token, total_zeros and run_before combination of 8-coefficient blocks")
-    void everyPattern() {
+    void everyPattern() throws MediaException.Malformed {
         var cavlc = new CavlcReader();
         var random = new Random(422);
         var blocks = 0;
@@ -203,7 +203,7 @@ class H264Chroma422CavlcTest {
 
     @Test
     @DisplayName("decodes consecutive blocks without losing bit alignment")
-    void consecutive() {
+    void consecutive() throws MediaException.Malformed {
         var cavlc = new CavlcReader();
         var random = new Random(7);
         var expected = new int[64][];

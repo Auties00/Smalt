@@ -238,7 +238,7 @@ class FlacInternalsTest {
 
         @Test
         @DisplayName("parses every field, including the 36-bit sample count")
-        void parses() {
+        void parses() throws MediaException.Malformed {
             var info = FlacStreamInfo.parse(body(16, 65535, 655350, 8, 32, (1L << 36) - 1), 0);
             assertEquals(16, info.minBlockSize());
             assertEquals(65535, info.maxBlockSize());

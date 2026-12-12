@@ -12,6 +12,7 @@ import com.github.auties00.smalt.capture.VirtualCameraSession;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureBackend;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
 import com.github.auties00.smalt.capture.internal.FramePacing;
 import com.github.auties00.smalt.capture.internal.ScreenAudio;
 import com.github.auties00.smalt.capture.internal.VideoDeviceWatch;
@@ -284,9 +285,23 @@ public final class LinuxCaptureBackend implements CaptureBackend {
             return options.capturesAudio() ? ScreenAudio.attach(session, () -> screenSound(options, session.originNanos())) : session;
         }
         var x11 = requireDisplay("screen capture");
+        checkOutput(options);
         var session = new PacedCaptureSession(screen, X11ScreenGrabber.open(x11, screen, options),
                 FramePacing.atMost(options.frameRate(), MAX_RATE), options.outputSize().orElse(null));
         return options.capturesAudio() ? ScreenAudio.attach(session, () -> screenSound(options, session.originNanos())) : session;
+    }
+
+    /**
+     * Checks the output size of an X11 capture, which the session scales the captured pictures to.
+     *
+     * @param options the capture options
+     * @throws CaptureException.Unsupported if the output size exceeds the default limits
+     */
+    private static void checkOutput(ScreenCaptureOptions options) throws CaptureException.Unsupported {
+        var output = options.outputSize().orElse(null);
+        if (output != null) {
+            CaptureLimits.checkPicture("the output of the capture", output.width(), output.height());
+        }
     }
 
     /**
@@ -344,6 +359,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
         var process = options.capturesAudio() ? X11Windows.processId(window.id()).orElseThrow(() -> new CaptureException.Unsupported(
                 "window sound", "the window " + window.name() + " does not name its process (_NET_WM_PID), so its sound"
                 + " cannot be told from the others'")) : -1;
+        checkOutput(options);
         var session = new PacedCaptureSession(window, X11WindowGrabber.open(windowing, window, options),
                 FramePacing.atMost(options.frameRate(), MAX_RATE), options.outputSize().orElse(null));
         return options.capturesAudio() ? ScreenAudio.attach(session, () -> ScreenAudio.align(PulseRecorder.openProcesses(

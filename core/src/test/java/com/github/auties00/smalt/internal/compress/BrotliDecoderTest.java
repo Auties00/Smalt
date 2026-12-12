@@ -42,7 +42,7 @@ class BrotliDecoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("matches the original bytes")
-    void decompress(String name) throws IOException {
+    void decompress(String name) throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         var compressed = resource(name);
         var original = resource(name.substring(0, name.indexOf(".q")));
         assertArrayEquals(original, BrotliDecoder.decompress(compressed, 0, compressed.length, 1 << 20));

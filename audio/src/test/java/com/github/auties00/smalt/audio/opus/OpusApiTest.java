@@ -127,7 +127,8 @@ class OpusApiTest {
     class Encoder {
         @Test
         @DisplayName("describes the stream: OpusHead, frame size, look-ahead, layout")
-        void describes() {
+        void describes() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var encoder = new OpusEncoder(OpusEncoderOptions.forSpeech(16000));
             assertEquals(Codec.OPUS, encoder.codec());
             assertEquals(320, encoder.frameSize());
@@ -308,7 +309,7 @@ class OpusApiTest {
 
         @Test
         @DisplayName("counts packet samples from the table of contents")
-        void packetSamples() {
+        void packetSamples() throws MediaException {
             assertEquals(960, OpusPackets.samples(new byte[]{(byte) 0xF8, 1, 2}, 0, 3, 48000));
             assertEquals(320, OpusPackets.samples(new byte[]{(byte) 0x48, 1}, 0, 2, 16000));
             assertEquals(5760, OpusPackets.samples(new byte[]{0x1B, 2}, 0, 2, 48000));

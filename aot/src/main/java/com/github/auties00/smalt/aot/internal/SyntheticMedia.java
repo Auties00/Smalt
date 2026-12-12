@@ -82,8 +82,7 @@ public final class SyntheticMedia {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] mp4(int width, int height, double seconds) throws IOException, MediaException,
-            InterruptedException {
+    public static byte[] mp4(int width, int height, double seconds) throws IOException, InterruptedException {
         return SyntheticFiles.mp4(width, height, seconds);
     }
 
@@ -96,7 +95,7 @@ public final class SyntheticMedia {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] m4a(double seconds) throws IOException, MediaException, InterruptedException {
+    public static byte[] m4a(double seconds) throws IOException, InterruptedException {
         return SyntheticFiles.m4a(seconds);
     }
 

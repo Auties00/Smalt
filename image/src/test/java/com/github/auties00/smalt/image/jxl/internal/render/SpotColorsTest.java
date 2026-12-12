@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jxl.internal.render;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.JxlCodestream;
 import com.github.auties00.smalt.image.jxl.internal.header.BitDepth;
 import com.github.auties00.smalt.image.jxl.internal.header.ExtraChannelInfo;
@@ -18,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * where the blend happens for the frames of the vectors.
  */
 class SpotColorsTest {
-    static ImageHeader header(String name) throws IOException {
+    static ImageHeader header(String name) throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         try (var input = SpotColorsTest.class.getResourceAsStream("/com/github/auties00/smalt/image/jxl/features/"
                 + name)) {
             return JxlCodestream.open(input.readAllBytes(), MediaLimits.DEFAULT).header();
@@ -43,7 +44,7 @@ class SpotColorsTest {
 
     @Test
     @DisplayName("blends each spot channel in file order with the weight solidity times sample")
-    void formula() throws IOException {
+    void formula() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         var header = withChannels(header("spot-xyb.jxl"), List.of(spot(1, 0, 0.5f, 0.5f), depth(),
                 spot(0, 1, 0, 1)));
         var planes = new float[][]{{0.2f, 0.8f}, {0.4f, 0.6f}, {0.6f, 0.4f}, {1, 0.5f}, {0.9f, 0.9f}, {0.25f, 0}};
@@ -67,7 +68,7 @@ class SpotColorsTest {
 
     @Test
     @DisplayName("blends the red component of the spot color into a gray image's one channel")
-    void gray() throws IOException {
+    void gray() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         var header = withChannels(header("spot-xyb.jxl"), List.of(spot(0.5f, 0, 1, 0.5f)));
         var planes = new float[][]{{0.25f, 0.75f}, {0.5f, 1}};
         SpotColors.mix(planes, 1, 2, header);
@@ -82,7 +83,7 @@ class SpotColorsTest {
 
     @Test
     @DisplayName("leaves images of two or four color channels unchanged")
-    void otherCounts() throws IOException {
+    void otherCounts() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         var header = withChannels(header("spot-xyb.jxl"), List.of(spot(1, 1, 1, 1)));
         var planes = new float[][]{{0.25f}, {0.5f}, {1}};
         SpotColors.mix(planes, 2, 1, header);
@@ -92,7 +93,7 @@ class SpotColorsTest {
 
     @Test
     @DisplayName("an image without spot channels has none to blend")
-    void absent() throws IOException {
+    void absent() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         assertFalse(SpotColors.present(header("progressive.jxl")));
         assertTrue(SpotColors.present(header("spot-xyb.jxl")));
     }

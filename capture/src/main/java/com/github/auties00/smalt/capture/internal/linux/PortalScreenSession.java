@@ -514,8 +514,7 @@ final class PortalScreenSession implements VideoCaptureSession {
      * @param buffer the {@code pw_buffer} with new pixels, or {@link MemorySegment#NULL} to show the
      * last pixels with a pointer that changed
      */
-    private void convert(MemorySegment buffer) throws MediaException.LimitExceeded, MediaException.Unsupported,
-            MediaException.CapacityExceeded, CaptureException.Unsupported, CaptureException.DeviceFailure {
+    private void convert(MemorySegment buffer) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var target = exchange;
         var current = format;
         if (target == null || current == null) {
@@ -624,7 +623,7 @@ final class PortalScreenSession implements VideoCaptureSession {
     }
 
     @Override
-    public void close() throws CaptureException.DeviceFailure {
+    public void close() {
         synchronized (lock) {
             if (closed) {
                 return;

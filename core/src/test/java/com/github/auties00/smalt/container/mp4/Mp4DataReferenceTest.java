@@ -51,13 +51,13 @@ class Mp4DataReferenceTest {
     }
 
     private static ContainerProbe.Demuxed demux(MediaSource source, DataReferenceResolver resolver) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var demuxer = new Mp4Demuxer(source, DemuxerOptions.builder().dataReferences(resolver).build())) {
             return ContainerProbe.demuxAll(demuxer);
         }
     }
 
-    private static ContainerProbe.Demuxed demux(byte[] file) throws IOException, InterruptedException {
+    private static ContainerProbe.Demuxed demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file)) {
             return demux(source, DataReferenceResolver.none());
         }
@@ -129,7 +129,7 @@ class Mp4DataReferenceTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mp4/moov-last.mp4", "mp4/quicktime.mov", "mp4/faststart.mp4", "mp4/prores.mov"})
     @DisplayName("a movie whose tracks point at another file demuxes like that file, under every I/O behavior")
-    void url(String name) throws IOException, InterruptedException {
+    void url(String name) throws IOException, MediaException, InterruptedException {
         var original = sample(name);
         var movie = referenceMovie(original, "media.bin", MovieBoxes.url("media.bin"));
         var expected = demux(original);
@@ -146,7 +146,7 @@ class Mp4DataReferenceTest {
 
     @Test
     @DisplayName("an alias entry resolves to its file name, and ffprobe reads the same packets through it")
-    void alias() throws IOException, InterruptedException {
+    void alias() throws IOException, MediaException, InterruptedException {
         var original = sample("mp4/quicktime.mov");
         var movie = referenceMovie(original, "media.mov", MovieBoxes.alias("Disk", "media.mov"));
         var path = work.resolve("reference.mov");
@@ -164,7 +164,7 @@ class Mp4DataReferenceTest {
 
     @Test
     @DisplayName("a track in another file and one in the file demux like the original, in decoding order")
-    void mixed() throws IOException, InterruptedException {
+    void mixed() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var original = sample("mp4/moov-last.mp4");
         Files.write(work.resolve("video.mp4"), original);
         var movie = MovieBoxes.editReferences(MovieBoxes.movie(original), (track, payload) -> track == 0
@@ -198,7 +198,7 @@ class Mp4DataReferenceTest {
 
     @Test
     @DisplayName("tracks in two files are read in decoding order, whatever their offsets in those files")
-    void separateFiles() throws IOException, InterruptedException {
+    void separateFiles() throws IOException, MediaException, InterruptedException {
         var original = sample("mp4/moov-last.mp4");
         // the second track's file starts with padding, so each of its offsets lies past every offset of the first
         var padding = original.length;
@@ -264,7 +264,7 @@ class Mp4DataReferenceTest {
 
     @Test
     @DisplayName("each reference is resolved once, and its source is closed with the demuxer or a failed construction")
-    void ownership() throws IOException, InterruptedException {
+    void ownership() throws IOException, MediaException, InterruptedException {
         var original = sample("mp4/moov-last.mp4");
         var movie = referenceMovie(original, "media.bin", MovieBoxes.url("media.bin"));
         var counting = new Counting(original);
@@ -289,7 +289,7 @@ class Mp4DataReferenceTest {
 
     @Test
     @DisplayName("a sample past the end of the referenced file is malformed")
-    void truncatedReference() throws IOException, InterruptedException {
+    void truncatedReference() throws IOException, MediaException, InterruptedException {
         var original = sample("mp4/moov-last.mp4");
         var movie = referenceMovie(original, "media.bin", MovieBoxes.url("media.bin"));
         Files.write(work.resolve("media.bin"), Arrays.copyOf(original, original.length / 2));
@@ -307,7 +307,7 @@ class Mp4DataReferenceTest {
 
     @Test
     @DisplayName("the demuxers of the registry pass the resolver of their options to the MP4 demuxer")
-    void registry() throws IOException, InterruptedException {
+    void registry() throws IOException, MediaException, InterruptedException {
         var original = sample("mp4/moov-last.mp4");
         var movie = referenceMovie(original, "media.bin", MovieBoxes.url("media.bin"));
         var options = DemuxerOptions.builder().dataReferences(DataReferenceResolver.directory(work)).build();

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
@@ -71,7 +72,8 @@ class TagHelpersTest {
         return output.toByteArray();
     }
 
-    static Map<String, String> parse(byte[] data, long[] end) throws IOException, InterruptedException {
+    static Map<String, String> parse(byte[] data, long[] end) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var metadata = new LinkedHashMap<String, String>();
         end[0] = Id3v2.skip(MediaSource.of(data), 0, data.length, metadata);
         return metadata;
@@ -83,7 +85,8 @@ class TagHelpersTest {
         @ParameterizedTest(name = "encoding {0}")
         @ValueSource(ints = {0, 1, 2, 3})
         @DisplayName("decodes text frames in every encoding of version 2.3")
-        void encodings(int encoding) throws IOException, InterruptedException {
+        void encodings(int encoding) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                InterruptedException {
             var value = encoding == 0 ? "Caf\u00e9" : "Caf\u00e9 \u266b";
             var body = frame(3, "TIT2", text(encoding, value), 0);
             var data = tag(3, 0, body, false);
@@ -94,7 +97,8 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("maps version 2.2 identifiers and skips version 2.4 footers")
-        void versions() throws IOException, InterruptedException {
+        void versions() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                InterruptedException {
             var v22 = tag(2, 0, frame(2, "TT2", text(0, "Old"), 0), false);
             var v24 = tag(4, 0x10, frame(4, "TPE1", text(3, "Artist\u0000Other"), 0), true);
             var both = new byte[v22.length + v24.length + 4];
@@ -109,7 +113,8 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("reverses whole-tag unsynchronization of version 2.3 and per-frame unsynchronization of 2.4")
-        void unsynchronization() throws IOException, InterruptedException {
+        void unsynchronization() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                InterruptedException {
             var payload = text(0, "A\u00ff\u00e0B");
             var v23Body = frame(3, "TALB", payload, 0);
             var unsynced = new ByteArrayOutputStream();
@@ -134,7 +139,8 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("decodes TXXX and COMM frames and skips an extended header")
-        void userFrames() throws IOException, InterruptedException {
+        void userFrames() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                InterruptedException {
             var txxx = frame(3, "TXXX", text(3, "REPLAYGAIN\u0000-6.5 dB"), 0);
             var comm = frame(3, "COMM", concat(new byte[]{3, 'e', 'n', 'g'}, "desc\u0000A comment".getBytes(StandardCharsets.UTF_8)), 0);
             var extended = new byte[]{0, 0, 0, 6, 0, 0, 0, 0, 0, 0};
@@ -146,7 +152,7 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("skips an oversized tag without decoding it and rejects invalid headers")
-        void limits() throws IOException, InterruptedException {
+        void limits() throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
             var huge = new byte[(2 << 20) + 100];
             var header = tag(3, 0, new byte[0], false);
             System.arraycopy(header, 0, huge, 0, 6);
@@ -340,7 +346,7 @@ class TagHelpersTest {
             assertEquals(1000 + noFlag.length, end(noFlag));
         }
 
-        static byte[] metadataFixture() {
+        static byte[] metadataFixture() throws MediaException.CapacityExceeded {
             var appended = tag(4, 0x10, concat(frame(4, "TIT2", text(3, "Appended title"), 0),
                     frame(4, "TALB", text(3, "Appended album"), 0)), true);
             var apeTag = com.github.auties00.smalt.internal.tags.ApeTag.encode(com.github.auties00.smalt.metadata.MediaTags.builder()
@@ -353,7 +359,7 @@ class TagHelpersTest {
         }
 
         static Map<String, String> readMetadata(byte[] data, Id3v2.Merge merge, Map<String, String> leading)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
             var tail = new TrailingTags.Tail(MediaSource.of(data), 0);
             tail.load(data.length);
             var metadata = new LinkedHashMap<>(leading);
@@ -363,7 +369,8 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("lets an appended ID3v2 tag replace the leading ID3v2 fields, then adds the missing APE and ID3v1 fields")
-        void metadataReplace() throws IOException, InterruptedException {
+        void metadataReplace() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var metadata = readMetadata(metadataFixture(), Id3v2.Merge.REPLACE, Map.of("TPE1", "Leading artist"));
             assertEquals("Appended title", metadata.get("TIT2"));
             assertEquals("Appended album", metadata.get("TALB"));
@@ -376,7 +383,8 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("lets an appended ID3v2 tag only add missing fields when the main tags are in another format")
-        void metadataFill() throws IOException, InterruptedException {
+        void metadataFill() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var leading = new LinkedHashMap<String, String>();
             leading.put("TPE1", "Leading artist");
             leading.put("TIT2", "Vorbis");
@@ -390,7 +398,8 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("lets an appended ID3v2 tag flagged as an update replace only the values it holds")
-        void updateFlag() throws IOException, InterruptedException {
+        void updateFlag() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                InterruptedException {
             var extended = new byte[]{0, 0, 0, 6, 1, 0x40};
             var update = tag(4, 0x50, concat(extended, frame(4, "TIT2", text(3, "Updated"), 0)), true);
             var metadata = readMetadata(concat(new byte[1000], update), Id3v2.Merge.REPLACE,

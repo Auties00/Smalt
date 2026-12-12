@@ -258,7 +258,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload presentations() throws IOException, MediaException, InterruptedException {
+    private static TrainingWorkload presentations() throws IOException, InterruptedException {
         var mp4 = SyntheticFiles.mp4(320, 180, 4);
         return TrainingWorkload.of("streaming-presentations", () -> {
             for (var options : List.of(PackagingOptions.hls(), PackagingOptions.dash())) {

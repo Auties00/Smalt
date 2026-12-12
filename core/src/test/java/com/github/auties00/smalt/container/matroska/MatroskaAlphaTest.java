@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.matroska;
 
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSource;
@@ -189,7 +190,7 @@ class MatroskaAlphaTest {
     class Demuxing {
         @Test
         @DisplayName("BlockAdditional 1 is the alpha frame only on a track whose AlphaMode is 1")
-        void alphaModeGates() throws IOException, InterruptedException {
+        void alphaModeGates() throws IOException, MediaException, InterruptedException {
             var frame = new byte[]{1, 2, 3, 4};
             var alpha = new byte[]{5, 6, 7};
             var opaque = new byte[]{8, 9};
@@ -226,7 +227,7 @@ class MatroskaAlphaTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"vp8-alpha.webm", "vp9-alpha.webm"})
         @DisplayName("the files ffmpeg writes with libvpx carry an alpha frame in every block")
-        void ffmpegFiles(String name) throws IOException, InterruptedException {
+        void ffmpegFiles(String name) throws IOException, MediaException, InterruptedException {
             var demuxed = MuxSupport.demux(Files.readAllBytes(SAMPLES.resolve(name)));
             var track = videoTrack(demuxed.tracks());
             assertTrue(track.hasAlpha());

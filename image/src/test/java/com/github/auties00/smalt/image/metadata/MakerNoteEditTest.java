@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
@@ -94,7 +95,7 @@ class MakerNoteEditTest {
             "Nintendo", "Olympus", "Panasonic", "Pentax", "Reconyx", "Ricoh", "Samsung", "Sanyo", "Sigma", "Sony",
             "Xiaomi"})
     @DisplayName("stripLocation keeps every model's maker note at its offset, byte for byte")
-    void stripLocation(String make) throws IOException, InterruptedException {
+    void stripLocation(String make) throws IOException, MediaException, InterruptedException {
         var files = RasterTesting.untarGz(Conformance.vector("exiftool-samples-" + make + ".tar.gz"));
         var notes = 0;
         for (var file : files.entrySet()) {

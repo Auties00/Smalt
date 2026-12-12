@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -134,7 +135,8 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.ColorConversionTest#matricesAndRanges")
         @DisplayName("RGB to Y'CbCr of pure colors and grays equals the H.273 equations")
-        void forwardValues(MatrixCoefficients matrix, ColorRange range) {
+        void forwardValues(MatrixCoefficients matrix, ColorRange range) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             for (var color : COLORS) {
                 var yuv = ImageOps.toYuv(pixel(color[0], color[1], color[2]), ChromaFormat.YUV444, color(matrix, range));
                 var expected = forward(matrix, range, color[0], color[1], color[2]);
@@ -148,7 +150,8 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.ColorConversionTest#matricesAndRanges")
         @DisplayName("grays are exact in both directions")
-        void grays(MatrixCoefficients matrix, ColorRange range) {
+        void grays(MatrixCoefficients matrix, ColorRange range) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var full = range == ColorRange.FULL;
             for (var v = 0; v < 256; v++) {
                 var yuv = ImageOps.toYuv(pixel(v, v, v), ChromaFormat.YUV444, color(matrix, range));
@@ -180,7 +183,8 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.ColorConversionTest#matricesAndRanges")
         @DisplayName("Y'CbCr to RGB inverts the H.273 equations")
-        void inverseValues(MatrixCoefficients matrix, ColorRange range) {
+        void inverseValues(MatrixCoefficients matrix, ColorRange range) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(matrix.ordinal() * 2L + range.ordinal());
             for (var i = 0; i < 400; i++) {
                 var r = random.nextInt(256);
@@ -234,7 +238,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("full-range BT.601 uses libjpeg-turbo's exact constants")
-        void libjpegConstants() {
+        void libjpegConstants() throws MediaException.Unsupported.Feature {
             var m = ColorMatrix.of(MatrixCoefficients.BT601, ColorRange.FULL);
             assertArrayEquals(new int[]{19595, 38470, 7471}, m.fy);
             assertArrayEquals(new int[]{-11059, -21709, 32768}, m.fu);
@@ -247,7 +251,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("unspecified matrices convert as BT.601 and every other matrix converts")
-        void everyMatrix() {
+        void everyMatrix() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = pixel(90, 160, 120);
             var bt601 = ImageOps.toYuv(picture, ChromaFormat.YUV444, color(MatrixCoefficients.BT601, ColorRange.LIMITED));
             var unspecified = ImageOps.toYuv(picture, ChromaFormat.YUV444, color(MatrixCoefficients.UNSPECIFIED, ColorRange.LIMITED));
@@ -270,7 +274,8 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.ColorConversionTest#matricesAndRanges")
         @DisplayName("RGBA -> 4:4:4 -> RGBA stays within 1 (full) or 2 (limited)")
-        void rgbaYuvRgba(MatrixCoefficients matrix, ColorRange range) {
+        void rgbaYuvRgba(MatrixCoefficients matrix, ColorRange range) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(99);
             var picture = Pictures.randomRgba(random, 301, 67, true);
             var yuv = ImageOps.toYuv(picture, ChromaFormat.YUV444, color(matrix, range));
@@ -291,7 +296,7 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"YUV420", "YUV422"})
         @DisplayName("subsampling preserves flat color regions exactly")
-        void flatRegions(ChromaFormat format) {
+        void flatRegions(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = RgbaPicture.allocate(9, 7, false);
             for (var i = 0; i < 9 * 7; i++) {
                 picture.pixels()[4 * i] = (byte) 180;
@@ -376,7 +381,8 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"YUV420", "YUV422"})
         @DisplayName("triangle upsampling reproduces libjpeg's fancy upsampling at every size, narrow planes replicated")
-        void libjpegFancy(ChromaFormat format) {
+        void libjpegFancy(ChromaFormat format) throws MediaException.Unsupported, MediaException.Unsupported.Feature,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(5);
             for (var width = 1; width <= 21; width++) {
                 for (var height = 1; height <= 9; height++) {
@@ -424,7 +430,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("nearest upsampling replicates each chroma sample")
-        void nearest() {
+        void nearest() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(6);
             var yuv = Pictures.randomYuv(random, 13, 9, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
             var nearest = ImageOps.toRgba(yuv, ChromaUpsampling.NEAREST);
@@ -442,7 +448,7 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"YUV420", "YUV422"})
         @DisplayName("downsampling averages the covered pixels exactly")
-        void boxAverage(ChromaFormat format) {
+        void boxAverage(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(8);
             for (var width = 1; width <= 11; width++) {
                 for (var height = 1; height <= 5; height++) {
@@ -485,7 +491,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("alpha-weighted averaging ignores the color of transparent pixels")
-        void alphaWeighted() {
+        void alphaWeighted() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = RgbaPicture.allocate(2, 2, true);
             var pixels = picture.pixels();
             for (var i = 0; i < 4; i++) {
@@ -504,7 +510,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("alpha-weighted averaging equals plain averaging on opaque pictures")
-        void alphaWeightedOpaque() {
+        void alphaWeightedOpaque() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(12);
             for (var width = 1; width <= 9; width++) {
                 var picture = Pictures.randomRgba(random, width, 5, false);
@@ -523,7 +529,7 @@ class ColorConversionTest {
     class Planar {
         @Test
         @DisplayName("a picture already in the requested layout and color is returned as is")
-        void identity() {
+        void identity() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = Pictures.randomYuv(new SplittableRandom(1), 5, 5, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
             assertSame(yuv, ImageOps.toYuv(yuv, ChromaFormat.YUV420, ColorInfo.BT709_LIMITED));
             var rgba = Pictures.randomRgba(new SplittableRandom(1), 3, 3, true);
@@ -532,7 +538,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("4:4:4 to 4:2:0 averages chroma blocks and keeps luma and alpha")
-        void downsample() {
+        void downsample() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = Pictures.randomYuv(new SplittableRandom(2), 7, 5, ChromaFormat.YUV444, true, ColorInfo.JPEG);
             var converted = ImageOps.toYuv(yuv, ChromaFormat.YUV420, ColorInfo.JPEG);
             assertArrayEquals(Pictures.tight(yuv.y(), yuv.yStride(), 7, 5), Pictures.tight(converted.y(), converted.yStride(), 7, 5));
@@ -556,7 +562,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("a range change remaps samples between the ranges")
-        void range() {
+        void range() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var limited = YuvPicture.allocate(4, 1, ChromaFormat.YUV444, false, ColorInfo.BT601_LIMITED);
             var samples = new int[]{16, 235, 126, 0};
             var chroma = new int[]{16, 240, 128, 255};
@@ -573,7 +579,8 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} -> {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.ColorConversionTest#formatPairs")
         @DisplayName("layout changes stay close to the conversion through RGBA")
-        void throughRgba(ChromaFormat from, ChromaFormat to) {
+        void throughRgba(ChromaFormat from, ChromaFormat to) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var rgba = Pictures.patternRgba(37, 23, false);
             var source = ImageOps.toYuv(rgba, from, ColorInfo.BT709_LIMITED);
             var direct = ImageOps.toYuv(source, to, ColorInfo.BT709_LIMITED);
@@ -584,7 +591,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("a matrix change stays close to the conversion from the RGBA source")
-        void matrix() {
+        void matrix() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = Pictures.patternRgba(20, 10, true);
             var bt601 = ImageOps.toYuv(rgba, ChromaFormat.YUV444, ColorInfo.BT601_LIMITED);
             var bt709 = ImageOps.toYuv(bt601, ChromaFormat.YUV444, ColorInfo.BT709_LIMITED);
@@ -594,7 +601,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("monochrome pictures become gray RGBA and neutral chroma")
-        void monochrome() {
+        void monochrome() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var gray = Pictures.randomYuv(new SplittableRandom(3), 9, 4, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);
             var rgba = ImageOps.toRgba(gray);
             for (var i = 0; i < 36; i++) {
@@ -666,7 +673,8 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} {1} {2}")
         @MethodSource("cases")
         @DisplayName("RGBA to Y'CbCr is within 2 of ffmpeg's accurate conversion")
-        void forward(MatrixCoefficients matrix, ColorRange range, ChromaFormat format) throws IOException {
+        void forward(MatrixCoefficients matrix, ColorRange range, ChromaFormat format) throws IOException,
+                MediaException.Unsupported, MediaException.CapacityExceeded {
             // swscale maps an odd-sized chroma plane with a ratio slightly off 2:1, so subsampled
             // layouts are compared on even sizes; odd sizes are covered by the exact references
             var width = format == ChromaFormat.YUV444 ? 97 : 96;
@@ -687,7 +695,8 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} {1} {2}")
         @MethodSource("cases")
         @DisplayName("Y'CbCr to RGBA is within 2 of ffmpeg's accurate conversion with bilinear chroma")
-        void inverse(MatrixCoefficients matrix, ColorRange range, ChromaFormat format) throws IOException {
+        void inverse(MatrixCoefficients matrix, ColorRange range, ChromaFormat format) throws IOException,
+                MediaException.Unsupported, MediaException.CapacityExceeded {
             var width = format == ChromaFormat.YUV444 ? 97 : 96;
             var height = format == ChromaFormat.YUV444 ? 61 : 60;
             var yuv = ImageOps.toYuv(Pictures.patternRgba(width, height, false), format, color(matrix, range));
@@ -705,7 +714,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("identity (GBR) planes match ffmpeg's gbrp layout exactly")
-        void identity() throws IOException {
+        void identity() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = Pictures.patternRgba(33, 17, false);
             var raw = Pictures.ffmpeg(Pictures.tight(rgba), "rgba", 33, 17, "null", "gbrp");
             var ours = ImageOps.toYuv(rgba, ChromaFormat.YUV444, color(MatrixCoefficients.IDENTITY, ColorRange.FULL));

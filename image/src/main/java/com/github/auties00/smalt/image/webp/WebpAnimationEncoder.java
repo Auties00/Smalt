@@ -159,8 +159,10 @@ public final class WebpAnimationEncoder {
      * duration is out of range
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
+     * @throws MediaException.CapacityExceeded if a coded frame exceeds the partition sizes the VP8 bitstream addresses
      */
-    public void addFrame(RgbaPicture frame, int durationMillis) throws MediaException.Unsupported {
+    public void addFrame(RgbaPicture frame, int durationMillis) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -192,8 +194,9 @@ public final class WebpAnimationEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size, the
      * duration is negative, or the delay exceeds 16777215 milliseconds
      * @throws IllegalStateException if {@link #finish()} was called
-     * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
-     * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
+     * @throws MediaException.Unsupported if the frame holds ink separations
+     * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array, or a coded
+     * frame exceeds the partition sizes the VP8 bitstream addresses
      */
     public void addFrame(Picture frame, Duration duration)
             throws MediaException.Unsupported, MediaException.CapacityExceeded {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -237,7 +238,7 @@ class TiffMatrixTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("cases")
     @DisplayName("tiffcp variants decode to the modeled pixels at 8 and 16 bits")
-    void variant(Case c, String options) throws IOException, InterruptedException {
+    void variant(Case c, String options) throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffcp");
         var arguments = new ArrayList<>(List.of(options.split(" ")));
         var base = c.base();
@@ -279,7 +280,7 @@ class TiffMatrixTest {
     @ParameterizedTest(name = "{0} samples {1}")
     @MethodSource("jpegVariants")
     @DisplayName("JPEG-compressed strips and tiles decode exactly as libtiff with libjpeg-turbo decodes them")
-    void jpeg(int samples, String options) throws IOException, InterruptedException {
+    void jpeg(int samples, String options) throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffcp", "tiff2rgba");
         var values = TiffFiles.pattern(WIDTH, HEIGHT, samples, 255, 4242 + samples);
         var base = TiffFiles.of(WIDTH, HEIGHT, samples, 8).photometric(samples == 4 ? 5 : samples == 3 ? 2 : 1)

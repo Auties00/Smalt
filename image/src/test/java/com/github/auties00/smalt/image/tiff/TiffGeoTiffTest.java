@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import org.junit.jupiter.api.DisplayName;
@@ -39,7 +40,7 @@ class TiffGeoTiffTest {
         return references().keySet().stream().sorted();
     }
 
-    private static TiffPage page(byte[] file) throws IOException, InterruptedException {
+    private static TiffPage page(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var pages = TiffDecoder.openPages(MediaSource.of(file))) {
             return pages.page(0);
         }
@@ -48,7 +49,7 @@ class TiffGeoTiffTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("reads the georeferencing of GDAL's GeoTIFF files as tifffile reads it")
-    void readsLikeTifffile(String name) throws IOException, InterruptedException {
+    void readsLikeTifffile(String name) throws IOException, MediaException, InterruptedException {
         var reference = MiniJson.object(references().get(name));
         var geo = page(Files.readAllBytes(Conformance.vector(name))).geoTiff().orElseThrow();
         var version = MiniJson.doubles(reference.get("version"));
@@ -81,7 +82,7 @@ class TiffGeoTiffTest {
 
     @Test
     @DisplayName("derives GDAL's geotransform from a pixel scale and tie point, and from a transformation matrix")
-    void affineTransform() throws IOException, InterruptedException {
+    void affineTransform() throws IOException, MediaException, InterruptedException {
         // the geotransforms GDAL reports for these files (gdalinfo; GDAL autotest gcore/tiff_read.py)
         var utm = page(Files.readAllBytes(Conformance.vector("tiff-gdal-byte.tif"))).geoTiff().orElseThrow();
         assertArrayEquals(new double[]{440720, 60, 0, 3751320, 0, -60}, utm.affineTransform().orElseThrow());
@@ -105,7 +106,8 @@ class TiffGeoTiffTest {
 
     @Test
     @DisplayName("a page without GeoTIFF tags has no georeferencing")
-    void noGeoTiff() throws IOException, InterruptedException {
+    void noGeoTiff() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
+            InterruptedException {
         assertTrue(page(TiffEncoder.encode(TiffEncoderTest.picture(8, 8, false, false, 1))).geoTiff().isEmpty());
     }
 
@@ -113,7 +115,7 @@ class TiffGeoTiffTest {
     @ValueSource(strings = {"tiff-gdal-byte.tif", "tiff-gdal-epsg_27563_allgeokeys.tif", "tiff-gdal-geomatrix.tif",
             "tiff-gdal-byte_with_ovr.tif"})
     @DisplayName("lists every directory entry as libtiff's tiffdump lists it")
-    void tagsLikeTiffdump(String name) throws IOException, InterruptedException {
+    void tagsLikeTiffdump(String name) throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffdump");
         var file = Files.readAllBytes(Conformance.vector(name));
         var dumped = dump(file).getFirst();
@@ -144,7 +146,8 @@ class TiffGeoTiffTest {
     @ValueSource(strings = {"tiff-gdal-byte.tif", "tiff-gdal-epsg_27563_allgeokeys.tif", "tiff-gdal-geomatrix.tif",
             "tiff-gdal-byte_user_defined_geokeys.tif", "tiff-gdal-epsg32631_4979_geotiff1_1.tif"})
     @DisplayName("writes the GeoTIFF tags of a GDAL file back as GDAL wrote them, in both byte orders")
-    void rewritesLikeGdal(String name) throws IOException, InterruptedException {
+    void rewritesLikeGdal(String name) throws IOException, MediaException.Unsupported, MediaException,
+            MediaException.CapacityExceeded, InterruptedException {
         LibTiff.assume("tiffdump");
         var original = Files.readAllBytes(Conformance.vector(name));
         var geo = page(original).geoTiff().orElseThrow();
@@ -159,7 +162,8 @@ class TiffGeoTiffTest {
 
     @Test
     @DisplayName("writes keys of every kind in GeoTIFF 1.1's layout, readable back and by libtiff")
-    void writesBuiltKeys() throws IOException, InterruptedException {
+    void writesBuiltKeys() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException, InterruptedException {
         LibTiff.assume("tiffdump");
         var geo = GeoTiff.builder()
                 .pixelScale(0.25, 0.25, 0)
@@ -186,7 +190,7 @@ class TiffGeoTiffTest {
 
     @Test
     @DisplayName("writes extra entries of any type, refuses the encoder's own tags and BigTIFF types in classic files")
-    void extraTags() throws IOException, InterruptedException {
+    void extraTags() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         LibTiff.assume("tiffdump");
         var nodata = TiffTag.ofAscii(42113, "255");
         var signed = TiffTag.ofIntegers(65000, TiffTag.Type.SSHORT, -5, 7);
@@ -236,7 +240,7 @@ class TiffGeoTiffTest {
 
     @Test
     @DisplayName("leaves out damaged GeoTIFF values instead of failing the page")
-    void damaged() throws IOException, InterruptedException {
+    void damaged() throws IOException, MediaException, InterruptedException {
         // a key directory whose entries point past the double and ASCII parameters, and a short pixel scale
         var file = TiffFiles.of(4, 4, 1, 8)
                 .data(new byte[16])

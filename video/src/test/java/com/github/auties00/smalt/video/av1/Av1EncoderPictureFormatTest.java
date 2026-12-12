@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -68,7 +69,8 @@ class Av1EncoderPictureFormatTest {
         return base.timeBase(TIME_BASE).pictureFormat(format, depth).build();
     }
 
-    static Picture convert(YuvPicture picture, ChromaFormat format, int depth) {
+    static Picture convert(YuvPicture picture, ChromaFormat format, int depth) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return depth == 8 ? ImageOps.toYuv(picture, format, ColorInfo.BT709_LIMITED)
                 : ImageOps.toYuv16(picture, format, ColorInfo.BT709_LIMITED, depth);
     }

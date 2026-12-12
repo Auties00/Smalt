@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -44,7 +45,7 @@ public final class MuxSupport {
     }
 
     /** Demuxes every packet of an in-memory file. */
-    public static ContainerProbe.Demuxed demux(byte[] file) throws IOException, InterruptedException {
+    public static ContainerProbe.Demuxed demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             return ContainerProbe.demuxAll(demuxer);
         }
@@ -52,7 +53,8 @@ public final class MuxSupport {
 
     /** Muxes the tracks and packets, in file order, into a sink. */
     public static void mux(List<Track> tracks, List<Packet> packets, Muxer muxer) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         try (muxer) {
             for (var element : tracks) {
                 muxer.addTrack(element);

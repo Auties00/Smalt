@@ -57,7 +57,7 @@ class Mp4QuickTimeCompressedMovieTest {
         return MovieBoxes.replace(file, "moov", last ? cmov : MovieBoxes.padded(cmov, moov.length));
     }
 
-    private static ContainerProbe.Demuxed demux(byte[] file) throws IOException, InterruptedException {
+    private static ContainerProbe.Demuxed demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {
             return ContainerProbe.demuxAll(demuxer);
         }
@@ -85,7 +85,7 @@ class Mp4QuickTimeCompressedMovieTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"mp4/quicktime.mov", "mp4/faststart.mp4"})
     @DisplayName("a compressed movie demuxes as ffprobe reads it")
-    void ffprobe(String name) throws IOException, InterruptedException {
+    void ffprobe(String name) throws IOException, MediaException, InterruptedException {
         var file = compressed(sample(name));
         var path = work.resolve(Path.of(name).getFileName());
         Files.write(path, file);
@@ -97,7 +97,7 @@ class Mp4QuickTimeCompressedMovieTest {
 
     @Test
     @DisplayName("tags of a compressed movie are read, and written with the movie stored uncompressed")
-    void tags() throws IOException, InterruptedException {
+    void tags() throws IOException, MediaException, InterruptedException {
         var original = sample("mp4/quicktime.mov");
         var tagged = TagEditor.write(original, MediaTags.builder().set(StandardTag.TITLE, "compressed").build(),
                 TagWriteOptions.builder().build());

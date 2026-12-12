@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -40,7 +41,7 @@ class AlacFinalConfigTest {
     record Source(AudioTrack track, List<Packet> packets, byte[] finalConfig) {
     }
 
-    static Source source() throws IOException, InterruptedException {
+    static Source source() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var demuxed = MuxSupport.demux(Files.readAllBytes(Path.of("src", "test", "resources", "samples", "mp4",
                 "alac.m4a")));
         var track = (AudioTrack) demuxed.tracks().getFirst();
@@ -74,7 +75,8 @@ class AlacFinalConfigTest {
         return sink.toByteArray();
     }
 
-    static byte[] config(byte[] file) throws IOException, InterruptedException {
+    static byte[] config(byte[] file) throws IOException, MediaException.Malformed, MediaException,
+            InterruptedException {
         var track = MuxSupport.demux(file).tracks().getFirst();
         return AudioConfigs.alacConfig(track.codecConfig().orElseThrow());
     }
@@ -95,7 +97,8 @@ class AlacFinalConfigTest {
 
     @Test
     @DisplayName("writes the configuration's sample size into the MP4 sample entry of a track that declares none")
-    void sampleSize() throws IOException, InterruptedException {
+    void sampleSize() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var config = ByteBuffer.allocate(24).putInt(4096).put((byte) 0).put((byte) 24).put((byte) 40).put((byte) 10)
                 .put((byte) 14).put((byte) 2).putShort((short) 255).putInt(0).putInt(0).putInt(48000).array();
         var track = AudioTrack.builder().id(1).codec(com.github.auties00.smalt.track.Codec.ALAC)

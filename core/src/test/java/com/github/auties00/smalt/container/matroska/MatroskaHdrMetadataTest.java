@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.matroska;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.HdrFixtures;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
@@ -46,19 +47,20 @@ class MatroskaHdrMetadataTest {
     private static final int VIDEO = 0xE0;
     private static final int CLUSTER = 0x1F43B675;
 
-    private static ContainerProbe.Demuxed hevc() throws IOException, InterruptedException {
+    private static ContainerProbe.Demuxed hevc() throws IOException, MediaException, InterruptedException {
         return hevc(ChromaSiting.UNSPECIFIED);
     }
 
     // the stream's VUI agrees with the container, since ffprobe reports what the decoder finds
-    private static ContainerProbe.Demuxed hevc(ChromaSiting siting) throws IOException, InterruptedException {
+    private static ContainerProbe.Demuxed hevc(ChromaSiting siting) throws IOException, MediaException,
+            InterruptedException {
         var location = siting.chromaSampleLocType().isPresent() ? ":chromaloc=" + siting.chromaSampleLocType().getAsInt() : "";
         return MuxSupport.demux(Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 1, List.of("-c:v", "libx265",
                 "-x265-params", "log-level=none:keyint=10:bframes=3:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc"
                         + location, "-pix_fmt", "yuv420p10le", "-c:a", "aac"))));
     }
 
-    private static ContainerProbe.Demuxed vp9() throws IOException, InterruptedException {
+    private static ContainerProbe.Demuxed vp9() throws IOException, MediaException, InterruptedException {
         return MuxSupport.demux(Fixtures.read(Fixtures.testVideo("webm", 160, 120, 1, List.of("-c:v", "libvpx-vp9",
                 "-deadline", "realtime", "-cpu-used", "8", "-g", "10", "-c:a", "libopus"))));
     }

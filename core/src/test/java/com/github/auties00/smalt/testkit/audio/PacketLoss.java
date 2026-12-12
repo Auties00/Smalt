@@ -373,7 +373,7 @@ public final class PacketLoss {
      * @param bounds the bounds to meet
      * @return the lossy decode
      */
-    public static Decoded assertConceals(Supplier<AudioDecoder> decoders, List<Packet> packets, Set<Integer> lost,
+    public static Decoded assertConceals(Throwing.Supplier<AudioDecoder> decoders, List<Packet> packets, Set<Integer> lost,
                                          Bounds bounds) throws Exception {
         Decoded reference;
         try (var decoder = decoders.get()) {

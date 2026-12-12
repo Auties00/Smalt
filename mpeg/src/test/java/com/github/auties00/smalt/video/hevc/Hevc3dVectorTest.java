@@ -104,7 +104,7 @@ class Hevc3dVectorTest {
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("mutations")
     @DisplayName("damaged streams decoded on every layer fail only with MediaException")
-    void damaged(Vector vector, String mutation) throws IOException {
+    void damaged(Vector vector, String mutation) throws IOException, MediaException.Malformed {
         var stream = resource(vector.name() + ".hevc");
         var nals = HevcTestStreams.nalUnits(stream);
         var vps = HevcMultilayerConformanceTest.vps(stream);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.mp3;
 
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -31,7 +32,7 @@ public class Mp3DecoderBenchmark {
     private List<Packet> packets;
 
     @Setup
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         var file = Mp3Fixtures.lame(44100, 2, 60, "-b:a", "320k");
         System.out.println("fixture: " + file.toAbsolutePath());
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(Fixtures.read(file)))) {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -53,7 +54,7 @@ class PictureConversionTest {
     class Convert {
         @Test
         @DisplayName("converts packed RGBA like the raw transform and keeps alpha")
-        void rgba() {
+        void rgba() throws MediaException, MediaException.Unsupported {
             var picture = randomRgba(97, 61, true, 1);
             var transform = ColorTransform.create(ColorProfile.displayP3(), ColorProfile.srgb());
             var converted = (RgbaPicture) ImageOps.convertColor(picture, transform);
@@ -65,7 +66,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("converts planar pictures through their RGBA form")
-        void yuv() {
+        void yuv() throws MediaException, MediaException.Unsupported {
             var picture = randomYuv(64, 48, ColorInfo.JPEG, 2);
             var direct = (RgbaPicture) ImageOps.convertColor(picture, ColorProfile.adobeRgb(), ColorProfile.srgb());
             var viaRgba = (RgbaPicture) ImageOps.convertColor(ImageOps.toRgba(picture), ColorProfile.adobeRgb(),
@@ -75,7 +76,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("keeps 16-bit pictures at 16 bits and agrees with 8 bits")
-        void sixteen() {
+        void sixteen() throws MediaException.CapacityExceeded, MediaException {
             var picture = randomRgba(40, 30, false, 3);
             var wide = ImageOps.toSixteenBit(picture);
             var converted = ImageOps.convertColor(wide, ColorProfile.proPhotoRgb(), ColorProfile.srgb());
@@ -89,7 +90,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("reads gray from red and writes gray to all three channels")
-        void gray() {
+        void gray() throws MediaException {
             var picture = randomRgba(16, 16, false, 4);
             var toGray = (RgbaPicture) ImageOps.convertColor(picture, ColorProfile.srgb(), ColorProfile.grayGamma22());
             for (var i = 0; i < toGray.pixels().length; i += 4) {
@@ -104,7 +105,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("rejects profiles that are neither RGB nor gray")
-        void rejectsCmyk() throws IOException {
+        void rejectsCmyk() throws IOException, MediaException {
             var cmyk = TestProfiles.profile("skia-icc-misc-Coated_FOGRA39_CMYK.icc");
             assertThrows(IllegalArgumentException.class, () -> ImageOps.convertColor(randomRgba(4, 4, false, 5), cmyk,
                     ColorProfile.srgb()));
@@ -116,7 +117,7 @@ class PictureConversionTest {
     class ToSrgb {
         @Test
         @DisplayName("leaves BT.709 and JPEG pictures as toRgba converts them")
-        void identity() {
+        void identity() throws MediaException.Unsupported, MediaException {
             for (var color : new ColorInfo[]{ColorInfo.BT709_LIMITED, ColorInfo.JPEG}) {
                 var picture = randomYuv(33, 21, color, 6);
                 assertArrayEquals(ImageOps.toRgba(picture).pixels(), ImageOps.toSrgb(picture).pixels());
@@ -127,7 +128,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("tone-maps a 10-bit PQ BT.2020 frame: reference white becomes a bright neutral")
-        void hdrFrame() {
+        void hdrFrame() throws MediaException {
             var color = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
                     TransferCharacteristics.PQ);
             var picture = Yuv16Picture.allocate(8, 8, ChromaFormat.YUV420, 10, false, color);
@@ -148,7 +149,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("converts a decoded image with its profile and leaves one without a profile alone")
-        void decodedImage() {
+        void decodedImage() throws MediaException {
             var picture = randomRgba(10, 10, false, 8);
             var plain = new DecodedImage(picture, ImageFormat.PNG, Orientation.NORMAL, 10, 10, Optional.empty(), Optional.empty());
             assertSame(plain, ImageOps.toSrgb(plain));

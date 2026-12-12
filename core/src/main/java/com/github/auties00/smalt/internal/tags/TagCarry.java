@@ -394,8 +394,7 @@ public final class TagCarry {
         try {
             muxer.setTags(tags);
             return;
-        } catch (MediaException.Unsupported | MediaException.LimitExceeded | MediaException.CapacityExceeded
-                 | IllegalArgumentException rejected) {
+        } catch (MediaException.Unsupported | MediaException.CapacityExceeded | IllegalArgumentException rejected) {
             if (mode == TagMode.REPLACE) {
                 throw rejected;
             }
@@ -560,11 +559,7 @@ public final class TagCarry {
      */
     static byte[] vorbisWithoutTags(byte[] config) {
         byte[][] packets;
-        try {
-            packets = XiphLacing.unlace(config);
-        } catch (MediaException malformed) {
-            return null;
-        }
+        packets = XiphLacing.unlace(config);
         if (packets == null || packets.length != 3) {
             return null;
         }
@@ -618,8 +613,7 @@ public final class TagCarry {
         try {
             muxer.setTags(kept(tags, entries, trackEntries, pictures));
             return true;
-        } catch (MediaException.Unsupported | MediaException.LimitExceeded | MediaException.CapacityExceeded
-                 | IllegalArgumentException rejected) {
+        } catch (MediaException.Unsupported | MediaException.CapacityExceeded | IllegalArgumentException rejected) {
             flags[index] = false;
             return false;
         }

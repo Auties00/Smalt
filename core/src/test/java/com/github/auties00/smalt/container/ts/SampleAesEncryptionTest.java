@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 import org.junit.jupiter.api.DisplayName;
@@ -356,7 +357,7 @@ class SampleAesEncryptionTest {
             return nal;
         }
 
-        private static byte[] encrypt(int lengthSize, byte[]... nals) {
+        private static byte[] encrypt(int lengthSize, byte[]... nals) throws MediaException.Malformed {
             return new SampleAesEncryptor(KEY, IV).video(accessUnit(lengthSize, nals), lengthSize);
         }
 
@@ -384,7 +385,7 @@ class SampleAesEncryptionTest {
 
         @Test
         @DisplayName("leave slices of at most 48 bytes and other NAL units clear")
-        void clearUnits() {
+        void clearUnits() throws MediaException.Malformed {
             var sps = slice(7, 300, 1);
             var shortSlice = slice(1, 48, 2);
             var sei = slice(6, 100, 3);
@@ -441,7 +442,7 @@ class SampleAesEncryptionTest {
 
         @Test
         @DisplayName("write 4-byte lengths whatever the input's length size, and reject a length that overruns")
-        void lengths() {
+        void lengths() throws MediaException.Malformed {
             var nal = slice(5, 500, 5);
             var two = encrypt(2, nal);
             assertEquals(4 + split(two).getFirst().length, two.length);

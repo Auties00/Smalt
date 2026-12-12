@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.ContainerProbe;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -60,7 +61,8 @@ class SpatialAudioTest {
             List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT));
 
     private static Path write(String name, Mp4MuxerOptions.Brand brand, ChannelLayout layout)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var target = output().resolve(name + (brand == Mp4MuxerOptions.Brand.QUICKTIME ? ".mov" : ".mp4"));
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(48000))
                 .sampleRate(48000).layout(layout).build();
@@ -192,7 +194,8 @@ class SpatialAudioTest {
 
         @Test
         @DisplayName("writes the fields of the RFC, the head-locked flag and the channel map")
-        void fields() throws IOException, InterruptedException {
+        void fields() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var order1 = sa3d(Fixtures.read(write("fields-1", Mp4MuxerOptions.Brand.MP4, ChannelLayout.ofAmbisonics(1))));
             assertArrayEquals(Arrays.copyOfRange(box(0, 0, 1, 0, 0, 4, 0, 1, 2, 3), 8, 36), order1);
             var locked = sa3d(Fixtures.read(write("fields-locked", Mp4MuxerOptions.Brand.QUICKTIME, HEAD_LOCKED)));
@@ -223,7 +226,9 @@ class SpatialAudioTest {
         @ParameterizedTest
         @EnumSource(value = Mp4MuxerOptions.Brand.class, names = {"MP4", "QUICKTIME"})
         @DisplayName("ffprobe reads Smalt's box as an ambisonic layout")
-        void ffprobe(Mp4MuxerOptions.Brand brand) throws IOException, InterruptedException {
+        void ffprobe(Mp4MuxerOptions.Brand brand) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.FFPROBE);
             var cases = List.of(ChannelLayout.ofAmbisonics(1), HEAD_LOCKED, ChannelLayout.ofAmbisonics(2),
                     ChannelLayout.ofAmbisonics(new Ambisonics(Ambisonics.Normalization.SN3D, List.of(0, 3, 1, 2))));

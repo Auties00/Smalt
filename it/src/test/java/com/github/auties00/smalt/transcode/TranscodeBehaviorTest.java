@@ -325,7 +325,7 @@ class TranscodeBehaviorTest {
         }
 
         /** Concatenates the bytes of every packet of a file, through Smalt's demuxer. */
-        private static byte[] packetBytes(Path file) throws java.io.IOException, InterruptedException {
+        private static byte[] packetBytes(Path file) throws java.io.IOException, MediaException, InterruptedException {
             var bytes = new java.io.ByteArrayOutputStream();
             try (var demuxer = com.github.auties00.smalt.container.Containers.openDemuxer(
                     MediaSource.of(java.nio.file.Files.readAllBytes(file)))) {

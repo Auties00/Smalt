@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.convert;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -77,7 +78,8 @@ class BayerDemosaicTest {
     @ParameterizedTest(name = "{0} {1}-bit {2}x{3}")
     @MethodSource("frames")
     @DisplayName("demosaics to FFmpeg's R'G'B' and converts as core converts that R'G'B'")
-    void matchesFfmpeg(BayerDemosaic.Pattern pattern, int bits, int width, int height) throws IOException {
+    void matchesFfmpeg(BayerDemosaic.Pattern pattern, int bits, int width, int height) throws IOException,
+            MediaException.Unsupported, MediaException.CapacityExceeded {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var bytes = bits / 8;
         var frame = frame(31L * width + height + pattern.ordinal() + bits, width, height, bytes);

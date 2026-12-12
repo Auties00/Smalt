@@ -579,7 +579,7 @@ public final class Av1Decoder implements VideoDecoder {
      * @return the copy, with unspecified samples
      */
     private Av1Picture anchor(int width, int height, ChromaFormat format, int bitDepth, int index)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded {
         if (format == ChromaFormat.YUV440) {
             throw new IllegalArgumentException("anchor frame " + index + " is 4:4:0, which AV1 cannot code");
         }
@@ -587,8 +587,8 @@ public final class Av1Decoder implements VideoDecoder {
             throw new IllegalArgumentException("anchor frame " + index + " has " + bitDepth + " bits per sample");
         }
         var layout = SequenceHeader.layoutOf(format);
-        LimitChecks.checkPicture(options.limits(), width, height);
-        LimitChecks.checkAllocation(options.limits(), Av1Picture.samples(width, height, layout) * 2);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
+        LimitChecks.checkAllocationLimits(options.limits(), Av1Picture.samples(width, height, layout) * 2);
         return Av1Picture.allocate(width, height, layout, bitDepth);
     }
 

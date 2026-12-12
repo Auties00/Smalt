@@ -2,7 +2,9 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.FixtureWindow;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -108,7 +110,8 @@ class WindowsWindowCaptureTest {
             notifications.close();
         }
 
-        private static void assertHalves(ScreenSession session) throws InterruptedException {
+        private static void assertHalves(ScreenSession session) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded, CaptureException, InterruptedException {
             var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             String last = "no frame";
             while (System.nanoTime() < deadline) {

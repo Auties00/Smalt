@@ -186,9 +186,6 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
                 decoder.decodeSlice(task);
             }
             error = decoder.finish();
-        } catch (MediaException failure) {
-            frame.damaged = true;
-            error = failure;
         } finally {
             tasks.clear();
             frame.publishDone(structure);

@@ -48,7 +48,7 @@ class WavAtrac3Test {
     record Read(AudioTrack track, List<Packet> packets) {
     }
 
-    static Read demux(byte[] file) throws IOException, InterruptedException {
+    static Read demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             return new Read(track, AudioPipeline.packets(demuxer, track.id()));
@@ -98,7 +98,7 @@ class WavAtrac3Test {
         })
         @DisplayName("reads the codec ffprobe names, the format structure, and the frames ffmpeg reads")
         void reads(String vector, Codec codec, String ffmpegName, int frameBytes, int frameSamples) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             var file = bytes(vector);
             var read = demux(file);
             var track = read.track();
@@ -123,7 +123,7 @@ class WavAtrac3Test {
 
         @Test
         @DisplayName("takes the duration and the encoder delay from the fact chunk of a PSP file")
-        void fact() throws IOException, InterruptedException {
+        void fact() throws IOException, MediaException, InterruptedException {
             var vector = "wav-samples-atrac3p-SND0.at3";
             var read = demux(bytes(vector));
             // fact: 564736 samples, 2192 samples of encoder delay
@@ -135,7 +135,7 @@ class WavAtrac3Test {
 
         @Test
         @DisplayName("counts the frames' samples, a truncated last frame included, without a fact chunk")
-        void noFact() throws IOException, InterruptedException {
+        void noFact() throws IOException, MediaException, InterruptedException {
             var read = demux(bytes("wav-fate-atrac3-mc_sich_at3_132_small.wav"));
             // 49940 bytes of data: 130 frames of 384 bytes and 20 bytes of a truncated one
             assertEquals(131, read.packets().size());
@@ -146,7 +146,7 @@ class WavAtrac3Test {
 
         @Test
         @DisplayName("seeks to the frame holding the target sample")
-        void seek() throws IOException, InterruptedException {
+        void seek() throws IOException, MediaException, InterruptedException {
             var file = bytes("wav-samples-atrac3p-SND0.at3");
             var all = demux(file).packets();
             try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
@@ -230,17 +230,19 @@ class WavAtrac3Test {
 
     @Test
     @DisplayName("maps the format tag and the sub-format GUID to the codecs")
-    void mapping() throws IOException {
+    void mapping() throws IOException, MediaException.Malformed {
         var at3 = WavMuxerCodedTest.chunks(bytes("wav-fate-atrac3-mc_sich_at3_132_small.wav")).get("fmt ");
         var at3p = WavMuxerCodedTest.chunks(bytes("wav-samples-atrac3p-SND0.at3")).get("fmt ");
         var formats = Map.of(Codec.ATRAC3, at3, Codec.ATRAC3PLUS, at3p);
-        formats.forEach((codec, structure) -> {
+        for (var entry : formats.entrySet()) {
+            var codec = entry.getKey();
+            var structure = entry.getValue();
             var format = com.github.auties00.smalt.container.internal.WaveFormat.parse(structure, structure.length);
             assertEquals(codec, format.codec());
             assertTrue(com.github.auties00.smalt.container.internal.WaveFormat.isAtracStructure(codec, structure));
             assertFalse(com.github.auties00.smalt.container.internal.WaveFormat.isAtracStructure(
                     codec == Codec.ATRAC3 ? Codec.ATRAC3PLUS : Codec.ATRAC3, structure));
-        });
+        }
         // the sub-format GUID is written back as read
         var format = com.github.auties00.smalt.container.internal.WaveFormat.parse(at3p, at3p.length);
         var out = new com.github.auties00.smalt.internal.io.ByteWriter(format.size(true));

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.metadata;
 
 import com.github.auties00.smalt.Media;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -83,7 +84,8 @@ class ExtendedVocabularyTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.github.auties00.smalt.metadata.TagVocabularyTest#containers")
     @DisplayName("writes the vocabulary, reads it back, agrees with Media.probe and keeps the packets")
-    void roundTrip(TagVocabularyTest.Case container, @TempDir Path directory) throws IOException, InterruptedException {
+    void roundTrip(TagVocabularyTest.Case container, @TempDir Path directory) throws IOException, MediaException,
+            InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         var before = TagFixtures.packetHash(file);
         TagEditor.write(file, sample());
@@ -148,7 +150,8 @@ class ExtendedVocabularyTest {
     @ParameterizedTest(name = "version 2.{0}")
     @CsvSource({"4", "3"})
     @DisplayName("writes ID3v2 frames exiftool names as the tags they are")
-    void exiftoolReadsId3(String version, @TempDir Path directory) throws IOException, InterruptedException {
+    void exiftoolReadsId3(String version, @TempDir Path directory) throws IOException, MediaException,
+            InterruptedException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var file = TagFixtures.copy(TagFixtures.audio("mp3", List.of("-c:a", "libmp3lame", "-b:a", "64k",
                 "-id3v2_version", version)), directory);
@@ -189,7 +192,7 @@ class ExtendedVocabularyTest {
 
     @Test
     @DisplayName("writes MP4 atoms exiftool names as the tags they are")
-    void exiftoolReadsMp4(@TempDir Path directory) throws IOException, InterruptedException {
+    void exiftoolReadsMp4(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var file = TagFixtures.copy(TagFixtures.audio("m4a", List.of("-c:a", "aac", "-b:a", "64k")), directory);
         TagEditor.write(file, sample());
@@ -213,7 +216,7 @@ class ExtendedVocabularyTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.github.auties00.smalt.metadata.TagVocabularyTest#containers")
     @DisplayName("writes text values ffprobe reads back")
-    void ffprobeReads(TagVocabularyTest.Case container, @TempDir Path directory) throws IOException,
+    void ffprobeReads(TagVocabularyTest.Case container, @TempDir Path directory) throws IOException, MediaException,
             InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         TagEditor.write(file, sample());

@@ -85,7 +85,8 @@ class TiffMetadataTest {
         return picture;
     }
 
-    static byte[] encode(TiffEncoderOptions options, int pages) throws IOException, InterruptedException {
+    static byte[] encode(TiffEncoderOptions options, int pages) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         var pictures = new ArrayList<RgbaPicture>();
         for (var page = 0; page < pages; page++) {
             pictures.add(picture(48 + 8 * page, 40, page));
@@ -140,7 +141,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.TiffMetadataTest#layouts")
         @DisplayName("adds every kind of metadata, which Smalt, exiftool and libtiff read, keeping every page")
-        void add(Layout layout) throws IOException, InterruptedException {
+        void add(Layout layout) throws IOException, MediaException, InterruptedException {
             var original = encode(layout.options(), 3);
             var edited = ImageMetadataEditor.apply(original, richEdit());
             assertOnlyMetadataChanged(original, edited);
@@ -211,7 +212,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.TiffMetadataTest#layouts")
         @DisplayName("keeps every byte when the edit changes nothing, and when it is applied twice")
-        void identity(Layout layout) throws IOException, InterruptedException {
+        void identity(Layout layout) throws IOException, MediaException, InterruptedException {
             var original = encode(layout.options(), 2);
             assertSame(original, ImageMetadataEditor.apply(original, ImageMetadataEdit.keepAll()));
             assertSame(original, ImageMetadataEditor.stripAll(original));
@@ -224,7 +225,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.TiffMetadataTest#layouts")
         @DisplayName("changes only the orientation, keeping the IFD0 table in place")
-        void orientation(Layout layout) throws IOException, InterruptedException {
+        void orientation(Layout layout) throws IOException, MediaException, InterruptedException {
             var original = ImageMetadataEditor.apply(encode(layout.options(), 2), richEdit());
             var edited = ImageMetadataEditor.apply(original, ImageMetadataEdit.keepAll().toBuilder()
                     .orientation(Orientation.ROTATE_270).build());
@@ -241,7 +242,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("repeated edits of growing and shrinking metadata do not grow the file without bound")
-        void repeated() throws IOException, InterruptedException {
+        void repeated() throws IOException, MediaException, InterruptedException {
             var original = encode(TiffEncoderOptions.deflate(), 2);
             var current = original;
             var longest = 0;
@@ -260,7 +261,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("edits a file on disk in place and through a sink, with the same result as in memory")
-        void fileAndStream(@TempDir Path directory) throws IOException, InterruptedException {
+        void fileAndStream(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var original = encode(TiffEncoderOptions.deflate().toBuilder().bigTiff(true).build(), 3);
             var expected = ImageMetadataEditor.apply(original, richEdit());
             var file = directory.resolve("edit.tif");
@@ -281,7 +282,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("stores comments as the image description, and rejects other text and an EXIF thumbnail")
-        void unsupported() throws IOException, InterruptedException {
+        void unsupported() throws IOException, MediaException, InterruptedException {
             var original = encode(TiffEncoderOptions.deflate(), 1);
             var thumbnail = MetadataSupport.jpeg();
             var commented = ImageMetadataEditor.apply(original,
@@ -300,7 +301,8 @@ class TiffMetadataTest {
     @Nested
     @DisplayName("exiftool files")
     class Exiftool {
-        byte[] rich() throws IOException, InterruptedException {
+        byte[] rich() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                InterruptedException {
             var image = encode(TiffEncoderOptions.deflate().toBuilder().tiles(16, 16).build(), 2);
             var tags = new ArrayList<>(ImageMetadataTest.richTags(ImageMetadataTest.displayP3()));
             tags.addAll(List.of("-IPTC:City=Milano", "-IPTC:Keywords=church", "-EXIF:XResolution=300",
@@ -310,7 +312,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("reads what exiftool wrote and strips the location of it")
-        void stripLocation() throws IOException, InterruptedException {
+        void stripLocation() throws IOException, MediaException, InterruptedException {
             var image = rich();
             var metadata = ImageMetadata.read(image);
             var exif = metadata.exif().orElseThrow();
@@ -340,7 +342,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("strips everything but the color profile and the resolution TIFF requires")
-        void stripAll() throws IOException, InterruptedException {
+        void stripAll() throws IOException, MediaException, InterruptedException {
             var image = rich();
             var edited = ImageMetadataEditor.stripAll(image);
             assertOnlyMetadataChanged(image, edited);
@@ -357,7 +359,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("changes the orientation in EXIF and XMP")
-        void orientation() throws IOException, InterruptedException {
+        void orientation() throws IOException, MediaException, InterruptedException {
             var image = MetadataSupport.exiftoolWrite("oriented.tif", encode(TiffEncoderOptions.deflate(), 1),
                     List.of("-EXIF:Orientation#=6", "-XMP-tiff:Orientation#=6"));
             var edited = ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll().toBuilder()
@@ -381,7 +383,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
         @DisplayName("keeps a value IFD0 shares with another page when IFD0 changes it")
-        void sharedValue(boolean little, boolean big) throws IOException, InterruptedException {
+        void sharedValue(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var resolution = Field.of(282, 5, ints(little, 4, 72, 1));
             var image = TiffStructure.build(little, big, List.of(List.of(resolution, Field.ascii(0x013B, "Someone famous")),
                     List.of(resolution)));
@@ -405,7 +407,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
         @DisplayName("keeps an unchanged maker note at its offset")
-        void makerNote(boolean little, boolean big) throws IOException, InterruptedException {
+        void makerNote(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var note = new byte[96];
             for (var i = 0; i < note.length; i++) {
                 note[i] = (byte) (i * 31 + 7);
@@ -430,7 +432,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("keeps the entry of a repeated tag that a reader resolves, the first of a known type")
-        void repeatedTag() throws IOException, InterruptedException {
+        void repeatedTag() throws IOException, MediaException, InterruptedException {
             var image = TiffStructure.build(true, false, List.of(List.of(Field.of(255, 99, ints(true, 4, 7)))));
             // turn the unknown-typed entry, sorted before ImageWidth, into a second ImageWidth
             var entry = TiffStructure.parse(image).ifd0().find(255);
@@ -443,7 +445,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
         @DisplayName("leaves a page with a repeated tag as stored when the edit removes nothing it holds")
-        void repeatedTagInPage(boolean little, boolean big) throws IOException, InterruptedException {
+        void repeatedTagInPage(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var image = TiffStructure.build(little, big, List.of(List.of(Field.ascii(0x013B, "Ada")),
                     List.of(Field.of(255, 99, ints(little, 4, 7)))));
             // turn the unknown-typed entry of the second page, sorted before ImageWidth, into a second ImageWidth
@@ -476,7 +478,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
         @DisplayName("keeps GeoTIFF, private directories and unknown types, and drops what removeOther names")
-        void structuralAndOther(boolean little, boolean big) throws IOException, InterruptedException {
+        void structuralAndOther(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var geoKeys = ints(little, 2, 1, 1, 0, 1, 1024, 0, 1, 2);
             var scale = new byte[24];
             for (var i = 0; i < 3; i++) {
@@ -528,7 +530,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
         @DisplayName("keeps the SubIFDs of IFD0, their values and a value they share with IFD0")
-        void subIfds(boolean little, boolean big) throws IOException, InterruptedException {
+        void subIfds(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var preview = new byte[40];
             for (var i = 0; i < preview.length; i++) {
                 preview[i] = (byte) (i * 13 + 1);
@@ -568,7 +570,8 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1} {2}")
         @MethodSource("referencedTails")
         @DisplayName("keeps zero bytes ending the file that a GlobalParametersIFD or an old-style JPEG table references")
-        void referencedTail(boolean little, boolean big, String kind) throws IOException, InterruptedException {
+        void referencedTail(boolean little, boolean big, String kind) throws IOException, MediaException,
+                InterruptedException {
             var scale = new byte[24];
             for (var i = 0; i < 3; i++) {
                 TiffStructure.write(scale, 8 * i, 8, Double.doubleToLongBits(0.25 + i), little);
@@ -646,7 +649,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1} exif={2} tag={3}")
         @MethodSource("integerTails")
         @DisplayName("keeps zero bytes ending the file that a kept LONG entry of an unrecognized tag may point at")
-        void integerTail(boolean little, boolean big, boolean inExif, int tag) throws IOException,
+        void integerTail(boolean little, boolean big, boolean inExif, int tag) throws IOException, MediaException,
                 InterruptedException {
             var scale = new byte[24];
             for (var i = 0; i < 3; i++) {
@@ -699,7 +702,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
         @DisplayName("rewrites IFD0 at its old offset whatever its alignment")
-        void unaligned(boolean little, boolean big) throws IOException, InterruptedException {
+        void unaligned(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var image = TiffStructure.build(little, big, List.of(List.of(Field.of(274, 3, ints(little, 2, 1)),
                     Field.ascii(0x013B, "Ada Byron"))));
             var offset = TiffStructure.parse(image).ifd0().offset();
@@ -720,7 +723,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
         @DisplayName("reads IPTC from the Photoshop resources and edits it there, keeping the other resources")
-        void photoshop(boolean little, boolean big) throws IOException, InterruptedException {
+        void photoshop(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var iim = IptcData.of(List.of(new IptcData.DataSet(2, 90, "Milano".getBytes(StandardCharsets.UTF_8)),
                     new IptcData.DataSet(2, 5, "Title".getBytes(StandardCharsets.UTF_8)))).toBytes();
             var resolution = new byte[16];
@@ -745,7 +748,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
         @DisplayName("writes IPTC as padded LONG values and XMP as BYTE values, as exiftool does")
-        void entryTypes(boolean little, boolean big) throws IOException, InterruptedException {
+        void entryTypes(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var image = TiffStructure.build(little, big, List.of(List.of()));
             var edited = ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll().toBuilder()
                     .iptc(IptcData.of(List.of(new IptcData.DataSet(2, 90, "Roma".getBytes(StandardCharsets.UTF_8)))))
@@ -764,7 +767,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("reads the metadata of a truncated IFD0 but refuses to edit it")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException, InterruptedException {
             var image = TiffStructure.build(true, false, List.of(List.of(Field.ascii(0x013B, "Ada"))));
             var parsed = TiffStructure.parse(image);
             var cut = Arrays.copyOf(image, (int) parsed.ifd0().end() - 2);
@@ -774,7 +777,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("rejects an edit whose output a classic TIFF cannot address")
-        void classicLimit() throws IOException, InterruptedException {
+        void classicLimit() throws IOException, MediaException, InterruptedException {
             var image = TiffStructure.build(true, false, List.of(List.of(Field.of(274, 3, ints(true, 2, 1)))));
             var size = 0xFFFF_FFF0L;
             var source = new MediaSource() {
@@ -853,7 +856,7 @@ class TiffMetadataTest {
     class Robustness {
         @Test
         @DisplayName("edits every libtiff test image that it can read, keeping its pages")
-        void libtiffPictures() throws IOException, InterruptedException {
+        void libtiffPictures() throws IOException, MediaException, InterruptedException {
             Map<String, byte[]> pictures = RasterTesting.untarGz(Conformance.vector("libtiff-pics-3.8.0.tar.gz"));
             var edited = 0;
             for (var entry : pictures.entrySet()) {
@@ -888,7 +891,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("fails cleanly on mutated files, and edits what it accepts into readable files")
-        void mutations() throws IOException, InterruptedException {
+        void mutations() throws IOException, MediaException, InterruptedException {
             var seeds = List.of(
                     ImageMetadataEditor.apply(encode(TiffEncoderOptions.deflate(), 2), richEdit()),
                     ImageMetadataEditor.apply(encode(TiffEncoderOptions.deflate().toBuilder().bigTiff(true).bigEndian(true)
@@ -1077,7 +1080,8 @@ class TiffMetadataTest {
     }
 
     /** Asserts that every page of the edited file decodes to the pixels of the original, when Smalt decodes it. */
-    static void assertPagesIdentical(byte[] original, byte[] edited) throws IOException, InterruptedException {
+    static void assertPagesIdentical(byte[] original, byte[] edited) throws IOException, MediaException,
+            InterruptedException {
         List<short[]> expected;
         try {
             expected = pages(original);
@@ -1091,7 +1095,7 @@ class TiffMetadataTest {
         }
     }
 
-    private static List<short[]> pages(byte[] tiff) throws IOException, InterruptedException {
+    private static List<short[]> pages(byte[] tiff) throws IOException, MediaException, InterruptedException {
         var result = new ArrayList<short[]>();
         try (var pages = TiffDecoder.openPages(MediaSource.of(tiff))) {
             for (var page = 0; page < pages.pageCount(); page++) {
@@ -1101,7 +1105,7 @@ class TiffMetadataTest {
         return result;
     }
 
-    private static short[] samples(Picture picture) {
+    private static short[] samples(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var rgba = ImageOps.toRgba16(picture);
         var out = new short[rgba.width() * rgba.height() * 4 + 2];
         out[0] = (short) rgba.width();

@@ -46,7 +46,7 @@ class Mpeg4AudioTransportTest {
         }
     }
 
-    static Stream<Member> members() throws IOException, InterruptedException {
+    static Stream<Member> members() throws IOException, MediaException, InterruptedException {
         var result = new ArrayList<Member>();
         var set = "mpeg4audio-ed2-adts";
         for (var member : Conformance.archive(set).members()) {
@@ -63,7 +63,8 @@ class Mpeg4AudioTransportTest {
      * Returns whether the decoder decodes the object type of the MP4 file of a stream: AAC Low Complexity, with or
      * without SBR and PS.
      */
-    static boolean decodable(String twin) throws IOException, InterruptedException {
+    static boolean decodable(String twin) throws IOException, MediaException, MediaException.Malformed,
+            InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Mpeg4AudioVectors.file(twin)))) {
             var config = demuxer.tracks().stream().filter(AudioTrack.class::isInstance).map(AudioTrack.class::cast)
                     .findFirst().orElseThrow().codecConfig();

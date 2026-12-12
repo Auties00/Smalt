@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.subtitle;
 
 import com.github.auties00.smalt.MediaLimits;
 
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +31,8 @@ class TtmlClockTimeBaseTest {
      * @param paragraphs the paragraphs of the body
      * @return the document
      */
-    private static TtmlDocument document(String parameters, String paragraphs) {
+    private static TtmlDocument document(String parameters, String paragraphs) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return TtmlDocument.parse("<tt xmlns=\"http://www.w3.org/ns/ttml\" xmlns:ttp=\"http://www.w3.org/ns/ttml#parameter\""
                 + " ttp:timeBase=\"clock\" " + parameters + "><body><div>" + paragraphs + "</div></body></tt>", MediaLimits.DEFAULT);
     }
@@ -47,7 +49,7 @@ class TtmlClockTimeBaseTest {
 
     @Test
     @DisplayName("counts clock times and offset times in seconds from midnight: C = 3600 h + 60 m + s, or ticks / tickRate")
-    void clockTimes() {
+    void clockTimes() throws MediaException.Malformed, MediaException.LimitExceeded {
         var document = document("ttp:tickRate=\"10\"",
                 "<p begin=\"10:00:00\" end=\"10:00:02.5\">a</p>"
                         + "<p begin=\"36005s\" dur=\"1500ms\">b</p>"
@@ -59,7 +61,7 @@ class TtmlClockTimeBaseTest {
 
     @Test
     @DisplayName("does not apply frames, sub-frames or the f metric, which TTML1 10.3.1 makes an error under the clock time base")
-    void framesDoNotApply() {
+    void framesDoNotApply() throws MediaException.Malformed, MediaException.LimitExceeded {
         var document = document("ttp:frameRate=\"25\"",
                 "<p begin=\"00:00:01\" end=\"00:00:04:12\">a</p>"
                         + "<p begin=\"00:00:05:10.1\" end=\"00:00:06\">b</p>"
@@ -76,7 +78,7 @@ class TtmlClockTimeBaseTest {
 
     @Test
     @DisplayName("reads each clock mode and gives no clock mode under the media and smpte time bases")
-    void clockModes() {
+    void clockModes() throws MediaException.Malformed, MediaException.LimitExceeded {
         assertEquals(TtmlDocument.ClockMode.LOCAL, document("ttp:clockMode=\"local\"", "").clockMode().orElseThrow());
         assertEquals(TtmlDocument.ClockMode.GPS, document("ttp:clockMode=\"gps\"", "").clockMode().orElseThrow());
         assertEquals(TtmlDocument.ClockMode.UTC, document("ttp:clockMode=\"utc\"", "").clockMode().orElseThrow());
@@ -90,7 +92,7 @@ class TtmlClockTimeBaseTest {
 
     @Test
     @DisplayName("places utc clock times from the UTC midnight of the day")
-    void utcRealTime() {
+    void utcRealTime() throws MediaException.Malformed, MediaException.LimitExceeded {
         var document = document("", "<p begin=\"23:59:59.25\" end=\"24:00:01\">a</p>");
         var cue = document.cues().getFirst();
         var day = LocalDate.of(2026, 12, 5);
@@ -101,7 +103,7 @@ class TtmlClockTimeBaseTest {
 
     @Test
     @DisplayName("places local clock times from the local midnight, counting elapsed seconds across a DST change")
-    void localRealTime() {
+    void localRealTime() throws MediaException.Malformed, MediaException.LimitExceeded {
         var document = document("ttp:clockMode=\"local\"", "<p begin=\"01:00:00\" end=\"03:30:00\">a</p>");
         var cue = document.cues().getFirst();
         var rome = ZoneId.of("Europe/Rome");
@@ -115,7 +117,7 @@ class TtmlClockTimeBaseTest {
 
     @Test
     @DisplayName("places gps clock times from the GPS midnight, ahead of UTC by the leap seconds since 1980")
-    void gpsRealTime() {
+    void gpsRealTime() throws MediaException.Malformed, MediaException.LimitExceeded {
         var document = document("ttp:clockMode=\"gps\"", "<p begin=\"00:00:18\" end=\"00:00:20\">a</p>");
         var start = document.cues().getFirst().startMicros();
         // GPS time has been UTC + 18 s since the leap second at the end of 2016 (IERS Bulletin C)

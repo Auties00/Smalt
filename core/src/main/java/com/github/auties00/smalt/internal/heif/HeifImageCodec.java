@@ -310,8 +310,7 @@ public interface HeifImageCodec {
                 case "hvc1", "hev1", "avc1", "avc3" -> ImageFormat.HEIC;
                 default -> null;
             };
-        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
-                 | EOFException exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException exception) {
             return null;
         }
     }

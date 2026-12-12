@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
@@ -7,6 +8,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -40,7 +42,8 @@ class GeometryOpsTest {
         @ParameterizedTest(name = "{0} degrees")
         @ValueSource(ints = {90, 180, 270, -90, 450})
         @DisplayName("by right angles equals the matching orientation, for every interpolation")
-        void rightAngles(int degrees) {
+        void rightAngles(int degrees) throws MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException.LimitExceeded {
             var picture = rgb(37, 21);
             var orientation = switch (Math.floorMod(degrees, 360)) {
                 case 90 -> Orientation.ROTATE_90;
@@ -55,7 +58,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("by a multiple of 360 degrees returns the input")
-        void fullTurn() {
+        void fullTurn() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = rgb(9, 7);
             assertSame(picture, ImageOps.rotate(picture, 0));
             assertSame(picture, ImageOps.rotate(picture, 720));
@@ -63,7 +67,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("keeps the representation of a Y'CbCr picture on right angles")
-        void yuvRightAngle() {
+        void yuvRightAngle() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var yuv = ImageOps.toYuv(rgb(16, 10), ChromaFormat.YUV420, ColorInfo.JPEG);
             assertInstanceOf(YuvPicture.class, ImageOps.rotate(yuv, 90));
             assertInstanceOf(RgbaPicture.class, ImageOps.rotate(yuv, 30));
@@ -71,7 +76,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("keeps the canvas size or crops on right angles with KEEP and INSCRIBED")
-        void rightAngleCanvases() {
+        void rightAngleCanvases() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = rgb(40, 20);
             var kept = ImageOps.rotate(picture, 90, Interpolation.BILINEAR, RotationCanvas.KEEP, 0xFF00FF00);
             assertEquals(40, kept.width());
@@ -84,7 +90,8 @@ class GeometryOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Interpolation.class)
         @DisplayName("sizes the expanded canvas to the rotated bounding box")
-        void expandedSize(Interpolation interpolation) {
+        void expandedSize(Interpolation interpolation) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var rotated = ImageOps.rotate(rgb(100, 50), 30, interpolation, RotationCanvas.EXPAND, 0);
             assertEquals((int) Math.ceil(100 * Math.cos(Math.PI / 6) + 50 * 0.5 - 1e-9), rotated.width());
             assertEquals((int) Math.ceil(100 * 0.5 + 50 * Math.cos(Math.PI / 6) - 1e-9), rotated.height());
@@ -94,7 +101,8 @@ class GeometryOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Interpolation.class)
         @DisplayName("shows no background on an inscribed canvas")
-        void inscribedHasNoBackground(Interpolation interpolation) {
+        void inscribedHasNoBackground(Interpolation interpolation) throws MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(80, 60, false);
             var rotated = (RgbaPicture) ImageOps.rotate(picture, 17, interpolation, RotationCanvas.INSCRIBED, 0);
             assertFalse(rotated.hasAlpha());
@@ -109,7 +117,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("turned there and back reproduces the interior closely")
-        void roundTrip() {
+        void roundTrip() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(64, 64, false);
             var there = ImageOps.rotate(picture, 23, Interpolation.BICUBIC, RotationCanvas.KEEP, 0xFF000000);
             var back = (RgbaPicture) ImageOps.rotate(there, -23, Interpolation.BICUBIC, RotationCanvas.KEEP, 0xFF000000);
@@ -127,7 +136,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("antialiases edges against a transparent background without darkening them")
-        void premultipliedEdges() {
+        void premultipliedEdges() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var white = RgbaPicture.allocate(20, 20, false);
             java.util.Arrays.fill(white.pixels(), (byte) 255);
             var rotated = (RgbaPicture) ImageOps.rotate(white, 10, Interpolation.BILINEAR, RotationCanvas.EXPAND, 0);
@@ -146,7 +156,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("keeps 16-bit depth and agrees with the 8-bit rotation")
-        void sixteenBit() {
+        void sixteenBit() throws MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException.LimitExceeded {
             var picture = Pictures.smoothRgba(30, 24, false);
             var deep = ImageOps.rotate(ImageOps.toSixteenBit(picture), 33, Interpolation.BICUBIC, RotationCanvas.EXPAND, 0x80FF0000);
             var shallow = (RgbaPicture) ImageOps.rotate(picture, 33, Interpolation.BICUBIC, RotationCanvas.EXPAND, 0x80FF0000);
@@ -171,7 +182,8 @@ class GeometryOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Interpolation.class)
         @DisplayName("the identity copies every visible pixel exactly")
-        void identity(Interpolation interpolation) {
+        void identity(Interpolation interpolation) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(5), 23, 17, true);
             // a fully transparent pixel has no color to preserve: interpolation returns it as transparent black
             for (var y = 0; y < 17; y++) {
@@ -187,7 +199,8 @@ class GeometryOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Interpolation.class)
         @DisplayName("an integer translation shifts the picture exactly")
-        void translation(Interpolation interpolation) {
+        void translation(Interpolation interpolation) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = rgb(20, 12);
             var shifted = (RgbaPicture) ImageOps.affine(picture, AffineTransform.translation(3, 2), 20, 12, interpolation,
                     0xFF000000);
@@ -204,7 +217,7 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("a mirror scaling equals the horizontal flip")
-        void mirror() {
+        void mirror() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
             var picture = rgb(15, 9);
             var mirrored = ImageOps.affine(picture, AffineTransform.scaling(-1, 1).then(AffineTransform.translation(15, 0)),
                     15, 9, Interpolation.BICUBIC, 0);
@@ -232,11 +245,11 @@ class GeometryOpsTest {
     class Flips {
         @Test
         @DisplayName("flipping twice restores the picture, for every representation")
-        void involutions() {
+        void involutions() throws Exception {
             var rgba = rgb(11, 7);
             var yuv = ImageOps.toYuv(rgba, ChromaFormat.YUV420, ColorInfo.JPEG);
             for (var picture : new Picture[]{rgba, yuv, ImageOps.toSixteenBit(rgba)}) {
-                for (var flip : new java.util.function.UnaryOperator[]{
+                for (var flip : new Throwing.UnaryOperator[]{
                         p -> ImageOps.flipHorizontal((Picture) p), p -> ImageOps.flipVertical((Picture) p),
                         p -> ImageOps.transpose((Picture) p), p -> ImageOps.transverse((Picture) p)}) {
                     @SuppressWarnings("unchecked")
@@ -253,7 +266,7 @@ class GeometryOpsTest {
     class Trim {
         @Test
         @DisplayName("removes a uniform border and keeps the representation")
-        void border() {
+        void border() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var content = rgb(10, 6);
             var padded = ImageOps.extend(content, 3, 5, 2, 4, ExtendMode.BACKGROUND, 0xFF102030);
             assertEquals(new Region(4, 3, 10, 6), ImageOps.trimBounds(padded, 0).orElseThrow());
@@ -264,7 +277,7 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("honors the tolerance and an explicit border color")
-        void tolerance() {
+        void tolerance() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = RgbaPicture.allocate(8, 8, false);
             java.util.Arrays.fill(picture.pixels(), (byte) 200);
             picture.pixels()[4 * (3 * 8 + 3)] = (byte) 205;
@@ -276,7 +289,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("works on 16-bit pictures")
-        void sixteenBit() {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var deep = ImageOps.toSixteenBit((RgbaPicture) ImageOps.extend(rgb(5, 5), 1, 1, 1, 1, ExtendMode.BACKGROUND, 0xFFFFFFFF));
             assertEquals(new Region(1, 1, 5, 5), ImageOps.trimBounds(deep, 0).orElseThrow());
             assertInstanceOf(Rgba16Picture.class, ImageOps.trim(deep, 0));
@@ -289,7 +303,8 @@ class GeometryOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ExtendMode.class)
         @DisplayName("fills the border as the mode says")
-        void modes(ExtendMode mode) {
+        void modes(ExtendMode mode) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = RgbaPicture.allocate(3, 1, false);
             for (var x = 0; x < 3; x++) {
                 picture.pixels()[4 * x] = (byte) (10 * (x + 1));
@@ -310,7 +325,7 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("crops without converting and pads with the background")
-        void canvas() {
+        void canvas() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
             var yuv = ImageOps.toYuv(rgb(20, 20), ChromaFormat.YUV420, ColorInfo.JPEG);
             var cropped = ImageOps.resizeCanvas(yuv, 10, 8, Anchor.BOTTOM_RIGHT, 0);
             assertInstanceOf(YuvPicture.class, cropped);
@@ -342,7 +357,7 @@ class GeometryOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(SmartCropStrategy.class)
         @DisplayName("returns the largest region of the aspect ratio")
-        void size(SmartCropStrategy strategy) {
+        void size(SmartCropStrategy strategy) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var region = ImageOps.findSmartCrop(withDetailOnTheRight(), 1, 1, strategy);
             assertEquals(100, region.width());
             assertEquals(100, region.height());
@@ -351,7 +366,7 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("centers with CENTER and follows the detail with ENTROPY and ATTENTION")
-        void placement() {
+        void placement() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = withDetailOnTheRight();
             assertEquals(100, ImageOps.findSmartCrop(picture, 1, 1, SmartCropStrategy.CENTER).x());
             assertTrue(ImageOps.findSmartCrop(picture, 1, 1, SmartCropStrategy.ENTROPY).x() >= 150);
@@ -360,7 +375,7 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("crops and resizes to the requested size")
-        void crop() {
+        void crop() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var cropped = ImageOps.smartCrop(withDetailOnTheRight(), 64, 48, SmartCropStrategy.ATTENTION, ResizeFilter.LANCZOS3);
             assertEquals(64, cropped.width());
             assertEquals(48, cropped.height());

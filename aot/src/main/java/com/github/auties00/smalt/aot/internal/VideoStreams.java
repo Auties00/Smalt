@@ -113,7 +113,7 @@ final class VideoStreams {
      * @param pictures the pictures, in presentation order
      * @return the packets, in decoding order
      */
-    static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures) throws MediaException {
+    static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures) {
         var packets = new ArrayList<Packet>();
         var pts = 0L;
         for (var picture : pictures) {

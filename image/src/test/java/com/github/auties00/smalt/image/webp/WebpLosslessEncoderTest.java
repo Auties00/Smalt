@@ -90,7 +90,8 @@ class WebpLosslessEncoderTest {
     @ParameterizedTest(name = "method {0}")
     @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6})
     @DisplayName("round-trips testsrc2 exactly at every method, through this decoder, dwebp and FFmpeg")
-    void roundTrip(int method) throws IOException, InterruptedException {
+    void roundTrip(int method) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException, InterruptedException {
         var picture = testsrc(160, 120);
         var file = WebpEncoder.encode(picture, WebpEncoderOptions.lossless().toBuilder().method(method).build());
         WebpStructure.validate(file);
@@ -105,7 +106,8 @@ class WebpLosslessEncoderTest {
     @ParameterizedTest(name = "{0}x{1}")
     @MethodSource("randomSizes")
     @DisplayName("round-trips random RGBA exactly, including 1-pixel sides")
-    void randomRoundTrip(int width, int height) throws IOException, InterruptedException {
+    void randomRoundTrip(int width, int height) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException, InterruptedException {
         var picture = random(width, height, width * 1000L + height, true);
         var file = WebpEncoder.encode(picture, WebpEncoderOptions.lossless().toBuilder().exact(true).build());
         assertArrayEquals(WebpTestSupport.tightRgba(picture), WebpTestSupport.tightRgba(WebpTestSupport.decodeRgba(file)));
@@ -115,7 +117,7 @@ class WebpLosslessEncoderTest {
     @ValueSource(strings = {"YCGCO_RE", "YCGCO_RO"})
     @DisplayName("round-trips the R'G'B' of a deep YCgCo-R picture exactly, which its 8-bit samples could not hold")
     void ycgcoRoundTrip(com.github.auties00.smalt.image.MatrixCoefficients matrix) throws IOException,
-            InterruptedException {
+            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException, InterruptedException {
         var picture = random(37, 23, 7, false);
         var color = new ColorInfo(matrix, com.github.auties00.smalt.image.ColorRange.FULL,
                 com.github.auties00.smalt.image.ColorPrimaries.BT709,
@@ -148,7 +150,8 @@ class WebpLosslessEncoderTest {
     @ParameterizedTest(name = "{0} -m {1} -q {2} exact={3}")
     @MethodSource("cwebpMatrix")
     @DisplayName("writes the same bytes as cwebp -lossless")
-    void identicalToCwebp(Source source, int method, int quality, boolean exact) throws IOException {
+    void identicalToCwebp(Source source, int method, int quality, boolean exact) throws IOException,
+            MediaException.Unsupported, MediaException.CapacityExceeded {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = source.png();
         var out = WebpTestSupport.scratchPath("cwebp-ll-" + source + "-m" + method + "-q" + quality + (exact ? "-exact" : "") + ".webp");
@@ -166,7 +169,7 @@ class WebpLosslessEncoderTest {
     @ParameterizedTest(name = "method {0}")
     @ValueSource(ints = {0, 2, 4, 6})
     @DisplayName("stays within 10% of cwebp -lossless at equal method on a 320x240 frame")
-    void sizeVsCwebp(int method) throws IOException {
+    void sizeVsCwebp(int method) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = Fixtures.testImage("png", 320, 240, List.of("-pix_fmt", "rgba"));
         var picture = RgbaPicture.of(320, 240, 320 * 4, Oracle.decodeVideo(png, "rgba", 1), true);
@@ -183,7 +186,8 @@ class WebpLosslessEncoderTest {
     class Transparency {
         @Test
         @DisplayName("keeps the color under transparent pixels only when exact")
-        void exact() throws IOException, InterruptedException {
+        void exact() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
+                InterruptedException {
             var picture = Source.ALPHA.picture();
             var source = WebpTestSupport.tightRgba(picture);
             var exact = WebpTestSupport.tightRgba(WebpTestSupport.decodeRgba(
@@ -204,7 +208,7 @@ class WebpLosslessEncoderTest {
 
         @Test
         @DisplayName("encodes an RGBA picture without hasAlpha as opaque and clears the VP8L alpha hint")
-        void opaque() throws IOException, InterruptedException {
+        void opaque() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var picture = random(20, 10, 5, true);
             var opaque = RgbaPicture.of(20, 10, 80, picture.pixels(), false);
             var file = WebpEncoder.encode(opaque, WebpEncoderOptions.lossless());
@@ -223,7 +227,8 @@ class WebpLosslessEncoderTest {
     class YuvInput {
         @Test
         @DisplayName("codes the fancy-upsampled RGBA of a limited-range BT.601 4:2:0 picture")
-        void bt601() throws IOException, InterruptedException {
+        void bt601() throws IOException, MediaException.Unsupported, MediaException.Unsupported.Feature,
+                MediaException.CapacityExceeded, MediaException, InterruptedException {
             var picture = YuvPicture.allocate(33, 19, ChromaFormat.YUV420, true, ColorInfo.BT601_LIMITED);
             var random = new Random(3);
             random.nextBytes(picture.y());
@@ -255,7 +260,8 @@ class WebpLosslessEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("otherLayouts")
         @DisplayName("codes other chroma layouts and color spaces as their RGBA conversion")
-        void otherLayout(YuvPicture picture) throws IOException, InterruptedException {
+        void otherLayout(YuvPicture picture) throws IOException, MediaException.Unsupported,
+                MediaException.CapacityExceeded, MediaException, InterruptedException {
             var file = WebpEncoder.encode(picture, WebpEncoderOptions.lossless().toBuilder().exact(true).build());
             var expected = ImageOps.toRgba(picture);
             assertArrayEquals(WebpTestSupport.tightRgba(expected), WebpTestSupport.tightRgba(WebpTestSupport.decodeRgba(file)));
@@ -267,7 +273,7 @@ class WebpLosslessEncoderTest {
     class Container {
         @Test
         @DisplayName("writes a simple VP8L file by default")
-        void simple() {
+        void simple() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var file = WebpEncoder.encode(random(9, 7, 1, true), WebpEncoderOptions.lossless());
             var chunks = WebpStructure.validate(file);
             assertEquals(List.of("VP8L"), chunks.stream().map(WebpStructure.RawChunk::tag).toList());
@@ -276,7 +282,8 @@ class WebpLosslessEncoderTest {
         @ParameterizedTest(name = "alpha={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("writes VP8X with the alpha flag matching the image when the extended format is requested")
-        void extended(boolean alpha) throws IOException, InterruptedException {
+        void extended(boolean alpha) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var file = WebpEncoder.encode(random(9, 7, 1, alpha), WebpEncoderOptions.lossless().toBuilder()
                     .extendedFormat(true).build());
             var chunks = WebpStructure.validate(file);
@@ -291,7 +298,7 @@ class WebpLosslessEncoderTest {
 
         @Test
         @DisplayName("is described consistently by webpmux -info")
-        void webpmux() throws IOException {
+        void webpmux() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var file = WebpEncoder.encode(random(9, 7, 1, true), WebpEncoderOptions.lossless().toBuilder()
                     .extendedFormat(true).build());
             var path = WebpTestSupport.scratch("ll-extended.webp", file);
@@ -306,7 +313,7 @@ class WebpLosslessEncoderTest {
     class Limits {
         @Test
         @DisplayName("accepts 16383-pixel sides")
-        void maximum() throws IOException, InterruptedException {
+        void maximum() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var picture = RgbaPicture.of(16383, 1, 16383 * 4, new byte[16383 * 4], true);
             var file = WebpEncoder.encode(picture, WebpEncoderOptions.lossless().toBuilder().method(0).build());
             assertEquals(16383, WebpDecoder.probe(MediaSource.of(file)).width());

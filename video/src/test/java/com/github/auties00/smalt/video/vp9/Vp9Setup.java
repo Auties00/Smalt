@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp9;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
 import java.time.Duration;
@@ -122,7 +123,7 @@ public record Vp9Setup(int width, int height, Vp9EncoderOptions options) {
     /**
      * Creates an encoder with these settings.
      */
-    public Vp9Encoder encoder() {
+    public Vp9Encoder encoder() throws MediaException.LimitExceeded {
         return new Vp9Encoder(width, height, options);
     }
 }

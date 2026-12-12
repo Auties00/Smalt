@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -126,7 +127,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthResizeTest#referenceCases")
         @DisplayName("16-bit planes stay within half a level of exact arithmetic")
-        void plane(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void plane(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight)
+                throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var random = new SplittableRandom(inWidth * 31L + outWidth);
             var picture = randomYuv16(random, inWidth, inHeight, ChromaFormat.MONOCHROME, 16, false, ColorInfo.JPEG);
             var resized = (Yuv16Picture) ImageOps.resize(picture, outWidth, outHeight, filter);
@@ -144,7 +146,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthResizeTest#referenceCases")
         @DisplayName("10-bit planes clamp to their own range and stay within half a level")
-        void tenBit(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void tenBit(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight)
+                throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var random = new SplittableRandom(inHeight * 17L + outHeight);
             var picture = randomYuv16(random, inWidth, inHeight, ChromaFormat.MONOCHROME, 10, true, ColorInfo.BT709_LIMITED);
             var resized = (Yuv16Picture) ImageOps.resize(picture, outWidth, outHeight, filter);
@@ -163,7 +166,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthResizeTest#referenceCases")
         @DisplayName("premultiplied 16-bit RGBA stays within half a level of exact arithmetic")
-        void premultiplied(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void premultiplied(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight)
+                throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var random = new SplittableRandom(inWidth * 7L + inHeight);
             var picture = randomRgba16(random, inWidth, inHeight, true);
             var resized = (Rgba16Picture) ImageOps.resize(picture, outWidth, outHeight, filter);
@@ -193,7 +197,7 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("a banded 12-bit 1080p resize matches the reference everywhere")
-        void banded() {
+        void banded() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var random = new SplittableRandom(77);
             var picture = randomYuv16(random, 1920, 1080, ChromaFormat.YUV420, 12, false, ColorInfo.BT709_LIMITED);
             var resized = (Yuv16Picture) ImageOps.resize(picture, 1280, 720, ResizeFilter.LANCZOS3);
@@ -216,7 +220,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ResizeFilter.class)
         @DisplayName("reducing the 16-bit result of a widened picture is within one level of the 8-bit result")
-        void widened(ResizeFilter filter) {
+        void widened(ResizeFilter filter) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var random = new SplittableRandom(filter.ordinal());
             for (var size : new int[][]{{57, 33, 20, 41}, {64, 48, 32, 24}, {20, 15, 47, 39}}) {
                 var rgba = Pictures.randomRgba(random, size[0], size[1], true);
@@ -273,7 +278,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ResizeFilter.class)
         @DisplayName("a 65536-level ramp stays monotonic and keeps every level when reduced and enlarged")
-        void ramp(ResizeFilter filter) {
+        void ramp(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var ramp = ramp();
             var reduced = (Yuv16Picture) ImageOps.resize(ramp, 12000, 4, filter);
             var margin = 8;
@@ -328,7 +334,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ResizeFilter.class, mode = EnumSource.Mode.EXCLUDE, names = "NEAREST")
         @DisplayName("transparent color never bleeds into visible 16-bit pixels")
-        void noBleeding(ResizeFilter filter) {
+        void noBleeding(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Rgba16Picture.allocate(64, 48, true);
             for (var y = 0; y < 48; y++) {
                 for (var x = 0; x < 64; x++) {
@@ -354,7 +361,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0} {1} -> {2}")
         @MethodSource("com.github.auties00.smalt.image.ops.ResizeTest#filtersAndSizes")
         @DisplayName("constant 16-bit pictures stay exactly constant")
-        void constant(ResizeFilter filter, int in, int out) {
+        void constant(ResizeFilter filter, int in, int out) throws MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var inHeight = Math.max(1, 1000 / Math.max(in, out));
             var outHeight = Math.max(1, inHeight * 3 / 2);
             for (var alpha : new boolean[]{false, true}) {
@@ -395,7 +403,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("huge premultiplied vertical reductions accumulate in chunks exactly like the row ring")
-        void chunked() {
+        void chunked() throws MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException.LimitExceeded {
             var random = new SplittableRandom(10);
             var wide = randomRgba16(random, 2000, 4000, true);
             var narrow = (Rgba16Picture) ImageOps.crop(wide, 0, 0, 24, 4000);
@@ -413,7 +422,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("pictures without alpha get opaque alpha, nearest copies samples exactly")
-        void opaqueAndNearest() {
+        void opaqueAndNearest() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(6);
             var picture = randomRgba16(random, 30, 20, true);
             var opaque = Rgba16Picture.of(30, 20, picture.stride(), picture.pixels(), false);
@@ -458,7 +468,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ResizeFilter.class, mode = EnumSource.Mode.EXCLUDE, names = "NEAREST")
         @DisplayName("a black and white checkerboard halves to sRGB 188 in linear light and 128 otherwise")
-        void checkerboard(ResizeFilter filter) {
+        void checkerboard(ResizeFilter filter) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var board = checkerboard(64);
             var options = ResizeOptions.builder().filter(filter).linearLight(true).build();
             var linear = (RgbaPicture) ImageOps.resize(board, 32, 32, options);
@@ -486,7 +497,7 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("planar pictures resample in linear light and keep their layout and color")
-        void planar() {
+        void planar() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
             var board = ImageOps.toYuv(checkerboard(64), ChromaFormat.YUV444, ColorInfo.JPEG);
             var linear = (YuvPicture) ImageOps.resize(board, 32, 32, LINEAR);
             assertEquals(ChromaFormat.YUV444, linear.chromaFormat());
@@ -507,7 +518,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("planar pictures with alpha keep the chroma of visible pixels next to transparent ones")
-        void planarAlpha() {
+        void planarAlpha() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             // red is visible up to column 4; the box halving makes output column 2 half-covered red and column 3
             // transparent, and both share one 4:2:0 chroma sample
             var rgba = RgbaPicture.allocate(16, 4, true);
@@ -543,7 +555,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("16-bit RGBA in linear light matches a double-precision reference")
-        void reference16() {
+        void reference16() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(5);
             for (var alpha : new boolean[]{false, true}) {
                 var picture = randomRgba16(random, 61, 47, alpha);
@@ -596,7 +609,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("8-bit RGBA in linear light matches a double-precision reference")
-        void reference() {
+        void reference() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(21);
             for (var alpha : new boolean[]{false, true}) {
                 var picture = Pictures.randomRgba(random, 61, 47, alpha);
@@ -642,7 +656,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("planar pictures whose matrix needs the transfer function resample directly and in linear light")
-        void transferMatrix() {
+        void transferMatrix() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var color = new ColorInfo(com.github.auties00.smalt.image.MatrixCoefficients.ICTCP,
                     com.github.auties00.smalt.image.ColorRange.LIMITED, com.github.auties00.smalt.image.ColorPrimaries.BT2020,
                     com.github.auties00.smalt.image.TransferCharacteristics.PQ);
@@ -660,7 +675,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("nearest ignores linear light and opaque pictures stay opaque")
-        void nearest() {
+        void nearest() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(3), 40, 30, false);
             var options = ResizeOptions.builder().filter(ResizeFilter.NEAREST).linearLight(true).build();
             assertArrayEquals(Pictures.tight((RgbaPicture) ImageOps.resize(picture, 13, 17, ResizeFilter.NEAREST)),
@@ -713,7 +729,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("16-bit gray planes reach at least 60 dB against ffmpeg's scaler")
-        void gray16(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
+        void gray16(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var raw = Pictures.testsrc(inWidth, inHeight, "gray16le");
             var plane = fromLittleEndian(raw, 0, inWidth * inHeight);
             var picture = Yuv16Picture.builder().size(inWidth, inHeight).chromaFormat(ChromaFormat.MONOCHROME).bitDepth(16)
@@ -731,7 +748,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("10-bit 4:2:0 pictures reach at least 50 dB against ffmpeg's scaler")
-        void yuv420p10(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
+        void yuv420p10(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var raw = Pictures.testsrc(inWidth, inHeight, "yuv420p10le");
             var lumaCount = inWidth * inHeight;
             var chromaCount = (inWidth / 2) * (inHeight / 2);
@@ -763,7 +781,8 @@ class HighDepthResizeTest {
     class Results {
         @Test
         @DisplayName("every resampling operation keeps 16 bits, and the size of the input returns it")
-        void depthKept() {
+        void depthKept() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var random = new SplittableRandom(5);
             var rgba = randomRgba16(random, 50, 40, true);
             var yuv = randomYuv16(random, 50, 40, ChromaFormat.YUV422, 12, false, ColorInfo.BT709_LIMITED);

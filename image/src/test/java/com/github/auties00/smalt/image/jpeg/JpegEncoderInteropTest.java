@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -57,7 +58,8 @@ class JpegEncoderInteropTest {
         @ParameterizedTest(name = "{0} {1}x{2} predictor {3}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegEncoderInteropTest#planarCases")
         @DisplayName("lossless planar pictures decode to their planes")
-        void lossless(ChromaFormat format, int width, int height, int predictor) throws IOException {
+        void lossless(ChromaFormat format, int width, int height, int predictor) throws IOException,
+                MediaException.Unsupported, MediaException.CapacityExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var random = new Random(width * 131L + height * 7L + predictor + format.ordinal());
             var picture = YuvPicture.allocate(width, height, format, false, ColorInfo.JPEG);
@@ -85,7 +87,7 @@ class JpegEncoderInteropTest {
         @ParameterizedTest(name = "predictor {0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegEncoderInteropTest#predictors")
         @DisplayName("16-bit gray pictures decode to their samples")
-        void deepGray(int predictor) throws IOException {
+        void deepGray(int predictor) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var random = new Random(predictor);
             var picture = Yuv16Picture.allocate(29, 13, ChromaFormat.MONOCHROME, 16, false, ColorInfo.JPEG);
@@ -135,7 +137,8 @@ class JpegEncoderInteropTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegEncoderInteropTest#inkCases")
         @DisplayName("CMYK and YCCK files decode to the pixels Smalt decodes")
-        void inks(ColorSpace space, JpegEncoderOptions options) throws IOException, InterruptedException {
+        void inks(ColorSpace space, JpegEncoderOptions options) throws IOException, MediaException.Unsupported,
+                MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.DJPEG);
             var random = new Random(options.hashCode());
             var rgba = RgbaPicture.allocate(37, 21, false);

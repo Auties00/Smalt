@@ -72,7 +72,7 @@ class CafTest {
         return MuxSupport.toMemory(List.of(input.tracks().getFirst()), input.order(), CafMuxer::new);
     }
 
-    static ContainerProbe.Demuxed read(byte[] file) throws IOException, InterruptedException {
+    static ContainerProbe.Demuxed read(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new CafDemuxer(MediaSource.of(file))) {
             return ContainerProbe.demuxAll(demuxer);
         }

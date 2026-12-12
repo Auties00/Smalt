@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
 import com.github.auties00.smalt.audio.aac.internal.AacKernels;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Tolerance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -71,7 +72,7 @@ class TimeWarpedSynthesisTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @CsvSource({"1024, 12345", "768, 777"})
     @DisplayName("matches the reference software over random sequences, shapes and warps")
-    void matchesReference(int length, int seed) throws IOException {
+    void matchesReference(int length, int seed) throws IOException, MediaException.Malformed {
         var expected = reference("tw-" + length + ".f32");
         var frames = expected.length / length;
         assertEquals(16, frames);
@@ -106,7 +107,7 @@ class TimeWarpedSynthesisTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @CsvSource({"1024, 4242", "768, 99"})
     @DisplayName("without warp data, equals the plain filterbank of the sine window half a frame later")
-    void unwarpedLagsPlainFilterbank(int length, int seed) {
+    void unwarpedLagsPlainFilterbank(int length, int seed) throws MediaException.Malformed {
         var frames = 24;
         var imdct = new Imdct(AacKernels.INSTANCE);
         var plain = new FdSynthesis(length, imdct);
@@ -153,7 +154,7 @@ class TimeWarpedSynthesisTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @CsvSource({"1024, 2026", "768, 1108"})
     @DisplayName("matches the reference software across transitions to and from linear prediction domain frames")
-    void matchesReferenceAcrossLpdTransitions(int length, int seed) throws IOException {
+    void matchesReferenceAcrossLpdTransitions(int length, int seed) throws IOException, MediaException.Malformed {
         var expected = reference("tw-lpd-" + length + ".f32");
         var synthesis = new TimeWarpedSynthesis(length);
         var channel = new TimeWarpedSynthesis.State(length);
@@ -235,7 +236,7 @@ class TimeWarpedSynthesisTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @CsvSource({"1024", "768"})
     @DisplayName("add a frame's right half once when a linear prediction domain frame fails after completing it")
-    void finishedPastIsAddedOnce(int length) {
+    void finishedPastIsAddedOnce(int length) throws MediaException.Malformed {
         var expected = shortFrames(length, false);
         var actual = shortFrames(length, true);
         var energy = 0.0;
@@ -250,7 +251,7 @@ class TimeWarpedSynthesisTest {
      * Decodes three frames of eight short windows, whose right half {@code finishPast} does not window, optionally
      * completing the first one's right half before the second, as a failed linear prediction domain frame does.
      */
-    private static float[] shortFrames(int length, boolean finishFirst) {
+    private static float[] shortFrames(int length, boolean finishFirst) throws MediaException.Malformed {
         state = 4242;
         var synthesis = new TimeWarpedSynthesis(length);
         var channel = new TimeWarpedSynthesis.State(length);

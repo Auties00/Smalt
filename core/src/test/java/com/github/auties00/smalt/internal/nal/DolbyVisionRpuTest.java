@@ -59,7 +59,7 @@ class DolbyVisionRpuTest {
     class Mappings {
         @Test
         @DisplayName("hold IEEE 754 coefficients of coefficient_data_type 1 in units of 1/2^32, as ffmpeg reads them")
-        void floating() {
+        void floating() throws MediaException.Malformed {
             var data = DolbyVisionRpus.of(Kind.PROFILE_8).fixedPoint().rpu();
             var mapping = DolbyVisionRpu.parse(data, 0, data.length).mapping();
             assertEquals(32, mapping.denominatorBits());
@@ -70,7 +70,7 @@ class DolbyVisionRpuTest {
 
         @Test
         @DisplayName("hold the curves of a real profile 5 RPU")
-        void real() throws IOException {
+        void real() throws IOException, MediaException.Malformed {
             var file = Files.readAllBytes(Conformance.vector("dovi-tool-profile5.bin"));
             var unescaped = NalUnits.unescape(file, 4, file.length - 4);
             var rpu = DolbyVisionRpu.parse(unescaped, 0, unescaped.length);
@@ -91,7 +91,7 @@ class DolbyVisionRpuTest {
 
         @Test
         @DisplayName("name the mapping an RPU reuses and have no curves of their own")
-        void reuse() {
+        void reuse() throws MediaException.Malformed {
             var data = DolbyVisionRpus.of(Kind.PROFILE_5).reusePrevious(7).rpu();
             var rpu = DolbyVisionRpu.parse(data, 0, data.length);
             assertNull(rpu.mapping());
@@ -102,7 +102,7 @@ class DolbyVisionRpuTest {
 
         @Test
         @DisplayName("keep display management identifiers, and no matrices when compressed")
-        void management() {
+        void management() throws MediaException.Malformed {
             var data = DolbyVisionRpus.of(Kind.PROFILE_8).displayManagementIds(4, 2).compressedDm().rpu();
             var management = DolbyVisionRpu.parse(data, 0, data.length).displayManagement();
             assertEquals(4, management.affectedId());
@@ -119,7 +119,7 @@ class DolbyVisionRpuTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Kind.class)
         @DisplayName("derive the profile and the enhancement layer from the header and the NLQ parameters")
-        void profiles(Kind kind) {
+        void profiles(Kind kind) throws MediaException.Malformed {
             var rpu = DolbyVisionRpu.parse(DolbyVisionRpus.of(kind).rpu(), 0, DolbyVisionRpus.of(kind).rpu().length);
             var expectedProfile = switch (kind) {
                 case PROFILE_4 -> 4;
@@ -151,7 +151,7 @@ class DolbyVisionRpuTest {
 
         @Test
         @DisplayName("read MMR chroma pieces, compressed display management data and CM v4.0 blocks")
-        void variants() {
+        void variants() throws MediaException.Malformed {
             var data = DolbyVisionRpus.of(Kind.PROFILE_8).chromaMmr().compressedDm().cmV40().rpu();
             var rpu = DolbyVisionRpu.parse(data, 0, data.length);
             assertEquals(8, rpu.profile());
@@ -164,7 +164,7 @@ class DolbyVisionRpuTest {
 
         @Test
         @DisplayName("read fixed-point coefficients, whose zero NLQ is a full enhancement layer as libdovi reports it")
-        void fixedPoint() {
+        void fixedPoint() throws MediaException.Malformed {
             for (var kind : Kind.values()) {
                 var data = DolbyVisionRpus.of(kind).fixedPoint().chromaMmr().rpu();
                 var rpu = DolbyVisionRpu.parse(data, 0, data.length);
@@ -180,7 +180,7 @@ class DolbyVisionRpuTest {
 
         @Test
         @DisplayName("reports an RPU that reuses the previous mapping as having no enhancement layer of its own")
-        void reuse() {
+        void reuse() throws MediaException.Malformed {
             var data = DolbyVisionRpus.of(Kind.PROFILE_7_FEL).reusePrevious().rpu();
             var rpu = DolbyVisionRpu.parse(data, 0, data.length);
             assertTrue(rpu.previousReused());
@@ -190,7 +190,7 @@ class DolbyVisionRpuTest {
 
         @Test
         @DisplayName("parses the escaped RPU of an HEVC NAL unit of type 62 like the unescaped RPU")
-        void hevcNal() {
+        void hevcNal() throws MediaException.Malformed {
             for (var frame = 0; frame < 32; frame++) {
                 var writer = DolbyVisionRpus.of(Kind.PROFILE_5).chromaMmr().frame(frame);
                 var raw = writer.rpu();
@@ -205,7 +205,7 @@ class DolbyVisionRpuTest {
 
         @Test
         @DisplayName("ignores trailing zero bytes after the terminator")
-        void trailingZeros() {
+        void trailingZeros() throws MediaException.Malformed {
             var data = Arrays.copyOf(DolbyVisionRpus.of(Kind.PROFILE_8).rpu(), DolbyVisionRpus.of(Kind.PROFILE_8).rpu().length + 5);
             assertEquals(8, DolbyVisionRpu.parse(data, 0, data.length).profile());
         }
@@ -314,7 +314,7 @@ class DolbyVisionRpuTest {
         @MethodSource("vectors")
         @DisplayName("match the fields dovi_tool reports")
         void vector(String name, int profile, String layer, boolean fullRange, int signalDepth, int minPq, int maxPq,
-                    List<Integer> v29, List<Integer> v40) throws IOException {
+                    List<Integer> v29, List<Integer> v40) throws IOException, MediaException.Malformed {
             var file = Files.readAllBytes(Conformance.vector("dovi-tool-" + name));
             // dovi_tool stores each RPU after a four-byte start code, with its emulation prevention bytes
             assertEquals(1, file[3]);

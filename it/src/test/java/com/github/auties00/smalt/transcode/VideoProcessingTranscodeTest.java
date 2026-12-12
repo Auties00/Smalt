@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -18,6 +19,7 @@ import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleStyle;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
@@ -67,7 +69,7 @@ class VideoProcessingTranscodeTest {
     }
 
     /** Decodes every frame with Smalt at full depth and maps it to 8-bit RGBA. */
-    static List<RgbaPicture> frames(Path file, Function<com.github.auties00.smalt.image.Picture, RgbaPicture> map)
+    static List<RgbaPicture> frames(Path file, Throwing.Function<com.github.auties00.smalt.image.Picture, RgbaPicture> map)
             throws Exception {
         var frames = new ArrayList<RgbaPicture>();
         try (var reader = VideoReader.open(MediaSource.of(file), VideoDecoderOptions.builder().highBitDepth(true)
@@ -112,13 +114,15 @@ class VideoProcessingTranscodeTest {
     }
 
     /** The picture as the encoder's 4:2:0 BT.709 Y'CbCr renders it, which the comparisons hold the output to. */
-    static RgbaPicture subsampled(RgbaPicture picture) {
+    static RgbaPicture subsampled(RgbaPicture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return ImageOps.toRgba(ImageOps.toYuv(picture, com.github.auties00.smalt.image.ChromaFormat.YUV420,
                 ColorInfo.BT709_LIMITED));
     }
 
     /** The picture at full chroma resolution, each chroma sample replicated as the color conversion does. */
-    static com.github.auties00.smalt.image.Picture replicated(com.github.auties00.smalt.image.Picture picture) {
+    static com.github.auties00.smalt.image.Picture replicated(com.github.auties00.smalt.image.Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var color = ((com.github.auties00.smalt.image.Yuv16Picture) picture).color();
         return ImageOps.toYuv16(ImageOps.toRgba16(picture, com.github.auties00.smalt.image.ops.ChromaUpsampling.NEAREST),
                 com.github.auties00.smalt.image.ChromaFormat.YUV444, color, 16);
@@ -402,7 +406,7 @@ class VideoProcessingTranscodeTest {
     @Nested
     @DisplayName("overlays")
     class Overlays {
-        static SubtitleFont font() throws IOException {
+        static SubtitleFont font() throws IOException, MediaException {
             try (var stream = VideoProcessingTranscodeTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/subtitle/smalt-test.ttf")) {
                 return SubtitleFont.of(stream.readAllBytes());

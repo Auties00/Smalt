@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.opus;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.VorbisChannelOrder;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
@@ -73,7 +74,7 @@ class OpusPacketLossGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("traces")
     @DisplayName("conceals and rebuilds lost packets like the libopus multistream and projection decoders")
-    void lossTrace(String line) throws IOException {
+    void lossTrace(String line) throws IOException, MediaException {
         var t = line.split(" ");
         var f = (t[1] + " " + CONFIGS.get(t[1])).split(" ");
         var bitstream = new ByteArrayOutputStream();
@@ -135,7 +136,7 @@ class OpusPacketLossGoldenTest {
 
     @Test
     @DisplayName("produces spans longer than 120 ms and rebuilds from a packet longer than the span")
-    void longSpans() throws IOException {
+    void longSpans() throws IOException, MediaException {
         var f = ("p9_voip_fec " + CONFIGS.get("p9_voip_fec")).split(" ");
         var packets = OpusProjectionGoldenTest.encode(f, 6 * 1275 + 12 + 2, new ByteArrayOutputStream());
         var head = new OpusEncoder(OpusMultistreamGoldenTest.options(f)).codecConfig().orElseThrow();

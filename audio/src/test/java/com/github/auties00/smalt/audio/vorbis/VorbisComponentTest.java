@@ -62,7 +62,7 @@ class VorbisComponentTest {
         }
     }
 
-    private static Codebook scalar(int... lengths) {
+    private static Codebook scalar(int... lengths) throws MediaException.Malformed, MediaException.LimitExceeded {
         var bytes = new byte[lengths.length];
         for (var i = 0; i < lengths.length; i++) {
             bytes[i] = (byte) lengths[i];
@@ -75,7 +75,7 @@ class VorbisComponentTest {
     class Huffman {
         @Test
         @DisplayName("assigns the codewords of the specification's example (section 3.2.1)")
-        void specificationExample() {
+        void specificationExample() throws MediaException.Malformed, MediaException.LimitExceeded {
             int[] lengths = {2, 4, 4, 4, 4, 2, 3, 3};
             assertArrayEquals(new String[]{"00", "0100", "0101", "0110", "0111", "10", "110", "111"}, codewords(lengths));
             var book = scalar(lengths);
@@ -93,7 +93,7 @@ class VorbisComponentTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
         @DisplayName("round-trips random complete codes, including codewords up to 24 bits")
-        void randomCodes(int seed) {
+        void randomCodes(int seed) throws MediaException.Malformed, MediaException.LimitExceeded {
             var random = new Random(seed);
             var lengths = VorbisStreamBuilder.randomLengths(random, 2 + random.nextInt(3000));
             var codes = codewords(lengths);
@@ -113,7 +113,7 @@ class VorbisComponentTest {
 
         @Test
         @DisplayName("maps sparse entries to their original entry numbers")
-        void sparse() {
+        void sparse() throws MediaException.Malformed, MediaException.LimitExceeded {
             int[] lengths = {0, 1, 0, 0, 2, 2, 0};
             var book = scalar(lengths);
             var writer = new LsbBitWriter();
@@ -129,7 +129,7 @@ class VorbisComponentTest {
 
         @Test
         @DisplayName("reads a single-entry book as one bit of either value (errata 20150226)")
-        void singleEntry() {
+        void singleEntry() throws MediaException.Malformed, MediaException.LimitExceeded {
             var book = scalar(0, 0, 1, 0);
             var reader = new BitReader(new byte[]{(byte) 0b10110010});
             for (var i = 0; i < 8; i++) {
@@ -140,7 +140,7 @@ class VorbisComponentTest {
 
         @Test
         @DisplayName("reports end-of-packet for a codeword crossing the end and for every read after it")
-        void endOfPacket() {
+        void endOfPacket() throws MediaException.Malformed, MediaException.LimitExceeded {
             int[] lengths = {1, 2, 3, 3};
             var book = scalar(lengths);
             var writer = new LsbBitWriter();
@@ -158,7 +158,7 @@ class VorbisComponentTest {
 
         @Test
         @DisplayName("reports end-of-packet for every read of a book without used entries")
-        void empty() {
+        void empty() throws MediaException.Malformed, MediaException.LimitExceeded {
             var book = scalar(0, 0, 0);
             assertEquals(-1, book.decode(new BitReader(new byte[]{0, 0})));
         }
@@ -200,7 +200,8 @@ class VorbisComponentTest {
 
         @Test
         @DisplayName("expands lattice (type 1) and explicit (type 2) lookups with and without sequence_p")
-        void vectors() {
+        void vectors() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var lattice = new VorbisStreamBuilder.Book(2, new int[9]);
             Arrays.fill(lattice.lengths, 4);
             lattice.lengths = VorbisStreamBuilder.randomLengths(new Random(1), 9);
@@ -225,7 +226,8 @@ class VorbisComponentTest {
             assertArrayEquals(new float[]{-1, -1.5f, -1.5f, 0.5f, 1.5f, 3, 2, 4.5f, 3.5f}, parse(explicit).values);
         }
 
-        private Codebook parse(VorbisStreamBuilder.Book book) {
+        private Codebook parse(VorbisStreamBuilder.Book book) throws MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var stream = new VorbisStreamBuilder();
             stream.books.add(book);
             var setup = stream.setup();
@@ -282,7 +284,7 @@ class VorbisComponentTest {
 
     @Test
     @DisplayName("splits Xiph lacing with multi-byte sizes")
-    void lacing() {
+    void lacing() throws MediaException.Malformed {
         var first = new byte[600];
         var second = new byte[255];
         var third = new byte[3];

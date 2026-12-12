@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SourceReaderTest {
     @Test
     @DisplayName("reads big- and little-endian integers of every width")
-    void integers() throws IOException, InterruptedException {
+    void integers() throws IOException, MediaException.Malformed, InterruptedException {
         var data = new byte[]{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, (byte) 0xFF, (byte) 0xFE,
                 (byte) 0xFD, (byte) 0xFC, (byte) 0xFB, (byte) 0xFA, (byte) 0xF9, (byte) 0xF8};
         var reader = new SourceReader(MediaSource.of(data));
@@ -41,7 +41,7 @@ class SourceReaderTest {
 
     @Test
     @DisplayName("stays correct across buffer refills and seeks outside the buffer")
-    void refillsAndSeeks() throws IOException, InterruptedException {
+    void refillsAndSeeks() throws IOException, MediaException.Malformed, InterruptedException {
         var data = new byte[100_000];
         new Random(7).nextBytes(data);
         var reader = new SourceReader(MediaSource.of(data), 16);
@@ -61,7 +61,7 @@ class SourceReaderTest {
 
     @Test
     @DisplayName("fails with Malformed when a value runs past the end")
-    void truncation() throws IOException, InterruptedException {
+    void truncation() throws IOException, MediaException.Malformed, InterruptedException {
         var reader = new SourceReader(MediaSource.of(new byte[]{1, 2, 3}));
         reader.u16be();
         assertThrows(MediaException.Malformed.class, reader::u16be);
@@ -69,7 +69,8 @@ class SourceReaderTest {
 
     @Test
     @DisplayName("bounds byte-array reads by the caller's limit and the remaining input")
-    void boundedBytes() throws IOException, InterruptedException {
+    void boundedBytes() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var reader = new SourceReader(MediaSource.of(new byte[10]));
         assertThrows(MediaException.LimitExceeded.class, () -> reader.bytes(9, 8));
         assertThrows(MediaException.Malformed.class, () -> reader.bytes(11, 100));

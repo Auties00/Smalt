@@ -386,7 +386,7 @@ class FlacDecoderTest {
             return frame;
         }
 
-        static FlacDecoder decoder() {
+        static FlacDecoder decoder() throws MediaException {
             return new FlacDecoder(track(FlacFrameBuilder.config(16, 4096, 44100, 1, 16, 0)));
         }
 
@@ -485,7 +485,7 @@ class FlacDecoderTest {
 
         @Test
         @DisplayName("reject frames that disagree with STREAMINFO or defer to an absent one")
-        void streamInfo() {
+        void streamInfo() throws MediaException {
             var frame = validFrame();
             var stereoInfo = new FlacDecoder(track(FlacFrameBuilder.config(16, 4096, 44100, 2, 16, 0)));
             assertThrows(MediaException.Malformed.class, () -> Codecs.decode(stereoInfo, packet(frame), buffer -> {
@@ -529,7 +529,7 @@ class FlacDecoderTest {
     class IndependentOptions {
         @Test
         @DisplayName("apply their limits and ignore the preferred sample rate")
-        void limits() {
+        void limits() throws MediaException {
             var stereo = track(FlacFrameBuilder.config(4096, 4096, 44100, 2, 16, 0));
             var decoder = new FlacDecoder(stereo, AudioDecoderOptions.builder().preferredSampleRate(8000).build());
             assertEquals(2, decoder.layout().channels());

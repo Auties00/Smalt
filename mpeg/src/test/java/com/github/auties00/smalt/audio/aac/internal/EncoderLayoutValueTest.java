@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class EncoderLayoutValueTest {
     @Test
     @DisplayName("compare every component, the arrays by content")
-    void contract() {
+    void contract() throws Exception {
         var pce = EncoderLayout.of(new ChannelLayout(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT,
                 Speaker.BACK_CENTER)), 48000).orElseThrow().programConfig();
         assertNotNull(pce, "a layout no channel configuration expresses is coded with a program config element");

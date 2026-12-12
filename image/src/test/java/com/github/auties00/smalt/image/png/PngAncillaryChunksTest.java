@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.png.PngAncillaryChunks.Background;
 import com.github.auties00.smalt.image.png.PngAncillaryChunks.Equation;
 import com.github.auties00.smalt.image.png.PngAncillaryChunks.ImageOffset;
@@ -54,7 +55,7 @@ class PngAncillaryChunksTest {
         return directory;
     }
 
-    private static PngAncillaryChunks read(byte[] png) throws IOException, InterruptedException {
+    private static PngAncillaryChunks read(byte[] png) throws IOException, MediaException, InterruptedException {
         return PngDecoder.readAncillaryChunks(MediaSource.of(png));
     }
 
@@ -125,7 +126,7 @@ class PngAncillaryChunksTest {
     class Suite {
         @Test
         @DisplayName("bKGD, sBIT and tIME equal exiftool's reading of every valid image")
-        void textualChunks() throws IOException, InterruptedException {
+        void textualChunks() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var names = PngSuiteTest.valid().toList();
             var files = new ArrayList<Path>();
@@ -156,7 +157,7 @@ class PngAncillaryChunksTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"ps1n0g08", "ps1n2c16", "ps2n0g08", "ps2n2c16"})
         @DisplayName("sPLT equals the chunk exiftool extracts, parsed by its layout")
-        void suggestedPalette(String name) throws IOException, InterruptedException {
+        void suggestedPalette(String name) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var file = write(name + ".png", PngSuiteTest.file(name));
             var raw = exiftoolBinary(file, "SuggestedPalette");
@@ -189,7 +190,7 @@ class PngAncillaryChunksTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"ch1n3p04", "ch2n3p08"})
         @DisplayName("hIST equals the chunk exiftool extracts, one count per palette entry")
-        void histogram(String name) throws IOException, InterruptedException {
+        void histogram(String name) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var file = write(name + ".png", PngSuiteTest.file(name));
             var raw = exiftoolBinary(file, "PaletteHistogram");
@@ -203,7 +204,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("an image without these chunks reports none")
-        void empty() throws IOException, InterruptedException {
+        void empty() throws IOException, MediaException, InterruptedException {
             var chunks = read(PngSuiteTest.file("basn2c08"));
             assertTrue(chunks.isEmpty(), chunks.toString());
         }
@@ -266,7 +267,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("oFFs, pCAL, sCAL and sTER are read as stored")
-        void read() throws IOException, InterruptedException {
+        void read() throws IOException, MediaException, InterruptedException {
             var chunks = PngAncillaryChunksTest.read(file);
             assertEquals(new ImageOffset(-5, 70000, OffsetUnit.MICROMETER), chunks.offset().orElseThrow());
             var calibration = chunks.pixelCalibration().orElseThrow();
@@ -279,7 +280,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("exiftool reads the same sCAL and sTER values")
-        void againstExiftool() throws IOException, InterruptedException {
+        void againstExiftool() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var path = write("extensions.png", file);
             var tags = exiftool(List.of(path), "SubjectUnits#", "SubjectPixelWidth", "SubjectPixelHeight",
@@ -325,7 +326,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("invalid extension chunks are ignored")
-        void invalid() throws IOException, InterruptedException {
+        void invalid() throws IOException, MediaException, InterruptedException {
             var chunks = PngAncillaryChunksTest.read(png(2, 8, List.of(
                     chunk("oFFs", bytes(i32(1), i32(2), 2)),
                     chunk("pCAL", bytes("x", 0, i32(5), i32(5), 0, 2, "", 0, "1", 0, "2")),
@@ -339,7 +340,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("these chunks after the image data are ignored")
-        void afterImageData() throws IOException, InterruptedException {
+        void afterImageData() throws IOException, MediaException, InterruptedException {
             var chunks = PngAncillaryChunksTest.read(png(2, 8, List.of(), List.of(chunk("oFFs", bytes(i32(1), i32(2),
                     0)), chunk("sTER", bytes(0)))));
             assertTrue(chunks.isEmpty());
@@ -351,7 +352,7 @@ class PngAncillaryChunksTest {
     class Core {
         @Test
         @DisplayName("tIME is read wherever it is, including a leap second")
-        void time() throws IOException, InterruptedException {
+        void time() throws IOException, MediaException, InterruptedException {
             var stored = bytes(0x07, 0xE8, 2, 29, 23, 59, 60);
             var chunks = read(png(0, 8, List.of(), List.of(chunk("tIME", stored))));
             var time = chunks.modificationTime().orElseThrow();
@@ -363,7 +364,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("the first of each chunk wins, and sPLT repeats only under distinct names")
-        void duplicates() throws IOException, InterruptedException {
+        void duplicates() throws IOException, MediaException, InterruptedException {
             var chunks = read(png(0, 8, List.of(
                     chunk("bKGD", bytes(0, 7)), chunk("bKGD", bytes(0, 9)),
                     chunk("sPLT", bytes("a", 0, 8, 1, 2, 3, 4, 0, 5)),
@@ -380,7 +381,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("bKGD, sBIT and hIST follow the color type, the depth and the palette")
-        void colorTypeRules() throws IOException, InterruptedException {
+        void colorTypeRules() throws IOException, MediaException, InterruptedException {
             var palette = chunk("PLTE", bytes(1, 2, 3, 4, 5, 6));
             var indexed = read(png(3, 8, List.of(chunk("sBIT", bytes(5, 6, 7)), palette, chunk("bKGD", bytes(1)),
                     chunk("hIST", bytes(0, 10, 1, 0))), List.of()));
@@ -401,7 +402,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("a chunk with a bad CRC is ignored and a truncated tail ends the scan")
-        void damage() throws IOException, InterruptedException {
+        void damage() throws IOException, MediaException, InterruptedException {
             var files = PngFiles.create().ihdr(2, 2, 8, 0, 0).chunk("bKGD", bytes(0, 7), true)
                     .idat(PngFiles.zlib(PngFiles.unfiltered(new byte[4], 2)));
             assertTrue(read(files.iend().bytes()).isEmpty());

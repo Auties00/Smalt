@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Tolerance;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
@@ -44,7 +45,7 @@ class LcmsProofingDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("smaltProfiles")
     @DisplayName("Smalt writes the profile bytes the Little CMS outputs were computed from")
-    void smaltProfileBytes(String file, String sha256) throws IOException, NoSuchAlgorithmException {
+    void smaltProfileBytes(String file, String sha256) throws IOException, MediaException, NoSuchAlgorithmException {
         var name = file.substring(0, file.length() - ".icc".length());
         var bytes = ProofingFixtures.profile(name).toByteArray();
         var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
@@ -54,7 +55,7 @@ class LcmsProofingDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches Little CMS at 8 bits, 16 bits and in floating point")
-    void matchesLittleCms(String name, String[] row) throws IOException {
+    void matchesLittleCms(String name, String[] row) throws IOException, MediaException {
         var transform = ProofingFixtures.transform(row);
         var inputs = transform.inputChannels();
         var outputs = transform.outputChannels();
@@ -153,7 +154,7 @@ class LcmsProofingDifferentialTest {
     }
 
     // named color transforms are compared at 16 bits only, which Little CMS never optimizes
-    private static void named(String name, ColorTransform transform) throws IOException {
+    private static void named(String name, ColorTransform transform) throws IOException, MediaException {
         var colors = transform.source().namedColors().size();
         var outputs = transform.outputChannels();
         var indexes = new short[colors + 4];

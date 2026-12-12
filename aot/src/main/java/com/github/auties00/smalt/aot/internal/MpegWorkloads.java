@@ -533,7 +533,7 @@ final class MpegWorkloads {
      * @param options the encoder options, one of {@link #extendedOptions()}
      * @return the stream
      */
-    static ExtendedStream extendedStream(H264EncoderOptions options) throws MediaException {
+    static ExtendedStream extendedStream(H264EncoderOptions options) throws MediaException.LimitExceeded {
         var encoder = new H264Encoder(WIDTH, HEIGHT, options);
         var codecConfig = encoder.codecConfig().orElse(null);
         var packets = VideoStreams.encodeAll(encoder, trainingInput(options, EXTENDED_DECODED_FRAMES));
@@ -864,7 +864,7 @@ final class MpegWorkloads {
      * @param seconds the speech coded per mode, in seconds
      * @return the workload
      */
-    private static TrainingWorkload amrLossyDecode(double seconds) throws MediaException {
+    private static TrainingWorkload amrLossyDecode(double seconds) throws MediaException.Unsupported {
         var speech = SyntheticAudio.speech(8000, seconds);
         var block = new AudioBuffer(ChannelLayout.MONO, 8000, 160);
         var encoder = new AmrEncoder(AmrEncoderOptions.narrowband());
@@ -886,7 +886,7 @@ final class MpegWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload ac3LossyDecode(double seconds) throws MediaException {
+    private static TrainingWorkload ac3LossyDecode(double seconds) {
         var encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(48000, seconds), ChannelLayout.STEREO, 48000);
         encoder.close();
@@ -1100,7 +1100,7 @@ final class MpegWorkloads {
      * @param seconds the music coded in each file, in seconds
      * @return the workload
      */
-    private static TrainingWorkload iec61937(double seconds) throws MediaException {
+    private static TrainingWorkload iec61937(double seconds) {
         var music = SyntheticAudio.music(48000, seconds);
         var ac3 = new ArrayList<Packet>();
         var ac3Encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO).toBuilder().bitrate(192000)
@@ -1138,7 +1138,7 @@ final class MpegWorkloads {
      * @param seconds the music coded in each file, in seconds
      * @return the workload
      */
-    private static TrainingWorkload aacWave(double seconds) throws MediaException {
+    private static TrainingWorkload aacWave(double seconds) {
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(48000, seconds), ChannelLayout.STEREO, 48000);
         var config = encoder.codecConfig().orElseThrow();
@@ -1276,7 +1276,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload amrDecode(String name, Codec codec, double seconds)
-            throws MediaException {
+            throws MediaException.Unsupported {
         var wide = codec == Codec.AMR_WB;
         var rate = wide ? 16000 : 8000;
         var speech = SyntheticAudio.speech(rate, seconds);

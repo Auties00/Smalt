@@ -47,7 +47,7 @@ public final class EncodeMetadata {
      * @param options the encoder options of the file
      */
     public static Orientation displayOrientation(ImageEncoderOptions options)
-            throws MediaException.Unsupported {
+            throws MediaException.Unsupported.Feature {
         var explicit = options.orientation();
         if (explicit.isPresent()) {
             return explicit.get();
@@ -141,7 +141,7 @@ public final class EncodeMetadata {
      * {@link Orientation#NORMAL}
      */
     public static Picture upright(Picture picture, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
         return ImageOps.orient(picture, displayOrientation(options));
     }
 
@@ -153,7 +153,7 @@ public final class EncodeMetadata {
      * @throws MediaException.Unsupported if the options mean the frames to display turned
      */
     public static void requireUpright(ImageEncoderOptions options, String format)
-            throws MediaException.Unsupported {
+            throws MediaException.Unsupported.Feature {
         var orientation = displayOrientation(options);
         if (orientation != Orientation.NORMAL) {
             throw new MediaException.Unsupported.Feature(format, "an animation cannot record the orientation "
@@ -239,8 +239,8 @@ public final class EncodeMetadata {
      * {@link #checkProfile(Picture, ColorProfile)} checks
      */
     public static Prepared color(Picture picture, ImageEncoderOptions options,
-                                 BiPredicate<ColorProfile, Picture> records) throws MediaException.Unsupported,
-                                         MediaException.LimitExceeded, MediaException.CapacityExceeded {
+                                 BiPredicate<ColorProfile, Picture> records) throws MediaException.CapacityExceeded,
+            MediaException.LimitExceeded, MediaException.Unsupported {
         var profile = options.colorProfile().orElse(null);
         if (profile == null) {
             return new Prepared(picture, null);
@@ -271,8 +271,8 @@ public final class EncodeMetadata {
      * @return the converted picture, an RGBA picture of the input's depth, or {@code picture} itself when the
      * profile is sRGB or cannot be applied
      */
-    public static Picture toSrgb(Picture picture, ColorProfile profile) throws MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded {
+    public static Picture toSrgb(Picture picture, ColorProfile profile) throws MediaException.CapacityExceeded,
+            MediaException.LimitExceeded, MediaException.Unsupported {
         var image = new DecodedImage(picture, ImageFormat.PNG, Orientation.NORMAL, picture.width(), picture.height(),
                 Optional.empty(), Optional.empty(), Optional.of(profile));
         try {
@@ -319,7 +319,7 @@ public final class EncodeMetadata {
      * @throws MediaException.LimitExceeded if a tag of a profile exceeds the limits it was parsed under
      */
     public static ColorTransform encoderTransform(ColorProfile source, ColorProfile target)
-            throws MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, MediaException.Unsupported {
         try {
             return ColorTransform.create(source, target);
         } catch (MediaException.Malformed exception) {

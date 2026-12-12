@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
@@ -80,7 +81,7 @@ class OrientationTest {
         @ParameterizedTest(name = "{0} {1}x{2}")
         @MethodSource("com.github.auties00.smalt.image.ops.OrientationTest#orientationsAndSizes")
         @DisplayName("RGBA pictures move every pixel where EXIF says")
-        void rgba(Orientation orientation, int width, int height) {
+        void rgba(Orientation orientation, int width, int height) throws MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(width * 31L + height), width, height, true);
             var oriented = (RgbaPicture) ImageOps.orient(picture, orientation);
             var swap = orientation.swapsDimensions();
@@ -93,7 +94,7 @@ class OrientationTest {
         @ParameterizedTest(name = "{0} {1}x{2}")
         @MethodSource("com.github.auties00.smalt.image.ops.OrientationTest#orientationsAndSizes")
         @DisplayName("planar pictures transform every plane, in every layout")
-        void yuv(Orientation orientation, int width, int height) {
+        void yuv(Orientation orientation, int width, int height) throws MediaException.CapacityExceeded {
             for (var format : ChromaFormat.values()) {
                 var picture = Pictures.randomYuv(new SplittableRandom(width * 7L + height), width, height, format, true, ColorInfo.JPEG);
                 var oriented = (YuvPicture) ImageOps.orient(picture, orientation);
@@ -140,7 +141,7 @@ class OrientationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("applying a transform then its inverse restores the picture")
-        void inverse(Orientation orientation) {
+        void inverse(Orientation orientation) throws MediaException.CapacityExceeded, MediaException.Unsupported {
             var random = new SplittableRandom(orientation.ordinal());
             for (var size : SIZES) {
                 var rgba = Pictures.randomRgba(random, size[0], size[1], false);
@@ -160,14 +161,14 @@ class OrientationTest {
 
         @Test
         @DisplayName("NORMAL returns the input")
-        void normal() {
+        void normal() throws MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(1), 3, 2, false);
             assertSame(picture, ImageOps.orient(picture, Orientation.NORMAL));
         }
 
         @Test
         @DisplayName("four quarter turns compose to the identity")
-        void fourTurns() {
+        void fourTurns() throws MediaException.CapacityExceeded {
             var picture = Pictures.randomYuv(new SplittableRandom(2), 37, 21, ChromaFormat.YUV420, false, ColorInfo.JPEG);
             var turned = ImageOps.orient(picture, Orientation.ROTATE_90);
             turned = ImageOps.orient(turned, Orientation.ROTATE_90);
@@ -198,7 +199,7 @@ class OrientationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("matches ffmpeg exactly on RGBA, gray, 4:2:0 and 4:4:4 at odd sizes")
-        void matches(Orientation orientation) throws IOException {
+        void matches(Orientation orientation) throws IOException, MediaException.CapacityExceeded {
             var width = 67;
             var height = 45;
             var rgbaRaw = Pictures.testsrc(width, height, "rgba");

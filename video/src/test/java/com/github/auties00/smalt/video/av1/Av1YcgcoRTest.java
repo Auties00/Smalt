@@ -16,6 +16,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -473,13 +474,13 @@ class Av1YcgcoRTest {
         return frames;
     }
 
-    private static void forEachFrame(byte[] file, Av1DecoderOptions options, java.util.function.Consumer<Picture> sink)
+    private static void forEachFrame(byte[] file, Av1DecoderOptions options, Throwing.Consumer<Picture> sink)
             throws Exception {
         forEachFrame(file, track -> track, options, sink);
     }
 
     private static void forEachFrame(byte[] file, java.util.function.UnaryOperator<VideoTrack> trackEdit,
-                                     Av1DecoderOptions options, java.util.function.Consumer<Picture> sink)
+                                     Av1DecoderOptions options, Throwing.Consumer<Picture> sink)
             throws Exception {
         try (var source = MediaSource.of(file);
              var demuxer = Containers.openDemuxer(source)) {
@@ -510,7 +511,7 @@ class Av1YcgcoRTest {
 
     /** Decodes the packets of several streams, one after the other, with one decoder of the first stream's track. */
     private static void decodeAll(List<byte[]> files, ColorInfo color, Av1DecoderOptions options,
-                                  java.util.function.Consumer<Picture> sink) throws Exception {
+                                  Throwing.Consumer<Picture> sink) throws Exception {
         var packets = new ArrayList<com.github.auties00.smalt.track.Packet>();
         VideoTrack first = null;
         for (var file : files) {

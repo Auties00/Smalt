@@ -13,6 +13,7 @@ import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.convert.PqEncoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -63,7 +64,7 @@ class WindowsScreenOptionsLiveTest {
      */
     private static final double TONE_AMPLITUDE = 0.002;
 
-    private static CaptureDevice.Screen primary() {
+    private static CaptureDevice.Screen primary() throws CaptureException {
         var screen = VideoDevices.primaryScreen();
         Skip.unlessDevice(screen.isPresent(), "screen", "no screen");
         return screen.orElseThrow();
@@ -88,7 +89,8 @@ class WindowsScreenOptionsLiveTest {
      * Reads frames until the center pixel of the picture is near a color, or, with {@code near} false, far from
      * it, and fails with the last one seen otherwise.
      */
-    private static void awaitCenter(VideoCaptureSession session, int color, boolean near) throws InterruptedException {
+    private static void awaitCenter(VideoCaptureSession session, int color, boolean near)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException, InterruptedException {
         var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         var last = -1;
         while (System.nanoTime() < deadline) {
@@ -105,7 +107,7 @@ class WindowsScreenOptionsLiveTest {
 
     @Test
     @DisplayName("a screen scaled to an output size delivers pictures of that size")
-    void scaledScreen() throws InterruptedException {
+    void scaledScreen() throws CaptureException, InterruptedException {
         var screen = primary();
         var options = ScreenCaptureOptions.builder().frameRate(10).outputSize(320, 180).build();
         try (var session = (ScreenSession) VideoDevices.openCapture(screen, options)) {
@@ -191,7 +193,7 @@ class WindowsScreenOptionsLiveTest {
 
     @Test
     @DisplayName("an HDR capture falls back to GDI, whose 8-bit copy is encoded the same way")
-    void hdrThroughGdi() throws InterruptedException {
+    void hdrThroughGdi() throws CaptureException, InterruptedException {
         var screen = primary();
         try (var session = HdrScreenSession.open(screen, ScreenCaptureOptions.builder().frameRate(10).outputSize(64, 36).build(), true)) {
             assertTrue(!session.duplicating());
@@ -234,7 +236,7 @@ class WindowsScreenOptionsLiveTest {
 
     @Test
     @DisplayName("the sound of a screen holds this process's tone, unless the current process is left out")
-    void screenSound() throws InterruptedException {
+    void screenSound() throws CaptureException, InterruptedException {
         var screen = primary();
         var output = AudioDevices.defaultOutput();
         Skip.unlessDevice(output.isPresent(), "audio-output", "no default output");
@@ -281,7 +283,7 @@ class WindowsScreenOptionsLiveTest {
 
     @Test
     @DisplayName("the process loopback of this process holds its tone, and a window records its process tree")
-    void processSound() throws InterruptedException {
+    void processSound() throws CaptureException, InterruptedException {
         var output = AudioDevices.defaultOutput();
         Skip.unlessDevice(output.isPresent(), "audio-output", "no default output");
         var failure = new AtomicReference<Throwable>();

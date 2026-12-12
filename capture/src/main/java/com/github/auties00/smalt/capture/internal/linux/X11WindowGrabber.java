@@ -222,8 +222,7 @@ final class X11WindowGrabber implements ScreenGrabber {
     }
 
     @Override
-    public YuvPicture grab() throws MediaException.LimitExceeded, MediaException.Unsupported,
-            MediaException.CapacityExceeded, CaptureException.Unsupported, CaptureException.DeviceFailure {
+    public YuvPicture grab() throws CaptureException.Unsupported, CaptureException.DeviceFailure {
         if (closed || X11ErrorTrap.broken(display)) {
             return null;
         }

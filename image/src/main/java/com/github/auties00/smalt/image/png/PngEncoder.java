@@ -157,6 +157,21 @@ public final class PngEncoder {
      */
     public static byte[] encode(Picture picture, PngEncoderOptions options)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        return encodePicture(picture, options);
+    }
+
+    /**
+     * Encodes a picture as a PNG datastream, as {@link #encode(Picture, PngEncoderOptions)} does, for the encoders
+     * of this package that write PNG datastreams.
+     *
+     * @param picture the pixels to encode
+     * @param options the format and compression settings
+     * @return the complete PNG datastream
+     * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
+     * red, green and blue samples are not all equal
+     */
+    static byte[] encodePicture(Picture picture, PngEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

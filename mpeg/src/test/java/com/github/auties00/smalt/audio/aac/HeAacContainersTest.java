@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.aac;
 import com.github.auties00.smalt.audio.AudioDecoders;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.caf.CafMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.mpeg.FfmpegPcm;
@@ -63,7 +64,8 @@ class HeAacContainersTest {
     /**
      * Writes the AAC track of a file as CAF, with its {@code ldsc} chunk or with that chunk renamed {@code free}.
      */
-    private static byte[] caf(byte[] file, boolean layers) throws IOException, InterruptedException {
+    private static byte[] caf(byte[] file, boolean layers) throws IOException, MediaException, MediaException.Malformed,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file)); var muxer = new CafMuxer(sink)) {
             var track = demuxer.tracks().getFirst();

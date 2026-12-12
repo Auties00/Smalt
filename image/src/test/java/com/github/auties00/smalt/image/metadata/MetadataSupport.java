@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.webp.WebpContainer;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -154,7 +155,7 @@ final class MetadataSupport {
     }
 
     /** Returns the concatenated image chunks of a WebP file. */
-    static byte[] webpImageData(byte[] webp) {
+    static byte[] webpImageData(byte[] webp) throws MediaException {
         var out = new ByteArrayOutputStream();
         for (var chunk : WebpContainer.parse(webp)) {
             switch (chunk.fourCc()) {

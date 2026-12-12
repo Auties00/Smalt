@@ -193,7 +193,7 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
     /**
      * Closes the exchange and releases the native resources once.
      */
-    public void close() throws CaptureException {
+    public void close() {
         exchange.close();
         state.lock();
         try {

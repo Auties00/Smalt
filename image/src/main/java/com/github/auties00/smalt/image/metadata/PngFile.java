@@ -260,14 +260,10 @@ final class PngFile implements ImageFile {
         if (count != bytes.length) {
             return null;
         }
-        try {
-            if (bytes.length >= 4 && bytes[0] == '8' && bytes[1] == 'B' && bytes[2] == 'I' && bytes[3] == 'M') {
-                return PhotoshopResources.iptc(PhotoshopResources.parse(bytes, 0, bytes.length));
-            }
-            return IptcData.parse(bytes);
-        } catch (MediaException.Malformed exception) {
-            return null;
+        if (bytes.length >= 4 && bytes[0] == '8' && bytes[1] == 'B' && bytes[2] == 'I' && bytes[3] == 'M') {
+            return PhotoshopResources.iptc(PhotoshopResources.parse(bytes, 0, bytes.length));
         }
+        return IptcData.parse(bytes);
     }
 
     /**

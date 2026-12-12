@@ -89,7 +89,7 @@ class ImageValueRecordsTest {
 
     @Test
     @DisplayName("decoded images compare their picture by identity and their metadata by content")
-    void decodedImages() {
+    void decodedImages() throws Exception {
         var picture = RgbaPicture.allocate(2, 2, false);
         var other = RgbaPicture.allocate(2, 2, false);
         var icc = Optional.of(new byte[]{1, 2});

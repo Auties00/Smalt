@@ -93,7 +93,8 @@ public final class ToyContainerProvider implements ContainerProvider {
     }
 
     @Override
-    public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
+    public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException,
+            MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
         return new ToyDemuxer(Layout.parse(source, options.limits()), source);
     }
 
@@ -118,13 +119,14 @@ public final class ToyContainerProvider implements ContainerProvider {
     }
 
     @Override
-    public MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    public MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException,
+            MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
         return Layout.parse(source, limits).tags();
     }
 
     @Override
     public TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) throws IOException,
-            InterruptedException {
+            MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
         var layout = Layout.parse(source, options.limits());
         var encoded = encodeTags(tags);
         var size = source.size();
@@ -208,7 +210,8 @@ public final class ToyContainerProvider implements ContainerProvider {
      */
     record Layout(Track track, MediaTags tags, long tagFieldsOffset, int tagCapacity, long dataOffset,
                   long[] packets, long durationMicros) {
-        static Layout parse(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+        static Layout parse(MediaSource source, MediaLimits limits) throws IOException,
+                MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
             var size = source.size();
             if (size < 0) {
                 throw new MediaException.Unsupported.Feature("toy", "a toy file needs a sized source");
@@ -301,7 +304,7 @@ public final class ToyContainerProvider implements ContainerProvider {
      * Reads big-endian fields of a source, failing as malformed past its end.
      */
     private record Reader(MediaSource source, long size) {
-        byte[] bytes(long position, int length) throws IOException, InterruptedException {
+        byte[] bytes(long position, int length) throws IOException, MediaException.Malformed, InterruptedException {
             if (length < 0 || position < 0 || position > size - length) {
                 throw new MediaException.Malformed("the toy file ends at " + size);
             }
@@ -310,15 +313,15 @@ public final class ToyContainerProvider implements ContainerProvider {
             return bytes;
         }
 
-        int u8(long position) throws IOException, InterruptedException {
+        int u8(long position) throws IOException, MediaException.Malformed, InterruptedException {
             return bytes(position, 1)[0] & 0xFF;
         }
 
-        long u32(long position) throws IOException, InterruptedException {
+        long u32(long position) throws IOException, MediaException.Malformed, InterruptedException {
             return ByteBuffer.wrap(bytes(position, 4)).getInt() & 0xFFFFFFFFL;
         }
 
-        long u64(long position) throws IOException, InterruptedException {
+        long u64(long position) throws IOException, MediaException.Malformed, InterruptedException {
             return ByteBuffer.wrap(bytes(position, 8)).getLong();
         }
     }
@@ -366,7 +369,7 @@ public final class ToyContainerProvider implements ContainerProvider {
         }
 
         @Override
-        public Packet read() throws IOException, InterruptedException {
+        public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
             if (next == layout.packets().length) {
                 return null;
             }

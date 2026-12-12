@@ -56,7 +56,7 @@ public final class FuzzSeedConverter {
     }
 
     private static int convert(Path file, Path output, long maxBytes, int maxPackets) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             var tracks = new HashMap<Integer, Track>();
             var parts = new HashMap<Integer, List<FuzzPackets.Part>>();

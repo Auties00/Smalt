@@ -427,7 +427,7 @@ final class DashManifest {
             }
             text = TextFiles.normalizeLineBreaks(TextFiles.decode(SourceBytes.readAll(source, context.limits(),
                     true), StandardCharsets.UTF_8));
-        } catch (IOException | MediaException.Unsupported unreadable) {
+        } catch (IOException unreadable) {
             return List.of();
         }
         if (text.startsWith("﻿")) {
@@ -1200,16 +1200,20 @@ final class DashManifest {
         var length = -1L;
         if (range != null) {
             var dash = range.indexOf('-');
-            try {
-                first = Long.parseLong(range.substring(0, dash).strip());
-                var last = Long.parseLong(range.substring(dash + 1).strip());
-                if (first < 0 || last < first) {
-                    throw new NumberFormatException(range);
-                }
-                length = last - first + 1;
-            } catch (MediaException exception) {
+            if (dash < 0) {
                 throw new MediaException.Malformed("a DASH byte range " + range);
             }
+            long last;
+            try {
+                first = Long.parseLong(range.substring(0, dash).strip());
+                last = Long.parseLong(range.substring(dash + 1).strip());
+            } catch (NumberFormatException exception) {
+                throw new MediaException.Malformed("a DASH byte range " + range, exception);
+            }
+            if (first < 0 || last < first || last == Long.MAX_VALUE) {
+                throw new MediaException.Malformed("a DASH byte range " + range);
+            }
+            length = last - first + 1;
         }
         return new SegmentSource.Part(locations.getFirst(), first, length, null, null,
                 locations.subList(1, locations.size()));

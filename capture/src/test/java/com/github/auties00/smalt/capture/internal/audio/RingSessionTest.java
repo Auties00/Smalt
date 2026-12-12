@@ -57,7 +57,7 @@ class RingSessionTest {
     class Capture {
         @Test
         @DisplayName("stamps reads from the device's anchors, not from the reader's clock")
-        void timestamps() throws InterruptedException {
+        void timestamps() throws CaptureException, InterruptedException {
             var session = new RingCaptureSession(INPUT, voicePlan());
             session.deliver(new float[480], 480, System.nanoTime());
             var first = session.read();
@@ -73,7 +73,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("starts the clock at the first frame when the device captured it before the session opened")
-        void earlyFirstPacket() throws InterruptedException {
+        void earlyFirstPacket() throws CaptureException, InterruptedException {
             // a Windows shared-mode capture hands over the engine period in progress at IAudioClient::Start
             var session = new RingCaptureSession(INPUT, voicePlan());
             var early = System.nanoTime() - 8_000_000;
@@ -87,7 +87,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("keeps an aligned origin when the first frame precedes it")
-        void alignedOrigin() throws InterruptedException {
+        void alignedOrigin() throws CaptureException, InterruptedException {
             var session = new RingCaptureSession(INPUT, voicePlan());
             var origin = System.nanoTime();
             session.alignTo(origin);
@@ -100,7 +100,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("converts to 16-bit with rounding and clamping")
-        void shorts() throws InterruptedException {
+        void shorts() throws CaptureException, InterruptedException {
             var session = new RingCaptureSession(INPUT, voicePlan());
             session.deliver(new float[]{0.5f, -1.0f, 1.0f, 2.0f, 1.0f / 65536}, 5, System.nanoTime());
             var out = new short[5];
@@ -122,7 +122,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("deinterleaves into the planes of the returned buffer")
-        void planes() throws InterruptedException {
+        void planes() throws CaptureException, InterruptedException {
             var plan = StreamPlan.resolve(AudioStreamOptions.defaults().toBuilder().period(Duration.ofMillis(1)).build(), 8_000, 2);
             var session = new RingCaptureSession(INPUT, plan);
             var samples = new float[16];
@@ -140,7 +140,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("stops the engine on close and reports the end afterwards")
-        void close() throws InterruptedException {
+        void close() throws CaptureException, InterruptedException {
             var session = new RingCaptureSession(INPUT, voicePlan());
             var stops = new AtomicInteger();
             session.attach(stops::incrementAndGet, 22_000_000L);
@@ -165,7 +165,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("throws the device failure once after the queued audio")
-        void failure() throws InterruptedException {
+        void failure() throws CaptureException, InterruptedException {
             var session = new RingCaptureSession(INPUT, voicePlan());
             session.deliver(new float[100], 100, System.nanoTime());
             session.fail(new CaptureException.DeviceUnavailable("unplugged"));
@@ -188,7 +188,7 @@ class RingSessionTest {
     class Playback {
         @Test
         @DisplayName("renders queued audio, then silence counted as underruns once writing started")
-        void render() throws InterruptedException {
+        void render() throws CaptureException, InterruptedException {
             var session = new RingPlaybackSession(OUTPUT, voicePlan());
             var out = new float[160];
             assertEquals(0, session.render(out, 160));
@@ -206,7 +206,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("reports the queue plus the aging device delay")
-        void delay() throws InterruptedException {
+        void delay() throws CaptureException, InterruptedException {
             var session = new RingPlaybackSession(OUTPUT, voicePlan());
             session.attach(() -> {
             }, 30_000_000L);
@@ -221,7 +221,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("accepts buffers of its format only")
-        void buffers() throws InterruptedException {
+        void buffers() throws CaptureException, InterruptedException {
             var session = new RingPlaybackSession(OUTPUT, voicePlan());
             var buffer = new AudioBuffer(ChannelLayout.MONO, 16_000, 80);
             buffer.setFrames(80);
@@ -236,7 +236,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("drains once the engine took the queue and the device delay elapsed")
-        void drain() throws InterruptedException {
+        void drain() throws CaptureException, InterruptedException {
             var session = new RingPlaybackSession(OUTPUT, voicePlan());
             session.write(new float[320], 0, 320);
             var engine = Thread.ofPlatform().start(() -> {
@@ -261,7 +261,7 @@ class RingSessionTest {
 
         @Test
         @DisplayName("throws the device failure once, then discards writes")
-        void failure() throws InterruptedException {
+        void failure() throws CaptureException, InterruptedException {
             var session = new RingPlaybackSession(OUTPUT, voicePlan());
             session.fail(new CaptureException.DeviceUnavailable("unplugged"));
             assertThrows(CaptureException.DeviceUnavailable.class, () -> session.write(new float[10], 0, 10));

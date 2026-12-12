@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.cenc;
 
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.NalConfigs;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.io.MediaSource;
@@ -72,7 +73,8 @@ class SliceHeadersTest {
     /**
      * Returns the size in bits of each slice header the parser finds, in stream order.
      */
-    private static List<Long> parsed(Path file, boolean hevc) throws IOException, InterruptedException {
+    private static List<Long> parsed(Path file, boolean hevc) throws IOException, MediaException,
+            MediaException.Malformed, InterruptedException {
         var result = new ArrayList<Long>();
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {
             var track = demuxer.tracks().stream().filter(candidate -> candidate.codec() == (hevc ? Codec.HEVC : Codec.H264))
@@ -103,7 +105,8 @@ class SliceHeadersTest {
         return result;
     }
 
-    private static void assertSameHeaders(Path file, boolean hevc) throws IOException, InterruptedException {
+    private static void assertSameHeaders(Path file, boolean hevc) throws IOException, MediaException,
+            InterruptedException {
         var expected = traced(file, hevc);
         var actual = parsed(file, hevc);
         assertTrue(expected.size() > 10, "ffmpeg traced " + expected.size() + " slices");
@@ -125,7 +128,7 @@ class SliceHeadersTest {
             "CAVLC main with open GOP | -profile:v main -coder 0 -x264-params open-gop=1:bframes=2",
     })
     @DisplayName("finds the end of every H.264 slice header ffmpeg traces")
-    void avc(String name, String options) throws IOException, InterruptedException {
+    void avc(String name, String options) throws IOException, MediaException, InterruptedException {
         var arguments = new ArrayList<>(List.of("-c:v", "libx264"));
         arguments.addAll(List.of(options.trim().split(" ")));
         var file = Fixtures.testVideo("mp4", 320, 192, 3, arguments);
@@ -140,7 +143,7 @@ class SliceHeadersTest {
             "10-bit 4:4:4 range extensions | -pix_fmt yuv444p10le -x265-params log-level=error:tskip=1",
     })
     @DisplayName("finds the end of every HEVC slice segment header ffmpeg traces")
-    void hevc(String name, String options) throws IOException, InterruptedException {
+    void hevc(String name, String options) throws IOException, MediaException, InterruptedException {
         var arguments = new ArrayList<>(List.of("-c:v", "libx265", "-tag:v", "hvc1"));
         arguments.addAll(List.of(options.trim().split(" ")));
         var file = Fixtures.testVideo("mp4", 320, 192, 3, arguments);

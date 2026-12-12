@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.process.ChannelMixer;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -97,7 +98,7 @@ class HlsDiscontinuityDecodeTest {
         return file;
     }
 
-    private static Read read(Path playlist) throws IOException, InterruptedException {
+    private static Read read(Path playlist) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(playlist); var demuxer = new HlsDemuxer(source, DemuxerOptions.builder()
                 .dataReferences(DataReferenceResolver.directory(playlist.getParent())).build())) {
             var packets = new ArrayList<Packet>();
@@ -109,7 +110,9 @@ class HlsDiscontinuityDecodeTest {
     }
 
     /** Writes the packets of one track into an MP4 file, its codec configuration changes as sample descriptions. */
-    private static byte[] remux(Track track, List<Packet> packets) throws IOException, InterruptedException {
+    private static byte[] remux(Track track, List<Packet> packets) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink)) {
             muxer.addTrack(switch (track) {
@@ -154,7 +157,7 @@ class HlsDiscontinuityDecodeTest {
     }
 
     /** Decodes an audio track's packets, in the layout of the track. */
-    private static float[][] samples(AudioTrack track, List<Packet> packets) {
+    private static float[][] samples(AudioTrack track, List<Packet> packets) throws MediaException {
         try (var decoder = AudioStreamDecoder.create(track)) {
             var channels = decoder.layout().channels();
             var planes = new float[channels][0];
@@ -314,7 +317,7 @@ class HlsDiscontinuityDecodeTest {
 
     @Test
     @DisplayName("reads the sections' packets on one increasing timeline per track")
-    void increasing() throws IOException, InterruptedException {
+    void increasing() throws IOException, MediaException, InterruptedException {
         var directory = Scratch.directory("hls-discontinuity-decode").resolve("increasing");
         Files.createDirectories(directory);
         var first = encode(directory, "a", "64x48", 2, "libx264", false);

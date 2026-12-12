@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -194,7 +195,7 @@ final class Mp4TimedMetadataTest {
 
     @Test
     @DisplayName("refuses a data track that names no sample entry, one of a text codec, or an incomplete one")
-    void refuses() throws IOException {
+    void refuses() throws IOException, MediaException.Malformed, MediaException.Unsupported {
         var base = DataTrack.builder().id(1).timeBase(Rational.timeBaseOf(1000));
         try (var muxer = new Mp4Muxer(MediaSink.of(new ByteArrayOutputStream()), Mp4MuxerOptions.mp4())) {
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(base.build()));

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -34,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class ImageIoAvifTest {
     @Test
     @DisplayName("finds the AVIF reader and reads the registry's pixels with alpha")
-    void read() throws IOException, InterruptedException {
+    void read() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         for (var readers : List.of(ImageIO.getImageReadersByFormatName("avif"), ImageIO.getImageReadersBySuffix("avif"),
                 ImageIO.getImageReadersByMIMEType("image/avif"))) {
             assertInstanceOf(SmaltImageReader.class, readers.next());
@@ -61,7 +62,7 @@ class ImageIoAvifTest {
 
     @Test
     @DisplayName("describes a 10-bit monochrome AVIF as gray in its metadata, as its 16-bit image type does")
-    void monochromeMetadata() throws IOException, InterruptedException {
+    void monochromeMetadata() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var luma = new short[64 * 32];
         for (var i = 0; i < luma.length; i++) {
             luma[i] = (short) (64 + (i % 64) * 12);

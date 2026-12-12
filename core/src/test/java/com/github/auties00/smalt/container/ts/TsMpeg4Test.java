@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
@@ -98,7 +99,7 @@ class TsMpeg4Test {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"h264", "hevc", "mpeg2"})
     @DisplayName("leaves private video whose start codes look like MPEG-4 Part 2 headers a private data track")
-    void privateLookalikes(String kind) throws IOException, InterruptedException {
+    void privateLookalikes(String kind) throws IOException, MediaException, InterruptedException {
         // the first start code of each payload takes a value of an MPEG-4 Part 2 header, but no 00 00 01 B6 follows
         var payload = switch (kind) {
             case "h264" -> new byte[]{0, 0, 1, 0x09, (byte) 0xF0, 0, 0, 1, 0x25, (byte) 0x88, (byte) 0x84, 0x21};

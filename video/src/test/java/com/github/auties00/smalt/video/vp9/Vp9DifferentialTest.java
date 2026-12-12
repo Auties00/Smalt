@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.vp9;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -54,7 +55,7 @@ class Vp9DifferentialTest {
         return Fixtures.ffmpeg("webm", input, output);
     }
 
-    static List<byte[]> webmPackets(Path file) throws IOException, InterruptedException {
+    static List<byte[]> webmPackets(Path file) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<byte[]>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var track = demuxer.tracks().stream().filter(VideoTrack.class::isInstance).findFirst().orElseThrow();
@@ -68,7 +69,7 @@ class Vp9DifferentialTest {
         return packets;
     }
 
-    static List<String> frameMd5s(List<byte[]> packets, boolean parallel) {
+    static List<String> frameMd5s(List<byte[]> packets, boolean parallel) throws MediaException {
         var md5s = new ArrayList<String>();
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, parallel);
         for (var packet : packets) {
@@ -80,7 +81,7 @@ class Vp9DifferentialTest {
     }
 
     /** Returns the visible planes of every shown frame, laid out like ffmpeg's rawvideo output. */
-    static List<byte[]> decodeRaw(List<byte[]> packets, boolean parallel) {
+    static List<byte[]> decodeRaw(List<byte[]> packets, boolean parallel) throws MediaException {
         var frames = new ArrayList<byte[]>();
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, parallel);
         for (var packet : packets) {
@@ -174,7 +175,7 @@ class Vp9DifferentialTest {
     @MethodSource("streams")
     @DisplayName("matches ffmpeg's libvpx and native decoders")
     void matches(String name, int width, int height, String pixelFormat, List<String> options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var file = encode(name, width, height, options, 30);
         var packets = webmPackets(file);
         var ours = decodeRaw(packets, false);
@@ -217,7 +218,7 @@ class Vp9DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("realWorld")
     @DisplayName("real-world streams match ffmpeg's libvpx and native decoders")
-    void realWorld(String name, String pixelFormat) throws IOException, InterruptedException {
+    void realWorld(String name, String pixelFormat) throws IOException, MediaException, InterruptedException {
         var file = Conformance.vector(name);
         // the ladder streams run for minutes, too many raw frames to hold: each side is compared through the MD5 of
         // every shown frame's packed planes, ffmpeg's framemd5 of its rawvideo output
@@ -253,7 +254,8 @@ class Vp9DifferentialTest {
     @org.junit.jupiter.params.provider.CsvSource({"chromium-bear-vp9-bt709.webm,2,false",
             "chromium-gbrp-vp9.mp4,7,true"})
     @DisplayName("reads the color space and range of the uncompressed header (VP9 7.2: CS_BT_709 2, CS_RGB 7)")
-    void colorSpace(String name, int colorSpace, boolean fullRange) throws IOException, InterruptedException {
+    void colorSpace(String name, int colorSpace, boolean fullRange) throws IOException, MediaException,
+            InterruptedException {
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, false);
         var frames = 0;
         for (var packet : webmPackets(Conformance.vector(name))) {

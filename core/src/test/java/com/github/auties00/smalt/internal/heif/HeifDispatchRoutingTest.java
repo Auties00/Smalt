@@ -51,7 +51,8 @@ class HeifDispatchRoutingTest {
         return Images.detect(MediaSource.of(data)).orElseThrow();
     }
 
-    private static HeifFile parse(byte[] data) throws IOException, InterruptedException {
+    private static HeifFile parse(byte[] data) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT, false);
     }
 
@@ -75,7 +76,7 @@ class HeifDispatchRoutingTest {
 
         @Test
         @DisplayName("are probed as AVIF when their image is AV1-coded under the generic brands only")
-        void probe() throws IOException, InterruptedException {
+        void probe() throws IOException, MediaException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             builder.primary(coded(builder, "av01"));
             var image = Media.probe(MediaSource.of(builder.build())).image().orElseThrow();
@@ -85,7 +86,8 @@ class HeifDispatchRoutingTest {
 
         @Test
         @DisplayName("follow the first input of derived images down to a coded item")
-        void derived() throws IOException, InterruptedException {
+        void derived() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1");
             var tiles = new int[4];
             for (var i = 0; i < tiles.length; i++) {
@@ -106,7 +108,8 @@ class HeifDispatchRoutingTest {
 
         @Test
         @DisplayName("give a derivation cycle and an input-less derivation no coding, so the brands decide")
-        void cycles() throws IOException, InterruptedException {
+        void cycles() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1");
             var first = builder.idatItem("iden", new byte[0], plain(HeifBuilder.ispe(8, 8)));
             var second = builder.idatItem("iden", new byte[0], plain(HeifBuilder.ispe(8, 8)));
@@ -152,7 +155,8 @@ class HeifDispatchRoutingTest {
     class Items {
         @Test
         @DisplayName("read the hidden flag of their infe entry")
-        void hidden() throws IOException, InterruptedException {
+        void hidden() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1");
             var shown = coded(builder, "hvc1");
             var hidden = coded(builder, "hvc1");

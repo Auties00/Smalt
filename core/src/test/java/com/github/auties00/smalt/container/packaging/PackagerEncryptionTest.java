@@ -55,7 +55,7 @@ class PackagerEncryptionTest {
                         "-c:a", audio, "-ac", "2", "-b:a", "128k"));
     }
 
-    private static Path pack(Path input, PackagingOptions options, String name) throws IOException,
+    private static Path pack(Path input, PackagingOptions options, String name) throws IOException, MediaException,
             InterruptedException {
         var directory = Scratch.directory("media-fixtures/packager-encryption").resolve(name);
         if (Files.isDirectory(directory)) {

@@ -181,7 +181,7 @@ class PhoneMetadataTest {
     class Reading {
         @Test
         @DisplayName("reads the keyed metadata, text atoms and XMP of an iPhone movie with its data types as text")
-        void phone() throws IOException, InterruptedException {
+        void phone() throws IOException, MediaException, InterruptedException {
             var tags = TagEditor.read(MediaSource.of(PhoneMetadataTest.phone()));
             assertEquals(Optional.of("+45.4642+009.1900+120.000/"), tags.get("com.apple.quicktime.location.ISO6709"));
             assertEquals(Optional.of("14.172235"), tags.get("com.apple.quicktime.location.accuracy.horizontal"));
@@ -206,7 +206,7 @@ class PhoneMetadataTest {
 
         @Test
         @DisplayName("reads the 3GPP location, the keyed metadata in udta and the XMP uuid box of an Android file")
-        void android() throws IOException, InterruptedException {
+        void android() throws IOException, MediaException, InterruptedException {
             var tags = TagEditor.read(MediaSource.of(PhoneMetadataTest.android()));
             assertEquals(Optional.of("+45.4642+009.19+120/"), tags.get("loci"));
             assertEquals(Optional.of("14"), tags.get("com.android.version"));
@@ -219,7 +219,7 @@ class PhoneMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"phone-keyed.mov", "location-xmp.mp4"})
         @DisplayName("agrees with ffprobe on every keyed metadata value ffprobe reports")
-        void ffprobe(String name) throws IOException, InterruptedException {
+        void ffprobe(String name) throws IOException, MediaException, InterruptedException {
             var tags = TagEditor.read(SAMPLES.resolve(name));
             var probe = TagFixtures.ffprobeTags(SAMPLES.resolve(name));
             var compared = 0;
@@ -242,7 +242,7 @@ class PhoneMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"phone-keyed.mov", "location-xmp.mp4"})
         @DisplayName("rewrites the file it read byte for byte")
-        void identity(String name, @TempDir Path directory) throws IOException, InterruptedException {
+        void identity(String name, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var original = Fixtures.read(SAMPLES.resolve(name));
             // the QuickTime text atoms of the iPhone movie move into the ilst on the first write
             var data = TagEditor.write(original, TagEditor.read(MediaSource.of(original)), TagWriteOptions.defaults());
@@ -283,7 +283,8 @@ class PhoneMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("files")
         @DisplayName("leaves nothing ffprobe, ExifTool or Smalt read as a place, and keeps the media and the other tags")
-        void strips(String name, Path input, @TempDir Path directory) throws IOException, InterruptedException {
+        void strips(String name, Path input, @TempDir Path directory) throws IOException, MediaException,
+                InterruptedException {
             var original = Fixtures.read(input);
             var file = save(directory, "strip-" + input.getFileName(), original);
             var before = TagEditor.read(file);
@@ -310,7 +311,7 @@ class PhoneMetadataTest {
 
         @Test
         @DisplayName("keeps the other keyed metadata, its data types and the opaque items of an iPhone movie")
-        void keepsKeyed(@TempDir Path directory) throws IOException, InterruptedException {
+        void keepsKeyed(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = save(directory, "phone.mov", phone());
             TagEditor.stripLocation(file);
             var data = Files.readAllBytes(file);
@@ -401,7 +402,7 @@ class PhoneMetadataTest {
     class Editing {
         @Test
         @DisplayName("changes, retypes, removes and adds keyed metadata where the file keeps it")
-        void edits(@TempDir Path directory) throws IOException, InterruptedException {
+        void edits(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = save(directory, "edit.mov", phone());
             var edited = TagEditor.read(file).toBuilder().set("com.apple.quicktime.make", "Smalt")
                     .set("com.apple.quicktime.live-photo.vitality-score", "0.5")
@@ -448,7 +449,7 @@ class PhoneMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("plain")
         @DisplayName("adds a QuickTime keyed metadata box to an MP4 or MOV file without one, and removes it again")
-        void adds(String extension, @TempDir Path directory) throws IOException, InterruptedException {
+        void adds(String extension, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var input = Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", TagFixtures.VIDEO), List.of("-c:v",
                     "mpeg4", "-metadata", "title=Plain"));
             var file = save(directory, "plain." + extension, Fixtures.read(input));
@@ -479,7 +480,7 @@ class PhoneMetadataTest {
 
         @Test
         @DisplayName("moves the coordinates of the 3GPP box, keeping its place name, and rejects text that is no place")
-        void loci(@TempDir Path directory) throws IOException, InterruptedException {
+        void loci(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = save(directory, "loci.mp4", android());
             TagEditor.write(file, TagEditor.read(file).toBuilder().set("loci", "-33.8688+151.2093/").build());
             assertEquals(Optional.of("-33.8688+151.2093/"), TagEditor.read(file).get("loci"));
@@ -501,7 +502,7 @@ class PhoneMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"mp4", "mov"})
         @DisplayName("reads the keyed metadata, GPS coordinates and XMP ExifTool writes, and strips them")
-        void reads(String extension, @TempDir Path directory) throws IOException, InterruptedException {
+        void reads(String extension, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var input = Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", TagFixtures.VIDEO), List.of("-c:v",
                     "mpeg4", "-metadata", "title=Oracle"));

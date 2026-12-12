@@ -47,7 +47,7 @@ class HeaderMetadataTest {
     class PngIptc {
         @Test
         @DisplayName("reads the IPTC exiftool writes and writes IPTC exiftool reads")
-        void roundTrip() throws IOException, InterruptedException {
+        void roundTrip() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var png = MetadataSupport.png();
             var tagged = MetadataSupport.exiftoolWrite("iptc.png", png, List.of("-IPTC:Keywords=alpha",
@@ -79,7 +79,7 @@ class HeaderMetadataTest {
 
         @Test
         @DisplayName("reads a bare IIM profile, as ImageMagick writes it")
-        void bareProfile() throws IOException, InterruptedException {
+        void bareProfile() throws IOException, MediaException, InterruptedException {
             var iim = IptcData.of(List.of(new IptcData.DataSet(2, 5, "title".getBytes(StandardCharsets.UTF_8))));
             var bytes = iim.toBytes();
             var hex = new StringBuilder("\niptc\n").append(String.format("%8d", bytes.length)).append('\n');
@@ -98,7 +98,7 @@ class HeaderMetadataTest {
     class TiffText {
         @Test
         @DisplayName("reads and writes the image description and the ASCII entries of IFD0 as exiftool sees them")
-        void text() throws IOException, InterruptedException {
+        void text() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var tiff = TiffStructure.build(true, false, List.of(List.of(Field.ascii(270, "a description"),
                     Field.ascii(0x013B, "Ada Lovelace"), Field.ascii(305, "Smalt"))));
@@ -131,7 +131,7 @@ class HeaderMetadataTest {
 
         @Test
         @DisplayName("removes the XMP, IPTC, GPS and EXIF metadata of the pages after IFD0 too")
-        void pages() throws IOException, InterruptedException {
+        void pages() throws IOException, MediaException, InterruptedException {
             var gps = Field.dir(TiffStructure.GPS, List.of(Field.ascii(1, "N"), Field.of(2, 5,
                     ints(true, 4, 45, 1, 30, 1, 0, 1))));
             var page2 = List.of(gps, Field.ascii(0x013B, "page artist"),
@@ -174,7 +174,7 @@ class HeaderMetadataTest {
             assertNotNull(TiffStructure.parse(kept).pages().get(1).find(TiffStructure.GPS));
         }
 
-        private static List<String> pages(byte[] tiff) throws IOException, InterruptedException {
+        private static List<String> pages(byte[] tiff) throws IOException, MediaException, InterruptedException {
             var result = new ArrayList<String>();
             try (var reader = Images.openPages(MediaSource.of(tiff))) {
                 for (var index = 0; index < reader.pageCount(); index++) {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -42,7 +43,7 @@ class Mpeg4TimingTest {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), arguments);
     }
 
-    private static List<Packet> readAll(Demuxer demuxer) throws IOException, InterruptedException {
+    private static List<Packet> readAll(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -73,7 +74,8 @@ class Mpeg4TimingTest {
         }
     }
 
-    private static void assertSeeks(byte[] stream, Rational timeBase) throws IOException, InterruptedException {
+    private static void assertSeeks(byte[] stream, Rational timeBase) throws IOException, MediaException,
+            InterruptedException {
         List<Packet> linear;
         try (var demuxer = Containers.openDemuxer(MediaSource.of(stream))) {
             assertTrue(demuxer.isSeekable());

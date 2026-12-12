@@ -102,7 +102,7 @@ public final class FuzzMedia {
                 .build();
         run.step("probe", () -> Images.probe(MediaSource.of(data)));
         var whole = run.value("decode", () -> Images.decode(MediaSource.of(data), plain));
-        whole.ifPresent(image -> touch(run, image.picture(), true));
+        Throwing.ifPresent(whole, image -> touch(run, image.picture(), true));
         if (run.sampled(data, 0, 3)) {
             run.step("decode reduced", () -> touch(run, Images.decode(MediaSource.of(data), deep).picture(), true));
             Throwing.ifPresent(whole, image -> region(run, data, plain, image));
@@ -215,7 +215,7 @@ public final class FuzzMedia {
      *             registry's decoder
      * @return the run
      */
-    public static FuzzRun video(Codec codec, String name, byte[] data, BiFunction<VideoTrack, Integer, VideoDecoder> open)
+    public static FuzzRun video(Codec codec, String name, byte[] data, Throwing.BiFunction<VideoTrack, Integer, VideoDecoder> open)
             throws Exception {
         var run = Fuzz.start(name);
         var input = FuzzPackets.parse(data, FuzzPackets.VIDEO_FIELDS);
@@ -802,7 +802,8 @@ public final class FuzzMedia {
         return MediaTags.builder().set(StandardTag.TITLE, "fuzz").build();
     }
 
-    private static void drain(FuzzRun run, Demuxer demuxer, int limit) throws IOException, InterruptedException {
+    private static void drain(FuzzRun run, Demuxer demuxer, int limit) throws IOException, MediaException,
+            InterruptedException {
         for (var count = 0; count < limit; count++) {
             var packet = demuxer.read();
             if (packet == null) {
@@ -818,7 +819,8 @@ public final class FuzzMedia {
         return new Packet(1, part.data(), pts, pts, 3000, part.keyframe() || index == 0);
     }
 
-    private static void touch(FuzzRun run, Picture picture, boolean convert) {
+    private static void touch(FuzzRun run, Picture picture, boolean convert) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (picture.width() <= 0 || picture.height() <= 0) {
             throw new IllegalStateException("decoded an empty picture " + picture.width() + "x" + picture.height());
         }

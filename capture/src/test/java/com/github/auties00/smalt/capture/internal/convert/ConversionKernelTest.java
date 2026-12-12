@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.convert;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -71,7 +72,8 @@ class ConversionKernelTest {
         @ParameterizedTest(name = "{0}, {1}")
         @MethodSource("com.github.auties00.smalt.capture.internal.convert.ConversionKernelTest#colors")
         @DisplayName("matches ImageOps' 4:2:0 conversion bit for bit")
-        void matchesImageOps(ColorInfo color, RgbLayout layout) {
+        void matchesImageOps(ColorInfo color, RgbLayout layout) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var width = 98;
             var height = 34;
             var random = new SplittableRandom(color.hashCode() * 31L + layout.hashCode());

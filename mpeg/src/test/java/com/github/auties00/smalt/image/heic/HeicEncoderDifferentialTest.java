@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.heic;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -81,7 +82,8 @@ class HeicEncoderDifferentialTest {
             this.depth = depth;
         }
 
-        byte[] encode() {
+        byte[] encode() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var options = fast().bitDepth(depth);
             if (tile > 0) {
                 options.gridTileSize(tile);
@@ -90,7 +92,8 @@ class HeicEncoderDifferentialTest {
                     alpha), options.build());
         }
 
-        Path save() throws IOException {
+        Path save() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             return HeicEncoderDifferentialTest.save(name().toLowerCase(Locale.ROOT) + ".heic", encode());
         }
     }
@@ -100,7 +103,7 @@ class HeicEncoderDifferentialTest {
     }
 
     /** Decodes a file with Smalt, keeping the source depth. */
-    static Planes smalt(byte[] file) throws IOException, InterruptedException {
+    static Planes smalt(byte[] file) throws IOException, MediaException, InterruptedException {
         return Planes.of(HeicDecoder.decode(MediaSource.of(file), ImageDecoderOptions.builder().highBitDepth(true)
                 .build()).picture());
     }
@@ -128,7 +131,7 @@ class HeicEncoderDifferentialTest {
     }
 
     /** Returns the RGBA pixels of a picture, 8 bits per channel. */
-    static byte[] rgbaOf(Picture picture) {
+    static byte[] rgbaOf(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var rgba = ImageOps.toRgba(picture);
         var out = new byte[rgba.width() * rgba.height() * 4];
         for (var y = 0; y < rgba.height(); y++) {
@@ -143,7 +146,8 @@ class HeicEncoderDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Sample.class)
         @DisplayName("decodes every coded item, and the grid tiles stitched, to Smalt's samples")
-        void items(Sample sample) throws IOException, InterruptedException {
+        void items(Sample sample) throws IOException, MediaException.Unsupported, MediaException.Malformed,
+                MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var bytes = sample.encode();
             var source = MediaSource.of(bytes);
@@ -176,14 +180,15 @@ class HeicEncoderDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Sample.class, names = "ODD", mode = EnumSource.Mode.EXCLUDE)
         @DisplayName("demuxes and decodes the whole file without an error, and the container validators accept it")
-        void cleanly(Sample sample) throws IOException {
+        void cleanly(Sample sample) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             Oracle.assertDecodesCleanly(sample.save());
         }
 
         @Test
         @DisplayName("reads the primary image of a file to Smalt's samples")
-        void primary() throws IOException, InterruptedException {
+        void primary() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = Sample.SINGLE.save();
             var actual = smalt(Sample.SINGLE.encode());
@@ -199,7 +204,8 @@ class HeicEncoderDifferentialTest {
         @ParameterizedTest(name = "inter frames {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("plays an image sequence frame by frame as Smalt does")
-        void sequence(boolean interFrames) throws IOException, InterruptedException {
+        void sequence(boolean interFrames) throws IOException, MediaException.LimitExceeded, MediaException,
+                MediaException.Unsupported, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var durations = HeicSequenceEncoderTest.constant(8, 40_000);
             var bytes = HeicSequenceEncoderTest.animation(64, 48, fast().interFrames(interFrames).build(), durations,
@@ -218,7 +224,8 @@ class HeicEncoderDifferentialTest {
 
     @Test
     @DisplayName("every sample is a file of the strict HEIF parse whose items carry their spatial extents")
-    void strict() throws IOException, InterruptedException {
+    void strict() throws IOException, MediaException.Unsupported, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         for (var sample : Sample.values()) {
             HeifFile file = parse(sample.encode());
             for (var item : file.items()) {

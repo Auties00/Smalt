@@ -52,7 +52,8 @@ final class TiffPageWriter implements PageWriter {
     }
 
     @Override
-    public void write(Picture picture) throws IOException, MediaException, InterruptedException {
+    public void write(Picture picture) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         var prepared = EncodeMetadata.color(picture, options, EncoderMetadata::recordsCoded);
         encoder.addPage(prepared.picture(), EncoderMetadata.tiff(TiffEncoderOptions.defaults(), options, prepared));

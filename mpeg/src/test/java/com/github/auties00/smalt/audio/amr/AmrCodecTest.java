@@ -411,7 +411,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("is reachable through the registries, which pick the codec's own format")
-        void registries(Codec codec) {
+        void registries(Codec codec) throws MediaException.Unsupported, MediaException {
             assertTrue(AudioDecoders.isSupported(codec));
             assertTrue(AudioEncoders.isSupported(codec));
             try (var encoder = AudioEncoders.create(codec, AudioEncoderOptions.of(44100, ChannelLayout.STEREO).toBuilder().bitrate(7000).build())) {

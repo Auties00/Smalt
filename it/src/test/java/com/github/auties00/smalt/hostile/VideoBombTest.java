@@ -195,7 +195,7 @@ class VideoBombTest {
         }
 
         private static Streams.Encoded ffmpeg(Codec codec, String encoder, String extension, List<String> extra)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             OracleEncoders.assumeFfmpegEncoder(encoder);
             var output = OracleEncoders.path("large-" + encoder + "." + extension);
             var arguments = new ArrayList<>(List.of("-f", "lavfi", "-i",

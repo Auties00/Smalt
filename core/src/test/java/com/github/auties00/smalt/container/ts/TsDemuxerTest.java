@@ -195,7 +195,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("is described by the probe API like ffprobe describes it")
-        void probe() throws IOException, InterruptedException {
+        void probe() throws IOException, MediaException, InterruptedException {
             var file = TsTesting.av("ts", 2, List.of("-c:v", "libx264", "-profile:v", "main", "-c:a", "aac"));
             try (var source = MediaSource.of(file)) {
                 var info = Media.probe(source);
@@ -217,7 +217,7 @@ class TsDemuxerTest {
     class Layouts {
         @Test
         @DisplayName("recognizes 188, 192 and 204-byte packets and leading garbage")
-        void layouts() throws IOException, InterruptedException {
+        void layouts() throws IOException, MediaException, InterruptedException {
             var plain = Fixtures.read(TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-c:a", "aac")));
             var reference = TsTesting.demux(plain);
             var m2ts = new ByteArrayOutputStream();
@@ -260,7 +260,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("reports M2TS files as 192-byte layouts")
-        void m2tsSize() throws IOException, InterruptedException {
+        void m2tsSize() throws IOException, MediaException, InterruptedException {
             var file = TsTesting.av("m2ts", 1, List.of("-c:v", "libx264", "-c:a", "aac", "-mpegts_m2ts_mode", "1"));
             try (var source = MediaSource.of(file); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
                 assertEquals(192, demuxer.packetSize());
@@ -294,7 +294,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("exposes the first program and lists them all")
-        void first() throws IOException, InterruptedException {
+        void first() throws IOException, MediaException, InterruptedException {
             try (var source = MediaSource.of(twoPrograms()); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
                 assertEquals(2, demuxer.programs().size());
                 assertEquals(demuxer.programs().getFirst().number(), demuxer.program().number());
@@ -305,7 +305,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("exposes the program the options select")
-        void selected() throws IOException, InterruptedException {
+        void selected() throws IOException, MediaException, InterruptedException {
             try (var source = MediaSource.of(twoPrograms())) {
                 int second;
                 try (var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
@@ -329,7 +329,7 @@ class TsDemuxerTest {
     class Timeline {
         @Test
         @DisplayName("starts the presentation at zero")
-        void origin() throws IOException, InterruptedException {
+        void origin() throws IOException, MediaException, InterruptedException {
             var demuxed = TsTesting.demux(Fixtures.read(TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-c:a", "aac"))));
             var earliest = Long.MAX_VALUE;
             for (var track : demuxed.tracks()) {
@@ -360,7 +360,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("continues across a splice that restarts the clock")
-        void splice() throws IOException, InterruptedException {
+        void splice() throws IOException, MediaException, InterruptedException {
             var first = Fixtures.read(TsTesting.av("ts", 2, List.of("-c:v", "libx264", "-g", "15", "-c:a", "aac")));
             var second = Fixtures.read(TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-g", "15", "-c:a", "aac", "-b:a", "64k")));
             var joined = new byte[first.length + second.length];
@@ -401,7 +401,8 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("keeps partitions B and C in the access unit of their partition A and reads its slice type only")
-        void accessUnits() throws IOException, InterruptedException {
+        void accessUnits() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException, InterruptedException {
             // partition A of an I slice (first_mb_in_slice 0, slice_type 7); partitions B and C of slice_id 0,
             // whose second Exp-Golomb code would read as slice_type P; a recovery point SEI message
             var partitionA = new byte[]{0x62, (byte) 0x88, (byte) 0x80};
@@ -441,7 +442,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("flags the access unit a lost transport packet damages and keeps reading")
-        void lostPackets() throws IOException, InterruptedException {
+        void lostPackets() throws IOException, MediaException, InterruptedException {
             var data = input();
             var reference = TsTesting.demux(data);
             var videoPid = reference.tracks().getFirst().id();
@@ -464,7 +465,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("resynchronizes after garbage in the middle")
-        void garbage() throws IOException, InterruptedException {
+        void garbage() throws IOException, MediaException, InterruptedException {
             var data = input();
             var reference = TsTesting.demux(data);
             var cut = (data.length / 188 / 2) * 188;
@@ -506,7 +507,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("reads truncated files up to the cut, and rejects a stub too short to describe")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException, InterruptedException {
             var data = input();
             var full = TsTesting.demux(data).order().size();
             for (var cut : new int[]{data.length / 3, data.length / 2 + 77, data.length - 100}) {
@@ -528,7 +529,7 @@ class TsDemuxerTest {
         @ParameterizedTest(name = "to {0} us")
         @ValueSource(longs = {0, 1, 400_000, 1_999_999, 2_000_000, 2_050_000, 3_500_000, 5_999_000, 7_900_000})
         @DisplayName("restarts every track at its last key frame at or before the target")
-        void keyFrames(long target) throws IOException, InterruptedException {
+        void keyFrames(long target) throws IOException, MediaException, InterruptedException {
             var data = Fixtures.read(file());
             var linear = TsTesting.demux(data);
             try (var source = MediaSource.of(data); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
@@ -562,7 +563,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("returns nothing after a seek past the end, and starts over after a seek to zero")
-        void bounds() throws IOException, InterruptedException {
+        void bounds() throws IOException, MediaException, InterruptedException {
             var data = Fixtures.read(file());
             try (var source = MediaSource.of(data); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
                 var first = demuxer.read();
@@ -577,7 +578,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("cannot seek a source of unknown size")
-        void unsized() throws IOException, InterruptedException {
+        void unsized() throws IOException, MediaException, InterruptedException {
             var data = Fixtures.read(file());
             try (var demuxer = new TsDemuxer(new UnsizedSource(data, 4096), TsDemuxerOptions.defaults())) {
                 assertFalse(demuxer.isSeekable());
@@ -597,7 +598,7 @@ class TsDemuxerTest {
     class Registration {
         @Test
         @DisplayName("opens transport streams through the container registry")
-        void registry() throws IOException, InterruptedException {
+        void registry() throws IOException, MediaException, InterruptedException {
             var file = TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-c:a", "aac"));
             try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source,
                     DemuxerOptions.defaults())) {
@@ -620,7 +621,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("exposes undescribed private PES streams as data")
-        void data() throws IOException, InterruptedException {
+        void data() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var demuxed = TsTesting.demux(TsMuxerTest.id3Stream());
             var data = demuxed.tracks().stream().filter(track -> track instanceof DataTrack).findFirst().orElseThrow();
             assertEquals("id3", ((DataTrack) data).handler().orElseThrow());

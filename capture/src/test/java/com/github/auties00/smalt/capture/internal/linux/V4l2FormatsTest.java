@@ -54,7 +54,7 @@ class V4l2FormatsTest {
     class Capabilities {
         @Test
         @DisplayName("device_caps describes the node when V4L2_CAP_DEVICE_CAPS is set")
-        void deviceCaps() {
+        void deviceCaps() throws CaptureException {
             var camera = new FakeCamera();
             camera.card = "HD Pro Webcam C920";
             var capability = V4l2Formats.query(camera);
@@ -64,7 +64,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a UVC metadata node is not a capture node")
-        void metadataNode() {
+        void metadataNode() throws CaptureException {
             var camera = new FakeCamera();
             camera.capabilities = V4l2.CAP_VIDEO_CAPTURE | V4l2.CAP_META_CAPTURE | V4l2.CAP_STREAMING | V4l2.CAP_DEVICE_CAPS;
             camera.deviceCaps = V4l2.CAP_META_CAPTURE | V4l2.CAP_STREAMING;
@@ -73,7 +73,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("capabilities is used when device_caps is not valid")
-        void legacyCapabilities() {
+        void legacyCapabilities() throws CaptureException {
             var camera = new FakeCamera();
             camera.capabilities = V4l2.CAP_VIDEO_CAPTURE | V4l2.CAP_STREAMING;
             camera.deviceCaps = 0;
@@ -82,7 +82,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("multi-planar nodes capture with the multi-planar buffer type, read-only nodes are rejected")
-        void unsupportedNodes() {
+        void unsupportedNodes() throws CaptureException {
             var multiPlanar = new FakeCamera();
             multiPlanar.deviceCaps = V4l2.CAP_VIDEO_CAPTURE_MPLANE | V4l2.CAP_STREAMING;
             var capability = V4l2Formats.query(multiPlanar);
@@ -99,7 +99,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("an empty card name gets a placeholder and a failing query raises DeviceFailure")
-        void emptyCardAndFailure() {
+        void emptyCardAndFailure() throws CaptureException {
             var camera = new FakeCamera();
             camera.card = "";
             assertEquals("Camera", V4l2Formats.query(camera).card());
@@ -114,7 +114,7 @@ class V4l2FormatsTest {
     class Enumeration {
         @Test
         @DisplayName("pixel formats come in preference order and unknown ones are skipped")
-        void pixelFormats() {
+        void pixelFormats() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.MJPEG).rawFormat(V4l2.fourcc('H', '2', '6', '4'))
                     .format(V4l2PixelFormat.YUYV).format(V4l2PixelFormat.NV12);
             assertEquals(List.of(V4l2PixelFormat.NV12, V4l2PixelFormat.YUYV, V4l2PixelFormat.MJPEG, V4l2PixelFormat.H264),
@@ -123,7 +123,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a driver that never ends the list is cut off")
-        void endlessEnumeration() {
+        void endlessEnumeration() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.YUYV);
             camera.endlessFormats = true;
             assertEquals(List.of(V4l2PixelFormat.YUYV), V4l2Formats.pixelFormats(camera));
@@ -154,7 +154,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("discrete sizes and rates are read as they are")
-        void discrete() {
+        void discrete() throws CaptureException {
             var camera = webcam();
             var sizes = V4l2Formats.frameSizes(camera, V4l2PixelFormat.MJPEG);
             assertEquals(List.of(new V4l2Formats.Size(640, 480), new V4l2Formats.Size(1280, 720), new V4l2Formats.Size(1920, 1080)),
@@ -169,7 +169,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("NTSC intervals become exact rational rates")
-        void ntscRates() {
+        void ntscRates() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.YUYV, size(720, 480));
             camera.discreteIntervals.put(FakeCamera.key(V4l2PixelFormat.YUYV.fourcc(), 720, 480), List.of(new int[]{1001, 30000}));
             var rates = V4l2Formats.frameRates(camera, V4l2PixelFormat.YUYV, 720, 480);
@@ -178,7 +178,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a stepwise size range contributes its largest size and the common sizes on its steps")
-        void stepwiseSizes() {
+        void stepwiseSizes() throws CaptureException {
             var camera = new FakeCamera();
             camera.formats.add(V4l2PixelFormat.YUYV.fourcc());
             camera.sizeRanges.put(V4l2PixelFormat.YUYV.fourcc(), new int[]{V4l2.TYPE_STEPWISE, 320, 1920, 16, 240, 1080, 8});
@@ -195,7 +195,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a continuous size range accepts every size within its bounds")
-        void continuousSizes() {
+        void continuousSizes() throws CaptureException {
             var camera = new FakeCamera();
             camera.sizeRanges.put(V4l2PixelFormat.NV12.fourcc(), new int[]{V4l2.TYPE_CONTINUOUS, 2, 4096, 0, 2, 2160, 0});
             var sizes = V4l2Formats.frameSizes(camera, V4l2PixelFormat.NV12);
@@ -205,7 +205,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("an inconsistent range is treated as unknown")
-        void inconsistentRange() {
+        void inconsistentRange() throws CaptureException {
             var camera = new FakeCamera();
             camera.sizeRanges.put(V4l2PixelFormat.NV12.fourcc(), new int[]{V4l2.TYPE_STEPWISE, 640, 320, 16, 480, 240, 16});
             var sizes = V4l2Formats.frameSizes(camera, V4l2PixelFormat.NV12);
@@ -215,7 +215,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("an interval range contributes its highest rate and the common rates within it")
-        void intervalRange() {
+        void intervalRange() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.NV12, size(1280, 720));
             camera.intervalRanges.put(FakeCamera.key(V4l2PixelFormat.NV12.fourcc(), 1280, 720),
                     new int[]{V4l2.TYPE_CONTINUOUS, 1, 90, 1, 12});
@@ -230,7 +230,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a driver without interval enumeration gets the fallback rate")
-        void unknownRates() {
+        void unknownRates() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.YUYV, size(640, 480));
             var rates = V4l2Formats.frameRates(camera, V4l2PixelFormat.YUYV, 640, 480);
             assertEquals(List.of(V4l2Formats.FALLBACK_RATE), rates.candidates());
@@ -239,7 +239,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("zero intervals and zero sizes are ignored")
-        void zeroEntries() {
+        void zeroEntries() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.YUYV, size(0, 480), size(640, 480));
             camera.discreteIntervals.put(FakeCamera.key(V4l2PixelFormat.YUYV.fourcc(), 640, 480),
                     List.of(new int[]{0, 30}, new int[]{1, 0}, new int[]{1, 30}));
@@ -253,7 +253,7 @@ class V4l2FormatsTest {
     class Modes {
         @Test
         @DisplayName("modes merge formats, largest first and fastest first within a size")
-        void listing() {
+        void listing() throws CaptureException {
             var modes = V4l2Formats.modes(V4l2Formats.offers(webcam()));
             assertEquals(List.of(CaptureMode.of(1920, 1080, 30, CameraPixelFormat.MJPEG),
                     CaptureMode.of(1280, 720, 30, CameraPixelFormat.MJPEG), CaptureMode.of(1280, 720, 10, CameraPixelFormat.YUV422),
@@ -264,7 +264,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a mode's format picks that family, and without one a pass-through format is never chosen")
-        void family() {
+        void family() throws CaptureException {
             var camera = new FakeCamera()
                     .format(V4l2PixelFormat.H264, size(1920, 1080), size(640, 480))
                     .format(V4l2PixelFormat.SRGGB10, size(640, 480))
@@ -295,7 +295,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a camera that enumerates nothing falls back to a current raw Bayer format")
-        void currentBayer() {
+        void currentBayer() throws CaptureException {
             var camera = new FakeCamera().rawFormat(V4l2.fourcc('B', 'A', '8', '1'));
             camera.current = new int[]{640, 480, V4l2.fourcc('B', 'A', '8', '1')};
             assertEquals(V4l2PixelFormat.SBGGR8, V4l2Formats.select(camera, null).format());
@@ -303,7 +303,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("an explicit mode picks the most preferred format that offers it")
-        void explicitMode() {
+        void explicitMode() throws CaptureException {
             var camera = webcam();
             assertEquals(V4l2PixelFormat.YUYV, V4l2Formats.select(camera, CaptureMode.of(640, 480, 30)).format());
             assertEquals(V4l2PixelFormat.MJPEG, V4l2Formats.select(camera, CaptureMode.of(1280, 720, 30)).format());
@@ -323,14 +323,14 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("the default mode is the largest real-time mode up to 1280x720")
-        void defaultMode() {
+        void defaultMode() throws CaptureException {
             var offer = V4l2Formats.select(webcam(), null);
             assertEquals(new V4l2Formats.Offer(V4l2PixelFormat.MJPEG, 1280, 720, new Rational(30, 1)), offer);
         }
 
         @Test
         @DisplayName("the default mode prefers 30 over 60 frames per second and raw over MJPEG")
-        void defaultPreferences() {
+        void defaultPreferences() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.YUYV, size(1280, 720)).format(V4l2PixelFormat.MJPEG, size(1280, 720));
             camera.rates(V4l2PixelFormat.YUYV, 1280, 720, 60, 30);
             camera.rates(V4l2PixelFormat.MJPEG, 1280, 720, 60, 30);
@@ -339,7 +339,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("without a real-time mode the default is the fastest mode nearest 720p")
-        void slowCamera() {
+        void slowCamera() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.YUYV, size(2592, 1944), size(640, 480));
             camera.rates(V4l2PixelFormat.YUYV, 2592, 1944, 2);
             camera.rates(V4l2PixelFormat.YUYV, 640, 480, 15, 10);
@@ -348,7 +348,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("above 720p the default is the smallest real-time mode")
-        void largeOnly() {
+        void largeOnly() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.MJPEG, size(3840, 2160), size(1920, 1080));
             camera.rates(V4l2PixelFormat.MJPEG, 3840, 2160, 30);
             camera.rates(V4l2PixelFormat.MJPEG, 1920, 1080, 30);
@@ -357,7 +357,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a camera that enumerates no size falls back to its current format")
-        void currentFormat() {
+        void currentFormat() throws CaptureException {
             var camera = new FakeCamera();
             camera.formats.add(V4l2PixelFormat.NV12.fourcc());
             camera.errors.put(V4l2.VIDIOC_ENUM_FRAMESIZES, Posix.ENOTTY);
@@ -380,7 +380,7 @@ class V4l2FormatsTest {
     class Negotiation {
         @Test
         @DisplayName("the negotiated format builds a converter of the driver's size and stride")
-        void accepted() {
+        void accepted() throws CaptureException {
             var camera = webcam();
             camera.bytesPerLine = 1344;
             var converter = V4l2Formats.negotiate(camera, new V4l2Formats.Offer(V4l2PixelFormat.YUYV, 640, 480, new Rational(30, 1)),
@@ -402,7 +402,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("every field order is accepted, with the field height of the orders of one field per buffer")
-        void fields() {
+        void fields() throws CaptureException {
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.YUYV, 640, 480, new Rational(30, 1));
             int[][] orders = {{V4l2.FIELD_NONE, 480}, {V4l2.FIELD_INTERLACED, 480}, {V4l2.FIELD_INTERLACED_TB, 480},
                     {V4l2.FIELD_INTERLACED_BT, 480}, {V4l2.FIELD_SEQ_TB, 480}, {V4l2.FIELD_SEQ_BT, 480},
@@ -427,7 +427,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a requested field order is sent with the field height of a one-field order")
-        void requestedField() {
+        void requestedField() throws CaptureException {
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.YUYV, 640, 480, new Rational(30, 1));
             var camera = webcam();
             camera.echoField = true;
@@ -440,7 +440,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a multi-planar device describes each memory plane and its color in the multi-planar format")
-        void multiPlanar() {
+        void multiPlanar() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.NV12M, new int[]{640, 480});
             camera.bufferType = V4l2.BUF_TYPE_VIDEO_CAPTURE_MPLANE;
             camera.deviceCaps = V4l2.CAP_VIDEO_CAPTURE_MPLANE | V4l2.CAP_STREAMING;
@@ -462,14 +462,14 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a single-planar device skips the formats of several memory planes")
-        void singlePlanarSkipsMultiPlaneFormats() {
+        void singlePlanarSkipsMultiPlaneFormats() throws CaptureException {
             var camera = new FakeCamera().format(V4l2PixelFormat.NV12M).format(V4l2PixelFormat.YUYV);
             assertEquals(List.of(V4l2PixelFormat.YUYV), V4l2Formats.pixelFormats(camera));
         }
 
         @Test
         @DisplayName("R'G'B' frames are full range unless the driver reports limited quantization")
-        void rgbRange() {
+        void rgbRange() throws CaptureException {
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.RGB24, 16, 16, new Rational(30, 1));
             var camera = new FakeCamera().format(V4l2PixelFormat.RGB24, new int[]{16, 16});
             var white = new byte[16 * 16 * 3];
@@ -486,7 +486,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("luma-only frames are full range unless the driver reports limited quantization")
-        void lumaRange() {
+        void lumaRange() throws CaptureException {
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.GREY, 16, 16, new Rational(30, 1));
             var camera = new FakeCamera().format(V4l2PixelFormat.GREY, new int[]{16, 16});
             var frame = new byte[16 * 16];
@@ -514,7 +514,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("the frame rate is requested as an inverted interval")
-        void rate() {
+        void rate() throws CaptureException {
             var camera = webcam();
             V4l2Formats.requestRate(camera, new Rational(30000, 1001));
             assertEquals(1001, camera.requestedInterval[0]);
@@ -523,7 +523,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("an oversized rate is scaled into 32 bits")
-        void hugeRate() {
+        void hugeRate() throws CaptureException {
             var camera = webcam();
             V4l2Formats.requestRate(camera, new Rational(30L << 33, 1L << 33));
             assertEquals(30.0, Integer.toUnsignedLong(camera.requestedInterval[1]) / (double) Integer.toUnsignedLong(camera.requestedInterval[0]), 1e-6);
@@ -531,7 +531,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a driver without V4L2_CAP_TIMEPERFRAME keeps its rate")
-        void noRateControl() {
+        void noRateControl() throws CaptureException {
             var camera = webcam();
             camera.timePerFrame = false;
             V4l2Formats.requestRate(camera, new Rational(15, 1));

@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class OptionsValueContractTest {
     @Test
     @DisplayName("H.264 encoder options")
-    void h264Encoder() {
+    void h264Encoder() throws Exception {
         ValueContract.check(() -> H264EncoderOptions.builder().build(),
                 BuilderVariants.of(H264EncoderOptions::builder, H264EncoderOptions.Builder::build, 8));
         var options = H264EncoderOptions.builder().build();
@@ -30,14 +30,14 @@ class OptionsValueContractTest {
 
     @Test
     @DisplayName("H.264 decoder options")
-    void h264Decoder() {
+    void h264Decoder() throws Exception {
         ValueContract.check(() -> H264DecoderOptions.builder().build(),
                 BuilderVariants.of(H264DecoderOptions::builder, H264DecoderOptions.Builder::build, 2));
     }
 
     @Test
     @DisplayName("HEVC decoder and encoder options, every preset")
-    void hevc() {
+    void hevc() throws Exception {
         ValueContract.check(HevcDecoderOptions::defaults,
                 BuilderVariants.of(HevcDecoderOptions::builder, HevcDecoderOptions.Builder::build, 2));
         for (var preset : new HevcEncoderOptions[]{HevcEncoderOptions.defaults(), HevcEncoderOptions.forFile(),
@@ -49,7 +49,7 @@ class OptionsValueContractTest {
 
     @Test
     @DisplayName("AAC decoder and encoder options")
-    void aac() {
+    void aac() throws Exception {
         ValueContract.check(AacDecoderOptions::defaults,
                 BuilderVariants.of(AacDecoderOptions::builder, AacDecoderOptions.Builder::build, 2));
         ValueContract.check(AacEncoderOptions::defaults,

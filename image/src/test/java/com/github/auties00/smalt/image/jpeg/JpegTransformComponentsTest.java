@@ -73,7 +73,7 @@ class JpegTransformComponentsTest {
 
     private static final int[] ONES_6 = {1, 1, 1, 1, 1, 1};
 
-    private static List<Source> sources() {
+    private static List<Source> sources() throws MediaException.Malformed {
         var sources = new ArrayList<Source>();
         sources.add(new Source("2 components 2x2,1x1 48x32",
                 ComponentFrames.write(48, 32, new int[]{2, 1}, new int[]{2, 1}, 1, Scans.INTERLEAVED), true));
@@ -129,7 +129,7 @@ class JpegTransformComponentsTest {
         return codings;
     }
 
-    static Stream<Arguments> references() throws IOException, InterruptedException {
+    static Stream<Arguments> references() throws IOException, MediaException, InterruptedException {
         var list = new ArrayList<Arguments>();
         for (var source : sources()) {
             var info = JpegDecoder.probe(MediaSource.of(source.jpeg()));
@@ -152,15 +152,15 @@ class JpegTransformComponentsTest {
         return list.stream();
     }
 
-    private static JpegCoefficients coefficients(byte[] jpeg) {
+    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException {
         return new JpegReader(jpeg, 0, jpeg.length, WIDE).decodeCoefficients();
     }
 
-    private static JpegPlanes planes(byte[] jpeg) {
+    private static JpegPlanes planes(byte[] jpeg) throws MediaException {
         return new JpegReader(jpeg, 0, jpeg.length, WIDE).decodePlanes(0);
     }
 
-    private static byte[] transform(byte[] jpeg, JpegTransformOptions options) throws IOException,
+    private static byte[] transform(byte[] jpeg, JpegTransformOptions options) throws IOException, MediaException,
             InterruptedException {
         return JpegTransforms.transform(MediaSource.of(jpeg), options);
     }
@@ -172,7 +172,7 @@ class JpegTransformComponentsTest {
      * crop starts on the MCU boundary at or before its corner.
      */
     private static void assertTransformed(byte[] sourceJpeg, byte[] outputJpeg, Orientation orientation,
-                                          Region crop) {
+                                          Region crop) throws MediaException {
         var source = coefficients(sourceJpeg);
         var output = coefficients(outputJpeg);
         var frame = source.frame();
@@ -292,7 +292,7 @@ class JpegTransformComponentsTest {
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegTransformComponentsTest#references")
         @DisplayName("moves, transposes and mirrors every block of every component on its own sampling grid")
         void blocks(Source source, Orientation orientation, String coding, Region crop) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             var builder = CODINGS.get(coding).toBuilder().transform(orientation).trim(true);
             if (crop != null) {
                 builder.crop(crop);
@@ -310,7 +310,7 @@ class JpegTransformComponentsTest {
     class Layout {
         @Test
         @DisplayName("interleaves components that fit one scan and gives one scan to each of those that do not")
-        void scans() throws IOException, InterruptedException {
+        void scans() throws IOException, MediaException, InterruptedException {
             var sources = sources();
             var two = sources.get(0).jpeg();
             assertEquals(List.of(2), scanSizes(transform(two, JpegTransformOptions.jpegtran())));
@@ -333,7 +333,7 @@ class JpegTransformComponentsTest {
 
         @Test
         @DisplayName("writes no JFIF or Adobe segment for a frame without a color space, and keeps those of the others")
-        void headers() throws IOException, InterruptedException {
+        void headers() throws IOException, MediaException, InterruptedException {
             var sources = sources();
             for (var index : List.of(0, 5, 7)) {
                 var output = transform(sources.get(index).jpeg(), JpegTransformOptions.jpegtran());
@@ -346,7 +346,7 @@ class JpegTransformComponentsTest {
 
         @Test
         @DisplayName("four quarter turns give back the coefficients of a perfect frame of any component count")
-        void fourTurns() throws IOException, InterruptedException {
+        void fourTurns() throws IOException, MediaException, InterruptedException {
             for (var source : sources()) {
                 if (!source.perfect()) {
                     continue;
@@ -364,7 +364,7 @@ class JpegTransformComponentsTest {
     @Nested
     @DisplayName("decoded component planes")
     class Planes {
-        static Stream<Arguments> cases() {
+        static Stream<Arguments> cases() throws MediaException.Malformed {
             var list = new ArrayList<Arguments>();
             for (var source : sources()) {
                 if (source.perfect()) {
@@ -380,7 +380,7 @@ class JpegTransformComponentsTest {
         @MethodSource("cases")
         @DisplayName("hold the oriented source planes: exactly for mirrors, within the IDCT's rounding for quarter"
                 + " turns")
-        void oriented(Source source, Orientation orientation) throws IOException, InterruptedException {
+        void oriented(Source source, Orientation orientation) throws IOException, MediaException, InterruptedException {
             var output = transform(source.jpeg(), JpegTransformOptions.of(orientation));
             var before = planes(source.jpeg());
             var after = planes(output);
@@ -417,7 +417,7 @@ class JpegTransformComponentsTest {
 
         @Test
         @DisplayName("decode as channel pictures of the source's channel count")
-        void channels() throws IOException, InterruptedException {
+        void channels() throws IOException, MediaException, InterruptedException {
             var five = sources().get(5).jpeg();
             var output = transform(five, JpegTransformOptions.of(Orientation.ROTATE_90));
             var image = JpegDecoder.decode(MediaSource.of(output),
@@ -430,7 +430,7 @@ class JpegTransformComponentsTest {
     }
 
     // jpegtran writes frames of at most four components whose MCU holds at most ten blocks
-    private static Map<String, byte[]> jpegtranSources() {
+    private static Map<String, byte[]> jpegtranSources() throws MediaException.Malformed {
         var sources = new LinkedHashMap<String, byte[]>();
         sources.put("2 components 2x2,1x1 45x29",
                 ComponentFrames.write(45, 29, new int[]{2, 1}, new int[]{2, 1}, 2, Scans.INTERLEAVED));
@@ -483,7 +483,7 @@ class JpegTransformComponentsTest {
             List.of("-grayscale"),
             List.of("-copy", "none", "-rotate", "180"));
 
-    static Stream<Arguments> jpegtranPairs() {
+    static Stream<Arguments> jpegtranPairs() throws MediaException.Malformed {
         var list = new ArrayList<Arguments>();
         for (var entry : jpegtranSources().entrySet()) {
             for (var switches : SWITCHES) {
@@ -499,12 +499,13 @@ class JpegTransformComponentsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegTransformComponentsTest#jpegtranPairs")
         @DisplayName("writes the same bytes as jpegtran, or fails where it fails")
-        void identical(String name, byte[] source, List<String> switches) throws IOException, InterruptedException {
+        void identical(String name, byte[] source, List<String> switches) throws IOException, MediaException,
+                InterruptedException {
             byte[] expected;
             try {
                 expected = JpegTransformsTest.run("jpegtran", switches, source);
             } catch (JpegTransformsTest.ToolFailure failure) {
-                var thrown = assertThrows(RuntimeException.class,
+                var thrown = assertThrows(Exception.class,
                         () -> transform(source, JpegtranSwitches.options(switches)));
                 assertTrue(thrown instanceof MediaException || thrown instanceof IllegalArgumentException,
                         thrown.toString());
@@ -519,7 +520,7 @@ class JpegTransformComponentsTest {
     }
 
     // YCbCr frames whose MCU is over ten blocks: jpegtran refuses to write them, but djpeg reads them
-    static Stream<Arguments> djpegCases() {
+    static Stream<Arguments> djpegCases() throws MediaException.Malformed {
         var sources = new LinkedHashMap<String, byte[]>();
         sources.put("YCbCr 4x2,2x2,1x1 64x32", sources().get(10).jpeg());
         sources.put("YCbCr 4x2,2x2,1x1 61x27 progressive", ComponentFrames.write(61, 27, new int[]{4, 2, 1},
@@ -546,7 +547,7 @@ class JpegTransformComponentsTest {
         @DisplayName("one scan per component of an MCU over ten blocks decodes in djpeg without a warning to the"
                 + " luma Smalt decodes")
         void luma(String name, byte[] source, Orientation orientation, String coding) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             com.github.auties00.smalt.testkit.Oracle.assume("djpeg");
             var output = transform(source, CODINGS.get(coding).toBuilder().transform(orientation).trim(true).build());
             assertTrue(scanSizes(output).stream().allMatch(size -> size == 1), "one component per scan");
@@ -571,7 +572,7 @@ class JpegTransformComponentsTest {
     class Edits {
         @Test
         @DisplayName("a wipe grays the MCUs of the region in every component and keeps the others")
-        void wipe() throws IOException, InterruptedException {
+        void wipe() throws IOException, MediaException, InterruptedException {
             var source = sources().get(5).jpeg();
             var output = transform(source, JpegTransformOptions.jpegtran().toBuilder().wipe(new Region(16, 0, 16, 16))
                     .build());
@@ -597,7 +598,7 @@ class JpegTransformComponentsTest {
 
         @Test
         @DisplayName("a drop pastes a frame of the same components and sampling into one")
-        void drop() throws IOException, InterruptedException {
+        void drop() throws IOException, MediaException, InterruptedException {
             var source = sources().get(5).jpeg();
             var image = ComponentFrames.write(16, 16, new int[]{2, 1, 1, 2, 1}, new int[]{2, 1, 2, 1, 1}, 20,
                     Scans.SEPARATE);
@@ -631,7 +632,7 @@ class JpegTransformComponentsTest {
 
         @Test
         @DisplayName("a grayscale conversion, an imperfect transform under perfect and a crop outside are rejected")
-        void rejects() {
+        void rejects() throws MediaException.Malformed {
             var five = sources().get(6).jpeg();
             assertThrows(MediaException.Unsupported.class, () -> JpegTransforms.grayscale(MediaSource.of(five)));
             assertThrows(MediaException.Unsupported.class, () -> transform(five,
@@ -673,7 +674,7 @@ class JpegTransformComponentsTest {
     }
 
     // the coefficients, component ids, sampling factors and quantization tables of two files are the same
-    private static void assertSameCoefficients(byte[] expectedJpeg, byte[] actualJpeg) {
+    private static void assertSameCoefficients(byte[] expectedJpeg, byte[] actualJpeg) throws MediaException {
         var expected = coefficients(expectedJpeg);
         var actual = coefficients(actualJpeg);
         var expectedFrame = expected.frame();
@@ -706,7 +707,8 @@ class JpegTransformComponentsTest {
         @ParameterizedTest(name = "{0}: {2}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegTransformComponentsTest#ijgCases")
         @DisplayName("writes the coefficients IJG jpegtran writes")
-        void coefficients(String name, String source, List<String> switches) throws IOException, InterruptedException {
+        void coefficients(String name, String source, List<String> switches) throws IOException, MediaException,
+                InterruptedException {
             var actual = transform(ijg(source), JpegtranSwitches.options(switches));
             assertSameCoefficients(ijg(name + ".jpg"), actual);
             assertTrue(scanSizes(actual).stream().allMatch(size -> size == 1), "one component per scan");
@@ -738,13 +740,13 @@ class JpegTransformComponentsTest {
         @ParameterizedTest(name = "A1 {0}")
         @MethodSource("a1Switches")
         @DisplayName("A1 (four components sampled 1x1, 1x2, 3x1 and 1x4, ten blocks per MCU) as jpegtran writes it")
-        void a1(String name, List<String> switches) throws IOException, InterruptedException {
+        void a1(String name, List<String> switches) throws IOException, MediaException, InterruptedException {
             var source = t83("T83_process1/A1.JPG");
             byte[] expected;
             try {
                 expected = JpegTransformsTest.run("jpegtran", switches, source);
             } catch (JpegTransformsTest.ToolFailure failure) {
-                var thrown = assertThrows(RuntimeException.class,
+                var thrown = assertThrows(Exception.class,
                         () -> transform(source, JpegtranSwitches.options(switches)));
                 assertTrue(thrown instanceof MediaException || thrown instanceof IllegalArgumentException,
                         thrown.toString());
@@ -767,7 +769,7 @@ class JpegTransformComponentsTest {
         @ParameterizedTest(name = "B2 {0} {1}")
         @MethodSource("b2Cases")
         @DisplayName("B2 (255 components, with the tables of B1) moves every block of every component")
-        void b2(Orientation orientation, String coding) throws IOException, InterruptedException {
+        void b2(Orientation orientation, String coding) throws IOException, MediaException, InterruptedException {
             var tables = t83("T83_process1/B1.JPG");
             var image = t83("T83_process1/B2.JPG");
             var source = new byte[tables.length - 2 + image.length - 2];
@@ -786,7 +788,7 @@ class JpegTransformComponentsTest {
     class Robustness {
         @Test
         @DisplayName("mutated and truncated sources transform to decodable files or raise MediaException")
-        void mutations() throws IOException, InterruptedException {
+        void mutations() throws IOException, MediaException.Malformed, InterruptedException {
             var seeds = new ArrayList<byte[]>();
             for (var index : List.of(3, 6, 7, 9)) {
                 seeds.add(sources().get(index).jpeg());

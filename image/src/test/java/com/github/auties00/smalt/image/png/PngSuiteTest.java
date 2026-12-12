@@ -76,7 +76,7 @@ class PngSuiteTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("valid")
     @DisplayName("decodes every valid image bit-exactly against ffmpeg")
-    void decodesExactly(String name) throws IOException, InterruptedException {
+    void decodesExactly(String name) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = file(name);
         var image = PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults());
@@ -106,7 +106,8 @@ class PngSuiteTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("valid")
     @DisplayName("keeps 16-bit images at full depth on request, reducing to the default output")
-    void decodesHighBitDepth(String name) throws IOException, InterruptedException {
+    void decodesHighBitDepth(String name) throws IOException, MediaException, MediaException.CapacityExceeded,
+            InterruptedException {
         var data = file(name);
         var options = ImageDecoderOptions.builder().highBitDepth(true).build();
         var narrow = (RgbaPicture) PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults()).picture();
@@ -133,7 +134,7 @@ class PngSuiteTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("valid")
     @DisplayName("probes the size and transparency of every valid image")
-    void probes(String name) throws IOException, InterruptedException {
+    void probes(String name) throws IOException, MediaException, InterruptedException {
         var data = file(name);
         var info = PngDecoder.probe(MediaSource.of(data));
         var width = ((data[16] & 0xFF) << 24) | ((data[17] & 0xFF) << 16) | ((data[18] & 0xFF) << 8) | (data[19] & 0xFF);
@@ -156,7 +157,7 @@ class PngSuiteTest {
 
     @Test
     @DisplayName("masks the tRNS sample bits above the bit depth before matching the key")
-    void trnsHighBitsSet() throws java.io.IOException, InterruptedException {
+    void trnsHighBitsSet() throws java.io.IOException, MediaException, InterruptedException {
         // the Web Platform Tests' png/trns-chunk.html: an 8-bit RGB image whose tRNS key is 0xFFFF, 0, 0; PNG
         // requires decoders to mask the bits above the bit depth to zero, which makes the key the image's red
         var data = java.nio.file.Files.readAllBytes(Conformance.vector("png-wpt-trns-high-bits-set.png"));
@@ -175,7 +176,7 @@ class PngSuiteTest {
 
     @Test
     @DisplayName("exposes the eXIf block of exif2c08 with its orientation")
-    void exif() throws IOException, InterruptedException {
+    void exif() throws IOException, MediaException, InterruptedException {
         var image = PngDecoder.decode(MediaSource.of(file("exif2c08")), ImageDecoderOptions.defaults());
         var exif = image.exif().orElseThrow();
         assertEquals(978, exif.length);

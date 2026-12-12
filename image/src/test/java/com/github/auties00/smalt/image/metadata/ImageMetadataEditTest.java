@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -92,7 +93,7 @@ class ImageMetadataEditTest {
     class ExifBytes {
         @Test
         @DisplayName("returns a copy of the EXIF block that exif() parses, and is empty without one")
-        void copy() throws IOException, InterruptedException {
+        void copy() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var exif = new ExifData(Map.of(ExifData.ORIENTATION, ExifValue.ofShort(6)), Map.of(), Map.of());
             var picture = RgbaPicture.allocate(16, 8, false);
             java.util.Arrays.fill(picture.pixels(), (byte) 0x7F);

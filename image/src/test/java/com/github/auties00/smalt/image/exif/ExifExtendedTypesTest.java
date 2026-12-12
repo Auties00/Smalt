@@ -240,7 +240,8 @@ class ExifExtendedTypesTest {
         @ParameterizedTest(name = "little={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("a fresh block stores type 129 with the NUL counted and reads back the same text")
-        void fresh(boolean little) throws IOException, InterruptedException {
+        void fresh(boolean little) throws IOException, MediaException.CapacityExceeded, MediaException,
+                InterruptedException {
             var data = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, ExifValue.ofUtf8(UNICODE))
                     .with(ExifData.Directory.IFD0, 0x010E, ExifValue.ofUtf8("ok"))
                     .with(ExifData.Directory.EXIF, 0x9286, ExifValue.ofUtf8("é"));
@@ -261,7 +262,7 @@ class ExifExtendedTypesTest {
 
         @Test
         @DisplayName("an in-place rewrite keeps an unchanged UTF-8 value at its offset and moves a changed one")
-        void rewrite() throws IOException, InterruptedException {
+        void rewrite() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var data = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, ExifValue.ofUtf8(UNICODE))
                     .with(ExifData.Directory.IFD0, 0x8298, ExifValue.ofUtf8("© Smalt contributors"));
             var original = ExifWriter.write(data, ByteOrder.LITTLE_ENDIAN);
@@ -279,7 +280,7 @@ class ExifExtendedTypesTest {
 
         @Test
         @DisplayName("the text ends at the first NUL and malformed bytes decode to U+FFFD")
-        void decoding() throws IOException, InterruptedException {
+        void decoding() throws IOException, MediaException, InterruptedException {
             var block = new Block(false);
             var ifd0 = block.directory();
             block.entry(ifd0, 0x013B, 129, 9, new byte[]{'a', (byte) 0xC3, (byte) 0xA9, 0, 'z', 'z', 'z', 'z', 0});
@@ -291,7 +292,7 @@ class ExifExtendedTypesTest {
 
         @Test
         @DisplayName("ExifData.parse and toBytes round trip UTF-8 text")
-        void dataApi() throws IOException, InterruptedException {
+        void dataApi() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var data = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, ExifValue.ofUtf8(UNICODE));
             assertEquals(data.ifd0(), ExifData.parse(data.toBytes(ByteOrder.LITTLE_ENDIAN)).ifd0());
         }
@@ -316,7 +317,7 @@ class ExifExtendedTypesTest {
         @ParameterizedTest(name = "little={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("are read as IFD integers, and a type 13 Exif pointer is followed")
-        void read(boolean little) throws IOException, InterruptedException {
+        void read(boolean little) throws IOException, MediaException, InterruptedException {
             var bytes = block(little).build();
             var data = ExifReader.parse(bytes);
             var pointer = assertInstanceOf(ExifValue.Integers.class, data.ifd0().get(0xC000));
@@ -329,7 +330,7 @@ class ExifExtendedTypesTest {
         @ParameterizedTest(name = "little={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("an in-place rewrite keeps the entry, its offset and the directory it points at")
-        void rewrite(boolean little) throws IOException, InterruptedException {
+        void rewrite(boolean little) throws IOException, MediaException, InterruptedException {
             var original = block(little).build();
             var data = ExifReader.parse(original);
             var target = ((ExifValue.Integers) data.ifd0().get(0xC000)).get(0);
@@ -348,7 +349,7 @@ class ExifExtendedTypesTest {
 
         @Test
         @DisplayName("a fresh layout leaves out the offsets it cannot relocate")
-        void fresh() throws IOException, InterruptedException {
+        void fresh() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
             var data = ExifReader.parse(block(true).build());
             var written = ExifReader.parse(ExifWriter.write(data));
             assertFalse(written.ifd0().containsKey(0xC000));
@@ -364,7 +365,8 @@ class ExifExtendedTypesTest {
         @ParameterizedTest(name = "little={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("a fresh block stores the samples as one strip and reads them back")
-        void fresh(boolean little) throws IOException, InterruptedException {
+        void fresh(boolean little) throws IOException, MediaException.CapacityExceeded, MediaException,
+                InterruptedException {
             var samples = samples(6 * 4 * 3, 1);
             var data = new ExifData(Map.of(0x010F, new ExifValue.Ascii("Smalt")), Map.of(), Map.of(), Map.of(),
                     rgbThumbnailIfd(6, 4), Optional.empty()).withUncompressedThumbnail(samples);
@@ -414,7 +416,7 @@ class ExifExtendedTypesTest {
         @ParameterizedTest(name = "compression tag={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("the strips are concatenated in order, also without a Compression entry")
-        void strips(boolean compressionTag) throws IOException, InterruptedException {
+        void strips(boolean compressionTag) throws IOException, MediaException, InterruptedException {
             var samples = samples(36, 2);
             var data = ExifReader.parse(stripped(true, false, samples, compressionTag));
             assertTrue(data.hasUncompressedThumbnail());
@@ -424,7 +426,7 @@ class ExifExtendedTypesTest {
         @ParameterizedTest(name = "little={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("a rewrite keeps contiguous strips at their offset as one strip")
-        void contiguous(boolean little) throws IOException, InterruptedException {
+        void contiguous(boolean little) throws IOException, MediaException, InterruptedException {
             var samples = samples(36, 3);
             var original = stripped(little, true, samples, true);
             var edited = ExifReader.parse(original).with(ExifData.Directory.IFD0, 0x0110, new ExifValue.Ascii("Model"));
@@ -441,7 +443,7 @@ class ExifExtendedTypesTest {
 
         @Test
         @DisplayName("a rewrite gathers scattered strips into one and zeroes the old ones")
-        void scattered() throws IOException, InterruptedException {
+        void scattered() throws IOException, MediaException, InterruptedException {
             var samples = samples(36, 4);
             var original = stripped(true, false, samples, true);
             var rewritten = ExifWriter.rewrite(original, ExifReader.parse(original)
@@ -459,7 +461,7 @@ class ExifExtendedTypesTest {
 
         @Test
         @DisplayName("withThumbnail and withUncompressedThumbnail switch the kind and its location entries")
-        void switching() throws IOException, InterruptedException {
+        void switching() throws IOException, MediaException, InterruptedException {
             var samples = samples(36, 5);
             var uncompressed = ExifReader.parse(stripped(true, true, samples, true));
             var jpeg = new byte[]{(byte) 0xFF, (byte) 0xD8, 1, 2, (byte) 0xFF, (byte) 0xD9};
@@ -484,7 +486,7 @@ class ExifExtendedTypesTest {
 
         @Test
         @DisplayName("strips outside the block, of unequal counts or empty give no thumbnail")
-        void invalid() throws IOException, InterruptedException {
+        void invalid() throws IOException, MediaException, InterruptedException {
             var block = new Block(true);
             var ifd0 = block.directory();
             var ifd1 = block.directory();

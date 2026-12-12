@@ -54,13 +54,14 @@ class HeicPagesTest {
     /** An essential property no decoder implements, which makes an item undecodable. */
     private static final HeifBuilder.Property UNKNOWN = essential(HeifBuilder.box("zzzz", new byte[4]));
 
-    private static Planes direct(byte[] data, int item) throws IOException, InterruptedException {
+    private static Planes direct(byte[] data, int item) throws IOException, MediaException.Malformed, MediaException,
+            InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
         return Planes.of(StillDecoder.decode(source, file, file.item(item), MediaLimits.DEFAULT, false).picture());
     }
 
-    private static PageReader pages(byte[] data) throws IOException, InterruptedException {
+    private static PageReader pages(byte[] data) throws IOException, MediaException, InterruptedException {
         return HeicDecoder.openPages(MediaSource.of(data));
     }
 
@@ -106,7 +107,7 @@ class HeicPagesTest {
     class Built {
         @Test
         @DisplayName("lists the primary image, the other master images, the decodable alternative and the grid")
-        void masters() throws IOException, InterruptedException {
+        void masters() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var collection = Collection.build();
             try (var reader = pages(collection.data())) {
@@ -136,7 +137,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("page 0 is what decode returns, and pages read in any order and repeatedly are identical")
-        void order() throws IOException, InterruptedException {
+        void order() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var collection = Collection.build();
             var decoded = HeicDecoder.decode(MediaSource.of(collection.data()));
@@ -151,7 +152,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("probes every page from its headers, with the page count as frame count")
-        void probe() throws IOException, InterruptedException {
+        void probe() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var collection = Collection.build();
             try (var reader = pages(collection.data())) {
@@ -171,7 +172,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("reports the stereo pair left then right, the burst and the group naming a track")
-        void groups() throws IOException, InterruptedException {
+        void groups() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var collection = Collection.build();
             try (var reader = pages(collection.data())) {
@@ -186,7 +187,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("keeps the view order of a stereo pair listed right to left in item order")
-        void stereoOrder() throws IOException, InterruptedException {
+        void stereoOrder() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             var a = still(builder, content(0));
@@ -210,7 +211,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("does not report a stereo pair one of whose views is not a page")
-        void hiddenView() throws IOException, InterruptedException {
+        void hiddenView() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             var a = still(builder, content(0));
@@ -226,7 +227,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("shows the alternative preferred to the primary item as page 0 and gives its group no other page")
-        void primaryAlternatives() throws IOException, InterruptedException {
+        void primaryAlternatives() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             var a = still(builder, content(0));
@@ -244,7 +245,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("keeps an alternatives group none of whose items decodes as one page that raises Unsupported")
-        void undecodableAlternatives() throws IOException, InterruptedException {
+        void undecodableAlternatives() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             var a = still(builder, content(0));
@@ -261,7 +262,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("shows an item two alternatives groups list on one page only")
-        void overlappingAlternatives() throws IOException, InterruptedException {
+        void overlappingAlternatives() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             var a = still(builder, content(0));
@@ -283,7 +284,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("gives an item two alternatives groups list to the first group even when the second comes first")
-        void overlappingAlternativesOrder() throws IOException, InterruptedException {
+        void overlappingAlternativesOrder() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             var a = still(builder, content(0));
@@ -305,7 +306,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("lists an AV1-coded image as a page that names smalt-video when the artifact is absent")
-        void foreignCoding() throws IOException, InterruptedException {
+        void foreignCoding() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             var a = still(builder, content(0));
@@ -323,7 +324,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("decodes an image opaque whose only alpha image is AV1-coded when smalt-video is absent")
-        void foreignAlpha() throws IOException, InterruptedException {
+        void foreignAlpha() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             var a = still(builder, content(0));
@@ -341,7 +342,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("applies the reduced-size hint to every page, which picks the thumbnail of its own image")
-        void thumbnails() throws IOException, InterruptedException {
+        void thumbnails() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var collection = Collection.build();
             try (var reader = HeicDecoder.openPages(MediaSource.of(collection.data()),
@@ -389,7 +390,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("reads a file with one image as one page with no groups")
-        void single() throws IOException, InterruptedException {
+        void single() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = heic();
             builder.primary(still(builder, content(0)));
@@ -455,7 +456,8 @@ class HeicPagesTest {
                 "multilayer005.heic; 20003 20004; ster 0 1"
         })
         @DisplayName("list the master images the descriptions give, each equal to its item decoded on its own")
-        void pages(String name, String items, String groups) throws IOException, InterruptedException {
+        void pages(String name, String items, String groups) throws IOException, MediaException.Malformed,
+                MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = HeicVectors.read(HeicVectors.nokia(name));
             var ids = Arrays.stream(items.split(" ")).mapToInt(Integer::parseInt).toArray();
@@ -483,7 +485,8 @@ class HeicPagesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"C031.heic", "C032.heic"})
         @DisplayName("an image sequence without a primary image is one page, the first frame decode returns")
-        void sequenceOnly(String name) throws IOException, InterruptedException {
+        void sequenceOnly(String name) throws IOException, MediaException, MediaException.Unsupported,
+                InterruptedException {
             var data = HeicVectors.read(HeicVectors.nokia(name));
             try (var reader = HeicDecoder.openPages(MediaSource.of(data))) {
                 assertEquals(1, reader.pageCount());
@@ -503,7 +506,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("C014: the second identity derivation keeps its own half-turn orientation")
-        void orientation() throws IOException, InterruptedException {
+        void orientation() throws IOException, MediaException, InterruptedException {
             var data = HeicVectors.read(HeicVectors.nokia("C014.heic"));
             try (var reader = HeicDecoder.openPages(MediaSource.of(data))) {
                 assertEquals(Orientation.ROTATE_180, reader.read(1).orientation());
@@ -513,7 +516,7 @@ class HeicPagesTest {
 
         @Test
         @DisplayName("multilayer005: the right view page is the multiview layer decodeStereoView shows")
-        void multiview() throws IOException, InterruptedException {
+        void multiview() throws IOException, MediaException, InterruptedException {
             var data = HeicVectors.read(HeicVectors.nokia("multilayer005.heic"));
             try (var reader = HeicDecoder.openPages(MediaSource.of(data))) {
                 for (var view = 0; view < 2; view++) {

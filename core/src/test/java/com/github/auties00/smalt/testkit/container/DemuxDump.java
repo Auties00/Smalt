@@ -3,6 +3,7 @@ package com.github.auties00.smalt.testkit.container;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
@@ -40,7 +41,7 @@ public final class DemuxDump {
      * @param demuxer the demuxer, positioned anywhere
      * @return the header lines
      */
-    public static String header(Demuxer demuxer) throws IOException, InterruptedException {
+    public static String header(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
         var text = new StringBuilder();
         text.append("format ").append(demuxer.format()).append('\n');
         text.append("duration ").append(demuxer.durationMicros()).append('\n');

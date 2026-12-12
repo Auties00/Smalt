@@ -31,7 +31,8 @@ class LosslessJpegTest {
         return values;
     }
 
-    static int[] decode(byte[] stream) {
+    static int[] decode(byte[] stream) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var jpeg = new LosslessJpeg(stream, 0, stream.length);
         var stride = jpeg.width() * jpeg.components();
         var out = new int[stride * jpeg.height()];
@@ -54,7 +55,8 @@ class LosslessJpegTest {
     @ParameterizedTest(name = "predictor {0}, {1} components, {2} bits")
     @MethodSource("settings")
     @DisplayName("decodes every predictor, component count and precision exactly")
-    void roundTrip(int predictor, int components, int precision) {
+    void roundTrip(int predictor, int components, int precision) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var width = 37;
         var height = 11;
         var samples = noise(width * height * components, precision, predictor * 31L + components);
@@ -64,7 +66,7 @@ class LosslessJpegTest {
 
     @Test
     @DisplayName("restart intervals of one row reset the prediction")
-    void restarts() {
+    void restarts() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var width = 40;
         var samples = noise(width * 9 * 2, 14, 7);
         var stream = Lj92Encoder.encode(samples, width, 9, 2, 14, 6, width, 0);
@@ -73,7 +75,8 @@ class LosslessJpegTest {
 
     @Test
     @DisplayName("the point transform scales the decoded samples back up")
-    void pointTransform() {
+    void pointTransform() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var samples = noise(24 * 6, 12, 3);
         for (var i = 0; i < samples.length; i++) {
             samples[i] &= ~3;
@@ -84,7 +87,8 @@ class LosslessJpegTest {
 
     @Test
     @DisplayName("samples reconstructed above the precision keep their bits, modulo 2^16 (T.81 H.1.2.1)")
-    void aboveThePrecision() {
+    void aboveThePrecision() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         // a DNG of the Galaxy S23 codes 12-bit samples whose differences reach past 4095, which the DNG SDK keeps
         var width = 8;
         var samples = new int[width * 3];
@@ -101,7 +105,7 @@ class LosslessJpegTest {
 
     @Test
     @DisplayName("a truncated stream decodes every row with zero bits for the missing data")
-    void truncated() {
+    void truncated() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var samples = noise(64 * 32, 16, 9);
         var stream = Lj92Encoder.encode(samples, 64, 32, 1, 16, 1, 0, 0);
         var cut = Arrays.copyOf(stream, stream.length / 2);

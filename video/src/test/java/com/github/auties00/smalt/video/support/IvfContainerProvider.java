@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.support;
 
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ContainerProvider;
 import com.github.auties00.smalt.testkit.container.IvfReader;
@@ -35,7 +36,8 @@ public final class IvfContainerProvider implements ContainerProvider {
     }
 
     @Override
-    public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
+    public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException.Malformed,
+            InterruptedException {
         return new IvfReader(source, options);
     }
 }

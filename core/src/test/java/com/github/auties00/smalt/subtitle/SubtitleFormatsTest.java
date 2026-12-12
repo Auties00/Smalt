@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.subtitle.AssDemuxer;
 import com.github.auties00.smalt.container.subtitle.AssMuxer;
 import com.github.auties00.smalt.container.subtitle.AssScriptType;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
@@ -45,13 +46,14 @@ class SubtitleFormatsTest {
             SubtitleCue.of(5_000_000, 6_250_000, "<b>Bold</b> & <u>under</u>"),
             SubtitleCue.of(9_000_000, 10_000_000, "\u3053\u3093\u306B\u3061\u306F"));
 
-    static byte[] write(List<SubtitleCue> cues, ContainerFormat format) throws IOException, InterruptedException {
+    static byte[] write(List<SubtitleCue> cues, ContainerFormat format) throws IOException, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         Subtitles.write(cues, SubtitleMarkup.SUBRIP, format, sink);
         return sink.toByteArray();
     }
 
-    static List<SubtitleCue> read(byte[] file) throws IOException, InterruptedException {
+    static List<SubtitleCue> read(byte[] file) throws IOException, MediaException, InterruptedException {
         return Subtitles.read(MediaSource.of(file), SubtitleReaderOptions.builder().markup(SubtitleMarkup.SUBRIP).build());
     }
 
@@ -69,7 +71,8 @@ class SubtitleFormatsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ContainerFormat.class, names = {"ASS", "TTML"})
         @DisplayName("round-trip every cue with its styles")
-        void exact(ContainerFormat format) throws IOException, InterruptedException {
+        void exact(ContainerFormat format) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var file = write(SEQUENTIAL, format);
             assertEquals(format, Containers.detect(MediaSource.of(file)).orElseThrow());
             assertEquals(SEQUENTIAL, read(file));
@@ -78,7 +81,7 @@ class SubtitleFormatsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ContainerFormat.class, names = {"ASS", "TTML"})
         @DisplayName("read from sources of unknown size, through the registry")
-        void sizeless(ContainerFormat format) throws IOException, InterruptedException {
+        void sizeless(ContainerFormat format) throws IOException, MediaException, InterruptedException {
             var file = write(SEQUENTIAL, format);
             var sized = read(file);
             var source = MediaSource.of(new ByteArrayInputStream(file), -1);
@@ -95,7 +98,7 @@ class SubtitleFormatsTest {
     class Encodings {
         @Test
         @DisplayName("read Windows-1251 and Shift_JIS SubRip files exactly, detected or named")
-        void legacy() throws IOException, InterruptedException {
+        void legacy() throws IOException, MediaException, InterruptedException {
             var russian = List.of(SubtitleCue.of(1_000_000, 2_000_000, "\u041F\u0440\u0438\u0432\u0435\u0442, \u043C\u0438\u0440!"),
                     SubtitleCue.of(3_000_000, 4_000_000, "<i>\u0414\u043E \u0441\u0432\u0438\u0434\u0430\u043D\u0438\u044F</i>"));
             var japanese = List.of(SubtitleCue.of(1_000_000, 2_000_000, "\u3053\u3093\u306B\u3061\u306F\u4E16\u754C"),
@@ -131,7 +134,8 @@ class SubtitleFormatsTest {
 
         @Test
         @DisplayName("write SSA scripts as SSA, convert them on request and carry them in Matroska as S_TEXT/SSA")
-        void ssa() throws IOException, InterruptedException {
+        void ssa() throws IOException, MediaException, MediaException.Unsupported, MediaException.Malformed,
+                InterruptedException {
             var file = SSA.getBytes(StandardCharsets.UTF_8);
             var demuxer = new AssDemuxer(MediaSource.of(file));
             var track = demuxer.tracks().getFirst();
@@ -306,7 +310,7 @@ class SubtitleFormatsTest {
         }
 
         static List<Cue> ours(java.nio.file.Path file, java.nio.charset.Charset charset) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             var options = SubtitleReaderOptions.builder().markup(SubtitleMarkup.SUBRIP);
             if (charset != null) {
                 options.charset(charset);
@@ -345,7 +349,7 @@ class SubtitleFormatsTest {
                 "fate-sub-WebVTT_extended_tester.vtt, 0", "fate-sub-WebVTT_timestamp_map.vtt, 0",
                 "fate-sub-a9-misc.ssa, 0", "fate-sub-1ededcbd7b.ass, 0"})
         @DisplayName("read FATE's capability testers to the cues ffmpeg reads")
-        void fate(String name, long tolerance) throws IOException, InterruptedException {
+        void fate(String name, long tolerance) throws IOException, MediaException, InterruptedException {
             var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
             assertSameCues(ffmpeg(file, null), ours(file, null), tolerance, name);
         }
@@ -359,7 +363,7 @@ class SubtitleFormatsTest {
                 "blender-sintel_hu.srt, windows-1250", "blender-sintel_he.srt, windows-1255",
                 "blender-sintel_lv.srt, windows-1257"})
         @DisplayName("read the Blender films' SubRip files, UTF-8, UTF-16 and legacy code pages, as ffmpeg does")
-        void blender(String name, String charset) throws IOException, InterruptedException {
+        void blender(String name, String charset) throws IOException, MediaException, InterruptedException {
             var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
             var decoded = charset.isEmpty() ? null : java.nio.charset.Charset.forName(charset);
             var iconv = charset.isEmpty() ? null : switch (charset) {

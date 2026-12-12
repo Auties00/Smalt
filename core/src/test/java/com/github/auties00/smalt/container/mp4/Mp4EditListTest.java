@@ -198,7 +198,7 @@ class Mp4EditListTest {
 
         @Test
         @DisplayName("presents the same over negative composition offsets, and keeps it through a remux")
-        void negativeOffsets() throws IOException, InterruptedException {
+        void negativeOffsets() throws IOException, MediaException, InterruptedException {
             // version 1 ctts presenting every sample 100 earlier, with every edit's media time 100 earlier
             var ctts = new long[DISPLAY.length * 2];
             var offsets = new long[DISPLAY.length];
@@ -256,14 +256,10 @@ class Mp4EditListTest {
                     triples[index * 3 + 2] = random.nextInt(4) == 0 ? 0 : random.nextInt(3) - 1;
                 }
                 var data = videoFile(elst(triples));
-                try {
-                    var demuxed = Mp4EdgeCaseTest.demux(data);
-                    var dts = demuxed.order().stream().map(Packet::dts).toList();
-                    for (var index = 1; index < dts.size(); index++) {
-                        assertTrue(dts.get(index) >= dts.get(index - 1), "decoding timestamps decrease: " + dts);
-                    }
-                } catch (MediaException expected) {
-                    // a hostile edit list may be rejected, never crash
+                var demuxed = Mp4EdgeCaseTest.demux(data);
+                var dts = demuxed.order().stream().map(Packet::dts).toList();
+                for (var index = 1; index < dts.size(); index++) {
+                    assertTrue(dts.get(index) >= dts.get(index - 1), "decoding timestamps decrease: " + dts);
                 }
             }
         }

@@ -37,7 +37,7 @@ class PacketQueueTest {
 
     @Test
     @DisplayName("delivers frames in order as owned packets with key flags and microsecond times")
-    void order() throws InterruptedException {
+    void order() throws CaptureException, InterruptedException {
         var queue = queue(8);
         assertEquals(4, queue.micros());
         var buffer = IDR.clone();
@@ -59,7 +59,7 @@ class PacketQueueTest {
 
     @Test
     @DisplayName("an overflow drops the queued frames and every frame up to the next key frame")
-    void overflow() throws InterruptedException {
+    void overflow() throws CaptureException, InterruptedException {
         var queue = queue(3);
         queue.offer(IDR, IDR.length, 0);
         queue.offer(SLICE, SLICE.length, 1);

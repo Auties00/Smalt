@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -629,7 +630,7 @@ class Av1GoodQualityResizeTest {
 
         @Test
         @DisplayName("rejects pictures of the old size and invalid sizes, and a closed encoder")
-        void errors() {
+        void errors() throws MediaException.LimitExceeded {
             var master = Vp9TestVideo.synthesize(64, 48, 1);
             var encoder = new Av1Encoder(64, 48, options(8, Av1TimingInfo.NONE));
             encoder.reconfigure(48, 32);

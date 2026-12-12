@@ -218,11 +218,6 @@ public final class H264Decoder implements VideoDecoder {
     private MediaException failure;
 
     /**
-     * Whether the last call reports corrupt data only as damage.
-     */
-    private boolean tolerant;
-
-    /**
      * Whether the stream ended and the frames waiting for another are due after the engine's.
      */
     private boolean finishing;
@@ -525,7 +520,6 @@ public final class H264Decoder implements VideoDecoder {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
-        this.tolerant = tolerant;
         try (var _ = ParallelBands.operation(operation)) {
             engine.beginPacket(packet.pts(), packet.duration(), incomplete);
             feed(packet.data());
@@ -564,14 +558,6 @@ public final class H264Decoder implements VideoDecoder {
                 if (!convertNext()) {
                     break;
                 }
-            } catch (MediaException exception) {
-                var media = exception;
-                if (tolerant && media instanceof MediaException.Malformed) {
-                    engine.noteDamage();
-                    continue;
-                }
-                discardDue();
-                throw media;
             }
         }
         var frame = ready.poll();
@@ -610,18 +596,6 @@ public final class H264Decoder implements VideoDecoder {
             return true;
         }
         return false;
-    }
-
-    /**
-     * Gives up the frames still due after a failure.
-     */
-    private void discardDue() {
-        while (engine.next() != null) {
-            // returns the buffers to the engine
-        }
-        ready.clear();
-        finishing = false;
-        failure = null;
     }
 
     /**
@@ -683,7 +657,6 @@ public final class H264Decoder implements VideoDecoder {
     private void finish(boolean tolerant) {
         ensureOpen();
         output.requireDrained();
-        this.tolerant = tolerant;
         try (var _ = ParallelBands.operation(operation)) {
             engine.flush();
         } catch (MediaException exception) {

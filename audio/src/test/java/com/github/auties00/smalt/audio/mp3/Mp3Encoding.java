@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.container.raw.RawMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -109,7 +110,8 @@ final class Mp3Encoding {
 
     /** Writes an {@code .mp3} file through {@link RawMuxer}, with its Xing tag frame. */
     static byte[] file(Mp3EncoderOptions options, List<Packet> packets, long samples) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new RawMuxer(sink)) {
             muxer.addTrack(track(options, samples));

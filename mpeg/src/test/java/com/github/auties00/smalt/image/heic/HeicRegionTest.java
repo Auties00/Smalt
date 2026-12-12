@@ -216,7 +216,8 @@ class HeicRegionTest {
                 ImageDecoderOptions.builder().convertToSrgb(true).build()));
     }
 
-    static Stream<DynamicTest> damaged(String name, byte[] data) throws IOException, InterruptedException {
+    static Stream<DynamicTest> damaged(String name, byte[] data) throws IOException, MediaException,
+            InterruptedException {
         var info = HeicDecoder.probe(MediaSource.of(data));
         var regions = RegionAsserts.damageRegions(info.width(), info.height());
         return RegionAsserts.damaged(data).entrySet().stream().map(variant -> DynamicTest.dynamicTest(name + " "
@@ -226,13 +227,13 @@ class HeicRegionTest {
 
     @TestFactory
     @DisplayName("a region of a damaged grid of uncompressed images equals the crop of its whole decode, or fails")
-    Stream<DynamicTest> damagedGrid() throws IOException, InterruptedException {
+    Stream<DynamicTest> damagedGrid() throws IOException, MediaException, InterruptedException {
         return damaged("rgb3 4x4", single("rgb3", 4, 4, 32, 32, 128, 120));
     }
 
     @TestFactory
     @DisplayName("a region of a damaged grid of x265 images equals the crop of its whole decode, or fails")
-    Stream<DynamicTest> damagedHevcGrid() throws IOException, InterruptedException {
+    Stream<DynamicTest> damagedHevcGrid() throws IOException, MediaException, InterruptedException {
         var builder = HeicStructureTest.heic();
         builder.primary(HeicStructureTest.grid(builder, HeicStructureTest.tiles("yuv420p"), 2, 120, 100));
         return damaged("x265 grid", builder.build());
@@ -247,7 +248,8 @@ class HeicRegionTest {
 
     @Test
     @DisplayName("a region of a grid reads only the grid images it intersects")
-    void readsIntersectingImages() throws IOException, InterruptedException {
+    void readsIntersectingImages() throws IOException, MediaException, MediaException.CapacityExceeded,
+            InterruptedException {
         var data = single("rgb3", 8, 8, 64, 64, 512, 512);
         var source = new CountingSource(data);
         var region = new Region(200, 300, 20, 10);
@@ -262,7 +264,8 @@ class HeicRegionTest {
 
     @Test
     @DisplayName("a region of a grid larger than the limits decodes under limits that bound its grid images")
-    void regionBoundsTheLimits() throws IOException, InterruptedException {
+    void regionBoundsTheLimits() throws IOException, MediaException, MediaException.CapacityExceeded,
+            InterruptedException {
         var data = single("420", 6, 6, 64, 64, 384, 384);
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(160 * 160).build())
                 .build();

@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.color.ColorProfile;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -39,7 +40,7 @@ class ImageOpsGoldenTest {
     private static final RgbaPicture OPAQUE = Pictures.smoothRgba(257, 191, false);
     private static final YuvPicture PHOTO = Pictures.randomYuv(new SplittableRandom(11), 322, 182, ChromaFormat.YUV420,
             false, ColorInfo.BT709_LIMITED);
-    private static final Rgba16Picture DEEP_STICKER = ImageOps.toSixteenBit(STICKER);
+    private static final Rgba16Picture DEEP_STICKER = Throwing.initialized(() -> ImageOps.toSixteenBit(STICKER));
     private static final Yuv16Picture DEEP_PHOTO = HighDepthResizeTest.randomYuv16(new SplittableRandom(12), 322, 182,
             ChromaFormat.YUV420, 10, true, ColorInfo.BT709_LIMITED);
     /** The filters whose 8-bit digests predate the floating-point paths, which leave them unchanged. */
@@ -50,18 +51,13 @@ class ImageOpsGoldenTest {
 
     static Stream<Arguments> operations() {
         return Stream.of(
-                operation("resize sticker down, every filter", () -> FIXED_POINT.stream()
-                        .map(filter -> ImageOps.resize(STICKER, 128, 97, filter)).toList(), "5360e6faf52cad717ee181740862ae500af953af4f4e9b75bc96af01772ceaef"),
-                operation("resize sticker up, every filter", () -> FIXED_POINT.stream()
-                        .map(filter -> ImageOps.resize(STICKER, 512, 403, filter)).toList(), "041c201911f914cb74671a1a9d951c813331e9be2b4c3cb5b625804c54d2c440"),
-                operation("resize photo, every filter", () -> FIXED_POINT.stream()
-                        .map(filter -> ImageOps.resize(PHOTO, 211, 117, filter)).toList(), "c414996779b9eedb7b980a72ecef1be8bcd35eeb42c038d88fde764734909d68"),
-                operation("resize sticker and photo, the added filters", () -> ADDED.stream()
-                        .flatMap(filter -> Stream.of(ImageOps.resize(STICKER, 128, 97, filter), ImageOps.resize(STICKER, 512, 403, filter),
-                                ImageOps.resize(PHOTO, 211, 117, filter))).toList(), "7c29f324fd0ebbf760c5eaf859f223cc0ebb70c602d97a096fb4c2014b6f559b"),
-                operation("resize 16-bit sticker and 10-bit photo, every filter", () -> List.of(ResizeFilter.values()).stream()
-                        .flatMap(filter -> Stream.of(ImageOps.resize(DEEP_STICKER, 128, 97, filter), ImageOps.resize(DEEP_STICKER, 512, 403, filter),
-                                ImageOps.resize(DEEP_PHOTO, 211, 117, filter))).toList(), "ef12b16904bc0529191e93b95ac5f7c1b21cd996e0db3bbec3ffef8f61771904"),
+                operation("resize sticker down, every filter", () -> each(FIXED_POINT, filter -> ImageOps.resize(STICKER, 128, 97, filter)), "5360e6faf52cad717ee181740862ae500af953af4f4e9b75bc96af01772ceaef"),
+                operation("resize sticker up, every filter", () -> each(FIXED_POINT, filter -> ImageOps.resize(STICKER, 512, 403, filter)), "041c201911f914cb74671a1a9d951c813331e9be2b4c3cb5b625804c54d2c440"),
+                operation("resize photo, every filter", () -> each(FIXED_POINT, filter -> ImageOps.resize(PHOTO, 211, 117, filter)), "c414996779b9eedb7b980a72ecef1be8bcd35eeb42c038d88fde764734909d68"),
+                operation("resize sticker and photo, the added filters", () -> eachAll(ADDED, filter -> List.of(ImageOps.resize(STICKER, 128, 97, filter), ImageOps.resize(STICKER, 512, 403, filter),
+                                ImageOps.resize(PHOTO, 211, 117, filter))), "7c29f324fd0ebbf760c5eaf859f223cc0ebb70c602d97a096fb4c2014b6f559b"),
+                operation("resize 16-bit sticker and 10-bit photo, every filter", () -> eachAll(List.of(ResizeFilter.values()), filter -> List.of(ImageOps.resize(DEEP_STICKER, 128, 97, filter), ImageOps.resize(DEEP_STICKER, 512, 403, filter),
+                                ImageOps.resize(DEEP_PHOTO, 211, 117, filter))), "ef12b16904bc0529191e93b95ac5f7c1b21cd996e0db3bbec3ffef8f61771904"),
                 operation("resize in linear light", () -> List.of(
                         ImageOps.resize(STICKER, 128, 97, ResizeOptions.builder().linearLight(true).build()),
                         ImageOps.resize(OPAQUE, 300, 77, ResizeOptions.builder().filter(ResizeFilter.MITCHELL).linearLight(true).build()),
@@ -90,14 +86,32 @@ class ImageOpsGoldenTest {
                 Arguments.of(QuantizeMethod.NEUQUANT, Dithering.SIERRA, "582fa89a97f818d0afcef687d2e444b51d82baa6ca53ab95e11b0a0130af4521"));
     }
 
-    private static Arguments operation(String name, Supplier<List<Picture>> run, String expected) {
+    private static List<Picture> each(List<ResizeFilter> filters, Throwing.Function<ResizeFilter, Picture> operation)
+            throws Exception {
+        var pictures = new java.util.ArrayList<Picture>();
+        for (var filter : filters) {
+            pictures.add(operation.apply(filter));
+        }
+        return pictures;
+    }
+
+    private static List<Picture> eachAll(List<ResizeFilter> filters,
+                                         Throwing.Function<ResizeFilter, List<Picture>> operation) throws Exception {
+        var pictures = new java.util.ArrayList<Picture>();
+        for (var filter : filters) {
+            pictures.addAll(operation.apply(filter));
+        }
+        return pictures;
+    }
+
+    private static Arguments operation(String name, Throwing.Supplier<List<Picture>> run, String expected) {
         return Arguments.of(name, run, expected);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("operations")
     @DisplayName("produce exactly the recorded pictures")
-    void unchanged(String name, Supplier<List<Picture>> run, String expected) {
+    void unchanged(String name, Supplier<List<Picture>> run, String expected) throws Exception {
         assertDigest(name, expected, () -> {
             var sha = sha256();
             for (var picture : run.get()) {
@@ -110,7 +124,7 @@ class ImageOpsGoldenTest {
     @ParameterizedTest(name = "{0}, {1}")
     @MethodSource("quantizations")
     @DisplayName("quantizes to exactly the recorded palette and indices")
-    void quantized(QuantizeMethod method, Dithering dithering, String expected) {
+    void quantized(QuantizeMethod method, Dithering dithering, String expected) throws Exception {
         var options = QuantizeOptions.builder().colors(48).method(method).dithering(dithering).build();
         assertDigest(method + ", " + dithering, expected, () -> {
             var sha = sha256();
@@ -128,7 +142,7 @@ class ImageOpsGoldenTest {
         });
     }
 
-    private static void assertDigest(String name, String expected, Supplier<String> run) {
+    private static void assertDigest(String name, String expected, Throwing.Supplier<String> run) throws Exception {
         assertEquals(expected, run.get(), name);
     }
 

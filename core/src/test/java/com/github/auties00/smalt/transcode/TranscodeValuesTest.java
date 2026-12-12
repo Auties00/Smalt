@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 import com.github.auties00.smalt.subtitle.SubtitleFont;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
@@ -25,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TranscodeValuesTest {
     @Test
     @DisplayName("fades compare direction, start, duration and curve")
-    void fades() {
+    void fades() throws Exception {
         ValueContract.check(() -> Fade.in(100, 2000), List.of(
                 Fade.out(100, 2000),
                 Fade.in(101, 2000),
@@ -44,7 +45,7 @@ class TranscodeValuesTest {
 
     @Test
     @DisplayName("subtitle burn-ins compare style, track, cues and markup")
-    void burnIns() throws IOException {
+    void burnIns() throws Exception {
         byte[] font;
         try (var stream = TranscodeValuesTest.class.getResourceAsStream("/com/github/auties00/smalt/subtitle/smalt-test.ttf")) {
             font = stream.readAllBytes();
@@ -64,7 +65,7 @@ class TranscodeValuesTest {
 
     @Test
     @DisplayName("silence trims compare every setting")
-    void silenceTrims() {
+    void silenceTrims() throws Exception {
         ValueContract.check(SilenceTrim::defaults,
                 BuilderVariants.of(() -> SilenceTrim.defaults().toBuilder(), SilenceTrim.Builder::build, 2));
     }

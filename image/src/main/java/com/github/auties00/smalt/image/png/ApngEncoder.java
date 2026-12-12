@@ -357,8 +357,10 @@ public final class ApngEncoder {
      * duration is negative, or the delay exceeds 65535 seconds
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if the frame holds ink separations, which the encoder cannot convert
+     * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array
      */
-    public void addFrame(Picture frame, Duration duration) throws MediaException.Unsupported {
+    public void addFrame(Picture frame, Duration duration) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -375,10 +377,12 @@ public final class ApngEncoder {
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish(MediaSink sink) throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    public void finish(MediaSink sink) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+            InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }
@@ -699,14 +703,13 @@ public final class ApngEncoder {
      *
      * @return the datastream
      */
-    private byte[] write() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+    private byte[] write() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (frames.size() == 1 && fallback == null) {
             var still = PngEncoderOptions.builder().compressionLevel(options.compressionLevel())
                     .filter(options.filter()).colorProfile(options.colorProfile().orElse(null));
             options.exif().ifPresent(still::exif);
             options.xmp().ifPresent(still::xmp);
-            return PngEncoder.encode(stillPicture(), still.build());
+            return PngEncoder.encodePicture(stillPicture(), still.build());
         }
         int type;
         int[] blends;

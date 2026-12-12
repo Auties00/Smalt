@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.packaging;
 
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -121,7 +122,7 @@ class PackagerPeriodsTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"dash", "cmaf", "cmaf-byte-ranges", "dash-event"})
     @DisplayName("starts a period at the first key frame after each boundary, every stream cut there")
-    void periods(String mode) throws IOException, InterruptedException {
+    void periods(String mode) throws IOException, MediaException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 9);
         var directory = Presentations.directory("periods-" + mode);
         var options = layout(mode).toBuilder().periodStarts(List.of(2_500_000L, 2_700_000L, 5_200_000L)).build();
@@ -212,7 +213,7 @@ class PackagerPeriodsTest {
 
     @Test
     @DisplayName("lists the events of the manifest in the EventStream of their period")
-    void manifestEvents() throws IOException, InterruptedException {
+    void manifestEvents() throws IOException, MediaException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 8);
         var directory = Presentations.directory("periods-events");
         var splice = HexFormat.of().parseHex("fc302500000000000000fff014056b0737427fefff18d29320fe000dbba0000000000000"
@@ -319,7 +320,7 @@ class PackagerPeriodsTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"video", "audio-only"})
     @DisplayName("carries in-band events in the segments of the video, or of the audio without video")
-    void inbandEvents(String content) throws IOException, InterruptedException {
+    void inbandEvents(String content) throws IOException, MediaException, InterruptedException {
         var input = content.equals("video") ? Presentations.video("320x240", "400k", 30, 6)
                 : Presentations.audio(440, "eng");
         var directory = Presentations.directory("inband-" + content);
@@ -385,7 +386,8 @@ class PackagerPeriodsTest {
 
     @Test
     @DisplayName("adds events as a live presentation goes, in the manifest and in band")
-    void liveEvents() throws IOException, InterruptedException {
+    void liveEvents() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
+            InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 6);
         var video = Presentations.source(input, TrackKind.VIDEO);
         for (var delivery : PackagingOptions.EventDelivery.values()) {
@@ -428,7 +430,7 @@ class PackagerPeriodsTest {
 
     @Test
     @DisplayName("lists a preselection of audio renditions in every period")
-    void preselections() throws IOException, InterruptedException {
+    void preselections() throws IOException, MediaException, InterruptedException {
         var video = Presentations.video("320x240", "400k", 30, 6);
         var english = Presentations.audio(440, "eng");
         var commentary = Presentations.audio(660, "eng");

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.audio.aac.AacDecoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -129,7 +130,7 @@ class BundledStreamsTest {
 
     @Test
     @DisplayName("the USAC streams decode to audio of their channel count, not silence")
-    void usac() {
+    void usac() throws MediaException {
         for (var name : MpegStreamWorkloads.USAC_STREAMS) {
             var stream = MpegStreamWorkloads.usac(name);
             assertFalse(stream.packets().isEmpty(), name);

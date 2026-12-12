@@ -623,13 +623,6 @@ public final class UsacDecoder {
                     core.conceal(channel, config);
                 }
             }
-        } catch (MediaException.Unsupported failure) {
-            for (var channel : element.channels) {
-                if (!channel.complete) {
-                    channel.restore();
-                }
-            }
-            throw failure;
         }
         return finishElement(element, independent, ok);
     }

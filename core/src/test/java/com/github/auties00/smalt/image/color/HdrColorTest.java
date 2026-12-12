@@ -215,7 +215,7 @@ class HdrColorTest {
     class StandardSources {
         @Test
         @DisplayName("place sRGB white at 203 cd/m2 in PQ and HLG targets, at both depths")
-        void white() {
+        void white() throws MediaException {
             for (var primaries : List.of(ColorPrimaries.BT709, ColorPrimaries.BT2020, ColorPrimaries.SMPTE432)) {
                 var pq = ColorTransform.create(ColorProfile.srgb(), hdr(primaries, TransferCharacteristics.PQ));
                 var hlg = ColorTransform.create(ColorProfile.srgb(), hdr(primaries, TransferCharacteristics.HLG));
@@ -238,7 +238,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("follow the reference white option and tone-map a white above an HLG target's limit")
-        void referenceWhite() {
+        void referenceWhite() throws MediaException {
             var at100 = ColorTransformOptions.builder().referenceWhite(100).build();
             var pq = ColorTransform.create(ColorProfile.srgb(), pq2020(), at100);
             assertNear(word(Hdr.nitsToPq(100)), convert16(pq, 65535, 65535, 65535)[0], 1, "PQ at 100");
@@ -261,7 +261,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("convert every 16-bit sRGB gray to the PQ signal of its luminance")
-        void ramp() {
+        void ramp() throws MediaException {
             var transform = ColorTransform.create(ColorProfile.srgb(), pq2020());
             var previous = -1;
             for (var v = 0; v < 65536; v += 13) {
@@ -278,7 +278,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("convert the BT.709 primaries into BT.2020 as the BT.2087 matrix does")
-        void gamut() {
+        void gamut() throws MediaException {
             var transform = ColorTransform.create(ColorProfile.srgb(), pq2020());
             // ITU-R BT.2087 table 2, linear BT.709 to BT.2020
             double[][] matrix = {{0.6274, 0.3293, 0.0433}, {0.0691, 0.9195, 0.0114}, {0.0164, 0.0880, 0.8956}};
@@ -295,7 +295,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("convert gray and CMYK sources, and 8-bit input as its 16-bit widening")
-        void otherSources() throws IOException {
+        void otherSources() throws IOException, MediaException {
             var gray = ColorTransform.create(ColorProfile.grayGamma22(), pq2020());
             assertEquals(1, gray.inputChannels());
             assertEquals(3, gray.outputChannels());
@@ -327,7 +327,7 @@ class HdrColorTest {
 
     @Test
     @DisplayName("report a damaged standard-dynamic-range profile when the transform is created, either way")
-    void damagedStandardProfile() {
+    void damagedStandardProfile() throws MediaException {
         var bytes = ColorProfile.srgb().toByteArray();
         var count = ByteBuffer.wrap(bytes).getInt(128);
         for (var i = 0; i < count; i++) {
@@ -348,7 +348,7 @@ class HdrColorTest {
     class HighSources {
         @Test
         @DisplayName("keep the hue of a color brighter than the content peak when tone mapping at 16 bits")
-        void beyondPeak() {
+        void beyondPeak() throws MediaException {
             // PQ 0.75 and 0.875 are about 1000 and 3000 cd/m2, so green is beyond the 1000 cd/m2 default peak; the
             // maxRGB mapping scales both channels alike, which leaves red below zero after the BT.2020 to sRGB matrix
             var toSrgb = ColorTransform.create(pq2020(), ColorProfile.srgb());
@@ -371,7 +371,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("leave values unchanged between equal descriptions")
-        void identity() {
+        void identity() throws MediaException {
             var random = new Random(3);
             for (var profile : List.of(pq2020(), hlg2020(), hdr(ColorPrimaries.BT709, TransferCharacteristics.PQ))) {
                 var transform = ColorTransform.create(profile, ColorProfile.parse(profile.toByteArray()));
@@ -389,7 +389,7 @@ class HdrColorTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {10, 12})
         @DisplayName("convert PQ to HLG and back within one code value for neutral colors up to 1000 cd/m2")
-        void pqHlgRoundTrip(int bits) {
+        void pqHlgRoundTrip(int bits) throws MediaException {
             var there = ColorTransform.create(pq2020(), hlg2020());
             var back = ColorTransform.create(hlg2020(), pq2020());
             var max = (1 << bits) - 1;
@@ -407,7 +407,7 @@ class HdrColorTest {
         @CsvSource({"0.25, 0.29653314006622733", "0.5, 0.44159845897314537", "0.75, 0.5807671908638553",
                 "1.0, 0.7518270997704155"})
         @DisplayName("convert HLG neutrals to the PQ signal of their BT.2100 display light")
-        void hlgToPq(double hlg, double pq) {
+        void hlgToPq(double hlg, double pq) throws MediaException {
             var transform = ColorTransform.create(hlg2020(), pq2020());
             for (var c : convert16(transform, word(hlg), word(hlg), word(hlg))) {
                 assertNear(word(pq), c, 1, "HLG " + hlg);
@@ -416,7 +416,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("round-trip saturated HLG colors through PQ")
-        void hlgColors() {
+        void hlgColors() throws MediaException {
             var there = ColorTransform.create(hlg2020(), pq2020());
             var back = ColorTransform.create(pq2020(), hlg2020());
             var random = new Random(11);
@@ -431,7 +431,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("apply the BT.2100 HLG OOTF and its inverse with the BT.2020 luminance weights to colors")
-        void hlgColorFormulas() {
+        void hlgColorFormulas() throws MediaException {
             // luminance weights from the SMPTE RP 177 normalized primary matrix of BT.2020
             var weights = java.util.Arrays.copyOfRange(npm(0.708, 0.292, 0.170, 0.797, 0.131, 0.046), 3, 6);
             var toPq = ColorTransform.create(hlg2020(), pq2020());
@@ -464,7 +464,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("convert 8-bit high-dynamic-range pixels as their 16-bit widening")
-        void eightBit() {
+        void eightBit() throws MediaException {
             for (var pair : List.of(List.of(pq2020(), hlg2020()), List.of(hlg2020(), pq2020()),
                     List.of(pq2020(), hdr(ColorPrimaries.BT709, TransferCharacteristics.HLG)),
                     List.of(pqMastered(4000), hlg2020()))) {
@@ -483,7 +483,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("convert between primaries, clipping colors outside the target gamut")
-        void gamut() {
+        void gamut() throws MediaException {
             var to709 = ColorTransform.create(pq2020(), hdr(ColorPrimaries.BT709, TransferCharacteristics.PQ));
             var to2020 = ColorTransform.create(hdr(ColorPrimaries.BT709, TransferCharacteristics.PQ), pq2020());
             for (var code = 0; code < 1024; code++) {
@@ -529,7 +529,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("adapt the DCI white to D65 with the Bradford transform")
-        void whiteAdaptation() {
+        void whiteAdaptation() throws MediaException {
             var transform = ColorTransform.create(hdr(ColorPrimaries.SMPTE431, TransferCharacteristics.PQ), pq2020());
             var white = word(Hdr.nitsToPq(203));
             var out = convert16(transform, white, white, white);
@@ -540,7 +540,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("tone-map a PQ source brighter than the target limit with BT.2390, or clip it")
-        void toneMapping() {
+        void toneMapping() throws MediaException {
             var source = pqMastered(4000);
             var mapped = ColorTransform.create(source, hlg2020());
             var clipped = ColorTransform.create(source, hlg2020(),
@@ -569,7 +569,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("convert in place and through strides as into a separate array")
-        void inPlace() {
+        void inPlace() throws MediaException {
             var random = new Random(9);
             for (var pair : List.of(List.of(pq2020(), hlg2020()), List.of(ColorProfile.srgb(), pq2020()),
                     List.of(hlg2020(), ColorProfile.srgb()))) {
@@ -669,7 +669,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("parses back to an equal profile; the mastering metadata stays outside the ICC form")
-        void roundTrip() {
+        void roundTrip() throws MediaException {
             var mastered = pqMastered(4000);
             var parsed = ColorProfile.parse(mastered.toByteArray());
             assertTrue(parsed.isHighDynamicRange());
@@ -726,7 +726,8 @@ class HdrColorTest {
                 "skia-icc-misc-P3_PQ_cicp.icc, SMPTE432, PQ",
                 "skia-icc-misc-Apple_pq_hagc_hdgm2.icc, BT2020, PQ"})
         @DisplayName("reads the cicp tags of Skia's HLG and Display P3 PQ profiles and of an Apple PQ capture profile")
-        void foreignCicp(String name, ColorPrimaries primaries, TransferCharacteristics transfer) throws IOException {
+        void foreignCicp(String name, ColorPrimaries primaries, TransferCharacteristics transfer) throws IOException,
+                MediaException {
             var bytes = Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(name));
             // the expectation is the file's own cicp tag (ICC.1:2022 10.3): primaries, transfer, matrix 0, full range
             var cicp = tag(bytes, "cicp");
@@ -768,7 +769,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("ignores a cicp tag that is not a PQ or HLG RGB description")
-        void ignored() {
+        void ignored() throws MediaException {
             var base = pq2020().toByteArray();
             var at = tag(base, "cicp");
             // primaries, transfer, matrix, range overrides
@@ -839,7 +840,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("Little CMS reads the version 4.4 form and renders its neutrals as Smalt's default tone mapping")
-        void littleCms() throws IOException {
+        void littleCms() throws IOException, MediaException {
             Oracle.assume(Oracle.Tool.LCMSDUMP);
             var directory = Files.createDirectories(Path.of("target", "hdr-color-tests"));
             var own = directory.resolve("lcms-pq.icc");

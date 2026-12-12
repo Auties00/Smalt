@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -46,7 +47,8 @@ class WebpAnimationColorProfileTest {
         return frames;
     }
 
-    private static byte[] encode(List<RgbaPicture> frames, WebpAnimationEncoderOptions options) {
+    private static byte[] encode(List<RgbaPicture> frames, WebpAnimationEncoderOptions options)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var encoder = new WebpAnimationEncoder(64, 48, options);
         for (var frame : frames) {
             encoder.addFrame(frame, 100);
@@ -54,7 +56,7 @@ class WebpAnimationColorProfileTest {
         return encoder.finish();
     }
 
-    private static List<byte[]> decodeFrames(byte[] file) throws IOException, InterruptedException {
+    private static List<byte[]> decodeFrames(byte[] file) throws IOException, MediaException, InterruptedException {
         var list = new ArrayList<byte[]>();
         try (var reader = WebpDecoder.openAnimation(MediaSource.of(file))) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {
@@ -64,7 +66,8 @@ class WebpAnimationColorProfileTest {
         return list;
     }
 
-    private static void assertProfile(byte[] file, ColorProfile profile) throws IOException, InterruptedException {
+    private static void assertProfile(byte[] file, ColorProfile profile) throws IOException, MediaException,
+            InterruptedException {
         assertEquals('V', file[12]);
         assertEquals('X', file[15]);
         assertEquals(0x20, file[20] & 0x20, "VP8X ICC flag");
@@ -76,7 +79,7 @@ class WebpAnimationColorProfileTest {
 
     @Test
     @DisplayName("embeds a Display P3 profile in lossless and lossy animations without changing the frames")
-    void animations() throws IOException, InterruptedException {
+    void animations() throws IOException, MediaException, InterruptedException {
         var frames = frames(4);
         for (var base : List.of(WebpAnimationEncoderOptions.lossless(), WebpAnimationEncoderOptions.lossy(70))) {
             var plain = encode(frames, base);
@@ -105,7 +108,7 @@ class WebpAnimationColorProfileTest {
 
     @Test
     @DisplayName("keeps the profile when the animation collapses into a still image")
-    void still() throws IOException, InterruptedException {
+    void still() throws IOException, MediaException, InterruptedException {
         var frames = frames(1);
         var file = encode(frames, WebpAnimationEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build());
         assertProfile(file, ColorProfile.adobeRgb());
@@ -115,7 +118,7 @@ class WebpAnimationColorProfileTest {
 
     @Test
     @DisplayName("embeds a high-dynamic-range profile in its ICC form and compares, prints and resets the option")
-    void options() throws IOException, InterruptedException {
+    void options() throws IOException, MediaException, InterruptedException {
         var hdr = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ));
         var file = encode(frames(3), WebpAnimationEncoderOptions.builder().colorProfile(hdr).build());

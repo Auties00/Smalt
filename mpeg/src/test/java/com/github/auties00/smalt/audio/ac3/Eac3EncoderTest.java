@@ -9,6 +9,7 @@ import com.github.auties00.smalt.audio.ac3.internal.Ac3Crc;
 import com.github.auties00.smalt.audio.ac3.internal.ChannelMap;
 import com.github.auties00.smalt.audio.ac3.internal.DitherClearing;
 import com.github.auties00.smalt.audio.ac3.internal.StreamInspector;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
@@ -235,7 +236,7 @@ class Eac3EncoderTest {
 
         @Test
         @DisplayName("are reachable through AudioEncoders, clamping the bit rate and mapping real time to one block")
-        void registry() {
+        void registry() throws MediaException.Unsupported {
             assertTrue(AudioEncoders.isSupported(Codec.EAC3));
             try (var encoder = AudioEncoders.create(Codec.EAC3, AudioEncoderOptions.builder().bitrate(5_000_000).build())) {
                 assertEquals(Codec.EAC3, encoder.codec());

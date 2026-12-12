@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container;
 import com.github.auties00.smalt.audio.AudioStreamDecoder;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -72,7 +73,7 @@ class MatroskaOrderedChaptersDecodeTest {
     }
 
     private static byte[] remuxed(Path file, long timestampScaleNanos, Span... spans) throws IOException,
-            InterruptedException {
+            MediaException, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
         var sink = MediaSink.memory();
         try (var source = MediaSource.of(Fixtures.read(file)); var demuxer = Containers.openDemuxer(source);
              var muxer = new MatroskaMuxer(sink, MatroskaMuxerOptions.builder()
@@ -132,7 +133,8 @@ class MatroskaOrderedChaptersDecodeTest {
     record Decode(float[] samples, int rate, long firstPts, Rational timeBase, long delay) {
     }
 
-    private static Decode decode(byte[] file, boolean timeline) throws IOException, InterruptedException {
+    private static Decode decode(byte[] file, boolean timeline) throws IOException, MediaException,
+            InterruptedException {
         var options = DemuxerOptions.builder().virtualTimeline(timeline).build();
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source, options)) {
             var track = audioTrack(demuxer);
@@ -170,7 +172,7 @@ class MatroskaOrderedChaptersDecodeTest {
     }
 
     // the audio packets of the timeline that do not present whole, for a failure message
-    private static String cuts(byte[] file) throws IOException, InterruptedException {
+    private static String cuts(byte[] file) throws IOException, MediaException, InterruptedException {
         var summary = new StringBuilder();
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             var track = audioTrack(demuxer);
@@ -236,7 +238,8 @@ class MatroskaOrderedChaptersDecodeTest {
         return parts;
     }
 
-    private static void assertExact(byte[] file, Span... spans) throws IOException, InterruptedException {
+    private static void assertExact(byte[] file, Span... spans) throws IOException, MediaException,
+            InterruptedException {
         var stored = decode(file, false);
         var cuts = cuts(file);
         assertTrue(stored.delay() > 0, () -> "the fixture has a codec delay: " + cuts);
@@ -284,7 +287,8 @@ class MatroskaOrderedChaptersDecodeTest {
         return 10 * Math.log10(signal / Math.max(noise, 1e-30));
     }
 
-    private static void assertAligned(byte[] file, Span... spans) throws IOException, InterruptedException {
+    private static void assertAligned(byte[] file, Span... spans) throws IOException, MediaException,
+            InterruptedException {
         var stored = decode(file, false);
         assertEquals(312, stored.delay(), "the Opus pre-skip of the fixture");
         var expected = expected(stored, spans);
@@ -310,19 +314,19 @@ class MatroskaOrderedChaptersDecodeTest {
 
     @Test
     @DisplayName("plays each AAC part at its place, sample for sample, in a file Smalt writes")
-    void aacSmalt() throws IOException, InterruptedException {
+    void aacSmalt() throws IOException, MediaException, InterruptedException {
         assertExact(remuxed(aac(), 31_250, AAC_SPANS), AAC_SPANS);
     }
 
     @Test
     @DisplayName("plays each Opus part at its place, in a file Smalt writes")
-    void opusSmalt() throws IOException, InterruptedException {
+    void opusSmalt() throws IOException, MediaException, InterruptedException {
         assertAligned(remuxed(opus(), 1_000_000, OPUS_SPANS), OPUS_SPANS);
     }
 
     @Test
     @DisplayName("plays each AAC part at its place, sample for sample, in a file mkvmerge writes")
-    void aacMkvmerge() throws IOException, InterruptedException {
+    void aacMkvmerge() throws IOException, MediaException, InterruptedException {
         // mkvmerge copies the CodecDelay of a Matroska input, which it does not derive from an MP4 edit list
         var input = Scratch.directory("matroska-ordered-delay-aac-input").resolve("aac.mkv");
         Files.write(input, remuxed(aac(), 31_250));
@@ -332,7 +336,7 @@ class MatroskaOrderedChaptersDecodeTest {
 
     @Test
     @DisplayName("plays each Opus part at its place, in a file mkvmerge writes")
-    void opusMkvmerge() throws IOException, InterruptedException {
+    void opusMkvmerge() throws IOException, MediaException, InterruptedException {
         assertAligned(mkvmerge("opus", opus(), List.of(), OPUS_SPANS), OPUS_SPANS);
     }
 }

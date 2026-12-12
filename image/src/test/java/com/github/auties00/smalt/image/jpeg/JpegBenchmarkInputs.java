@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Oracle;
 
 import java.io.IOException;
@@ -21,7 +22,8 @@ final class JpegBenchmarkInputs {
         throw new AssertionError();
     }
 
-    static synchronized Path ensure(String name) throws IOException {
+    static synchronized Path ensure(String name) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException {
         var path = JpegDecodeBenchmark.path(name);
         if (Files.isRegularFile(path)) {
             return path;

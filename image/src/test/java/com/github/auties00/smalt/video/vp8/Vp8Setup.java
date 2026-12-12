@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
 import java.time.Duration;
@@ -164,7 +165,7 @@ record Vp8Setup(int width, int height, Vp8EncoderOptions options) {
     /**
      * Creates an encoder with these settings.
      */
-    Vp8Encoder encoder() {
+    Vp8Encoder encoder() throws MediaException.LimitExceeded {
         return new Vp8Encoder(width, height, options);
     }
 }

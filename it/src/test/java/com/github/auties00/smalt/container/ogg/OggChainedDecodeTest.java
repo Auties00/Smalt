@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.ogg;
 import com.github.auties00.smalt.audio.AudioDecoders;
 import com.github.auties00.smalt.audio.AudioStreamDecoder;
 import com.github.auties00.smalt.audio.AudioStreamDecoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
@@ -48,7 +49,8 @@ class OggChainedDecodeTest {
     }
 
     /** Returns the packets of one track read after a seek to {@code micros}, or from the start when it is {@code null}. */
-    static List<Packet> packets(byte[] file, int trackId, Long micros) throws IOException, InterruptedException {
+    static List<Packet> packets(byte[] file, int trackId, Long micros) throws IOException, MediaException,
+            InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             if (micros != null) {
                 demuxer.seek(micros);

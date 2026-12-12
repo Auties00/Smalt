@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Segment;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -103,7 +104,8 @@ class TsMuxerTest {
     }
 
     /** Returns a transport stream with an AAC tone and an ID3 timed metadata track. */
-    static byte[] id3Stream() throws IOException, InterruptedException {
+    static byte[] id3Stream() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var audio = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(48_000))
                 .codecConfig(new byte[]{0x11, (byte) 0x90}).sampleRate(48_000)
                 .layout(com.github.auties00.smalt.audio.ChannelLayout.STEREO).build();
@@ -214,7 +216,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("writes ID3 timed metadata ffprobe recognizes and the demuxer reads back")
-        void id3() throws IOException, InterruptedException {
+        void id3() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var bytes = id3Stream();
             var file = TsTesting.save("id3.ts", bytes);
             var probe = ContainerProbe.probe(file);
@@ -267,7 +269,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("maps the timestamp origin, not the first decoding time, to the delay when one is set")
-        void timestampOrigin() throws IOException, InterruptedException {
+        void timestampOrigin() throws IOException, MediaException, InterruptedException {
             for (var origin : new Long[]{null, 0L, 500_000L}) {
                 var origins = new ArrayList<Long>();
                 for (var startSeconds = 1; startSeconds <= 2; startSeconds++) {
@@ -295,7 +297,9 @@ class TsMuxerTest {
         }
 
         /** Returns a transport stream of 50 AAC frames whose first starts at a time, in 1/48000 s. */
-        private static byte[] aacStream(long start, TsMuxerOptions options) throws IOException, InterruptedException {
+        private static byte[] aacStream(long start, TsMuxerOptions options) throws IOException,
+                MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var audio = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(48_000))
                     .codecConfig(new byte[]{0x11, (byte) 0x90}).sampleRate(48_000)
                     .layout(com.github.auties00.smalt.audio.ChannelLayout.STEREO).build();
@@ -383,7 +387,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("cuts key-frame-aligned segments that each open with the program tables")
-        void segments() throws IOException, InterruptedException {
+        void segments() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
             var input = TsTesting.av("mp4", 7, List.of("-c:v", "libx264", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
                     "-c:a", "aac"));
             var segments = new ArrayList<Segment>();
@@ -457,7 +461,8 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("rejects codecs, configurations and calls it cannot honor")
-        void rejects() throws IOException, InterruptedException {
+        void rejects() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var muxer = new TsMuxer(MediaSink.memory());
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(VideoTrack.builder().id(5).codec(Codec.VP9)
                     .timeBase(Rational.timeBaseOf(90_000)).build()));
@@ -500,7 +505,7 @@ class TsMuxerTest {
     class Registration {
         @Test
         @DisplayName("is the muxer the container registry creates for transport streams")
-        void registry() throws IOException {
+        void registry() throws IOException, MediaException.Unsupported {
             assertTrue(Containers.isMuxable(ContainerFormat.MPEG_TS, Codec.H264));
             assertFalse(Containers.isMuxable(ContainerFormat.MPEG_TS, Codec.VP9));
             assertInstanceOf(TsMuxer.class, Containers.openMuxer(ContainerFormat.MPEG_TS, MediaSink.memory()));

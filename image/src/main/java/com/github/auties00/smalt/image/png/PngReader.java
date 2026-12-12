@@ -1104,16 +1104,12 @@ final class PngReader {
      */
     ColorProfile colorProfile() {
         if (cicp != null && cicp[2] == 0) {
-            try {
-                var color = new ColorInfo(MatrixCoefficients.IDENTITY, cicp[3] == 1 ? ColorRange.FULL : ColorRange.LIMITED,
-                        ColorPrimaries.of(cicp[0]), TransferCharacteristics.of(cicp[1]))
-                        .withMasteringDisplay(masteringDisplay).withContentLightLevel(contentLightLevel);
-                if (ColorPrimaries.of(cicp[0]).code() == cicp[0] && TransferCharacteristics.of(cicp[1]).code() == cicp[1]) {
-                    var profile = ColorProfile.of(color);
-                    return profile.isSrgb() ? null : profile;
-                }
-            } catch (MediaException exception) {
-                // an unsupported cICP falls back to the other chunks
+            var color = new ColorInfo(MatrixCoefficients.IDENTITY, cicp[3] == 1 ? ColorRange.FULL : ColorRange.LIMITED,
+                    ColorPrimaries.of(cicp[0]), TransferCharacteristics.of(cicp[1]))
+                    .withMasteringDisplay(masteringDisplay).withContentLightLevel(contentLightLevel);
+            if (ColorPrimaries.of(cicp[0]).code() == cicp[0] && TransferCharacteristics.of(cicp[1]).code() == cicp[1]) {
+                var profile = ColorProfile.of(color);
+                return profile.isSrgb() ? null : profile;
             }
         }
         if (iccProfile != null) {

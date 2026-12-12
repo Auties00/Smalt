@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -65,7 +66,8 @@ class Vp8RtQualityTest {
         return squared == 0 ? 100 : 10 * Math.log10(255.0 * 255.0 * count / squared);
     }
 
-    static Point ours(Path clip, Clip spec, int kbps, int frames, boolean errorResilient) throws IOException {
+    static Point ours(Path clip, Clip spec, int kbps, int frames, boolean errorResilient) throws IOException,
+            MediaException.LimitExceeded {
         var config = Vp8Setup.of(spec.width(), spec.height(), new Rational(30, 1), new Rational(1, 30),
                 kbps * 1000, 4, 63, 0, 6, errorResilient, 1, false, 1000, 500, 833, 1, 1);
         var bytes = 0L;
@@ -187,7 +189,7 @@ class Vp8RtQualityTest {
     }
 
     @Test
-    void compare() throws IOException {
+    void compare() throws IOException, MediaException.LimitExceeded {
         var frames = Integer.getInteger("vp8rt.quality.frames", 300);
         var only = System.getProperty("vp8rt.quality.clips", "");
         var errorResilient = Boolean.getBoolean("vp8rt.quality.er");

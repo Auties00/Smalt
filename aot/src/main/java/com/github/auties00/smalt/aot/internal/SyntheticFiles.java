@@ -57,13 +57,19 @@ final class SyntheticFiles {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] mp4(int width, int height, double seconds) throws IOException, MediaException, InterruptedException {
+    static byte[] mp4(int width, int height, double seconds) throws IOException, InterruptedException {
         if (width <= 0 || height <= 0 || width % 2 != 0 || height % 2 != 0) {
             throw new IllegalArgumentException("size must be positive and even: " + width + "x" + height);
         }
         checkSeconds(seconds);
-        var encoder = new H264Encoder(width, height, H264EncoderOptions.forFile().toBuilder()
-                .timeBase(new Rational(1, FRAME_RATE)).bitrate(1_000_000).build());
+        H264Encoder encoder;
+        try {
+            encoder = new H264Encoder(width, height, H264EncoderOptions.forFile().toBuilder()
+                    .timeBase(new Rational(1, FRAME_RATE)).bitrate(1_000_000).build());
+        } catch (MediaException.LimitExceeded exception) {
+            throw new IllegalArgumentException("size " + width + "x" + height + " exceeds the encoder's limits",
+                    exception);
+        }
         var video = new ArrayList<Packet>();
         var pts = 0L;
         for (var picture : SyntheticVideo.natural(width, height, Math.max(1, (int) Math.round(seconds * FRAME_RATE)))) {
@@ -90,7 +96,7 @@ final class SyntheticFiles {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] m4a(double seconds) throws IOException, MediaException, InterruptedException {
+    static byte[] m4a(double seconds) throws IOException, InterruptedException {
         checkSeconds(seconds);
         var aac = new AacEncoder(AacEncoderOptions.of(RATE, ChannelLayout.STEREO, 128_000));
         var audio = aac(aac, seconds);
@@ -118,7 +124,7 @@ final class SyntheticFiles {
      * @param seconds the duration
      * @return the packets, the encoder flushed
      */
-    private static List<Packet> aac(AacEncoder aac, double seconds) throws MediaException {
+    private static List<Packet> aac(AacEncoder aac, double seconds) {
         var audio = new ArrayList<Packet>();
         var block = new AudioBuffer(ChannelLayout.STEREO, RATE, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         SyntheticAudio.feed(SyntheticAudio.music(RATE, seconds), block, buffer -> Codecs.encode(aac, buffer,
@@ -136,8 +142,7 @@ final class SyntheticFiles {
      * @return the file
      */
     private static byte[] mux(List<? extends Track> tracks, List<Packet> video, List<Packet> audio) throws IOException,
-            MediaException.Unsupported, MediaException.Malformed, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, InterruptedException {
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.defaults())) {
             for (var track : tracks) {
@@ -155,6 +160,8 @@ final class SyntheticFiles {
                 }
             }
             muxer.finish();
+        } catch (MediaException exception) {
+            throw new AssertionError("the tracks and packets of Smalt's own encoders mux into MP4", exception);
         }
         return sink.toByteArray();
     }

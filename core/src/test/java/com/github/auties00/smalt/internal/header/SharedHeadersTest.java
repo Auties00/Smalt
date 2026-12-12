@@ -121,7 +121,8 @@ class SharedHeadersTest {
     class Opus {
         @Test
         @DisplayName("parses a family 0 and a family 1 header")
-        void parses() {
+        void parses() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var stereo = OpusHeader.parse(head(2, 312, 44100, -256, 0, null), MediaLimits.DEFAULT);
             assertEquals(2, stereo.channels());
             assertEquals(312, stereo.preSkip());
@@ -155,7 +156,8 @@ class SharedHeadersTest {
 
         @Test
         @DisplayName("strict parsing rejects what OpusMapping and the Opus decoder rejected")
-        void strict() {
+        void strict() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             assertThrows(MediaException.Malformed.class,
                     () -> OpusHeader.parse(head(3, 0, 0, 0, 0, null), MediaLimits.DEFAULT));
             assertThrows(MediaException.Malformed.class,
@@ -181,7 +183,8 @@ class SharedHeadersTest {
 
         @Test
         @DisplayName("reads the demixing matrix of family 3 instead of a mapping table")
-        void family3() {
+        void family3() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             // Two output channels from one coupled stream and one mono stream: a 2 x 3 matrix, column-major.
             int[] coefficients = {32767, -32768, 0, 1, -1, 16384};
             var table = new int[2 + 12];
@@ -217,7 +220,7 @@ class SharedHeadersTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {1, 2, 3, 4})
         @DisplayName("lenient parsing keeps the exceptions and fields of the former AudioConfigs.parseOpusHead")
-        void lenientPin(int seed) {
+        void lenientPin(int seed) throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var random = new Random(seed);
             for (var trial = 0; trial < 4000; trial++) {
                 var data = mutate(head(random.nextInt(4), random.nextInt(65536), random.nextInt(),
@@ -242,7 +245,8 @@ class SharedHeadersTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {5, 6})
         @DisplayName("strict parsing accepts and rejects the headers the former OpusMapping.parseHead did")
-        void strictPin(int seed) {
+        void strictPin(int seed) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var random = new Random(seed);
             var limits = MediaLimits.DEFAULT;
             for (var trial = 0; trial < 4000; trial++) {
@@ -615,7 +619,7 @@ class SharedHeadersTest {
     class StreamInfo {
         @Test
         @DisplayName("compares MD5 signatures by content and reads fields without the parse checks")
-        void equality() {
+        void equality() throws MediaException.Malformed {
             var body = new byte[FlacStreamInfo.SIZE];
             body[1] = 16;
             body[3] = 16;

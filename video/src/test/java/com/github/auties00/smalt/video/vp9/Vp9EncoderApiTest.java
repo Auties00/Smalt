@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
@@ -30,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("VP9 API")
 class Vp9EncoderApiTest {
-    private static List<Packet> encode(int frames) {
+    private static List<Packet> encode(int frames) throws MediaException.LimitExceeded {
         var pictures = Vp9TestVideo.synthesize(64, 48, frames);
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp9Encoder(64, 48, Vp9EncoderOptions.forRealtime())) {
@@ -123,7 +124,7 @@ class Vp9EncoderApiTest {
     class Encoder {
         @Test
         @DisplayName("the size-only constructor uses defaults()")
-        void defaultConstructor() {
+        void defaultConstructor() throws MediaException.LimitExceeded {
             try (var encoder = new Vp9Encoder(64, 48)) {
                 assertEquals(Vp9EncoderOptions.defaults(), encoder.options());
             }
@@ -158,7 +159,7 @@ class Vp9EncoderApiTest {
 
         @Test
         @DisplayName("encodeFrame(frame) rejects a closed encoder")
-        void closed() {
+        void closed() throws MediaException.LimitExceeded {
             var picture = Vp9TestVideo.synthesize(64, 48, 1).getFirst();
             var encoder = new Vp9Encoder(64, 48);
             encoder.close();
@@ -168,7 +169,7 @@ class Vp9EncoderApiTest {
 
         @Test
         @DisplayName("the statistics report the temporal layer of every frame and count the key frames")
-        void stats() {
+        void stats() throws MediaException.LimitExceeded {
             var pictures = Vp9TestVideo.synthesize(64, 48, 4);
             var options = Vp9EncoderOptions.forRealtime().toBuilder().temporalLayers(2).build();
             try (var encoder = new Vp9Encoder(64, 48, options)) {

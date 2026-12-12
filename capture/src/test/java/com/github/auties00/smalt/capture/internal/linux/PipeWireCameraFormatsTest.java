@@ -112,7 +112,7 @@ class PipeWireCameraFormatsTest {
 
     @Test
     @DisplayName("an EnumFormat is read property by property, plain values and choices alike")
-    void readObject() {
+    void readObject() throws CaptureException.DeviceFailure {
         var properties = SpaPod.readObject(libcamera());
         assertEquals(SpaPod.MEDIA_VIDEO, PipeWireCameraFormats.single(properties.get(SpaPod.KEY_MEDIA_TYPE)));
         var formats = properties.get(SpaPod.KEY_VIDEO_FORMAT);
@@ -134,7 +134,7 @@ class PipeWireCameraFormatsTest {
 
     @Test
     @DisplayName("the offers of every parameter are listed and become modes ordered as the V4L2 cameras' modes")
-    void offersAndModes() {
+    void offersAndModes() throws CaptureException.DeviceFailure {
         var offers = PipeWireCameraFormats.offers(List.of(v4l2Yuyv(), v4l2Mjpeg(), libcamera()));
         var described = offers.stream().map(offer -> offer.offer().format() + " " + offer.offer().width() + "x"
                 + offer.offer().height() + "@" + offer.offer().rate().numerator() + " spa " + offer.subtype() + "/" + offer.format()).toList();
@@ -157,7 +157,7 @@ class PipeWireCameraFormatsTest {
 
     @Test
     @DisplayName("an offer is chosen by mode and family, the default is 1280x720 at 30, and a missing mode is unsupported")
-    void select() {
+    void select() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var offers = PipeWireCameraFormats.offers(List.of(v4l2Yuyv(), v4l2Mjpeg(), libcamera()));
         var chosen = PipeWireCameraFormats.select(offers, null, false);
         assertEquals("NV12 1280x720", chosen.offer().format() + " " + chosen.offer().width() + "x" + chosen.offer().height());
@@ -173,7 +173,7 @@ class PipeWireCameraFormatsTest {
 
     @Test
     @DisplayName("the EnumFormat asking for one offer fixes the subtype, the format, the size and the rate")
-    void enumFormatOfOffer() {
+    void enumFormatOfOffer() throws CaptureException.DeviceFailure {
         var offers = PipeWireCameraFormats.offers(List.of(libcamera(), v4l2Mjpeg()));
         var expected = Pod.format(SpaPod.PARAM_ENUM_FORMAT, SpaPod.SUBTYPE_RAW)
                 .choice(SpaPod.KEY_VIDEO_FORMAT, SpaPod.CHOICE_ENUM, SpaPod.TYPE_ID, 4, 23, 23)
@@ -231,7 +231,7 @@ class PipeWireCameraFormatsTest {
 
     @Test
     @DisplayName("the negotiated matrix and range are read; what is missing defaults to BT.601 limited, JPEG to full range")
-    void colors() {
+    void colors() throws CaptureException.DeviceFailure {
         var tagged = SpaPod.readObject(Pod.format(SpaPod.PARAM_FORMAT, SpaPod.SUBTYPE_RAW)
                 .id(PipeWireCameraFormats.KEY_COLOR_MATRIX, PipeWireCameraFormats.MATRIX_BT709)
                 .id(PipeWireCameraFormats.KEY_COLOR_RANGE, PipeWireCameraFormats.RANGE_FULL).end().bytes());
@@ -246,7 +246,7 @@ class PipeWireCameraFormatsTest {
 
     @Test
     @DisplayName("camera nodes are Video/Source nodes in the Camera role, named, placed and matched to their V4L2 device")
-    void nodeProperties() {
+    void nodeProperties() throws CaptureException.DeviceFailure {
         var libcamera = Map.of("media.class", "Video/Source", "media.role", "Camera", "node.name", "libcamera_input._base_soc_i2c0",
                 "node.description", "imx219", "api.libcamera.location", "back", "object.path", "libcamera:/base/soc/i2c0");
         assertTrue(PipeWireCameraFormats.isCamera(libcamera));

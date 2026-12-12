@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -192,7 +193,8 @@ public final class Streams {
      * @param id the id to give the track and its packets
      * @return the track and its packets
      */
-    public static Encoded demuxed(Path file, Codec codec, int id) throws IOException, InterruptedException {
+    public static Encoded demuxed(Path file, Codec codec, int id) throws IOException, MediaException,
+            InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = demuxer.tracks().stream().filter(candidate -> candidate.codec() == codec).findFirst()
                     .orElseThrow(() -> new AssertionError(file + " has no " + codec + " track"));

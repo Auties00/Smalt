@@ -31,7 +31,8 @@ class SubtitleRobustnessTest {
             SubtitleCue.of(500_000, 2_000_000, "c\nd"),
             SubtitleCue.of(3_000_000, 4_000_000, "<b>e</b>"));
 
-    static Stream<Arguments> files() throws IOException, InterruptedException {
+    static Stream<Arguments> files() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         var files = new ArrayList<Arguments>();
         for (var format : List.of(ContainerFormat.SUBRIP, ContainerFormat.WEBVTT)) {
             var sink = MediaSink.memory();
@@ -47,7 +48,9 @@ class SubtitleRobustnessTest {
         return files.stream();
     }
 
-    private static byte[] write(boolean mp4, Codec codec) throws IOException, InterruptedException {
+    private static byte[] write(boolean mp4, Codec codec) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         var track = SubtitleEncoder.track(codec, 1);
         var encoder = new SubtitleEncoder(track);

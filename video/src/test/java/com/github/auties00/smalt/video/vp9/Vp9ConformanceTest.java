@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.video.vp9.internal.Vp9FrameDecoder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,7 +31,7 @@ class Vp9ConformanceTest {
     // vp90-2-13-largescaling has a 31680x128 frame, wider than the default limits allow.
     static final MediaLimits LIMITS = MediaLimits.builder().maxDimension(65_536).build();
 
-    static List<String> decode(String name, boolean parallel) throws IOException, InterruptedException {
+    static List<String> decode(String name, boolean parallel) throws IOException, MediaException, InterruptedException {
         var bytes = Files.readAllBytes(Vp9Vectors.stream(name));
         var decoder = new Vp9FrameDecoder(LIMITS, parallel);
         var actual = new ArrayList<String>();
@@ -47,7 +48,7 @@ class Vp9ConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every shown frame matches libvpx's MD5")
-    void vector(String name) throws IOException, InterruptedException {
+    void vector(String name) throws IOException, MediaException, InterruptedException {
         var expected = Vp9Vectors.expectedMd5(name);
         var actual = decode(name, false);
         for (var i = 0; i < Math.min(expected.size(), actual.size()); i++) {
@@ -59,7 +60,7 @@ class Vp9ConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("decoding on helper threads gives libvpx's MD5 for every shown frame")
-    void inParallel(String name) throws IOException, InterruptedException {
+    void inParallel(String name) throws IOException, MediaException, InterruptedException {
         var expected = Vp9Vectors.expectedMd5(name);
         var actual = decode(name, true);
         assertEquals(expected.size(), actual.size(), "shown frame count");

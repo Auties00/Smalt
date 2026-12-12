@@ -2,6 +2,7 @@ package com.github.auties00.smalt.testkit.fuzz;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -175,7 +176,7 @@ public final class FuzzSeeds {
      * @throws IllegalArgumentException if the file has no track of {@code codec}
      */
     public static byte[] packets(Path file, Codec codec, int options, int maxPackets) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             Track track = null;
             for (var candidate : demuxer.tracks()) {
@@ -206,7 +207,8 @@ public final class FuzzSeeds {
      * @param maxPackets the most packets to keep, from the start of the track
      * @return the input
      */
-    public static byte[] alphaPackets(Path file, int maxPackets) throws IOException, InterruptedException {
+    public static byte[] alphaPackets(Path file, int maxPackets) throws IOException, MediaException,
+            InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             var track = demuxer.tracks().stream().filter(VideoTrack.class::isInstance).findFirst().orElseThrow();
             var parts = new ArrayList<FuzzPackets.Part>();

@@ -47,7 +47,7 @@ class BmpVariantsTest {
 
     private static final ImageDecoderOptions SRGB = ImageDecoderOptions.builder().convertToSrgb(true).build();
 
-    private static RgbaPicture decode(byte[] data) throws IOException, InterruptedException {
+    private static RgbaPicture decode(byte[] data) throws IOException, MediaException, InterruptedException {
         return (RgbaPicture) BmpDecoder.decode(MediaSource.of(data)).picture();
     }
 
@@ -76,7 +76,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("encode linear s2.13 color with the sRGB curve, clamp it, and scale straight alpha")
-        void values() throws IOException, InterruptedException {
+        void values() throws IOException, MediaException, InterruptedException {
             // blue, green, red, alpha per pixel; 8192 is 1.0, -4096 is -0.5 and 12000 is above 1
             var stored = le(4096, 8192, -4096 & 0xFFFF, 8192, 0, 1000, 12000, 4096, 2048, 2048, 2048, 0, 100, 200, 300,
                     16000);
@@ -102,7 +102,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("ignore alpha that is zero everywhere and report 16-bit depth and alpha when probed")
-        void opaque() throws IOException, InterruptedException {
+        void opaque() throws IOException, MediaException, InterruptedException {
             var data = BmpFiles.of(1, 1, 64).pixels(le(8192, 0, 0, 0)).bytes();
             var picture = decode(data);
             assertFalse(picture.hasAlpha());
@@ -126,7 +126,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("decode the modified Huffman rows bottom-up, white runs being color table index 0")
-        void rows() throws IOException, InterruptedException {
+        void rows() throws IOException, MediaException, InterruptedException {
             for (var fillBits : new boolean[]{false, true}) {
                 var width = 37;
                 var height = 13;
@@ -155,7 +155,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("leave the rows of truncated data transparent")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException, InterruptedException {
             var rows = new byte[5 * 40];
             for (var i = 0; i < rows.length; i += 3) {
                 rows[i] = (byte) 0xF0;
@@ -172,7 +172,7 @@ class BmpVariantsTest {
     class Rle24 {
         @Test
         @DisplayName("decode encoded and padded absolute runs, deltas, end of line and end of bitmap")
-        void codes() throws IOException, InterruptedException {
+        void codes() throws IOException, MediaException, InterruptedException {
             var stream = new byte[]{
                     3, 0x30, 0x20, 0x10,
                     0, 3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
@@ -216,7 +216,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("decode an embedded PNG file as PngDecoder does, alpha included")
-        void png() throws IOException, InterruptedException {
+        void png() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var source = BmpEncoderTest.picture(23, 17, 0, 4, true);
             var png = PngEncoder.encode(source);
             var data = file(5, png, 23, 17);
@@ -235,7 +235,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("decode an embedded JPEG file to RGBA as JpegDecoder and the conversion to RGBA do")
-        void jpeg() throws IOException, InterruptedException {
+        void jpeg() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var source = BmpEncoderTest.picture(31, 9, 12, 5, false);
             var jpeg = JpegEncoder.encode(source, JpegEncoderOptions.ofQuality(90));
             var decoded = decode(file(4, jpeg, 31, 9));
@@ -252,7 +252,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("prefer the embedded file's own profile over the header's, and use the header's otherwise")
-        void profiles() throws IOException, InterruptedException {
+        void profiles() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var source = BmpEncoderTest.picture(4, 4, 0, 6, false);
             var plain = PngEncoder.encode(source);
             var tagged = PngEncoder.encode(source, PngEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build());
@@ -321,7 +321,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("keep 32-bit CMYK pixels as a CMYK channel picture, or convert them naively")
-        void pixels() throws IOException, InterruptedException {
+        void pixels() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             var data = BmpFiles.of(3, 2, 32).compression(11).pixels(stored32()).bytes();
             var kept = assertInstanceOf(Channel8Picture.class, BmpDecoder.decode(MediaSource.of(data), KEEP).picture());
             assertEquals(PixelLayout.CMYK, kept.layout());
@@ -335,7 +335,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("look indices up in a CMYK color table, run-length encoded or not")
-        void tables() throws IOException, InterruptedException {
+        void tables() throws IOException, MediaException, InterruptedException {
             // the color table holds the cyan in its fourth byte, which BmpFiles writes as 0x5A: patch it in
             var plain = BmpFiles.of(3, 2, 8).compression(11).palette(table(), 6)
                     .pixels(new byte[]{3, 4, 5, 0, 0, 1, 2, 0}).bytes();
@@ -358,7 +358,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("convert through an embedded CMYK profile on request and report it with the kept channels")
-        void profile() throws IOException, InterruptedException {
+        void profile() throws IOException, MediaException, InterruptedException {
             var swop = Files.readAllBytes(Conformance.vector("skia-icc-misc-US_Web_Coated_SWOP_CMYK.icc"));
             var data = BmpFiles.of(3, 2, 32).header(124).compression(11).pixels(stored32()).profile(swop).bytes();
             var kept = BmpDecoder.decode(MediaSource.of(data), KEEP);
@@ -408,7 +408,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("decode the largest bitmap, or the smallest the size hint accepts, and open every bitmap as a page")
-        void choose() throws IOException, InterruptedException {
+        void choose() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var small = BmpEncoderTest.picture(8, 4, 0, 1, false);
             var large = BmpEncoderTest.picture(16, 8, 200, 2, false);
             var data = array(BmpEncoder.encode(small), ICON, BmpEncoder.encode(large));
@@ -439,7 +439,8 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("reject arrays without bitmaps, with chains that loop, or with more bitmaps than the limit")
-        void invalid() throws IOException, InterruptedException {
+        void invalid() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
+                InterruptedException {
             var icons = array(ICON, ICON);
             var unsupported = assertThrows(MediaException.Unsupported.Feature.class, () -> decode(icons));
             assertEquals("bmp os/2 icon", unsupported.feature());
@@ -477,7 +478,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("build the profile of tristimulus endpoints, whose sum is the white, with a gamma per channel")
-        void tristimulus() throws IOException, InterruptedException {
+        void tristimulus() throws IOException, MediaException, InterruptedException {
             // the D65 tristimulus values of the BT.709 primaries
             var endpoints = new int[]{fixed30(0.4124), fixed30(0.2126), fixed30(0.0193), fixed30(0.3576), fixed30(0.7152),
                     fixed30(0.1192), fixed30(0.1805), fixed30(0.0722), fixed30(0.9505)};
@@ -496,7 +497,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("take endpoints that each sum to 1 as chromaticities with a D65 white, and convert through them")
-        void chromaticities() throws IOException, InterruptedException {
+        void chromaticities() throws IOException, MediaException, InterruptedException {
             var endpoints = new int[]{fixed30(0.64), fixed30(0.33), fixed30(0.03), fixed30(0.30), fixed30(0.60), fixed30(0.10),
                     fixed30(0.15), fixed30(0.06), fixed30(0.79)};
             var gammas = new int[]{fixed16(1), fixed16(1), fixed16(1)};
@@ -514,7 +515,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("ignore zero, negative or degenerate calibrations, linked profiles and the sRGB and system spaces")
-        void ignored() throws IOException, InterruptedException {
+        void ignored() throws IOException, MediaException, InterruptedException {
             var good = new int[]{fixed30(0.64), fixed30(0.33), fixed30(0.03), fixed30(0.30), fixed30(0.60), fixed30(0.10),
                     fixed30(0.15), fixed30(0.06), fixed30(0.79)};
             var ones = new int[]{fixed16(2.2), fixed16(2.2), fixed16(2.2)};

@@ -40,7 +40,7 @@ class TiffCodecsTest {
         @ParameterizedTest(name = "{0} bytes")
         @ValueSource(ints = {0, 1, 2, 3, 255, 4096, 70_000, 400_000})
         @DisplayName("round-trips encoder output, table resets included")
-        void roundTrip(int length) {
+        void roundTrip(int length) throws MediaException.Malformed {
             var encoder = new LzwEncoder();
             var decoder = new LzwDecoder();
             for (var alphabet : new int[]{1, 2, 16, 256}) {
@@ -54,7 +54,7 @@ class TiffCodecsTest {
 
         @Test
         @DisplayName("stops at the output size, the end of the input and the end code")
-        void bounds() {
+        void bounds() throws MediaException.Malformed {
             var input = data(10_000, 4, 9);
             var encoded = new LzwEncoder().encode(input, 0, input.length);
             var decoder = new LzwDecoder();
@@ -195,7 +195,8 @@ class TiffCodecsTest {
         @ParameterizedTest(name = "little-endian {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("written directories with sub-directories read back")
-        void roundTrip(boolean little) throws IOException, InterruptedException {
+        void roundTrip(boolean little) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, InterruptedException {
             for (var big : new boolean[]{false, true}) {
                 var child = new IfdBuilder(little, big);
                 child.ascii(0x9003, "2026:10:02 12:00:00");
@@ -232,7 +233,7 @@ class TiffCodecsTest {
 
         @Test
         @DisplayName("extracts the EXIF block of a camera TIFF in the form EXIF readers expect")
-        void exif() throws IOException, InterruptedException {
+        void exif() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var pics = com.github.auties00.smalt.image.tiff.LibTiff.pics();
             var file = pics.get("pc260001.tif");
             var parsed = TiffFile.open(MediaSource.of(file), MediaLimits.DEFAULT);

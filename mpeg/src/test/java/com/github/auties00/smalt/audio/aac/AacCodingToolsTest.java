@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.aac;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.aac.internal.AacKernels;
 import com.github.auties00.smalt.audio.aac.internal.Fft;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Oracle;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
@@ -100,7 +101,8 @@ class AacCodingToolsTest {
     }
 
     Path mp4(String name, HeAacEncoderTest.Encoded encoded, AacProfile profile, int rate, ChannelLayout layout)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var test = new HeAacEncoderTest();
         test.directory = directory;
         return test.mp4(name, encoded, AacEncoderOptions.builder().profile(profile).format(rate, layout).build());

@@ -206,7 +206,7 @@ class ExifReaderTest {
         @ParameterizedTest(name = "little={0}")
         @MethodSource("com.github.auties00.smalt.image.exif.ExifReaderTest#orders")
         @DisplayName("decodes every TIFF type in IFD0, the Exif IFD and the GPS IFD")
-        void types(boolean little) throws IOException, InterruptedException {
+        void types(boolean little) throws IOException, MediaException, InterruptedException {
             var builder = new Tiff(little);
             var exif = builder.addDirectory();
             var gps = builder.addDirectory();
@@ -277,7 +277,7 @@ class ExifReaderTest {
 
         @Test
         @DisplayName("skips entries with hostile counts and offsets, and breaks directory cycles")
-        void hostile() throws IOException, InterruptedException {
+        void hostile() throws IOException, MediaException, InterruptedException {
             var builder = new Tiff(true);
             builder.entry(0, 0x0100, 12, 0xFFFFFFFFL, new byte[4])
                     .entry(0, 0x0101, 4, 1000, new byte[4])
@@ -329,7 +329,7 @@ class ExifReaderTest {
         @ParameterizedTest(name = "little={0}")
         @MethodSource("com.github.auties00.smalt.image.exif.ExifReaderTest#orders")
         @DisplayName("rewrites an existing SHORT or LONG entry in place")
-        void inPlace(boolean little) throws IOException, InterruptedException {
+        void inPlace(boolean little) throws IOException, MediaException, InterruptedException {
             var original = new Tiff(little).entry(0, 0x010F, 2, 6, "Nikon\0".getBytes()).shortEntry(0, 0x0112, 6).build();
             var rewritten = ExifWriter.withOrientation(original, Orientation.NORMAL);
             assertEquals(original.length, rewritten.length);
@@ -345,7 +345,7 @@ class ExifReaderTest {
 
         @Test
         @DisplayName("appends a new IFD0 when the entry is missing, keeping every other entry and pointer")
-        void append() throws IOException, InterruptedException {
+        void append() throws IOException, MediaException, InterruptedException {
             var builder = new Tiff(true);
             var exif = builder.addDirectory();
             builder.entry(0, 0x010F, 2, 6, "Apple\0".getBytes())
@@ -371,7 +371,7 @@ class ExifReaderTest {
 
         @Test
         @DisplayName("returns a minimal block for garbage and never modifies its input")
-        void garbage() throws IOException, InterruptedException {
+        void garbage() throws IOException, MediaException, InterruptedException {
             var garbage = "not a tiff".getBytes();
             var copy = garbage.clone();
             var block = ExifWriter.withOrientation(garbage, Orientation.ROTATE_90);

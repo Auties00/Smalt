@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -197,7 +198,7 @@ class Av1EncoderAnnexBTest {
 
     @Test
     @DisplayName("the configuration record stays low-overhead and a running encoder keeps the packet format")
-    void configuration() {
+    void configuration() throws MediaException.LimitExceeded {
         try (var plain = new Av1Encoder(WIDTH, HEIGHT, options(Av1EncoderUsage.REALTIME, false));
              var delimited = new Av1Encoder(WIDTH, HEIGHT, options(Av1EncoderUsage.REALTIME, true))) {
             assertArrayEquals(plain.codecConfig().orElseThrow(),

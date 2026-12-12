@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.dash.DashDemuxer;
 import com.github.auties00.smalt.container.dash.DashDemuxerOptions;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -294,7 +295,8 @@ public final class FuzzPresentations {
         };
     }
 
-    private static void drain(FuzzRun run, Demuxer demuxer, int limit) throws IOException, InterruptedException {
+    private static void drain(FuzzRun run, Demuxer demuxer, int limit) throws IOException, MediaException,
+            InterruptedException {
         for (var count = 0; count < limit; count++) {
             var packet = demuxer.read();
             if (packet == null) {

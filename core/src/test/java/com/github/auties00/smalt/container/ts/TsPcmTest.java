@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -214,7 +215,8 @@ class TsPcmTest {
         @MethodSource("com.github.auties00.smalt.container.ts.TsPcmTest#written")
         @DisplayName("writes PCM that Smalt and ffmpeg read back unchanged")
         void roundTrip(String name, Codec codec, int rate, ChannelLayout layout, int bits, boolean m2ts, Codec read)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                       MediaException, InterruptedException {
             var width = codec == Codec.PCM_S16LE || codec == Codec.PCM_S16BE ? 2 : 3;
             var little = codec == Codec.PCM_S16LE || codec == Codec.PCM_S24LE;
             var channels = layout.channels();

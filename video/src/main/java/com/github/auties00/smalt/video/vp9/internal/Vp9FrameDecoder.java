@@ -1620,6 +1620,9 @@ public final class Vp9FrameDecoder {
             if (startFilterWorkers(true)) {
                 try {
                     decodeTileColumns(decoder, data, 0, 1);
+                } catch (MediaException exception) {
+                    wavefront.abort();
+                    joinFilterWorkers(exception);
                 } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
                     wavefront.abort();
                     joinFilterWorkers(exception);

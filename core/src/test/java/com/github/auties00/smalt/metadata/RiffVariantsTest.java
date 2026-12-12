@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.metadata;
 
 import com.github.auties00.smalt.container.wav.WavDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -38,7 +39,7 @@ class RiffVariantsTest {
         @ParameterizedTest(name = "placeholder {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("turns a RIFF file the tags take past 4 GiB into an RF64 file with a ds64 chunk")
-        void promotes(boolean placeholder) throws IOException, InterruptedException {
+        void promotes(boolean placeholder) throws IOException, MediaException, InterruptedException {
             var dataSize = 0xFFFFF000L;
             var input = sparseWav(placeholder, dataSize);
             var source = input.toSource();
@@ -77,7 +78,7 @@ class RiffVariantsTest {
 
         @Test
         @DisplayName("keeps a RIFF file that stays under 4 GiB a RIFF file")
-        void staysRiff() throws IOException, InterruptedException {
+        void staysRiff() throws IOException, MediaException, InterruptedException {
             var input = sparseWav(true, 0xFFF00000L);
             var sink = new SparseSink();
             TagEditor.write(input.toSource(), sink, MediaTags.builder().set(StandardTag.TITLE, "Small").build(),
@@ -91,7 +92,7 @@ class RiffVariantsTest {
 
         @Test
         @DisplayName("edits the tags of an RF64 file ffmpeg wrote, which ffprobe reads back")
-        void rf64(@TempDir Path directory) throws IOException, InterruptedException {
+        void rf64(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = TagFixtures.copy(TagFixtures.audio("wav", List.of("-c:a", "pcm_s16le", "-rf64", "always")),
                     directory);
             var before = TagFixtures.packetHash(file);

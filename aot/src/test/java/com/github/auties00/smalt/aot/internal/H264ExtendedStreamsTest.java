@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.aot.TrainingFamily;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -184,7 +185,8 @@ class H264ExtendedStreamsTest {
         return picture.y()[Math.min(y, picture.height() - 1) * picture.yStride() + x] & 0xFF;
     }
 
-    private static void check(VideoFrame frame, YuvPicture input, Expected expected) {
+    private static void check(VideoFrame frame, YuvPicture input, Expected expected) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var picture = frame.picture();
         var t = frame.pts();
         assertEquals(VideoStreams.WIDTH, picture.width());
@@ -262,7 +264,8 @@ class H264ExtendedStreamsTest {
      * depth, when it has the stream's chroma layout or the stream is monochrome, otherwise those of the picture
      * resampled to the stream's layout and depth}
      */
-    private static Samples reference(YuvPicture input, Expected expected) {
+    private static Samples reference(YuvPicture input, Expected expected) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (input.chromaFormat() == expected.chroma() || expected.chroma() == ChromaFormat.MONOCHROME) {
             var shift = expected.bitDepth() - 8;
             var samples = samples(input);

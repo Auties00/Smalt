@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -147,7 +148,8 @@ class Mp4MuxerCodecCoverageTest {
     /**
      * Demuxes a fixture with the demuxer of its container and muxes the tracks the brand carries.
      */
-    static Path mux(Path input, String name, Mp4MuxerOptions.Brand brand) throws IOException, InterruptedException {
+    static Path mux(Path input, String name, Mp4MuxerOptions.Brand brand) throws IOException, MediaException,
+            MediaException.Malformed, InterruptedException {
         var target = output(name);
         try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source);
              var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -413,7 +415,8 @@ class Mp4MuxerCodecCoverageTest {
         }
 
         static Path write(String name, Mp4MuxerOptions.Brand brand, AudioTrack track, List<byte[]> packets, long firstPts)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                       MediaException.CapacityExceeded, InterruptedException {
             var target = output(name);
             try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     StandardOpenOption.READ, StandardOpenOption.TRUNCATE_EXISTING);
@@ -593,7 +596,7 @@ class Mp4MuxerCodecCoverageTest {
 
         @Test
         @DisplayName("rejects packets that are not whole frames, tracks without rate or layout, and brands without the format")
-        void rejects() throws IOException {
+        void rejects() throws IOException, MediaException.Malformed, MediaException.Unsupported {
             var target = output("pcm-rejects");
             try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     StandardOpenOption.READ, StandardOpenOption.TRUNCATE_EXISTING);

@@ -78,7 +78,7 @@ class HeifSharedTest {
     class Canvas {
         @Test
         @DisplayName("narrows deep tiles with the tile's kernel, keeps them in a wide canvas and widens 8-bit tiles")
-        void color() {
+        void color() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var stride = 6;
             var planes = new short[3][stride * 5];
             for (var plane = 0; plane < 3; plane++) {
@@ -108,7 +108,8 @@ class HeifSharedTest {
 
         @Test
         @DisplayName("expands limited-range alpha and rescales deeper alpha exactly into an 8-bit canvas")
-        void alphaPlane() {
+        void alphaPlane() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var stride = 3;
             var samples = new short[stride * 3];
             samples[stride + 1] = 64;
@@ -129,7 +130,8 @@ class HeifSharedTest {
 
         @Test
         @DisplayName("expands 16-bit limited-range alpha without overflowing")
-        void deepLimitedAlpha() {
+        void deepLimitedAlpha() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var stride = 3;
             var samples = new short[stride * 3];
             samples[stride + 1] = (short) 4096;
@@ -151,7 +153,7 @@ class HeifSharedTest {
 
         @Test
         @DisplayName("rejects a picture of another layout or depth, and checks the limits before allocating")
-        void checks() {
+        void checks() throws MediaException.Malformed, MediaException.LimitExceeded {
             var canvas = new HeifCanvas("heic", MediaLimits.DEFAULT, 2, 2, ChromaFormat.YUV420, 8, false, false);
             var other = YuvPicture.allocate(2, 2, ChromaFormat.YUV444, false, ColorInfo.BT709_LIMITED);
             var failure = assertThrows(MediaException.Malformed.class, () -> canvas.writeColor(other, 0, 0, 2, 2));
@@ -170,7 +172,7 @@ class HeifSharedTest {
     class Stills {
         @Test
         @DisplayName("converts declared sizes with the format's messages")
-        void sizes() {
+        void sizes() throws MediaException.Malformed, MediaException.LimitExceeded {
             assertEquals(640, HeifStills.checkedSize("avif", 640));
             assertEquals("avif: invalid size 0", assertThrows(MediaException.Malformed.class,
                     () -> HeifStills.checkedSize("avif", 0)).getMessage());
@@ -181,7 +183,8 @@ class HeifSharedTest {
 
         @Test
         @DisplayName("reads grids, refusing oversized payloads, and lists the usable alpha auxiliaries in order")
-        void gridAndAlpha() throws IOException, InterruptedException {
+        void gridAndAlpha() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
             var builder = new HeifBuilder();
             var tile = builder.item("av01", new byte[4], plain(ispe(8, 8)));
             var grid = builder.item("grid", HeifBuilder.grid(1, 1, 8, 8), plain(ispe(8, 8)));
@@ -240,7 +243,7 @@ class HeifSharedTest {
 
         @Test
         @DisplayName("interleaves the color and alpha samples and bounds the samples held back")
-        void interleave() throws IOException, InterruptedException {
+        void interleave() throws IOException, MediaException, InterruptedException {
             var packets = new ArrayDeque<Packet>();
             for (var i = 0; i < 3; i++) {
                 packets.add(new Packet(1, new byte[]{(byte) i}, i, i, 1, true));

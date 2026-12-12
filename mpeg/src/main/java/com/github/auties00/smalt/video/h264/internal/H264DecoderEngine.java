@@ -1436,11 +1436,7 @@ public final class H264DecoderEngine {
         if (current != null) {
             current.damaged = true;
             if (lowDelay) {
-                try {
-                    finishPicture();
-                } catch (MediaException ignored) {
-                    current = null;
-                }
+                finishPicture();
                 packetError = null;
             }
         }
@@ -2477,11 +2473,7 @@ public final class H264DecoderEngine {
      * base layer is decoded from the next IDR picture on.
      */
     private void disengageSvc() {
-        try {
-            svc.flush();
-        } catch (MediaException ignored) {
-            // the pictures already decoded are output; nothing else remains
-        }
+        svc.flush();
         svc = null;
         svcFailed = true;
         svcPrefixPending = false;

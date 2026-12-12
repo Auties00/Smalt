@@ -245,12 +245,11 @@ public final class YuvConverter {
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                      MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+                                      MediaLimits limits) throws MediaException.LimitExceeded {
         var hasAlpha = considerAlpha && hasTransparency(rgba, stride, width, height);
         var uvWidth = (width + 1) >> 1;
         var uvHeight = (height + 1) >> 1;
-        LimitChecks.checkAllocation(limits, (long) width * height * (hasAlpha ? 2 : 1) + 2L * uvWidth * uvHeight);
+        LimitChecks.checkAllocationLimits(limits, (long) width * height * (hasAlpha ? 2 : 1) + 2L * uvWidth * uvHeight);
         var y = new byte[width * height];
         var u = new byte[uvWidth * uvHeight];
         var v = new byte[uvWidth * uvHeight];
@@ -313,15 +312,14 @@ public final class YuvConverter {
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
      */
     public static YuvPicture fromRgbaDithered(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                              float dithering, MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+                                              float dithering, MediaLimits limits) throws MediaException.LimitExceeded {
         if (!(dithering > 0)) {
             return fromRgba(rgba, stride, width, height, considerAlpha, limits);
         }
         var hasAlpha = considerAlpha && hasTransparency(rgba, stride, width, height);
         var uvWidth = (width + 1) >> 1;
         var uvHeight = (height + 1) >> 1;
-        LimitChecks.checkAllocation(limits, (long) width * height * (hasAlpha ? 2 : 1) + 2L * uvWidth * uvHeight);
+        LimitChecks.checkAllocationLimits(limits, (long) width * height * (hasAlpha ? 2 : 1) + 2L * uvWidth * uvHeight);
         var y = new byte[width * height];
         var u = new byte[uvWidth * uvHeight];
         var v = new byte[uvWidth * uvHeight];

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.mp4;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.image.Orientation;
@@ -62,7 +63,8 @@ class Mp4SyntheticMuxTest {
 
     @Test
     @DisplayName("muxes ADTS frames into an M4A whose edit list trims priming and padding")
-    void adts() throws IOException, InterruptedException {
+    void adts() throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var seconds = 1.3;
         var adtsFile = Fixtures.ffmpeg("aac", Mp4Fixtures.audio(44100, seconds), List.of("-c:a", "aac", "-ac", "2", "-f", "adts"));
         var adts = parseAdts(Fixtures.read(adtsFile));
@@ -136,7 +138,8 @@ class Mp4SyntheticMuxTest {
 
     @Test
     @DisplayName("muxes Annex B H.264 converted to length prefixes, with orientation and a start delay")
-    void annexB() throws IOException, InterruptedException {
+    void annexB() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var raw = Fixtures.read(Fixtures.ffmpeg("h264", Mp4Fixtures.video(128, 96, 1, 25),
                 List.of("-c:v", "libx264", "-bf", "0", "-g", "10", "-x264-params", "aud=1", "-f", "h264")));
         var units = accessUnits(raw);
@@ -195,7 +198,7 @@ class Mp4SyntheticMuxTest {
 
     @Test
     @DisplayName("writes a frame duration in nanoseconds at its frame rate, so a long frame reordering keeps its composition offsets")
-    void nanosecondFrameTimeBase() throws IOException, InterruptedException {
+    void nanosecondFrameTimeBase() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         // sixteen B pictures between anchors present the anchors over half a second after decoding them
         var input = Fixtures.ffmpeg("mp4", Mp4Fixtures.video(160, 120, 2, 30),
                 List.of("-c:v", "libx264", "-bf", "16", "-x264-params", "b-adapt=0:b-pyramid=none", "-pix_fmt", "yuv420p"));

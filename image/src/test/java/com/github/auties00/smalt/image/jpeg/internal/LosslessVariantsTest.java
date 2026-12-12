@@ -66,11 +66,12 @@ class LosslessVariantsTest {
 
     private static final ImageDecoderOptions WIDE_KEEP = WIDE.toBuilder().keepChannels(true).build();
 
-    static int[][] decodeComponents(byte[] jpeg) {
+    static int[][] decodeComponents(byte[] jpeg) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         return decodeComponents(new LosslessJpeg(jpeg, 0, jpeg.length, 4, 0, MediaLimits.DEFAULT));
     }
 
-    static int[][] decodeComponents(LosslessJpeg scan) {
+    static int[][] decodeComponents(LosslessJpeg scan) throws MediaException.Malformed, MediaException.LimitExceeded {
         var out = new int[scan.components()][];
         var rows = new int[scan.components()];
         for (var c = 0; c < out.length; c++) {
@@ -151,7 +152,8 @@ class LosslessVariantsTest {
         return out.toByteArray();
     }
 
-    static DecodedImage decode(byte[] jpeg, ImageDecoderOptions options) throws IOException, InterruptedException {
+    static DecodedImage decode(byte[] jpeg, ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         return JpegDecoder.decode(MediaSource.of(jpeg), options);
     }
 
@@ -202,7 +204,8 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{1}")
         @MethodSource("streams")
         @DisplayName("decode to their reference samples, every component at its own size")
-        void samples(String directory, String stream, int precision) throws IOException {
+        void samples(String directory, String stream, int precision) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var jpeg = entry(directory + "/" + stream + ".JPG");
             var expected = reference(directory, precision);
             var decoded = decodeComponents(jpeg);
@@ -216,7 +219,8 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{1}")
         @MethodSource("streams")
         @DisplayName("decode through JpegDecoder to CMYK channels with the components replicated to the frame size")
-        void picture(String directory, String stream, int precision) throws IOException, InterruptedException {
+        void picture(String directory, String stream, int precision) throws IOException, MediaException,
+                InterruptedException {
             var jpeg = entry(directory + "/" + stream + ".JPG");
             var expected = reference(directory, precision);
             var options = ImageDecoderOptions.builder().highBitDepth(true).keepChannels(true).build();
@@ -242,7 +246,8 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{1}")
         @MethodSource("streams")
         @DisplayName("are what the test encoder writes for their samples and parameters, entropy-coded byte for byte")
-        void reencoded(String directory, String stream, int precision) throws IOException {
+        void reencoded(String directory, String stream, int precision) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var jpeg = entry(directory + "/" + stream + ".JPG");
             var arithmetic = stream.startsWith("P");
             var scans = switch (stream) {
@@ -359,7 +364,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("B2 (with the tables of B1) decodes its 255 components, the first four as interleaved A1 codes them")
-        void twoHundredFiftyFiveComponents() throws IOException, InterruptedException {
+        void twoHundredFiftyFiveComponents() throws IOException, MediaException, InterruptedException {
             var tables = entry("T83_process1/B1.JPG");
             var image = entry("T83_process1/B2.JPG");
             var jpeg = new byte[tables.length - 2 + image.length - 2];
@@ -449,7 +454,8 @@ class LosslessVariantsTest {
         @MethodSource("com.github.auties00.smalt.image.jpeg.internal.LosslessVariantsTest#arithmeticSettings")
         @DisplayName("decodes every layout, predictor, precision, restart interval, point transform and bound exactly")
         void roundTrip(String name, int[][] factors, int predictor, int width, int height, int precision, int restart,
-                       int transform, int conditioning) {
+                       int transform, int conditioning) throws MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var source = masked(planes(width, height, factors, precision, predictor * 131L + width), transform);
             var tables = Lj92Encoder.Tables.defaults(factors.length);
             var dac = new int[]{conditioning, 0x10, conditioning, -1};
@@ -469,7 +475,8 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("decodes extreme differences of 16-bit samples, the -32768 and 32768 of the modulo arithmetic")
-        void extremes() {
+        void extremes() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var width = 16;
             var samples = new int[width * 4];
             for (var i = 0; i < samples.length; i++) {
@@ -484,7 +491,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("decodes through JpegDecoder and streams no rows, decode() matching decodeComponents()")
-        void decoder() throws IOException, InterruptedException {
+        void decoder() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var factors = ones(3);
             var source = planes(33, 21, factors, 12, 77);
             var jpeg = Lj92Encoder.encodeFrame(source, 33, 21, factors, 12, true,
@@ -511,7 +518,8 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("a truncated stream decodes every row, and random damage raises nothing but MediaException")
-        void damaged() throws IOException, InterruptedException {
+        void damaged() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var factors = new int[][]{{2, 2}, {1, 1}, {1, 1}};
             var source = planes(40, 30, factors, 8, 9);
             var jpeg = LosslessSubsampledTest.withJfif(Lj92Encoder.encodeFrame(source, 40, 30, factors, 8, true,
@@ -564,7 +572,8 @@ class LosslessVariantsTest {
         @MethodSource("settings")
         @DisplayName("decode exactly with their own predictor, point transform and restart interval per scan")
         void roundTrip(String name, List<int[]> groups, String layout, boolean arithmetic, int[][] factors)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                       MediaException.LimitExceeded, MediaException, InterruptedException {
             var width = 29;
             var height = 23;
             var precision = arithmetic ? 12 : 16;
@@ -638,7 +647,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("take tables redefined between scans")
-        void redefinedTables() throws IOException, InterruptedException {
+        void redefinedTables() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var factors = ones(3);
             var source = planes(20, 12, factors, 8, 3);
             var huffman = Lj92Encoder.Tables.defaults(3);
@@ -687,7 +696,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("decode a component no scan codes, or one after a damaged scan header, as zeros")
-        void missingScans() throws IOException, InterruptedException {
+        void missingScans() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var factors = ones(3);
             var source = planes(17, 9, factors, 8, 5);
             var jpeg = Lj92Encoder.encodeFrame(source, 17, 9, factors, 8, false,
@@ -739,7 +748,8 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("take the frame height from the DNL segment after the first scan")
-        void dnl() throws IOException, InterruptedException {
+        void dnl() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported.Feature,
+                InterruptedException {
             var factors = new int[][]{{2, 1}, {1, 1}, {1, 1}};
             var source = planes(26, 14, factors, 8, 11);
             var jpeg = Lj92Encoder.encodeFrame(source, 26, 14, factors, 8, true,
@@ -777,7 +787,8 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "restart every {0} MCUs")
         @ValueSource(ints = {1, 2, 5, 16, 33, 45})
         @DisplayName("decode the same through the streaming and the component paths, Huffman and arithmetic")
-        void interleaved(int restart) {
+        void interleaved(int restart) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var factors = ones(3);
             var source = planes(33, 13, factors, 10, restart);
             for (var predictor = 1; predictor <= 7; predictor++) {
@@ -808,7 +819,8 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "restart every {0} MCUs")
         @ValueSource(ints = {1, 4, 7, 9, 13})
         @DisplayName("decode subsampled and non-interleaved scans exactly")
-        void subsampled(int restart) {
+        void subsampled(int restart) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var factors = new int[][]{{2, 2}, {1, 2}, {3, 1}};
             var source = planes(31, 22, factors, 8, restart);
             for (var arithmetic : new boolean[]{false, true}) {
@@ -831,7 +843,8 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{0} components")
         @ValueSource(ints = {2, 5, 7})
         @DisplayName("lossless frames decode to raw channels, exactly at 8 bits and rescaled from 12 bits")
-        void lossless(int count) throws IOException, InterruptedException {
+        void lossless(int count) throws IOException, MediaException.Unsupported, MediaException,
+                MediaException.CapacityExceeded, InterruptedException {
             var factors = ones(count);
             factors[count - 1] = new int[]{2, 2};
             for (var precision : new int[]{8, 12}) {
@@ -876,7 +889,7 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{0} components")
         @ValueSource(ints = {2, 5, 6})
         @DisplayName("DCT frames decode to raw channels holding the decoded component planes")
-        void dct(int count) throws IOException, InterruptedException {
+        void dct(int count) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var ids = new int[count];
             var h = new int[count];
             var v = new int[count];
@@ -917,7 +930,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("12-bit DCT frames of five components keep 16 bits with highBitDepth")
-        void twelveBit() throws IOException, InterruptedException {
+        void twelveBit() throws IOException, MediaException, InterruptedException {
             var count = 5;
             var ids = new int[count];
             var source = new byte[count][];
@@ -955,7 +968,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("an N-color profile of every component makes the channels its inks and is reported")
-        void inkProfile() throws IOException, InterruptedException {
+        void inkProfile() throws IOException, MediaException, InterruptedException {
             byte[] icc;
             try (var input = LosslessVariantsTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/image/tiff/inks/ink5.icc")) {
@@ -988,7 +1001,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("the inks of a multi-ink profile take the names of its colorant table")
-        void namedInkProfile() throws IOException, InterruptedException {
+        void namedInkProfile() throws IOException, MediaException, InterruptedException {
             byte[] icc;
             try (var input = LosslessVariantsTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/image/tiff/inks-named/ink2.icc")) {
@@ -1006,7 +1019,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("an RGB or gray profile names the leading channels and leaves the others unspecified")
-        void colorProfiles() throws IOException, InterruptedException {
+        void colorProfiles() throws IOException, MediaException, InterruptedException {
             var factors = ones(5);
             var source = planes(6, 4, factors, 8, 2);
             var plain = Lj92Encoder.encodeFrame(source, 6, 4, factors, 8, true,
@@ -1034,7 +1047,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("a CMYK profile with an Adobe segment makes the leading four channels inverted inks")
-        void cmykProfile() throws IOException, InterruptedException {
+        void cmykProfile() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             // the sRGB profile relabeled as an output profile of CMYK data: the layout reads only the header
             var cmyk = ColorProfile.srgb().toByteArray();
             System.arraycopy("prtrCMYK".getBytes(StandardCharsets.US_ASCII), 0, cmyk, 12, 8);
@@ -1063,7 +1076,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("inks whose profile does not convert to sRGB are kept as channels and otherwise rejected")
-        void unconvertibleInks() throws IOException, InterruptedException {
+        void unconvertibleInks() throws IOException, MediaException, InterruptedException {
             // the sRGB profile relabeled as a device link from five colorants, a class that converts nothing to sRGB
             var inks = ColorProfile.srgb().toByteArray();
             System.arraycopy("link5CLR".getBytes(StandardCharsets.US_ASCII), 0, inks, 12, 8);
@@ -1085,7 +1098,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("Motion-JPEG decodes arithmetic multi-scan lossless frames and refuses five components")
-        void motionJpeg() {
+        void motionJpeg() throws MediaException {
             var factors = new int[][]{{2, 1}, {1, 1}, {1, 1}};
             var source = planes(26, 14, factors, 8, 21);
             var jpeg = LosslessSubsampledTest.withJfif(Lj92Encoder.encodeFrame(source, 26, 14, factors, 8, true,
@@ -1180,7 +1193,7 @@ class LosslessVariantsTest {
         @MethodSource("cjpegSettings")
         @DisplayName("cjpeg -lossless files, with scan scripts, decode to the samples djpeg decodes")
         void cjpeg(int components, int precision, int predictor, int transform, int restart, String script)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJPEG);
             Oracle.assume(Oracle.Tool.DJPEG);
             var width = 45;
@@ -1232,7 +1245,8 @@ class LosslessVariantsTest {
         @MethodSource("encoderSettings")
         @DisplayName("subsampled and multi-scan streams of the test encoder decode as djpeg replicates them")
         void djpeg(String name, int[][] factors, List<int[]> grouping, int predictor, int transform, int precision,
-                   boolean restarts) throws IOException, InterruptedException {
+                   boolean restarts) throws IOException, MediaException.Malformed, MediaException,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.DJPEG);
             var width = 37;
             var height = 26;
@@ -1273,7 +1287,8 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{0}, pred {1}")
         @MethodSource("ffmpegSettings")
         @DisplayName("ffmpeg's ljpeg encoder's subsampled frames decode to the planes it was given")
-        void ffmpeg(String pixelFormat, int prediction, int[][] factors) throws IOException {
+        void ffmpeg(String pixelFormat, int prediction, int[][] factors) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 38;
             var height = 22;
@@ -1329,7 +1344,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("decode to the samples they were written from")
-        void samples() throws IOException, InterruptedException {
+        void samples() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var subsampled = new int[][]{{2, 2}, {1, 1}, {1, 1}};
             var decoded = decodeComponents(vector("37x29-ycbcr420-p8-sof11-psv4-r19.jpg"));
             var source = planes(37, 29, subsampled, 8, 1);
@@ -1365,7 +1380,7 @@ class LosslessVariantsTest {
 
     @Test
     @DisplayName("Canon's unit decoder refuses arithmetic and multi-scan frames")
-    void canonUnits() {
+    void canonUnits() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var factors = new int[][]{{2, 1}, {1, 1}, {1, 1}};
         var source = planes(8, 2, factors, 12, 1);
         var arithmetic = Lj92Encoder.encodeFrame(source, 8, 2, factors, 12, true,

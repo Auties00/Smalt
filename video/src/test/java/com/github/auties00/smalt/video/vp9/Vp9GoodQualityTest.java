@@ -68,7 +68,8 @@ class Vp9GoodQualityTest {
         return packets;
     }
 
-    static Vp9FirstPassStats firstPass(Vp9EncoderOptions options, List<? extends Picture> pictures) {
+    static Vp9FirstPassStats firstPass(Vp9EncoderOptions options, List<? extends Picture> pictures)
+            throws MediaException.LimitExceeded {
         var pass = new Vp9FirstPass(WIDTH, HEIGHT, options);
         for (var i = 0; i < pictures.size(); i++) {
             pass.add(new VideoFrame(pictures.get(i), i * 3000L, 3000, false));
@@ -191,7 +192,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("the best-quality usage takes the rate controls and speeds of the good-quality usage")
-        void bestQuality() {
+        void bestQuality() throws MediaException.LimitExceeded {
             var best = Vp9EncoderOptions.ofQuality(30).toBuilder().usage(Vp9EncoderUsage.BEST_QUALITY).build();
             assertEquals(Vp9EncoderUsage.BEST_QUALITY, best.usage());
             assertEquals(Vp9RateControl.CONSTANT_BITRATE,
@@ -207,7 +208,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("first-pass statistics of another picture size are rejected")
-        void statsSize() {
+        void statsSize() throws MediaException.LimitExceeded {
             var options = Vp9EncoderOptions.ofBitrate(300_000);
             var stats = firstPass(options, clip(3));
             var second = options.toBuilder().firstPassStats(stats).build();
@@ -216,7 +217,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("encodeFrame refuses the good-quality usage, which holds frames back")
-        void encodeFrame() {
+        void encodeFrame() throws MediaException.LimitExceeded {
             try (var encoder = new Vp9Encoder(WIDTH, HEIGHT, Vp9EncoderOptions.ofQuality(30))) {
                 var frame = new VideoFrame(clip(1).getFirst(), 0, 3000, false);
                 assertThrows(IllegalStateException.class, () -> encoder.encodeFrame(frame));
@@ -225,7 +226,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("a running good-quality encoder changes only its bitrate, quantizers and quality level")
-        void reconfigure() {
+        void reconfigure() throws MediaException.LimitExceeded, MediaException.Unsupported {
             try (var encoder = new Vp9Encoder(WIDTH, HEIGHT, Vp9EncoderOptions.ofBitrate(300_000))) {
                 encoder.setTargetBitrate(500_000);
                 assertEquals(500_000, encoder.options().bitrate());
@@ -239,7 +240,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("first-pass statistics survive serialization and reject malformed data")
-        void serialization() {
+        void serialization() throws MediaException {
             var stats = firstPass(Vp9EncoderOptions.ofBitrate(300_000), clip(5));
             var bytes = stats.toByteArray();
             var restored = Vp9FirstPassStats.fromByteArray(bytes);

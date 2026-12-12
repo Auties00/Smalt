@@ -157,7 +157,7 @@ class V4l2ControlsTest {
 
     @Test
     @DisplayName("reads convert exposure to microseconds and the power-line menu to hertz")
-    void reads() {
+    void reads() throws CaptureException {
         var device = webcam();
         var controls = V4l2Controls.query(device);
         assertEquals(new CameraControls.State(OptionalLong.of(16_600), true), controls.get(CameraControl.EXPOSURE));
@@ -172,7 +172,7 @@ class V4l2ControlsTest {
 
     @Test
     @DisplayName("a manual value leaves the automatic mode first, then writes the value in driver units")
-    void writes() {
+    void writes() throws CaptureException {
         var device = webcam();
         var controls = V4l2Controls.query(device);
         controls.set(CameraControl.EXPOSURE, 10_000);
@@ -187,7 +187,7 @@ class V4l2ControlsTest {
 
     @Test
     @DisplayName("the automatic modes switch through their boolean, the exposure menu and the power-line menu")
-    void automatic() {
+    void automatic() throws CaptureException {
         var device = webcam();
         var controls = V4l2Controls.query(device);
         controls.setAutomatic(CameraControl.EXPOSURE, false);
@@ -206,7 +206,7 @@ class V4l2ControlsTest {
 
     @Test
     @DisplayName("an exposure menu with the full automatic entry uses it for the automatic mode")
-    void fullAutomaticExposure() {
+    void fullAutomaticExposure() throws CaptureException {
         var device = new FakeControls()
                 .menu(V4l2.CID_EXPOSURE_AUTO, 3, V4l2.EXPOSURE_AUTO, V4l2.EXPOSURE_AUTO, V4l2.EXPOSURE_MANUAL,
                         V4l2.EXPOSURE_APERTURE_PRIORITY);
@@ -224,7 +224,7 @@ class V4l2ControlsTest {
 
     @Test
     @DisplayName("disabled controls, read-only values without a mode and controls of the wrong type are left out")
-    void filtered() {
+    void filtered() throws CaptureException {
         var device = new FakeControls()
                 .integer(V4l2.CID_BRIGHTNESS, 0, 255, 1, 128).flags(V4l2.CID_BRIGHTNESS, V4l2.CTRL_FLAG_DISABLED)
                 .integer(V4l2.CID_GAIN, 0, 255, 1, 0).flags(V4l2.CID_GAIN, V4l2.CTRL_FLAG_READ_ONLY)
@@ -247,7 +247,7 @@ class V4l2ControlsTest {
 
     @Test
     @DisplayName("the iris is an integer in driver units and the privacy shutter a boolean; there is no roll")
-    void irisAndPrivacy() {
+    void irisAndPrivacy() throws CaptureException {
         var device = new FakeControls()
                 .integer(V4l2.CID_IRIS_ABSOLUTE, 160, 1600, 10, 280)
                 .bool(V4l2.CID_PRIVACY, 0);
@@ -282,7 +282,7 @@ class V4l2ControlsTest {
 
     @Test
     @DisplayName("a driver that refuses a request raises a capture failure, and one without controls offers none")
-    void failures() {
+    void failures() throws CaptureException {
         var device = webcam();
         var controls = V4l2Controls.query(device);
         device.failWrites = 1;

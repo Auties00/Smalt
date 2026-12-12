@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -49,7 +50,7 @@ class JpegEncoderConformanceTest {
     @MethodSource("cjpegMatrix")
     @DisplayName("matches cjpeg -dct int byte for byte")
     void matchesCjpeg(int width, int height, ChromaFormat format, int quality, boolean optimize, int restart, String md5)
-            throws IOException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var rgb = new byte[width * height * 3];
         for (var y = 0; y < height; y++) {
@@ -66,7 +67,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("testorig.ppm at q75 4:2:0 equals libjpeg-turbo's testimgint.jpg (cjpeg -dct int)")
-    void testimgint() throws IOException {
+    void testimgint() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV420));
         assertEquals("9a68f56bc76e466aa7e52f415d0f4a5f", md5(jpeg));
@@ -75,7 +76,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("encodes libjpeg-turbo 3.2.1's testorig.png, its cjpeg source, as cjpeg -dct int does")
-    void testorigPng() throws IOException, InterruptedException {
+    void testorigPng() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         // 3.2.1 replaced testorig.ppm with testorig.png (within one level of it); cjpeg reads its pixels from a PPM
         var png = com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(java.nio.file.Files.readAllBytes(
                 com.github.auties00.smalt.testkit.Conformance.vector("ljt-testorig.png"))), ImageDecoderOptions.defaults());
@@ -97,7 +98,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("embeds libjpeg-turbo's 28 kB test3.icc in APP2 segments as cjpeg -icc does")
-    void largeIcc() throws IOException, InterruptedException {
+    void largeIcc() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         var icc = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector("ljt-test3.icc"));
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), JpegEncoderOptions.builder()
@@ -117,7 +118,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("IJG testimg.ppm at q75 4:2:0 equals IJG's testimg.jpg")
-    void ijgTestimg() throws IOException {
+    void ijgTestimg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var ppm = parsePnm(JpegTestVectors.ijgTestimgPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV420));
         assertArrayEquals(JpegTestVectors.ijgTestimgJpg(), jpeg);
@@ -125,7 +126,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("grayscale q75 equals cjpeg -gray -dct int, and decodes to djpeg's reference")
-    void gray() throws IOException, InterruptedException {
+    void gray() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.MONOCHROME));
         assertEquals("72b51f894b8f4a10b3ee3066770aa38d", md5(jpeg));
@@ -135,7 +136,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("4:4:4 q75 decodes to djpeg's reference with rows 1..6 skipped")
-    void yuv444() throws IOException, InterruptedException {
+    void yuv444() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV444));
         var decoded = JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults()).picture();
@@ -149,7 +150,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("testorig.jpg decoded with rows 15..31 skipped matches djpeg -skip 15,31")
-    void skip() throws IOException, InterruptedException {
+    void skip() throws IOException, MediaException, InterruptedException {
         var decoded = JpegDecoder.decode(MediaSource.of(JpegTestVectors.testorig()), ImageDecoderOptions.defaults()).picture();
         var rgb = toRgb(decoded, true);
         var rowBytes = decoded.width() * 3;

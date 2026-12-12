@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.property;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChromaFormat;
@@ -195,7 +196,7 @@ class ReferenceImageDecodeTest {
         return out.toByteArray();
     }
 
-    static byte[] smalt(byte[] file) throws IOException, InterruptedException {
+    static byte[] smalt(byte[] file) throws IOException, MediaException, InterruptedException {
         return rgba(Images.decode(MediaSource.of(file)).picture());
     }
 
@@ -304,7 +305,8 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "alpha {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("PNG decodes in libpng to the source exactly")
-        void png(boolean alpha) throws IOException, InterruptedException {
+        void png(boolean alpha) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var source = source(alpha);
             var file = save("png-" + alpha + ".png", Images.encode(source, ImageFormat.PNG));
             var info = new String(Oracle.run(Oracle.Tool.PNGDUMP, Duration.ofMinutes(1), List.of("info",
@@ -315,7 +317,7 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("JPEG luma decodes in djpeg -dct int exactly as in Smalt")
-        void jpeg() throws IOException, InterruptedException {
+        void jpeg() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var file = save("jpeg.jpg", Images.encode(source(false), ImageFormat.JPEG));
             var picture = (YuvPicture) Images.decode(MediaSource.of(read(file))).picture();
             var luma = new byte[WIDTH * HEIGHT];
@@ -333,7 +335,7 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"lossless", "lossless-alpha", "lossy", "lossy-alpha"})
         @DisplayName("JPEG XL decodes in djxl losslessly to the source, and lossily within a level of Smalt")
-        void jxl(String mode) throws IOException, InterruptedException {
+        void jxl(String mode) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var alpha = mode.endsWith("alpha");
             var lossless = mode.startsWith("lossless");
             var source = source(alpha);
@@ -353,7 +355,7 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"lossless", "lossless-alpha", "lossy", "lossy-alpha"})
         @DisplayName("WebP decodes in dwebp exactly as in Smalt, and losslessly to the source")
-        void webp(String mode) throws IOException, InterruptedException {
+        void webp(String mode) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var alpha = mode.endsWith("alpha");
             var lossless = mode.startsWith("lossless");
             var source = source(alpha);
@@ -394,7 +396,8 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ImageFormat.class, names = {"GIF", "BMP", "TIFF", "ICO"})
         @DisplayName("GIF, BMP, TIFF and ICO decode in ffmpeg to Smalt's decode exactly")
-        void ffmpeg(ImageFormat format) throws IOException, InterruptedException {
+        void ffmpeg(ImageFormat format) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException, InterruptedException {
             var source = source(false);
             var extension = format.name().toLowerCase(Locale.ROOT);
             var file = save("still." + extension, Images.encode(source, format));
@@ -406,7 +409,8 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("TIFF passes libtiff's reader without a warning")
-        void tiff() throws IOException, InterruptedException {
+        void tiff() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var file = save("still-alpha.tiff", Images.encode(source(true), ImageFormat.TIFF));
             var result = Oracle.execute(Oracle.Tool.TIFFINFO, Duration.ofMinutes(1), null, List.of("-D", file.toString()));
             assertEquals(0, result.exitCode(), result.stderr());
@@ -415,7 +419,7 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("AVIF decodes in dav1d through ffmpeg exactly as in Smalt")
-        void avif() throws IOException, InterruptedException {
+        void avif() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var file = save("still.avif", Images.encode(source(false), ImageFormat.AVIF));
             var picture = Images.decode(MediaSource.of(read(file))).picture();
             if (picture instanceof YuvPicture yuv) {
@@ -436,7 +440,8 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("HEIC decodes in ffmpeg's HEVC decoder exactly as in Smalt")
-        void heic() throws IOException, InterruptedException {
+        void heic() throws IOException, MediaException.Unsupported, MediaException, MediaException.Malformed,
+                InterruptedException {
             var bytes = Images.encode(source(false), ImageFormat.HEIC);
             var yuv = (YuvPicture) Images.decode(MediaSource.of(bytes)).picture();
             // ffmpeg 7.1 rejects every HEIF file whose items carry a clean aperture, which this odd-sized picture's
@@ -454,7 +459,8 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("lossless HEIC decodes in ffmpeg's HEVC decoder to the source's G, B and R planes")
-        void heicLossless() throws IOException, InterruptedException {
+        void heicLossless() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
+                InterruptedException {
             var source = source(false);
             var bytes = Images.encode(source, ImageFormat.HEIC, ImageEncoderOptions.lossless());
             var file = HeifFile.parse(MediaSource.of(bytes), MediaLimits.DEFAULT, true);
@@ -476,7 +482,8 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ImageFormat.class, names = {"PNG", "GIF"})
         @DisplayName("animated PNG and GIF decode in ffmpeg frame by frame exactly as in Smalt")
-        void animations(ImageFormat format) throws IOException, InterruptedException {
+        void animations(ImageFormat format) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var extension = format == ImageFormat.PNG ? "apng" : "gif";
             var sink = MediaSink.memory();
             var frames = new ArrayList<byte[]>();

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
@@ -44,7 +45,7 @@ class WebpAnimationTest {
         return list;
     }
 
-    static List<byte[]> decodeAll(byte[] file) throws IOException, InterruptedException {
+    static List<byte[]> decodeAll(byte[] file) throws IOException, MediaException, InterruptedException {
         var frames = new ArrayList<byte[]>();
         try (var reader = WebpDecoder.openAnimation(MediaSource.of(file), ImageDecoderOptions.defaults())) {
             for (var current = reader.read(); current != null; current = reader.read()) {
@@ -73,7 +74,7 @@ class WebpAnimationTest {
     class Decoder {
         @Test
         @DisplayName("composites an ffmpeg libwebp_anim lossless animation back to its source frames")
-        void ffmpegLossless() throws IOException, InterruptedException {
+        void ffmpegLossless() throws IOException, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 10);
             var file = Fixtures.read(Fixtures.ffmpeg("webp", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=5,format=rgba"),
                     List.of("-frames:v", "10", "-c:v", "libwebp_anim", "-lossless", "1", "-loop", "0")));
@@ -90,7 +91,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("composites an animation with transparency, blending and disposal")
-        void alphaAnimation() throws IOException, InterruptedException {
+        void alphaAnimation() throws IOException, MediaException, InterruptedException {
             var lavfi = "testsrc2=size=64x48:rate=5,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(mod(X+N*7,32),16),255,if(lt(Y,24),0,128))'";
             var source = sourceFrames(lavfi, 8);
             var file = Fixtures.read(Fixtures.ffmpeg("webp", List.of("-f", "lavfi", "-i", lavfi),
@@ -107,7 +108,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("decode() returns the first composited frame of an animation")
-        void firstFrame() throws IOException, InterruptedException {
+        void firstFrame() throws IOException, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 3);
             var file = Fixtures.read(Fixtures.ffmpeg("webp", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=5,format=rgba"),
                     List.of("-frames:v", "3", "-c:v", "libwebp_anim", "-lossless", "1", "-loop", "0")));
@@ -122,7 +123,8 @@ class WebpAnimationTest {
         @ParameterizedTest(name = "method {0}")
         @ValueSource(ints = {0, 4, 6})
         @DisplayName("round-trips lossless frames exactly")
-        void losslessRoundTrip(int method) throws IOException, InterruptedException {
+        void losslessRoundTrip(int method) throws IOException, MediaException.CapacityExceeded,
+                MediaException.Unsupported, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 12);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .method(method).build());
@@ -193,7 +195,8 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("merges identical frames into the previous frame's duration")
-        void mergesDuplicates() throws IOException, InterruptedException {
+        void mergesDuplicates() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 3);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.get(0), true), 40);
@@ -214,7 +217,8 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("keeps zero-duration frames")
-        void zeroDuration() throws IOException, InterruptedException {
+        void zeroDuration() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 2);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.get(0), true), 0);
@@ -228,7 +232,8 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("writes a single full frame as a still image, as libwebp does")
-        void singleFrame() throws IOException, InterruptedException {
+        void singleFrame() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 1);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.getFirst(), true), 100);
@@ -239,7 +244,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("is accepted by webpmux")
-        void webpmux() throws IOException {
+        void webpmux() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 6);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .loopCount(3).build());
@@ -273,7 +278,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("rejects frames of the wrong size and durations out of range")
-        void validation() {
+        void validation() throws MediaException.CapacityExceeded {
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             assertThrows(IllegalArgumentException.class, () -> encoder.addFrame(RgbaPicture.allocate(W + 1, H, true),
                     10));
@@ -290,7 +295,8 @@ class WebpAnimationTest {
         @ParameterizedTest(name = "{0} plays")
         @ValueSource(ints = {0, 1, 2, 3, 65535})
         @DisplayName("is written unchanged to ANIM and read back unchanged")
-        void roundTrip(int plays) throws IOException, InterruptedException {
+        void roundTrip(int plays) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 2);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .loopCount(plays).build());
@@ -309,7 +315,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("is 1 for a still image")
-        void still() throws IOException, InterruptedException {
+        void still() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 1);
             var file = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, source.getFirst(), true),
                     WebpEncoderOptions.lossless());

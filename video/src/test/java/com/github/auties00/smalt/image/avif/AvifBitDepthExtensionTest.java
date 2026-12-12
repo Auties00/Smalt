@@ -85,7 +85,8 @@ class AvifBitDepthExtensionTest {
         @ParameterizedTest
         @EnumSource(AvifBitDepthExtension.class)
         @DisplayName("restore every 16-bit sample of a 4:4:4 and a 4:2:0 picture")
-        void roundTrip(AvifBitDepthExtension recipe) throws IOException, InterruptedException {
+        void roundTrip(AvifBitDepthExtension recipe) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             for (var layout : new int[]{SequenceHeader.LAYOUT_I444, SequenceHeader.LAYOUT_I420}) {
                 var source = deep(97, 61, layout, 3);
                 var data = AvifEncoder.encode(source, sixteen(recipe).build());
@@ -102,7 +103,8 @@ class AvifBitDepthExtensionTest {
 
         @Test
         @DisplayName("restore a 16-bit RGBA picture, alpha included, through the identity matrix and a grid")
-        void rgbaGrid() throws IOException, InterruptedException {
+        void rgbaGrid() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
+                InterruptedException {
             var source = Rgba16Picture.allocate(150, 70, true);
             var pixels = source.pixels();
             for (var y = 0; y < 70; y++) {
@@ -133,7 +135,8 @@ class AvifBitDepthExtensionTest {
     class Layout {
         @Test
         @DisplayName("write libavif's sato payload and item layout for the overlapping 12 and 8-bit recipe")
-        void matchesLibavif() throws IOException, InterruptedException {
+        void matchesLibavif() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var reference = Files.readAllBytes(Conformance.vector("avif-libavif-weld_sato_12B_8B_q0.avif"));
             var referenceFile = HeifFile.parse(MediaSource.of(reference), MediaLimits.DEFAULT);
             var data = AvifEncoder.encode(deep(64, 48, SequenceHeader.LAYOUT_I444, 1), AvifEncoderOptions.builder()
@@ -213,7 +216,8 @@ class AvifBitDepthExtensionTest {
         @ParameterizedTest
         @EnumSource(AvifBitDepthExtension.class)
         @DisplayName("decode libavif's 16-bit weld PNG closer than the 12 most significant bits alone")
-        void refinesBase(AvifBitDepthExtension recipe) throws IOException, InterruptedException {
+        void refinesBase(AvifBitDepthExtension recipe) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var source = weld(256, 192);
             var options = AvifEncoderOptions.builder().quality(80).speed(9).bitDepth(16).bitDepthExtension(recipe)
                     .chromaFormat(ChromaFormat.YUV444).build();
@@ -270,7 +274,7 @@ class AvifBitDepthExtensionTest {
 
     @Test
     @DisplayName("reject bit depths other than 8, 10, 12 and 16, and a gain map with a 16-bit picture")
-    void rejects() {
+    void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         assertThrows(IllegalArgumentException.class, () -> AvifEncoderOptions.builder().bitDepth(14).build());
         var source = deep(32, 32, SequenceHeader.LAYOUT_I444, 2);
         var gainMap = new GainMap(GainMapMetadata.of(0, 1, GainMapChannel.of(0, 1)), ImageOps.toRgba(source));

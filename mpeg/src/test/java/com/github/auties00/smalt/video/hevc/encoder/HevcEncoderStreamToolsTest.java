@@ -128,7 +128,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("slice counts outside 1 to 600 and above the level's limit are rejected")
-        void limits() {
+        void limits() throws MediaException.LimitExceeded {
             assertThrows(IllegalArgumentException.class, () -> base().slices(0).build());
             assertThrows(IllegalArgumentException.class, () -> base().slices(601).build());
             // level 2.1 allows 20 slice segments per picture
@@ -493,7 +493,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("the decoder's parameters are fixed, so the bitrate cannot change")
-        void fixedBitrate() {
+        void fixedBitrate() throws MediaException.LimitExceeded {
             try (var encoder = new HevcEncoder(WIDTH, HEIGHT, cbr(300_000).build())) {
                 assertThrows(IllegalStateException.class, () -> encoder.setTargetBitrate(200_000));
             }
@@ -628,7 +628,8 @@ class HevcEncoderStreamToolsTest {
                     .speed(HevcEncoderSpeed.FAST);
         }
 
-        static HevcFirstPassStats firstPass(HevcEncoderOptions options, List<Picture> pictures) {
+        static HevcFirstPassStats firstPass(HevcEncoderOptions options, List<Picture> pictures)
+                throws MediaException.LimitExceeded {
             var pass = new HevcFirstPass(WIDTH, HEIGHT, options);
             for (var i = 0; i < pictures.size(); i++) {
                 pass.add(new VideoFrame(pictures.get(i), i * 3000L, 3000, false));
@@ -673,7 +674,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("the statistics serialize, reject corrupt input and must fit the encoder")
-        void statistics() {
+        void statistics() throws MediaException, MediaException.LimitExceeded {
             var pictures = varied().subList(0, 20);
             var stats = firstPass(options(200_000).build(), pictures);
             var bytes = stats.toByteArray();

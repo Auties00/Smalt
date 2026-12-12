@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioReaderOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
 import com.github.auties00.smalt.container.mp4.RemuxOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -290,7 +291,7 @@ class TranscodeTrimTest {
     /**
      * Returns every sample of the first audio track of a file, one array per channel.
      */
-    static float[][] decodeAll(Path file) throws IOException, InterruptedException {
+    static float[][] decodeAll(Path file) throws IOException, MediaException, InterruptedException {
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             return decodeAll(reader);
         }
@@ -299,7 +300,7 @@ class TranscodeTrimTest {
     /**
      * Returns every remaining sample of a reader, one array per channel.
      */
-    static float[][] decodeAll(AudioReader reader) throws IOException, InterruptedException {
+    static float[][] decodeAll(AudioReader reader) throws IOException, MediaException, InterruptedException {
         var planes = new float[reader.layout().channels()][1 << 16];
         var count = 0;
         for (var block = reader.read(); block != null; block = reader.read()) {

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.subtitle;
 
 import com.github.auties00.smalt.MediaLimits;
 
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -28,11 +29,12 @@ class TtmlEdgeCasesTest {
             + "xmlns:ttp=\"http://www.w3.org/ns/ttml#parameter\" xmlns:tts=\"http://www.w3.org/ns/ttml#styling\" "
             + "xmlns:ttm=\"http://www.w3.org/ns/ttml#metadata\"";
 
-    private static TtmlDocument parse(String document) {
+    private static TtmlDocument parse(String document) throws MediaException.Malformed, MediaException.LimitExceeded {
         return TtmlDocument.parse(document.getBytes(StandardCharsets.UTF_8), MediaLimits.DEFAULT);
     }
 
-    private static TtmlDocument body(String rootAttributes, String content) {
+    private static TtmlDocument body(String rootAttributes, String content) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return parse("<tt " + NAMESPACES + " " + rootAttributes + "><body><div>" + content + "</div></body></tt>");
     }
 
@@ -63,14 +65,14 @@ class TtmlEdgeCasesTest {
                 "00:00:01:x", "00:00:x:01", "00:00:01:-1", "-1s", "1q", "abcs", "1e5s",
                 "0000000000000000000000000000000000000000001s"})
         @DisplayName("treats an end that is not a time expression as indefinite")
-        void badEnd(String end) {
+        void badEnd(String end) throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = body("", "<p begin=\"1s\" end=\"" + end + "\">a</p><p begin=\"0s\" end=\"9s\">b</p>");
             assertEquals(List.of("0-9000000:b", "1000000-9000000:a"), timeline(document));
         }
 
         @Test
         @DisplayName("reads a bad begin as the parent's begin and ignores a bad duration")
-        void badBeginAndDuration() {
+        void badBeginAndDuration() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = body("", "<p begin=\"later\" end=\"2s\">a</p><p begin=\"1s\" end=\"3s\" dur=\"long\">b</p>");
             assertEquals(List.of("0-2000000:a", "1000000-3000000:b"), timeline(document));
         }
@@ -78,7 +80,7 @@ class TtmlEdgeCasesTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"dropPAL,119840000", "nonDrop,120000000", "unknown,120000000"})
         @DisplayName("counts SMPTE time codes in the drop mode of the document")
-        void dropModes(String mode, long micros) {
+        void dropModes(String mode, long micros) throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = body("ttp:timeBase=\"smpte\" ttp:frameRate=\"25\" ttp:dropMode=\"" + mode + "\"",
                     "<p begin=\"0s\" end=\"00:02:00:00\">a</p>");
             assertEquals(List.of("0-" + micros + ":a"), timeline(document));
@@ -86,7 +88,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("keeps the defaults for parameters it does not understand")
-        void badParameters() {
+        void badParameters() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = body("ttp:frameRate=\"0\" ttp:frameRateMultiplier=\"1000\" ttp:subFrameRate=\"0\""
                     + " ttp:tickRate=\"none\" ttp:cellResolution=\"10\"", "<p begin=\"30f\" end=\"60f\">a</p>"
                     + "<p begin=\"1s\" end=\"30t\">b</p>");
@@ -104,7 +106,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("gives a timed region's content only the time the region is active")
-        void regionTiming() {
+        void regionTiming() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><head><layout>"
                     + "<region xml:id=\"r\" begin=\"1s\" end=\"3s\" dur=\"1s\" tts:origin=\"10% 10%\" tts:extent=\"50% 50%\"/>"
                     + "<region xml:id=\"open\" end=\"never\" dur=\"x\"/>"
@@ -116,7 +118,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("restyles content while a set element is active")
-        void set() {
+        void set() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = body("", "<p begin=\"0s\" end=\"2s\"><set begin=\"1s\" end=\"2s\" tts:color=\"red\"/>text</p>");
             var cues = document.cues();
             assertEquals(2, cues.size(), timeline(document).toString());
@@ -130,7 +132,7 @@ class TtmlEdgeCasesTest {
     class Lengths {
         @Test
         @DisplayName("places regions given in pixels of the root extent, cells and root container units")
-        void regionUnits() {
+        void regionUnits() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + " tts:extent=\"640px 480px\" ttp:cellResolution=\"20 10\">"
                     + "<head><layout>"
                     + "<region xml:id=\"px\" tts:origin=\"64px 48px\" tts:extent=\"2c 3c\" tts:displayAlign=\"before\""
@@ -158,7 +160,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("ignores pixel lengths without a root extent")
-        void pixelsWithoutExtent() {
+        void pixelsWithoutExtent() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><head><layout><region xml:id=\"r\" tts:origin=\"64px 48px\""
                     + " tts:extent=\"50% 50%\" tts:textAlign=\"end\"/></layout></head><body><div>"
                     + "<p begin=\"0s\" end=\"1s\" region=\"r\"><span tts:fontSize=\"24px\">a</span></p></div></body></tt>");
@@ -169,7 +171,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("converts every font size unit to reference pixels")
-        void fontSizes() {
+        void fontSizes() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = body("", "<p begin=\"0s\" end=\"1s\">"
                     + "<span tts:fontSize=\"2em\">em</span> <span tts:fontSize=\"10rh\">rh</span>"
                     + " <span tts:fontSize=\"10rw\">rw</span> <span tts:fontSize=\"2c\">c</span>"
@@ -196,7 +198,8 @@ class TtmlEdgeCasesTest {
         @CsvSource({"right,after,3", "end,center,6", "justify,justify,7", "bogus,bogus,7", "start,center,4",
                 "left,before,7", "center,after,0"})
         @DisplayName("maps the alignment keywords to a numpad alignment")
-        void alignment(String text, String display, int alignment) {
+        void alignment(String text, String display, int alignment) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             var document = body("", "<p begin=\"0s\" end=\"1s\" tts:textAlign=\"" + text + "\" tts:displayAlign=\""
                     + display + "\">a</p>");
             assertEquals(alignment, document.cues().getFirst().text().alignment());
@@ -204,7 +207,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("applies text decoration tokens in order, oblique as italic, and keeps colors it cannot read")
-        void decorations() {
+        void decorations() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = body("", "<p begin=\"0s\" end=\"1s\" tts:color=\"blue\">"
                     + "<span tts:textDecoration=\"underline lineThrough none\">none</span>"
                     + " <span tts:textDecoration=\"underline noUnderline lineThrough noLineThrough overline\""
@@ -222,7 +225,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("takes the first named font family")
-        void fontFamilies() {
+        void fontFamilies() throws MediaException.Malformed, MediaException.LimitExceeded {
             var cases = new java.util.LinkedHashMap<String, String>();
             cases.put("default, &quot;My Font&quot;", "My Font");
             cases.put("serif", "");
@@ -238,7 +241,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("ignores style references that loop or name nothing")
-        void references() {
+        void references() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><head><styling>"
                     + "<style xml:id=\"a\" style=\"b missing\" tts:fontWeight=\"bold\"/>"
                     + "<style xml:id=\"b\" style=\"a\" tts:fontStyle=\"italic\"/>"
@@ -255,7 +258,7 @@ class TtmlEdgeCasesTest {
 
         @Test
         @DisplayName("reads the styling and parameter vocabularies of both TTML drafts")
-        void drafts() {
+        void drafts() throws MediaException.Malformed, MediaException.LimitExceeded {
             for (var draft : List.of("http://www.w3.org/2006/10/ttaf1", "http://www.w3.org/2006/04/ttaf1")) {
                 for (var styling : List.of("#styling", "#style")) {
                     var document = parse("<tt xmlns=\"" + draft + "\" xmlns:s=\"" + draft + styling + "\" xmlns:p=\""
@@ -276,7 +279,7 @@ class TtmlEdgeCasesTest {
     class Documents {
         @Test
         @DisplayName("decodes the encoding of the XML declaration in single quotes, and UTF-8 for an unknown one")
-        void encodings() {
+        void encodings() throws MediaException.Malformed, MediaException.LimitExceeded {
             var latin = ("<?xml version='1.0' encoding='ISO-8859-1'?><tt " + NAMESPACES + "><body><div>"
                     + "<p begin=\"0s\" end=\"1s\">caf\u00E9</p></div></body></tt>").getBytes(StandardCharsets.ISO_8859_1);
             assertEquals("caf\u00E9", TtmlDocument.parse(latin, MediaLimits.DEFAULT).cues().getFirst().text().plain());

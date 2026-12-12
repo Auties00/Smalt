@@ -96,7 +96,7 @@ class TiffStructureTest {
     class Headers {
         @Test
         @DisplayName("reads classic and BigTIFF headers and rejects other bytes")
-        void headers() throws IOException, InterruptedException {
+        void headers() throws IOException, MediaException.Unsupported.Feature, InterruptedException {
             assertEquals(new TiffHeader(true, false, 8), TiffHeader.parse(new byte[]{'I', 'I', 42, 0, 8, 0, 0, 0}, 0, 8));
             assertEquals(new TiffHeader(false, false, 16), TiffHeader.read(TiffInput.of(new byte[]{1, 'M', 'M', 0, 42, 0, 0, 0, 16}), 1));
             var big = new byte[]{'I', 'I', 43, 0, 8, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0};
@@ -120,7 +120,8 @@ class TiffStructureTest {
         @ParameterizedTest(name = "little endian {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("reads inline and out-of-line values of every integer and numeric type")
-        void values(boolean little) throws IOException, InterruptedException {
+        void values(boolean little) throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(little)
                     .entry(256, TiffTypes.SHORT, 1, little ? 640 : 640L << 16)
                     .entry(257, TiffTypes.LONG, 1, 480)
@@ -152,7 +153,8 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("the strict policy hides entries of an unknown type, the lenient one reads them as bytes")
-        void unknownTypes() throws IOException, InterruptedException {
+        void unknownTypes() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(true).entry(700, 99, 3, 0x00030201L).build(1);
             var input = TiffInput.of(bytes);
             var header = TiffHeader.read(input, 0);
@@ -167,7 +169,8 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("the strict policy rejects a truncated directory, the lenient one keeps its whole entries")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(true).entry(1, TiffTypes.SHORT, 1, 5).entry(2, TiffTypes.SHORT, 1, 6)
                     .entry(3, TiffTypes.SHORT, 1, 7).next(8).build(3);
             var cut = Arrays.copyOf(bytes, 8 + 2 + 12 * 2 + 5);
@@ -183,7 +186,8 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("bounds the declared entry count by the limits")
-        void entryCap() throws IOException, InterruptedException {
+        void entryCap() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(true).build(5000);
             var input = TiffInput.of(Arrays.copyOf(bytes, bytes.length + 5000 * 12));
             var header = TiffHeader.read(input, 0);
@@ -198,7 +202,8 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("rejects directories and values outside the input and values over the byte limit")
-        void bounds() throws IOException, InterruptedException {
+        void bounds() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(false).entry(1, TiffTypes.BYTE, 100, 4000).build(1);
             var input = TiffInput.of(bytes);
             var header = TiffHeader.read(input, 0);
@@ -224,7 +229,8 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("resolves offsets against a base, as an EXIF block inside a file is read")
-        void base() throws IOException, InterruptedException {
+        void base() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var structure = new Builder(true).entry(1, TiffTypes.BYTE, 6, new byte[]{1, 2, 3, 4, 5, 6}).build(1);
             var file = new byte[100 + structure.length];
             System.arraycopy(structure, 0, file, 100, structure.length);
@@ -253,7 +259,7 @@ class TiffStructureTest {
         @ParameterizedTest(name = "little endian {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("reads SHORT and LONG orientations from 1 to 8, inline or not, and NORMAL otherwise")
-        void rule(boolean little) {
+        void rule(boolean little) throws MediaException.Unsupported.Feature {
             assertEquals(Orientation.ofExif(6), TiffExif.orientation(exif(little, TiffTypes.SHORT, 1, 6), 0));
             assertEquals(Orientation.ofExif(3), TiffExif.orientation(exif(little, TiffTypes.LONG, 1, 3), 0));
             assertEquals(Orientation.NORMAL, TiffExif.orientation(exif(little, TiffTypes.SHORT, 1, 9), 0));
@@ -267,7 +273,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("reads a structure at an offset, behind the Exif identifier, and tolerates damage")
-        void placement() {
+        void placement() throws MediaException.Unsupported.Feature {
             var tiff = exif(false, TiffTypes.SHORT, 1, 5);
             var block = new byte[6 + tiff.length];
             block[0] = 'E';
@@ -289,7 +295,7 @@ class TiffStructureTest {
         @ParameterizedTest(name = "little endian {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("reads the resolution and its unit, inches when the unit is absent")
-        void density(boolean little) {
+        void density(boolean little) throws MediaException.Unsupported.Feature {
             var dpi = new Builder(little).entry(TiffExif.X_RESOLUTION, TiffTypes.RATIONAL, 1, rational(little, 601, 2))
                     .entry(TiffExif.Y_RESOLUTION, TiffTypes.RATIONAL, 1, rational(little, 150, 1)).build(2);
             assertEquals(PixelDensity.ofDotsPerInch(300.5, 150), TiffExif.density(dpi, 0));
@@ -313,7 +319,7 @@ class TiffStructureTest {
         @ParameterizedTest(name = "little endian {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("gives no resolution for a missing or zero value, an unknown unit, text, or damage")
-        void noDensity(boolean little) {
+        void noDensity(boolean little) throws MediaException.Unsupported.Feature {
             var x = rational(little, 72, 1);
             assertNull(TiffExif.density(new Builder(little).entry(TiffExif.X_RESOLUTION, TiffTypes.RATIONAL, 1, x)
                     .build(1), 0));

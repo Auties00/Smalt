@@ -796,7 +796,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("are reported as decodable by the stream information of an Extended sequence")
-        void streamInfo() throws IOException {
+        void streamInfo() throws IOException, MediaException {
             for (var name : golden().keySet()) {
                 var nals = H264TestStreams.nalUnits(resource(name));
                 var sps = nals.stream().filter(nal -> type(nal) == 7).findFirst().orElseThrow();

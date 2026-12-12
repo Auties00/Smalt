@@ -37,7 +37,8 @@ class Mp4RemuxerTest {
     record Output(Path file, RemuxResult result) {
     }
 
-    static Output remux(Path input, String name, RemuxOptions options) throws IOException, InterruptedException {
+    static Output remux(Path input, String name, RemuxOptions options) throws IOException, MediaException,
+            InterruptedException {
         Files.createDirectories(Mp4MuxerTest.output());
         var target = Mp4MuxerTest.output().resolve("remux-" + name + ".mp4");
         try (var source = MediaSource.of(input); var channel = FileChannel.open(target, StandardOpenOption.CREATE,
@@ -104,7 +105,7 @@ class Mp4RemuxerTest {
     class Iso {
         @Test
         @DisplayName("keeps the first video and audio track, moves the moov first and preserves timing")
-        void firstTracks() throws IOException, InterruptedException {
+        void firstTracks() throws IOException, MediaException, InterruptedException {
             var input = Mp4Fixtures.multiTrack();
             assertFalse(fastStart(input));
             var output = remux(input, "multi", RemuxOptions.video());
@@ -134,7 +135,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("writes the planned single-pass layout byte for byte like the spooled one")
-        void plannedMatchesSpooled() throws IOException, InterruptedException {
+        void plannedMatchesSpooled() throws IOException, MediaException, Exception, InterruptedException {
             for (var input : List.of(Mp4Fixtures.h264Aac(true, List.of(), "mp4"),
                     Mp4Fixtures.h264Aac(true, List.of("-movflags", "+negative_cts_offsets"), "mp4"),
                     Mp4Fixtures.copy(Mp4Fixtures.h264Aac(true, List.of(), "mp4"), "mp4", List.of("-ss", "0.7"), List.of()))) {
@@ -170,7 +171,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("honors explicit track identifiers and the M4A brand")
-        void selection() throws IOException, InterruptedException {
+        void selection() throws IOException, MediaException, InterruptedException {
             var input = Mp4Fixtures.multiTrack();
             var output = remux(input, "second-audio", RemuxOptions.audio().toBuilder().audioTrack(3).build());
             assertEquals(1, output.result().tracks().size());
@@ -185,7 +186,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("turns a fragmented file into a fast-start progressive file")
-        void fragmented() throws IOException, InterruptedException {
+        void fragmented() throws IOException, MediaException, InterruptedException {
             var original = Mp4Fixtures.h264Aac(true, List.of(), "mp4");
             var fragmented = Mp4Fixtures.copy(original, "mp4", List.of(), List.of("-movflags", "frag_keyframe+empty_moov+default_base_moof"));
             var output = remux(fragmented, "fragmented", RemuxOptions.video());
@@ -197,7 +198,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("keeps the rotation and edit lists of an iPhone-style HEVC movie")
-        void iphoneMovie() throws IOException, InterruptedException {
+        void iphoneMovie() throws IOException, MediaException, InterruptedException {
             var movie = Fixtures.ffmpeg("mov", Mp4Fixtures.both(160, 120, 1.5, 44100), List.of("-c:v", "libx265", "-x265-params",
                     "log-level=error:bframes=3", "-tag:v", "hvc1", "-c:a", "aac"));
             var rotated = Mp4Fixtures.copy(movie, "mov", List.of("-display_rotation", "-90"), List.of());
@@ -210,7 +211,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("rejects codecs MP4 cannot carry, naming them")
-        void unsupported() throws IOException, InterruptedException {
+        void unsupported() throws IOException, MediaException, InterruptedException {
             var prores = Fixtures.ffmpeg("mov", Mp4Fixtures.both(96, 64, 1, 48000),
                     List.of("-c:v", "prores_ks", "-c:a", "aac"));
             var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> remux(prores, "prores", RemuxOptions.video()));
@@ -228,7 +229,7 @@ class Mp4RemuxerTest {
     class Matroska {
         @Test
         @DisplayName("remuxes H.264 with B-frames and AAC, deriving decoding timestamps")
-        void h264Aac() throws IOException, InterruptedException {
+        void h264Aac() throws IOException, MediaException, InterruptedException {
             var input = Fixtures.ffmpeg("mkv", Mp4Fixtures.both(160, 120, 2, 48000), List.of("-c:v", "libx264", "-preset", "veryfast",
                     "-g", "15", "-bf", "3", "-c:a", "aac"));
             var output = remux(input, "mkv-h264", RemuxOptions.video());
@@ -256,7 +257,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("remuxes a large Matroska input that is not local in one read, byte for byte like a local one")
-        void largeNotLocal() throws IOException, InterruptedException {
+        void largeNotLocal() throws IOException, MediaException, InterruptedException {
             var input = largeMatroska();
             // a source that is not local takes its tags from the demuxer rather than from its tag structure
             var options = RemuxOptions.video().toBuilder().noTags().build();
@@ -285,7 +286,7 @@ class Mp4RemuxerTest {
 
         @Test
         @DisplayName("plans large Matroska inputs in a first reading pass")
-        void largeTwoPass() throws IOException, InterruptedException {
+        void largeTwoPass() throws IOException, MediaException, InterruptedException {
             var input = largeMatroska();
             assertTrue(Files.size(input) > MdatSpool.MEMORY_LIMIT, "fixture exceeds the in-memory spool");
             var output = remux(input, "mkv-large", RemuxOptions.video());

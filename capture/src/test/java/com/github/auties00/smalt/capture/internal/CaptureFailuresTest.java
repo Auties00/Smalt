@@ -109,7 +109,7 @@ class CaptureFailuresTest {
 
     @Test
     @DisplayName("sizes outside the default limits are unsupported capture sizes")
-    void limits() {
+    void limits() throws CaptureException.Unsupported {
         CaptureLimits.checkPicture("the screen", 1920, 1080);
         var wide = assertThrows(CaptureException.Unsupported.class, () -> CaptureLimits.checkPicture("the screen", 1 << 20, 2));
         assertEquals("capture size", wide.feature());

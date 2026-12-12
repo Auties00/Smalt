@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jxl;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.jxl.internal.JxlCodestream;
@@ -34,7 +35,8 @@ class JxlConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches the reference decode within the published tolerance")
-    void conformance(JxlVectors.Case test) throws IOException, InterruptedException {
+    void conformance(JxlVectors.Case test) throws IOException, MediaException.Malformed, MediaException,
+            InterruptedException {
         var data = JxlVectors.read(test.input());
         var codestream = JxlCodestream.open(data, MediaLimits.DEFAULT);
         if (test.reference() == null) {
@@ -89,8 +91,8 @@ class JxlConformanceTest {
      * Checks that the RGBA picture of the spot case composites both spot channels of the reference over its
      * color, in the output color space, as libjxl's default render does.
      */
-    static void assertSpotsRendered(byte[] data, JxlVectors.Reference reference) throws IOException,
-            InterruptedException {
+    static void assertSpotsRendered(byte[] data, JxlVectors.Reference reference) throws IOException, MediaException,
+            MediaException.Malformed, InterruptedException {
         var actual = (Rgba16Picture) JxlDecoder.decode(MediaSource.of(data), ImageDecoderOptions.builder()
                 .highBitDepth(true).build()).picture();
         var infos = JxlCodestream.open(data, MediaLimits.DEFAULT).header().extraChannels();

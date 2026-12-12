@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.Picture;
@@ -132,7 +133,8 @@ class PillowOracleTest {
         return cells;
     }
 
-    private static Picture run(Case test, RgbaPicture input) throws IOException {
+    private static Picture run(Case test, RgbaPicture input) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var p = test.parameters().isEmpty() ? new String[0] : test.parameters().split(" ");
         var background = input.hasAlpha() ? 0 : 0xFF000000;
         return switch (test.operation()) {
@@ -208,7 +210,8 @@ class PillowOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches Pillow")
-    void matches(Case test) throws IOException {
+    void matches(Case test) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded {
         var input = input(test.input());
         if (test.mode().equals("HIST")) {
             histogram(test, input);
@@ -267,7 +270,8 @@ class PillowOracleTest {
         }
     }
 
-    private static void histogram(Case test, RgbaPicture input) throws IOException {
+    private static void histogram(Case test, RgbaPicture input) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var histogram = ImageOps.histogram(input, test.parameters().equals("mask") ? mask() : null);
         var raw = ByteBuffer.wrap(resource(test.name() + ".bin")).order(ByteOrder.LITTLE_ENDIAN);
         var expected = new long[raw.remaining() / 4];
@@ -285,7 +289,7 @@ class PillowOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("stats")
     @DisplayName("matches ImageStat")
-    void statistics(Stat stat) throws IOException {
+    void statistics(Stat stat) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var histogram = ImageOps.histogram(input(stat.input()), stat.masked() ? mask() : null);
         var actual = histogram.statistics(stat.band());
         var f = stat.fields();

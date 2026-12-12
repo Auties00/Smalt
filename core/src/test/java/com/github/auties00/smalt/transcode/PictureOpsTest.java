@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
@@ -40,7 +41,8 @@ class PictureOpsTest {
         return picture;
     }
 
-    static void assertSamePixels(Picture expected, Picture actual) {
+    static void assertSamePixels(Picture expected, Picture actual) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var left = ImageOps.toRgba(expected);
         var right = ImageOps.toRgba(actual);
         assertEquals(left.width(), right.width(), "width");
@@ -55,7 +57,7 @@ class PictureOpsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Orientation.class)
     @DisplayName("maps a displayed crop to the stored rectangle that displays it")
-    void cropMapping(Orientation orientation) {
+    void cropMapping(Orientation orientation) throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var stored = pattern(40, 30);
         var displayed = ImageOps.orient(stored, orientation);
         var rect = PictureOps.toCoded(5, 3, 17, 11, orientation, displayed.width(), displayed.height());
@@ -67,7 +69,8 @@ class PictureOpsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Orientation.class)
     @DisplayName("keeping the orientation as metadata stores exactly the picture applying it displays")
-    void preserveMatchesApply(Orientation orientation) {
+    void preserveMatchesApply(Orientation orientation)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
         var stored = pattern(48, 36);
         // an exact 2:1 area reduction commutes with every orientation, so the two paths must agree pixel for pixel
         var region = new Region(2, 4, orientation.swapsDimensions() ? 20 : 40, orientation.swapsDimensions() ? 40 : 20);
@@ -85,7 +88,7 @@ class PictureOpsTest {
 
     @Test
     @DisplayName("passes pictures through untouched when nothing is requested")
-    void identity() {
+    void identity() throws MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
         var picture = YuvPicture.allocate(64, 48, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
         var ops = PictureOps.plan(64, 48, Orientation.NORMAL, true, null,
                 (width, height) -> SizePlan.of(width, height, 0, 0, ScaleMode.FIT, false, 0, 0, true), ResizeFilter.BILINEAR,
@@ -98,7 +101,8 @@ class PictureOpsTest {
 
     @Test
     @DisplayName("flattens transparency and converts the pixel format")
-    void pixelFormat() {
+    void pixelFormat() throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var transparent = RgbaPicture.allocate(8, 8, true);
         var ops = PictureOps.plan(8, 8, Orientation.NORMAL, true, null,
                 (width, height) -> SizePlan.of(width, height, 0, 0, ScaleMode.FIT, false, 0, 0, false), ResizeFilter.BILINEAR,
@@ -160,7 +164,8 @@ class PictureOpsTest {
     @CsvSource({"NORMAL, FIT, 0, 0, 256, 144", "NORMAL, FIT, 128, 128, 128, 72", "ROTATE_90, FIT, 0, 0, 176, 99",
             "ROTATE_90, FIT, 128, 128, 128, 72"})
     @DisplayName("applying non-square samples resamples to square pixels before the box and declares none")
-    void applyAspect(Orientation orientation, ScaleMode mode, int boxWidth, int boxHeight, int width, int height) {
+    void applyAspect(Orientation orientation, ScaleMode mode, int boxWidth, int boxHeight, int width, int height)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
         var ops = PictureOps.plan(176, 144, orientation, false, null, box(boxWidth, boxHeight, mode),
                 ResizeFilter.BILINEAR, -1, null, null, new Rational(16, 11), true);
         assertEquals(width, ops.outputWidth());
@@ -173,7 +178,8 @@ class PictureOpsTest {
 
     @Test
     @DisplayName("applying stretches the pixels as a plain resize to the display size does")
-    void appliedPixels() {
+    void appliedPixels() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var stored = pattern(40, 30);
         var ops = PictureOps.plan(40, 30, Orientation.NORMAL, true, null, box(0, 0, ScaleMode.FIT), ResizeFilter.AREA, -1,
                 null, null, new Rational(3, 2), true);

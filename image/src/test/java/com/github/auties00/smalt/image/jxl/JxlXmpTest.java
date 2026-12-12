@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jxl;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
@@ -56,7 +57,7 @@ class JxlXmpTest {
 
     @Test
     @DisplayName("return the xml box of a container, before or after the codestream, and none for a bare codestream")
-    void xmlBox() throws IOException, InterruptedException {
+    void xmlBox() throws IOException, MediaException, InterruptedException {
         var bare = JxlDecoderTest.file("grayscale");
         assertFalse(JxlDecoder.decode(MediaSource.of(bare)).xmp().isPresent());
         var container = new ByteArrayOutputStream();

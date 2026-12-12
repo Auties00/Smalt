@@ -220,7 +220,8 @@ class HeicStructureTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuv420p", "yuv420p10le", "gray"})
         @DisplayName("stitch x265 tiles decoded in parallel and crop them to the output size")
-        void stitch(String pixelFormat) throws IOException, InterruptedException {
+        void stitch(String pixelFormat) throws IOException, MediaException, MediaException.Unsupported,
+                InterruptedException {
             var tiles = tiles(pixelFormat);
             var builder = heic();
             builder.primary(grid(builder, tiles, 2, 120, 100));
@@ -236,7 +237,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("assemble an alpha plane from one auxiliary item per tile, and from an alpha grid")
-        void alpha() throws IOException, InterruptedException {
+        void alpha() throws IOException, MediaException, InterruptedException {
             var tiles = tiles("yuv420p");
             var alphas = List.of(alphaPlane(64, 64, ""), alphaPlane(64, 64, ""), alphaPlane(64, 64, ""),
                     alphaPlane(64, 64, ""));
@@ -288,7 +289,7 @@ class HeicStructureTest {
     class Alpha {
         @Test
         @DisplayName("expand a limited-range alpha plane to full range")
-        void limited() throws IOException, InterruptedException {
+        void limited() throws IOException, MediaException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = alphaPlane(64, 64, ":range=limited");
             var builder = heic();
@@ -305,7 +306,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("divide premultiplied color by its alpha into straight RGBA")
-        void premultiplied() throws IOException, InterruptedException {
+        void premultiplied() throws IOException, MediaException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = alphaPlane(64, 64, "");
             var builder = heic();
@@ -321,7 +322,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("resample an alpha plane of another size to the color size")
-        void mismatched() throws IOException, InterruptedException {
+        void mismatched() throws IOException, MediaException, InterruptedException {
             var builder = heic();
             var image = still(builder, tile(0, 0, "yuv420p"));
             alphaItem(builder, alphaPlane(32, 32, ""), image);
@@ -337,7 +338,7 @@ class HeicStructureTest {
     class Color {
         @Test
         @DisplayName("take the MIAF defaults for what neither the stream nor the file describes")
-        void defaults() throws IOException, InterruptedException {
+        void defaults() throws IOException, MediaException, InterruptedException {
             var builder = heic();
             builder.primary(still(builder, tile(0, 0, "yuv420p")));
             var decoded = HeicDecoder.decode(MediaSource.of(builder.build()));
@@ -352,7 +353,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("take the stream's color description, and let an nclx box and clli replace it")
-        void signaled() throws IOException, InterruptedException {
+        void signaled() throws IOException, MediaException, InterruptedException {
             var coded = encode("crop=64:64:0:0", 64, 64, "yuv420p10le",
                     ":colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:range=limited");
             var vui = heic();
@@ -404,7 +405,7 @@ class HeicStructureTest {
 
         /** Decodes one coded item on its own, at its depth. */
         private static com.github.auties00.smalt.image.Picture standalone(Coded coded) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             var builder = heic();
             builder.primary(still(builder, coded));
             return HeicDecoder.decode(MediaSource.of(builder.build()), WIDE).picture();
@@ -412,7 +413,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("compose an overlay of 10-bit inputs at 16 bits, with the exact 16-bit fill")
-        void overlay() throws IOException, InterruptedException {
+        void overlay() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             var tiles = List.of(tile(0, 0, "yuv420p10le"), tile(64, 64, "yuv420p10le"));
             var fill = new int[]{0x1234, 0x5678, 0x9ABC, 0xFFFF};
             int[][] offsets = {{0, 0}, {50, 30}};
@@ -456,7 +457,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("compose an overlay of 8-bit inputs at 8 bits even when the depth is kept")
-        void overlayOfEightBitInputs() throws IOException, InterruptedException {
+        void overlayOfEightBitInputs() throws IOException, MediaException, InterruptedException {
             var builder = heic();
             var input = still(builder, tile(0, 0, "yuv420p"));
             builder.hidden(input);
@@ -471,7 +472,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("divide premultiplied 10-bit color by its alpha at 16 bits")
-        void premultiplied() throws IOException, InterruptedException {
+        void premultiplied() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             var color = tile(0, 0, "yuv420p10le");
             var alpha = alphaPlane(64, 64, "");
             var straight = heic();
@@ -507,7 +508,7 @@ class HeicStructureTest {
     class Derived {
         @Test
         @DisplayName("decode the smallest matching thumbnail under a reduced-size hint")
-        void thumbnails() throws IOException, InterruptedException {
+        void thumbnails() throws IOException, MediaException, InterruptedException {
             var builder = heic();
             var primary = still(builder, encode("scale=256:256", 256, 256, "yuv420p", ""));
             var thumbnail = still(builder, encode("scale=64:64", 64, 64, "yuv420p", ""));
@@ -554,7 +555,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("stop an overlay that decodes more than four times the picture limit")
-        void budget() throws IOException, InterruptedException {
+        void budget() throws IOException, MediaException, InterruptedException {
             var coded = encode("scale=256:256", 256, 256, "yuv420p", "");
             var builder = heic();
             var inputs = new int[20];
@@ -578,7 +579,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("report rotation and mirroring as the orientation, crop exactly")
-        void transforms() throws IOException, InterruptedException {
+        void transforms() throws IOException, MediaException, InterruptedException {
             var builder = heic();
             builder.primary(still(builder, tile(0, 0, "yuv420p"), essential(HeifBuilder.clap(33, 1, 40, 1, -1, 2, 0, 1)),
                     essential(HeifBuilder.irot(3)), essential(HeifBuilder.imir(1))));
@@ -680,7 +681,7 @@ class HeicStructureTest {
             "pillow:tests/images/heif/RGBA_8__128x128.heif", "pillow:tests/images/heif/L_8__29x100.heif",
             "nokia:MIAF007.heic", "nokia:C042.heic", "nokia:C044.heic"})
     @DisplayName("Media.probe reports what the decoder decodes")
-    void probe(String vector) throws IOException, InterruptedException {
+    void probe(String vector) throws IOException, MediaException, InterruptedException {
         var path = vector.startsWith("nokia:") ? HeicVectors.nokia(vector.substring(6))
                 : HeicVectors.pillow(vector.substring(7));
         var data = HeicVectors.read(path);

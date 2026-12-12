@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4MuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.SimpleText;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -171,7 +172,7 @@ class PlainTextTracksTest {
 
     @Test
     @DisplayName("decodes plain text into WebVTT and ASS with their reserved characters escaped")
-    void otherMarkups() {
+    void otherMarkups() throws MediaException {
         var track = SubtitleEncoder.plainTextTrack("sbtt", 1);
         var packets = encode(track);
         var webVtt = decode(track, packets, SubtitleMarkup.WEBVTT);
@@ -218,7 +219,8 @@ class PlainTextTracksTest {
         return packets;
     }
 
-    private static List<SubtitleCue> decode(Track track, List<Packet> packets, SubtitleMarkup markup) {
+    private static List<SubtitleCue> decode(Track track, List<Packet> packets, SubtitleMarkup markup)
+            throws MediaException {
         var decoder = new SubtitleDecoder(track);
         var cues = new ArrayList<SubtitleCue>();
         for (var packet : packets) {
@@ -227,7 +229,8 @@ class PlainTextTracksTest {
         return cues;
     }
 
-    private static List<SubtitleCue> readAll(java.nio.file.Path path) throws IOException, InterruptedException {
+    private static List<SubtitleCue> readAll(java.nio.file.Path path) throws IOException, MediaException,
+            InterruptedException {
         try (var reader = SubtitleReader.open(MediaSource.of(path))) {
             var cues = new ArrayList<SubtitleCue>();
             for (var cue = reader.read(); cue != null; cue = reader.read()) {

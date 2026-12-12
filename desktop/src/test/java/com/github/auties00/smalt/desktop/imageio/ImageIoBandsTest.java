@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Fixtures;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,10 +48,11 @@ class ImageIoBandsTest {
     }
 
     interface ReaderTask<T> {
-        T run(SmaltImageReader reader) throws IOException, InterruptedException;
+        T run(SmaltImageReader reader) throws IOException, MediaException, MediaException.Unsupported,
+                InterruptedException;
     }
 
-    static <T> T with(byte[] file, ReaderTask<T> task) throws IOException, InterruptedException {
+    static <T> T with(byte[] file, ReaderTask<T> task) throws IOException, MediaException, InterruptedException {
         var reader = ImageIoDeepDifferentialTest.smaltReader();
         try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(file))) {
             reader.setInput(input);
@@ -72,7 +74,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("selected source bands land in the selected destination bands, the others stay zero")
-    void selection() throws IOException, InterruptedException {
+    void selection() throws IOException, MediaException, InterruptedException {
         var full = with(rgba(), reader -> reader.read(0));
         var selected = with(rgba(), reader -> {
             var param = reader.getDefaultReadParam();
@@ -93,7 +95,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("one band reads into a gray destination, and a 16-bit band is rescaled to 8 bits")
-    void grayDestination() throws IOException, InterruptedException {
+    void grayDestination() throws IOException, MediaException, InterruptedException {
         var deep = with(rgba64(), reader -> reader.read(0));
         var alpha = with(rgba64(), reader -> {
             var param = reader.getDefaultReadParam();
@@ -112,7 +114,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("band selection keeps the source region, subsampling and destination offset")
-    void geometry() throws IOException, InterruptedException {
+    void geometry() throws IOException, MediaException, InterruptedException {
         var full = with(rgba(), reader -> reader.read(0));
         var selected = with(rgba(), reader -> {
             var param = reader.getDefaultReadParam();
@@ -137,7 +139,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("invalid band selections are rejected")
-    void invalid() throws IOException, InterruptedException {
+    void invalid() throws IOException, MediaException, InterruptedException {
         with(rgba(), reader -> {
             var param = reader.getDefaultReadParam();
             param.setSourceBands(new int[]{4});
@@ -153,7 +155,7 @@ class ImageIoBandsTest {
 
     @Test
     @DisplayName("readRaster returns the first type's samples, 8 or 16 bits, with the selected bands")
-    void rasters() throws IOException, InterruptedException {
+    void rasters() throws IOException, MediaException, InterruptedException {
         var full = with(rgba(), reader -> reader.read(0));
         with(rgba(), reader -> {
             assertTrue(reader.canReadRaster());

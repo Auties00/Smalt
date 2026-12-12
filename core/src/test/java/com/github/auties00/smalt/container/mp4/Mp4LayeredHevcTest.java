@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.container.ContainerProbe;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -61,7 +62,7 @@ class Mp4LayeredHevcTest {
     }
 
     /** Returns the layer of each NAL unit of an hvcC record. */
-    private static List<Integer> layers(byte[] hvcC) {
+    private static List<Integer> layers(byte[] hvcC) throws MediaException.Malformed {
         var result = new ArrayList<Integer>();
         for (var unit : NalRecords.parseHevcStrict(hvcC).parameterSets()) {
             result.add(((unit[0] & 1) << 5) | ((unit[1] & 0xFF) >> 3));
@@ -71,7 +72,7 @@ class Mp4LayeredHevcTest {
 
     @Test
     @DisplayName("merging appends the layered arrays and splitting restores both records")
-    void mergeAndSplit() throws IOException, InterruptedException {
+    void mergeAndSplit() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         ContainerProbe.Demuxed demuxed;
         try (var source = MediaSource.of(movie()); var demuxer = new Mp4Demuxer(source)) {
             demuxed = ContainerProbe.demuxAll(demuxer);
@@ -100,7 +101,7 @@ class Mp4LayeredHevcTest {
 
     @Test
     @DisplayName("a muxed multi-layer track carries an lhvC box that demuxes back into the merged configuration")
-    void remux() throws IOException, InterruptedException {
+    void remux() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var packets = new ArrayList<Packet>();
         VideoTrack track;
         try (var source = MediaSource.of(movie()); var demuxer = new Mp4Demuxer(source)) {

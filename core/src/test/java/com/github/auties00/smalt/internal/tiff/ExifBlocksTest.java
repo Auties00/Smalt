@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.testkit.image.ExifBlockBuilder;
@@ -46,7 +47,7 @@ class ExifBlocksTest {
         @ParameterizedTest(name = "little-endian {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("patches an existing SHORT entry in place, changing only its value")
-        void patch(boolean little) {
+        void patch(boolean little) throws MediaException.Unsupported.Feature {
             var builder = ExifBlockBuilder.camera(little, 6);
             var block = builder.build();
             var copy = block.clone();
@@ -62,7 +63,7 @@ class ExifBlocksTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("records every orientation, adding a new first directory to a block without the entry")
-        void append(Orientation orientation) {
+        void append(Orientation orientation) throws MediaException.Unsupported.Feature {
             var builder = ExifBlockBuilder.camera(true, 0);
             var block = builder.build();
             var edited = ExifBlocks.withOrientation(block, orientation);
@@ -95,7 +96,7 @@ class ExifBlocksTest {
 
         @Test
         @DisplayName("rewrites an entry of another type as a single SHORT")
-        void retype() {
+        void retype() throws MediaException.Unsupported.Feature {
             var block = new ExifBlockBuilder(false).add("ifd0", TiffExif.ORIENTATION, 4, 1, new byte[]{0, 0, 0, 6})
                     .build();
             var asLong = ExifBlocks.withOrientation(block, Orientation.ROTATE_90);
@@ -108,7 +109,7 @@ class ExifBlocksTest {
 
         @Test
         @DisplayName("rewrites an entry whose values lie outside the block in place, keeping the other entries")
-        void outOfBlock() {
+        void outOfBlock() throws MediaException.Unsupported.Feature {
             var builder = ExifBlockBuilder.camera(true, 6);
             var block = builder.build();
             var ifd0 = builder.offsets.get("ifd0");
@@ -145,7 +146,7 @@ class ExifBlocksTest {
 
         @Test
         @DisplayName("replaces a block that is not TIFF with a minimal one")
-        void minimal() {
+        void minimal() throws MediaException.Unsupported.Feature {
             for (var garbage : new byte[][]{new byte[0], "not a tiff block".getBytes(), {'I', 'I', 42, 0, 0, 0, 0, 0}}) {
                 var edited = ExifBlocks.withOrientation(garbage, Orientation.TRANSPOSE);
                 assertEquals(26, edited.length);
@@ -160,7 +161,7 @@ class ExifBlocksTest {
         @ParameterizedTest(name = "little-endian {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("removes the pointer, zeroes the directory and its values and keeps everything else in place")
-        void strip(boolean little) {
+        void strip(boolean little) throws MediaException.Unsupported.Feature {
             var builder = ExifBlockBuilder.camera(little, 6);
             var block = builder.build();
             var latitude = Arrays.copyOfRange(block, builder.offsets.get("gps:2"), builder.offsets.get("gps:2") + 24);

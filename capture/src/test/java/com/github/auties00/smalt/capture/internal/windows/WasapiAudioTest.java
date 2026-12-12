@@ -49,12 +49,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Timeout(60)
 @DisplayName("WASAPI audio devices on this machine")
 class WasapiAudioTest {
-    private static Optional<AudioDevice.Output> cableInput() {
+    private static Optional<AudioDevice.Output> cableInput() throws CaptureException {
         return AudioDevices.outputs().stream().filter(device -> device.name().startsWith("CABLE Input")
                 || device.name().contains("(VB-Audio Virtual Cable)")).findFirst();
     }
 
-    private static Optional<AudioDevice.Input> cableOutput() {
+    private static Optional<AudioDevice.Input> cableOutput() throws CaptureException {
         return AudioDevices.inputs().stream().filter(device -> device.name().startsWith("CABLE Output")
                 || device.name().contains("(VB-Audio Virtual Cable)")).findFirst();
     }
@@ -119,7 +119,7 @@ class WasapiAudioTest {
     class Enumeration {
         @Test
         @DisplayName("lists active endpoints with unique ids, the default first, with their mix format first")
-        void list() {
+        void list() throws CaptureException {
             var start = System.nanoTime();
             var inputs = AudioDevices.inputs();
             var outputs = AudioDevices.outputs();
@@ -154,7 +154,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("finds a device again by its id, and nothing for an unknown id")
-        void lookup() {
+        void lookup() throws CaptureException {
             var outputs = AudioDevices.outputs();
             Skip.unlessDevice(!outputs.isEmpty(), "audio-output", "no output");
             var first = outputs.getFirst();
@@ -180,7 +180,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("opens and closes capture and playback 20 times without leaking a thread")
-        void openCloseCycles() throws InterruptedException {
+        void openCloseCycles() throws CaptureException, InterruptedException {
             var input = AudioDevices.defaultInput();
             var output = AudioDevices.defaultOutput();
             Skip.unlessDevice(input.isPresent() || output.isPresent(), "audio", "no audio device");
@@ -206,7 +206,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("a close from another thread ends a blocked read, and later reads report the end")
-        void closeUnblocksRead() throws InterruptedException {
+        void closeUnblocksRead() throws CaptureException, InterruptedException {
             var cable = cableInput();
             Skip.unlessDevice(cable.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
             var session = AudioDevices.openLoopback(cable.get(), AudioStreamOptions.forVoice());
@@ -231,7 +231,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("an interrupt ends a blocked read promptly and leaves the session usable")
-        void interruptedRead() throws InterruptedException {
+        void interruptedRead() throws CaptureException, InterruptedException {
             var input = AudioDevices.defaultInput();
             Skip.unlessDevice(input.isPresent(), "audio-input", "no input");
             try (var session = AudioDevices.openCapture(input.get(), AudioStreamOptions.forVoice())) {
@@ -257,7 +257,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("opens the loopback of an output with the default options")
-        void defaultLoopback() throws InterruptedException {
+        void defaultLoopback() throws CaptureException, InterruptedException {
             var output = AudioDevices.defaultOutput();
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             var defaults = AudioStreamOptions.defaults();
@@ -272,7 +272,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("rejects an exclusive loopback")
-        void exclusiveLoopback() {
+        void exclusiveLoopback() throws CaptureException {
             var output = AudioDevices.defaultOutput();
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             assertThrows(CaptureException.Unsupported.class,
@@ -301,7 +301,7 @@ class WasapiAudioTest {
     class Microphone {
         @Test
         @DisplayName("captures 10 ms frames of 16 kHz mono with increasing timestamps and a plausible delay")
-        void captureVoice() throws InterruptedException {
+        void captureVoice() throws CaptureException, InterruptedException {
             var input = AudioDevices.defaultInput();
             Skip.unlessDevice(input.isPresent(), "audio-input", "no input");
             try (var session = AudioDevices.openCapture(input.get(), AudioStreamOptions.forVoice())) {
@@ -333,7 +333,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("captures at the device's own format by default")
-        void captureNative() throws InterruptedException {
+        void captureNative() throws CaptureException, InterruptedException {
             var input = AudioDevices.defaultInput();
             Skip.unlessDevice(input.isPresent(), "audio-input", "no input");
             var mix = input.get().formats().getFirst();
@@ -346,7 +346,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("asks for a short engine period at the native format")
-        void lowLatency() throws InterruptedException {
+        void lowLatency() throws CaptureException, InterruptedException {
             var input = AudioDevices.defaultInput();
             Skip.unlessDevice(input.isPresent(), "audio-input", "no input");
             var options = AudioStreamOptions.forRealtime().toBuilder().period(Duration.ofMillis(3)).latency(Duration.ofMillis(3))
@@ -366,7 +366,7 @@ class WasapiAudioTest {
     class Playback {
         @Test
         @DisplayName("counts underruns once the writer stops, and reports a delay within the queue plus the device buffer")
-        void underruns() throws InterruptedException {
+        void underruns() throws CaptureException, InterruptedException {
             var output = cableInput().or(AudioDevices::defaultOutput);
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             try (var session = AudioDevices.openPlayback(output.get(), AudioStreamOptions.forVoice())) {
@@ -388,7 +388,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("blocks a write while the queue is full")
-        void backpressure() throws InterruptedException {
+        void backpressure() throws CaptureException, InterruptedException {
             var output = cableInput().or(AudioDevices::defaultOutput);
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             try (var session = AudioDevices.openPlayback(output.get(), AudioStreamOptions.forVoice())) {
@@ -404,7 +404,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("rejects a buffer of another format")
-        void wrongBuffer() throws InterruptedException {
+        void wrongBuffer() throws CaptureException, InterruptedException {
             var output = AudioDevices.defaultOutput();
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             try (var session = AudioDevices.openPlayback(output.get(), AudioStreamOptions.forVoice())) {
@@ -419,7 +419,7 @@ class WasapiAudioTest {
     class Cable {
         @Test
         @DisplayName("captures a 1 kHz tone played on the cable at 16 kHz mono")
-        void tone() throws InterruptedException {
+        void tone() throws CaptureException, InterruptedException {
             var render = cableInput();
             var capture = cableOutput();
             Skip.unlessDevice(render.isPresent() && capture.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
@@ -455,7 +455,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("captures the tone through the WASAPI loopback of the render endpoint")
-        void loopbackTap() throws InterruptedException {
+        void loopbackTap() throws CaptureException, InterruptedException {
             var render = cableInput();
             Skip.unlessDevice(render.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
             var failure = new AtomicReference<Throwable>();
@@ -483,7 +483,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("captures the cable exclusively when the driver allows it")
-        void exclusive() throws InterruptedException {
+        void exclusive() throws CaptureException, InterruptedException {
             var capture = cableOutput();
             Skip.unlessDevice(capture.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
             var device = capture.get();
@@ -504,7 +504,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("measures the click round trip against the delays the sessions report")
-        void latencyHarness() throws InterruptedException {
+        void latencyHarness() throws CaptureException, InterruptedException {
             var render = cableInput();
             var capture = cableOutput();
             Skip.unlessDevice(render.isPresent() && capture.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
@@ -594,7 +594,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("lists formats whose encodings are known")
-        void formats() {
+        void formats() throws CaptureException {
             var capture = cableOutput();
             Skip.unlessDevice(capture.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
             for (var format : capture.get().formats()) {
@@ -645,7 +645,7 @@ class WasapiAudioTest {
     class ProcessesAndControls {
         @Test
         @DisplayName("the loopback of this process tree holds its tone, the loopback without it does not")
-        void processLoopback() throws InterruptedException {
+        void processLoopback() throws CaptureException, InterruptedException {
             var render = cableInput();
             Skip.unlessDevice(render.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
             var failure = new AtomicReference<Throwable>();
@@ -724,7 +724,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("a capture with voice processing joins the communications category and records the cable's tone")
-        void voiceProcessing() throws InterruptedException {
+        void voiceProcessing() throws CaptureException, InterruptedException {
             var render = cableInput();
             var capture = cableOutput();
             Skip.unlessDevice(render.isPresent() && capture.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
@@ -755,7 +755,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("the master volume and mute of both cable endpoints are read back as set, and restored")
-        void volumeAndMute() {
+        void volumeAndMute() throws CaptureException {
             var render = cableInput();
             var capture = cableOutput();
             Skip.unlessDevice(render.isPresent() && capture.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");

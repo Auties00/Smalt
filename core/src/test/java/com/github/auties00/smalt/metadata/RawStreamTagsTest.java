@@ -137,7 +137,7 @@ class RawStreamTagsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("rejects corrupt tags with a MediaException")
-    void corrupt(Case stream) throws IOException, InterruptedException {
+    void corrupt(Case stream) throws IOException, MediaException, InterruptedException {
         var original = Fixtures.read(stream.file());
         var tagged = TagEditor.write(original, TagFixtures.sample(), TagWriteOptions.defaults());
         for (var cut = 3; cut < Math.min(tagged.length, 4096); cut += 97) {
@@ -161,20 +161,27 @@ class RawStreamTagsTest {
         }
 
         @Override
-        public void addTrack(com.github.auties00.smalt.track.Track track) throws IOException, InterruptedException {
+        public void addTrack(com.github.auties00.smalt.track.Track track) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported, InterruptedException {
             muxer.addTrack(track);
             assertTrue(muxer.supportsTags());
-            muxer.setTags(tags);
+            try {
+                muxer.setTags(tags);
+            } catch (MediaException.CapacityExceeded exception) {
+                throw new AssertionError("the test's tags fit a raw stream", exception);
+            }
         }
 
         @Override
         public void writePacket(com.github.auties00.smalt.track.Packet packet) throws IOException,
+                MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                 InterruptedException {
             muxer.writePacket(packet);
         }
 
         @Override
-        public void finish() throws IOException, InterruptedException {
+        public void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             muxer.finish();
         }
 

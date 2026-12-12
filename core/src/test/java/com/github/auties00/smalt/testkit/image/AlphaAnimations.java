@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.testkit.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -35,6 +36,7 @@ public final class AlphaAnimations {
 
     /** Writes an animation of {@code frames} synthetic transparent frames with Smalt's own writer of a format. */
     public static byte[] animation(ImageFormat format, int width, int height, int frames) throws IOException,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = Images.openAnimationWriter(format, width, height, sink)) {
@@ -47,7 +49,8 @@ public final class AlphaAnimations {
     }
 
     /** Returns the alpha planes of the frames of an animation as Smalt decodes it. */
-    public static List<byte[]> alphaPlanes(byte[] animation) throws IOException, InterruptedException {
+    public static List<byte[]> alphaPlanes(byte[] animation) throws IOException, MediaException,
+            MediaException.Unsupported, InterruptedException {
         var planes = new ArrayList<byte[]>();
         try (var reader = Images.openAnimation(MediaSource.of(animation), ImageDecoderOptions.defaults())) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {

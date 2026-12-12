@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.Segment;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -59,7 +60,7 @@ class Mp4EventMessageTest {
         return out.toByteArray();
     }
 
-    private static List<EventMessage> events(byte[] file) throws IOException, InterruptedException {
+    private static List<EventMessage> events(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {
             while (demuxer.read() != null) {
                 // the events of every fragment are read with it
@@ -68,7 +69,8 @@ class Mp4EventMessageTest {
         }
     }
 
-    private static List<EventMessage> streamedEvents(byte[] file) throws IOException, InterruptedException {
+    private static List<EventMessage> streamedEvents(byte[] file) throws IOException, MediaException,
+            InterruptedException {
         try (var stream = new ByteArrayInputStream(file); var source = MediaSource.of(stream, file.length);
              var demuxer = new Mp4Demuxer(source)) {
             var packets = 0;
@@ -111,7 +113,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("places Media3's version 0 boxes at the earliest presentation time of their segment's sidx")
-    void media3VersionZero() throws IOException, InterruptedException {
+    void media3VersionZero() throws IOException, MediaException, InterruptedException {
         var file = join("media3-dash-multi-segment-with-emsg0-segment_init.mp4",
                 "media3-dash-multi-segment-with-emsg0-segment_1.m4s",
                 "media3-dash-multi-segment-with-emsg0-segment_2.m4s");
@@ -126,7 +128,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("reads Media3's version 1 boxes as its playback dump reports them, and writes them back byte for byte")
-    void media3VersionOne() throws IOException, InterruptedException {
+    void media3VersionOne() throws IOException, MediaException, InterruptedException {
         var file = bytes(Conformance.vector("media3-dash-multi-segment-with-emsg1-video.mp4"));
         var expected = dumped("media3-dash-multi-segment-with-emsg1.dump");
         var events = events(file);
@@ -146,7 +148,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("reads livesim2's SCTE-35 box as the splice_insert it carries times it, and writes it back byte for byte")
-    void livesimScte35() throws IOException, InterruptedException {
+    void livesimScte35() throws IOException, MediaException, InterruptedException {
         var file = join("dash-livesim2-scte35_2-testpic_2s-V300-init.mp4",
                 "dash-livesim2-scte35_2-testpic_2s-V300-897817501.m4s");
         var events = events(file);
@@ -232,7 +234,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("skips a box that does not parse and keeps reading the media")
-    void skipsMalformedBox() throws IOException, InterruptedException {
+    void skipsMalformedBox() throws IOException, MediaException, InterruptedException {
         var file = bytes(Conformance.vector("media3-dash-multi-segment-with-emsg1-video.mp4"));
         var damaged = file.clone();
         var first = indexOf(damaged, "emsg") - 4;
@@ -276,7 +278,7 @@ class Mp4EventMessageTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"segments", "file", "indexed"})
     @DisplayName("writes each event before the moof of the fragment its time falls in, read back as written")
-    void writes(String layout) throws IOException, InterruptedException {
+    void writes(String layout) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var input = encode();
         var segments = new ArrayList<byte[]>();
         var starts = new ArrayList<long[]>();
@@ -408,7 +410,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("starts a new fragment where asked, whatever the fragment duration")
-    void startFragment() throws IOException, InterruptedException {
+    void startFragment() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var input = encode();
         var starts = new ArrayList<Long>();
         try (var source = MediaSource.of(input); var demuxer = new Mp4Demuxer(source)) {

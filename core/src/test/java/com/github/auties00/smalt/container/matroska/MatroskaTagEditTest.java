@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.matroska;
 
 import com.github.auties00.smalt.container.AttachedPicture;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
@@ -43,7 +44,7 @@ class MatroskaTagEditTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("keeps every seek entry and cue point valid after a rewrite and an in-place edit")
-    void structure(String name, java.nio.file.Path file) throws IOException, InterruptedException {
+    void structure(String name, java.nio.file.Path file) throws IOException, MediaException, InterruptedException {
         var original = Fixtures.read(file);
         var before = MatroskaStructure.check(original);
         var cover = AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "",

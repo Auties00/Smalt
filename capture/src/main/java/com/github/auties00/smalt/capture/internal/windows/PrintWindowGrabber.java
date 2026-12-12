@@ -168,8 +168,7 @@ final class PrintWindowGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
-            MediaException.CapacityExceeded, CaptureException.DeviceFailure {
+    public Result grab(YuvPicture out) throws CaptureException.DeviceFailure {
         if (!TopWindows.exists(window)) {
             return Result.ENDED;
         }

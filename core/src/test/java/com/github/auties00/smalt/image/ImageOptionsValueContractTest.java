@@ -16,7 +16,7 @@ import java.util.ArrayList;
 class ImageOptionsValueContractTest {
     @Test
     @DisplayName("encoder options")
-    void encoder() {
+    void encoder() throws Exception {
         var variants = new ArrayList<>(BuilderVariants.of(ImageEncoderOptions::builder, ImageEncoderOptions.Builder::build,
                 2));
         variants.add(ImageEncoderOptions.builder().colorProfile(ColorProfile.srgb()).build());
@@ -28,7 +28,7 @@ class ImageOptionsValueContractTest {
 
     @Test
     @DisplayName("decoder options")
-    void decoder() {
+    void decoder() throws Exception {
         ValueContract.check(ImageDecoderOptions::defaults,
                 BuilderVariants.of(ImageDecoderOptions::builder, ImageDecoderOptions.Builder::build, 2));
     }

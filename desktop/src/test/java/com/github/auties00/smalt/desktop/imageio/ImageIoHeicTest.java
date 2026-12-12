@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
@@ -28,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ImageIoHeicTest {
     @Test
     @DisplayName("finds the HEIC reader and reads the registry's pixels with alpha")
-    void read() throws IOException, InterruptedException {
+    void read() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         for (var readers : List.of(ImageIO.getImageReadersByFormatName("heic"), ImageIO.getImageReadersBySuffix("heic"),
                 ImageIO.getImageReadersByMIMEType("image/heic"))) {
             assertInstanceOf(SmaltImageReader.class, readers.next());

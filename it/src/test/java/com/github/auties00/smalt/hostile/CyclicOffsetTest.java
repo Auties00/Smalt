@@ -3,6 +3,7 @@ package com.github.auties00.smalt.hostile;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.property.Streams;
 import com.github.auties00.smalt.testkit.HeifBuilder;
@@ -98,7 +99,7 @@ class CyclicOffsetTest {
     class Readable {
         @org.junit.jupiter.api.Test
         @DisplayName("a TIFF directory chained to itself is one page, and a pair chained to each other two")
-        void tiffPages() throws IOException, InterruptedException {
+        void tiffPages() throws IOException, MediaException, InterruptedException {
             var options = com.github.auties00.smalt.image.ImageDecoderOptions.builder().limits(LIMITS).build();
             try (var pages = com.github.auties00.smalt.image.Images.openPages(
                     com.github.auties00.smalt.io.MediaSource.of(tiff(8, 0, 0, 0)), options)) {
@@ -243,7 +244,8 @@ class CyclicOffsetTest {
         return data;
     }
 
-    static byte[] jpegExif() throws IOException, InterruptedException {
+    static byte[] jpegExif() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var jpeg = ImageBombTest.encode(com.github.auties00.smalt.image.ImageFormat.JPEG, false);
         var exif = new byte[8 + 2 + 12 * 3 + 4];
         exif[0] = 'I';

@@ -183,7 +183,7 @@ class DirectShowControlsTest {
 
     @Test
     @DisplayName("Get and Set convert exposure, pan and the power-line frequency and pass the mode flags")
-    void readWrite() {
+    void readWrite() throws CaptureException {
         var lens = camera();
         var image = procAmp();
         var controls = DirectShowControls.of(lens.object, image.object);
@@ -208,7 +208,7 @@ class DirectShowControlsTest {
 
     @Test
     @DisplayName("roll converts degrees to arc seconds; iris and the privacy shutter keep the driver's values")
-    void rollIrisPrivacy() {
+    void rollIrisPrivacy() throws CaptureException {
         var lens = new FakeInterface()
                 .property(2, -90, 90, 1, 0, MANUAL, 15, MANUAL)
                 .property(5, 14, 160, 1, 28, AUTO | MANUAL, 40, AUTO)
@@ -234,7 +234,7 @@ class DirectShowControlsTest {
 
     @Test
     @DisplayName("a power-line property that reaches the automatic value offers the automatic mode")
-    void automaticPowerLine() {
+    void automaticPowerLine() throws CaptureException {
         var image = new FakeInterface().property(13, 0, 3, 1, 3, MANUAL, 3, MANUAL);
         var controls = DirectShowControls.of(MemorySegment.NULL, image.object);
         var capability = controls.capability(CameraControl.POWER_LINE_FREQUENCY).orElseThrow();

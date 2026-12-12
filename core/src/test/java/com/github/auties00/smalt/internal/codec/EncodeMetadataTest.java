@@ -67,7 +67,7 @@ class EncodeMetadataTest {
     class Orientations {
         @Test
         @DisplayName("takes the explicit orientation over the EXIF one, and normal without either")
-        void display() {
+        void display() throws MediaException.Unsupported.Feature {
             assertEquals(Orientation.NORMAL, EncodeMetadata.displayOrientation(ImageEncoderOptions.defaults()));
             var fromExif = ImageEncoderOptions.builder().exif(exif(6)).build();
             assertEquals(Orientation.ROTATE_90, EncodeMetadata.displayOrientation(fromExif));
@@ -77,7 +77,7 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("patches the EXIF block, creates one for a turned picture and adds none for a normal one")
-        void exifBlocks() {
+        void exifBlocks() throws MediaException.Unsupported.Feature {
             assertTrue(EncodeMetadata.exif(ImageEncoderOptions.defaults()).isEmpty());
             var normal = ImageEncoderOptions.builder().orientation(Orientation.NORMAL).build();
             assertTrue(EncodeMetadata.exif(normal).isEmpty());
@@ -92,7 +92,7 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("sets a tiff:Orientation the XMP packet holds and leaves other packets byte for byte")
-        void xmp() {
+        void xmp() throws MediaException {
             var oriented = XmpPacket.empty().with(XmpPacket.TIFF, "Orientation", "6")
                     .with(XmpPacket.DC, "format", "image/jpeg").toBytes();
             var options = ImageEncoderOptions.builder().xmp(oriented).orientation(Orientation.NORMAL).build();
@@ -113,7 +113,7 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("turns a still picture upright and rejects a turned animation")
-        void upright() {
+        void upright() throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
             var picture = gradient(5, 3);
             var options = ImageEncoderOptions.builder().exif(exif(6)).build();
             var upright = EncodeMetadata.upright(picture, options);
@@ -133,7 +133,7 @@ class EncodeMetadataTest {
     class Color {
         @Test
         @DisplayName("records a profile the format accepts and converts the picture otherwise")
-        void decision() {
+        void decision() throws MediaException.CapacityExceeded, MediaException {
             var picture = gradient(16, 8);
             var p3 = ImageEncoderOptions.builder().colorProfile(ColorProfile.displayP3()).build();
             var recorded = EncodeMetadata.color(picture, p3, EncodeMetadata::rgbOnly);
@@ -167,7 +167,8 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("records an RGB profile for an animation or converts every frame through it")
-        void animation() throws IOException, InterruptedException {
+        void animation() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var options = ImageEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build();
             var recorded = EncodeMetadata.animationColor(options, true);
             assertEquals(ColorProfile.adobeRgb(), recorded.profile());
@@ -212,7 +213,7 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("converts every frame as convertColor does, into one reused picture, leaving the input as is")
-        void frameConverter() {
+        void frameConverter() throws MediaException, MediaException.Unsupported {
             for (var profile : new ColorProfile[]{ColorProfile.displayP3(), ColorProfile.grayGamma22()}) {
                 var transform = EncodeMetadata.frameTransform(profile);
                 var converter = new EncodeMetadata.FrameConverter(transform);

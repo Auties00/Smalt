@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.CameraPosition;
 import com.github.auties00.smalt.capture.VideoDevices;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -42,7 +43,7 @@ class DeviceLocationTest {
     @Test
     @EnabledOnOs(value = OS.WINDOWS, disabledReason = "[platform:windows] the configuration manager exists only on Windows")
     @DisplayName("an interface that is no device, and every listed camera, resolve without failing")
-    void live() throws InterruptedException {
+    void live() throws CaptureException, InterruptedException {
         assertEquals(CameraPosition.UNKNOWN, DeviceLocation.of("\\?\no#such#device#{e5323777-f976-4f5b-9b55-b94699c46e44}"));
         for (var camera : VideoDevices.cameras()) {
             assertNotNull(camera.position(), camera.name());

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class QuantizationOpsTest {
     @Test
     @DisplayName("is lossless when the colors fit the palette")
-    void lossless() {
+    void lossless() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = RgbaPicture.allocate(16, 16, false);
         var random = new SplittableRandom(4);
         var colors = new int[40];
@@ -42,7 +43,7 @@ class QuantizationOpsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Dithering.class)
     @DisplayName("reduces a photo-like picture to the requested palette size, for every dithering")
-    void reduces(Dithering dithering) {
+    void reduces(Dithering dithering) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = Pictures.smoothRgba(64, 48, false);
         for (var method : QuantizeMethod.values()) {
             var options = QuantizeOptions.builder().colors(16).method(method).dithering(dithering).build();
@@ -65,7 +66,7 @@ class QuantizationOpsTest {
 
     @Test
     @DisplayName("gives transparent pixels their own entry by the alpha threshold")
-    void transparency() {
+    void transparency() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = Pictures.patternRgba(20, 20, true);
         var quantized = ImageQuantization.quantize(picture, QuantizeOptions.builder().colors(8).alphaThreshold(100).build());
         var transparent = quantized.transparentIndex().orElseThrow();
@@ -81,7 +82,7 @@ class QuantizationOpsTest {
 
     @Test
     @DisplayName("handles fully transparent and 16-bit pictures and validates options")
-    void edges() {
+    void edges() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var empty = RgbaPicture.allocate(3, 3, true);
         var quantized = ImageQuantization.quantize(empty);
         assertEquals(1, quantized.paletteSize());

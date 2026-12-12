@@ -59,7 +59,7 @@ public final class MuxerTags {
      * atom, such as {@code tmpo}, is not an integer the atom holds, or a value of the {@code loci} key is not ISO 6709
      * coordinates
      */
-    public static byte[] mp4UserData(MediaTags tags, boolean quickTime) throws MediaException.Unsupported,
+    public static byte[] mp4UserData(MediaTags tags, boolean quickTime) throws MediaException.Unsupported.Feature,
             MediaException.CapacityExceeded {
         if (isGlobalEmpty(tags)) {
             return new byte[0];

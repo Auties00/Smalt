@@ -206,7 +206,7 @@ class OpusUnifiedApiTest {
 
         @Test
         @DisplayName("decodes multistream tracks packet by packet and mixes them down on request")
-        void multistream() {
+        void multistream() throws MediaException {
             var head = new OpusHead(1, 3, 0, 48000, 0, 255, 2, 0, new int[]{1, 255, 0}).toBytes();
             var decoder = new OpusDecoder(track(head));
             assertEquals(3, decoder.layout().channels());

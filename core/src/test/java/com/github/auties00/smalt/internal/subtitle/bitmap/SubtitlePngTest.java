@@ -89,7 +89,8 @@ class SubtitlePngTest {
         return tests.stream();
     }
 
-    private static void check(String name, byte[] png) throws IOException {
+    private static void check(String name, byte[] png) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var expected = libpng(name, png);
         if (name.startsWith("x")) {
             assertEquals(null, expected, "libpng refuses " + name);

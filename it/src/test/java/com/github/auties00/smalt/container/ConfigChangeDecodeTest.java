@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.process.ChannelMixer;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
@@ -108,7 +109,7 @@ class ConfigChangeDecodeTest {
         return result;
     }
 
-    private static float[][] samples(byte[] data) throws IOException, InterruptedException {
+    private static float[][] samples(byte[] data) throws IOException, MediaException, InterruptedException {
         var planes = new ArrayList<float[]>();
         var length = 0;
         var channels = 0;
@@ -246,7 +247,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("decodes two concatenated LATM transport streams of different channel counts")
-    void concatenatedLatm() throws IOException, InterruptedException {
+    void concatenatedLatm() throws IOException, MediaException, InterruptedException {
         var firstHalf = latm("2", List.of());
         var secondHalf = latm("1", List.of("-output_ts_offset", "2"));
         byte[] secondConfig;
@@ -277,7 +278,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("decodes the audio of the concatenation after a seek into its second half")
-    void audioSeekAcrossChange() throws IOException, InterruptedException {
+    void audioSeekAcrossChange() throws IOException, MediaException, InterruptedException {
         var concatenated = Mp4Fixture.concat(read(first("ts")), read(second("ts")));
         var firstLength = samples(read(first("ts")))[0].length;
         var full = samples(concatenated);
@@ -400,7 +401,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("converts the second half of a concatenation at another sampling rate to the first's")
-    void rateChange() throws IOException, InterruptedException {
+    void rateChange() throws IOException, MediaException, InterruptedException {
         var other = Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=1.5"),
                 List.of("-c:a", "aac", "-ac", "2", "-output_ts_offset", "2"));
         var audioOnly = Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.5"),

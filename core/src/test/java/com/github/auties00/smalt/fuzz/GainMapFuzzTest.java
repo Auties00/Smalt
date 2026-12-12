@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.fuzz;
 
 import com.code_intelligence.jazzer.junit.FuzzTest;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -12,6 +13,7 @@ import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.image.gainmap.GainMapMetadata;
 import com.github.auties00.smalt.image.gainmap.GainMaps;
 import com.github.auties00.smalt.metadata.XmpPacket;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 
 import java.util.Optional;
@@ -26,7 +28,7 @@ class GainMapFuzzTest {
     void iso(byte[] data) throws Exception {
         var run = Fuzz.start("gainmap-iso");
         var parsed = run.value("parse", () -> GainMapMetadata.parse(data));
-        parsed.ifPresent(metadata -> {
+        Throwing.ifPresent(parsed, metadata -> {
             var again = GainMapMetadata.parse(metadata.toByteArray());
             same(metadata, again);
             render(metadata);
@@ -42,7 +44,7 @@ class GainMapFuzzTest {
             return;
         }
         var parsed = run.value("metadata", () -> GainMapMetadata.fromXmp(packet.get())).flatMap(value -> value);
-        parsed.ifPresent(metadata -> {
+        Throwing.ifPresent(parsed, metadata -> {
             var again = GainMapMetadata.fromXmp(XmpPacket.parse(metadata.toXmp().toBytes())).orElseThrow();
             same(metadata, again);
             render(metadata);
@@ -73,7 +75,7 @@ class GainMapFuzzTest {
     }
 
     /** Renders a 4x4 image with a gain map of the metadata. */
-    private static void render(GainMapMetadata metadata) {
+    private static void render(GainMapMetadata metadata) throws MediaException {
         var base = RgbaPicture.allocate(4, 4, false);
         for (var i = 0; i < base.pixels().length; i++) {
             base.pixels()[i] = (byte) (i * 37);

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -46,7 +47,8 @@ class ImageIoThumbnailWriteTest {
     }
 
     /** {@return the JPEG the writers embed for a thumbnail, as the class of {@link SmaltImageWriter} describes} */
-    private static byte[] embedded(BufferedImage thumbnail) throws IOException, InterruptedException {
+    private static byte[] embedded(BufferedImage thumbnail) throws IOException, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         return Images.encode(BufferedImages.toPicture(thumbnail), ImageFormat.JPEG,
                 ImageEncoderOptions.ofQuality(SmaltImageWriter.THUMBNAIL_QUALITY));
     }
@@ -55,8 +57,8 @@ class ImageIoThumbnailWriteTest {
      * Checks that a thumbnail read back is the decode of the JPEG embedded for the written one, and that this JPEG
      * is close to the written thumbnail.
      */
-    private static void assertClose(BufferedImage expected, BufferedImage actual) throws IOException,
-            InterruptedException {
+    private static void assertClose(BufferedImage expected, BufferedImage actual) throws IOException, MediaException,
+            MediaException.Unsupported, InterruptedException {
         var decoded = BufferedImages.toBufferedImage(Images.decode(MediaSource.of(embedded(expected))).picture());
         assertEquals(expected.getWidth(), actual.getWidth());
         assertEquals(expected.getHeight(), actual.getHeight());
@@ -92,7 +94,8 @@ class ImageIoThumbnailWriteTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"webp", "apng", "jxl", "avif", "heic"})
     @DisplayName("the first thumbnail is written into the EXIF block and read back by Smalt and exiftool")
-    void written(String name, @TempDir Path directory) throws IOException, InterruptedException {
+    void written(String name, @TempDir Path directory) throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         var writer = ImageIO.getImageWritersByFormatName(name).next();
         assertEquals(1, writer.getNumThumbnailsSupported(null, null, null, null));
         writer.dispose();
@@ -123,7 +126,7 @@ class ImageIoThumbnailWriteTest {
 
     @Test
     @DisplayName("the thumbnail is added to the image's EXIF block, which keeps its entries and orientation")
-    void keepsExif(@TempDir Path directory) throws IOException, InterruptedException {
+    void keepsExif(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
         // a big-endian block whose IFD0 holds Make "Smalt" and Orientation 6
         var block = new ByteArrayOutputStream();
         block.writeBytes(new byte[]{'M', 'M', 0, 42, 0, 0, 0, 8, 0, 2});

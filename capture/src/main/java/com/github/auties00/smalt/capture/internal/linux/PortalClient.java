@@ -279,7 +279,7 @@ final class PortalClient implements AutoCloseable {
      * Closes the bus connection.
      */
     @Override
-    public void close() throws CaptureException.DeviceFailure {
+    public void close() {
         bus.close();
     }
 }

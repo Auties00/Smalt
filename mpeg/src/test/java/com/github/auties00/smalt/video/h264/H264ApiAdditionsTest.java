@@ -212,14 +212,14 @@ class H264ApiAdditionsTest {
                 "128, 0x00, Stereo High"
         })
         @DisplayName("names the profile from profile_idc and the constraint flags")
-        void profileName(int profileIdc, String flags, String name) {
+        void profileName(int profileIdc, String flags, String name) throws MediaException {
             var info = H264StreamInfo.probe(sps(profileIdc, Integer.decode(flags), 30));
             assertEquals(Optional.of(name), info.profileName());
         }
 
         @Test
         @DisplayName("gives no name to a profile_idc the standard does not define")
-        void unknownProfile() {
+        void unknownProfile() throws MediaException {
             assertEquals(Optional.empty(), H264StreamInfo.probe(sps(1, 0, 30)).profileName());
         }
 
@@ -235,7 +235,7 @@ class H264ApiAdditionsTest {
                 "100, 0xC0, false"
         })
         @DisplayName("isConstrainedBaseline follows the RFC 6184 profile and flag combinations")
-        void constrainedBaseline(int profileIdc, String flags, boolean expected) {
+        void constrainedBaseline(int profileIdc, String flags, boolean expected) throws MediaException {
             assertEquals(expected, H264StreamInfo.probe(sps(profileIdc, Integer.decode(flags), 30))
                     .isConstrainedBaseline());
         }
@@ -253,7 +253,7 @@ class H264ApiAdditionsTest {
                 "100, 0x00, 62, LEVEL_6_2"
         })
         @DisplayName("resolves level_idc to a level, with both encodings of level 1b")
-        void level(int profileIdc, String flags, int levelIdc, H264Level expected) {
+        void level(int profileIdc, String flags, int levelIdc, H264Level expected) throws MediaException {
             var info = H264StreamInfo.probe(sps(profileIdc, Integer.decode(flags), levelIdc));
             assertEquals(levelIdc, info.levelIdc());
             assertEquals(Optional.of(expected), info.level());
@@ -261,7 +261,7 @@ class H264ApiAdditionsTest {
 
         @Test
         @DisplayName("reports no level for a level_idc outside Annex A")
-        void unknownLevel() {
+        void unknownLevel() throws MediaException {
             assertEquals(Optional.empty(), H264StreamInfo.probe(sps(100, 0, 33)).level());
         }
 

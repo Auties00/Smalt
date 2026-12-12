@@ -296,11 +296,12 @@ class TagCarryTest {
         private static final PcmPackets TONE = Throwing.initialized(() -> PcmPackets.tone(Codec.PCM_S16LE, 8000,
                 ChannelLayout.MONO, 800));
 
-        private Mp4Muxer muxer() throws IOException {
+        private Mp4Muxer muxer() throws IOException, MediaException.Malformed, MediaException.Unsupported {
             return muxer(MediaSink.memory());
         }
 
-        private Mp4Muxer muxer(MediaSink sink) throws IOException {
+        private Mp4Muxer muxer(MediaSink sink) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported {
             var muxer = new Mp4Muxer(sink);
             muxer.addTrack(TONE.track());
             return muxer;
@@ -308,7 +309,8 @@ class TagCarryTest {
 
         @Test
         @DisplayName("leaves out input values the container rejects")
-        void lenient() throws IOException, InterruptedException {
+        void lenient() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed, MediaException,
+                InterruptedException {
             var picture = AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "", new byte[]{1, 2, 3});
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").set(StandardTag.BPM, "fast")
                     .set(StandardTag.ALBUM, "Album").addPicture(picture)
@@ -336,7 +338,8 @@ class TagCarryTest {
 
         @Test
         @DisplayName("leaves out an input timecode that is no time address, and fails on one the options give")
-        void invalidTimecode() throws IOException, InterruptedException {
+        void invalidTimecode() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
+                MediaException, InterruptedException {
             // the address of a fuzz finding: a decimal fraction where the frame count belongs
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").add("timecode", "00:00:00.205000000")
                     .build();
@@ -360,7 +363,7 @@ class TagCarryTest {
 
         @Test
         @DisplayName("fails on a rejected value the options give")
-        void strict() throws IOException {
+        void strict() throws IOException, MediaException.Malformed, MediaException.Unsupported {
             var given = MediaTags.builder().set(StandardTag.BPM, "fast").build();
             try (var muxer = muxer()) {
                 assertThrows(MediaException.Unsupported.class, () -> TagCarry.apply(muxer, given, TagMode.REPLACE, given));
@@ -393,7 +396,7 @@ class TagCarryTest {
             return TagEditor.read(MediaSource.of(sink.toByteArray()));
         }
 
-        private static ContainerProbe.Demuxed flac() throws IOException, InterruptedException {
+        private static ContainerProbe.Demuxed flac() throws IOException, MediaException, InterruptedException {
             return MuxSupport.demux(Fixtures.read(Fixtures.ffmpeg("flac", List.of("-f", "lavfi", "-i",
                     "sine=frequency=440:sample_rate=44100:duration=1"), List.of("-c:a", "flac"))));
         }

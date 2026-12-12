@@ -49,7 +49,7 @@ class VideoEventHubTest {
 
     @Test
     @DisplayName("the watch starts with the first listener and stops with the last")
-    void lifecycle() throws InterruptedException {
+    void lifecycle() throws CaptureException, InterruptedException {
         var watch = new FakeWatch();
         var hub = new VideoEventHub(watch::start);
         VideoDeviceListener first = event -> {
@@ -75,7 +75,7 @@ class VideoEventHubTest {
 
     @Test
     @DisplayName("events reach every listener in order on the dispatch thread, a failing listener included")
-    void dispatch() throws InterruptedException {
+    void dispatch() throws CaptureException, InterruptedException {
         var watch = new FakeWatch();
         var hub = new VideoEventHub(watch::start);
         var received = new LinkedBlockingQueue<String>();
@@ -109,7 +109,7 @@ class VideoEventHubTest {
 
     @Test
     @DisplayName("a listener may remove itself and add another while an event is delivered")
-    void reentrant() throws InterruptedException {
+    void reentrant() throws CaptureException, InterruptedException {
         var watch = new FakeWatch();
         var hub = new VideoEventHub(watch::start);
         var delivered = new CountDownLatch(1);
@@ -154,7 +154,7 @@ class VideoEventHubTest {
 
     @Test
     @DisplayName("events emitted after the last listener left are not delivered")
-    void afterRemoval() throws InterruptedException {
+    void afterRemoval() throws CaptureException, InterruptedException {
         var watch = new FakeWatch();
         var hub = new VideoEventHub(watch::start);
         var received = new LinkedBlockingQueue<VideoDeviceEvent>();

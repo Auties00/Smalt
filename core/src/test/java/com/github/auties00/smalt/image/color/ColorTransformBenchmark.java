@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -48,7 +49,7 @@ public class ColorTransformBenchmark {
     private int stride;
 
     @Setup(Level.Trial)
-    public void setup() throws IOException {
+    public void setup() throws IOException, MediaException {
         if (!Simd.ENABLED) {
             throw new IllegalStateException("the Vector API is not enabled in the benchmark JVM");
         }
@@ -111,7 +112,7 @@ public class ColorTransformBenchmark {
         private int[] scratch;
 
         @Setup(Level.Trial)
-        public void setup() {
+        public void setup() throws MediaException {
             implementation = kernel.equals("vector") ? VectorMatShaperKernel.create() : new ScalarMatShaperKernel();
             var transform = ColorTransform.create(ColorProfile.displayP3(), ColorProfile.srgb());
             tables = ((MatShaperEngine) transform.engine8()).tables();

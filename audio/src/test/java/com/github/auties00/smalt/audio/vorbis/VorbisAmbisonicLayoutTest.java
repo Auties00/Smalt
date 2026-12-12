@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.alac.AmbisonicFixtures;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -34,7 +35,7 @@ class VorbisAmbisonicLayoutTest {
     @ParameterizedTest(name = "{0} channels")
     @CsvSource({"4, 4.0", "6, 5.1"})
     @DisplayName("ffmpeg's Vorbis with an injected spatial audio box reads back in the PCM's order")
-    void injected(int channels, String ffmpegLayout) throws IOException, InterruptedException {
+    void injected(int channels, String ffmpegLayout) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         Oracle.assumeEncoder("libvorbis");
         var directory = Files.createDirectories(Path.of("target", "vorbis-ambisonic"));
@@ -59,14 +60,14 @@ class VorbisAmbisonicLayoutTest {
 
     @Test
     @DisplayName("the coded order is the Vorbis I order for three to eight channels")
-    void codedOrder() {
+    void codedOrder() throws MediaException {
         assertEquals(List.of(0, 2, 1, 5, 3, 4), codedOrder(6));
         assertEquals(List.of(0, 2, 1), codedOrder(3));
         assertEquals(List.of(0, 1, 2, 3), codedOrder(4));
         assertEquals(List.of(0, 1, 2, 3, 4, 5, 6, 7, 8), codedOrder(9));
     }
 
-    private static List<Integer> codedOrder(int channels) {
+    private static List<Integer> codedOrder(int channels) throws MediaException {
         var encoder = new VorbisEncoder(VorbisEncoderOptions.of(RATE, ChannelLayout.defaultFor(channels)));
         var track = AudioTrack.builder().id(1).codec(Codec.VORBIS).timeBase(Rational.timeBaseOf(RATE))
                 .sampleRate(RATE).layout(ChannelLayout.defaultFor(channels))

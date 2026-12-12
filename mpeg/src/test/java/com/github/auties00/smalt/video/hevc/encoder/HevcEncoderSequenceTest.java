@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -247,7 +248,7 @@ class HevcEncoderSequenceTest {
 
     @Test
     @DisplayName("a still picture encoder has no target bitrate")
-    void stillHasNoBitrate() {
+    void stillHasNoBitrate() throws MediaException.LimitExceeded {
         var options = HevcEncoderOptions.forStillPicture().toBuilder().rateControl(HevcRateControl.AVERAGE_BITRATE)
                 .build();
         try (var encoder = new HevcEncoder(64, 48, options)) {

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -245,7 +246,7 @@ class Vp8OptionsTest {
     class EncoderAdditions {
         @Test
         @DisplayName("the two-argument constructor uses defaults()")
-        void defaultsConstructor() {
+        void defaultsConstructor() throws MediaException.LimitExceeded {
             try (var encoder = new Vp8Encoder(64, 48)) {
                 assertEquals(Vp8EncoderOptions.defaults(), encoder.options());
             }
@@ -253,7 +254,7 @@ class Vp8OptionsTest {
 
         @Test
         @DisplayName("encodeFrame(frame) codes a requested key frame and the stats count it")
-        void optionalEncode() {
+        void optionalEncode() throws MediaException.LimitExceeded, MediaException.Unsupported {
             var frames = RtTestVideo.synthesize(64, 48, 6);
             try (var a = new Vp8Encoder(64, 48, Vp8EncoderOptions.forRealtime())) {
                 for (var i = 0; i < frames.size(); i++) {

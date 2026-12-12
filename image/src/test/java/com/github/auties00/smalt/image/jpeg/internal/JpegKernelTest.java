@@ -220,7 +220,7 @@ class JpegKernelTest {
     class Huffman {
         @Test
         @DisplayName("assigns the canonical codes of Annex C to the standard tables")
-        void canonicalCodes() {
+        void canonicalCodes() throws MediaException.Malformed {
             var table = new HuffmanEncodingTable(HuffmanSpec.STD_DC_LUMINANCE);
             assertEquals(0b00, table.codes[0]);
             assertEquals(2, table.lengths[0]);
@@ -236,7 +236,7 @@ class JpegKernelTest {
 
         @Test
         @DisplayName("decodes every code of every standard table, with and without the lookahead")
-        void decodesEveryCode() {
+        void decodesEveryCode() throws MediaException.Malformed {
             for (var spec : new HuffmanSpec[]{HuffmanSpec.STD_DC_LUMINANCE, HuffmanSpec.STD_DC_CHROMINANCE,
                     HuffmanSpec.STD_AC_LUMINANCE, HuffmanSpec.STD_AC_CHROMINANCE}) {
                 var dc = spec == HuffmanSpec.STD_DC_LUMINANCE || spec == HuffmanSpec.STD_DC_CHROMINANCE;
@@ -263,7 +263,7 @@ class JpegKernelTest {
 
         @Test
         @DisplayName("fast entries agree with symbol decoding followed by magnitude extension")
-        void fastEntries() {
+        void fastEntries() throws MediaException.Malformed {
             var decoding = new HuffmanDecodingTable(HuffmanSpec.STD_AC_LUMINANCE, false);
             for (var bits = 0; bits < 1 << HuffmanDecodingTable.LOOKAHEAD; bits++) {
                 var fast = decoding.fast[bits];
@@ -300,7 +300,7 @@ class JpegKernelTest {
         @ParameterizedTest(name = "distribution {0}")
         @ValueSource(ints = {0, 1, 2, 3, 4})
         @DisplayName("builds optimal tables within 16 bits, without the all-ones code, never worse than Annex K")
-        void optimalTables(int distribution) {
+        void optimalTables(int distribution) throws MediaException.Malformed {
             var random = new Random(distribution);
             var frequencies = new long[256];
             switch (distribution) {
@@ -403,7 +403,7 @@ class JpegKernelTest {
 
         @Test
         @DisplayName("unstuffs entropy data, drops fill bytes, and splits it at restart and invalid markers")
-        void segments() {
+        void segments() throws MediaException.Malformed, MediaException.LimitExceeded {
             var segments = new EntropySegments(MediaLimits.DEFAULT);
             byte[] data = {1, (byte) 0xFF, 0, 2, (byte) 0xFF, (byte) 0xFF, (byte) 0xD0, 3, 4, (byte) 0xFF, 0x05, 6,
                     (byte) 0xFF, (byte) 0xD1, (byte) 0xFF, (byte) 0xD9, 9, 9};
@@ -427,7 +427,7 @@ class JpegKernelTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6})
         @DisplayName("extracts multi-megabyte scans, split into chunks, exactly like a byte-at-a-time pass")
-        void chunkedSegments(int seed) {
+        void chunkedSegments(int seed) throws MediaException.Malformed, MediaException.LimitExceeded {
             var random = new Random(seed);
             var input = new byte[3_000_000 + random.nextInt(1_000_000)];
             var rate = new double[]{0.001, 0.02, 0.2}[seed % 3];
@@ -507,7 +507,7 @@ class JpegKernelTest {
 
         @Test
         @DisplayName("resynchronizes on restart markers following libjpeg's decision table")
-        void resync() {
+        void resync() throws MediaException.Malformed, MediaException.LimitExceeded {
             var segments = new EntropySegments(MediaLimits.DEFAULT);
             byte[] data = {1, (byte) 0xFF, (byte) 0xD0, 2, (byte) 0xFF, (byte) 0xD2, 3, (byte) 0xFF, (byte) 0xD7, 4,
                     (byte) 0xFF, 0x01, 5, (byte) 0xFF, (byte) 0xD6, 6, (byte) 0xFF, (byte) 0xD9};

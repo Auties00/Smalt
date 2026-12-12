@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.heif;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.UnciWriter;
 
@@ -19,7 +20,9 @@ final class UnciReference {
     }
 
     /** Decodes the primary unci item of a file. */
-    static HeifComponents decode(byte[] file, MediaLimits limits) throws IOException, InterruptedException {
+    static HeifComponents decode(byte[] file, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            InterruptedException {
         var source = MediaSource.of(file);
         var heif = HeifFile.parse(source, limits);
         var item = heif.primaryItem();

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -149,7 +150,7 @@ class AmrApiAdditionsTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"AMR_NB, 160", "AMR_WB, 320"})
         @DisplayName("frameSize() is the number of samples in a frame")
-        void frameSize(Codec codec, int samples) {
+        void frameSize(Codec codec, int samples) throws MediaException.Unsupported {
             try (var decoder = new AmrDecoder(AmrTestSupport.track(codec), AudioDecoderOptions.defaults())) {
                 assertEquals(samples, decoder.frameSize());
             }

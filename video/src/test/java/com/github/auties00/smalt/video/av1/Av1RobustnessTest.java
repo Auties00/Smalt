@@ -65,7 +65,7 @@ class Av1RobustnessTest {
         return VECTORS.stream().sorted();
     }
 
-    static Clip load(Path file) throws IOException, InterruptedException {
+    static Clip load(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
@@ -77,7 +77,7 @@ class Av1RobustnessTest {
         }
     }
 
-    static Clip vector(String name) throws IOException, InterruptedException {
+    static Clip vector(String name) throws IOException, MediaException, InterruptedException {
         return load(Conformance.vector("av1-" + name));
     }
 
@@ -209,7 +209,7 @@ class Av1RobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("mutated, dropped, duplicated and emptied packets only throw media exceptions")
-    void mutants(String name) throws IOException, InterruptedException {
+    void mutants(String name) throws IOException, MediaException, InterruptedException {
         var stream = vector(name);
         var random = new Random(name.hashCode());
         var outcomes = new TreeMap<String, Integer>();
@@ -245,7 +245,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("every truncation of a key frame temporal unit")
-    void truncations() throws IOException, InterruptedException {
+    void truncations() throws IOException, MediaException, InterruptedException {
         var stream = vector("av1-1-b8-01-size-66x66.ivf");
         var first = stream.packets().getFirst().data();
         assertTimeoutPreemptively(Duration.ofSeconds(120), () -> {
@@ -260,7 +260,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("random bytes never decode into anything but media exceptions")
-    void noise() throws IOException, InterruptedException {
+    void noise() throws IOException, MediaException, InterruptedException {
         var stream = vector("av1-1-b8-01-size-66x66.ivf");
         var random = new Random(11);
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -276,7 +276,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("frames larger than the limits are rejected before allocation")
-    void limits() throws IOException, InterruptedException {
+    void limits() throws IOException, MediaException, InterruptedException {
         var stream = vector("av1-1-b10-00-quantizer-10.ivf");
         var tight = MediaLimits.builder().maxDimension(256).maxPixels(1 << 20).maxFrames(1_000).maxChannels(4)
                 .maxBytes(1 << 26).build();

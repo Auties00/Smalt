@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.property;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Skip;
@@ -66,6 +67,7 @@ public final class OracleEncoders {
      * @return the JPEG XL codestream or container
      */
     public static byte[] jxl(com.github.auties00.smalt.image.Picture picture, String name) throws IOException,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         Oracle.assume(Oracle.Tool.CJXL);
         var output = DIRECTORY.resolve(name + ".jxl");

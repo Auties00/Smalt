@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -97,7 +98,7 @@ class ImageIoRoundTripTest {
         }
     }
 
-    static BufferedImage image(boolean alpha) {
+    static BufferedImage image(boolean alpha) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return BufferedImages.toBufferedImage(BufferedImagesTest.gradient(97, 61, alpha));
     }
 
@@ -106,7 +107,7 @@ class ImageIoRoundTripTest {
     class Writer {
         @Test
         @DisplayName("lossless output reads back sample-exact with alpha")
-        void losslessAlpha() throws IOException {
+        void losslessAlpha() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var image = image(true);
             var decoded = ImageIO.read(new ByteArrayInputStream(lossless(image)));
             assertEquals(BufferedImage.TYPE_INT_ARGB, decoded.getType());
@@ -115,7 +116,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("disabled compression is lossless too")
-        void disabled() throws IOException {
+        void disabled() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var image = image(false);
             var data = write(image, param -> param.setCompressionMode(ImageWriteParam.MODE_DISABLED));
             var decoded = ImageIO.read(new ByteArrayInputStream(data));
@@ -125,7 +126,8 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("an explicit quality maps to the same bytes as the registry's quality")
-        void quality() throws IOException, InterruptedException {
+        void quality() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var image = image(false);
             var data = write(image, param -> {
                 param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -137,7 +139,8 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("ImageIO.write uses the encoder's defaults")
-        void defaults(@TempDir Path directory) throws IOException, InterruptedException {
+        void defaults(@TempDir Path directory) throws IOException, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var image = image(true);
             var file = directory.resolve("out.webp");
             assertTrue(ImageIO.write(image, "webp", file.toFile()));
@@ -147,7 +150,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("source region and subsampling select the written pixels")
-        void region() throws IOException {
+        void region() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var image = image(true);
             var data = write(image, param -> {
                 param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -181,7 +184,8 @@ class ImageIoRoundTripTest {
     class JxlWriter {
         @Test
         @DisplayName("ImageIO.write writes lossless and lossy files that read back")
-        void roundTrip(@TempDir Path directory) throws IOException, InterruptedException {
+        void roundTrip(@TempDir Path directory) throws IOException, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var image = image(true);
             var writer = ImageIO.getImageWritersByFormatName("jxl").next();
             var param = writer.getDefaultWriteParam();
@@ -208,7 +212,7 @@ class ImageIoRoundTripTest {
     class Reader {
         @Test
         @DisplayName("a lossy image reads as the registry decodes it")
-        void lossy() throws IOException, InterruptedException {
+        void lossy() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var data = Images.encode(BufferedImagesTest.gradient(97, 61, false), ImageFormat.WEBP, ImageEncoderOptions.ofQuality(80));
             var decoded = ImageIO.read(new ByteArrayInputStream(data));
             var expected = ImageOps.toRgba(Images.decode(MediaSource.of(data)).picture());
@@ -218,7 +222,8 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("files, length-less streams and byte streams read alike")
-        void inputs(@TempDir Path directory) throws IOException {
+        void inputs(@TempDir Path directory) throws IOException, MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var data = lossless(image(true));
             var file = directory.resolve("in.webp");
             Files.write(file, data);
@@ -250,7 +255,8 @@ class ImageIoRoundTripTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("params")
         @DisplayName("read parameters behave as in the JDK's PNG reader")
-        void readParam(String name, Consumer<ImageReadParam> configure) throws IOException {
+        void readParam(String name, Consumer<ImageReadParam> configure) throws IOException, MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var image = image(true);
             var png = new ByteArrayOutputStream();
             ImageIO.write(image, "png", png);
@@ -272,7 +278,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("a destination image is filled and returned")
-        void destination() throws IOException {
+        void destination() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var target = new BufferedImage(120, 80, BufferedImage.TYPE_INT_ARGB);
             var param = new ImageReadParam();
             param.setDestination(target);
@@ -285,7 +291,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("the metadata reports the format, alpha and orientation")
-        void metadata() throws IOException {
+        void metadata() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var data = lossless(image(true));
             try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
                 var reader = ImageIO.getImageReaders(input).next();
@@ -311,7 +317,7 @@ class ImageIoRoundTripTest {
 
     @Test
     @DisplayName("the EXIF orientation is reported, not applied")
-    void orientation() throws IOException {
+    void orientation() throws IOException, MediaException {
         var image = image(false);
         // a little-endian TIFF block with one IFD entry: Orientation (0x0112), SHORT, 6
         byte[] exif = {'I', 'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0};
@@ -337,7 +343,7 @@ class ImageIoRoundTripTest {
     @Nested
     @DisplayName("animations")
     class Animations {
-        static List<int[]> frames(byte[] data) throws IOException, InterruptedException {
+        static List<int[]> frames(byte[] data) throws IOException, MediaException, InterruptedException {
             var result = new ArrayList<int[]>();
             try (var animation = Images.openAnimation(MediaSource.of(data))) {
                 for (var frame = animation.read(); frame != null; frame = animation.read()) {
@@ -347,7 +353,7 @@ class ImageIoRoundTripTest {
             return result;
         }
 
-        static void checkFrames(byte[] data, String format) throws IOException, InterruptedException {
+        static void checkFrames(byte[] data, String format) throws IOException, MediaException, InterruptedException {
             var expected = frames(data);
             assertTrue(expected.size() > 1);
             try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
@@ -369,7 +375,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("an animated WebP reads as one image per composited frame")
-        void webp() throws IOException, InterruptedException {
+        void webp() throws IOException, MediaException, InterruptedException {
             var fixture = Fixtures.ffmpeg("webp", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=0.4"),
                     List.of("-c:v", "libwebp_anim", "-lossless", "1", "-loop", "0"));
             checkFrames(Fixtures.read(fixture), "webp");
@@ -377,7 +383,8 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("an APNG reads through Smalt while a still PNG stays with the JDK")
-        void apng() throws IOException, InterruptedException {
+        void apng() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
+                InterruptedException {
             var fixture = Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=0.4"),
                     List.of("-plays", "0", "-f", "apng"));
             checkFrames(Fixtures.read(fixture), "png");

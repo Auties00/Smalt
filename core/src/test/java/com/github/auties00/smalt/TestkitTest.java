@@ -2,6 +2,7 @@ package com.github.auties00.smalt;
 
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -65,7 +66,7 @@ class TestkitTest {
 
     @Test
     @DisplayName("reads every packet, or the packets of one track")
-    void packets() throws IOException, InterruptedException {
+    void packets() throws IOException, MediaException, InterruptedException {
         var queue = new ArrayDeque<>(List.of(new Packet(1, new byte[1], 0, 0, 1, true),
                 new Packet(2, new byte[1], 0, 0, 1, true), new Packet(1, new byte[1], 1, 1, 1, true)));
         assertEquals(3, Packets.readAll(demuxer(new ArrayDeque<>(queue))).size());

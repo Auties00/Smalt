@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.vp9;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
@@ -364,7 +365,7 @@ final class Vp9Vectors {
     }
 
     /** Returns the packets of an IVF or WebM vector, in decoding order. */
-    static List<byte[]> packets(String name, byte[] bytes) throws IOException, InterruptedException {
+    static List<byte[]> packets(String name, byte[] bytes) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<byte[]>();
         if (name.endsWith(".ivf")) {
             var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);

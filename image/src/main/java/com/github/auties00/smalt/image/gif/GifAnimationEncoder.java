@@ -207,9 +207,11 @@ public final class GifAnimationEncoder {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
+     * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish(MediaSink sink) throws IOException, MediaException.Unsupported, InterruptedException {
+    public void finish(MediaSink sink) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }

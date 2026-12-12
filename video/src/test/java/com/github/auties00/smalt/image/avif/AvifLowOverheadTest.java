@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.avif;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -41,7 +42,8 @@ class AvifLowOverheadTest {
 
     private static final byte[] XMP = "<x:xmpmeta xmlns:x='adobe:ns:meta/'/>".getBytes(StandardCharsets.US_ASCII);
 
-    private static RgbaPicture transparent() throws IOException {
+    private static RgbaPicture transparent() throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var source = ImageOps.toRgba(AvifEncoderCompositionTest.picture(StillTesting.foreman(0), ColorInfo.JPEG));
         var out = RgbaPicture.allocate(source.width(), source.height(), true);
         for (var i = 0; i < source.width() * source.height(); i++) {
@@ -51,7 +53,8 @@ class AvifLowOverheadTest {
         return out;
     }
 
-    private static void assertSameImage(DecodedImage expected, DecodedImage actual) {
+    private static void assertSameImage(DecodedImage expected, DecodedImage actual) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         assertArrayEquals(ImageOps.toRgba(expected.picture()).pixels(), ImageOps.toRgba(actual.picture()).pixels());
         assertEquals(expected.orientation(), actual.orientation());
         assertArrayEquals(expected.exif().orElse(null), actual.exif().orElse(null));
@@ -61,7 +64,8 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("write the color and alpha images, ICC profile, orientation, Exif and XMP in a mini box")
-    void transparentWithMetadata() throws IOException, InterruptedException {
+    void transparentWithMetadata() throws IOException, MediaException.Unsupported, MediaException.Malformed,
+            MediaException, InterruptedException {
         var options = AvifEncoderOptions.builder().quality(70).speed(9).orientation(Orientation.ROTATE_270)
                 .colorProfile(ColorProfile.displayP3()).exif(EXIF).xmp(XMP).premultipliedAlpha(true).build();
         var regular = AvifEncoder.encode(transparent(), options);
@@ -78,7 +82,8 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("write a 12-bit monochrome image and a 10-bit HDR image with explicit CICP values")
-    void depthsAndHdr() throws IOException, InterruptedException {
+    void depthsAndHdr() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
+            InterruptedException {
         var gray = AvifEncoderCompositionTest.picture(StillTesting.synthetic(120, 90, SequenceHeader.LAYOUT_I400, 12,
                 4), new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.FULL, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB));
@@ -103,7 +108,8 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("fall back to a meta box for what the mini box cannot describe")
-    void fallsBack() throws IOException, InterruptedException {
+    void fallsBack() throws IOException, MediaException.Unsupported, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var picture = AvifEncoderCompositionTest.picture(StillTesting.foreman(0), ColorInfo.JPEG);
         var base = AvifEncoderOptions.builder().speed(9).lowOverhead(true);
         var cases = List.of(base.build().toBuilder().thumbnails(64).build(),

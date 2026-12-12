@@ -74,7 +74,8 @@ class TiffRegionTest {
     }
 
     /** Files written by the encoder, by name: every compression it writes, in strips and in tiles. */
-    static Map<String, byte[]> encoded() throws IOException, InterruptedException {
+    static Map<String, byte[]> encoded() throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var rgb = picture(WIDTH, HEIGHT, false, 1);
         var rgba = picture(WIDTH, HEIGHT, true, 2);
@@ -153,7 +154,8 @@ class TiffRegionTest {
 
     @TestFactory
     @DisplayName("a region of every encoded layout equals the crop of the whole page")
-    Stream<DynamicTest> encodedLayouts() throws IOException, InterruptedException {
+    Stream<DynamicTest> encodedLayouts() throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         return cases(encoded(), ImageDecoderOptions.defaults());
     }
 
@@ -171,7 +173,8 @@ class TiffRegionTest {
 
     @TestFactory
     @DisplayName("16-bit, channel and sRGB decodes of a region equal the crop of the whole page")
-    Stream<DynamicTest> options() throws IOException, InterruptedException {
+    Stream<DynamicTest> options() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var encoded = encoded();
         files.put("sixteen-tiles", encoded.get("sixteen-tiles"));
@@ -186,7 +189,8 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("every page of a page reader decodes the region")
-    void pages() throws IOException, InterruptedException {
+    void pages() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
+            InterruptedException {
         var first = picture(40, 30, false, 4);
         var second = picture(40, 30, true, 5);
         var data = TiffEncoder.encode(List.of(first, second), TiffEncoderOptions.builder().tiles(16, 16).build());
@@ -203,7 +207,8 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a tiled page reads only the tiles it intersects")
-    void readsIntersectingTiles() throws IOException, InterruptedException {
+    void readsIntersectingTiles() throws IOException, MediaException.Unsupported, MediaException,
+            MediaException.CapacityExceeded, InterruptedException {
         var data = TiffEncoder.encode(picture(1024, 768, false, 6), TiffEncoderOptions.builder().tiles(64, 64)
                 .build());
         var source = new CountingSource(data);
@@ -219,7 +224,8 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a stripped page reads only the strips it intersects")
-    void readsIntersectingStrips() throws IOException, InterruptedException {
+    void readsIntersectingStrips() throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var data = TiffEncoder.encode(picture(256, 1024, false, 7), TiffEncoderOptions.builder().strips(16).build());
         var source = new CountingSource(data);
         TiffDecoder.decode(source, ImageDecoderOptions.builder().region(30, 600, 100, 20).build());
@@ -229,7 +235,8 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a page larger than the limits decodes under limits that bound the region")
-    void regionBoundsTheLimits() throws IOException, InterruptedException {
+    void regionBoundsTheLimits() throws IOException, MediaException.Unsupported, MediaException,
+            MediaException.CapacityExceeded, InterruptedException {
         var data = TiffEncoder.encode(picture(1200, 900, false, 8), TiffEncoderOptions.builder()
                 .compression(TiffCompression.DEFLATE).tiles(128, 128).build());
         var limits = MediaLimits.builder().maxPixels(512 * 512).build();

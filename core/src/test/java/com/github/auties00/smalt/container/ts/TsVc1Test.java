@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
@@ -80,7 +81,7 @@ class TsVc1Test {
 
     @Test
     @DisplayName("describes the track from the sequence header of the first key frame")
-    void track() throws IOException, InterruptedException {
+    void track() throws IOException, MediaException, InterruptedException {
         var headers = concat(sequenceHeader(), ENTRY_POINT);
         var writer = stream();
         writer.pes(0x100, 0xFD, 0, -1, concat(headers, FRAME), true);
@@ -97,7 +98,7 @@ class TsVc1Test {
 
     @Test
     @DisplayName("joins a PES packet that starts with a field start code to the frame before it")
-    void continuation() throws IOException, InterruptedException {
+    void continuation() throws IOException, MediaException, InterruptedException {
         var headers = concat(sequenceHeader(), ENTRY_POINT);
         var writer = stream();
         writer.pes(0x100, 0xFD, 0, -1, concat(headers, FRAME), true);
@@ -116,7 +117,7 @@ class TsVc1Test {
 
     @Test
     @DisplayName("times a frame whose PES packet carries no timestamp one frame after the frame before it")
-    void untimedFrame() throws IOException, InterruptedException {
+    void untimedFrame() throws IOException, MediaException, InterruptedException {
         var headers = concat(sequenceHeader(), ENTRY_POINT);
         var writer = stream();
         writer.pes(0x100, 0xFD, 0, -1, concat(headers, FRAME), true);
@@ -133,7 +134,7 @@ class TsVc1Test {
 
     @Test
     @DisplayName("drops the frames before the first key frame with a sequence header")
-    void leading() throws IOException, InterruptedException {
+    void leading() throws IOException, MediaException, InterruptedException {
         var headers = concat(sequenceHeader(), ENTRY_POINT);
         var writer = stream();
         writer.pes(0x100, 0xFD, 0, -1, FRAME, false);

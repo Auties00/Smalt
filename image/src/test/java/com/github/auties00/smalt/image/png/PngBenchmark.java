@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.image.RasterBenchmarkInputs;
@@ -37,18 +38,19 @@ public class PngBenchmark {
     private RgbaPicture picture;
 
     @Setup(Level.Trial)
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         data = Files.readAllBytes(RasterBenchmarkInputs.png(kind));
         picture = (RgbaPicture) PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults()).picture();
     }
 
     @Benchmark
-    public Object decode() throws IOException, InterruptedException {
+    public Object decode() throws IOException, MediaException, InterruptedException {
         return PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults());
     }
 
     @Benchmark
-    public byte[] encodeLevel6Adaptive() {
+    public byte[] encodeLevel6Adaptive() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return PngEncoder.encode(picture, PngEncoderOptions.defaults());
     }
 }

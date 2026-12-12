@@ -77,7 +77,7 @@ class BitStreamTest {
         @ParameterizedTest(name = "value {0}")
         @ValueSource(longs = {0, 1, 2, 3, 7, 254, 255, 65534, 1_000_000, MsbBitReader.MAX_UE - 1, MsbBitReader.MAX_UE})
         @DisplayName("round-trips unsigned Exp-Golomb codes including the longest in range")
-        void unsignedExpGolomb(long value) {
+        void unsignedExpGolomb(long value) throws MediaException.Malformed {
             var writer = new MsbBitWriter();
             writer.write(1, 3);
             writer.writeUe(value);
@@ -91,7 +91,7 @@ class BitStreamTest {
         @ParameterizedTest(name = "value {0}")
         @ValueSource(ints = {0, 1, -1, 2, -2, 1000, -1000, 1 << 29, -(1 << 29)})
         @DisplayName("round-trips signed Exp-Golomb codes")
-        void signedExpGolomb(int value) {
+        void signedExpGolomb(int value) throws MediaException.Malformed {
             var writer = new MsbBitWriter();
             writer.writeSe(value);
             assertEquals(value, new MsbBitReader(writer.toByteArray()).readSe());

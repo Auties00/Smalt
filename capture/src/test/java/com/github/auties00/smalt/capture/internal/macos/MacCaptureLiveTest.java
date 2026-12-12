@@ -54,7 +54,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("lists screens with unique numeric ids, the primary one first")
-    void screens() {
+    void screens() throws CaptureException {
         var screens = VideoDevices.screens();
         var ids = new HashSet<String>();
         for (var screen : screens) {
@@ -69,7 +69,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("lists cameras with ids, names and valid modes")
-    void cameras() throws InterruptedException {
+    void cameras() throws CaptureException, InterruptedException {
         for (var camera : VideoDevices.cameras()) {
             assertFalse(camera.id().isEmpty());
             assertFalse(camera.name().isBlank());
@@ -81,7 +81,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("finds the default camera and the cameras by identifier as the list reports them")
-    void cameraLookups() throws InterruptedException {
+    void cameraLookups() throws CaptureException, InterruptedException {
         var cameras = VideoDevices.cameras();
         assertEquals(cameras.stream().findFirst(), VideoDevices.defaultCamera());
         for (var camera : cameras) {
@@ -92,7 +92,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("finds the default audio devices and the devices by identifier as the lists report them")
-    void audioLookups() {
+    void audioLookups() throws CaptureException {
         var inputs = AudioDevices.inputs();
         assertEquals(inputs.stream().filter(AudioDevice::defaultDevice).findFirst(), AudioDevices.defaultInput());
         for (var input : inputs) {
@@ -108,7 +108,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("captures the primary screen at the requested pace with monotonic timestamps")
-    void captureScreen() {
+    void captureScreen() throws CaptureException {
         requireLive();
         var screen = VideoDevices.primaryScreen();
         Skip.unlessDevice(screen.isPresent(), "screen", "no screen");
@@ -124,7 +124,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("captures the default camera and closes from another thread")
-    void captureCamera() throws InterruptedException {
+    void captureCamera() throws CaptureException, InterruptedException {
         requireLive();
         var camera = VideoDevices.defaultCamera();
         Skip.unlessDevice(camera.isPresent(), "camera", "no camera");
@@ -159,7 +159,8 @@ class MacCaptureLiveTest {
         });
     }
 
-    private static void assertFrames(VideoCaptureSession session, int count) throws InterruptedException {
+    private static void assertFrames(VideoCaptureSession session, int count) throws CaptureException,
+            InterruptedException {
         assertEquals(0, session.width() & 1);
         assertEquals(0, session.height() & 1);
         var previous = Long.MIN_VALUE;

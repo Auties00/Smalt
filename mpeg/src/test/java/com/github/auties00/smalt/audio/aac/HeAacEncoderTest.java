@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.aac.internal.sbr.SbrEncoder;
 import com.github.auties00.smalt.container.adts.AdtsMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -213,7 +214,9 @@ class HeAacEncoderTest {
         return best;
     }
 
-    Path adts(String name, Encoded encoded, AacEncoderOptions options) throws IOException, InterruptedException {
+    Path adts(String name, Encoded encoded, AacEncoderOptions options) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new AdtsMuxer(sink)) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(options.sampleRate()))
@@ -226,7 +229,9 @@ class HeAacEncoderTest {
         }
     }
 
-    Path mp4(String name, Encoded encoded, AacEncoderOptions options) throws IOException, InterruptedException {
+    Path mp4(String name, Encoded encoded, AacEncoderOptions options) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.m4a())) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(options.sampleRate()))
@@ -253,7 +258,8 @@ class HeAacEncoderTest {
                 "HE_V2, BACKWARD_COMPATIBLE, 48000, 2, 130856E59D4880"
         })
         @DisplayName("writes the AudioSpecificConfig of each signaling form")
-        void config(AacProfile profile, AacSignaling signaling, int rate, int channels, String expected) {
+        void config(AacProfile profile, AacSignaling signaling, int rate, int channels, String expected)
+                throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var layout = channels == 1 ? ChannelLayout.MONO : ChannelLayout.STEREO;
             var options = AacEncoderOptions.builder().format(rate, layout).bitrate(32000).profile(profile)
                     .signaling(signaling).build();

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -362,7 +363,8 @@ public final class StillTesting {
     }
 
     /** Encodes planes with the still encoder. */
-    public static byte[] encode(Planes planes, StillSettings settings, StillFrameEncoder[] encoderOut) {
+    public static byte[] encode(Planes planes, StillSettings settings, StillFrameEncoder[] encoderOut)
+            throws MediaException.LimitExceeded {
         var encoder = new StillFrameEncoder(planes.width(), planes.height(), planes.layout(), planes.bitDepth(),
                 ColorInfo.BT709_LIMITED, settings, com.github.auties00.smalt.MediaLimits.DEFAULT);
         if (encoderOut != null) {

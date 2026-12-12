@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.exif.ExifData;
@@ -57,7 +58,8 @@ class JpegUncompressedThumbnailTest {
         return ifd1;
     }
 
-    static byte[] jpegWith(Map<Integer, ExifValue> ifd1, byte[] samples, boolean little) {
+    static byte[] jpegWith(Map<Integer, ExifValue> ifd1, byte[] samples, boolean little)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var image = JpegEncoder.encode(RgbaPicture.allocate(32, 16, false), JpegEncoderOptions.ofQuality(80));
         var data = new ExifData(Map.of(0x010F, new ExifValue.Ascii("Smalt")), Map.of(), Map.of(), Map.of(), ifd1,
                 Optional.empty()).withUncompressedThumbnail(samples);
@@ -75,7 +77,7 @@ class JpegUncompressedThumbnailTest {
         return out.toByteArray();
     }
 
-    static ExifData exifOf(byte[] jpeg) throws IOException, InterruptedException {
+    static ExifData exifOf(byte[] jpeg) throws IOException, MediaException, InterruptedException {
         var position = 2;
         while (position + 4 <= jpeg.length) {
             var length = ((jpeg[position + 2] & 0xFF) << 8) | (jpeg[position + 3] & 0xFF);
@@ -88,7 +90,7 @@ class JpegUncompressedThumbnailTest {
     }
 
     /** Returns the expected samples: the RGB thumbnail as a picture, oriented by ImageOps. */
-    static RgbaPicture oriented(byte[] rgb, Orientation transform) {
+    static RgbaPicture oriented(byte[] rgb, Orientation transform) throws MediaException.CapacityExceeded {
         var picture = RgbaPicture.allocate(WIDTH, HEIGHT, false);
         for (var i = 0; i < WIDTH * HEIGHT; i++) {
             var at = i % WIDTH * 4 + i / WIDTH * picture.stride();
@@ -113,7 +115,7 @@ class JpegUncompressedThumbnailTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Orientation.class)
     @DisplayName("moves chunky RGB samples as ImageOps.orient moves pixels and records the new size")
-    void chunky(Orientation transform) throws IOException, InterruptedException {
+    void chunky(Orientation transform) throws IOException, MediaException, InterruptedException {
         var rgb = rgb(transform.ordinal());
         var jpeg = jpegWith(ifd1(8, 3, 2, 1), rgb, true);
         var options = JpegTransformOptions.of(transform).toBuilder().trim(true).build();
@@ -127,7 +129,7 @@ class JpegUncompressedThumbnailTest {
 
     @Test
     @DisplayName("moves planar 16-bit samples plane by plane")
-    void planar16() throws IOException, InterruptedException {
+    void planar16() throws IOException, MediaException, InterruptedException {
         var data = new byte[WIDTH * HEIGHT * 3 * 2];
         new Random(9).nextBytes(data);
         var jpeg = jpegWith(ifd1(16, 3, 2, 2), data, false);
@@ -147,7 +149,7 @@ class JpegUncompressedThumbnailTest {
 
     @Test
     @DisplayName("a grayscale transform keeps the JFIF luma of each pixel as a one-sample thumbnail")
-    void grayscale() throws IOException, InterruptedException {
+    void grayscale() throws IOException, MediaException, InterruptedException {
         var rgb = rgb(11);
         var jpeg = jpegWith(ifd1(8, 3, 2, 1), rgb, true);
         var result = exifOf(JpegTransforms.grayscale(MediaSource.of(jpeg)));
@@ -164,7 +166,7 @@ class JpegUncompressedThumbnailTest {
 
     @Test
     @DisplayName("a grayscale RGBA thumbnail drops the entries that counted the old samples")
-    void grayscaleAlpha() throws IOException, InterruptedException {
+    void grayscaleAlpha() throws IOException, MediaException, InterruptedException {
         var data = new byte[WIDTH * HEIGHT * 4];
         new Random(14).nextBytes(data);
         var ifd1 = ifd1(8, 4, 2, 1);
@@ -184,7 +186,7 @@ class JpegUncompressedThumbnailTest {
 
     @Test
     @DisplayName("a grayscale YCbCr thumbnail keeps its luma, stretched from the reference range to full range")
-    void grayscaleYcbcr() throws IOException, InterruptedException {
+    void grayscaleYcbcr() throws IOException, MediaException, InterruptedException {
         var data = new byte[WIDTH * HEIGHT * 3];
         for (var i = 0; i < WIDTH * HEIGHT; i++) {
             data[3 * i] = (byte) (16 + i * 14);
@@ -214,7 +216,7 @@ class JpegUncompressedThumbnailTest {
 
     @Test
     @DisplayName("dimensions whose product overflows remove the thumbnail instead of failing the transform")
-    void hugeDimensions() throws IOException, InterruptedException {
+    void hugeDimensions() throws IOException, MediaException, InterruptedException {
         var ifd1 = ifd1(8, 3, 2, 1);
         ifd1.put(0x0100, ExifValue.ofLong(0xFFFF_FFFFL));
         ifd1.put(0x0101, ExifValue.ofLong(0x8000_0001L));
@@ -229,7 +231,7 @@ class JpegUncompressedThumbnailTest {
 
     @Test
     @DisplayName("a thumbnail of a layout the transform cannot move is removed")
-    void unsupported() throws IOException, InterruptedException {
+    void unsupported() throws IOException, MediaException, InterruptedException {
         var ycc = ifd1(8, 3, 6, 1);
         var jpeg = jpegWith(ycc, rgb(12), true);
         var result = exifOf(JpegTransforms.rotate(MediaSource.of(jpeg), 180));

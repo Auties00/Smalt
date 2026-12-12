@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.aac.internal.ChannelMapping;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -224,7 +225,7 @@ class AacLayoutsTest {
     @ParameterizedTest(name = "configuration {0}")
     @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14})
     @DisplayName("probes the layout the decoder outputs")
-    void probedLayout(int configuration) {
+    void probedLayout(int configuration) throws MediaException.Malformed, MediaException.LimitExceeded {
         assertEquals(ChannelMapping.ofConfiguration(configuration, MediaLimits.DEFAULT).layout(),
                 AudioConfigs.aacLayout(configuration));
     }

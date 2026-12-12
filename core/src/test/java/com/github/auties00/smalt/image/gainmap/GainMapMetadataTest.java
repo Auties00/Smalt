@@ -76,7 +76,7 @@ class GainMapMetadataTest {
     class Binary {
         @Test
         @DisplayName("reads a single-channel structure")
-        void single() {
+        void single() throws MediaException {
             var metadata = GainMapMetadata.parse(GainMapMetadataTest.single());
             assertEquals(0, metadata.baseHeadroom());
             assertEquals(2.5, metadata.alternateHeadroom());
@@ -92,7 +92,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("writes a structure that reads back to the same bytes and values")
-        void roundTrip() {
+        void roundTrip() throws MediaException {
             var bytes = GainMapMetadataTest.single();
             var metadata = GainMapMetadata.parse(bytes);
             assertArrayEquals(bytes, metadata.toByteArray());
@@ -101,7 +101,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("reads three channels and the alternate color space flag")
-        void multichannel() {
+        void multichannel() throws MediaException {
             var bytes = iso(0, 0x80, new long[]{3, 2, 0, 1},
                     new long[]{0, 1, 1, 1, 1, 1, 0, 1, 0, 1},
                     new long[]{0, 1, 2, 1, 2, 1, 1, 10, 1, 10},
@@ -119,7 +119,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("reads the common denominator layout of the 2025 edition")
-        void commonDenominator() {
+        void commonDenominator() throws MediaException {
             var out = new ByteArrayOutputStream();
             u16(out, 0);
             u16(out, 0);
@@ -165,7 +165,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("applies the version rules of libavif's test files")
-        void versions() {
+        void versions() throws MediaException {
             var minimum = GainMapMetadataTest.single();
             minimum[1] = 99;
             assertThrows(MediaException.Unsupported.class, () -> GainMapMetadata.parse(minimum));
@@ -178,7 +178,7 @@ class GainMapMetadataTest {
         @ParameterizedTest(name = "flags {0}")
         @ValueSource(ints = {0x04, 0x44, 0x84, 0xC4, 0x0C, 0x4C})
         @DisplayName("reads the backward direction flag of the drafts as a brighter base")
-        void backward(int flags) {
+        void backward(int flags) throws MediaException {
             // headrooms 2.5 (base) and 0, as the drafts' writers stored them with the flag
             var common = (flags & 0x08) != 0;
             var channels = (flags & 0x80) != 0 ? 3 : 1;
@@ -221,7 +221,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("refuses the backward direction flag with a dimmer base, and accepts it with equal headrooms")
-        void backwardContradiction() {
+        void backwardContradiction() throws MediaException {
             var dimmer = GainMapMetadataTest.single();
             dimmer[4] |= 0x04;
             var exception = assertThrows(MediaException.Unsupported.class, () -> GainMapMetadata.parse(dimmer));
@@ -235,7 +235,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("writes values as close fractions")
-        void fractions() {
+        void fractions() throws MediaException {
             var random = new Random(21496);
             for (var i = 0; i < 2000; i++) {
                 var minimum = random.nextGaussian() * 4;
@@ -257,7 +257,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("writes back the extreme values of its fields")
-        void extremes() {
+        void extremes() throws MediaException {
             // the smallest and largest numerators of each field, over a denominator of 1
             var bytes = iso(0, 0, new long[]{0xFFFFFFFFL, 1, 0, 1},
                     new long[]{0x80000000L, 1, 0x7FFFFFFFL, 1, 0xFFFFFFFFL, 1, 0x80000000L, 1, 0x7FFFFFFFL, 1});
@@ -277,7 +277,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("writes back every value a fraction of its fields holds")
-        void fractionValues() {
+        void fractionValues() throws MediaException {
             var random = new Random(214961);
             var values = new double[20001];
             // a headroom a fuzzer read, whose denominator bound n / v rounds up to 769 although 769 * v > 2^32 - 1
@@ -335,7 +335,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("reads the attributes libultrahdr writes")
-        void ultraHdr() {
+        void ultraHdr() throws MediaException {
             var metadata = GainMapMetadata.fromXmp(XmpPacket.parse(ULTRA_HDR)).orElseThrow();
             assertEquals(0, metadata.baseHeadroom());
             assertEquals(2.3219281, metadata.alternateHeadroom(), 1e-12);
@@ -345,7 +345,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("defaults the optional properties")
-        void defaults() {
+        void defaults() throws MediaException {
             var xml = """
                     <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
                     <rdf:Description xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0"
@@ -356,7 +356,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("reads rdf:Seq per-channel values and an HDR base")
-        void sequences() {
+        void sequences() throws MediaException {
             var xml = """
                     <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
                     <rdf:Description xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0"
@@ -375,7 +375,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("is empty for the primary image of an Ultra HDR file")
-        void primary() {
+        void primary() throws MediaException {
             var xml = """
                     <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
                     <rdf:Description xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/" hdrgm:Version="1.0"/>
@@ -403,7 +403,7 @@ class GainMapMetadataTest {
 
         @Test
         @DisplayName("writes single values and reads them back")
-        void roundTrip() {
+        void roundTrip() throws MediaException {
             var metadata = GainMapMetadata.of(0, 2.75, new GainMapChannel(-0.5, 2.75, 1.25, 1.0 / 64, 1e-7));
             var xmp = metadata.toXmp();
             assertEquals("1.0", xmp.text(GainMapMetadata.XMP_NAMESPACE, "Version").orElseThrow());

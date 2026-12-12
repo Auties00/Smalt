@@ -28,7 +28,7 @@ class VorbisHeaderTest {
 
     @Test
     @DisplayName("accepts the unmodified minimal streams")
-    void valid() {
+    void valid() throws MediaException {
         for (var channels = 1; channels <= 3; channels++) {
             var decoder = new VorbisDecoder(VorbisStreamBuilder.minimal(channels).track());
             assertEquals(channels, decoder.layout().channels());
@@ -71,7 +71,7 @@ class VorbisHeaderTest {
 
         @Test
         @DisplayName("parses lacing values of 255 and longer comment packets")
-        void longComment() {
+        void longComment() throws MediaException {
             var stream = VorbisStreamBuilder.minimal(1);
             var comment = new byte[700];
             System.arraycopy(VorbisStreamBuilder.comment(), 0, comment, 0, 7);
@@ -117,7 +117,7 @@ class VorbisHeaderTest {
         @ParameterizedTest(name = "exponents {0}")
         @ValueSource(strings = {"6/6", "6/13", "13/13", "8/8"})
         @DisplayName("accepts every legal block size pair, including equal sizes")
-        void legalBlocksizes(String exponents) {
+        void legalBlocksizes(String exponents) throws MediaException {
             var parts = exponents.split("/");
             var stream = VorbisStreamBuilder.minimal(1);
             stream.blocksize0Exponent = Integer.parseInt(parts[0]);
@@ -145,7 +145,7 @@ class VorbisHeaderTest {
 
         @Test
         @DisplayName("enforces the channel and allocation limits before allocating")
-        void limits() {
+        void limits() throws MediaException {
             var stream = VorbisStreamBuilder.minimal(1);
             stream.channels = 65;
             stream.mappings.set(0, new VorbisStreamBuilder.MappingSpec(1, new int[0], new int[0], new int[65],
@@ -181,7 +181,7 @@ class VorbisHeaderTest {
 
         @Test
         @DisplayName("rejects a single-entry book whose codeword is not one bit long (errata 20150226)")
-        void singleEntry() {
+        void singleEntry() throws MediaException {
             assertRejects(MediaException.Malformed.class, stream -> {
                 var book = stream.books.get(0);
                 book.lengths = new int[]{0, 2, 0};
@@ -264,7 +264,7 @@ class VorbisHeaderTest {
 
         @Test
         @DisplayName("accepts floor 1 with exactly 65 values")
-        void floor1Maximum() {
+        void floor1Maximum() throws MediaException {
             var stream = VorbisStreamBuilder.minimal(1);
             var xs = new int[63];
             for (var i = 0; i < xs.length; i++) {
@@ -278,7 +278,7 @@ class VorbisHeaderTest {
 
         @Test
         @DisplayName("rejects floor 0 books without values or out of range and a zero rate or Bark map size")
-        void floor0() {
+        void floor0() throws MediaException {
             assertRejects(MediaException.Malformed.class, stream -> stream.floors.set(0,
                     new VorbisStreamBuilder.Floor0Spec(8, 44100, 64, 6, 40, new int[]{0})));
             assertRejects(MediaException.Malformed.class, stream -> stream.floors.set(0,

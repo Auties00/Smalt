@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,7 +31,7 @@ class Vp9GoodEncoderTest {
     @CsvSource({"0, false, true", "2, false, true", "4, false, true", "4, false, false", "2, true, true",
             "2, true, false"})
     @DisplayName("key frames the interval forces are coded at the interval and the stream decodes")
-    void forcedKeyFrames(int speed, boolean best, boolean twoPass) {
+    void forcedKeyFrames(int speed, boolean best, boolean twoPass) throws MediaException.LimitExceeded, MediaException {
         var frames = 36;
         var interval = 12;
         List<YuvPicture> pictures = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);

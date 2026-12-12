@@ -49,12 +49,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MjpegFieldsTest {
     private static final JpegEncoderOptions OPTIONS = JpegEncoderOptions.ofQuality(90);
 
-    private static byte[] field(int width, int height, ChromaFormat format, int frame) {
+    private static byte[] field(int width, int height, ChromaFormat format, int frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return JpegEncoder.encode(MotionJpegTesting.yuvPattern(width, height, format, frame),
                 OPTIONS.toBuilder().chromaFormat(format).build());
     }
 
-    private static YuvPicture still(byte[] jpeg) throws IOException, InterruptedException {
+    private static YuvPicture still(byte[] jpeg) throws IOException, MediaException, InterruptedException {
         return (YuvPicture) JpegDecoder.decode(MediaSource.of(jpeg)).picture();
     }
 
@@ -118,7 +119,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("find the second field through the AVI1 field size across padding that is not fill bytes")
-    void fieldSize() throws IOException, InterruptedException {
+    void fieldSize() throws IOException, MediaException, InterruptedException {
         var a = field(32, 8, ChromaFormat.YUV420, 1);
         var b = field(32, 8, ChromaFormat.YUV420, 2);
         var padding = new byte[]{1, 2, 3, 4, 5};
@@ -272,7 +273,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("weave 12-bit fields at 12 bits under highBitDepth")
-    void twelveBit() throws IOException, InterruptedException {
+    void twelveBit() throws IOException, MediaException, InterruptedException {
         byte[] jpeg;
         try (var input = MjpegFieldsTest.class.getResourceAsStream("cjpeg12/33x65-yuv420-baseline.jpg")) {
             jpeg = input.readAllBytes();
@@ -304,7 +305,7 @@ class MjpegFieldsTest {
     class Damaged {
         @Test
         @DisplayName("raise nothing but MediaException")
-        void fuzz() {
+        void fuzz() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var a = field(32, 16, ChromaFormat.YUV420, 1);
             var b = field(32, 16, ChromaFormat.YUV420, 2);
             var frames = List.of(MotionJpegTesting.concat(MotionJpegTesting.withAvi1(a, 1, a.length),

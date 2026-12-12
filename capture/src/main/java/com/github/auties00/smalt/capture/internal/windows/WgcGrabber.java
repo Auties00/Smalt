@@ -215,8 +215,7 @@ final class WgcGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
-            MediaException.CapacityExceeded, CaptureException {
+    public Result grab(YuvPicture out) throws CaptureException {
         if (!TopWindows.exists(window)) {
             return Result.ENDED;
         }
@@ -255,8 +254,7 @@ final class WgcGrabber implements ScreenGrabber {
      * Copies a frame's surface through a staging texture and converts its visible part.
      */
     private Result copy(MemorySegment frame, int contentWidth, int contentHeight, YuvPicture out)
-            throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   CaptureException {
+            throws CaptureException {
         if (Com.call(frame, GraphicsCapture.FRAME_GET_SURFACE, slot) < 0) {
             return Result.UNCHANGED;
         }

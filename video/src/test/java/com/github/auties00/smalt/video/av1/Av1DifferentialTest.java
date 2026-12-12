@@ -2,12 +2,14 @@ package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoReader;
@@ -171,13 +173,14 @@ class Av1DifferentialTest {
     /**
      * Decodes a file with the internal decoder into 16-bit little-endian planar frames.
      */
-    private static byte[] decodeHighBitDepth(Path file) throws IOException, InterruptedException {
+    private static byte[] decodeHighBitDepth(Path file) throws IOException, MediaException, Exception,
+            InterruptedException {
         var out = new ByteArrayOutputStream();
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var context = new Av1Context(MediaLimits.DEFAULT);
-            track.codecConfig().ifPresent(context::decodeConfig);
+            Throwing.ifPresent(track.codecConfig(), context::decodeConfig);
             var pictures = new ArrayList<Av1Picture>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 pictures.clear();
@@ -264,7 +267,7 @@ class Av1DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("highBitDepth")
     @DisplayName("10-bit and 12-bit libaom streams decode exactly like ffmpeg on the 16-bit planes")
-    void highBitDepth(Case c) throws IOException, InterruptedException {
+    void highBitDepth(Case c) throws IOException, MediaException, Exception, InterruptedException {
         var file = Fixtures.ffmpeg(c.extension(), c.input(), c.output());
         var expected = Oracle.decodeVideo(file, c.pixelFormat(), 0);
         assertSame(expected, decodeHighBitDepth(file), c.name());
@@ -290,7 +293,7 @@ class Av1DifferentialTest {
         }
     }
 
-    private static boolean usesSuperResolution(Path file) throws IOException, InterruptedException {
+    private static boolean usesSuperResolution(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
             var context = new Av1Context(MediaLimits.DEFAULT);

@@ -65,7 +65,7 @@ class PulseLiveTest {
 
     @Test
     @DisplayName("the server's sinks, sources and defaults are listed with the default flags")
-    void listing() {
+    void listing() throws CaptureException {
         var snapshot = snapshot();
         var outputs = AudioDevices.outputs();
         var inputs = AudioDevices.inputs();
@@ -117,7 +117,7 @@ class PulseLiveTest {
 
     @Test
     @DisplayName("an X11 window records the sound of its process tree, a screen without this process every other one")
-    void captureSound() {
+    void captureSound() throws CaptureException {
         snapshot();
         Skip.unlessDevice(!VideoDevices.screens().isEmpty(), "window", "no X11 display");
         assertTimeoutPreemptively(Duration.ofSeconds(90), () -> {
@@ -160,7 +160,7 @@ class PulseLiveTest {
 
     @Test
     @DisplayName("the volume and mute of the default sink and source are read back as set, also through the ALSA default device")
-    void volumeAndMute() {
+    void volumeAndMute() throws CaptureException {
         snapshot();
         var devices = List.<AudioDevice>of(AudioDevices.defaultOutput().orElseThrow(), AudioDevices.defaultInput().orElseThrow());
         for (var device : devices) {
@@ -243,13 +243,14 @@ class PulseLiveTest {
      * Plays noise on an output and records the loopback of another, returning the peak of their
      * normalized cross-correlation.
      */
-    private static double correlate(AudioDevice.Output player, AudioDevice.Output loopback) throws InterruptedException {
+    private static double correlate(AudioDevice.Output player, AudioDevice.Output loopback) throws CaptureException,
+            InterruptedException {
         return correlate(player, options -> AudioDevices.openLoopback(loopback, options), Duration.ofSeconds(30));
     }
 
     /** Opens a recording. */
     private interface Opener {
-        AudioCaptureSession open(AudioStreamOptions options) throws InterruptedException;
+        AudioCaptureSession open(AudioStreamOptions options) throws CaptureException, InterruptedException;
     }
 
     /**
@@ -258,7 +259,7 @@ class PulseLiveTest {
      * half within a timeout.
      */
     private static double correlate(AudioDevice.Output player, Opener opener,
-                                    Duration timeout) throws InterruptedException {
+                                    Duration timeout) throws CaptureException, InterruptedException {
         var rate = 16_000;
         var options = AudioStreamOptions.forVoice().toBuilder().bufferDuration(Duration.ofSeconds(2)).build();
         var noise = new float[rate * 2];

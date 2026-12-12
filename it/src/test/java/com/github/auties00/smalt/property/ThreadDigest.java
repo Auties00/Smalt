@@ -2,6 +2,7 @@ package com.github.auties00.smalt.property;
 
 import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -29,6 +30,7 @@ import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -111,8 +113,9 @@ public final class ThreadDigest {
         webpModes.put("webp-psnr", WebpEncoderOptions.builder().targetPsnr(36).build());
         webpModes.put("webp-passes-partitions", WebpEncoderOptions.builder().passes(3).tokenPartitions(4).build());
         webpModes.put("webp-near-lossless", WebpEncoderOptions.lossless().toBuilder().nearLossless(40).build());
-        webpModes.forEach((name, options) -> digests.put(name + "-encode",
-                sha256(WebpEncoder.encode(picture, options))));
+        for (var mode : webpModes.entrySet()) {
+            digests.put(mode.getKey() + "-encode", sha256(WebpEncoder.encode(picture, mode.getValue())));
+        }
         for (var filter : ResizeFilter.values()) {
             digests.put("resize-" + filter.name().toLowerCase(),
                     sha256(ImageOps.toRgba(ImageOps.resize(picture, 517, 333, filter)).pixels()));
@@ -136,7 +139,8 @@ public final class ThreadDigest {
      * @param picture the standard-dynamic-range rendition
      * @param digests the digests by workload name
      */
-    static void gainMaps(Picture picture, Map<String, String> digests) {
+    static void gainMaps(Picture picture, Map<String, String> digests)
+            throws MediaException.Unsupported, MediaException {
         var width = picture.width();
         var height = picture.height();
         var rgba = ImageOps.toRgba(picture);

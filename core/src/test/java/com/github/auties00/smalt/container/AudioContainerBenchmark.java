@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.ogg.OggDemuxer;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
 import com.github.auties00.smalt.container.wav.WavDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -42,7 +43,7 @@ public class AudioContainerBenchmark {
     private List<Packet> opusPackets;
 
     @Setup
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         opus = Fixtures.read(Fixtures.tone("opus", 440, 48000, 2, 60, List.of("-c:a", "libopus", "-b:a", "64k")));
         wav = Fixtures.read(Fixtures.tone("wav", 440, 44100, 2, 60, List.of("-c:a", "pcm_s16le")));
         try (var demuxer = new OggDemuxer(MediaSource.of(opus))) {
@@ -56,7 +57,7 @@ public class AudioContainerBenchmark {
     }
 
     @Benchmark
-    public void demuxOpus(Blackhole blackhole) throws IOException, InterruptedException {
+    public void demuxOpus(Blackhole blackhole) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(opus))) {
             Packet packet;
             while ((packet = demuxer.read()) != null) {
@@ -66,7 +67,8 @@ public class AudioContainerBenchmark {
     }
 
     @Benchmark
-    public int muxOpus() throws IOException, InterruptedException {
+    public int muxOpus() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var output = new ByteArrayOutputStream(opus.length);
         try (var muxer = new OggMuxer(MediaSink.of(output), OggMuxerOptions.defaults())) {
             muxer.addTrack(opusTrack);

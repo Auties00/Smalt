@@ -54,7 +54,8 @@ class DBusMessageTest {
         out.write(0);
     }
 
-    private static DBusMessage roundTrip(DBusMessage message, int... fds) {
+    private static DBusMessage roundTrip(DBusMessage message, int... fds)
+            throws CaptureException.DeviceFailure, CaptureException {
         var bytes = message.encode(7);
         assertEquals(bytes.length, DBusMessage.length(bytes, 0, bytes.length));
         return DBusMessage.decode(bytes, 0, bytes.length, count -> Arrays.copyOf(fds, count));
@@ -62,7 +63,7 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("a Hello call has the header fields, alignment and padding the specification prescribes")
-    void hello() {
+    void hello() throws CaptureException.DeviceFailure {
         var expected = new ByteArrayOutputStream();
         expected.writeBytes(new byte[]{'l', 1, 0, 1});
         u32(expected, 0);
@@ -80,7 +81,7 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("every type the portal uses survives a round trip, descriptors included")
-    void types() {
+    void types() throws CaptureException.DeviceFailure, CaptureException {
         var options = new LinkedHashMap<String, DBusMessage.Variant>();
         options.put("handle_token", new DBusMessage.Variant("s", "smalt1"));
         options.put("types", new DBusMessage.Variant("u", 1L));
@@ -105,14 +106,14 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("an unsigned 32-bit value keeps its high bit")
-    void unsigned() {
+    void unsigned() throws CaptureException.DeviceFailure, CaptureException {
         var decoded = roundTrip(DBusMessage.call("a.b", "/a", "a.b", "m", "u", 0xFFFF_FFF0L));
         assertEquals(0xFFFF_FFF0L, decoded.body().getFirst());
     }
 
     @Test
     @DisplayName("the portal's Start response yields its streams with their position and size")
-    void startResponse() {
+    void startResponse() throws CaptureException.DeviceFailure, CaptureException {
         var properties = new LinkedHashMap<String, DBusMessage.Variant>();
         properties.put("position", new DBusMessage.Variant("(ii)", List.of(1920, 0)));
         properties.put("size", new DBusMessage.Variant("(ii)", List.of(1280, 720)));
@@ -132,7 +133,7 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("signatures are validated: incomplete, unclosed, empty and misplaced types are malformed")
-    void signatures() {
+    void signatures() throws CaptureException.DeviceFailure {
         for (var signature : List.of("a", "(i", "()", "{sv}", "a{vs}", "a{s}", "a{sva}", "z", "(ii")) {
             assertThrows(CaptureException.DeviceFailure.class, () -> DBusMessage.validateSignature(signature), signature);
         }
@@ -157,7 +158,7 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("every truncation of a message is incomplete or malformed, never out of bounds")
-    void truncated() {
+    void truncated() throws CaptureException.DeviceFailure {
         var bytes = DBusMessage.call("org.freedesktop.portal.Desktop", "/a/b", "c.d", "e", "sa{sv}", "x",
                 Map.of("k", new DBusMessage.Variant("(ii)", List.of(1, 2)))).encode(3);
         for (var length = 0; length < bytes.length; length++) {
@@ -174,7 +175,7 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("corrupted messages decode or raise Malformed, and never anything else")
-    void corrupted() {
+    void corrupted() throws CaptureException.DeviceFailure, CaptureException {
         var options = new LinkedHashMap<String, DBusMessage.Variant>();
         options.put("streams", new DBusMessage.Variant("a(ua{sv})", List.of(List.of(3L, Map.of("size",
                 new DBusMessage.Variant("(ii)", List.of(4, 5)))))));

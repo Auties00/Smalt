@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.flac;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.Crc16;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -76,7 +77,7 @@ public class FlacKernelBenchmark {
     }
 
     @Benchmark
-    public int rice() {
+    public int rice() throws MediaException.Malformed {
         reader.reset(rice, 0, rice.length);
         reader.readRice(work, 0, 4096, 12);
         return work[4095];

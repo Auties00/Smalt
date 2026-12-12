@@ -126,7 +126,7 @@ class ContainersApiTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ContainerFormat.class)
         @DisplayName("creates a muxer for every format that is not read-only")
-        void format(ContainerFormat format) throws IOException {
+        void format(ContainerFormat format) throws IOException, MediaException.Unsupported {
             if (format == ContainerFormat.HLS || format == ContainerFormat.DASH || format == ContainerFormat.OTHER) {
                 // an HLS or DASH presentation is many files, written by Packager; OTHER names no single container
                 assertThrows(IllegalArgumentException.class, () -> Containers.openMuxer(format, MediaSink.memory()));
@@ -140,7 +140,7 @@ class ContainersApiTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(OutputContainer.class)
         @DisplayName("creates the muxer of an output profile")
-        void profile(OutputContainer container) throws IOException {
+        void profile(OutputContainer container) throws IOException, MediaException.Unsupported {
             try (var muxer = Containers.openMuxer(container, MediaSink.memory())) {
                 switch (container) {
                     case MP4, M4A, MOV -> assertInstanceOf(Mp4Muxer.class, muxer);
@@ -162,7 +162,8 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("lets an MPEG audio file carry tags")
-        void rawTags() throws IOException, InterruptedException {
+        void rawTags() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
+                InterruptedException {
             var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1).codec(Codec.MP3)
                     .timeBase(Rational.timeBaseOf(44_100)).sampleRate(44_100).layout(ChannelLayout.STEREO).build();
             var sink = MediaSink.memory();
@@ -182,7 +183,7 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("applies the brand of the profile")
-        void brand() throws IOException, InterruptedException {
+        void brand() throws IOException, MediaException.Unsupported, MediaException.Malformed, InterruptedException {
             var video = VideoTrack.builder().id(1).codec(Codec.VP9).timeBase(Rational.MILLISECONDS).width(16).height(16).build();
             try (var m4a = Containers.openMuxer(OutputContainer.M4A, MediaSink.memory());
                  var mp4 = Containers.openMuxer(OutputContainer.MP4, MediaSink.memory())) {

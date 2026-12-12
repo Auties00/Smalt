@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
@@ -55,7 +56,7 @@ final class TestProfiles {
         return Files.readAllBytes(Conformance.vector(name));
     }
 
-    static ColorProfile profile(String name) throws IOException {
+    static ColorProfile profile(String name) throws IOException, MediaException {
         return ColorProfile.parse(bytes(name));
     }
 

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
@@ -191,7 +192,7 @@ class HevcEncoderConformanceTest {
             boolean neededForOutput = true;
         }
 
-        void parameterSets(byte[] config) {
+        void parameterSets(byte[] config) throws MediaException.Malformed {
             var arrays = config[22] & 0xFF;
             var position = 23;
             for (var array = 0; array < arrays; array++) {
@@ -206,7 +207,7 @@ class HevcEncoderConformanceTest {
             }
         }
 
-        void accessUnit(Packet packet) {
+        void accessUnit(Packet packet) throws MediaException.Malformed {
             var data = packet.data();
             var offset = 0;
             var slices = 0;
@@ -229,7 +230,7 @@ class HevcEncoderConformanceTest {
         }
 
         /** Parses one NAL unit, returning whether it is a slice. */
-        private boolean nal(byte[] unit, long pts) {
+        private boolean nal(byte[] unit, long pts) throws MediaException.Malformed {
             var type = (unit[0] >> 1) & 0x3F;
             var temporalId = (unit[1] & 7) - 1;
             assertEquals(0, temporalId, "TemporalId");

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.alac;
 import com.github.auties00.smalt.audio.AudioStreamDecoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -111,7 +112,7 @@ public final class AmbisonicFixtures {
      *
      * @return the decoded planes
      */
-    public static float[][] assertChannels(byte[] file, ChannelLayout expected) throws IOException,
+    public static float[][] assertChannels(byte[] file, ChannelLayout expected) throws IOException, MediaException,
             InterruptedException {
         return assertChannels(file, expected, tones(expected.channels()));
     }
@@ -123,7 +124,7 @@ public final class AmbisonicFixtures {
      * @return the decoded planes
      */
     public static float[][] assertChannels(byte[] file, ChannelLayout expected, double[] tones) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             assertEquals(expected, track.layout().orElseThrow(), "the declared layout");

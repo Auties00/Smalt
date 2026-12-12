@@ -97,7 +97,7 @@ public final class JxlAnimationEncoder {
 
             @Override
             public void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
-                    MediaException.LimitExceeded {
+                    MediaException.LimitExceeded, MediaException.CapacityExceeded {
                 if (done) {
                     throw new IllegalStateException("the animation is finished");
                 }
@@ -167,13 +167,15 @@ public final class JxlAnimationEncoder {
      * @throws IllegalArgumentException if the frame is not of the canvas size, its channels, sample depth or color
      * model differ from the first frame's, or the duration is negative or longer than 2^32 - 1 milliseconds
      * @throws IllegalStateException if the animation is finished
-     * @throws MediaException.Unsupported if the color profile of the options cannot take the role of a source profile,
-     * such as a device link
+     * @throws MediaException.Unsupported if the frame holds ink separations, which the encoder cannot convert to the
+     * samples it codes, or the color profile of the options cannot take the role of a source profile, such as a device
+     * link
      * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
      * parsed under
+     * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (finished) {

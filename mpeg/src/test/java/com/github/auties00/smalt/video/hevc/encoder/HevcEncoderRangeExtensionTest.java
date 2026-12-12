@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -566,7 +567,7 @@ class HevcEncoderRangeExtensionTest {
 
         @Test
         @DisplayName("the codec registry codes the identity matrix as a 4:4:4 Main 4:4:4 stream")
-        void registry() {
+        void registry() throws MediaException.Unsupported, MediaException.LimitExceeded {
             var color = ColorInfo.JPEG.withMatrix(MatrixCoefficients.IDENTITY);
             var options = com.github.auties00.smalt.video.VideoEncoderOptions.builder().size(32, 16).color(color)
                     .frameRate(new com.github.auties00.smalt.track.Rational(30, 1)).bitrate(500_000).build();
@@ -582,7 +583,8 @@ class HevcEncoderRangeExtensionTest {
         @org.junit.jupiter.params.provider.CsvSource({"9, MAIN_10, 10", "10, MAIN_10, 10", "11, MAIN_12, 12",
                 "12, MAIN_12, 12", "16, MAIN_12, 12"})
         @DisplayName("the codec registry codes a depth above 10 bits as a Main 12 stream of 12 bits")
-        void registryDepth(int depth, HevcProfile profile, int coded) {
+        void registryDepth(int depth, HevcProfile profile, int coded) throws MediaException.Unsupported,
+                MediaException.LimitExceeded {
             var options = com.github.auties00.smalt.video.VideoEncoderOptions.builder().size(32, 16).bitDepth(depth)
                     .frameRate(new com.github.auties00.smalt.track.Rational(30, 1)).bitrate(500_000).build();
             try (var encoder = com.github.auties00.smalt.video.VideoEncoders.create(

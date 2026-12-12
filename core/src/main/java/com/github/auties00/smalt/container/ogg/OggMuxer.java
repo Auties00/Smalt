@@ -500,7 +500,7 @@ public final class OggMuxer implements Muxer {
                     stream.flacHeaders();
                 }
             }
-        } catch (MediaException.LimitExceeded | MediaException.CapacityExceeded exception) {
+        } catch (MediaException.CapacityExceeded exception) {
             this.tags = previous;
             throw exception;
         }

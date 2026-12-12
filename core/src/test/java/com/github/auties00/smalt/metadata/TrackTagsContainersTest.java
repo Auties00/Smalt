@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -214,7 +215,7 @@ class TrackTagsContainersTest {
 
     @Test
     @DisplayName("edits the names, tags and flags of the tracks of a Matroska file, keeping the others")
-    void editsMatroska(@TempDir Path directory) throws IOException, InterruptedException {
+    void editsMatroska(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = TagFixtures.copy(fixture(), directory);
         var hash = TagFixtures.packetHash(file);
         var read = TagEditor.read(file);
@@ -280,7 +281,8 @@ class TrackTagsContainersTest {
 
     @Test
     @DisplayName("keeps the tags of the other Matroska tracks when unknown items are dropped")
-    void matroskaTrackTagsWithoutUnknown(@TempDir Path directory) throws IOException, InterruptedException {
+    void matroskaTrackTagsWithoutUnknown(@TempDir Path directory) throws IOException, MediaException,
+            InterruptedException {
         var file = TagFixtures.copy(fixture(), directory);
         var read = TagEditor.read(file);
         assertTrue(read.track(2).orElseThrow().tags().get("DURATION").isPresent(), read.toString());

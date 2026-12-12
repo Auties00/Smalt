@@ -491,20 +491,35 @@ public final class TiffEncoder {
      * @return the page, then its levels from the largest to the smallest
      */
     private List<Encoded> encodeLevels(Picture picture, TiffEncoderOptions pageOptions)
-            throws MediaException
-            {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var levels = new ArrayList<Encoded>();
         var page = Samples.of(picture, pageOptions, little);
         levels.add(new Encoded(page, compress(page, pageOptions), false));
         var count = levelCount(picture.width(), picture.height(), pageOptions);
         var level = picture;
         for (var i = 0; i < count && (level.width() > 1 || level.height() > 1); i++) {
-            level = ImageOps.resize(level, (level.width() + 1) / 2, (level.height() + 1) / 2,
-                    pageOptions.overviewFilter());
+            level = halved(level, pageOptions);
             var samples = Samples.of(level, pageOptions, little);
             levels.add(new Encoded(samples, compress(samples, pageOptions), true));
         }
         return levels;
+    }
+
+    /**
+     * Returns the next reduced-resolution level of a page: the picture halved, rounding up.
+     *
+     * @param level the larger level
+     * @param pageOptions the settings of the page
+     * @return the smaller level
+     */
+    private static Picture halved(Picture level, TiffEncoderOptions pageOptions) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
+        try {
+            return ImageOps.resize(level, (level.width() + 1) / 2, (level.height() + 1) / 2,
+                    pageOptions.overviewFilter());
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("a smaller picture is not bounded by the limits", exception);
+        }
     }
 
     /**
@@ -1720,7 +1735,7 @@ public final class TiffEncoder {
      * @param pageOptions the settings of the page
      * @return the compressed chunks
      */
-    private Chunks compress(Samples page, TiffEncoderOptions pageOptions) throws MediaException {
+    private Chunks compress(Samples page, TiffEncoderOptions pageOptions) {
         var compression = pageOptions.compression();
         var tiled = pageOptions.tileWidth().isPresent();
         var codec = compression == TiffCompression.JPEG;
@@ -1803,8 +1818,7 @@ public final class TiffEncoder {
                     case LZW -> lzw.encode(chunk, 0, chunk.length);
                     case DEFLATE -> ZlibDeflater.zlib(chunk, 0, chunk.length, pageOptions.compressionLevel());
                     case JPEG -> generalJpeg ? jpegStream(chunk, units, rows, page, jpegStreamOptions)
-                            : JpegWriter.encodeAbbreviated(rgba(chunk, units, rows, page.channels()), jpeg.quality(),
-                            page.jpeg(), jpeg.optimizeHuffman(), jpeg.restartInterval());
+                            : abbreviatedJpeg(rgba(chunk, units, rows, page.channels()), page.jpeg(), jpeg);
                     default -> chunk;
                 };
             }
@@ -1841,8 +1855,7 @@ public final class TiffEncoder {
      * @param options the settings of the streams
      * @return the stream
      */
-    private byte[] jpegStream(byte[] chunk, int width, int rows, Samples page, JpegEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    private byte[] jpegStream(byte[] chunk, int width, int rows, Samples page, JpegEncoderOptions options) {
         var channels = page.channels();
         var count = width * rows * channels;
         var cmyk = page.photometric() == 5;
@@ -1867,7 +1880,30 @@ public final class TiffEncoder {
         } else {
             picture = rgba(chunk, width, rows, channels);
         }
-        return withoutApplicationSegments(JpegEncoding.encode(picture, options));
+        try {
+            return withoutApplicationSegments(JpegEncoding.encode(picture, options));
+        } catch (MediaException.Unsupported | MediaException.CapacityExceeded exception) {
+            throw new AssertionError("a strip of RGB or CMYK samples is coded as it is, without metadata or a color"
+                    + " profile", exception);
+        }
+    }
+
+    /**
+     * Codes one strip or tile of a Y'CbCr page as an abbreviated JPEG stream, whose tables the page's
+     * {@code JPEGTables} field holds.
+     *
+     * @param picture the samples of the strip or tile
+     * @param format the subsampling of the page
+     * @param jpeg the JPEG settings of the page
+     * @return the stream
+     */
+    private static byte[] abbreviatedJpeg(RgbaPicture picture, ChromaFormat format, JpegEncoderOptions jpeg) {
+        try {
+            return JpegWriter.encodeAbbreviated(picture, jpeg.quality(), format, jpeg.optimizeHuffman(),
+                    jpeg.restartInterval());
+        } catch (MediaException.Unsupported | MediaException.CapacityExceeded exception) {
+            throw new AssertionError("an RGBA strip is coded as it is, without a color profile", exception);
+        }
     }
 
     /**

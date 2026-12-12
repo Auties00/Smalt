@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc.encoder;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -424,7 +425,7 @@ class HevcEncoderFieldSeiTest {
 
         @Test
         @DisplayName("odd frame heights and interlaced still pictures are rejected")
-        void validation() {
+        void validation() throws MediaException.LimitExceeded {
             var options = HevcEncoderOptions.builder().fieldOrder(FieldOrder.TOP_FIRST).build();
             assertThrows(IllegalArgumentException.class, () -> new HevcEncoder(32, 17, options));
             assertThrows(IllegalArgumentException.class, () -> HevcEncoderOptions.forStillPicture().toBuilder()

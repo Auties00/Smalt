@@ -84,7 +84,7 @@ class Djpeg12ConformanceTest {
     @MethodSource("cases")
     @DisplayName("the coefficients transformed and converted like libjpeg match djpeg -dct int bit for bit")
     void matchesDjpeg(String file, String layout, String mode, int restart, int scaleShift, String md5)
-            throws IOException {
+            throws IOException, MediaException {
         assertEquals(md5, md5(DjpegEmulator.decode(resource(file), scaleShift)));
     }
 
@@ -92,7 +92,7 @@ class Djpeg12ConformanceTest {
     @MethodSource("cases")
     @DisplayName("the public decoder's 16-bit output matches djpeg where it scales every component alike")
     void publicDecoder(String file, String layout, String mode, int restart, int scaleShift, String md5)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var data = resource(file);
         var reader = new JpegReader(data, 0, data.length, MediaLimits.DEFAULT);
         var frame = reader.readHeaders();
@@ -148,7 +148,7 @@ class Djpeg12ConformanceTest {
     @MethodSource("cases")
     @DisplayName("the 8-bit decode holds the 12-bit samples rounded to 8 bits")
     void eightBit(String file, String layout, String mode, int restart, int scaleShift, String md5) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         if (restart != 0) {
             return;
         }
@@ -188,7 +188,7 @@ class Djpeg12ConformanceTest {
 
     @Test
     @DisplayName("decodes libjpeg-turbo's 12-bit monkey12.jpg as djpeg -dct int does, with its ICC profile")
-    void monkey12() throws IOException, InterruptedException {
+    void monkey12() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         // libjpeg-turbo 3.2.1's testimages/monkey12.jpg: 12-bit DCT with an embedded ICC profile
         var data = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(
                 "ljt-monkey12.jpg"));
@@ -207,7 +207,7 @@ class Djpeg12ConformanceTest {
 
     @Test
     @DisplayName("components no scan codes decode to mid-gray at both depths")
-    void unscannedComponents() {
+    void unscannedComponents() throws MediaException {
         var planes = new byte[][]{JpegStreamTest.plane(24, 16, 1), JpegStreamTest.plane(24, 16, 2), JpegStreamTest.plane(24, 16, 3)};
         var writer = TestJpegWriter.fromPlanes(24, 16, new int[]{1, 2, 3}, new int[]{1, 1, 1}, new int[]{1, 1, 1}, planes, 90);
         writer.precision = 12;
@@ -227,7 +227,7 @@ class Djpeg12ConformanceTest {
 
     @Test
     @DisplayName("wide planes are only for 12-bit frames, and each kind of plane has its own accessor")
-    void planeKinds() throws IOException {
+    void planeKinds() throws IOException, MediaException {
         var eight = TestJpegWriter.fromPlanes(8, 8, new int[]{1}, new int[]{1}, new int[]{1},
                 new byte[][]{JpegStreamTest.plane(8, 8, 0)}, 90).sequential(new int[]{0});
         assertThrows(IllegalStateException.class, () -> new JpegReader(eight, 0, eight.length, MediaLimits.DEFAULT)
@@ -258,7 +258,7 @@ class Djpeg12ConformanceTest {
 
     @Test
     @DisplayName("the q100 synthetic pattern reaches 12-bit magnitude categories beyond the 8-bit range")
-    void largeCoefficients() throws IOException {
+    void largeCoefficients() throws IOException, MediaException {
         var data = resource("64x48-yuv444-baseline-q100.jpg");
         var coefficients = new JpegReader(data, 0, data.length, MediaLimits.DEFAULT).decodeCoefficients();
         var largest = 0;

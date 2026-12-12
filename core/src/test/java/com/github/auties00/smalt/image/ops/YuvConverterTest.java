@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -68,7 +69,8 @@ class YuvConverterTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("inputs")
         @DisplayName("gives the samples of ImageOps.toYuv and reuses its picture for the next one of the size")
-        void matchesImageOps(String name, Supplier<Picture> pictures) {
+        void matchesImageOps(String name, Supplier<Picture> pictures) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var converter = YuvConverter.create(ChromaFormat.YUV420, ColorInfo.BT601_LIMITED);
             var first = pictures.get();
             var converted = converter.convert(first);
@@ -81,7 +83,7 @@ class YuvConverterTest {
 
         @Test
         @DisplayName("gives the samples of ImageOps.toYuv with alpha-weighted downsampling")
-        void downsampling() {
+        void downsampling() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var converter = YuvConverter.create(ChromaFormat.YUV420, ColorInfo.JPEG, ChromaDownsampling.ALPHA_WEIGHTED);
             assertEquals(ChromaDownsampling.ALPHA_WEIGHTED, converter.downsampling());
             var picture = rgba(true);
@@ -91,7 +93,7 @@ class YuvConverterTest {
 
         @Test
         @DisplayName("returns a picture already in its layout and color unchanged")
-        void passesThrough() {
+        void passesThrough() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var converter = YuvConverter.create(ChromaFormat.YUV420, ColorInfo.BT601_LIMITED);
             assertEquals(ChromaFormat.YUV420, converter.chromaFormat());
             assertEquals(ColorInfo.BT601_LIMITED, converter.color());
@@ -101,7 +103,7 @@ class YuvConverterTest {
 
         @Test
         @DisplayName("allocates new pictures for a new size")
-        void newSize() {
+        void newSize() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var converter = YuvConverter.create(ChromaFormat.YUV420, ColorInfo.BT601_LIMITED);
             var small = converter.convert(yuv(ChromaFormat.YUV420, false, BT709));
             var large = yuv(ChromaFormat.YUV420, false, BT709, 66, 40);
@@ -115,7 +117,7 @@ class YuvConverterTest {
 
         @Test
         @DisplayName("rejects null arguments and unsupported matrices")
-        void rejects() {
+        void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             assertThrows(NullPointerException.class, () -> YuvConverter.create(null, BT709));
             assertThrows(NullPointerException.class, () -> YuvConverter.create(ChromaFormat.YUV420, null));
             assertThrows(NullPointerException.class,
@@ -153,7 +155,8 @@ class YuvConverterTest {
         @ParameterizedTest(name = "{0} {1} -> {2}")
         @MethodSource("pairs")
         @DisplayName("stays within one code value of the conversion through RGBA for uniform colors")
-        void uniform(ChromaFormat format, ColorInfo from, ColorInfo to) {
+        void uniform(ChromaFormat format, ColorInfo from, ColorInfo to) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var converter = YuvConverter.create(format, to);
             for (var argb : colors()) {
                 var source = ImageOps.toYuv(filled(argb, 6, 4), format, from);
@@ -167,7 +170,7 @@ class YuvConverterTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"YUV420", "YUV422", "YUV444"})
         @DisplayName("stays close to the conversion through RGBA on a smooth picture and keeps alpha")
-        void smooth(ChromaFormat format) {
+        void smooth(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = ImageOps.toYuv(Pictures.smoothRgba(41, 27, true), format, BT709);
             var expected = ImageOps.toYuv(ImageOps.toRgba(source), format, ColorInfo.JPEG);
             var actual = YuvConverter.create(format, ColorInfo.JPEG).convert(source);
@@ -179,7 +182,7 @@ class YuvConverterTest {
 
         @Test
         @DisplayName("treats an unspecified matrix as BT.601 and a BT.470 BG one as the same matrix")
-        void aliases() {
+        void aliases() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = ImageOps.toYuv(Pictures.smoothRgba(20, 12, false), ChromaFormat.YUV420, BT709);
             var bt601 = ImageOps.toYuv(source, ChromaFormat.YUV420, ColorInfo.BT601_LIMITED);
             var unspecified = ImageOps.toYuv(source, ChromaFormat.YUV420, color(MatrixCoefficients.UNSPECIFIED,
@@ -192,7 +195,7 @@ class YuvConverterTest {
 
         @Test
         @DisplayName("keeps the conversion through RGBA for the identity matrix")
-        void identity() {
+        void identity() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = ImageOps.toYuv(Pictures.smoothRgba(20, 12, false), ChromaFormat.YUV444, BT709);
             var gbr = color(MatrixCoefficients.IDENTITY, ColorRange.FULL);
             assertArrayEquals(Pictures.raw(ImageOps.toYuv(ImageOps.toRgba(source), ChromaFormat.YUV444, gbr)),
@@ -201,7 +204,7 @@ class YuvConverterTest {
 
         @Test
         @DisplayName("reuses its result for a stream of pictures of one size")
-        void reused() {
+        void reused() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var converter = YuvConverter.create(ChromaFormat.YUV420, ColorInfo.BT601_LIMITED);
             var first = converter.convert(yuv(ChromaFormat.YUV420, false, BT709));
             var second = yuv(ChromaFormat.YUV420, false, BT709);

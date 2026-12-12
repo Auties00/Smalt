@@ -24,7 +24,7 @@ public final class ValueContract {
      * @param variants values each differing from the base in exactly one component
      * @param <T> the value type
      */
-    public static <T> void check(Supplier<? extends T> base, List<? extends T> variants) {
+    public static <T> void check(Throwing.Supplier<? extends T> base, List<? extends T> variants) throws Exception {
         var first = base.get();
         var second = base.get();
         assertEquals(first, first);

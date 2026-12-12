@@ -32,7 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("sample transform")
 class HeifSampleTransformTest {
-    private static HeifSampleTransform parse(int inputs, int bitDepthCode, long... tokens) {
+    private static HeifSampleTransform parse(int inputs, int bitDepthCode, long... tokens)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         return HeifSampleTransform.parse(HeifBuilder.sato(bitDepthCode, tokens), inputs);
     }
 
@@ -41,7 +42,8 @@ class HeifSampleTransformTest {
     }
 
     /** Evaluates {@code L op R} or {@code op L} on 32-bit intermediates, from constants. */
-    private static long operate(int operator, long... operands) {
+    private static long operate(int operator, long... operands) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var tokens = new long[operands.length * 2 + 1];
         for (var i = 0; i < operands.length; i++) {
             tokens[2 * i + 1] = operands[i];
@@ -60,7 +62,8 @@ class HeifSampleTransformTest {
                 "67, 2147483647, 30"
         })
         @DisplayName("unary operators: negation, absolute value, not and the most significant bit")
-        void unary(int operator, long operand, long expected) {
+        void unary(int operator, long operand, long expected) throws MediaException.Malformed,
+                MediaException.Unsupported.Feature {
             assertEquals(expected, operate(operator, operand));
         }
 
@@ -78,13 +81,14 @@ class HeifSampleTransformTest {
                 "136, 3, -4, -4", "137, 3, -4, 3"
         })
         @DisplayName("binary operators, saturating at the 32-bit bounds")
-        void binary(int operator, long left, long right, long expected) {
+        void binary(int operator, long left, long right, long expected) throws MediaException.Malformed,
+                MediaException.Unsupported.Feature {
             assertEquals(expected, operate(operator, left, right));
         }
 
         @Test
         @DisplayName("evaluate libavif's bit depth extension recipes over input samples")
-        void recipes() {
+        void recipes() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             // (base << 8) | hidden, base << 4 + hidden >> 4, base << 4 + hidden - 128
             var eightEight = parse(2, 2, 0, 256, 1, 130, 2, 133);
             var twelveFour = parse(2, 2, 0, 16, 1, 130, 2, 0, 16, 131, 128);
@@ -106,7 +110,7 @@ class HeifSampleTransformTest {
     class Widths {
         @Test
         @DisplayName("8-bit intermediates saturate operands, inputs and results at -128 and 127")
-        void eight() {
+        void eight() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             assertEquals(127, evaluate(parse(1, 0, 0, 100, 0, 100, 128)));
             assertEquals(-128, evaluate(parse(1, 0, 0, -100, 0, 100, 129)));
             assertEquals(127, evaluate(parse(1, 0, 1), 200));
@@ -116,7 +120,7 @@ class HeifSampleTransformTest {
 
         @Test
         @DisplayName("16-bit intermediates saturate at -32768 and 32767 and read 16-bit constants")
-        void sixteen() {
+        void sixteen() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             assertEquals(32767, evaluate(parse(1, 1, 0, 30000, 0, 10000, 128)));
             assertEquals(-32768, evaluate(parse(1, 1, 0, -300, 0, 300, 130)));
             assertEquals(-2, evaluate(parse(1, 1, 0, 0xFFFE)));
@@ -125,7 +129,7 @@ class HeifSampleTransformTest {
 
         @Test
         @DisplayName("64-bit intermediates saturate at the long bounds without overflowing")
-        void sixtyFour() {
+        void sixtyFour() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             assertEquals(Long.MAX_VALUE, evaluate(parse(1, 3, 0, Long.MAX_VALUE, 0, 1, 128)));
             assertEquals(Long.MIN_VALUE, evaluate(parse(1, 3, 0, Long.MIN_VALUE, 0, 1, 129)));
             assertEquals(Long.MAX_VALUE, evaluate(parse(1, 3, 0, 1L << 40, 0, 1L << 40, 130)));
@@ -188,7 +192,7 @@ class HeifSampleTransformTest {
 
         @Test
         @DisplayName("an expression reads the inputs it names, numbered from 1")
-        void inputs() {
+        void inputs() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var transform = parse(3, 2, 3, 1, 129);
             assertEquals(3, transform.inputs());
             assertEquals(30 - 10, evaluate(transform, 10, 20, 30));
@@ -231,7 +235,7 @@ class HeifSampleTransformTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"YUV420", "YUV422", "YUV444"})
         @DisplayName("compute every plane, alpha included, from the samples at the same position")
-        void planes(ChromaFormat format) {
+        void planes(ChromaFormat format) throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var random = new Random(7);
             var base = random16(random, 37, 21, format, 12, true);
             var hidden = random8(random, 37, 21, format, true);
@@ -256,7 +260,7 @@ class HeifSampleTransformTest {
 
         @Test
         @DisplayName("clamp to the output depth, and to the limited range of the luma and chroma planes on request")
-        void clamping() {
+        void clamping() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var random = new Random(11);
             var input = random8(random, 16, 16, ChromaFormat.YUV420, true);
             var transform = parse(1, 2, 0, 256, 1, 130);
@@ -281,7 +285,7 @@ class HeifSampleTransformTest {
 
         @Test
         @DisplayName("produce the same planes on any number of helper bands")
-        void deterministic() {
+        void deterministic() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var random = new Random(3);
             var a = random16(random, 640, 480, ChromaFormat.MONOCHROME, 12, false);
             var b = random16(random, 640, 480, ChromaFormat.MONOCHROME, 12, false);
@@ -295,7 +299,7 @@ class HeifSampleTransformTest {
 
         @Test
         @DisplayName("reject inputs that differ in size, layout or alpha, or that are not planar")
-        void mismatched() {
+        void mismatched() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var random = new Random(5);
             var transform = parse(2, 2, 1, 2, 128);
             var base = random8(random, 16, 16, ChromaFormat.YUV420, false);

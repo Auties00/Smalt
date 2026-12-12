@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -347,7 +348,7 @@ class ReferenceDecodeTest {
     private record Samples(float[] samples, int channels) {
     }
 
-    private static Samples smaltAudio(Path file) throws IOException, InterruptedException {
+    private static Samples smaltAudio(Path file) throws IOException, MediaException, InterruptedException {
         var samples = new ArrayList<float[]>();
         var total = 0;
         int channels;

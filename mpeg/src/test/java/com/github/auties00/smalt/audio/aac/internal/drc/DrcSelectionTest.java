@@ -102,11 +102,11 @@ class DrcSelectionTest {
             return info;
         }
 
-        DrcSelection.Output run() {
+        DrcSelection.Output run() throws MediaException.Malformed {
             return run(DrcSelection.SUBBAND_DOMAIN_MODE_OFF);
         }
 
-        DrcSelection.Output run(int subbandDomainMode) {
+        DrcSelection.Output run(int subbandDomainMode) throws MediaException.Malformed {
             DrcParser.generateDrcInstructionsForDrcOff(config);
             selection = new DrcSelection(params, subbandDomainMode);
             selection.process(config, loudness);
@@ -149,7 +149,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("keeps the base layout of the configuration across selections")
-    void reselection() {
+    void reselection() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.config.channelLayout.layoutSignalingPresent = 1;
         fixture.config.channelLayout.definedLayout = 2;
@@ -165,7 +165,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("maps a target layout request to its downmix, the downmix matrix and the downmix peak")
-    void layoutRequest() {
+    void layoutRequest() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.downmix(1, 1, 1, 1.0f, 1.0f);
         fixture.params.targetConfigRequestType = 1;
@@ -185,7 +185,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("takes the downmix peak from the base layout loudness information")
-    void downmixPeakFromBaseLayout() {
+    void downmixPeakFromBaseLayout() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.downmix(1, 1, 1, 1.0f, 1.0f);
         var info = fixture.info(0, ID_FOR_BASE_LAYOUT);
@@ -202,7 +202,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "{0} channels")
     @CsvSource({"2,0,2", "1,1,1", "6,0,2"})
     @DisplayName("maps a channel count request to the base layout or a downmix")
-    void channelCountRequest(int requested, int downmixId, int channels) {
+    void channelCountRequest(int requested, int downmixId, int channels) throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.downmix(1, 1, 3);
         fixture.params.targetConfigRequestType = 2;
@@ -215,7 +215,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("requests at most fifteen downmixes of the requested layout")
-    void downmixRequestLimit() {
+    void downmixRequestLimit() throws MediaException.Malformed {
         var fixture = new Fixture();
         for (var id = 1; id <= 16; id++) {
             fixture.downmix(id, 1, 1);
@@ -249,7 +249,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("adds the fading set to the selected set")
-    void fading() {
+    void fading() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         fixture.set(2, EFFECT_BIT_FADE, ID_FOR_ANY_DOWNMIX);
@@ -261,7 +261,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("ignores the fading set in album mode")
-    void fadingInAlbumMode() {
+    void fadingInAlbumMode() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         fixture.set(2, EFFECT_BIT_FADE, ID_FOR_ANY_DOWNMIX);
@@ -281,7 +281,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("replaces the fading set with a ducking set, which applies before any downmix")
-    void ducking() {
+    void ducking() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(2, EFFECT_BIT_FADE, ID_FOR_ANY_DOWNMIX);
         var duck = fixture.set(3, EFFECT_BIT_DUCK_SELF, 5, ID_FOR_BASE_LAYOUT);
@@ -293,7 +293,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("selects a set together with the set it depends on")
-    void dependentSet() {
+    void dependentSet() throws MediaException.Malformed {
         var fixture = new Fixture();
         var base = fixture.set(1, EFFECT_BIT_GENERAL_COMPR);
         base.noIndependentUse = 1;
@@ -307,7 +307,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("ignores the clipping set a set depends on when matching the DRC characteristic")
-    void dependentClippingSet() {
+    void dependentClippingSet() throws MediaException.Malformed {
         var fixture = new Fixture();
         var clipping = fixture.set(5, EFFECT_BIT_CLIPPING);
         clipping.noIndependentUse = 1;
@@ -362,7 +362,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "{0} bands supported")
     @CsvSource({"4,3", "2,2"})
     @DisplayName("permits only the sets whose gain sets have the bands the decoder supports")
-    void bandLimit(int supported, int expected) {
+    void bandLimit(int supported, int expected) throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(2, EFFECT_BIT_NIGHT);
         fixture.set(3, EFFECT_BIT_NIGHT).gainSetIndexForChannelGroup[0] = 1;
@@ -374,7 +374,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "{0} bands supported")
     @CsvSource({"4,4", "2,2"})
     @DisplayName("counts the bands of the set a set depends on")
-    void dependentBandLimit(int supported, int expected) {
+    void dependentBandLimit(int supported, int expected) throws MediaException.Malformed {
         var fixture = new Fixture();
         var wide = fixture.set(1, EFFECT_BIT_GENERAL_COMPR);
         wide.noIndependentUse = 1;
@@ -411,7 +411,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "{0} Hz")
     @CsvSource({"48000,3", "1536000,2"})
     @DisplayName("permits only the sets whose complexity the decoder supports at the sample rate")
-    void complexityLimit(int sampleRate, int expected) {
+    void complexityLimit(int sampleRate, int expected) throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.config.sampleRate = sampleRate;
         fixture.set(2, EFFECT_BIT_NIGHT);
@@ -440,7 +440,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("drops a set that requires an equalizer the decoder cannot run with it")
-    void complexityDropsSet() {
+    void complexityDropsSet() throws MediaException.Malformed {
         var output = costlyEqualizer(true).run();
         assertEquals(0, output.numSelectedDrcSets);
         assertEquals(1, output.selectedEqSetIds[0]);
@@ -448,14 +448,14 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("keeps a set that runs without its equalizer when both exceed the decoder")
-    void complexityKeepsSet() {
+    void complexityKeepsSet() throws MediaException.Malformed {
         var output = costlyEqualizer(false).run();
         assertArrayEquals(new int[]{1}, selected(output));
     }
 
     @Test
     @DisplayName("selects an equalizer with the equalizer it depends on, and one applied to the downmix")
-    void dependentEqualizer() {
+    void dependentEqualizer() throws MediaException.Malformed {
         var fixture = new Fixture();
         var downmixEq = fixture.eq(1, 1, new int[]{ID_FOR_ANY_DOWNMIX}, new int[]{ID_FOR_ANY_DRC});
         downmixEq.noIndependentEqUse = 1;
@@ -472,7 +472,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("matches equalizers to the selected set and the requested purpose")
-    void equalizerWithSet() {
+    void equalizerWithSet() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         var downmixEq = fixture.eq(1, 1, new int[]{ID_FOR_ANY_DOWNMIX}, new int[]{ID_FOR_ANY_DRC});
@@ -491,7 +491,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("falls back to the default equalizer purpose when no equalizer has the requested one")
-    void equalizerPurposeFallback() {
+    void equalizerPurposeFallback() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         fixture.eq(2, 1, new int[]{ID_FOR_BASE_LAYOUT}, new int[]{1});
@@ -514,7 +514,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("selects the loudness equalizer matching the downmix, the DRC set and the equalizer")
-    void loudnessEqualizer() {
+    void loudnessEqualizer() throws MediaException.Malformed {
         var fixture = new Fixture();
         var ext = fixture.config.uniDrcConfigExt;
         ext.loudEqInstructionsCount = 3;
@@ -563,7 +563,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "method {0}")
     @CsvSource({"0,-4", "1,-4", "2,6"})
     @DisplayName("normalizes the program or the anchor loudness to the target loudness")
-    void normalization(int method, float gain) {
+    void normalization(int method, float gain) throws MediaException.Malformed {
         var fixture = normalized();
         fixture.params.loudnessMeasurementMethod = method;
         var output = fixture.run();
@@ -575,7 +575,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("uses the other loudness method when the requested one is missing")
-    void normalizationMethodFallback() {
+    void normalizationMethodFallback() throws MediaException.Malformed {
         var fixture = new Fixture();
         var info = fixture.info(0, ID_FOR_BASE_LAYOUT);
         measure(info, METHOD_DEFINITION_PROGRAM_LOUDNESS, -21, MEASUREMENT_SYSTEM_BS_1770_4);
@@ -586,7 +586,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("limits and modifies the normalization gain as requested")
-    void normalizationGainLimits() {
+    void normalizationGainLimits() throws MediaException.Malformed {
         var fixture = normalized();
         fixture.params.loudnessMeasurementMethod = 2;
         fixture.params.loudnessNormalizationGainDbMax = 2;
@@ -597,7 +597,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "system {0}")
     @CsvSource({"0,-4", "1,-4", "2,6", "3,-4", "4,-4", "5,-4", "6,-4", "7,-4", "8,6"})
     @DisplayName("prefers the measurement system the playback system requests")
-    void measurementSystem(int system, float gain) {
+    void measurementSystem(int system, float gain) throws MediaException.Malformed {
         var fixture = new Fixture();
         var info = fixture.info(0, ID_FOR_BASE_LAYOUT);
         measure(info, METHOD_DEFINITION_PROGRAM_LOUDNESS, -20, MEASUREMENT_SYSTEM_BS_1770_4);
@@ -611,7 +611,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "cut-off {0} Hz, pre-processed loudness {1}")
     @CsvSource({"500,-23,-1", "260,-23,-2.5", "10,-23,-4", "2000,-23,-1", "500,NaN,-2"})
     @DisplayName("adjusts the loudness for the high-pass pre-processing of the playback device")
-    void preprocessing(float cutoff, float preprocessed, float gain) {
+    void preprocessing(float cutoff, float preprocessed, float gain) throws MediaException.Malformed {
         var fixture = new Fixture();
         var info = fixture.info(0, ID_FOR_BASE_LAYOUT);
         measure(info, METHOD_DEFINITION_PROGRAM_LOUDNESS, -20, MEASUREMENT_SYSTEM_BS_1770_4);
@@ -638,7 +638,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("normalizes the album loudness in album mode")
-    void albumLoudness() {
+    void albumLoudness() throws MediaException.Malformed {
         var fixture = normalized();
         var album = fixture.album(0, ID_FOR_BASE_LAYOUT);
         measure(album, METHOD_DEFINITION_PROGRAM_LOUDNESS, -18, MEASUREMENT_SYSTEM_BS_1770_4);
@@ -651,7 +651,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("takes the sample peak when no true peak is given")
-    void samplePeak() {
+    void samplePeak() throws MediaException.Malformed {
         var fixture = new Fixture();
         var info = fixture.info(0, ID_FOR_BASE_LAYOUT);
         info.samplePeakLevelPresent = 1;
@@ -664,7 +664,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("takes the peak of a DRC set from its limiter peak target")
-    void limiterPeak() {
+    void limiterPeak() throws MediaException.Malformed {
         var fixture = normalized();
         fixture.loudness.loudnessInfo[0].truePeakLevelPresent = 0;
         var set = fixture.set(1, EFFECT_BIT_NIGHT);
@@ -678,7 +678,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("restricts the selection to sets with album loudness in album mode")
-    void albumRestriction() {
+    void albumRestriction() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         fixture.set(2, EFFECT_BIT_NIGHT);
@@ -696,7 +696,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("selects no compression when DRC is on without a request")
-    void noRequest() {
+    void noRequest() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         fixture.params.dynamicRangeControlOn = 1;
@@ -705,7 +705,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("falls back to the requested effect after the desired one")
-    void effectFallback() {
+    void effectFallback() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_LIMITED);
         fixture.requestEffects(DrcSelection.EFFECT_TYPE_REQUESTED_NIGHT, DrcSelection.EFFECT_TYPE_REQUESTED_LIMITED);
@@ -714,7 +714,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("selects no compression on an explicit request for none")
-    void noneRequested() {
+    void noneRequested() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         fixture.requestEffects(DrcSelection.EFFECT_TYPE_REQUESTED_NONE);
@@ -777,7 +777,8 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "measurement {0}, album {1}, range {2}: {3} to {4}")
     @CsvSource({"0,0,0,10,0,1", "1,0,0,14,0,2", "2,0,1,7,9,1", "0,0,1,12,20,2", "0,1,0,10,0,2", "0,0,1,30,40,0"})
     @DisplayName("selects the set whose peak to average loudness ratio matches the request")
-    void dynamicRangeRequest(int measurement, int album, int range, float value, float max, int expected) {
+    void dynamicRangeRequest(int measurement, int album, int range, float value, float max, int expected)
+            throws MediaException.Malformed {
         var fixture = dynamicRange();
         fixture.params.albumMode = album;
         fixture.params.dynamicRangeMeasurementRequestType[0] = measurement;
@@ -804,7 +805,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "characteristic {0}")
     @CsvSource({"3,1", "7,2", "1,1", "11,2"})
     @DisplayName("selects the set whose gain characteristics match the requested characteristic")
-    void characteristicRequest(int characteristic, int expected) {
+    void characteristicRequest(int characteristic, int expected) throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         fixture.set(2, EFFECT_BIT_NIGHT).gainSetIndexForChannelGroup[0] = 1;
@@ -837,7 +838,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("ignores a characteristic request without coefficients, which leaves no compression preferred")
-    void characteristicWithoutCoefficients() {
+    void characteristicWithoutCoefficients() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.config.drcCoefficientsUniDrcCount = 0;
         fixture.set(1, EFFECT_BIT_NIGHT);
@@ -849,7 +850,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("prefers the set with the lowest upper target loudness covering the target")
-    void targetLoudness() {
+    void targetLoudness() throws MediaException.Malformed {
         var fixture = new Fixture();
         int[][] ranges = {{1, -20, -40}, {2, -10, -20}, {3, -15, -40}};
         for (var range : ranges) {
@@ -867,7 +868,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("prefers a set without a target loudness over one whose range covers the target")
-    void targetLoudnessAgainstPlainSet() {
+    void targetLoudnessAgainstPlainSet() throws MediaException.Malformed {
         var fixture = new Fixture();
         var ranged = fixture.set(1, EFFECT_BIT_NIGHT);
         ranged.drcSetTargetLoudnessPresent = 1;
@@ -881,7 +882,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("matches every target loudness range when loudness normalization is off")
-    void targetLoudnessWithoutNormalization() {
+    void targetLoudnessWithoutNormalization() throws MediaException.Malformed {
         var fixture = new Fixture();
         for (var id = 1; id <= 2; id++) {
             var set = fixture.set(id, EFFECT_BIT_NIGHT);
@@ -908,7 +909,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("costs equalizers and downmix coefficients of the subband domain, which ignores the band limit")
-    void subbandDomain() {
+    void subbandDomain() throws MediaException.Malformed {
         var output = costlyEqualizer(true).run(1);
         assertArrayEquals(new int[]{1}, selected(output), "the subband equalizer fits beside the set");
         assertEquals(1, output.selectedEqSetIds[0]);
@@ -927,7 +928,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("counts the channels of dependent sets after a first selection")
-    void dependentChannelsOnReselection() {
+    void dependentChannelsOnReselection() throws MediaException.Malformed {
         var fixture = new Fixture();
         var base = fixture.set(1, EFFECT_BIT_GENERAL_COMPR);
         base.noIndependentUse = 1;
@@ -965,7 +966,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("lowers the normalization gain of the candidates with the lowest peak when every one would clip")
-    void everyCandidateClips() {
+    void everyCandidateClips() throws MediaException.Malformed {
         var fixture = loud();
         var set = fixture.set(1, EFFECT_BIT_NIGHT);
         set.limiterPeakTargetPresent = 1;
@@ -979,7 +980,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("keeps a clipping set whose target loudness range covers the target and whose peak is explicit")
-    void explicitPeakWithTargetLoudness() {
+    void explicitPeakWithTargetLoudness() throws MediaException.Malformed {
         var fixture = loud();
         var set = fixture.set(3, EFFECT_BIT_NIGHT);
         set.limiterPeakTargetPresent = 1;
@@ -996,7 +997,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("takes the limiter peak of a set that requires an equalizer for every equalizer it may run with")
-    void limiterPeakWithEqualizers() {
+    void limiterPeakWithEqualizers() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.config.sampleRate = 48000 * 32;
         var set = fixture.set(1, EFFECT_BIT_NIGHT);
@@ -1019,7 +1020,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("skips a set requiring an equalizer when the loudness information names one the decoder lacks")
-    void requiredEqualizerMissing() {
+    void requiredEqualizerMissing() throws MediaException.Malformed {
         var fixture = new Fixture();
         var info = fixture.info(0, ID_FOR_BASE_LAYOUT);
         info.eqSetId = 9;
@@ -1032,7 +1033,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("adds the last ducking set to a selection under DRC")
-    void duckingUnderDrc() {
+    void duckingUnderDrc() throws MediaException.Malformed {
         var fixture = new Fixture();
         fixture.set(1, EFFECT_BIT_NIGHT);
         fixture.set(2, EFFECT_BIT_DUCK_OTHER);
@@ -1044,7 +1045,7 @@ class DrcSelectionTest {
     @ParameterizedTest(name = "album downmix {0}")
     @CsvSource({"0,-3", "5,-1"})
     @DisplayName("adjusts the album loudness for high-pass pre-processing, or the track loudness without album data")
-    void albumPreprocessing(int albumDownmix, float gain) {
+    void albumPreprocessing(int albumDownmix, float gain) throws MediaException.Malformed {
         var fixture = new Fixture();
         var album = fixture.album(0, albumDownmix);
         measure(album, METHOD_DEFINITION_PROGRAM_LOUDNESS, -18, MEASUREMENT_SYSTEM_BS_1770_4);
@@ -1060,7 +1061,7 @@ class DrcSelectionTest {
 
     @Test
     @DisplayName("falls back to loudness information for any downmix, ignoring information without an overall loudness")
-    void anyDownmixLoudness() {
+    void anyDownmixLoudness() throws MediaException.Malformed {
         var fixture = new Fixture();
         var partial = fixture.info(0, ID_FOR_BASE_LAYOUT);
         measure(partial, METHOD_DEFINITION_MIXING_LEVEL, 70, MEASUREMENT_SYSTEM_UNKNOWN_OTHER);

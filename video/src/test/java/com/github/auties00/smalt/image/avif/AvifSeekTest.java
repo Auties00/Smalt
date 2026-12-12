@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.avif;
 
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -63,7 +64,7 @@ class AvifSeekTest {
 
     /** The samples, sync flags and configuration of the AV1 track of a sequence. */
     private record Samples(List<byte[]> data, int[] sync, byte[] config, int width, int height) {
-        static Samples of(byte[] file) throws IOException, InterruptedException {
+        static Samples of(byte[] file) throws IOException, MediaException, InterruptedException {
             var data = new ArrayList<byte[]>();
             var sync = new ArrayList<Integer>();
             try (var demuxer = new Mp4Demuxer(MediaSource.of(file))) {
@@ -128,7 +129,7 @@ class AvifSeekTest {
 
     @Test
     @DisplayName("a still image seeks as one frame shown for zero microseconds")
-    void still() throws IOException, InterruptedException {
+    void still() throws IOException, MediaException, InterruptedException {
         var builder = new HeifBuilder();
         builder.primary(AvifStructureTest.still(builder, AvifStructureTest.tile(0, 0, "yuv420p")));
         var data = builder.build();

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.video.h264.encoder.H264Profile;
 import com.github.auties00.smalt.video.h264.encoder.H264RateControl;
 import com.github.auties00.smalt.video.h264.encoder.H264EncoderSpeed;
@@ -551,7 +552,7 @@ class ComponentTest {
     class ParameterSetFields {
         @Test
         @DisplayName("write the profile, level, cropping and VUI fields readable by an independent parser")
-        void sequenceParameterSet() {
+        void sequenceParameterSet() throws MediaException.LimitExceeded {
             var config = H264Setup.of(1918, 1078, new Rational(25, 1), new Rational(1, 25),
                     H264Profile.HIGH, 0, H264RateControl.CONSTANT_QUALITY, 0, 0, 0, 26,
                     50, H264EncoderSpeed.FAST, ColorInfo.BT709_LIMITED, 1);
@@ -584,7 +585,7 @@ class ComponentTest {
 
         @Test
         @DisplayName("enable CABAC and the 8x8 transform only where the profile allows them")
-        void pictureParameterSet() {
+        void pictureParameterSet() throws MediaException.LimitExceeded {
             for (var profile : H264Profile.values()) {
                 var config = H264Setup.of(320, 240, new Rational(30, 1), new Rational(1, 30), profile, 0,
                         H264RateControl.CONSTANT_QUALITY, 0, 0, 0, 26, 30, H264EncoderSpeed.FAST,

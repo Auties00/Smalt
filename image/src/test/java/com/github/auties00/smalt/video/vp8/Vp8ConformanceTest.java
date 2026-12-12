@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -121,7 +122,7 @@ class Vp8ConformanceTest {
      * block.
      */
     private static Packet read(com.github.auties00.smalt.container.Demuxer demuxer, String name) throws IOException,
-            InterruptedException {
+            MediaException, MediaException.Malformed, InterruptedException {
         try {
             return demuxer.read();
         } catch (com.github.auties00.smalt.exception.MediaException.Malformed exception) {

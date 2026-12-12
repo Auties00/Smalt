@@ -74,7 +74,7 @@ class Mp4IntegerAtomsTest {
         return builder.build();
     }
 
-    static byte[] withIntegers() throws IOException, InterruptedException {
+    static byte[] withIntegers() throws IOException, MediaException, InterruptedException {
         return TagEditor.write(Fixtures.read(untagged()), integerTags(), TagWriteOptions.defaults());
     }
 
@@ -111,7 +111,7 @@ class Mp4IntegerAtomsTest {
 
     @Test
     @DisplayName("reads the integer atoms ffmpeg writes")
-    void readsFfmpeg() throws IOException, InterruptedException {
+    void readsFfmpeg() throws IOException, MediaException, InterruptedException {
         var file = Fixtures.ffmpeg("m4a", List.of("-f", "lavfi", "-i", TagFixtures.AUDIO), List.of("-c:a", "aac",
                 "-metadata", "media_type=2", "-metadata", "hd_video=1", "-metadata", "gapless_playback=1", "-metadata",
                 "season_number=3", "-metadata", "episode_sort=7", "-metadata", "tmpo=120"));
@@ -132,7 +132,7 @@ class Mp4IntegerAtomsTest {
 
     @Test
     @DisplayName("writes every integer atom as a big-endian type 21 integer of its width and reads it back")
-    void writesWidths() throws IOException, InterruptedException {
+    void writesWidths() throws IOException, MediaException, InterruptedException {
         var data = withIntegers();
         for (var entry : VALUES.entrySet()) {
             var atoms = Mp4Atoms.itemData(data, entry.getKey());
@@ -202,7 +202,7 @@ class Mp4IntegerAtomsTest {
     @ParameterizedTest(name = "{0}={1}")
     @CsvSource({"pgap,true,1", "pgap,NO,0", "shwm,yes,1", "tmpo,' 90 ',90", "tmpo,-32768,-32768", "rtng,127,127"})
     @DisplayName("accepts flag words for flags and trims numbers")
-    void accepts(String code, String value, String expected) throws IOException, InterruptedException {
+    void accepts(String code, String value, String expected) throws IOException, MediaException, InterruptedException {
         var data = TagEditor.write(Fixtures.read(untagged()), MediaTags.builder().set(code, value).build(),
                 TagWriteOptions.defaults());
         assertEquals(expected, TagEditor.read(MediaSource.of(data)).get(code).orElseThrow());
@@ -210,7 +210,7 @@ class Mp4IntegerAtomsTest {
 
     @Test
     @DisplayName("keeps the signedness and width of integer atoms it does not know")
-    void unknownAtoms() throws IOException, InterruptedException {
+    void unknownAtoms() throws IOException, MediaException, InterruptedException {
         var placeholders = MediaTags.builder().set("xu32", "AAAA").set("xs8a", "A").set("xu64", "AAAAAAAA")
                 .set("xs24", "AAA").set("tmpo", "1").build();
         var data = TagEditor.write(Fixtures.read(untagged()), placeholders, TagWriteOptions.defaults());
@@ -247,7 +247,7 @@ class Mp4IntegerAtomsTest {
 
     @Test
     @DisplayName("keeps a known integer atom the file stores as text when it is not a number")
-    void textStored() throws IOException, InterruptedException {
+    void textStored() throws IOException, MediaException, InterruptedException {
         var placeholders = MediaTags.builder().set("xmpo", "fast").set("xtng", "12").build();
         var data = TagEditor.write(Fixtures.read(untagged()), placeholders, TagWriteOptions.defaults());
         for (var rename : List.of(new String[]{"xmpo", "tmpo"}, new String[]{"xtng", "rtng"})) {
@@ -270,7 +270,7 @@ class Mp4IntegerAtomsTest {
 
     @Test
     @DisplayName("widens a known integer atom stored narrower than its width when a value needs it")
-    void widens() throws IOException, InterruptedException {
+    void widens() throws IOException, MediaException, InterruptedException {
         var data = TagEditor.write(Fixtures.read(untagged()), MediaTags.builder().set("xmpo", "A").build(),
                 TagWriteOptions.defaults());
         var item = Mp4Atoms.all(data, "moov/udta/meta/ilst/xmpo").getFirst();

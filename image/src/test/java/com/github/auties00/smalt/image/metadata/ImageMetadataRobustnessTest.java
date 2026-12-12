@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
  */
 @DisplayName("Image metadata robustness")
 class ImageMetadataRobustnessTest {
-    static byte[] rich(byte[] image, boolean jpeg) throws IOException, InterruptedException {
+    static byte[] rich(byte[] image, boolean jpeg) throws IOException, MediaException, InterruptedException {
         var exif = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, new ExifValue.Ascii("Ada"))
                 .with(ExifData.Directory.GPS, 0x0001, new ExifValue.Ascii("N"))
                 .with(ExifData.Directory.GPS, 0x0002, new ExifValue.Rationals(ExifValue.Type.RATIONAL, new long[]{45, 1, 2},
@@ -103,7 +103,7 @@ class ImageMetadataRobustnessTest {
         } catch (java.io.EOFException expected) {
             // a cut inside a structure ends the source
         } catch (MediaException expected) {
-            if (expected.getCause() instanceof RuntimeException cause && !(cause instanceof MediaException)) {
+            if (expected.getCause() instanceof RuntimeException cause) {
                 throw new AssertionError("an unexpected runtime exception reached the entry point", cause);
             }
         }

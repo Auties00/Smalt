@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.wav;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -46,19 +47,21 @@ class WavDescriptiveChunksTest {
         return Fixtures.read(Fixtures.tone("wav", 440, RATE, 2, 2, List.of("-c:a", "pcm_s16le")));
     }
 
-    private static Map<String, String> metadata(byte[] file) throws IOException, InterruptedException {
+    private static Map<String, String> metadata(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             return demuxer.metadata();
         }
     }
 
-    private static List<Chapter> chapters(byte[] file) throws IOException, InterruptedException {
+    private static List<Chapter> chapters(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             return demuxer.chapters();
         }
     }
 
-    private static byte[] mux(byte[] file, MediaTags tags) throws IOException, InterruptedException {
+    private static byte[] mux(byte[] file, MediaTags tags) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            InterruptedException {
         ContainerProbe.Demuxed source = MuxSupport.demux(file);
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink)) {
@@ -148,7 +151,7 @@ class WavDescriptiveChunksTest {
     class BroadcastWave {
         @Test
         @DisplayName("reads the bext chunk ffmpeg writes")
-        void ffmpegWriter() throws IOException, InterruptedException {
+        void ffmpegWriter() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.read(Fixtures.tone("wav", 440, RATE, 1, 1, List.of("-c:a", "pcm_s16le", "-write_bext",
                     "1", "-metadata", "description=Desc", "-metadata", "originator=Orig", "-metadata",
                     "originator_reference=Ref", "-metadata", "origination_date=2026-10-24", "-metadata",
@@ -167,7 +170,7 @@ class WavDescriptiveChunksTest {
 
         @Test
         @DisplayName("writes a bext chunk that ffprobe reads, version 2 loudness included")
-        void writer() throws IOException, InterruptedException {
+        void writer() throws IOException, MediaException, InterruptedException {
             var tags = MediaTags.builder().add("description", "A take").add("originator", "Smalt")
                     .add("originator_reference", "REF123").add("origination_date", "2026-10-24")
                     .add("origination_time", "08:09:10").add("time_reference", "172800000").add("umid", UMID)
@@ -196,7 +199,7 @@ class WavDescriptiveChunksTest {
 
         @Test
         @DisplayName("keeps a description longer than the bext field whole, and a second originator, in the ID3v2 chunk")
-        void overlong() throws IOException, InterruptedException {
+        void overlong() throws IOException, MediaException, InterruptedException {
             var description = "A long take description. ".repeat(20) + "End.";
             var tags = MediaTags.builder().add("description", description).add("originator", "First")
                     .add("originator", "Second").build();
@@ -231,7 +234,7 @@ class WavDescriptiveChunksTest {
     class Other {
         @Test
         @DisplayName("round trips the iXML, axml, chna and smpl keys through the muxer, the demuxer and the tag editor")
-        void roundTrip() throws IOException, InterruptedException {
+        void roundTrip() throws IOException, MediaException, InterruptedException {
             var ixml = "<?xml version=\"1.0\"?><BWFXML><PROJECT>Smalt</PROJECT><SCENE>12</SCENE></BWFXML>";
             var axml = "<ebuCoreMain><coreMetadata/></ebuCoreMain>";
             var chna = "1 ATU_00000001 AT_00010001_01 AP_00010002\n2 ATU_00000002 AT_00010002_01 AP_00010002";
@@ -264,7 +267,7 @@ class WavDescriptiveChunksTest {
 
         @Test
         @DisplayName("reads damaged cart timers, acid tempos and chna entries as values the tag editor writes back")
-        void damaged() throws IOException, InterruptedException {
+        void damaged() throws IOException, MediaException, InterruptedException {
             var cart = new byte[2048];
             // AES46-2002: post timers from byte 684, a FourCC and a sample offset each
             System.arraycopy("SEC ".getBytes(StandardCharsets.ISO_8859_1), 0, cart, 684, 4);
@@ -318,7 +321,7 @@ class WavDescriptiveChunksTest {
     class CuePoints {
         @Test
         @DisplayName("reads cue points as chapters titled by labl and ended by ltxt or the next cue point")
-        void read() throws IOException, InterruptedException {
+        void read() throws IOException, MediaException, InterruptedException {
             var file = append(plain(), cue(new int[][]{{1, 0, 0}, {2, 999, 24000}, {3, 0, 48000}, {4, 72000, 70000, 1}}),
                     adtl(label(1, "Intro"), region(1, 12000), label(3, "Ünïcode"), region(9, 100)));
             assertEquals(List.of(Chapter.of(0, micros(12000), "Intro"), Chapter.of(micros(24000), micros(48000), null),
@@ -329,7 +332,7 @@ class WavDescriptiveChunksTest {
 
         @Test
         @DisplayName("writes chapters as cue points with labels and regions the demuxer and the tag editor read back")
-        void write() throws IOException, InterruptedException {
+        void write() throws IOException, MediaException, InterruptedException {
             var chapters = List.of(Chapter.of(0, 500_000, "one"), Chapter.of(500_000, 1_250_000, null),
                     Chapter.of(1_250_000, 2_000_000, "three"));
             var tags = MediaTags.builder().chapters(chapters).add("title", "cues").build();
@@ -349,7 +352,7 @@ class WavDescriptiveChunksTest {
 
         @Test
         @DisplayName("ignores truncated cue and adtl chunks")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException, InterruptedException {
             var cue = cue(new int[][]{{1, 0, 100}, {2, 0, 200}});
             ByteBuffer.wrap(cue).order(ByteOrder.LITTLE_ENDIAN).putInt(8, 1000);
             var file = append(plain(), cue, chunk("LIST", "adtlxx".getBytes(StandardCharsets.ISO_8859_1)));

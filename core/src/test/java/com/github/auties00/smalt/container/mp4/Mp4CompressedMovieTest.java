@@ -192,14 +192,14 @@ class Mp4CompressedMovieTest {
         }
     }
 
-    private static ContainerProbe.Demuxed demux(byte[] file) throws IOException, InterruptedException {
+    private static ContainerProbe.Demuxed demux(byte[] file) throws IOException, MediaException, InterruptedException {
         return ContainerProbe.demuxAll(new Mp4Demuxer(MediaSource.of(file)));
     }
 
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("a compressed movie box demuxes like the movie box it replaces")
-    void samePackets(boolean fastStart) throws IOException, InterruptedException {
+    void samePackets(boolean fastStart) throws IOException, MediaException, InterruptedException {
         var file = fastStart ? Fixtures.read(Mp4Fixtures.h264Aac(true, List.of("-movflags", "+faststart"), "mp4"))
                 : original();
         var compressed = compress(file, Set.of("moov"));
@@ -269,7 +269,7 @@ class Mp4CompressedMovieTest {
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("tags of a compressed movie are read and written, the movie stored uncompressed")
-    void tags(boolean fastStart) throws IOException, InterruptedException {
+    void tags(boolean fastStart) throws IOException, MediaException, InterruptedException {
         var file = fastStart ? Fixtures.read(Mp4Fixtures.h264Aac(true, List.of("-movflags", "+faststart",
                 "-metadata", "artist=Smalt"), "mp4")) : Fixtures.read(Mp4Fixtures.h264Aac(true,
                 List.of("-metadata", "artist=Smalt"), "mp4"));
@@ -279,7 +279,8 @@ class Mp4CompressedMovieTest {
     }
 
     /** Writes new tags into a compressed file and checks the movie is stored uncompressed with the same packets. */
-    private static void assertRewritten(byte[] original, byte[] compressed) throws IOException, InterruptedException {
+    private static void assertRewritten(byte[] original, byte[] compressed) throws IOException, MediaException,
+            InterruptedException {
         var edited = MediaTags.builder().set(StandardTag.TITLE, "compressed").set(StandardTag.ARTIST, "Smalt").build();
         var written = TagEditor.write(compressed, edited, TagWriteOptions.builder().build());
         find(written, "moov");
@@ -292,14 +293,14 @@ class Mp4CompressedMovieTest {
 
     @Test
     @DisplayName("writing the tags of a compressed movie moves the explicit offsets of the fragments after it")
-    void tagsMoveFragments() throws IOException, InterruptedException {
+    void tagsMoveFragments() throws IOException, MediaException, InterruptedException {
         var file = explicitFragments();
         assertRewritten(file, compress(file, Set.of("moov")));
     }
 
     @Test
     @DisplayName("writing tags into the free space after a compressed movie moves the explicit offsets back")
-    void tagsInFreeSpace() throws IOException, InterruptedException {
+    void tagsInFreeSpace() throws IOException, MediaException, InterruptedException {
         var file = insertAfterMovie(explicitFragments(), box("free", new byte[64 << 10]));
         var compressed = compress(file, Set.of("moov"));
         var written = TagEditor.write(compressed, MediaTags.builder().set(StandardTag.TITLE, "compressed").build(),
@@ -310,7 +311,7 @@ class Mp4CompressedMovieTest {
 
     @Test
     @DisplayName("tags are written into a file with compressed fragments whose offsets are relative")
-    void tagsRelativeFragments() throws IOException, InterruptedException {
+    void tagsRelativeFragments() throws IOException, MediaException, InterruptedException {
         var file = sample("mp4/fragmented.mp4");
         var compressed = compress(file, Set.of("moof"));
         var written = TagEditor.write(compressed, MediaTags.builder().set(StandardTag.TITLE, "fragments").build(),
@@ -397,7 +398,7 @@ class Mp4CompressedMovieTest {
 
     @Test
     @DisplayName("a compressed segment index that runs past the end of the file is ignored")
-    void truncatedIndex() throws IOException, InterruptedException {
+    void truncatedIndex() throws IOException, MediaException, InterruptedException {
         var file = sample("mp4/fragmented.mp4");
         var compressed = compress(file, Set.of("moof"));
         var tail = box("!six", gzip(new byte[32], 0, 32));

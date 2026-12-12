@@ -75,7 +75,7 @@ class DashLiveTest {
         return Files.readAllBytes(file);
     }
 
-    private static List<Packet> packets(DashDemuxer demuxer) throws IOException, InterruptedException {
+    private static List<Packet> packets(DashDemuxer demuxer) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -90,7 +90,8 @@ class DashLiveTest {
     }
 
     /** The packets of a representation's hosted segments joined. */
-    private static List<Packet> joined(String representation) throws IOException, InterruptedException {
+    private static List<Packet> joined(String representation) throws IOException, MediaException.Malformed,
+            MediaException, InterruptedException {
         var parts = new ArrayList<SegmentSource.Part>();
         parts.add(SegmentSource.Part.of(representation + "/init.mp4"));
         for (var number = FIRST; number <= LAST; number++) {
@@ -111,7 +112,7 @@ class DashLiveTest {
      * @return the packets of each representation, by track
      */
     private static List<List<Packet>> follow(Function<String, String> edit, DashDemuxerOptions.Builder dashOptions,
-                                             List<String> fetches, Clock clock) throws IOException,
+                                             List<String> fetches, Clock clock) throws IOException, MediaException,
             InterruptedException {
         var original = new String(bytes(Conformance.vector(PREFIX + "Manifest.mpd")), StandardCharsets.UTF_8);
         assertTrue(original.contains("minimumUpdatePeriod=\"PT2S\""), original);
@@ -168,7 +169,7 @@ class DashLiveTest {
     @ParameterizedTest(name = "from the first segment: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("follows livesim2's two periods from near the live edge, or the time-shift buffer's start, to its end")
-    void periods(boolean fromFirst) throws IOException, InterruptedException {
+    void periods(boolean fromFirst) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var clock = new Clock(Instant.parse("2026-11-25T19:30:00.500Z"));
         var fetches = new ArrayList<String>();
         // three maximum segment durations behind the clock, or a time-shift buffer of six seconds: segment 497
@@ -184,7 +185,7 @@ class DashLiveTest {
 
     @Test
     @DisplayName("reloads the manifest from its Location")
-    void location() throws IOException, InterruptedException {
+    void location() throws IOException, MediaException, InterruptedException {
         var clock = new Clock(Instant.parse("2026-11-25T19:30:00.500Z"));
         var fetches = new ArrayList<String>();
         follow(text -> text.replace("<UTCTiming", "<Location>next/../Manifest2.mpd</Location><UTCTiming"),
@@ -195,7 +196,7 @@ class DashLiveTest {
 
     @Test
     @DisplayName("ends a manifest whose segments stop coming after the stall timeout")
-    void stall() throws IOException, InterruptedException {
+    void stall() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
         var files = new LinkedHashMap<String, byte[]>(sample.files());
         var manifest = """
@@ -244,7 +245,7 @@ class DashLiveTest {
 
     @Test
     @DisplayName("reloads a manifest that does not update by period when a segment carries an MPD validity event")
-    void mpdEvent() throws IOException, InterruptedException {
+    void mpdEvent() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
         var files = new LinkedHashMap<String, byte[]>(sample.files());
         assertTrue(files.containsKey("clip_video_00003.m4s"));

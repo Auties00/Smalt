@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -139,7 +140,7 @@ class AvEffectsTranscodeTest {
         return mux(MatroskaMuxer::new, raw(1, first, frames), pcm(2, Codec.PCM_S16LE, audio));
     }
 
-    static float[] samples(byte[] file) throws IOException, InterruptedException {
+    static float[] samples(byte[] file) throws IOException, MediaException, InterruptedException {
         var collected = new ArrayList<float[]>();
         var total = 0;
         try (var reader = AudioReader.open(MediaSource.of(file))) {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.task;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -52,7 +53,7 @@ class SharedPoolCodecTest {
     private static List<RgbaPicture> frames;
 
     @BeforeAll
-    static void inputs() {
+    static void inputs() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var random = new SplittableRandom(7);
         packets = new ArrayList<>();
         for (var i = 0; i < 6; i++) {
@@ -87,7 +88,7 @@ class SharedPoolCodecTest {
         }
     }
 
-    private static byte[] encodeAnimation() {
+    private static byte[] encodeAnimation() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var encoder = new WebpAnimationEncoder(256, 256, WebpAnimationEncoderOptions.lossy(70));
         for (var frame : frames) {
             encoder.addFrame(frame, 100);
@@ -115,7 +116,7 @@ class SharedPoolCodecTest {
         return crc.getValue();
     }
 
-    private static long decodeAnimation() throws IOException, InterruptedException {
+    private static long decodeAnimation() throws IOException, MediaException, InterruptedException {
         var crc = new CRC32();
         try (var reader = WebpDecoder.openAnimation(MediaSource.of(animation), ImageDecoderOptions.defaults())) {
             for (var current = reader.read(); current != null; current = reader.read()) {

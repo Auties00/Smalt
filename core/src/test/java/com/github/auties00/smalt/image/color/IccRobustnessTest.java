@@ -95,8 +95,6 @@ class IccRobustnessTest {
             }
             try {
                 exercise(data);
-            } catch (MediaException expected) {
-                // reported as documented
             } catch (RuntimeException | StackOverflowError unexpected) {
                 fail(name + " round " + round + ": " + unexpected, unexpected);
             }
@@ -125,8 +123,6 @@ class IccRobustnessTest {
         assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
             try {
                 exercise(data);
-            } catch (MediaException expected) {
-                // reported as documented
             } catch (RuntimeException | StackOverflowError unexpected) {
                 fail(name + ": " + unexpected, unexpected);
             }

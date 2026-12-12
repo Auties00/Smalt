@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.capture.VideoDevices;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -31,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MacVirtualCameraLiveTest {
     @Test
     @DisplayName("pictures written to the sink stream reach the extension's camera")
-    void feedsSink() {
+    void feedsSink() throws CaptureException {
         var setting = Skip.setting("smalt.test.macVirtualCamera", "SMALT_TEST_MAC_VIRTUAL_CAMERA");
         Skip.unlessDevice(!setting.isEmpty(), "virtual-camera", "set SMALT_TEST_MAC_VIRTUAL_CAMERA to name|WIDTHxHEIGHT");
         var parts = setting.split("\\|", 2);

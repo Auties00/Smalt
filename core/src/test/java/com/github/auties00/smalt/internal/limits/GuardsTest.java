@@ -46,7 +46,7 @@ class GuardsTest {
 
     @Test
     @DisplayName("the unlimited probe limits accept the largest sizes and keep the default entry and depth bounds")
-    void unlimited() {
+    void unlimited() throws MediaException.Malformed, MediaException.LimitExceeded {
         assertEquals(MediaLimits.builder().maxDimension(Integer.MAX_VALUE).maxPixels(Long.MAX_VALUE)
                 .maxFrames(Integer.MAX_VALUE).maxChannels(Integer.MAX_VALUE).maxBytes(Long.MAX_VALUE)
                 .build(), LimitChecks.UNLIMITED);

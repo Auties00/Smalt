@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.bmp;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.ops.Dithering;
@@ -25,7 +26,7 @@ class BmpEncoderOptionsValueTest {
 
     @Test
     @DisplayName("compare every setting")
-    void contract() {
+    void contract() throws Exception {
         ValueContract.check(() -> base().build(), List.of(
                 base().pixelFormat(BmpEncoderOptions.PixelFormat.PALETTE_4).build(),
                 base().runLength(true).build(),
@@ -39,7 +40,7 @@ class BmpEncoderOptionsValueTest {
 
     @Test
     @DisplayName("name the settings that are set, and keep them through toBuilder")
-    void text() {
+    void text() throws MediaException.Unsupported {
         var automatic = BmpEncoderOptions.builder().build();
         assertTrue(automatic.toString().contains("pixelFormat=automatic"), automatic.toString());
         assertTrue(automatic.toString().contains("headerVersion=automatic"), automatic.toString());

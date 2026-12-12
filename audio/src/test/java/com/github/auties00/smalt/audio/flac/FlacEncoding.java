@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.flac;
 
 import com.github.auties00.smalt.container.raw.RawMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -134,7 +135,9 @@ final class FlacEncoding {
     }
 
     /** Writes a native FLAC file through {@link RawMuxer}, storing the final configuration. */
-    static byte[] nativeFile(Encoded encoded, int rate) throws IOException, InterruptedException {
+    static byte[] nativeFile(Encoded encoded, int rate) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new RawMuxer(sink)) {
             muxer.addTrack(track(encoded.initialConfig(), rate));

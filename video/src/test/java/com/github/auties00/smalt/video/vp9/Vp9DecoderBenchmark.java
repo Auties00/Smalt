@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.video.vp9.internal.Vp9FrameDecoder;
@@ -82,13 +83,13 @@ public class Vp9DecoderBenchmark {
     }
 
     @Setup(Level.Trial)
-    public void setUp() throws IOException, InterruptedException {
+    public void setUp() throws IOException, MediaException, InterruptedException {
         packets = Vp9DifferentialTest.webmPackets(clip(stream));
         decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, parallel);
     }
 
     @Benchmark
-    public int decode() {
+    public int decode() throws MediaException {
         var shown = 0;
         for (var packet : packets) {
             decoder.decodePacket(packet, 0, packet.length);

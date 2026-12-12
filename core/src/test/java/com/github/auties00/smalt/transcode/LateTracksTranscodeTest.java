@@ -42,7 +42,9 @@ class LateTracksTranscodeTest {
     static final Rational OPUS = Rational.timeBaseOf(48_000);
 
     /** One Ogg link of synthetic Opus packets of 20 ms with a TOC byte and a random payload. */
-    static byte[] link(int serial, int channels, int count, long seed) throws IOException, InterruptedException {
+    static byte[] link(int serial, int channels, int count, long seed) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var track = AudioTrack.builder().id(0).codec(Codec.OPUS).timeBase(OPUS).sampleRate(48_000)
                 .layout(ChannelLayout.defaultFor(channels)).skipSamples(312).build();
         var random = new SplittableRandom(seed);
@@ -61,7 +63,8 @@ class LateTracksTranscodeTest {
     }
 
     /** A chain of three Opus links. */
-    static byte[] chain() throws IOException, InterruptedException {
+    static byte[] chain() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var output = new ByteArrayOutputStream();
         output.writeBytes(link(11, 2, 150, 1));
         output.writeBytes(link(22, 1, 100, 2));
@@ -79,7 +82,7 @@ class LateTracksTranscodeTest {
     }
 
     /** The packets of every link, in link order, as the memory read of the chain gives them. */
-    static List<List<Packet>> linkPackets(byte[] file) throws IOException, InterruptedException {
+    static List<List<Packet>> linkPackets(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             var result = new ArrayList<List<Packet>>();
             for (var ignored : demuxer.tracks()) {
@@ -143,7 +146,7 @@ class LateTracksTranscodeTest {
 
     @Test
     @DisplayName("appends the tracks an input of a merge finds while reading, with the next merged identifiers")
-    void merged() throws IOException, InterruptedException {
+    void merged() throws IOException, MediaException, InterruptedException {
         var file = chain();
         var other = link(44, 1, 60, 4);
         var expected = linkPackets(file);
@@ -173,7 +176,8 @@ class LateTracksTranscodeTest {
 
     @Test
     @DisplayName("fails cleanly when the output cannot take a track after its first packet")
-    void streamingOutput() throws IOException, InterruptedException {
+    void streamingOutput() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var file = chain();
         var stream = new ByteArrayOutputStream();
         try (var sink = MediaSink.of(stream)) {

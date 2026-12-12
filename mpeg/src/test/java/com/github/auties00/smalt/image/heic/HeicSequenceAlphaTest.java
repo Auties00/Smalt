@@ -41,7 +41,7 @@ class HeicSequenceAlphaTest {
 
     /** The samples, sync flags, composition offsets and configuration of the HEVC track of an MP4 file. */
     private record Samples(List<byte[]> data, int[] sync, int[] offsets, byte[] config, int width, int height) {
-        static Samples of(byte[] file) throws IOException, InterruptedException {
+        static Samples of(byte[] file) throws IOException, MediaException, InterruptedException {
             var data = new ArrayList<byte[]>();
             var sync = new ArrayList<Integer>();
             var offsets = new ArrayList<Integer>();
@@ -68,7 +68,7 @@ class HeicSequenceAlphaTest {
     }
 
     /** Encodes an x265 color sequence with a sync sample every {@code interval} frames and up to {@code bframes} B-frames. */
-    private static Samples color(int interval, int bframes) throws IOException, InterruptedException {
+    private static Samples color(int interval, int bframes) throws IOException, MediaException, InterruptedException {
         return Samples.of(Fixtures.read(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=64x48:rate=10"), List.of("-frames:v", Integer.toString(FRAMES), "-pix_fmt", "yuv420p",
                 "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "keyint=" + interval + ":min-keyint="
@@ -77,7 +77,7 @@ class HeicSequenceAlphaTest {
     }
 
     /** Encodes an x265 alpha sequence without B-frames whose frame {@code i} is the flat level {@link #level(int)}. */
-    private static Samples alpha(int interval) throws IOException, InterruptedException {
+    private static Samples alpha(int interval) throws IOException, MediaException, InterruptedException {
         return Samples.of(Fixtures.read(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                 "nullsrc=size=64x48:rate=10,geq=lum='" + 20 + "+N*" + 16 + "':cb=128:cr=128,format=gray"),
                 List.of("-frames:v", Integer.toString(FRAMES), "-pix_fmt", "gray", "-color_range", "pc", "-c:v",
@@ -137,7 +137,8 @@ class HeicSequenceAlphaTest {
     }
 
     /** Checks that every frame read from the start carries the alpha level of the alpha sample of its color sample. */
-    private static void assertPairedByIndex(byte[] file, Samples color) throws IOException, InterruptedException {
+    private static void assertPairedByIndex(byte[] file, Samples color) throws IOException, MediaException,
+            InterruptedException {
         var order = displayed(color);
         try (AnimationReader reader = HeicDecoder.openAnimation(MediaSource.of(file))) {
             for (var frame = 0; frame < FRAMES; frame++) {
@@ -227,7 +228,7 @@ class HeicSequenceAlphaTest {
 
     @Test
     @DisplayName("a malformed sample fails only the frames from it on, however far the decoders read ahead")
-    void malformedSample() throws IOException, InterruptedException {
+    void malformedSample() throws IOException, MediaException, InterruptedException {
         var color = color(FRAMES, 0);
         var alpha = alpha(FRAMES);
         var bad = 2;
@@ -258,7 +259,7 @@ class HeicSequenceAlphaTest {
 
     @Test
     @DisplayName("an alpha track with fewer samples than the color track fails the frame that has none")
-    void missingAlpha() throws IOException, InterruptedException {
+    void missingAlpha() throws IOException, MediaException, InterruptedException {
         var color = color(4, 0);
         var alpha = alpha(5);
         var shorter = new Samples(alpha.data().subList(0, 9), Arrays.stream(alpha.sync()).filter(i -> i < 9).toArray(),

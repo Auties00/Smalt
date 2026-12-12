@@ -79,7 +79,8 @@ class ExifWriterTest {
         @ParameterizedTest(name = "little={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("round trips every directory, value type and the thumbnail")
-        void roundTrip(boolean little) throws IOException, InterruptedException {
+        void roundTrip(boolean little) throws IOException, MediaException.CapacityExceeded, MediaException,
+                InterruptedException {
             var data = sample();
             var block = ExifWriter.write(data, little ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
             assertEquals(little ? 'I' : 'M', block[0]);
@@ -91,7 +92,7 @@ class ExifWriterTest {
 
         @Test
         @DisplayName("drops the pointers of empty directories and writes an empty block as a bare IFD0")
-        void empty() throws IOException, InterruptedException {
+        void empty() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var block = ExifWriter.write(ExifData.EMPTY);
             assertEquals(8 + 2 + 4, block.length);
             assertEquals(ExifData.EMPTY, ExifReader.parse(block));
@@ -106,7 +107,7 @@ class ExifWriterTest {
     class Rewrite {
         @Test
         @DisplayName("keeps the maker note and unchanged values at their offsets")
-        void makerNote() throws IOException, InterruptedException {
+        void makerNote() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var original = ExifWriter.write(sample(), ByteOrder.LITTLE_ENDIAN);
             var makerAt = indexOf(original, MAKER_NOTE);
             var parsed = ExifReader.parse(original);
@@ -125,7 +126,8 @@ class ExifWriterTest {
         @ParameterizedTest(name = "little={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("removes the GPS directory without leaving its values in the block")
-        void gps(boolean little) throws IOException, InterruptedException {
+        void gps(boolean little) throws IOException, MediaException.CapacityExceeded, MediaException,
+                InterruptedException {
             var original = ExifWriter.write(sample(), little ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
             var makerAt = indexOf(original, MAKER_NOTE);
             var rewritten = ExifWriter.rewrite(original, ExifReader.parse(original).withoutGps());
@@ -144,7 +146,7 @@ class ExifWriterTest {
 
         @Test
         @DisplayName("moves a value that overlaps the header instead of writing the old header back over the new one")
-        void valueOverHeader() throws IOException, InterruptedException {
+        void valueOverHeader() throws IOException, MediaException, InterruptedException {
             var original = java.nio.ByteBuffer.allocate(56)
                     .put(new byte[]{'M', 'M', 0, 42}).putInt(8)
                     .putShort((short) 2)
@@ -166,7 +168,7 @@ class ExifWriterTest {
 
         @Test
         @DisplayName("removes and replaces the thumbnail")
-        void thumbnail() throws IOException, InterruptedException {
+        void thumbnail() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var original = ExifWriter.write(sample());
             var removed = ExifWriter.rewrite(original, ExifReader.parse(original).withoutThumbnail());
             assertTrue(ExifReader.parse(removed).thumbnail().isEmpty());
@@ -178,21 +180,21 @@ class ExifWriterTest {
 
         @Test
         @DisplayName("returns the same bytes when nothing changes")
-        void unchanged() throws IOException, InterruptedException {
+        void unchanged() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var original = ExifWriter.write(sample(), ByteOrder.LITTLE_ENDIAN);
             assertArrayEquals(original, ExifWriter.rewrite(original, ExifReader.parse(original)));
         }
 
         @Test
         @DisplayName("writes a fresh block when the original is not a TIFF structure")
-        void garbage() throws IOException, InterruptedException {
+        void garbage() throws IOException, MediaException, InterruptedException {
             var rewritten = ExifWriter.rewrite("not a tiff block".getBytes(StandardCharsets.US_ASCII), sample());
             assertEquals(withoutPointers(sample()), withoutPointers(ExifReader.parse(rewritten)));
         }
 
         @Test
         @DisplayName("terminates on cyclic directory pointers")
-        void cycles() throws IOException, InterruptedException {
+        void cycles() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var block = ExifWriter.write(sample().withoutThumbnail(), ByteOrder.BIG_ENDIAN);
             var buffer = java.nio.ByteBuffer.wrap(block);
             var entries = buffer.getShort(8) & 0xFFFF;
@@ -214,7 +216,7 @@ class ExifWriterTest {
 
         @Test
         @DisplayName("survives hostile blocks, raising nothing but MediaException")
-        void hostile() {
+        void hostile() throws MediaException.CapacityExceeded {
             var random = new Random(7);
             var base = ExifWriter.write(sample(), ByteOrder.LITTLE_ENDIAN);
             for (var round = 0; round < 400; round++) {

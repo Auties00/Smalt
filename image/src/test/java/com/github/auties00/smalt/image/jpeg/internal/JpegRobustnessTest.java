@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * within a time bound. The mutation sequence is deterministic.
  */
 class JpegRobustnessTest {
-    private static List<byte[]> seeds() throws IOException {
+    private static List<byte[]> seeds() throws IOException, MediaException.Unsupported, MediaException {
         var seeds = new ArrayList<byte[]>();
         var picture = RgbaPicture.allocate(80, 56, false);
         var random = new Random(11);
@@ -153,7 +153,7 @@ class JpegRobustnessTest {
 
     @Test
     @DisplayName("every mutated stream decodes or fails with a MediaException, in bounded time")
-    void mutations() throws IOException {
+    void mutations() throws IOException, MediaException.Unsupported, MediaException {
         var seeds = seeds();
         var random = new Random(20260928L);
         var outcomes = new LinkedHashMap<String, Integer>();
@@ -212,7 +212,7 @@ class JpegRobustnessTest {
         }
     }
 
-    private static List<byte[]> twelveBitSeeds() throws IOException {
+    private static List<byte[]> twelveBitSeeds() throws IOException, MediaException.Malformed {
         var seeds = new ArrayList<byte[]>();
         for (var name : List.of("227x149-yuv420-baseline-rst3.jpg", "33x65-yuv422-progressive.jpg",
                 "33x65-yuv444-progressive-arithmetic.jpg", "227x149-monochrome-arithmetic.jpg",
@@ -256,7 +256,7 @@ class JpegRobustnessTest {
 
     @Test
     @DisplayName("a 12-bit CMYK stream decodes to 8-bit RGBA even with highBitDepth")
-    void twelveBitCmyk() throws IOException, InterruptedException {
+    void twelveBitCmyk() throws IOException, MediaException, InterruptedException {
         var seeds = twelveBitSeeds();
         var cmyk = seeds.getLast();
         var narrow = JpegDecoder.decode(MediaSource.of(cmyk), ImageDecoderOptions.defaults()).picture();

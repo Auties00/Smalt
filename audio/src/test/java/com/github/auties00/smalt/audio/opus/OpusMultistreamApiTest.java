@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.audio.AudioBuffer;
@@ -285,7 +286,8 @@ class OpusMultistreamApiTest {
                 "6, AMBISONIC, 2, 5, 1, '2,3,4,5,0,1'",
         })
         @DisplayName("declares the stream counts and the mapping table in the OpusHead")
-        void head(int channels, OpusChannelMapping mapping, int family, int streams, int coupled, String table) {
+        void head(int channels, OpusChannelMapping mapping, int family, int streams, int coupled, String table)
+                throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, channels)
                     .channelMapping(mapping).build());
             var head = OpusHead.parse(encoder.codecConfig().orElseThrow(), MediaLimits.DEFAULT);
@@ -702,7 +704,7 @@ class OpusMultistreamApiTest {
             return out.array();
         }
 
-        private static Demuxer demuxer(OutputContainer container, byte[] file) throws IOException,
+        private static Demuxer demuxer(OutputContainer container, byte[] file) throws IOException, MediaException,
                 InterruptedException {
             var source = MediaSource.of(file);
             return switch (container) {
@@ -712,7 +714,7 @@ class OpusMultistreamApiTest {
             };
         }
 
-        private static List<Packet> packets(Demuxer demuxer) throws IOException, InterruptedException {
+        private static List<Packet> packets(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
             var out = new ArrayList<Packet>();
             Packet packet;
             while ((packet = demuxer.read()) != null) {

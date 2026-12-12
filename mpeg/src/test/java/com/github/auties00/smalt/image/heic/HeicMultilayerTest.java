@@ -59,7 +59,8 @@ class HeicMultilayerTest {
                 "multilayer004.heic, 1024, 512, 85173ebd9fb422ca0be9f53faa8f845f"
         })
         @DisplayName("show the layered enhancement their alternatives group prefers, like SHM decodes it")
-        void preferred(String name, int width, int height, String md5) throws IOException, InterruptedException {
+        void preferred(String name, int width, int height, String md5) throws IOException, MediaException,
+                InterruptedException {
             var source = MediaSource.of(HeicVectors.read(HeicVectors.nokia(name)));
             var picture = HeicDecoder.decode(source).picture();
             assertEquals(width, picture.width());
@@ -72,7 +73,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("the right view of the stereo pair decodes from the layered item its layer selector names")
-        void stereo() throws IOException, InterruptedException {
+        void stereo() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var source = MediaSource.of(HeicVectors.read(HeicVectors.nokia("multilayer005.heic")));
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             var picture = StillDecoder.decode(source, file, file.item(20004), MediaLimits.DEFAULT, false).picture();
@@ -93,7 +94,7 @@ class HeicMultilayerTest {
         })
         @DisplayName("a stereo pair of two HEVC images, or of two grids as in a spatial photo, gives each view")
         void stereoItems(String origin, String name, int leftItem, int rightItem) throws IOException,
-                InterruptedException {
+                MediaException.Malformed, MediaException, InterruptedException {
             var path = origin.equals("nokia") ? HeicVectors.nokia(name) : HeicVectors.pillow(name);
             var source = MediaSource.of(HeicVectors.read(path));
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
@@ -113,7 +114,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("a file without a stereo pair has no stereo view, and only views 0 and 1 exist")
-        void noStereoPair() throws IOException, InterruptedException {
+        void noStereoPair() throws IOException, MediaException, InterruptedException {
             var source = MediaSource.of(HeicVectors.read(HeicVectors.nokia("multilayer001.heic")));
             assertTrue(HeicDecoder.decodeStereoView(source, 0).isEmpty());
             assertTrue(HeicDecoder.decodeStereoView(source, 1).isEmpty());
@@ -123,7 +124,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("the HEVC base item of the SNR file still decodes on its own, like ffmpeg decodes its data")
-        void base() throws IOException, InterruptedException {
+        void base() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = MediaSource.of(HeicVectors.read(HeicVectors.nokia("multilayer001.heic")));
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
@@ -139,7 +140,7 @@ class HeicMultilayerTest {
     class Built {
         @Test
         @DisplayName("a spatial enhancement preferred by the alternatives group shows at its own size")
-        void spatial() throws IOException, InterruptedException {
+        void spatial() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
             var unit = HevcAccessUnit.first(stream("shvc-2x-ld.hevc"));
             var builder = heic();
             var base = baseItem(builder, unit, 64, 48);
@@ -156,7 +157,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("a stereo pair of the base view and the layered second view gives each view like SHM")
-        void stereoPair() throws IOException, InterruptedException {
+        void stereoPair() throws IOException, MediaException, InterruptedException {
             var unit = HevcAccessUnit.first(stream("mvhevc-ld.hevc"));
             var builder = heic();
             var left = baseItem(builder, unit, 128, 96);
@@ -181,7 +182,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("an enhancement of another bit depth keeps it when a deep decode is asked for")
-        void bitDepth() throws IOException, InterruptedException {
+        void bitDepth() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var unit = HevcAccessUnit.first(stream("shvc-snr-8-10.hevc"));
             var builder = heic();
             var base = baseItem(builder, unit, 128, 96);
@@ -197,7 +198,8 @@ class HeicMultilayerTest {
         @ParameterizedTest(name = "layer selector {0}")
         @CsvSource({"0, 0", "1, 1", "-1, 1"})
         @DisplayName("the layer selector of a multiview item picks its view, the highest output layer without one")
-        void views(int selector, int layer) throws IOException, InterruptedException {
+        void views(int selector, int layer) throws IOException, MediaException.Malformed, MediaException,
+                InterruptedException {
             var unit = HevcAccessUnit.first(stream("mvhevc-ld.hevc"));
             var builder = heic();
             var base = baseItem(builder, unit, 128, 96);
@@ -213,7 +215,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("an enhancement over an AVC-coded base item takes that item's picture as its base layer")
-        void avcBase() throws IOException, InterruptedException {
+        void avcBase() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
             var unit = HevcAccessUnit.first(stream("shvc-avcbase-2x-ld.hevc"));
             var avc = AvcUnit.first(stream("shvc-avcbase-2x-ld.264"));
             var builder = heic();
@@ -230,7 +232,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("a layered item whose base layer is coded outside it without an exbl reference falls back")
-        void missingExternalBase() throws IOException, InterruptedException {
+        void missingExternalBase() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var unit = HevcAccessUnit.first(stream("shvc-avcbase-2x-ld.hevc"));
             var avc = AvcUnit.first(stream("shvc-avcbase-2x-ld.264"));
             var builder = heic();
@@ -246,7 +248,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("a layered item that cannot be reconstructed leaves the primary item shown")
-        void fallback() throws IOException, InterruptedException {
+        void fallback() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var unit = HevcAccessUnit.first(stream("shvc-2x-ld.hevc"));
             var cases = new ArrayList<byte[]>();
             // the item's data lacks the base layer its enhancement predicts from
@@ -467,7 +469,7 @@ class HeicMultilayerTest {
     }
 
     /** Returns the MD5 of a picture of any kind converted to 8-bit RGBA, row after row. */
-    private static String rgbaMd5(Picture picture) {
+    private static String rgbaMd5(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var rgba = com.github.auties00.smalt.image.ops.ImageOps.toRgba(picture);
         var out = new ByteArrayOutputStream();
         for (var y = 0; y < rgba.height(); y++) {

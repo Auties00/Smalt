@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.ogg.OggDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -271,7 +272,7 @@ class VorbisEncoderTest {
             assertTrue(com.github.auties00.smalt.container.Containers.isMuxable(ContainerFormat.OGG, Codec.VORBIS));
         }
 
-        private float[] read(byte[] file) throws IOException, InterruptedException {
+        private float[] read(byte[] file) throws IOException, MediaException, InterruptedException {
             try (var reader = AudioReader.open(MediaSource.of(file))) {
                 var out = new ArrayList<Float>();
                 AudioBuffer buffer;
@@ -402,7 +403,7 @@ class VorbisEncoderTest {
     class Registry {
         @Test
         @DisplayName("AudioEncoders creates a Vorbis encoder, mapping a bitrate to a nominal bitrate")
-        void create() {
+        void create() throws MediaException.Unsupported {
             assertTrue(AudioEncoders.isSupported(Codec.VORBIS));
             var encoder = (VorbisEncoder) AudioEncoders.create(Codec.VORBIS, AudioEncoderOptions.of(48000, ChannelLayout.SURROUND_5_1));
             assertEquals(48000, encoder.sampleRate());

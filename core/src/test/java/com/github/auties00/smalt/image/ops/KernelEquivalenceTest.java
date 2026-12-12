@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -63,7 +64,7 @@ class KernelEquivalenceTest {
         @ParameterizedTest(name = "mode {0}")
         @ValueSource(ints = {ColorKernel.CHROMA_FULL, ColorKernel.CHROMA_NEAREST, ColorKernel.CHROMA_FANCY_H, ColorKernel.CHROMA_FANCY_HV})
         @DisplayName("Y'CbCr rows to RGBA match for every mode, matrix, range and width")
-        void yuvToRgba(int mode) {
+        void yuvToRgba(int mode) throws MediaException.Unsupported.Feature {
             var random = new SplittableRandom(mode);
             for (var matrix : MATRICES) {
                 for (var range : ColorRange.values()) {
@@ -86,7 +87,7 @@ class KernelEquivalenceTest {
 
         @Test
         @DisplayName("gray rows to RGBA match")
-        void grayToRgba() {
+        void grayToRgba() throws MediaException.Unsupported.Feature {
             var random = new SplittableRandom(7);
             for (var range : ColorRange.values()) {
                 var m = ColorMatrix.of(MatrixCoefficients.BT601, range);
@@ -104,7 +105,7 @@ class KernelEquivalenceTest {
 
         @Test
         @DisplayName("RGBA rows to luma and alpha match")
-        void rgbaToLuma() {
+        void rgbaToLuma() throws MediaException.Unsupported.Feature {
             var random = new SplittableRandom(11);
             for (var matrix : MATRICES) {
                 for (var range : ColorRange.values()) {
@@ -126,7 +127,7 @@ class KernelEquivalenceTest {
 
         @Test
         @DisplayName("RGBA rows to chroma match for every block shape")
-        void rgbaToChroma() {
+        void rgbaToChroma() throws MediaException.Unsupported.Feature {
             var random = new SplittableRandom(13);
             for (var matrix : MATRICES) {
                 for (var range : ColorRange.values()) {

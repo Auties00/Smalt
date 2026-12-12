@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -177,7 +178,7 @@ class MjpegLosslessTest {
 
     @Test
     @DisplayName("decode 12-bit lossless frames like the still decoder, at 12 bits under highBitDepth")
-    void twelveBit() throws IOException, InterruptedException {
+    void twelveBit() throws IOException, MediaException, InterruptedException {
         var jpeg = resource("lossless/61x43-gray-p12-psv1.jpg");
         var wide = assertInstanceOf(Yuv16Picture.class, new MjpegDecoder(VideoDecoderOptions.builder().highBitDepth(true)
                 .build()).decodeFrame(jpeg, 0, jpeg.length));
@@ -191,7 +192,7 @@ class MjpegLosslessTest {
 
     @Test
     @DisplayName("weave two lossless fields exactly")
-    void fields() throws IOException, InterruptedException {
+    void fields() throws IOException, MediaException, InterruptedException {
         var file = resource("mjpeg/ljpeg-yuvj420p-pred1.mkv");
         var packets = MotionJpegTesting.demux(file).packets();
         var a = packets.get(0).data();

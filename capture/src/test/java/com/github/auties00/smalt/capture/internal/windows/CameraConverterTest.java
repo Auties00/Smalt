@@ -179,7 +179,7 @@ class CameraConverterTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ChromaFormat.class, names = {"YUV422", "YUV420", "YUV444"})
     @DisplayName("decodes Motion-JPEG frames exactly like the decoder followed by ImageOps")
-    void jpeg(ChromaFormat subsampling) {
+    void jpeg(ChromaFormat subsampling) throws MediaException.Unsupported, MediaException {
         var width = 66;
         var height = 38;
         var rgba = new byte[4 * width * height];
@@ -221,7 +221,7 @@ class CameraConverterTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = CameraFormat.class, names = {"P010", "P016"})
     @DisplayName("rounds 16-bit semi-planar 4:2:0 to 8 bits as core rounds a deep picture")
-    void highDepth(CameraFormat format) {
+    void highDepth(CameraFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = 10;
         var height = 6;
         var pitch = 2 * width + 8;
@@ -258,7 +258,7 @@ class CameraConverterTest {
 
     @Test
     @DisplayName("keeps 8-bit luma-only frames and rounds 16-bit ones, with neutral chroma")
-    void gray() {
+    void gray() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = 8;
         var height = 4;
         var pitch = 20;
@@ -341,7 +341,7 @@ class CameraConverterTest {
 
     @Test
     @DisplayName("raises only media exceptions for mutated and truncated Motion-JPEG frames")
-    void jpegMutations() {
+    void jpegMutations() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var rgba = random(6, 4 * 48 * 32);
         var jpeg = JpegEncoder.encode(RgbaPicture.of(48, 32, 4 * 48, rgba, false), JpegEncoderOptions.builder().quality(80).chromaFormat(ChromaFormat.YUV422).optimizeHuffman(false).build());
         var converter = new CameraConverter(type(CameraFormat.MJPG, 48, 32, ColorInfo.JPEG));

@@ -299,19 +299,14 @@ final class TopLevelScan {
         var payload = new byte[(int) length];
         var buffered = (int) Math.max(0, Math.min(read - headerSize, length));
         System.arraycopy(header, headerSize, payload, 0, buffered);
-        try {
-            var done = buffered;
-            while (done < payload.length) {
-                var count = source.read(position + headerSize + done, payload, done, payload.length - done);
-                if (count <= 0) {
-                    budget = -1;
-                    return null;
-                }
-                done += count;
+        var done = buffered;
+        while (done < payload.length) {
+            var count = source.read(position + headerSize + done, payload, done, payload.length - done);
+            if (count <= 0) {
+                budget = -1;
+                return null;
             }
-        } catch (MediaException exception) {
-            budget = -1;
-            return null;
+            done += count;
         }
         budget -= length + PAYLOAD_OVERHEAD;
         return payload;

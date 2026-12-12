@@ -136,7 +136,7 @@ class GifColorProfileTest {
     class Reading {
         @Test
         @DisplayName("the decoder returns the profile of an extension before the first image and parses it")
-        void decoder() throws IOException, InterruptedException {
+        void decoder() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3().toByteArray();
             assertTrue(profile.length > 255, "the profile spans several sub-blocks");
             var gif = image(GifFiles.create(6, 5, PALETTE).loop("NETSCAPE2.0", 0).icc(profile)).trailer().bytes();
@@ -151,7 +151,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("reads the Compact-ICC Display P3 profile of the assembled sample, whose pixels are those of its source")
-        void sample() throws IOException, InterruptedException {
+        void sample() throws IOException, MediaException, InterruptedException {
             var samples = Path.of("src", "test", "resources", "samples", "gif");
             var gif = Files.readAllBytes(samples.resolve("icc.gif"));
             var profile = GifDecoder.decode(MediaSource.of(gif)).iccProfile().orElseThrow();
@@ -166,7 +166,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("bytes that are not a profile are returned as stored, without a color profile")
-        void invalid() throws IOException, InterruptedException {
+        void invalid() throws IOException, MediaException, InterruptedException {
             var bytes = filler(1000);
             var gif = image(GifFiles.create(6, 5, PALETTE).icc(bytes)).trailer().bytes();
             var decoded = GifDecoder.decode(MediaSource.of(gif));
@@ -178,7 +178,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("a profile of another color space than RGB is returned as stored but does not describe the pixels")
-        void gray() throws IOException, InterruptedException {
+        void gray() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.grayGamma22().toByteArray();
             var gif = image(GifFiles.create(6, 5, PALETTE).icc(profile)).trailer().bytes();
             var decoded = GifDecoder.decode(MediaSource.of(gif));
@@ -191,7 +191,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("the first extension wins, and the decoder ignores one after the first image")
-        void placement() throws IOException, InterruptedException {
+        void placement() throws IOException, MediaException, InterruptedException {
             var first = ColorProfile.displayP3().toByteArray();
             var second = ColorProfile.adobeRgb().toByteArray();
             var two = image(GifFiles.create(6, 5, PALETTE).icc(first).icc(second)).trailer().bytes();
@@ -204,7 +204,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("an application extension with another identifier or authentication code is skipped")
-        void otherIdentifiers() throws IOException, InterruptedException {
+        void otherIdentifiers() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3().toByteArray();
             var gif = image(GifFiles.create(6, 5, PALETTE).application("ICCRGBG1011", profile)
                     .application("ICCRGBG2012", profile)).trailer().bytes();
@@ -214,7 +214,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("a datastream that ends inside the extension keeps no profile")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3().toByteArray();
             var gif = GifFiles.create(6, 5, PALETTE).icc(profile).bytes();
             var headerEnd = 13 + 3 * PALETTE.length;
@@ -234,7 +234,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("convertToSrgb converts the pixels through the profile")
-        void convert() throws IOException, InterruptedException {
+        void convert() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3().toByteArray();
             var muted = new int[]{0x806040, 0x408060, 0x604080, 0xC0A080};
             var gif = GifFiles.create(6, 5, muted).icc(profile).image(0, 0, 6, 5, null, false, indices(6, 5), 2, false)
@@ -255,7 +255,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("the decoder returns the XMP packet without the magic trailer")
-        void xmp() throws IOException, InterruptedException {
+        void xmp() throws IOException, MediaException, InterruptedException {
             var packet = XmpPacket.empty().with(XmpPacket.DC, "title", "Gif title");
             var bytes = packet.toBytes();
             var gif = image(GifFiles.create(6, 5, PALETTE).xmp(bytes)).trailer().bytes();
@@ -277,7 +277,7 @@ class GifColorProfileTest {
     class Encoding {
         @Test
         @DisplayName("the still encoder writes the profile right after the global color table")
-        void still() throws IOException, InterruptedException {
+        void still() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3();
             var picture = gradient(20, 12, false);
             var gif = GifEncoder.encode(picture, GifEncoderOptions.builder().colorProfile(profile).build());
@@ -296,7 +296,8 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("the animation encoder writes the profile once, after the looping extension")
-        void animation() throws IOException, InterruptedException {
+        void animation() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException, InterruptedException {
             var profile = ColorProfile.adobeRgb();
             var encoder = new GifAnimationEncoder(16, 10, GifEncoderOptions.builder().colorProfile(profile).build());
             encoder.addFrame(gradient(16, 10, false), 5);
@@ -315,7 +316,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("the options carry the profile through builders, equality and its removal")
-        void options() {
+        void options() throws MediaException.Unsupported {
             var options = GifEncoderOptions.builder().colorProfile(ColorProfile.displayP3()).build();
             assertEquals(ColorProfile.displayP3(), options.colorProfile().orElseThrow());
             assertEquals(options, options.toBuilder().build());
@@ -338,7 +339,7 @@ class GifColorProfileTest {
     class Editing {
         @Test
         @DisplayName("adds, replaces and removes the profile, keeping the image blocks")
-        void edit() throws IOException, InterruptedException {
+        void edit() throws IOException, MediaException, InterruptedException {
             var source = Fixtures.read(Fixtures.testImage("gif", 32, 24, List.of()));
             var data = imageBlocks(source);
             var added = ImageMetadataEditor.apply(source, ImageMetadataEdit.keepAll().toBuilder()
@@ -367,7 +368,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("places the new profile before the first graphic control extension or image")
-        void position() throws IOException, InterruptedException {
+        void position() throws IOException, MediaException, InterruptedException {
             var source = image(GifFiles.create(6, 5, PALETTE).loop("NETSCAPE2.0", 0).control(0, 4, -1)).trailer().bytes();
             var edited = ImageMetadataEditor.apply(source, ImageMetadataEdit.keepAll().toBuilder()
                     .colorProfile(ColorProfile.displayP3()).build());
@@ -427,7 +428,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("reads and edits a Display P3 GIF written by ImageMagick, which reads the edits back")
-        void imageMagickWritten() throws IOException, InterruptedException {
+        void imageMagickWritten() throws IOException, MediaException, InterruptedException {
             var magick = imageMagick();
             var profile = displayP3();
             var icc = Files.write(directory.resolve("p3.icc"), profile);
@@ -452,7 +453,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("ImageMagick extracts the profile Smalt's encoder embeds")
-        void imageMagickReads() throws IOException {
+        void imageMagickReads() throws IOException, MediaException, MediaException.Unsupported {
             var magick = imageMagick();
             var profile = ColorProfile.parse(displayP3());
             var gif = Files.write(directory.resolve("smalt.gif"),
@@ -464,7 +465,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("exiftool reads the profile of encoded and edited files and sees none after removal")
-        void exiftool() throws IOException, InterruptedException {
+        void exiftool() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var profile = ColorProfile.displayP3();
             var encoded = GifEncoder.encode(gradient(24, 16, false), GifEncoderOptions.builder().colorProfile(profile).build());
@@ -484,7 +485,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("ffmpeg decodes a GIF carrying the extension to the pixels Smalt decodes")
-        void ffmpeg() throws IOException, InterruptedException {
+        void ffmpeg() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var picture = gradient(24, 16, false);
             var gif = GifEncoder.encode(picture, GifEncoderOptions.builder().colorProfile(ColorProfile.displayP3()).build());

@@ -42,11 +42,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("HLS playlist tags")
 class HlsTagsTest {
-    private static List<String> lines(String text) {
+    private static List<String> lines(String text) throws MediaException.Malformed, MediaException.LimitExceeded {
         return HlsPlaylist.lines(text, MediaLimits.DEFAULT);
     }
 
-    private static HlsPlaylist.MediaPlaylist media(String text) {
+    private static HlsPlaylist.MediaPlaylist media(String text) throws MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
         return HlsPlaylist.media(HlsPlaylist.define(lines(text), "", Map.of(), MediaLimits.DEFAULT).lines(), "", MediaLimits.DEFAULT);
     }
 
@@ -72,7 +73,7 @@ class HlsTagsTest {
     private record Read(List<Track> tracks, List<Packet> packets) {
     }
 
-    private static Read read(HlsDemuxer demuxer) throws IOException, InterruptedException {
+    private static Read read(HlsDemuxer demuxer) throws IOException, MediaException, InterruptedException {
         try (demuxer) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -83,7 +84,7 @@ class HlsTagsTest {
     }
 
     private static Read read(String master, Map<String, byte[]> files, HlsDemuxerOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return read(HlsDemuxer.open(master, DemuxerOptions.builder().dataReferences(new Files(files)).build(), options));
     }
 
@@ -118,7 +119,8 @@ class HlsTagsTest {
     class Variables {
         @Test
         @DisplayName("substitute in URI lines and in quoted-string and hexadecimal attribute values only")
-        void substitution() {
+        void substitution() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var defined = HlsPlaylist.define(lines("""
                     #EXTM3U
                     #EXT-X-DEFINE:NAME="dir",VALUE="media"
@@ -138,7 +140,8 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("import the variables of the master playlist and read query parameters of the playlist URI")
-        void importAndQuery() {
+        void importAndQuery() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var master = HlsPlaylist.define(lines("""
                     #EXTM3U
                     #EXT-X-DEFINE:NAME="cdn",VALUE="https://cdn.example"
@@ -172,7 +175,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("read a presentation whose playlists name their files through variables, as the plain one")
-        void presentation() throws IOException, InterruptedException {
+        void presentation() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = files(sample);
             var plain = read("master.m3u8", files, HlsDemuxerOptions.defaults());
@@ -195,7 +198,7 @@ class HlsTagsTest {
     class Master {
         @Test
         @DisplayName("read the session keys before the media playlists, each key once")
-        void sessionKeys() throws IOException, InterruptedException {
+        void sessionKeys() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("hls-aes", Long.MAX_VALUE);
             var files = files(sample);
             var plain = read("master.m3u8", files, HlsDemuxerOptions.defaults());
@@ -226,7 +229,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("read one rendition of a group in the preferred language, or the default one")
-        void languages() throws IOException, InterruptedException {
+        void languages() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("hls-cmaf", Long.MAX_VALUE);
             var files = files(sample);
             var master = text(files, "master.m3u8");
@@ -257,7 +260,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("fail when a variant selector returns no variant of the playlist")
-        void foreignVariant() throws IOException, InterruptedException {
+        void foreignVariant() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = files(sample);
             var options = HlsDemuxerOptions.builder().variantSelector(variants -> new HlsVariant("x.m3u8", 1,
@@ -274,7 +277,7 @@ class HlsTagsTest {
         @ParameterizedTest(name = "TIME-OFFSET={0}, PRECISE={1}")
         @CsvSource({"0.9, NO", "0.9, YES", "-0.5, NO", "-0.5, YES", "100, NO", "-100, NO"})
         @DisplayName("seek to the start of the segment that holds the offset, or to the offset itself when precise")
-        void start(double offset, String precise) throws IOException, InterruptedException {
+        void start(double offset, String precise) throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = files(sample);
             var playlist = media(text(files, "clip.m3u8"));
@@ -313,7 +316,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("parse a negative and a precise TIME-OFFSET, and reject a missing one")
-        void parse() {
+        void parse() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
             var playlist = media("#EXTM3U\n#EXT-X-START:TIME-OFFSET=-12.5,PRECISE=YES\n");
             assertEquals(new HlsPlaylist.Start(-12_500_000, true), playlist.start());
             assertThrows(MediaException.Malformed.class, () -> media("#EXTM3U\n#EXT-X-START:PRECISE=YES\n"));
@@ -325,7 +328,7 @@ class HlsTagsTest {
     class LowLatency {
         @Test
         @DisplayName("parse parts, their byte ranges and gaps, the preload hint, the server control and the part target")
-        void parts() {
+        void parts() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
             var playlist = media("""
                     #EXTM3U
                     #EXT-X-TARGETDURATION:4
@@ -370,7 +373,8 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("ignore a preload hint that a later part or segment overtakes")
-        void staleHint() {
+        void staleHint() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             assertNull(media("""
                     #EXTM3U
                     #EXT-X-PRELOAD-HINT:TYPE=PART,URI="p0.mp4"
@@ -380,7 +384,8 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("count the segments a delta update skips, and end a VOD playlist without EXT-X-ENDLIST")
-        void skipAndType() {
+        void skipAndType() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var playlist = media("""
                     #EXTM3U
                     #EXT-X-PLAYLIST-TYPE:VOD
@@ -402,7 +407,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("refuse to follow a live media playlist read from a source, which cannot be reloaded")
-        void sourceLive() throws IOException, InterruptedException {
+        void sourceLive() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = files(sample);
             var live = text(files, "clip.m3u8").replace("#EXT-X-ENDLIST\n", "").replace("#EXT-X-PLAYLIST-TYPE:VOD\n",
@@ -418,7 +423,8 @@ class HlsTagsTest {
     class DateRanges {
         @Test
         @DisplayName("place a date range on the playlist timeline by the dated segment before it")
-        void positions() {
+        void positions() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var playlist = media("""
                     #EXTM3U
                     #EXT-X-DATERANGE:ID="a",START-DATE="2026-01-01T00:00:03Z"
@@ -442,7 +448,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("merge the ranges of one ID across the playlists of a presentation")
-        void merged() throws IOException, InterruptedException {
+        void merged() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("hls-cmaf", Long.MAX_VALUE);
             var files = files(sample);
             var range = "#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z\n#EXT-X-DATERANGE:ID=\"ad\",START-DATE="

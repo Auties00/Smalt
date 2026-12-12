@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -86,8 +87,8 @@ class H264CaptionTest {
     /**
      * Encodes video with ffmpeg and rewrites it to Matroska with a caption SEI message in every access unit.
      */
-    static Path captioned(String codec, int bFrames, Map<Integer, byte[]> data) throws IOException,
-            InterruptedException {
+    static Path captioned(String codec, int bFrames, Map<Integer, byte[]> data) throws IOException, MediaException,
+            MediaException.Malformed, InterruptedException {
         var raw = directory().resolve("raw-" + codec + "-" + bFrames + ".mkv");
         Oracle.assumeEncoder(codec);
         var arguments = new ArrayList<>(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",

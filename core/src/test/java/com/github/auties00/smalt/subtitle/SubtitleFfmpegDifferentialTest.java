@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.subtitle.AssDemuxer;
 import com.github.auties00.smalt.container.subtitle.AssMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -49,7 +50,7 @@ class SubtitleFfmpegDifferentialTest {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), all);
     }
 
-    private static List<SubtitleCue> srt(byte[] srt) throws IOException, InterruptedException {
+    private static List<SubtitleCue> srt(byte[] srt) throws IOException, MediaException, InterruptedException {
         return Subtitles.read(MediaSource.of(srt), SubtitleReaderOptions.builder().markup(SubtitleMarkup.SUBRIP).build());
     }
 
@@ -70,6 +71,7 @@ class SubtitleFfmpegDifferentialTest {
     }
 
     private static byte[] write(List<SubtitleCue> cues, ContainerFormat format) throws IOException,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var sink = MediaSink.memory();
         Subtitles.write(cues, SubtitleMarkup.SUBRIP, format, sink);
@@ -82,7 +84,8 @@ class SubtitleFfmpegDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"cues.ass", "cues.ssa"})
         @DisplayName("ffmpeg's blocks and header equal Smalt's, and Smalt writes the script ffmpeg carried back")
-        void fromFfmpeg(String sample, @TempDir Path directory) throws IOException, InterruptedException {
+        void fromFfmpeg(String sample, @TempDir Path directory) throws IOException, MediaException,
+                MediaException.Malformed, InterruptedException {
             var script = Files.readAllBytes(SAMPLES.resolve(sample));
             var mkv = directory.resolve("ffmpeg.mkv");
             ffmpeg(List.of("-i", SAMPLES.resolve(sample).toString(), "-c", "copy", mkv.toString()));
@@ -117,7 +120,8 @@ class SubtitleFfmpegDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"cues.ass", "cues.ssa"})
         @DisplayName("a Matroska file Smalt writes gives ffmpeg the script back")
-        void toFfmpeg(String sample, @TempDir Path directory) throws IOException, InterruptedException {
+        void toFfmpeg(String sample, @TempDir Path directory) throws IOException, MediaException,
+                MediaException.Malformed, InterruptedException {
             var script = Files.readAllBytes(SAMPLES.resolve(sample));
             var sink = MediaSink.memory();
             try (var demuxer = new AssDemuxer(MediaSource.of(script)); var muxer = new MatroskaMuxer(sink)) {
@@ -139,7 +143,8 @@ class SubtitleFfmpegDifferentialTest {
     class FromFfmpeg {
         @Test
         @DisplayName("TTML documents and MP4 stpp tracks read as the cues of their SubRip source")
-        void ttml(@TempDir Path directory) throws IOException, InterruptedException {
+        void ttml(@TempDir Path directory) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var source = directory.resolve("in.srt");
             Files.write(source, write(CUES, ContainerFormat.SUBRIP));
             var expected = srt(Files.readAllBytes(source));
@@ -162,7 +167,7 @@ class SubtitleFfmpegDifferentialTest {
     @DisplayName("files Smalt writes")
     class ToFfmpeg {
         private List<SubtitleCue> throughFfmpeg(Path directory, String name, byte[] file) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             var path = directory.resolve(name);
             Files.write(path, file);
             return srt(ffmpeg(List.of("-i", path.toString(), "-map", "0:s:0", "-f", "srt", "-")));

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.heic;
 
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -44,7 +45,7 @@ class HeicSeekTest {
 
     /** The samples, sync flags and configuration of the HEVC track of an MP4 file. */
     private record Samples(List<byte[]> data, int[] sync, byte[] config, int width, int height) {
-        static Samples of(byte[] file) throws IOException, InterruptedException {
+        static Samples of(byte[] file) throws IOException, MediaException, InterruptedException {
             var data = new ArrayList<byte[]>();
             var sync = new ArrayList<Integer>();
             try (var demuxer = new Mp4Demuxer(MediaSource.of(file))) {
@@ -62,7 +63,8 @@ class HeicSeekTest {
     }
 
     /** Encodes an x265 sequence without B-frames and with a sync sample every {@code interval} frames. */
-    private static Samples x265(int frames, int interval, String pixelFormat) throws IOException, InterruptedException {
+    private static Samples x265(int frames, int interval, String pixelFormat) throws IOException, MediaException,
+            InterruptedException {
         return Samples.of(Fixtures.read(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=64x48:rate=10"), List.of("-frames:v", Integer.toString(frames), "-pix_fmt", pixelFormat,
                 "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "keyint=" + interval + ":min-keyint="
@@ -120,7 +122,7 @@ class HeicSeekTest {
 
     @Test
     @DisplayName("a still image seeks as one frame shown for zero microseconds")
-    void still() throws IOException, InterruptedException {
+    void still() throws IOException, MediaException, InterruptedException {
         var builder = HeicStructureTest.heic();
         builder.primary(HeicStructureTest.still(builder, HeicStructureTest.tile(0, 0, "yuv420p")));
         var data = builder.build();

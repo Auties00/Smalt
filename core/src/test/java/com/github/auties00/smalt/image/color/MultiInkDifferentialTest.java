@@ -46,7 +46,7 @@ class MultiInkDifferentialTest {
         }
     }
 
-    static ColorProfile profile(String name) throws IOException {
+    static ColorProfile profile(String name) throws IOException, MediaException {
         return ColorProfile.parse(resource(name + ".icc"));
     }
 
@@ -190,7 +190,7 @@ class MultiInkDifferentialTest {
         return out;
     }
 
-    static List<ColorProfile> chain(String names) throws IOException {
+    static List<ColorProfile> chain(String names) throws IOException, MediaException {
         var chain = new ArrayList<ColorProfile>();
         for (var name : names.split(",")) {
             chain.add(profile(name));
@@ -205,7 +205,8 @@ class MultiInkDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("transforms match Little CMS at every depth")
-    void matchesLittleCms(String name, String profiles, String intent, String bpc, String input) throws IOException {
+    void matchesLittleCms(String name, String profiles, String intent, String bpc, String input) throws IOException,
+            MediaException {
         var transform = ColorTransform.create(chain(profiles), LcmsOracleTest.options(intent, bpc));
         var channels = Integer.parseInt(input);
         assertEquals(channels, transform.inputChannels());
@@ -289,7 +290,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("the gamut check of a proof on twelve or fifteen inks checks each color instead of a table")
-    void gamutCheckOfManyInks() throws IOException {
+    void gamutCheckOfManyInks() throws IOException, MediaException {
         var srgb = profile("lcms-srgb");
         var alarm = new int[]{0xFFFF, 0, 0xFFFF};
         var proofing = ProofingOptions.builder().gamutCheck(true).alarm(alarm).build();
@@ -327,7 +328,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("multi-ink profiles report their space, channel count and colorants as Little CMS reads them")
-    void colorants() throws IOException {
+    void colorants() throws IOException, MediaException {
         var rows = table("colorants.tsv");
         assertEquals(67, rows.size());
         for (var row : rows) {
@@ -378,7 +379,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("transforms report the spaces and colorants of their source and target channels")
-    void transformColorants() throws IOException {
+    void transformColorants() throws IOException, MediaException {
         var ink8 = profile("ink8");
         var srgb = ColorProfile.srgb();
         var toSrgb = ColorTransform.create(ink8, srgb);
@@ -408,7 +409,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("an ink linearization is an nCLR device link of as many channels as curves")
-    void inkLinearization() {
+    void inkLinearization() throws MediaException {
         var curves = new ArrayList<ProfileCurve>();
         for (var i = 0; i < 7; i++) {
             curves.add(ProfileCurve.gamma(1.0 + i * 0.1));
@@ -436,7 +437,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("damaged colorant tables are malformed")
-    void damagedColorants() throws IOException {
+    void damagedColorants() throws IOException, MediaException {
         var bytes = resource("ink5.icc");
         var at = tagOffset(bytes, "clrt");
         var many = bytes.clone();
@@ -467,7 +468,7 @@ class MultiInkDifferentialTest {
 
     @Test
     @DisplayName("device links built from ink transforms carry the colorants of both ends")
-    void deviceLinkColorants() throws IOException {
+    void deviceLinkColorants() throws IOException, MediaException {
         var ink5 = profile("ink5");
         var ink7 = profile("ink7");
         var link = ColorProfile.parse(ColorProfile.deviceLink(ColorTransform.create(ink5, ink7)).toByteArray());

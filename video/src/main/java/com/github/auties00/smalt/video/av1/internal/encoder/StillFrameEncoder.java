@@ -282,7 +282,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
         this.seq = seq;
         this.seqObu = StillHeaderWriter.sequenceHeader(seq);
         this.source = pool.obtain(width, height, layout, bitDepth);
-        if (settings.intrabc) {
+        if (settings.intrabc && seq.screenContentTools != 0) {
             IntraBcHash.checkLimits(width, height, limits);
         }
         this.sbCols = (width + 63) >> 6;

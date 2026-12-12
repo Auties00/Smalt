@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.heic.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
@@ -47,12 +48,13 @@ public class HeicDecoderBenchmark {
     }
 
     @Benchmark
-    public Picture decode() throws IOException, InterruptedException {
+    public Picture decode() throws IOException, MediaException, InterruptedException {
         return HeicDecoder.decode(MediaSource.of(data)).picture();
     }
 
     @Benchmark
-    public int tiles() throws IOException, InterruptedException {
+    public int tiles() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported.Feature,
+            InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
         var decoder = new HevcItemDecoder(MediaLimits.DEFAULT, 1);

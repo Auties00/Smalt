@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.ac3.internal.StreamInspector;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
@@ -321,7 +322,7 @@ class Ac3EncoderTest {
     class Realtime {
         @Test
         @DisplayName("take the faster search in the real-time preset only")
-        void preset() {
+        void preset() throws MediaException.Unsupported {
             assertTrue(Ac3EncoderOptions.forRealtime().fastSearch());
             assertTrue(!Ac3EncoderOptions.defaults().fastSearch());
             assertTrue(!Ac3EncoderOptions.forRealtime().equals(Ac3EncoderOptions.defaults()));
@@ -394,7 +395,7 @@ class Ac3EncoderTest {
 
         @Test
         @DisplayName("are reachable through AudioEncoders with the closest standard bit rate")
-        void registry() {
+        void registry() throws MediaException.Unsupported {
             assertTrue(AudioEncoders.isSupported(Codec.AC3));
             try (var encoder = AudioEncoders.create(Codec.AC3, AudioEncoderOptions.builder().bitrate(200000).build())) {
                 assertEquals(Codec.AC3, encoder.codec());

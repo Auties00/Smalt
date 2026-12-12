@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Timecode;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.sei.MetadataSeiCases;
@@ -180,12 +181,12 @@ class HevcMetadataSeiTest {
     private record Stream(VideoTrack track, List<Packet> packets) {
     }
 
-    private static Stream read(String vector) throws IOException, InterruptedException {
+    private static Stream read(String vector) throws IOException, MediaException, InterruptedException {
         return read(vector, 0);
     }
 
     /** Reads the packets of the video track of a vector with the given index among its video tracks. */
-    private static Stream read(String vector, int video) throws IOException, InterruptedException {
+    private static Stream read(String vector, int video) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Files.readAllBytes(Conformance.vector(vector))))) {
             var track = (VideoTrack) demuxer.tracks().stream().filter(VideoTrack.class::isInstance).skip(video)
                     .findFirst().orElseThrow();

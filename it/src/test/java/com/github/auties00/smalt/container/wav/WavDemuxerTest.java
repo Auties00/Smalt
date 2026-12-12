@@ -88,7 +88,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("maps the extensible channel mask to speakers")
-    void channelMask() throws IOException, InterruptedException {
+    void channelMask() throws IOException, MediaException, InterruptedException {
         var file = Fixtures.tone("wav", 440, 48000, 6, 0.1, List.of("-c:a", "pcm_s16le", "-channel_layout", "5.1(side)"));
         try (var demuxer = new WavDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var layout = ((AudioTrack) demuxer.tracks().getFirst()).layout().orElseThrow();
@@ -219,7 +219,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("assigns speakers from a sparse mask and unknown speakers beyond it")
-        void sparseMask() throws IOException, InterruptedException {
+        void sparseMask() throws IOException, MediaException, InterruptedException {
             var builder = new WavBuilder();
             var bytes = builder.chunk("fmt ", builder.extensible(1, 3, 8000, 6, 16, 16, 0x104))
                     .chunk("data", s16(false, 1, 2, 3)).build();
@@ -271,7 +271,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("reads metadata from a LIST chunk after the data")
-        void trailingList() throws IOException, InterruptedException {
+        void trailingList() throws IOException, MediaException, InterruptedException {
             var builder = new WavBuilder();
             var bytes = builder.chunk("fmt ", builder.format(1, 1, 8000, 2, 16)).chunk("data", s16(false, 1, 2, 3))
                     .chunk("LIST", infoList("IART", "Artist")).build();
@@ -293,7 +293,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("rejects unsupported and malformed files with the right exception")
-        void rejects() throws IOException, InterruptedException {
+        void rejects() throws IOException, MediaException, InterruptedException {
             // DSP Group TrueSpeech, a format tag no reader of Smalt handles: its blocks pass through, timed by the
             // average byte rate, and without one the data cannot be timed
             var trueSpeech = new WavBuilder();
@@ -341,7 +341,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("reads the sample data of a file source in blocks that never reach the chunks after it")
-    void blockReads() throws IOException, InterruptedException {
+    void blockReads() throws IOException, MediaException, InterruptedException {
         var samples = new byte[2_000_002];
         new java.util.SplittableRandom(5).nextBytes(samples);
         var builder = new WavBuilder();
@@ -484,7 +484,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("seeks implicit HE-AAC v2 as raw blocks, ADTS and IEC 61937 bursts in the time base of the core rate")
-        void heAacSeek() throws IOException, InterruptedException {
+        void heAacSeek() throws IOException, MediaException, InterruptedException {
             // implicit signaling: a 22.05 kHz mono Low Complexity configuration that decodes to 44.1 kHz stereo
             var mp4 = com.github.auties00.smalt.container.Mpeg4AudioStreams.file("al_sbr_i_44_1.mp4");
             byte[] config;
@@ -657,7 +657,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("maps ffmpeg's 7.1 channel mask to known speakers")
-    void surround71() throws IOException, InterruptedException {
+    void surround71() throws IOException, MediaException, InterruptedException {
         Path file = Fixtures.tone("wav", 440, 48000, 8, 0.1, List.of("-c:a", "pcm_s16le"));
         try (var demuxer = new WavDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var layout = ((AudioTrack) demuxer.tracks().getFirst()).layout().orElseThrow();

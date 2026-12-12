@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -196,7 +197,8 @@ class AdaptiveQuantizationTest {
     @Nested
     @DisplayName("in the extended engine")
     class Wide {
-        static Yuv16Picture deep(YuvPicture picture) {
+        static Yuv16Picture deep(YuvPicture picture) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             return com.github.auties00.smalt.image.ops.ImageOps.toYuv16(picture, ChromaFormat.YUV420,
                     ColorInfo.BT709_LIMITED, 10);
         }

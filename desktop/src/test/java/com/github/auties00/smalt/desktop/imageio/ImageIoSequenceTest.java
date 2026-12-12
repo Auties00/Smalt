@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -36,7 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ImageIoSequenceTest {
     private static final String GIF_FORMAT = "javax_imageio_gif_image_1.0";
 
-    private static List<BufferedImage> frames(boolean alpha) {
+    private static List<BufferedImage> frames(boolean alpha) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var frames = new ArrayList<BufferedImage>();
         for (var i = 0; i < 3; i++) {
             var frame = BufferedImages.toBufferedImage(BufferedImagesTest.gradient(48, 32, alpha));
@@ -76,7 +78,7 @@ class ImageIoSequenceTest {
         return bytes.toByteArray();
     }
 
-    private static List<Integer> durations(byte[] webp) throws IOException, InterruptedException {
+    private static List<Integer> durations(byte[] webp) throws IOException, MediaException, InterruptedException {
         var result = new ArrayList<Integer>();
         try (var reader = Images.openAnimation(MediaSource.of(webp))) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {
@@ -86,7 +88,7 @@ class ImageIoSequenceTest {
         return result;
     }
 
-    private static int loopCount(byte[] webp) throws IOException, InterruptedException {
+    private static int loopCount(byte[] webp) throws IOException, MediaException, InterruptedException {
         try (var reader = Images.openAnimation(MediaSource.of(webp))) {
             return reader.loopCount();
         }
@@ -94,7 +96,8 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("writes the bytes of the registry's animation writer, 100 ms per frame without metadata")
-    void sameBytes() throws IOException, InterruptedException {
+    void sameBytes() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, MediaException, InterruptedException {
         var frames = frames(true);
         var images = frames.stream().map(frame -> new IIOImage(frame, null, null)).toList();
         assertTrue(webpWriter().canWriteSequence());
@@ -112,7 +115,8 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("keeps the delays and loop count of a WebP animation read through ImageIO")
-    void smaltMetadata() throws IOException, InterruptedException {
+    void smaltMetadata() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = Images.openAnimationWriter(ImageFormat.WEBP, 48, 32,
                 ImageEncoderOptions.lossless().toBuilder().loopCount(3).build(), sink)) {
@@ -139,7 +143,7 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("takes the delays and loop count of the JDK GIF reader's metadata")
-    void gifMetadata() throws IOException, InterruptedException {
+    void gifMetadata() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var gifWriter = ImageIO.getImageWritersByFormatName("gif").next();
         var gif = new ByteArrayOutputStream();
         try (var output = ImageIO.createImageOutputStream(gif)) {
@@ -180,7 +184,7 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("rejects misuse of the sequence calls")
-    void misuse() throws IOException {
+    void misuse() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var writer = webpWriter();
         var frame = frames(false).getFirst();
         assertThrows(IllegalStateException.class, () -> writer.prepareWriteSequence(null));

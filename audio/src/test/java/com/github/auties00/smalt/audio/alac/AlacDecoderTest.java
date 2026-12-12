@@ -106,7 +106,7 @@ class AlacDecoderTest {
         return specs.stream();
     }
 
-    static Demuxer open(Path file) throws IOException, InterruptedException {
+    static Demuxer open(Path file) throws IOException, MediaException, InterruptedException {
         var source = MediaSource.of(file);
         return file.toString().endsWith(".mkv") ? new MatroskaDemuxer(source)
                 : new Mp4Demuxer(source);
@@ -225,7 +225,7 @@ class AlacDecoderTest {
 
         @Test
         @DisplayName("bare, versioned and atom-wrapped magic cookies give the same decoder")
-        void cookies() {
+        void cookies() throws MediaException {
             var bare = config(4096, 16, 2, 44100);
             var versioned = ByteBuffer.allocate(28).putInt(0).put(bare).array();
             var atom = ByteBuffer.allocate(36).putInt(36).put("alac".getBytes()).putInt(0).put(bare).array();
@@ -239,7 +239,7 @@ class AlacDecoderTest {
 
         @Test
         @DisplayName("multichannel streams are reordered into WAVE speaker order")
-        void layouts() {
+        void layouts() throws MediaException {
             assertEquals(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER, Speaker.LOW_FREQUENCY,
                     Speaker.BACK_LEFT, Speaker.BACK_RIGHT), new AlacDecoder(track(config(4096, 16, 6, 48000))).layout().speakers());
             assertEquals(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER, Speaker.LOW_FREQUENCY,
@@ -274,7 +274,7 @@ class AlacDecoderTest {
 
         @Test
         @DisplayName("a compressed pair of 32-bit samples that keeps every byte (33-bit prediction) is refused")
-        void thirtyThreeBitPair() {
+        void thirtyThreeBitPair() throws MediaException {
             // Apple's reference decoder reads such a pair with 32-bit arithmetic only (getstreambits asserts at most
             // 32 bits, unpc_block shifts by 32 - 33), Apple's encoder always shifts off two bytes of 32-bit samples,
             // and ffmpeg refuses the pair: no reference defines its decoding
@@ -379,7 +379,7 @@ class AlacDecoderTest {
     class Robustness {
         @Test
         @DisplayName("mutated packets decode or raise MediaException within the time bound")
-        void mutations() throws IOException, InterruptedException {
+        void mutations() throws IOException, MediaException, InterruptedException {
             var spec = new Spec("stereo", "m4a", 44100, "stereo", 24, List.of(), "music");
             var file = spec.fixture();
             var packets = new ArrayList<byte[]>();
@@ -401,7 +401,7 @@ class AlacDecoderTest {
 
         @Test
         @DisplayName("empty and truncated packets raise Malformed")
-        void truncated() {
+        void truncated() throws MediaException {
             var decoder = new AlacDecoder(Configuration.track(Configuration.config(4096, 16, 2, 44100)));
             assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder,
                     new Packet(0, new byte[0], 0, 0, 0, true), buffer -> {
@@ -425,7 +425,7 @@ class AlacDecoderTest {
     class IndependentOptions {
         @Test
         @DisplayName("apply their limits and ignore the preferred sample rate")
-        void limits() {
+        void limits() throws MediaException {
             var stereo = Configuration.track(Configuration.config(4096, 16, 2, 44100));
             var decoder = new AlacDecoder(stereo, AudioDecoderOptions.builder().preferredSampleRate(8000).build());
             assertEquals(ChannelLayout.STEREO, decoder.layout());

@@ -50,7 +50,7 @@ class ApngTest {
         }
     }
 
-    static List<Frame> frames(AnimationReader reader) throws IOException, InterruptedException {
+    static List<Frame> frames(AnimationReader reader) throws IOException, MediaException, InterruptedException {
         var frames = new ArrayList<Frame>();
         for (var current = reader.read(); current != null; current = reader.read()) {
             frames.add(new Frame(RasterTesting.tight(current.picture()), current.durationMillis()));
@@ -58,7 +58,7 @@ class ApngTest {
         return frames;
     }
 
-    static List<Frame> frames(byte[] data) throws IOException, InterruptedException {
+    static List<Frame> frames(byte[] data) throws IOException, MediaException, InterruptedException {
         try (var reader = PngDecoder.openAnimation(MediaSource.of(data), ImageDecoderOptions.defaults())) {
             return frames(reader);
         }
@@ -89,7 +89,7 @@ class ApngTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("solidGreen")
         @DisplayName("ends on solid green")
-        void green(String id) throws IOException, InterruptedException {
+        void green(String id) throws IOException, MediaException, InterruptedException {
             var frames = frames(philip(id));
             assertSolid(frames.getLast(), 128, 64, GREEN, id);
         }
@@ -97,7 +97,7 @@ class ApngTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("transparent")
         @DisplayName("ends fully transparent")
-        void transparent(String id) throws IOException, InterruptedException {
+        void transparent(String id) throws IOException, MediaException, InterruptedException {
             assertTransparent(frames(philip(id)).getLast(), id);
         }
 
@@ -107,7 +107,7 @@ class ApngTest {
 
         @Test
         @DisplayName("015 disposes a region to background inside a blue frame")
-        void backgroundInRegion() throws IOException, InterruptedException {
+        void backgroundInRegion() throws IOException, MediaException, InterruptedException {
             var last = frames(philip("015")).getLast();
             for (var y = 0; y < 64; y++) {
                 for (var x = 0; x < 128; x++) {
@@ -124,7 +124,7 @@ class ApngTest {
 
         @Test
         @DisplayName("019 keeps a nearly transparent green written with BLEND_OP_SOURCE")
-        void nearlyTransparent() throws IOException, InterruptedException {
+        void nearlyTransparent() throws IOException, MediaException, InterruptedException {
             var pixel = frames(philip("019")).getLast().pixel(128, 5, 5);
             assertEquals(0x00FF00, pixel & 0xFFFFFF);
             assertTrue((pixel >>> 24) > 0 && (pixel >>> 24) <= 3, "alpha " + (pixel >>> 24));
@@ -132,7 +132,7 @@ class ApngTest {
 
         @Test
         @DisplayName("022 and 023 blend half-transparent frames OVER opaque ones (gAMA is ignored)")
-        void blending() throws IOException, InterruptedException {
+        void blending() throws IOException, MediaException, InterruptedException {
             var green = frames(philip("022")).getLast().pixel(128, 64, 32);
             assertEquals(0xFF000000, green & 0xFFFF00FF);
             assertTrue(((green >>> 8) & 0xFF) >= 225 && ((green >>> 8) & 0xFF) <= 235, Integer.toHexString(green));
@@ -154,7 +154,7 @@ class ApngTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("delays")
         @DisplayName("converts delay fractions to milliseconds")
-        void delay(String id, int[] expected) throws IOException, InterruptedException {
+        void delay(String id, int[] expected) throws IOException, MediaException, InterruptedException {
             var frames = frames(philip(id));
             assertArrayEquals(expected, frames.stream().mapToInt(Frame::duration).toArray());
             assertSolid(frames.getLast(), 128, 64, YELLOW, id);
@@ -163,7 +163,7 @@ class ApngTest {
         @ParameterizedTest(name = "{0} plays {1} times")
         @org.junit.jupiter.params.provider.CsvSource({"030, 0", "031, 1", "032, 2"})
         @DisplayName("reports num_plays as the loop count")
-        void plays(String id, int plays) throws IOException, InterruptedException {
+        void plays(String id, int plays) throws IOException, MediaException, InterruptedException {
             try (var reader = PngDecoder.openAnimation(MediaSource.of(philip(id)), ImageDecoderOptions.defaults())) {
                 assertEquals(plays, reader.loopCount());
                 assertEquals(2, reader.frameCount());
@@ -174,7 +174,7 @@ class ApngTest {
 
         @Test
         @DisplayName("decodes other depths and color types with blending")
-        void depths() throws IOException, InterruptedException {
+        void depths() throws IOException, MediaException, InterruptedException {
             assertSolid(frames(philip("033")).getLast(), 128, 64, 0xFF800000, "033 16-bit color");
             var gray = frames(philip("034")).getLast();
             assertEquals(0xFF808080, gray.pixel(128, 0, 0));
@@ -191,7 +191,7 @@ class ApngTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("invalid")
         @DisplayName("shows the green default image or raises an error, never an invalid frame")
-        void invalidImages(String id) throws IOException, InterruptedException {
+        void invalidImages(String id) throws IOException, MediaException, InterruptedException {
             var data = philip(id);
             try {
                 var still = (RgbaPicture) PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults()).picture();
@@ -212,7 +212,7 @@ class ApngTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("comparable")
         @DisplayName("matches ffmpeg's compositing decoder frame by frame")
-        void againstFfmpeg(String id) throws IOException, InterruptedException {
+        void againstFfmpeg(String id) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = philip(id);
             var expected = RasterTesting.ffmpegFrames(RasterTesting.write("apng-" + id + ".png", data), "rgba");
@@ -253,7 +253,8 @@ class ApngTest {
         @ParameterizedTest(name = "{0} pred={2}")
         @MethodSource("variants")
         @DisplayName("matches ffmpeg frame by frame")
-        void matches(String name, String filter, String pred, boolean wide) throws IOException, InterruptedException {
+        void matches(String name, String filter, String pred, boolean wide) throws IOException, MediaException,
+                InterruptedException {
             var file = Fixtures.ffmpeg("apng", List.of("-f", "lavfi", "-i", "testsrc2=size=68x46:rate=10:duration=1.5"),
                     List.of("-vf", "format=rgb24,crop=67:45:0:0," + filter, "-pred", pred, "-plays", "0", "-f", "apng"));
             var data = Fixtures.read(file);
@@ -292,7 +293,7 @@ class ApngTest {
 
         @Test
         @DisplayName("blends partial alpha OVER partial alpha with the documented rounding")
-        void overFormula() throws IOException, InterruptedException {
+        void overFormula() throws IOException, MediaException, InterruptedException {
             var data = PngFiles.create().ihdr(4, 4, 8, 6, 0).actl(2, 0)
                     .fctl(0, 4, 4, 0, 0, 1, 10, 0, 0).idat(solid(4, 4, 200, 100, 50, 100))
                     .fctl(1, 2, 2, 1, 1, 1, 10, 0, 1).fdat(2, solid(2, 2, 10, 220, 90, 150))
@@ -312,7 +313,7 @@ class ApngTest {
 
         @Test
         @DisplayName("restores the region of a PREVIOUS frame and clears a BACKGROUND one")
-        void disposal() throws IOException, InterruptedException {
+        void disposal() throws IOException, MediaException, InterruptedException {
             var data = PngFiles.create().ihdr(4, 4, 8, 6, 0).actl(4, 0)
                     .fctl(0, 4, 4, 0, 0, 0, 0, 0, 0).idat(solid(4, 4, 255, 0, 0, 255))
                     .fctl(1, 2, 2, 2, 2, 0, 0, 2, 0).fdat(2, solid(2, 2, 0, 255, 0, 255))
@@ -341,7 +342,7 @@ class ApngTest {
 
         @Test
         @DisplayName("rejects corrupt frame data before exposing that frame")
-        void corruptFrame() throws IOException, InterruptedException {
+        void corruptFrame() throws IOException, MediaException, InterruptedException {
             var bad = solid(2, 2, 0, 255, 0, 255);
             bad[bad.length / 2] ^= 0x55;
             var data = PngFiles.create().ihdr(2, 2, 8, 6, 0).actl(2, 0)
@@ -357,7 +358,7 @@ class ApngTest {
 
         @Test
         @DisplayName("checks the frame limit against acTL before decoding")
-        void frameLimit() throws IOException, InterruptedException {
+        void frameLimit() throws IOException, MediaException, InterruptedException {
             var data = PngFiles.create().ihdr(1, 1, 8, 6, 0).actl(3, 0)
                     .fctl(0, 1, 1, 0, 0, 0, 0, 0, 0).idat(solid(1, 1, 1, 2, 3, 4))
                     .fctl(1, 1, 1, 0, 0, 0, 0, 0, 0).fdat(2, solid(1, 1, 1, 2, 3, 4))
@@ -373,7 +374,7 @@ class ApngTest {
 
         @Test
         @DisplayName("tolerates a missing IEND after the last frame")
-        void missingIend() throws IOException, InterruptedException {
+        void missingIend() throws IOException, MediaException, InterruptedException {
             var full = PngFiles.create().ihdr(2, 2, 8, 6, 0).actl(2, 0)
                     .fctl(0, 2, 2, 0, 0, 0, 0, 0, 0).idat(solid(2, 2, 255, 0, 0, 255))
                     .fctl(1, 2, 2, 0, 0, 0, 0, 0, 0).fdat(2, solid(2, 2, 0, 255, 0, 255))
@@ -383,7 +384,7 @@ class ApngTest {
 
         @Test
         @DisplayName("rejects truncation anywhere inside the APNG chunks")
-        void truncation() throws IOException, InterruptedException {
+        void truncation() throws IOException, MediaException, InterruptedException {
             var full = PngFiles.create().ihdr(2, 2, 8, 6, 0).actl(2, 0)
                     .fctl(0, 2, 2, 0, 0, 0, 0, 0, 0).idat(solid(2, 2, 255, 0, 0, 255))
                     .fctl(1, 2, 2, 0, 0, 0, 0, 0, 0).fdat(2, solid(2, 2, 0, 255, 0, 255))

@@ -584,7 +584,7 @@ final class AudioWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload flacDecodeIntegers(double seconds) throws MediaException {
+    private static TrainingWorkload flacDecodeIntegers(double seconds) {
         var options = FlacEncoderOptions.defaults().toBuilder().format(48000, ChannelLayout.STEREO).bitsPerSample(32)
                 .build();
         var music = SyntheticAudio.music(48000, seconds);
@@ -633,7 +633,7 @@ final class AudioWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload mp3Decode() throws MediaException {
+    private static TrainingWorkload mp3Decode() {
         var music = SyntheticAudio.music(44100, 6);
         var files = new ArrayList<byte[]>();
         for (var options : List.of(Mp3EncoderOptions.defaults(), Mp3EncoderOptions.ofVariableBitrate(4))) {

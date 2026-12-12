@@ -46,7 +46,7 @@ class JxlBitReaderTest {
 
     @Test
     @DisplayName("reads raw bits least significant first across byte boundaries")
-    void rawBits() {
+    void rawBits() throws MediaException.Malformed {
         var reader = new Bits().put(5, 3).put(0x1234, 16).put(1, 1).put(0x7FFFFFFFL, 31).reader();
         assertEquals(5, reader.readBits(3));
         assertEquals(0x1234, reader.readBits(16));
@@ -58,7 +58,7 @@ class JxlBitReaderTest {
     @ParameterizedTest(name = "selector {0}")
     @CsvSource({"0, 0, 0", "1, 0, 3", "2, 37, 41", "3, 1000, 1001"})
     @DisplayName("decodes each U32 distribution")
-    void u32(int selector, int raw, int expected) {
+    void u32(int selector, int raw, int expected) throws MediaException.Malformed {
         // U32(Val(0), Val(3), BitsOffset(6, 4), BitsOffset(10, 1))
         var bits = new Bits().put(selector, 2);
         if (selector == 2) {
@@ -71,7 +71,7 @@ class JxlBitReaderTest {
 
     @Test
     @DisplayName("decodes every U64 form")
-    void u64() {
+    void u64() throws MediaException.Malformed {
         var bits = new Bits().put(0, 2)
                 .put(1, 2).put(9, 4)
                 .put(2, 2).put(200, 8)
@@ -85,7 +85,7 @@ class JxlBitReaderTest {
 
     @Test
     @DisplayName("decodes half-precision floats and rejects infinities")
-    void f16() {
+    void f16() throws MediaException.Malformed {
         var reader = new Bits().put(0x3C00, 16).put(0xC100, 16).put(0x0001, 16).put(0x7C00, 16).reader();
         assertEquals(1.0f, reader.readF16());
         assertEquals(-2.5f, reader.readF16());
@@ -95,7 +95,7 @@ class JxlBitReaderTest {
 
     @Test
     @DisplayName("pads to the next byte and fails past the end")
-    void paddingAndTruncation() {
+    void paddingAndTruncation() throws MediaException.Malformed {
         var reader = new Bits().put(1, 3).put(0, 5).put(0xAA, 8).reader();
         reader.readBits(3);
         reader.zeroPadToByte();

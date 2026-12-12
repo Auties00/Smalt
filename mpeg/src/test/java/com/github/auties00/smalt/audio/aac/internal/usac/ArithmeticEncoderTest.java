@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class ArithmeticEncoderTest {
     @CsvSource({"1, 1024, 1024, 6", "1, 1024, 600, 2", "1, 1024, 400, 0.3", "8, 128, 128, 4", "8, 128, 64, 1",
             "1, 768, 768, 5", "8, 96, 80, 3"})
     @DisplayName("the decoder reads the coded frames back line for line, across frames")
-    void roundTrip(int windows, int window, int coded, double scale) {
+    void roundTrip(int windows, int window, int coded, double scale) throws MediaException.Malformed {
         var random = new Random(window * 31L + coded);
         var encoder = new ArithmeticEncoder();
         var decoder = new ArithmeticDecoder();
@@ -70,7 +71,7 @@ class ArithmeticEncoderTest {
 
     @Test
     @DisplayName("counting and writing give the same bits for a spectrum ending in a long zero tail")
-    void stopSymbol() {
+    void stopSymbol() throws MediaException.Malformed {
         var lines = new int[1024];
         lines[3] = 5;
         lines[10] = -2;

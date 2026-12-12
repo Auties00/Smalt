@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.flac;
 
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -37,7 +38,7 @@ public class FlacDecodeBenchmark {
     private List<Packet> packets;
 
     @Setup
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         var path = Fixtures.ffmpeg("flac", List.of("-filter_complex", GRAPH),
                 List.of("-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24", "-compression_level", "5"));
         file = Fixtures.read(path);
@@ -79,7 +80,7 @@ public class FlacDecodeBenchmark {
 
     /** Demuxes the whole file without decoding. */
     @Benchmark
-    public long demux() throws IOException, InterruptedException {
+    public long demux() throws IOException, MediaException, InterruptedException {
         var sum = 0L;
         try (var demuxer = new FlacDemuxer(MediaSource.of(file))) {
             Packet packet;

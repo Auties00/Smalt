@@ -10,6 +10,7 @@ import com.github.auties00.smalt.audio.SampleFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -209,7 +210,8 @@ class AlacIntegerOutputTest {
     }
 
     /** Muxes the CAF packets into an M4A with exact packet durations. */
-    static byte[] m4a(Vector vector, Caf caf) throws IOException, InterruptedException {
+    static byte[] m4a(Vector vector, Caf caf) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink)) {
             muxer.addTrack(track(vector, caf.cookie()).toBuilder().bitsPerSample(32).build());

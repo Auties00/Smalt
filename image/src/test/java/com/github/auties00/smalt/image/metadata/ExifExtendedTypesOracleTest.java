@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifReader;
@@ -68,7 +69,7 @@ class ExifExtendedTypesOracleTest {
 
     @Test
     @DisplayName("exiftool's UTF-8 text survives an in-place rewrite and a fresh layout byte for byte")
-    void exiftoolText() throws IOException, InterruptedException {
+    void exiftoolText() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
         var image = withUtf8Artist(MetadataSupport.jpeg());
         var read = ImageMetadata.read(com.github.auties00.smalt.io.MediaSource.of(image));
         var artist = (ExifValue.Ascii) read.exif().orElseThrow().ifd0().get(0x013B);
@@ -88,7 +89,7 @@ class ExifExtendedTypesOracleTest {
 
     @Test
     @DisplayName("type 129 values Smalt writes are decoded by exiftool as UTF-8, fresh and rewritten")
-    void smaltUtf8() throws IOException, InterruptedException {
+    void smaltUtf8() throws IOException, MediaException, InterruptedException {
         var exif = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, ExifValue.ofUtf8(UNICODE))
                 .with(ExifData.Directory.IFD0, 0x010E, ExifValue.ofUtf8("été"))
                 .with(ExifData.Directory.EXIF, 0xA434, ExifValue.ofUtf8("Lens µ"));
@@ -108,7 +109,7 @@ class ExifExtendedTypesOracleTest {
 
     @Test
     @DisplayName("an uncompressed thumbnail Smalt writes is described and validated by exiftool")
-    void uncompressedThumbnail() throws IOException, InterruptedException {
+    void uncompressedThumbnail() throws IOException, MediaException, InterruptedException {
         var ifd1 = new LinkedHashMap<Integer, ExifValue>();
         ifd1.put(0x0100, ExifValue.ofShort(8));
         ifd1.put(0x0101, ExifValue.ofShort(6));

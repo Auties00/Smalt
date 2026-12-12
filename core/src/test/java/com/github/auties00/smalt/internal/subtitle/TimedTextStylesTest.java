@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.SubtitleDecoder;
 import com.github.auties00.smalt.subtitle.SubtitleEncoder;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
@@ -243,7 +244,7 @@ class TimedTextStylesTest {
 
         @Test
         @DisplayName("encode SubRip, WebVTT and ASS cues into styled samples through the encoder")
-        void encoder() {
+        void encoder() throws MediaException {
             var track = SubtitleEncoder.track(Codec.MOV_TEXT, 1);
             var encoder = new SubtitleEncoder(track);
             var decoder = new SubtitleDecoder(track);

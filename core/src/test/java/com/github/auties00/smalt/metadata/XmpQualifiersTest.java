@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.metadata;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.xml.XmlReader;
 import com.github.auties00.smalt.testkit.Oracle;
 import org.junit.jupiter.api.DisplayName;
@@ -66,13 +67,13 @@ class XmpQualifiersTest {
 
     @Test
     @DisplayName("reads the qualifiers of every RDF form of a qualified value")
-    void parse() {
+    void parse() throws MediaException {
         assertQualified(XmpPacket.parse(PACKET.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     @DisplayName("keeps the qualifiers through the canonical serialization")
-    void roundTrip() {
+    void roundTrip() throws MediaException {
         var packet = XmpPacket.parse(PACKET.getBytes(StandardCharsets.UTF_8));
         var rewritten = XmpPacket.parse(packet.toBytes());
         assertQualified(rewritten);
@@ -89,7 +90,7 @@ class XmpQualifiersTest {
 
     @Test
     @DisplayName("exiftool reads the qualifiers Smalt writes")
-    void exiftool() throws IOException {
+    void exiftool() throws IOException, MediaException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var packet = XmpPacket.parse(PACKET.getBytes(StandardCharsets.UTF_8));
         var file = Files.createTempFile("qualifiers", ".xmp");

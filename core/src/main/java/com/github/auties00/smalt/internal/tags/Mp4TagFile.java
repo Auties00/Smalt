@@ -1692,7 +1692,7 @@ final class Mp4TagFile implements TagFile {
 
     @Override
     public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.LimitExceeded,
             InterruptedException {
         var rewrite = new Rewrite(newTags, options);
         var moovBox = topLevel.get(moovIndex);

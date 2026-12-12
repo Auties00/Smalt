@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.vorbis;
 import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -124,7 +125,7 @@ class VorbisEncoderOptionsTest {
 
     @Test
     @DisplayName("the registry rejects a bitrate for a format only the quality settings cover")
-    void registryRejectsUncodableBitrate() {
+    void registryRejectsUncodableBitrate() throws MediaException.Unsupported {
         var quality = AudioEncoderOptions.builder().format(96_000, ChannelLayout.STEREO).build();
         assertEquals(96_000, AudioEncoders.create(Codec.VORBIS, quality).sampleRate());
         var bitrate = AudioEncoderOptions.builder().format(96_000, ChannelLayout.STEREO).bitrate(128_000).build();

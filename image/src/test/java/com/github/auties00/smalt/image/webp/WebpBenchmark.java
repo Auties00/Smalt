@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.webp;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -88,12 +89,13 @@ public class WebpBenchmark {
     }
 
     @Benchmark
-    public DecodedImage decodeLossless2048(DecodeState state) throws IOException, InterruptedException {
+    public DecodedImage decodeLossless2048(DecodeState state) throws IOException, MediaException, InterruptedException {
         return WebpDecoder.decode(MediaSource.of(state.file), ImageDecoderOptions.defaults());
     }
 
     @Benchmark
-    public byte[] encodeLossless512(StickerState state) {
+    public byte[] encodeLossless512(StickerState state) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return WebpEncoder.encode(state.picture, WebpEncoderOptions.lossless());
     }
 
@@ -103,12 +105,12 @@ public class WebpBenchmark {
     }
 
     @Benchmark
-    public byte[] decodeAlpha512(StickerState state) {
+    public byte[] decodeAlpha512(StickerState state) throws MediaException.Malformed, MediaException.LimitExceeded {
         return AlphaDecoder.decode(state.alph, 0, state.alph.length, 512, 512, MediaLimits.DEFAULT);
     }
 
     @Benchmark
-    public YuvPicture rgbaToYuva512(StickerState state) {
+    public YuvPicture rgbaToYuva512(StickerState state) throws MediaException.LimitExceeded {
         var yuv = YuvConverter.fromRgba(state.picture.pixels(), 2048, 512, 512, true, MediaLimits.DEFAULT);
         YuvConverter.cleanupTransparentArea(yuv);
         return yuv;

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.dash.DashDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
@@ -130,7 +131,7 @@ final class Presentations {
 
     /** Opens every input once, builds the renditions with them, and packages them into a directory. */
     static PackagingResult pack(Path directory, PackagingOptions options, List<Input> inputs) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var sources = new LinkedHashMap<Path, MediaSource>();
         try {
             var renditions = new ArrayList<Rendition>();
@@ -162,17 +163,18 @@ final class Presentations {
     }
 
     /** Opens the HLS demuxer of a playlist on disk. */
-    static HlsDemuxer hls(Path playlist) throws IOException, InterruptedException {
+    static HlsDemuxer hls(Path playlist) throws IOException, MediaException, InterruptedException {
         return HlsDemuxer.open(playlist);
     }
 
     /** Opens the DASH demuxer of a manifest on disk. */
-    static DashDemuxer dash(Path manifest) throws IOException, InterruptedException {
+    static DashDemuxer dash(Path manifest) throws IOException, MediaException, InterruptedException {
         return DashDemuxer.open(manifest);
     }
 
     /** Returns the packets of each track of a demuxer, by track identifier. */
-    static Map<Integer, List<Packet>> packets(Demuxer demuxer) throws IOException, InterruptedException {
+    static Map<Integer, List<Packet>> packets(Demuxer demuxer) throws IOException, MediaException,
+            InterruptedException {
         var packets = new LinkedHashMap<Integer, List<Packet>>();
         for (var track : demuxer.tracks()) {
             packets.put(track.id(), new ArrayList<>());
@@ -184,7 +186,7 @@ final class Presentations {
     }
 
     /** Returns the packets of the first track of a kind of a file. */
-    static Stream source(Path file, TrackKind kind) throws IOException, InterruptedException {
+    static Stream source(Path file, TrackKind kind) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             var track = demuxer.tracks().stream().filter(candidate -> candidate.kind() == kind
                     && (kind != TrackKind.DATA || candidate.codec().isSubtitle() || candidate.codec() == Codec.TTML))
@@ -212,7 +214,7 @@ final class Presentations {
          * {@return the cues of a text subtitle track, in WebVTT markup, a cue the segments cut into consecutive
          * samples with the same text joined again}
          */
-        List<SubtitleCue> cues() {
+        List<SubtitleCue> cues() throws MediaException {
             var decoder = new SubtitleDecoder(track);
             var decoded = new ArrayList<SubtitleCue>();
             for (var packet : packets) {
@@ -237,7 +239,7 @@ final class Presentations {
     }
 
     /** Returns the tracks of a demuxer with their packets, in track order. */
-    static List<Stream> streams(Demuxer demuxer) throws IOException, InterruptedException {
+    static List<Stream> streams(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
         var packets = packets(demuxer);
         var streams = new ArrayList<Stream>();
         for (var track : demuxer.tracks()) {
@@ -289,7 +291,7 @@ final class Presentations {
     }
 
     /** Returns the cues of a subtitle file, in WebVTT markup. */
-    static List<SubtitleCue> cues(Path file) throws IOException, InterruptedException {
+    static List<SubtitleCue> cues(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file)) {
             var markup = Subtitles.markupOf(source(file, TrackKind.DATA).track().codec());
             var cues = new ArrayList<SubtitleCue>();

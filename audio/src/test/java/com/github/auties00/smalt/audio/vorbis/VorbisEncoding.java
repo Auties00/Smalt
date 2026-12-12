@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.vorbis;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -101,7 +102,8 @@ final class VorbisEncoding {
 
     /** Writes an Ogg Vorbis file. */
     static byte[] ogg(VorbisEncoder encoder, List<Packet> packets, long samples) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new OggMuxer(sink)) {
             muxer.addTrack(track(encoder, samples));

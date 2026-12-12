@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioReaderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.SampleFormat;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.SoundCheck;
@@ -196,7 +197,7 @@ class ReplayGainTest {
     class Files_ {
         @Test
         @DisplayName("tags an album of WAV files and the reader applies the tagged gain")
-        void album(@TempDir Path directory) throws IOException, InterruptedException {
+        void album(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var first = Files.write(directory.resolve("1.wav"), Signals.wav(Signals.tones(RATE, 2, 6, -23), RATE));
             var second = Files.write(directory.resolve("2.wav"), Signals.wav(Signals.tones(RATE, 2, 6, -33), RATE));
             var gains = Loudness.writeReplayGain(List.of(first, second));
@@ -228,7 +229,7 @@ class ReplayGainTest {
 
         @Test
         @DisplayName("the reader applies the preamp and clip prevention, to double output too")
-        void preampAndClipping(@TempDir Path directory) throws IOException, InterruptedException {
+        void preampAndClipping(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = Files.write(directory.resolve("tagged.wav"), Signals.wav(Signals.tones(RATE, 2, 2, -20), RATE));
             TagEditor.write(file, new ReplayGain(6, 0.9, Double.NaN, Double.NaN)
                     .toTags(TagEditor.read(file), ReplayGain.TagFormat.REPLAYGAIN));
@@ -254,7 +255,7 @@ class ReplayGainTest {
 
         @Test
         @DisplayName("the reader mixes with a caller's matrix, which needs float output")
-        void mixing(@TempDir Path directory) throws IOException, InterruptedException {
+        void mixing(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var planes = Signals.tones(RATE, 2, 1, -20);
             for (var i = 0; i < planes[1].length; i++) {
                 planes[1][i] *= 0.25f;

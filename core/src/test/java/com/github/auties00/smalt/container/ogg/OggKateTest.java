@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.ogg;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Codec;
@@ -35,7 +36,7 @@ class OggKateTest {
     private record Read(Track track, List<Packet> packets, Map<String, String> metadata) {
     }
 
-    private static Read ogg(String vector) throws IOException, InterruptedException {
+    private static Read ogg(String vector) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(Conformance.vector(vector)))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -45,7 +46,7 @@ class OggKateTest {
         }
     }
 
-    private static Read mkv(byte[] file) throws IOException, InterruptedException {
+    private static Read mkv(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -78,7 +79,7 @@ class OggKateTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"smalt-kate-srt", "smalt-kate-granule"})
     @DisplayName("reads the headers, packets and times mkvmerge stores as S_KATE")
-    void matchesMkvmerge(String name) throws IOException, InterruptedException {
+    void matchesMkvmerge(String name) throws IOException, MediaException, InterruptedException {
         var ogg = ogg(name + ".ogg");
         var mkv = mkv(bytes(name + ".mkv"));
         var track = assertInstanceOf(DataTrack.class, ogg.track());
@@ -91,7 +92,7 @@ class OggKateTest {
 
     @Test
     @DisplayName("reads the language, the comments and the overlapping events of an SRT conversion")
-    void srt() throws IOException, InterruptedException {
+    void srt() throws IOException, MediaException, InterruptedException {
         var ogg = ogg("smalt-kate-srt.ogg");
         assertEquals("eng", ogg.track().language().orElseThrow());
         assertTrue(ogg.metadata().getOrDefault("ENCODER", "").startsWith("kateenc"), ogg.metadata().toString());

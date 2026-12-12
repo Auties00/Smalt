@@ -76,7 +76,7 @@ class ApeTagTest {
     class Reading {
         @Test
         @DisplayName("decodes a footer-only APEv2 tag with UTF-8 multi-value items")
-        void footerOnly() {
+        void footerOnly() throws MediaException.Malformed, MediaException.LimitExceeded {
             var parsed = ApeTag.parse(tag(2000, false, 0, text("Title", "Tèst 中"), text("Artist", "One\u0000Two"),
                     text("Year", "2019"), text("Track", "3/9"), text("Album Artist", "AA"), text("REPLAYGAIN_TRACK_GAIN",
                             "-1.00 dB"), text("Encoded By", "me")), MediaLimits.DEFAULT);
@@ -98,7 +98,7 @@ class ApeTagTest {
 
         @Test
         @DisplayName("reads the same items from a tag with header and footer, and reports the read-only flag")
-        void headerAndFooter() {
+        void headerAndFooter() throws MediaException.Malformed, MediaException.LimitExceeded {
             var withHeader = ApeTag.parse(tag(2000, true, 1, text("Title", "x"), text("Album", "y")), MediaLimits.DEFAULT);
             assertTrue(withHeader.isReadOnly());
             assertEquals(List.of("Title", "Album"), withHeader.items().stream().map(ApeTag.Item::key).toList());
@@ -109,7 +109,7 @@ class ApeTagTest {
 
         @Test
         @DisplayName("decodes APEv1 items as text whatever their flags, falling back to ISO-8859-1")
-        void version1() {
+        void version1() throws MediaException.Malformed, MediaException.LimitExceeded {
             var latin = new byte[]{'C', 'a', 'f', (byte) 0xE9};
             var parsed = ApeTag.parse(tag(1000, false, 0, item("Title", 2, latin), item("Artist", 0,
                     "naïve".getBytes(StandardCharsets.UTF_8))), MediaLimits.DEFAULT);
@@ -122,7 +122,7 @@ class ApeTagTest {
 
         @Test
         @DisplayName("turns cover art items into pictures and keeps other binary and locator items opaque")
-        void coverArt() {
+        void coverArt() throws MediaException.Malformed, MediaException.LimitExceeded {
             var parsed = ApeTag.parse(tag(2000, true, 0,
                     item("Cover Art (Front)", 2, concat("front.png\0".getBytes(StandardCharsets.UTF_8), PNG)),
                     item("cover art (back)", 2, concat("\0".getBytes(StandardCharsets.UTF_8), PNG)),
@@ -153,7 +153,7 @@ class ApeTagTest {
 
         @Test
         @DisplayName("keeps the items before one whose sizes run past the tag")
-        void truncatedItem() {
+        void truncatedItem() throws MediaException.Malformed, MediaException.LimitExceeded {
             var good = text("Title", "kept");
             var bad = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(1 << 20).putInt(0).array();
             var body = concat(good, bad, "Artist\0x".getBytes(StandardCharsets.US_ASCII));
@@ -167,7 +167,7 @@ class ApeTagTest {
 
         @Test
         @DisplayName("stops at the item count of the footer")
-        void itemCount() {
+        void itemCount() throws MediaException.Malformed, MediaException.LimitExceeded {
             var body = concat(text("Title", "a"), text("Album", "b"));
             var tag = concat(body, footer(2000, body.length + 32, 1, 0));
             assertEquals(1, ApeTag.parse(tag, MediaLimits.DEFAULT).items().size());
@@ -202,7 +202,7 @@ class ApeTagTest {
     class Writing {
         @Test
         @DisplayName("lays out an APEv2 tag with header, items and footer as the specification defines")
-        void layout() {
+        void layout() throws MediaException.CapacityExceeded {
             var tags = MediaTags.builder()
                     .set(StandardTag.TITLE, "T€")
                     .set(StandardTag.ARTIST, "A", "B")
@@ -219,7 +219,8 @@ class ApeTagTest {
 
         @Test
         @DisplayName("names every standard tag by its usual APE key and reads it back")
-        void standardKeys() {
+        void standardKeys() throws MediaException.CapacityExceeded, MediaException.Malformed,
+                MediaException.LimitExceeded {
             var builder = MediaTags.builder();
             for (var tag : StandardTag.values()) {
                 builder.set(tag, "value of " + tag.key());
@@ -244,7 +245,8 @@ class ApeTagTest {
 
         @Test
         @DisplayName("leaves out keys APE cannot store and second pictures of one type")
-        void mirrorLimits() {
+        void mirrorLimits() throws MediaException.CapacityExceeded, MediaException.Malformed,
+                MediaException.LimitExceeded {
             var tags = MediaTags.builder()
                     .set("x", "one-character key")
                     .set("ID3", "reserved")
@@ -269,7 +271,8 @@ class ApeTagTest {
 
         @Test
         @DisplayName("carries preserved items over unless a written item uses their key")
-        void preserved() {
+        void preserved() throws MediaException.CapacityExceeded, MediaException.Malformed,
+                MediaException.LimitExceeded {
             var preserved = List.of(new ApeTag.Item("Private", 2, new byte[]{1, 2}), new ApeTag.Item("title", 2, new byte[]{3}),
                     new ApeTag.Item("Cover Art (Front)", 2, PNG), new ApeTag.Item("Link", 5, "u".getBytes(StandardCharsets.UTF_8)));
             var tags = MediaTags.builder().set(StandardTag.TITLE, "t")
@@ -285,7 +288,8 @@ class ApeTagTest {
 
         @Test
         @DisplayName("round trips tags and pictures")
-        void roundTrip() {
+        void roundTrip() throws MediaException.CapacityExceeded, MediaException.Malformed,
+                MediaException.LimitExceeded {
             var tags = MediaTags.builder()
                     .set(StandardTag.TITLE, "Title è中")
                     .set(StandardTag.GENRE, "Rock", "Jazz")

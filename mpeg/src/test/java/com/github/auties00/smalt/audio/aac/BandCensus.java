@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.aac.internal.AudioSpecificConfig;
 import com.github.auties00.smalt.audio.aac.internal.ChannelStream;
 import com.github.auties00.smalt.audio.aac.internal.Codebooks;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.List;
 
 /**
@@ -31,7 +32,8 @@ final class BandCensus {
     }
 
     /** Parses every frame of a stream. */
-    static BandCensus of(byte[] config, List<byte[]> frames) {
+    static BandCensus of(byte[] config, List<byte[]> frames) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var census = new BandCensus(AudioSpecificConfig.parse(config));
         for (var frame : frames) {
             census.parse(frame);
@@ -39,7 +41,7 @@ final class BandCensus {
         return census;
     }
 
-    private void parse(byte[] frame) {
+    private void parse(byte[] frame) throws MediaException.Malformed {
         frames++;
         var reader = new AacBitReader(frame);
         while (true) {
@@ -73,7 +75,7 @@ final class BandCensus {
         }
     }
 
-    private void element(AacBitReader reader, int type) {
+    private void element(AacBitReader reader, int type) throws MediaException.Malformed {
         reader.read(4);
         if (type != 1) {
             left.parse(reader, false, false);

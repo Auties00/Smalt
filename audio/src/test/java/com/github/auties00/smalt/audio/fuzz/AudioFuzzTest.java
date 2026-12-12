@@ -143,7 +143,7 @@ class AudioFuzzTest {
             }
         });
         run.value("fec", () -> OpusPackets.hasInbandFec(data, 0, data.length));
-        run.value("split", () -> OpusPackets.split(data, 0, data.length)).ifPresent(split -> {
+        Throwing.ifPresent(run.value("split", () -> OpusPackets.split(data, 0, data.length)), split -> {
             if (frames.isPresent() && split.size() != frames.get()) {
                 throw new AssertionError("split into " + split.size() + " packets of " + frames.get() + " frames");
             }
@@ -176,7 +176,7 @@ class AudioFuzzTest {
                     .qualityExtension(true).build());
             var max = rate / 1000 * 120;
             var pcm = new float[2 * max];
-            run.value("decode " + rate, () -> decoder.decode(data, 0, data.length, pcm, 0, max)).ifPresent(samples -> {
+            Throwing.ifPresent(run.value("decode " + rate, () -> decoder.decode(data, 0, data.length, pcm, 0, max)), samples -> {
                 if (samples != OpusPackets.samples(data, 0, data.length, rate)) {
                     throw new AssertionError(samples + " samples at " + rate + " Hz");
                 }
@@ -249,8 +249,7 @@ class AudioFuzzTest {
             if (bytes.length == 0) {
                 continue;
             }
-            run.value("packet " + index, () -> decoder.decode(bytes, 0, bytes.length, pcm, 0, max))
-                    .ifPresent(samples -> {
+            Throwing.ifPresent(run.value("packet " + index, () -> decoder.decode(bytes, 0, bytes.length, pcm, 0, max)), samples -> {
                         if (samples != OpusPackets.samples(bytes, 0, bytes.length, 48_000)) {
                             throw new AssertionError(samples + " samples decoded from packet " + at);
                         }

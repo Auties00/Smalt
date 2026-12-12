@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gif.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.DisplayName;
@@ -46,7 +47,7 @@ class GifLzwEncoderTest {
         return data;
     }
 
-    static byte[] encode(byte[] indices, int bits) {
+    static byte[] encode(byte[] indices, int bits) throws MediaException.CapacityExceeded {
         var out = new GifOutput(64);
         new GifLzwEncoder().encode(indices, 0, indices.length, Math.max(2, bits), out);
         return out.toByteArray();
@@ -174,7 +175,7 @@ class GifLzwEncoderTest {
         @CsvSource({"0, 1, 1", "3, 1, 8", "0, 2, 1", "0, 100, 2", "0, 5000, 8", "1, 100000, 8", "2, 70000, 4",
                 "3, 300000, 8", "0, 200000, 1", "0, 200000, 3", "1, 4093, 2", "1, 4094, 2", "1, 4095, 2", "0, 9000, 8"})
         @DisplayName("an independent decoder recovers every index")
-        void decodes(int kind, int count, int bits) {
+        void decodes(int kind, int count, int bits) throws MediaException.CapacityExceeded {
             var input = indices(kind, count, bits, count * 31L + bits);
             assertArrayEquals(input, decode(encode(input, bits), count));
         }
@@ -194,7 +195,8 @@ class GifLzwEncoderTest {
                 "0, 257, 129, 3, e6ced4545362ce05eea5242fb903850f912fa3feacad2cc6a968f80787654259"
         })
         @DisplayName("the image data matches giflib's pinned output")
-        void pinned(int kind, int width, int height, int bits, String expected) throws IOException {
+        void pinned(int kind, int width, int height, int bits, String expected) throws IOException,
+                MediaException.CapacityExceeded {
             var input = indices(kind, width * height, bits, width * 131L + height);
             var actual = encode(input, bits);
             var driver = driver();
@@ -207,7 +209,7 @@ class GifLzwEncoderTest {
 
         @Test
         @DisplayName("hundreds of random inputs match giflib live")
-        void live() throws IOException {
+        void live() throws IOException, MediaException.CapacityExceeded {
             var driver = driver();
             Skip.unless(driver != null, "oracle:smalt-gifenc", "no smalt-gifenc and smalt.test.giflib is not set");
             var random = new Random(7);

@@ -73,7 +73,7 @@ class CoreAudioHogLiveTest {
                 "set -Dsmalt.capture.live=true (or SMALT_CAPTURE_LIVE=true) to open devices");
     }
 
-    private static Pair pair() {
+    private static Pair pair() throws CaptureException {
         var parts = Skip.setting("smalt.test.audioLoopback", "SMALT_TEST_AUDIO_LOOPBACK").split("\\|", -1);
         var output = parts.length != 2 ? null : find(AudioDevices.outputs(), parts[0]);
         var input = parts.length != 2 ? null : find(AudioDevices.inputs(), parts[1]);
@@ -111,7 +111,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("an exclusive capture takes the device and frees it on close")
-    void capture() throws InterruptedException {
+    void capture() throws CaptureException, InterruptedException {
         var device = pair().input();
         assertEquals(CoreAudioHog.NO_OWNER, owner(device));
         try (var session = AudioDevices.openCapture(device, EXCLUSIVE)) {
@@ -124,7 +124,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("an exclusive playback takes the device and frees it on close")
-    void playback() throws InterruptedException {
+    void playback() throws CaptureException, InterruptedException {
         var device = pair().output();
         try (var session = AudioDevices.openPlayback(device, EXCLUSIVE)) {
             assertEquals(PID, owner(device));
@@ -135,7 +135,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("exclusive streams of both directions on one device carry a tone through the loopback")
-    void duplexTone() throws InterruptedException {
+    void duplexTone() throws CaptureException, InterruptedException {
         var pair = pair();
         var rate = nominalRate(pair.output());
         var capture = EXCLUSIVE.toBuilder().bufferDuration(Duration.ofSeconds(1)).build();
@@ -188,7 +188,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("a second exclusive stream of one direction is refused and does not free the device")
-    void second() throws InterruptedException {
+    void second() throws CaptureException, InterruptedException {
         var device = pair().input();
         try (var ignored = AudioDevices.openCapture(device, EXCLUSIVE)) {
             assertThrows(CaptureException.DeviceBusy.class, () -> AudioDevices.openCapture(device, EXCLUSIVE));
@@ -199,7 +199,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("runs the device at the asked rate while exclusive and restores it on close")
-    void rate() throws InterruptedException {
+    void rate() throws CaptureException, InterruptedException {
         var device = pair().input();
         var previous = nominalRate(device);
         var wanted = device.formats().stream().mapToInt(format -> format.sampleRate()).filter(rate -> rate != previous).findFirst();
@@ -223,7 +223,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("an exclusive playback runs the device at the asked rate and restores it on close")
-    void playbackRate() throws InterruptedException {
+    void playbackRate() throws CaptureException, InterruptedException {
         var device = pair().output();
         var previous = nominalRate(device);
         var wanted = otherRate(device);
@@ -236,7 +236,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("the second direction of a device must run at the first one's rate, and is refused without disturbing it")
-    void secondDirectionRate() throws InterruptedException {
+    void secondDirectionRate() throws CaptureException, InterruptedException {
         var pair = pair();
         var previous = nominalRate(pair.input());
         var wanted = otherRate(pair.input());
@@ -252,7 +252,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("a shared capture resumes once an exclusive stream of another rate has closed")
-    void sharedAcrossRate() throws InterruptedException {
+    void sharedAcrossRate() throws CaptureException, InterruptedException {
         var device = pair().input();
         var wanted = otherRate(device);
         try (var shared = AudioDevices.openCapture(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(1)).build())) {
@@ -269,7 +269,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("refuses a format the device lacks and leaves it free")
-    void format() {
+    void format() throws CaptureException {
         var device = pair().input();
         var channels = device.formats().getFirst().channels();
         var rate = EXCLUSIVE.toBuilder().sampleRate(12_345).build();
@@ -281,7 +281,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("a shared stream of this process coexists with its own exclusive one")
-    void sharedBeside() throws InterruptedException {
+    void sharedBeside() throws CaptureException, InterruptedException {
         var device = pair().input();
         try (var exclusive = AudioDevices.openCapture(device, EXCLUSIVE);
              var shared = AudioDevices.openCapture(device, AudioStreamOptions.defaults())) {
@@ -295,7 +295,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("a device another process owns is reported as in use, and taken once that process exits")
-    void otherProcess(@TempDir Path directory) throws IOException, InterruptedException {
+    void otherProcess(@TempDir Path directory) throws IOException, CaptureException, InterruptedException {
         var device = pair().input();
         var source = directory.resolve("Holder.java");
         Files.writeString(source, HOLDER);

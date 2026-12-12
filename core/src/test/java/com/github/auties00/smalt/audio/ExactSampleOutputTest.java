@@ -199,7 +199,7 @@ class ExactSampleOutputTest {
         @EnumSource(value = Codec.class, names = {"PCM_S64LE", "PCM_S64BE", "PCM_F32LE", "PCM_F32BE", "PCM_F64LE",
                 "PCM_F64BE"})
         @DisplayName("64-bit integers and floats have no integer output")
-        void noIntegers(Codec codec) {
+        void noIntegers(Codec codec) throws MediaException {
             try (var decoder = new PcmDecoder(pcmTrack(codec, ChannelLayout.MONO))) {
                 assertFalse(decoder.supportsIntegerOutput());
                 assertEquals(0, decoder.bitsPerSample());
@@ -445,7 +445,7 @@ class ExactSampleOutputTest {
             return out;
         }
 
-        private static int[][] readIntegers(AudioStreamDecoder decoder, List<Packet> packets) {
+        private static int[][] readIntegers(AudioStreamDecoder decoder, List<Packet> packets) throws MediaException {
             var collected = new int[2][0];
             var planes = new int[2][333];
             for (var packet : packets) {
@@ -531,7 +531,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("exact formats reject conversions, codecs without integers and reads of another form")
-        void rejects() {
+        void rejects() throws MediaException {
             var track = pcmTrack(Codec.PCM_S16LE, ChannelLayout.STEREO);
             var integer = AudioStreamDecoderOptions.builder().sampleFormat(SampleFormat.INTEGER);
             assertThrows(IllegalArgumentException.class,
@@ -561,7 +561,9 @@ class ExactSampleOutputTest {
     @Nested
     @DisplayName("reader and transcoder")
     class Files {
-        private static byte[] wav(Codec codec, List<Packet> packets) throws IOException, InterruptedException {
+        private static byte[] wav(Codec codec, List<Packet> packets) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                InterruptedException {
             var sink = MediaSink.memory();
             try (var muxer = new WavMuxer(sink)) {
                 muxer.addTrack(pcmTrack(codec, ChannelLayout.STEREO));
@@ -582,7 +584,7 @@ class ExactSampleOutputTest {
             return packets;
         }
 
-        private static int[][] readAll(AudioReader reader) throws IOException, InterruptedException {
+        private static int[][] readAll(AudioReader reader) throws IOException, MediaException, InterruptedException {
             var out = new int[2][0];
             IntegerAudioBuffer block;
             while ((block = reader.readIntegers()) != null) {
@@ -671,7 +673,7 @@ class ExactSampleOutputTest {
             return sink.toByteArray();
         }
 
-        private static byte[] pcmData(byte[] file) throws IOException, InterruptedException {
+        private static byte[] pcmData(byte[] file) throws IOException, MediaException, InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
                 var out = new java.io.ByteArrayOutputStream();
                 Packet packet;

@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.opus.OpusBandwidth;
 import com.github.auties00.smalt.audio.opus.OpusEncoder;
 import com.github.auties00.smalt.audio.opus.OpusEncoderOptions;
 import com.github.auties00.smalt.audio.opus.OpusPackets;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzSeeds;
@@ -38,7 +39,7 @@ import static com.github.auties00.smalt.testkit.fuzz.FuzzSeeds.write;
 class FuzzSeedWriter {
     @Test
     @DisplayName("writes the seeds of the audio decoder targets")
-    void seeds() throws IOException, InterruptedException {
+    void seeds() throws IOException, MediaException, InterruptedException {
         seed("opus", "valid-mono.bin", Codec.OPUS, ffmpeg("opus", tone(48000, 0.1), "-c:a", "libopus", "-b:a", "12k"));
         seed("opus", "valid-surround.bin", Codec.OPUS, ffmpeg("opus", tone(48000, 0.06), "-ac", "6", "-c:a",
                 "libopus", "-b:a", "48k", "-mapping_family", "1"));
@@ -145,7 +146,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the Opus packet target")
-    void opusPackets() throws IOException, InterruptedException {
+    void opusPackets() throws IOException, MediaException, InterruptedException {
         var silk = packets(ffmpeg("opus", tone(16000, 0.1), "-c:a", "libopus", "-b:a", "8k", "-application", "voip"));
         var celt = packets(ffmpeg("opus", tone(48000, 0.1), "-c:a", "libopus", "-b:a", "64k", "-application",
                 "lowdelay", "-frame_duration", "5"));
@@ -164,7 +165,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seed of the Opus DRED target")
-    void opusDred() throws IOException {
+    void opusDred() throws IOException, MediaException {
         // a second of a voiced 140 Hz tone at 48 kHz through Smalt's encoder with one second of DRED, which takes
         // bitrate only with an expected loss: the first packet from 600 ms on that carries the redundancy, whose
         // latents then cover the tone before it
@@ -277,12 +278,12 @@ class FuzzSeedWriter {
     }
 
     // the packets of the Opus track of a file, as the packet format stores them
-    private static List<byte[]> packets(Path file) throws IOException, InterruptedException {
+    private static List<byte[]> packets(Path file) throws IOException, MediaException, InterruptedException {
         return FuzzPackets.parse(FuzzSeeds.packets(file, Codec.OPUS, 0, 12), FuzzPackets.AUDIO_FIELDS).packets()
                 .stream().map(FuzzPackets.Part::data).toList();
     }
 
-    private static void seed(String method, String name, Codec codec, Path file) throws IOException,
+    private static void seed(String method, String name, Codec codec, Path file) throws IOException, MediaException,
             InterruptedException {
         write(AudioFuzzTest.class, method, name, FuzzSeeds.packets(file, codec, 0, 12));
     }

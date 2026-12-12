@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.subtitle.TtmlDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 import com.github.auties00.smalt.internal.subtitle.StyledText;
 import com.github.auties00.smalt.internal.subtitle.TtmlDocument;
@@ -92,7 +93,7 @@ class TsTtmlTest {
 
     @Test
     @DisplayName("reads the language, purpose and service name of each TTML subtitling descriptor as TSDuck does")
-    void demuxedDescriptors() throws IOException, InterruptedException {
+    void demuxedDescriptors() throws IOException, MediaException, InterruptedException {
         var file = Conformance.vector(VECTOR);
         var expected = tsduckDescriptors(file);
         assertEquals(4, expected.size(), "TSDuck lists the four TTML PIDs");
@@ -309,7 +310,7 @@ class TsTtmlTest {
     @Test
     @DisplayName("refuses a document that does not fit a PES packet even compressed, an image document and a"
             + " packet that is not TTML")
-    void refusesUncarriable() {
+    void refusesUncarriable() throws MediaException.Malformed, MediaException.Unsupported {
         var random = new Random(303_560);
         var text = new StringBuilder("<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"0s\" end=\"1s\">");
         for (var index = 0; index < 200_000; index++) {

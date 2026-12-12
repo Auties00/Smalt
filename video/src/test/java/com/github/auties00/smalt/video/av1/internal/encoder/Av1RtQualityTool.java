@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -154,7 +155,8 @@ final class Av1RtQualityTool {
         return new Point(p.kbps, p.psnr, seconds);
     }
 
-    static Point vp9(List<YuvPicture> source, int width, int height, int speed, int tiles, int kbps) {
+    static Point vp9(List<YuvPicture> source, int width, int height, int speed, int tiles, int kbps)
+            throws MediaException.LimitExceeded {
         var enc = new Vp9RtEncoder(width, height, 1, tiles, 1, MediaLimits.DEFAULT);
         enc.configure(com.github.auties00.smalt.video.vp9.Vp9EncoderOptions.builder().bitrate(kbps * 1000L)
                 .speed(com.github.auties00.smalt.video.vp9.Vp9EncoderSpeed.of(speed)).noPeriodicKeyframes()

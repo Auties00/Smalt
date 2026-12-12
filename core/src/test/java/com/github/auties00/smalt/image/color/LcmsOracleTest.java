@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,7 +36,8 @@ class LcmsOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches Little CMS within one code value")
-    void matchesLittleCms(String name, String source, String target, String intent, String bpc) throws IOException {
+    void matchesLittleCms(String name, String source, String target, String intent, String bpc) throws IOException,
+            MediaException {
         var from = TestProfiles.profile(source);
         var to = TestProfiles.profile(target);
         var transform = ColorTransform.create(from, to, options(intent, bpc));

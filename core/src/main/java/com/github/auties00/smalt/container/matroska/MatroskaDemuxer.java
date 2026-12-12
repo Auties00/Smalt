@@ -833,7 +833,7 @@ public final class MatroskaDemuxer implements Demuxer {
         }
         try {
             return List.copyOf(MatroskaTags.decodeEditionEntries(header.chaptersData, header.chaptersElement, limits));
-        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
+        } catch (MediaException.LimitExceeded ignored) {
             // chapters are descriptive; damaged Chapters leave the file playable as stored
             return List.of();
         }
@@ -1170,17 +1170,13 @@ public final class MatroskaDemuxer implements Demuxer {
             }
             case EbmlIds.CHAPTERS -> {
                 header.chaptersParsed = true;
-                try {
-                    parseChapters(header, body);
-                } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
-                    // chapters are descriptive; damaged Chapters leave the file playable
-                }
+                parseChapters(header, body);
             }
             case EbmlIds.ATTACHMENTS -> {
                 header.attachmentsParsed = true;
                 try {
                     parseAttachments(header, body);
-                } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
+                } catch (MediaException.LimitExceeded ignored) {
                     // attachments are descriptive; damaged Attachments leave the file playable
                 }
             }
@@ -1744,7 +1740,7 @@ public final class MatroskaDemuxer implements Demuxer {
         try {
             return List.copyOf(MatroskaTags.decodeEditions(header.chaptersData, header.chaptersElement,
                     durationMicros, limits));
-        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
+        } catch (MediaException.LimitExceeded ignored) {
             // chapters are descriptive; damaged Chapters leave the file playable
             return List.of();
         }

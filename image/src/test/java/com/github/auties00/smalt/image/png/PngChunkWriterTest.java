@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class PngChunkWriterTest {
     @Test
     @DisplayName("frames chunks with their length, type, sequence number and CRC after the signature")
-    void framing() {
+    void framing() throws MediaException.CapacityExceeded {
         var writer = new PngChunkWriter(16);
         writer.chunk(PngChunks.IEND, new byte[0], 0, 0);
         writer.chunk(PngChunks.FDAT, 7, new byte[]{1, 2, 3}, 1, 2);
@@ -37,7 +37,7 @@ class PngChunkWriterTest {
 
     @Test
     @DisplayName("splits image data into chunks of a maximum size, numbering fdAT chunks")
-    void data() {
+    void data() throws MediaException.CapacityExceeded {
         var writer = new PngChunkWriter(16);
         assertEquals(-1, writer.data(PngChunks.IDAT, new byte[5], -1, 2));
         assertEquals(4, writer.data(PngChunks.FDAT, new byte[3], 1, 1));
@@ -47,7 +47,7 @@ class PngChunkWriterTest {
 
     @Test
     @DisplayName("refuses a chunk that would make the datastream too large, writing nothing")
-    void limit() {
+    void limit() throws MediaException.CapacityExceeded {
         var writer = new PngChunkWriter(16, 40);
         writer.chunk(PngChunks.IHDR, new byte[13], 0, 13);
         assertThrows(MediaException.CapacityExceeded.class, () -> writer.chunk(PngChunks.IEND, new byte[0], 0, 0));

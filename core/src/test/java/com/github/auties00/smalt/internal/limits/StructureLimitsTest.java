@@ -73,7 +73,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("bounds the nesting of elements at exactly the limit")
-        void depthLimit() {
+        void depthLimit() throws MediaException.Malformed, MediaException.LimitExceeded {
             XmlReader.parse(nested(64), MediaLimits.DEFAULT);
             exceeds(Limit.DEPTH, 64, () -> XmlReader.parse(nested(65), MediaLimits.DEFAULT));
             XmlReader.parse(nested(100), depth(100));
@@ -81,7 +81,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("bounds the number of elements at exactly the limit")
-        void entryLimit() {
+        void entryLimit() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = "<r>" + "<a/>".repeat(9) + "</r>";
             XmlReader.parse(document, entries(10));
             exceeds(Limit.ENTRIES, 9, () -> XmlReader.parse(document, entries(9)));
@@ -96,7 +96,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("XMP keeps every structure the limits admit, and writes it back")
-        void xmpStructures() {
+        void xmpStructures() throws MediaException {
             var packet = XmpPacket.parse(xmp(40));
             assertTrue(packet.toXml().contains("deep"), "the innermost value is kept");
             assertEquals(packet.properties(), XmpPacket.parse(packet.toBytes()).properties());
@@ -106,7 +106,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("TTML packets are decoded under the limits of the decoder")
-        void ttml() {
+        void ttml() throws MediaException {
             var document = "<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div>"
                     + "<p begin=\"0s\" end=\"1s\">a</p><p begin=\"1s\" end=\"2s\">b</p></div></body></tt>";
             var track = DataTrack.builder().id(1).codec(Codec.TTML).timeBase(new Rational(1, 1000)).build();
@@ -135,7 +135,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("bound the chunks of a RIFF file by the read options")
-        void riff() throws IOException, InterruptedException {
+        void riff() throws IOException, MediaException, InterruptedException {
             var file = wave(98);
             TagEditor.read(MediaSource.of(file), TagReadOptions.builder().limits(entries(100)).build());
             exceeds(Limit.ENTRIES, 99, () -> TagEditor.read(MediaSource.of(file),
@@ -171,7 +171,8 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("constructed from others bound the nesting")
-        void construction() throws IOException, InterruptedException {
+        void construction() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
             var first = new int[1];
             var data = chain(20, 1, first);
             var file = HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
@@ -183,7 +184,8 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("constructed from others many times over bound the extents read in all")
-        void fanOut() throws IOException, InterruptedException {
+        void fanOut() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var first = new int[1];
             var data = chain(32, 8, first);
             var file = HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
@@ -205,18 +207,18 @@ class StructureLimitsTest {
             }
         }
 
-        private static SubtitleRenderer renderer(SubtitleMarkup markup, MediaLimits limits) {
+        private static SubtitleRenderer renderer(SubtitleMarkup markup, MediaLimits limits) throws MediaException {
             var style = SubtitleStyle.builder(SubtitleFont.of(font())).size(0.1).build();
             return SubtitleRenderer.create(style, markup, new byte[0], List.of(), limits);
         }
 
-        private static List<?> draw(SubtitleRenderer renderer, String text) {
+        private static List<?> draw(SubtitleRenderer renderer, String text) throws MediaException {
             return renderer.render(List.of(SubtitleCue.of(0, 1_000_000, text)), 0, 400, 200);
         }
 
         @Test
         @DisplayName("bounds the masks by the pixel limit of the renderer")
-        void masks() {
+        void masks() throws MediaException {
             var small = MediaLimits.builder().maxPixels(50).build();
             for (var markup : List.of(SubtitleMarkup.SUBRIP, SubtitleMarkup.ASS)) {
                 assertFalse(draw(renderer(markup, MediaLimits.DEFAULT), "##").isEmpty());
@@ -226,7 +228,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("bounds the points of an ASS drawing and the segments of an outline by the entry limit")
-        void outlines() {
+        void outlines() throws MediaException {
             var drawing = "{\\p1}m 0 0" + " l 10 0 10 10 0 10 0 0".repeat(10);
             assertFalse(draw(renderer(SubtitleMarkup.ASS, entries(1000)), drawing).isEmpty());
             exceeds(Limit.ENTRIES, 20, () -> draw(renderer(SubtitleMarkup.ASS, entries(20)), drawing));
@@ -234,7 +236,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("clips text far larger than the picture to what can reach it")
-        void clipped() {
+        void clipped() throws MediaException {
             var huge = "{\\an5\\pos(192,144)\\fs40000\\bord0\\shad0}#";
             assertFalse(draw(renderer(SubtitleMarkup.ASS, MediaLimits.builder().maxPixels(404 * 204).build()), huge)
                     .isEmpty());
@@ -242,7 +244,7 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("bounds the fonts of a collection, and reads a font within the limits of its source")
-        void fonts() throws IOException, InterruptedException {
+        void fonts() throws IOException, MediaException, InterruptedException {
             var font = font();
             var collection = ByteBuffer.allocate(12 + 4 * 3 + font.length);
             collection.putInt(0x74746366).putInt(0x00010000).putInt(3);

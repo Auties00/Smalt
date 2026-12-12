@@ -47,7 +47,7 @@ class WavMuxerAdpcmTest {
     record Read(AudioTrack track, List<Packet> packets) {
     }
 
-    static Read demux(byte[] file) throws IOException, InterruptedException {
+    static Read demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             return new Read(track, AudioPipeline.packets(demuxer, track.id()));
@@ -145,7 +145,7 @@ class WavMuxerAdpcmTest {
     class Reading {
         @Test
         @DisplayName("ends the stream at the fact count, cutting the last packet")
-        void factCount() throws IOException, InterruptedException {
+        void factCount() throws IOException, MediaException, InterruptedException {
             var data = new byte[3 * 36];
             for (var block = 0; block < 3; block++) {
                 System.arraycopy(imaBlock(block, 36, 1), 0, data, block * 36, 36);
@@ -163,7 +163,7 @@ class WavMuxerAdpcmTest {
 
         @Test
         @DisplayName("keeps the decodable part of a truncated last block")
-        void truncatedBlock() throws IOException, InterruptedException {
+        void truncatedBlock() throws IOException, MediaException, InterruptedException {
             // two 72-byte stereo blocks, then 8 header bytes, a group of each channel and 5 more bytes
             var data = new byte[72 * 2 + 8 + 8 + 5];
             System.arraycopy(imaBlock(1, 72, 2), 0, data, 0, 72);
@@ -189,7 +189,7 @@ class WavMuxerAdpcmTest {
 
         @Test
         @DisplayName("seeks to the block holding the target")
-        void seekBlocks() throws IOException, InterruptedException {
+        void seekBlocks() throws IOException, MediaException, InterruptedException {
             var data = new byte[5 * 36];
             for (var block = 0; block < 5; block++) {
                 System.arraycopy(imaBlock(block, 36, 1), 0, data, block * 36, 36);
@@ -210,7 +210,7 @@ class WavMuxerAdpcmTest {
 
         @Test
         @DisplayName("reads a code stream whose data size is unknown to the end of the file")
-        void streamingData() throws IOException, InterruptedException {
+        void streamingData() throws IOException, MediaException, InterruptedException {
             var data = random(5, 3000);
             var read = demux(wave(0x028F, 1, 16000, 8000, 1, 4, new byte[0], 0, data, true));
             assertEquals(Codec.ADPCM_G722, read.track().codec());
@@ -232,7 +232,7 @@ class WavMuxerAdpcmTest {
 
         @Test
         @DisplayName("bounds the packets of a code stream whose sampling rate is extreme")
-        void packetBound() throws IOException, InterruptedException {
+        void packetBound() throws IOException, MediaException, InterruptedException {
             var data = random(6, (1 << 20) + 300);
             var read = demux(wave(0x028F, 1, 2_000_000_000, 1_000_000_000, 1, 4, new byte[0], -1, data, true));
             assertEquals(1 << 20, read.packets().getFirst().size());

@@ -86,7 +86,7 @@ class CameraFormatsApiTest {
 
     @Test
     @DisplayName("a photo copies the next frame's planes, and a stopped camera fails it")
-    void photo() throws InterruptedException {
+    void photo() throws CaptureException, InterruptedException {
         var picture = YuvPicture.allocate(4, 2, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
         Arrays.fill(picture.y(), (byte) 77);
         Arrays.fill(picture.u(), (byte) 99);

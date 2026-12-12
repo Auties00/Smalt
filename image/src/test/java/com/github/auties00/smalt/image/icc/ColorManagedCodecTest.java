@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.icc;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -77,7 +78,7 @@ class ColorManagedCodecTest {
         return Files.readAllBytes(Conformance.vector(name));
     }
 
-    static byte[] rgb(Picture picture) {
+    static byte[] rgb(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var rgba = ImageOps.toRgba(ImageOps.toEightBit(picture));
         var out = new byte[rgba.width() * rgba.height() * 3];
         for (var y = 0; y < rgba.height(); y++) {
@@ -96,7 +97,7 @@ class ColorManagedCodecTest {
         }
     }
 
-    static DecodedImage decode(byte[] file, boolean convert) throws IOException, InterruptedException {
+    static DecodedImage decode(byte[] file, boolean convert) throws IOException, MediaException, InterruptedException {
         return Images.decode(MediaSource.of(file), ImageDecoderOptions.builder().convertToSrgb(convert).build());
     }
 
@@ -106,7 +107,8 @@ class ColorManagedCodecTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.icc.ColorManagedCodecTest#images")
         @DisplayName("converts to sRGB as Little CMS does")
-        void convertsLikeLittleCms(String name, String digest) throws IOException, InterruptedException {
+        void convertsLikeLittleCms(String name, String digest) throws IOException, MediaException,
+                InterruptedException {
             var file = vector(name);
             var plain = decode(file, false);
             var converted = decode(file, true);
@@ -134,7 +136,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("reports a CMYK JPEG's profile only through its bytes, since the default pixels are naive RGB")
-        void cmykProfileNotReported() throws IOException, InterruptedException {
+        void cmykProfileNotReported() throws IOException, MediaException, InterruptedException {
             var row = rows().stream().filter(r -> r[0].equals("skia-image-mandrill_cmyk.jpg")).findFirst().orElseThrow();
             var plain = decode(vector(row[0]), false);
             assertTrue(plain.iccProfile().isPresent());
@@ -144,7 +146,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("reports a Display P3 JPEG's profile and keeps its planar picture by default")
-        void displayP3() throws IOException, InterruptedException {
+        void displayP3() throws IOException, MediaException, InterruptedException {
             var row = rows().stream().filter(r -> r[0].equals("skia-image-gradient_displayp3.jpeg")).findFirst().orElseThrow();
             var plain = decode(vector(row[0]), false);
             assertInstanceOf(YuvPicture.class, plain.picture());
@@ -157,7 +159,8 @@ class ColorManagedCodecTest {
     @Nested
     @DisplayName("PNG color chunks")
     class PngChunks {
-        static byte[] png() {
+        static byte[] png() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = RgbaPicture.allocate(4, 2, false);
             for (var i = 0; i < picture.pixels().length; i++) {
                 picture.pixels()[i] = (byte) (i * 29);
@@ -197,7 +200,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("a gAMA of 1/2.2 or an sRGB chunk declares sRGB")
-        void srgbLike() throws IOException, InterruptedException {
+        void srgbLike() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             assertTrue(decode(withChunk(png(), "gAMA", intBytes(45455)), false).colorProfile().isEmpty());
             assertTrue(decode(withChunk(png(), "sRGB", new byte[]{0}), false).colorProfile().isEmpty());
             assertTrue(decode(png(), false).colorProfile().isEmpty());
@@ -205,7 +208,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("a linear gAMA becomes a gamma 1.0 profile and conversion brightens mid-tones")
-        void linearGamma() throws IOException, InterruptedException {
+        void linearGamma() throws IOException, MediaException, InterruptedException {
             var file = withChunk(png(), "gAMA", intBytes(100000));
             var plain = decode(file, false);
             var profile = plain.colorProfile().orElseThrow();
@@ -220,7 +223,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("cHRM primaries with a gAMA build an RGB profile")
-        void chromaticities() throws IOException, InterruptedException {
+        void chromaticities() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var file = withChunk(withChunk(png(), "gAMA", intBytes(45455)), "cHRM",
                     intBytes(31270, 32900, 68000, 32000, 26500, 69000, 15000, 6000));
             var profile = decode(file, false).colorProfile().orElseThrow();
@@ -230,7 +233,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("a cICP chunk takes precedence and can declare high dynamic range")
-        void cicp() throws IOException, InterruptedException {
+        void cicp() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var file = withChunk(withChunk(png(), "sRGB", new byte[]{0}), "cICP", new byte[]{9, 16, 0, 1});
             var profile = decode(file, false).colorProfile().orElseThrow();
             assertTrue(profile.isHighDynamicRange());
@@ -240,7 +243,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("a zero gAMA is ignored")
-        void zeroGamma() throws IOException, InterruptedException {
+        void zeroGamma() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             assertTrue(decode(withChunk(png(), "gAMA", intBytes(0)), false).colorProfile().isEmpty());
         }
     }
@@ -259,7 +262,8 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("JPEG, PNG and WebP embed a profile that decoders read back")
-        void embeds() throws IOException, InterruptedException {
+        void embeds() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3();
             var files = List.of(
                     JpegEncoder.encode(picture(), JpegEncoderOptions.builder().colorProfile(profile).build()),
@@ -277,7 +281,8 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("without a profile the output is byte-identical to the default")
-        void unchangedByDefault() {
+        void unchangedByDefault() throws MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException.LimitExceeded {
             assertArrayEquals(JpegEncoder.encode(picture()),
                     JpegEncoder.encode(picture(), JpegEncoderOptions.builder().colorProfile(ColorProfile.srgb())
                             .colorProfile(null).build()));
@@ -287,7 +292,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("a JPEG splits a large profile over several APP2 segments")
-        void largeProfileJpeg() throws IOException, InterruptedException {
+        void largeProfileJpeg() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             // US Web Coated (SWOP), 557168 bytes: nine APP2 segments
             var row = vector("skia-icc-misc-US_Web_Coated_SWOP_CMYK.icc");
             var profile = ColorProfile.parse(row);
@@ -299,7 +304,8 @@ class ColorManagedCodecTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"PQ", "HLG"})
         @DisplayName("JPEG, PNG, WebP and TIFF embed an HDR profile in its ICC form that decoders read back")
-        void hdrEmbeds(String transfer) throws IOException, InterruptedException {
+        void hdrEmbeds(String transfer) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var hdr = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
                     TransferCharacteristics.valueOf(transfer)));
             var files = List.of(
@@ -322,7 +328,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("a JPEG or a PNG iCCP holding a cicp-tagged PQ profile decodes as HDR")
-        void hdrForeignProfile() throws IOException, InterruptedException {
+        void hdrForeignProfile() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             var skia = vector("skia-icc-misc-Rec2020_PQ_cicp.icc");
             var profile = ColorProfile.parse(skia);
             for (var file : List.of(JpegEncoder.encode(picture(), JpegEncoderOptions.builder().colorProfile(profile).build()),

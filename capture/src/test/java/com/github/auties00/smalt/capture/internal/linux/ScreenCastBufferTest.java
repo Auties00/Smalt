@@ -137,7 +137,7 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("shared memory is read at the chunk's offset, modulo the data's size, with the chunk's stride")
-    void sharedMemory() {
+    void sharedMemory() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var frames = new ScreenCastBuffer(mapper, null);
         var memory = memory(picture(16, 16 + 2 * STRIDE));
         var size = 16 + 2 * STRIDE;
@@ -151,7 +151,7 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("shared memory that cannot hold the frame, a null pointer and other types are no frame")
-    void sharedMemoryRefused() {
+    void sharedMemoryRefused() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var frames = new ScreenCastBuffer(mapper, null);
         var memory = memory(new byte[2 * STRIDE]);
         var small = new Fake(PipeWire.DATA_MEM_FD, -1, memory, 0, 2 * STRIDE);
@@ -167,7 +167,7 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("corrupted, empty or unfilled shared memory chunks hold no pixels")
-    void noPixels() {
+    void noPixels() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var frames = new ScreenCastBuffer(mapper, null);
         var buffer = new Fake(PipeWire.DATA_MEM_FD, -1, memory(new byte[2 * STRIDE]), 0, 2 * STRIDE);
         assertTrue(frames.inspect(buffer.chunk(0, 2 * STRIDE, STRIDE, 0).pwBuffer));
@@ -179,7 +179,8 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("a DMA-BUF is mapped once, read at the map offset plus the chunk's offset, and unmapped when removed")
-    void dmaBuf(@TempDir Path directory) throws IOException {
+    void dmaBuf(@TempDir Path directory) throws IOException, CaptureException.DeviceFailure,
+            CaptureException.Unsupported {
         var file = directory.resolve("dmabuf");
         Files.write(file, picture(4096 + 32, 8192));
         var fd = openFile(file);
@@ -204,7 +205,8 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("a read-only descriptor can be mapped, and the sizes of a DMA-BUF may be zero, the file's size counting instead")
-    void dmaBufSizesZero(@TempDir Path directory) throws IOException {
+    void dmaBufSizesZero(@TempDir Path directory) throws IOException, CaptureException.DeviceFailure,
+            CaptureException.Unsupported {
         var file = directory.resolve("dmabuf");
         Files.write(file, picture(32, 32 + 2 * STRIDE));
         var fd = openFile(file);
@@ -239,7 +241,8 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("a DMA-BUF too small for the frame is no frame, and one that cannot be mapped fails")
-    void dmaBufRefused(@TempDir Path directory) throws IOException {
+    void dmaBufRefused(@TempDir Path directory) throws IOException, CaptureException.DeviceFailure,
+            CaptureException.Unsupported {
         var file = directory.resolve("dmabuf");
         Files.write(file, new byte[STRIDE]);
         var fd = openFile(file);
@@ -262,7 +265,8 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("a DMA-BUF chunk's offset is not taken modulo the data's size, which a consumer ignores")
-    void dmaBufOffsetPastMaxSize(@TempDir Path directory) throws IOException {
+    void dmaBufOffsetPastMaxSize(@TempDir Path directory) throws IOException, CaptureException.DeviceFailure,
+            CaptureException.Unsupported {
         var file = directory.resolve("dmabuf");
         Files.write(file, picture(4096, 4096 + 2 * STRIDE));
         var fd = openFile(file);
@@ -278,7 +282,8 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("every buffer keeps its own mapping, past the initial table and across the removal of another")
-    void manyMappings(@TempDir Path directory) throws IOException {
+    void manyMappings(@TempDir Path directory) throws IOException, CaptureException.DeviceFailure,
+            CaptureException.Unsupported {
         var file = directory.resolve("dmabuf");
         Files.write(file, picture(0, 2 * STRIDE));
         var fd = openFile(file);
@@ -310,7 +315,7 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("after a change of pixel format, a pointer change waits for pixels of the new format")
-    void forgottenFrame() {
+    void forgottenFrame() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var frames = new ScreenCastBuffer(mapper, new ScreenCastCursor());
         var memory = memory(picture(0, 2 * STRIDE));
         var full = new Fake(PipeWire.DATA_MEM_FD, -1, memory, 0, 2 * STRIDE).chunk(0, 2 * STRIDE, STRIDE, 0).cursor(1, 1, 1);
@@ -338,7 +343,7 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("a pointer change over the last pixels asks for a frame, which erases the pointer again")
-    void cursorOnly() {
+    void cursorOnly() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var frames = new ScreenCastBuffer(mapper, new ScreenCastCursor());
         var memory = memory(picture(0, 2 * STRIDE));
         var empty = new Fake(PipeWire.DATA_MEM_FD, -1, memory, 0, 2 * STRIDE).chunk(0, 0, STRIDE, 0).cursor(1, 1, 1);
@@ -367,7 +372,7 @@ class ScreenCastBufferTest {
 
     @Test
     @DisplayName("without a pointer to follow, metadata is ignored")
-    void noCursor() {
+    void noCursor() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var frames = new ScreenCastBuffer(mapper, null);
         var memory = memory(picture(0, 2 * STRIDE));
         var buffer = new Fake(PipeWire.DATA_MEM_FD, -1, memory, 0, 2 * STRIDE).chunk(0, 2 * STRIDE, STRIDE, 0).cursor(1, 1, 1);

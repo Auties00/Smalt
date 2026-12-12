@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -81,7 +82,7 @@ class WebpDifferentialTest {
                 "-lossless -exact -m 1", "-lossless -m 6 -q 100 -exact", "-near_lossless 0", "-near_lossless 40",
                 "-near_lossless 60", "-near_lossless 80", "-lossless -alpha_filter none", "-lossless -q 0 -m 0"})
         @DisplayName("decode exactly like dwebp")
-        void lossless(String flags) throws IOException, InterruptedException {
+        void lossless(String flags) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.CWEBP);
             for (var source : List.of(WebpLosslessEncoderTest.Source.ALPHA, WebpLosslessEncoderTest.Source.OPAQUE)) {
                 var out = WebpTestSupport.scratchPath("diff-" + Integer.toHexString(flags.hashCode()) + "-" + source + ".webp");
@@ -114,7 +115,7 @@ class WebpDifferentialTest {
     class Metadata {
         @Test
         @DisplayName("exposes ICC, EXIF and XMP inserted by webpmux and reads the EXIF orientation")
-        void metadata() throws IOException, InterruptedException {
+        void metadata() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var rgba = new byte[W * H * 4];
             Arrays.fill(rgba, (byte) 0x7F);
             var still = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, rgba, false), WebpEncoderOptions.lossless());
@@ -156,7 +157,7 @@ class WebpDifferentialTest {
         @ParameterizedTest(name = "gif2webp {0}")
         @ValueSource(strings = {"", "-min_size", "-kmin 2 -kmax 3", "-m 6"})
         @DisplayName("lossless conversions composite to ffmpeg's GIF frames")
-        void lossless(String flags) throws IOException, InterruptedException {
+        void lossless(String flags) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var gif = gif();
             var out = WebpTestSupport.scratchPath("gif2webp" + flags.replace(' ', '_') + ".webp");
@@ -208,7 +209,7 @@ class WebpDifferentialTest {
         @ParameterizedTest(name = "img2webp {0}")
         @ValueSource(strings = {";-lossless", "-min_size;-lossless", "-kmin 1 -kmax 2;-lossless", ";-lossless -exact -m 6"})
         @DisplayName("lossless animations composite to their source frames")
-        void lossless(String flags) throws IOException, InterruptedException {
+        void lossless(String flags) throws IOException, MediaException, InterruptedException {
             var pngs = pngFrames(4);
             var out = WebpTestSupport.scratchPath("img2webp" + flags.replace(' ', '_').replace(';', '_') + ".webp");
             var parts = flags.split(";");
@@ -279,7 +280,7 @@ class WebpDifferentialTest {
 
     @Test
     @DisplayName("webpinfo finds no error in this module's still and animated output")
-    void webpinfo() throws IOException {
+    void webpinfo() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var rgba = new byte[W * H * 4];
         new java.util.Random(1).nextBytes(rgba);
         var still = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, rgba, true), WebpEncoderOptions.lossless()

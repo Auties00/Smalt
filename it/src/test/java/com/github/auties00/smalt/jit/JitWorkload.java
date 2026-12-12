@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.jit;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -575,7 +576,8 @@ public final class JitWorkload {
         });
     }
 
-    private static Workload vp8Encode(int threads, int speed, boolean errorResilient, int width, int height) {
+    private static Workload vp8Encode(int threads, int speed, boolean errorResilient, int width, int height)
+            throws MediaException.LimitExceeded {
         var pictures = synthesize(width, height, 24);
         var encoder = new Vp8Encoder(width, height, Vp8EncoderOptions.builder()
                 .timeBase(new Rational(1, 30))
@@ -600,7 +602,7 @@ public final class JitWorkload {
     }
 
     private static Workload vp9Encode(int threads, int speed, boolean errorResilient, int layers, int width,
-                                      int height) {
+                                      int height) throws MediaException.LimitExceeded {
         var pictures = synthesize(width, height, 24);
         var encoder = new Vp9Encoder(width, height, Vp9EncoderOptions.builder()
                 .timeBase(new Rational(1, 30))
@@ -627,7 +629,8 @@ public final class JitWorkload {
         });
     }
 
-    private static Workload av1Encode(int threads, Av1EncoderSpeed speed, int width, int height) {
+    private static Workload av1Encode(int threads, Av1EncoderSpeed speed, int width, int height)
+            throws MediaException.LimitExceeded {
         var pictures = synthesize(width, height, 24);
         var encoder = new Av1Encoder(width, height, Av1EncoderOptions.forRealtime().toBuilder().bitrate(800_000).speed(speed)
                 .dropFrames(false).threads(threads).tileColumnsLog2(threads > 1 ? 1 : 0)
@@ -758,7 +761,7 @@ public final class JitWorkload {
 
     /** Decodes every frame of an IVF file per round with the decoder the factory creates. */
     private static Workload ivfDecode(String name, Path input, Codec codec,
-                                      java.util.function.Function<VideoTrack, VideoDecoder> factory) throws Exception {
+                                      Throwing.Function<VideoTrack, VideoDecoder> factory) throws Exception {
         var bytes = Files.readAllBytes(input);
         var width = (bytes[12] & 0xFF) | (bytes[13] & 0xFF) << 8;
         var height = (bytes[14] & 0xFF) | (bytes[15] & 0xFF) << 8;
@@ -851,7 +854,7 @@ public final class JitWorkload {
         });
     }
 
-    private static Workload webpDecode() {
+    private static Workload webpDecode() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var images = new ArrayList<byte[]>();
         for (var sticker : stickers()) {
             images.add(WebpEncoder.encode(sticker, WebpEncoderOptions.lossy(75)));

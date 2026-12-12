@@ -799,7 +799,7 @@ public final class AacEncoderOptions {
          * @return the options
          * @throws IllegalArgumentException if the settings do not fit HE-AAC
          */
-        private AacEncoderOptions buildHighEfficiency() throws MediaException.Malformed, MediaException.LimitExceeded {
+        private AacEncoderOptions buildHighEfficiency() {
             var coreRate = sampleRate / 2;
             if (sampleRate % 2 != 0 || AacRates.index(sampleRate) < 0 || AacRates.index(coreRate) < 0) {
                 throw new IllegalArgumentException("sampling rate " + sampleRate + " is not twice an AAC rate");

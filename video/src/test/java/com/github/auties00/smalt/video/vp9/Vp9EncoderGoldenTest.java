@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp9;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -94,7 +95,8 @@ class Vp9EncoderGoldenTest {
                         "11200cba8e13529bc8601bd01ff9cc024dfff0461c59892e0f6ff14621769d0e"));
     }
 
-    static String digest(Vp9Setup setup, List<YuvPicture> frames, List<Event> events) {
+    static String digest(Vp9Setup setup, List<YuvPicture> frames, List<Event> events)
+            throws MediaException.Unsupported, MediaException.LimitExceeded {
         var sha = sha256();
         try (var encoder = setup.encoder()) {
             for (var i = 0; i < frames.size(); i++) {
@@ -134,7 +136,8 @@ class Vp9EncoderGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("synthetic")
     @DisplayName("synthetic motion encodes to the recorded bitstream")
-    void synthetic(String name, Vp9Setup setup, List<Event> events, String expected) {
+    void synthetic(String name, Vp9Setup setup, List<Event> events, String expected) throws MediaException.Unsupported,
+            MediaException.LimitExceeded {
         var frames = Vp9TestVideo.synthesize(setup.width(), setup.height(), 30);
         assertEquals(expected, digest(setup, frames, events), name);
     }
@@ -142,7 +145,8 @@ class Vp9EncoderGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("natural")
     @DisplayName("a natural clip encodes to the recorded bitstream")
-    void natural(String name, String clip, Vp9Setup setup, String expected) throws IOException {
+    void natural(String name, String clip, Vp9Setup setup, String expected) throws IOException,
+            MediaException.Unsupported, MediaException.LimitExceeded {
         var path = Vp9TestVideo.clip(clip);
         var frames = Vp9TestVideo.read(path, setup.width(), setup.height(), 0, 40);
         assertEquals(40, frames.size(), "clip " + clip + " is too short");

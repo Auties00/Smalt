@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Yuv16Picture;
 
@@ -16,7 +17,7 @@ public final class Djpeg12Support {
         throw new AssertionError();
     }
 
-    public static byte[] emulate(byte[] jpeg, int scaleShift) {
+    public static byte[] emulate(byte[] jpeg, int scaleShift) throws MediaException {
         return DjpegEmulator.decode(jpeg, scaleShift);
     }
 

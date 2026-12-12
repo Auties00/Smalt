@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.subtitle.CaptionScript;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
@@ -31,7 +32,7 @@ class ClosedCaptionDecoderTest {
         return DataTrack.builder().id(1).codec(codec).timeBase(FRAME).build();
     }
 
-    static List<SubtitleCue> decode(Codec codec, CaptionService service, byte[][] frames) {
+    static List<SubtitleCue> decode(Codec codec, CaptionService service, byte[][] frames) throws MediaException {
         var decoder = new SubtitleDecoder(track(codec), service);
         var cues = new ArrayList<SubtitleCue>();
         for (var frame = 0; frame < frames.length; frame++) {
@@ -54,7 +55,7 @@ class ClosedCaptionDecoderTest {
     class Cea608 {
         @Test
         @DisplayName("shows a pop-on caption from End of Caption to Erase Displayed Memory, italics as a tag")
-        void popOn() {
+        void popOn() throws MediaException {
             var script = new CaptionScript().command(28, 1, 0x20).command(30, 1, 0x2E)
                     .preamble(32, 1, 15, 0x10 | 1 << 1).text(34, 1, "Hello pop-on").control(42, 1, 0x11, 0x2E)
                     .text(44, 1, "italic").command(62, 1, 0x2F).command(120, 1, 0x2C);
@@ -68,7 +69,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("rolls up rows at carriage returns, each line complete in its cue")
-        void rollUp() {
+        void rollUp() throws MediaException {
             var script = new CaptionScript().command(150, 1, 0x25).preamble(152, 1, 15, 0).text(154, 1, "Roll one")
                     .command(170, 1, 0x2D).text(172, 1, "Roll two").control(180, 1, 0x11, 0x28).text(182, 1, "red")
                     .command(200, 1, 0x2D).command(240, 1, 0x2C);
@@ -85,7 +86,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("paints on directly, with the special and extended characters")
-        void paintOn() {
+        void paintOn() throws MediaException {
             var script = new CaptionScript().command(260, 1, 0x29).preamble(262, 1, 2, 0x10 | 2 << 1)
                     .text(264, 1, "Paint ").control(268, 1, 0x11, 0x37).text(270, 1, "e")
                     .control(271, 1, 0x12, 0x30).command(300, 1, 0x2C);
@@ -98,7 +99,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("keeps the channels apart: CC1 and CC2 in field 1, CC3 in field 2")
-        void channels() {
+        void channels() throws MediaException {
             var script = new CaptionScript()
                     .command(1, 1, 0x20).preamble(1, 1, 15, 0).text(1, 1, "one").command(1, 1, 0x2F)
                     .command(20, 2, 0x20).preamble(20, 2, 15, 0).text(20, 2, "two").command(20, 2, 0x2F)
@@ -116,7 +117,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("acts on a control code once when it is repeated, and twice when it comes again later")
-        void redundancy() {
+        void redundancy() throws MediaException {
             var once = new CaptionScript().command(1, 1, 0x20).preamble(2, 1, 15, 0).text(4, 1, "x")
                     .command(10, 1, 0x2F).command(40, 1, 0x2C);
             assertEquals(1, decode(Codec.CEA_608, CaptionService.cea608(1), once.build(60, 2)).size());
@@ -129,7 +130,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("edits rows: backspace, delete to end of row and tab offsets")
-        void editing() {
+        void editing() throws MediaException {
             var script = new CaptionScript().command(1, 1, 0x20).preamble(2, 1, 15, 0).text(4, 1, "abcdx")
                     .command(10, 1, 0x21).text(12, 1, "e").control(14, 1, 0x17, 0x22).text(16, 1, "f")
                     .preamble(18, 1, 14, 0).text(20, 1, "keep cut").preamble(26, 1, 14, 0x10 | 1 << 1)
@@ -140,7 +141,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("ignores pairs that fail parity and the extended data services of field 2")
-        void rejection() {
+        void rejection() throws MediaException {
             var frames = new CaptionScript().command(1, 3, 0x20).preamble(2, 3, 15, 0).text(4, 3, "ok")
                     .pair(6, 3, 0x01, 0x05).pair(7, 3, 'X', 'Y').pair(8, 3, 0x0F, 0x1A).pair(9, 3, 'Z', 'Z')
                     .command(10, 3, 0x2F).command(40, 3, 0x2C).build(60, 2);
@@ -152,7 +153,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("reads CC1 from a CEA-708 track by default, beside the DTVCC data")
-        void defaultChannel() {
+        void defaultChannel() throws MediaException {
             var script = new CaptionScript().command(1, 1, 0x20).preamble(2, 1, 15, 0).text(4, 1, "compat")
                     .command(10, 1, 0x2F).command(40, 1, 0x2C);
             var track = track(Codec.CEA_708);
@@ -189,7 +190,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("shows the text of a visible window, with italics, a carriage return and a G2 character")
-        void window() {
+        void window() throws MediaException {
             var define = bytes(0x98, 0x38, 0x4A, 0x00, 0x02, 0x1F, 0x00);
             var script = new CaptionScript()
                     .service(5, 1, concat(define, bytes(0x90, 0, 0), "Seven oh".getBytes(), bytes(0x0D, 0x90, 0, 0x80),
@@ -210,7 +211,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("reads only its own service, through the extended service header too")
-        void services() {
+        void services() throws MediaException {
             var define = bytes(0x98, 0x38, 0x4A, 0x00, 0x00, 0x1F, 0x00);
             var script = new CaptionScript()
                     .service(5, 1, concat(define, "one".getBytes()))
@@ -228,7 +229,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("shows a hidden window when a display windows command arrives, colored by the pen")
-        void popOnWindow() {
+        void popOnWindow() throws MediaException {
             var hidden = bytes(0x99, 0x18, 0x00, 0x00, 0x00, 0x1F, 0x00);
             var script = new CaptionScript()
                     .service(3, 1, concat(hidden, bytes(0x91, 0x3C, 0x00, 0x00), "later".getBytes()))
@@ -244,7 +245,7 @@ class ClosedCaptionDecoderTest {
 
         @Test
         @DisplayName("assembles caption channel packets split over several frames")
-        void assembly() {
+        void assembly() throws MediaException {
             var define = bytes(0x98, 0x38, 0x4A, 0x00, 0x00, 0x1F, 0x00);
             var script = new CaptionScript().service(1, 1, concat(define, "split across frames!".getBytes()))
                     .service(30, 1, bytes(0x8C, 0x01));
@@ -256,7 +257,7 @@ class ClosedCaptionDecoderTest {
 
     @Test
     @DisplayName("extracts the captions of H.264 packets in presentation order, held until no earlier picture can come")
-    void extractorOrder() {
+    void extractorOrder() throws MediaException {
         var video = VideoTrack.builder().id(3).codec(Codec.H264).timeBase(FRAME).width(16).height(16).build();
         // Decoding order I0 P3 B1 B2 P6 B4 B5: each picture carries one pair naming its presentation time.
         long[] pts = {0, 3, 1, 2, 6, 4, 5};

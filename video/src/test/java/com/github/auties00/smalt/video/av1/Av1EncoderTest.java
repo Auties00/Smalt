@@ -160,7 +160,7 @@ class Av1EncoderTest {
         @ParameterizedTest
         @ValueSource(ints = {300_000, 600_000, 1_200_000})
         @DisplayName("the first key frame stays within one and a half times the key frame limit")
-        void firstKey(int bitrate) {
+        void firstKey(int bitrate) throws MediaException.LimitExceeded {
             var pictures = Vp9TestVideo.synthesize(320, 240, 2);
             try (var encoder = new Av1Encoder(320, 240, Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate)
                     .build())) {
@@ -222,7 +222,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("the codec configuration is an av1C record of the main profile")
-        void codecConfig() {
+        void codecConfig() throws MediaException.LimitExceeded {
             try (var encoder = new Av1Encoder(320, 240, Av1EncoderOptions.forRealtime())) {
                 var av1c = encoder.codecConfig().orElseThrow();
                 assertEquals(0x81, av1c[0] & 0xFF);
@@ -236,7 +236,7 @@ class Av1EncoderTest {
         @CsvSource({"REALTIME, 64, 2000, 4", "GOOD_QUALITY, 64, 2000, 4", "ALL_INTRA, 64, 2000, 4",
                 "REALTIME, 1280, 720, 5", "REALTIME, 2000, 64, 0"})
         @DisplayName("every usage signals the smallest level whose width, height and area limits hold the picture")
-        void level(Av1EncoderUsage usage, int width, int height, int level) {
+        void level(Av1EncoderUsage usage, int width, int height, int level) throws MediaException.LimitExceeded {
             var options = switch (usage) {
                 case REALTIME -> Av1EncoderOptions.forRealtime();
                 case GOOD_QUALITY -> Av1EncoderOptions.ofQuality(50);
@@ -403,7 +403,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("timestamps must increase and a closed encoder refuses frames")
-        void contract() {
+        void contract() throws MediaException.LimitExceeded {
             var pictures = Vp9TestVideo.synthesize(64, 64, 2);
             var encoder = new Av1Encoder(64, 64, Av1EncoderOptions.defaults());
             var packet = encoder.encodeFrame(new VideoFrame(pictures.get(0), 10, 1, false)).orElse(null);

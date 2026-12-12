@@ -86,7 +86,7 @@ class TiffMaskTest {
     @ParameterizedTest(name = "{0}x{1} mask")
     @CsvSource({"10, 8", "20, 16", "25, 19", "5, 4", "3, 11"})
     @DisplayName("a following mask page multiplies the alpha by its coverage, leaving the colors")
-    void following(int maskWidth, int maskHeight) throws IOException, InterruptedException {
+    void following(int maskWidth, int maskHeight) throws IOException, MediaException, InterruptedException {
         var bits = bits(maskWidth, maskHeight, maskWidth * 31L + maskHeight);
         var page = rgb(1);
         var file = TiffFiles.chain(page, mask(bits, maskWidth, maskHeight));
@@ -116,7 +116,7 @@ class TiffMaskTest {
 
     @Test
     @DisplayName("an exact-size 1-bit mask makes the exterior transparent and keeps the interior opaque")
-    void exact() throws IOException, InterruptedException {
+    void exact() throws IOException, MediaException, InterruptedException {
         var bits = bits(WIDTH, HEIGHT, 7);
         var file = TiffFiles.chain(rgb(2), mask(bits, WIDTH, HEIGHT));
         var pixels = RasterTesting.tight((RgbaPicture) TiffDecoder.decode(MediaSource.of(file)).picture());
@@ -127,7 +127,7 @@ class TiffMaskTest {
 
     @Test
     @DisplayName("an existing alpha and a 16-bit picture are multiplied")
-    void alphaAndDepth() throws IOException, InterruptedException {
+    void alphaAndDepth() throws IOException, MediaException, InterruptedException {
         var bits = bits(20, 16, 3);
         var values = TiffFiles.pattern(WIDTH, HEIGHT, 4, 65535, 4);
         var page = TiffFiles.of(WIDTH, HEIGHT, 4, 16).extra(2).data(TiffFiles.pack(values, WIDTH, HEIGHT, 4, 16, true));
@@ -149,7 +149,7 @@ class TiffMaskTest {
 
     @Test
     @DisplayName("a channel picture gains an alpha channel")
-    void channels() throws IOException, InterruptedException {
+    void channels() throws IOException, MediaException, InterruptedException {
         var bits = bits(WIDTH, HEIGHT, 5);
         var values = TiffFiles.pattern(WIDTH, HEIGHT, 4, 255, 6);
         var cmyk = TiffFiles.of(WIDTH, HEIGHT, 4, 8).photometric(5)
@@ -169,7 +169,7 @@ class TiffMaskTest {
 
     @Test
     @DisplayName("a mask in SubIFDs applies, and reduced-resolution levels between the page and its mask are skipped")
-    void placement() throws IOException, InterruptedException {
+    void placement() throws IOException, MediaException, InterruptedException {
         var bits = bits(WIDTH, HEIGHT, 8);
         var withSub = rgb(3).sub(mask(bits, WIDTH, HEIGHT)).bytes();
         var picture = (RgbaPicture) TiffDecoder.decode(MediaSource.of(withSub)).picture();
@@ -192,7 +192,7 @@ class TiffMaskTest {
 
     @Test
     @DisplayName("pages without a following mask, and masks that do not decode, leave the picture unchanged")
-    void unmasked() throws IOException, InterruptedException {
+    void unmasked() throws IOException, MediaException, InterruptedException {
         var plain = RasterTesting.tight((RgbaPicture) TiffDecoder.decode(MediaSource.of(rgb(4).bytes())).picture());
         var twoPages = TiffFiles.chain(rgb(4), rgb(5));
         var first = (RgbaPicture) TiffDecoder.decode(MediaSource.of(twoPages)).picture();
@@ -213,7 +213,7 @@ class TiffMaskTest {
 
     @Test
     @DisplayName("a reduced-resolution page read by itself is not masked by the mask of the page it reduces")
-    void reducedPage() throws IOException, InterruptedException {
+    void reducedPage() throws IOException, MediaException, InterruptedException {
         var bits = bits(WIDTH, HEIGHT, 10);
         var levelValues = TiffFiles.pattern(5, 4, 3, 255, 11);
         var level = TiffFiles.of(5, 4, 3, 8).longTag(254, 1).data(TiffFiles.pack(levelValues, 5, 4, 3, 8, true));
@@ -232,7 +232,7 @@ class TiffMaskTest {
 
     @Test
     @DisplayName("a mask of many samples per pixel sums its coverage without overflow")
-    void largeMask() throws IOException, InterruptedException {
+    void largeMask() throws IOException, MediaException, InterruptedException {
         // 3200x3000 samples over one pixel: 9.6 million samples of 255 exceed a 32-bit sum
         var maskWidth = 3200;
         var maskHeight = 3000;

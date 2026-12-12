@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.alac.AlacSignals.Shape;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -50,7 +51,7 @@ class AlacEncoderTest {
         return packets;
     }
 
-    static AlacDecoder decoder(AlacEncoder encoder) {
+    static AlacDecoder decoder(AlacEncoder encoder) throws MediaException {
         var track = AudioTrack.builder().codec(Codec.ALAC).timeBase(Rational.timeBaseOf(encoder.sampleRate()))
                 .codecConfig(encoder.codecConfig().orElseThrow()).sampleRate(encoder.sampleRate()).build();
         return new AlacDecoder(track);
@@ -346,7 +347,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("the magic cookie adds the channel layout information for more than two channels")
-        void magicCookie() {
+        void magicCookie() throws MediaException {
             int[] tags = {100 << 16 | 1, 101 << 16 | 2, 113 << 16 | 3, 116 << 16 | 4, 120 << 16 | 5, 124 << 16 | 6,
                     142 << 16 | 7, 127 << 16 | 8};
             for (var channels = 1; channels <= 8; channels++) {
@@ -585,7 +586,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("the registry creates the encoder, rounding the sample size up to one ALAC codes")
-        void registry() {
+        void registry() throws MediaException.Unsupported {
             assertTrue(AudioEncoders.isSupported(Codec.ALAC));
             int[][] sizes = {{1, 16}, {8, 16}, {16, 16}, {17, 20}, {20, 20}, {21, 24}, {24, 24}, {25, 32}, {32, 32}};
             for (var size : sizes) {

@@ -41,7 +41,7 @@ class WebpContainerTest {
         return out.toByteArray();
     }
 
-    static byte[] losslessStill(boolean alpha) {
+    static byte[] losslessStill(boolean alpha) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var rgba = new byte[23 * 17 * 4];
         new Random(alpha ? 1 : 2).nextBytes(rgba);
         return WebpEncoder.encode(RgbaPicture.of(23, 17, 23 * 4, rgba, alpha), WebpEncoderOptions.lossless()
@@ -56,7 +56,7 @@ class WebpContainerTest {
         return out;
     }
 
-    static byte[] animation() {
+    static byte[] animation() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var encoder = new WebpAnimationEncoder(40, 30, WebpAnimationEncoderOptions.lossless());
         var random = new Random(4);
         for (var i = 0; i < 3; i++) {
@@ -67,7 +67,7 @@ class WebpContainerTest {
         return encoder.finish();
     }
 
-    static List<String> tags(byte[] file) {
+    static List<String> tags(byte[] file) throws MediaException {
         return WebpContainer.parse(file).stream().map(WebpContainer.Chunk::fourCc).toList();
     }
 
@@ -82,7 +82,7 @@ class WebpContainerTest {
     class Parse {
         @Test
         @DisplayName("lists the chunks of a simple file")
-        void simple() {
+        void simple() throws MediaException {
             var file = losslessStill(true);
             var chunks = WebpContainer.parse(file);
             assertEquals(1, chunks.size());
@@ -96,7 +96,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("ignores bytes after the declared RIFF end")
-        void trailing() {
+        void trailing() throws MediaException {
             var file = losslessStill(false);
             var extended = Arrays.copyOf(file, file.length + 7);
             assertEquals(WebpContainer.parse(file), WebpContainer.parse(extended));
@@ -104,7 +104,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("tolerates a missing final padding byte")
-        void missingPad() {
+        void missingPad() throws MediaException {
             var chunk = new byte[]{'V', 'P', '8', 'L', 5, 0, 0, 0, 0x2F, 0, 0, 0, 0};
             var file = riff(chunk);
             assertEquals(List.of("VP8L"), tags(file));
@@ -112,7 +112,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("rejects truncated files, bad headers and oversized chunks")
-        void malformed() {
+        void malformed() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var file = losslessStill(true);
             assertThrows(MediaException.Malformed.class, () -> WebpContainer.parse(Arrays.copyOf(file, file.length - 1)));
             assertThrows(MediaException.Malformed.class, () -> WebpContainer.parse(new byte[11]));
@@ -150,7 +150,7 @@ class WebpContainerTest {
         @ParameterizedTest(name = "alpha={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("converts a simple lossless file to VP8X with the alpha flag from the bitstream")
-        void lossless(boolean alpha) throws IOException, InterruptedException {
+        void lossless(boolean alpha) throws IOException, MediaException, InterruptedException {
             var file = losslessStill(alpha);
             var exif = exifWithOrientation(6);
             var tagged = WebpContainer.withExif(file, exif);
@@ -167,7 +167,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("converts a simple lossy file, which dwebp still decodes identically")
-        void lossy() throws IOException {
+        void lossy() throws IOException, MediaException {
             var path = lossyStillPath();
             var file = WebpTestSupport.readFile(path);
             var tagged = WebpContainer.withExif(file, exifWithOrientation(3));
@@ -183,7 +183,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("keeps ICC and XMP in specification order and replaces an existing EXIF chunk")
-        void extended() throws IOException, InterruptedException {
+        void extended() throws IOException, MediaException, InterruptedException {
             var file = losslessStill(true);
             var source = WebpTestSupport.scratch("container-ext-src.webp", file);
             var icc = WebpTestSupport.scratch("container.icc", "fake icc profile".getBytes(StandardCharsets.US_ASCII));
@@ -214,7 +214,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("removes the EXIF chunk and clears the flag for a null payload")
-        void remove() {
+        void remove() throws MediaException {
             var tagged = WebpContainer.withExif(losslessStill(true), exifWithOrientation(6));
             var cleared = WebpContainer.removeExif(tagged);
             WebpStructure.validate(cleared);
@@ -225,7 +225,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("places EXIF after the frames of an animation and keeps it animated")
-        void animated() throws IOException, InterruptedException {
+        void animated() throws IOException, MediaException, InterruptedException {
             var file = animation();
             var tagged = WebpContainer.withExif(file, exifWithOrientation(1));
             WebpStructure.validate(tagged);
@@ -245,7 +245,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("pads odd payloads and moves unknown chunks to the end")
-        void oddAndUnknown() {
+        void oddAndUnknown() throws MediaException {
             var file = losslessStill(false);
             var body = Arrays.copyOfRange(file, 12, file.length);
             var unknown = new byte[]{'Z', 'Z', 'Z', 'Z', 1, 0, 0, 0, 7, 0};
@@ -260,7 +260,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("feeds the EXIF orientation to probe and decode")
-        void orientation() throws IOException, InterruptedException {
+        void orientation() throws IOException, MediaException, InterruptedException {
             var tagged = WebpContainer.withExif(losslessStill(false), exifWithOrientation(6));
             var info = WebpDecoder.probe(MediaSource.of(tagged));
             assertEquals(Orientation.ROTATE_90, info.orientation());
@@ -272,7 +272,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("rejects files without image data or with a second VP8X")
-        void invalid() {
+        void invalid() throws MediaException {
             var noImage = riff(new byte[]{'V', 'P', '8', 'X', 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
             assertThrows(MediaException.Malformed.class, () -> WebpContainer.withExif(noImage, new byte[4]));
             var unknownFirst = riff(new byte[]{'Z', 'Z', 'Z', 'Z', 0, 0, 0, 0});
@@ -295,13 +295,13 @@ class WebpContainerTest {
     class Queries {
         @Test
         @DisplayName("exif() returns null without an EXIF chunk")
-        void noExif() {
+        void noExif() throws MediaException {
             assertTrue(WebpContainer.exif(losslessStill(true)).isEmpty());
         }
 
         @Test
         @DisplayName("isAnimated() reads the VP8X animation flag and rejects anything else")
-        void animatedFlag() {
+        void animatedFlag() throws MediaException {
             assertTrue(WebpContainer.isAnimated(animation()));
             assertFalse(WebpContainer.isAnimated(losslessStill(true)));
             assertFalse(WebpContainer.isAnimated(WebpContainer.withExif(losslessStill(true), new byte[2])));
@@ -311,7 +311,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("parse() locates the end of the first ANMF chunk, which an EXIF edit keeps")
-        void firstFrameEnd() {
+        void firstFrameEnd() throws MediaException {
             var file = animation();
             var chunks = WebpStructure.validate(file);
             var firstAnmf = chunks.stream().filter(chunk -> chunk.tag().equals("ANMF")).findFirst().orElseThrow();
@@ -321,7 +321,7 @@ class WebpContainerTest {
             assertEquals(firstFrameEnd(file), firstFrameEnd(WebpContainer.withExif(file, new byte[5])));
         }
 
-        private static int firstFrameEnd(byte[] file) {
+        private static int firstFrameEnd(byte[] file) throws MediaException {
             return WebpContainer.parse(file).stream()
                     .filter(chunk -> chunk.fourCc().equals("ANMF"))
                     .mapToInt(WebpContainer.Chunk::end)
@@ -335,7 +335,7 @@ class WebpContainerTest {
     class OptionalAndRemove {
         @Test
         @DisplayName("exif, xmp and iccProfile return the payloads, or empty without them")
-        void find() {
+        void find() throws MediaException {
             var file = losslessStill(false);
             assertTrue(WebpContainer.exif(file).isEmpty());
             assertTrue(WebpContainer.xmp(file).isEmpty());
@@ -351,7 +351,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("removeExif, removeXmp and removeIccProfile remove one chunk each; the editors reject null")
-        void remove() {
+        void remove() throws MediaException {
             var file = losslessStill(true);
             var tagged = WebpContainer.withIccProfile(WebpContainer.withXmp(WebpContainer.withExif(file,
                     exifWithOrientation(3)), new byte[]{'x'}), new byte[]{9, 9});

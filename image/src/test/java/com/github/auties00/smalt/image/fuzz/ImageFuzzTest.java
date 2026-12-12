@@ -206,7 +206,7 @@ class ImageFuzzTest {
         T run() throws DataFormatException;
     }
 
-    private static <T> T malformed(Decoding<T> action) {
+    private static <T> T malformed(Decoding<T> action) throws MediaException.Malformed {
         try {
             return action.run();
         } catch (DataFormatException exception) {
@@ -228,25 +228,25 @@ class ImageFuzzTest {
         FuzzGainMaps.run("jpegGainMap", data, new FuzzGainMaps.Decoder() {
             @Override
             public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return JpegDecoder.decode(source, options);
             }
 
             @Override
             public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return JpegDecoder.decodeGainMap(source, options);
             }
 
             @Override
             public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return JpegDecoder.auxiliaryImages(source, limits);
             }
 
             @Override
             public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-                    throws IOException, InterruptedException {
+                    throws IOException, MediaException, InterruptedException {
                 return JpegDecoder.decodeAuxiliaryImage(source, index, options);
             }
         });

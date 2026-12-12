@@ -627,8 +627,7 @@ public final class EncoderEngine {
      * @throws IllegalStateException if the encoder is closed or a still picture stream already holds its
      * picture
      */
-    public void encode(Picture picture, long pts, long duration, FrameSideData side, Consumer<Packet> output)
-            throws MediaException.Malformed {
+    public void encode(Picture picture, long pts, long duration, FrameSideData side, Consumer<Packet> output) {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -675,7 +674,7 @@ public final class EncoderEngine {
      */
     private void encodeFrame(Picture picture, long pts, long duration, int picStruct, byte[] captions,
                              FramePacking packing, Orientation orientation, FrameSideData metadata, boolean mayBeIdr,
-                             Consumer<Packet> output) throws MediaException.Malformed {
+                             Consumer<Packet> output) {
         var bitrate = pendingBitrate.getAndSet(NO_BITRATE);
         if (bitrate != NO_BITRATE) {
             rate.setBitrate(Double.longBitsToDouble(bitrate));
@@ -748,7 +747,7 @@ public final class EncoderEngine {
      *
      * @param output receives the packets
      */
-    public void finish(Consumer<Packet> output) throws MediaException.Malformed {
+    public void finish(Consumer<Packet> output) {
         if (!closed) {
             try (var _ = ParallelBands.operation(operation)) {
                 codeGroup(output);
@@ -841,7 +840,7 @@ public final class EncoderEngine {
      *
      * @param output receives the packets
      */
-    private void codeGroup(Consumer<Packet> output) throws MediaException.Malformed {
+    private void codeGroup(Consumer<Packet> output) {
         if (queue.isEmpty()) {
             return;
         }
@@ -916,7 +915,7 @@ public final class EncoderEngine {
      * @param frame the frame to code, with its metadata
      * @param output receives the packet
      */
-    private void codeLayered(Pending frame, Consumer<Packet> output) throws MediaException.Malformed {
+    private void codeLayered(Pending frame, Consumer<Packet> output) {
         var layers = s.temporalLayers;
         var period = 1 << (layers - 1);
         var position = (int) ((frame.index - idrIndex) % period);
@@ -1021,7 +1020,7 @@ public final class EncoderEngine {
      * @param frame the frame and its timing
      * @param output receives the packet
      */
-    private void codeIntra(Pending frame, Consumer<Packet> output) throws MediaException.Malformed {
+    private void codeIntra(Pending frame, Consumer<Packet> output) {
         for (var p : dpb) {
             pool.add(p);
         }
@@ -1046,8 +1045,7 @@ public final class EncoderEngine {
      * @param keep the pictures its reference picture set keeps
      * @param output receives the packet
      */
-    private void codeInter(Planned entry, List<PictureData> keep, Consumer<Packet> output)
-            throws MediaException.Malformed {
+    private void codeInter(Planned entry, List<PictureData> keep, Consumer<Packet> output) {
         var frame = entry.frame();
         var complexity = frame.interComplexity;
         var qp = rate.pictureQp(entry.type(), entry.depth(), complexity, frame.seconds, frame.index);
@@ -1087,7 +1085,7 @@ public final class EncoderEngine {
      */
     private void codePicture(Pending frame, int sliceType, int nalType, List<PictureData> l0, List<PictureData> l1,
                              List<PictureData> keep, boolean reference, int qp, int offset, double lambdaFactor,
-                             int type, int temporalId, Consumer<Packet> output) throws MediaException.Malformed {
+                             int type, int temporalId, Consumer<Packet> output) {
         var d = frame.pic;
         var f = d.frame;
         var irap = HevcNal.isIrap(nalType);
@@ -1180,8 +1178,7 @@ public final class EncoderEngine {
      * @param temporalId the picture's {@code TemporalId}
      */
     private void assemble(Pending frame, int sliceType, int nalType, List<PictureData> l0, List<PictureData> l1,
-                          List<PictureData> keep, int qp, double lambdaFactor, int temporalId)
-            throws MediaException.Malformed {
+                          List<PictureData> keep, int qp, double lambdaFactor, int temporalId) {
         var d = frame.pic;
         d.reset();
         var poc = (int) (frame.index - idrIndex);
@@ -1537,8 +1534,7 @@ public final class EncoderEngine {
      * @param refPlanes the padded luma planes of the references, or {@code null}
      * @param lambdaFactor the factor of the Lagrange multiplier
      */
-    private void analyze(PictureData d, int sliceIndex, short[][][] refPlanes, double lambdaFactor)
-            throws MediaException.Malformed {
+    private void analyze(PictureData d, int sliceIndex, short[][][] refPlanes, double lambdaFactor) {
         current = d;
         currentSlice = sliceIndex;
         currentRefPlanes = refPlanes;
@@ -1556,7 +1552,7 @@ public final class EncoderEngine {
      * @param unit the substream
      * @throws Aborted if another substream failed
      */
-    private void analyzeRow(RowWorker w, int unit) throws MediaException.Malformed, Aborted {
+    private void analyzeRow(RowWorker w, int unit) throws Aborted {
         var d = current;
         if (w.analysisGeneration != generation) {
             w.ctu.setPicture(d, currentSlice, currentRefPlanes, currentLambdaFactor);
@@ -1627,7 +1623,7 @@ public final class EncoderEngine {
      *
      * @param analysis whether to analyze the rows, otherwise to write their substreams
      */
-    private void wavefront(boolean analysis) throws MediaException.Malformed {
+    private void wavefront(boolean analysis) {
         var rows = s.substreams.length;
         progress.begin(rows);
         nextRow.set(0);
@@ -1680,7 +1676,7 @@ public final class EncoderEngine {
      *
      * @param analysis whether to analyze the rows, otherwise to write their substreams
      */
-    private void participate(boolean analysis) throws MediaException.Malformed, Aborted {
+    private void participate(boolean analysis) throws Aborted {
         var w = workers.poll();
         if (w == null) {
             w = new RowWorker(s);
@@ -1764,7 +1760,7 @@ public final class EncoderEngine {
      * @param d the picture
      * @return the substream sizes after emulation prevention
      */
-    private int[] writeSlice(PictureData d) throws MediaException.Malformed {
+    private int[] writeSlice(PictureData d) {
         current = d;
         currentInitType = initType(d.header);
         generation++;

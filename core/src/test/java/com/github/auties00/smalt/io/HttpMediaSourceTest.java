@@ -83,7 +83,7 @@ class HttpMediaSourceTest {
         return data;
     }
 
-    static List<String> packets(MediaSource source) throws IOException, InterruptedException {
+    static List<String> packets(MediaSource source) throws IOException, MediaException, InterruptedException {
         return StreamSourceDemuxTest.packets(source);
     }
 
@@ -106,7 +106,7 @@ class HttpMediaSourceTest {
         @MethodSource("com.github.auties00.smalt.io.HttpMediaSourceTest#containers")
         @DisplayName("demuxes and probes as the file does, fetching each byte at most once")
         void demux(String name, List<String> options, String extension, double seconds, int boundKiB)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var data = fixture(new Object[]{name, options, extension, seconds});
             var path = "/demux/" + name.replace(' ', '_') + "." + extension;
             server.put(path, data).etag = "\"" + Arrays.hashCode(data) + "\"";
@@ -128,7 +128,7 @@ class HttpMediaSourceTest {
         @MethodSource("com.github.auties00.smalt.io.HttpMediaSourceTest#containers")
         @DisplayName("seeks as the file does, with a cache far smaller than the file")
         void seek(String name, List<String> options, String extension, double seconds, int boundKiB)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var data = fixture(new Object[]{name, options, extension, seconds});
             var path = "/seek/" + name.replace(' ', '_') + "." + extension;
             server.put(path, data);
@@ -367,7 +367,7 @@ class HttpMediaSourceTest {
         @MethodSource("com.github.auties00.smalt.io.HttpMediaSourceTest#containers")
         @DisplayName("falls back to one front-to-back response when the server ignores the range")
         void ignored(String name, List<String> options, String extension, double seconds, int boundKiB)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var data = fixture(new Object[]{name, options, extension, seconds});
             var path = "/whole/" + name.replace(' ', '_') + "." + extension;
             server.put(path, data).ranges = false;
@@ -384,7 +384,7 @@ class HttpMediaSourceTest {
         @MethodSource("com.github.auties00.smalt.io.HttpMediaSourceTest#containers")
         @DisplayName("reads a chunked response of unknown length front to back")
         void chunked(String name, List<String> options, String extension, double seconds, int boundKiB)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var data = fixture(new Object[]{name, options, extension, seconds});
             var path = "/chunked/" + name.replace(' ', '_') + "." + extension;
             var resource = server.put(path, data);
@@ -836,7 +836,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("reads an HLS presentation over HTTP as from disk")
-        void hls() throws IOException, InterruptedException {
+        void hls() throws IOException, MediaException, InterruptedException {
             var input = StreamSourceDemuxTest.video("mp4", 6.0, List.of("-c:v", "libx264", "-preset", "ultrafast",
                     "-g", "25", "-c:a", "aac"));
             var result = Packager.pack(input, directory, PackagingOptions.hls());
@@ -855,7 +855,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("reads a DASH presentation over HTTP as from disk")
-        void dash() throws IOException, InterruptedException {
+        void dash() throws IOException, MediaException, InterruptedException {
             var input = StreamSourceDemuxTest.video("mp4", 6.0, List.of("-c:v", "libx264", "-preset", "ultrafast",
                     "-g", "25", "-c:a", "aac"));
             var result = Packager.pack(input, directory, PackagingOptions.dash());
@@ -873,7 +873,7 @@ class HttpMediaSourceTest {
         }
 
         private static List<String> packets(com.github.auties00.smalt.container.Demuxer demuxer) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             var lines = new ArrayList<String>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 lines.add(packet.trackId() + " " + packet.pts() + " " + packet.dts() + " " + packet.flags() + " "

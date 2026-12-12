@@ -77,7 +77,8 @@ class JpegLosslessTest {
         }
     }
 
-    static DecodedImage decode(byte[] jpeg, ImageDecoderOptions options) throws IOException, InterruptedException {
+    static DecodedImage decode(byte[] jpeg, ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         return JpegDecoder.decode(MediaSource.of(jpeg), options);
     }
 
@@ -151,7 +152,7 @@ class JpegLosslessTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.internal.JpegLosslessTest#fixtures")
         @DisplayName("decode at their precision to the samples djpeg decodes")
-        void samplesMatchDjpeg(Fixture fixture) throws IOException, InterruptedException {
+        void samplesMatchDjpeg(Fixture fixture) throws IOException, MediaException, InterruptedException {
             var image = decode(resource(fixture.file()), WIDE);
             var picture = image.picture();
             assertEquals(fixture.width(), picture.width());
@@ -181,7 +182,7 @@ class JpegLosslessTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.internal.JpegLosslessTest#wideFixtures")
         @DisplayName("reduce samples above 8 bits to round(v * 255 / max) by default")
-        void reducedByDefault(Fixture fixture) throws IOException, InterruptedException {
+        void reducedByDefault(Fixture fixture) throws IOException, MediaException, InterruptedException {
             var jpeg = resource(fixture.file());
             var components = components(fixture.space());
             var exact = samples(decode(jpeg, WIDE).picture(), components, fixture.precision());
@@ -194,7 +195,7 @@ class JpegLosslessTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.internal.JpegLosslessTest#fixtures")
         @DisplayName("probe to their size")
-        void probe(Fixture fixture) throws IOException, InterruptedException {
+        void probe(Fixture fixture) throws IOException, MediaException, InterruptedException {
             var info = JpegDecoder.probe(MediaSource.of(resource(fixture.file())));
             assertEquals(fixture.width(), info.width());
             assertEquals(fixture.height(), info.height());
@@ -202,7 +203,7 @@ class JpegLosslessTest {
 
         @Test
         @DisplayName("ignore the size hint")
-        void fullSize() throws IOException, InterruptedException {
+        void fullSize() throws IOException, MediaException, InterruptedException {
             var image = decode(resource("61x43-rgb-p8-psv1.jpg"), ImageDecoderOptions.builder().minSize(8, 8).build());
             assertEquals(61, image.picture().width());
             assertEquals(43, image.picture().height());
@@ -211,7 +212,8 @@ class JpegLosslessTest {
         @ParameterizedTest(name = "predictor {0}")
         @org.junit.jupiter.params.provider.ValueSource(ints = {1, 4, 7})
         @DisplayName("code libjpeg-turbo 3.2.1's 16-bit monkey16.png losslessly, as djpeg reads it back")
-        void monkey16(int predictor) throws java.io.IOException, InterruptedException {
+        void monkey16(int predictor) throws java.io.IOException, MediaException, MediaException.Unsupported,
+                InterruptedException {
             // monkey16.png replaced monkey16.ppm as libjpeg-turbo's 16-bit lossless source
             var png = com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(java.nio.file.Files
                     .readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector("ljt-monkey16.png"))), WIDE);
@@ -253,7 +255,7 @@ class JpegLosslessTest {
 
         @Test
         @DisplayName("take the frame height from a DNL segment")
-        void dnl() throws IOException, InterruptedException {
+        void dnl() throws IOException, MediaException, InterruptedException {
             var jpeg = resource("61x43-gray-p12-psv6.jpg");
             var sof = indexOf(jpeg, 0xC3);
             var patched = Arrays.copyOf(jpeg, jpeg.length + 6);
@@ -285,7 +287,7 @@ class JpegLosslessTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {8, 12})
         @DisplayName("decode as inverted CMYK to 8-bit RGBA")
-        void cmyk(int precision) throws IOException, InterruptedException {
+        void cmyk(int precision) throws IOException, MediaException, InterruptedException {
             var width = 19;
             var height = 7;
             var samples = LosslessJpegTest.noise(width * height * 4, precision, precision);

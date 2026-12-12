@@ -74,7 +74,8 @@ class OggChainedTest {
     }
 
     static byte[] mux(int serial, Track track, List<Packet> packets, MediaTags tags) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded, InterruptedException {
         var bytes = new ByteArrayOutputStream();
         try (var muxer = new OggMuxer(MediaSink.of(bytes), OggMuxerOptions.builder().serial(serial).build())) {
             muxer.addTrack(track);
@@ -97,7 +98,7 @@ class OggChainedTest {
         return output.toByteArray();
     }
 
-    static List<Packet> readAll(OggDemuxer demuxer) throws IOException, InterruptedException {
+    static List<Packet> readAll(OggDemuxer demuxer) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -105,7 +106,7 @@ class OggChainedTest {
         return packets;
     }
 
-    static List<Packet> linear(byte[] file) throws IOException, InterruptedException {
+    static List<Packet> linear(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             return readAll(demuxer);
         }
@@ -157,7 +158,7 @@ class OggChainedTest {
      * the linear read, comparing at most {@code limit} packets per track.
      */
     static void assertSeek(String name, OggDemuxer demuxer, Map<Integer, List<Packet>> linear, long micros, int limit)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         demuxer.seek(micros);
         var seen = new HashMap<Integer, Integer>();
         var after = new HashMap<Integer, List<Packet>>();
@@ -240,7 +241,7 @@ class OggChainedTest {
 
     /** Re-muxes the Vorbis packets of an ffmpeg file with another serial number and tags. */
     static byte[] vorbisLink(int serial, MediaTags tags, double seconds, int frequency) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var file = Fixtures.read(Fixtures.tone("ogg", frequency, 48_000, 1, seconds, List.of("-c:a", "libvorbis")));
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             var track = demuxer.tracks().getFirst();
@@ -252,7 +253,7 @@ class OggChainedTest {
     record Chain(List<byte[]> links, byte[] file) {
     }
 
-    static Chain smallChain() throws IOException, InterruptedException {
+    static Chain smallChain() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var first = mux(10, opusTrack(2), opusPackets(50, 0xFC, 120, 1), tags("A").toBuilder()
                 .chapters(List.of(Chapter.of(0, 500_000, "intro"), Chapter.of(500_000, 1_000_000, null))).build());
         var second = vorbisLink(20, tags("B").toBuilder().addPicture(picture("cover b")).build(), 1.0, 440);
@@ -267,7 +268,7 @@ class OggChainedTest {
     class Description {
         @Test
         @DisplayName("describes every link with its own start, duration, tracks, tags, chapters and pictures")
-        void links() throws IOException, InterruptedException {
+        void links() throws IOException, MediaException, InterruptedException {
             var chain = smallChain();
             try (var demuxer = new OggDemuxer(MediaSource.of(chain.file()))) {
                 var links = demuxer.links();
@@ -310,7 +311,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("reports the PICTURE blocks of an Ogg FLAC link as that link's pictures")
-        void flacPictures() throws IOException, InterruptedException {
+        void flacPictures() throws IOException, MediaException, InterruptedException {
             var flac = Fixtures.read(Fixtures.tone("oga", 440, 44_100, 1, 0.5, List.of("-c:a", "flac")));
             var cover = picture("flac cover");
             var tagged = TagEditor.write(flac, tags("F").toBuilder().addPicture(cover).build(), TagWriteOptions.defaults());
@@ -329,7 +330,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("returns every link's packets as the link demuxed alone, shifted to where the link starts")
-        void packets() throws IOException, InterruptedException {
+        void packets() throws IOException, MediaException, InterruptedException {
             var chain = smallChain();
             var all = byTrack(linear(chain.file()));
             try (var demuxer = new OggDemuxer(MediaSource.of(chain.file()))) {
@@ -357,7 +358,7 @@ class OggChainedTest {
     class Seeking {
         @Test
         @DisplayName("restarts at the last packet at or before the target in every link of a scanned chain")
-        void smallChain() throws IOException, InterruptedException {
+        void smallChain() throws IOException, MediaException, InterruptedException {
             var file = OggChainedTest.smallChain().file();
             var linear = byTrack(linear(file));
             try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
@@ -370,7 +371,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("survives seeks between partial reads")
-        void partialReads() throws IOException, InterruptedException {
+        void partialReads() throws IOException, MediaException, InterruptedException {
             var file = OggChainedTest.smallChain().file();
             var linear = byTrack(linear(file));
             var random = new SplittableRandom(7);
@@ -392,7 +393,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("past the end of the shorter stream of a grouped link, neither returns it nor holds the rest")
-        void groupedShorterStream() throws IOException, InterruptedException {
+        void groupedShorterStream() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var output = new ByteArrayOutputStream();
             var shortPackets = opusPackets(50, 0xF8, 200, 11);
             var longPackets = opusPackets(1000, 0xF8, 200, 12);
@@ -424,7 +425,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("seeks a chain whose links share a serial number")
-        void reusedSerial() throws IOException, InterruptedException {
+        void reusedSerial() throws IOException, MediaException, InterruptedException {
             var link = mux(5, opusTrack(1), opusPackets(40, 0xF8, 60, 3), tags("same"));
             var file = concat(List.of(link, link, link));
             var linear = byTrack(linear(file));
@@ -465,7 +466,7 @@ class OggChainedTest {
     class AboveScanLimit {
         @Test
         @DisplayName("finds every link by bisection, reading a small part of the file")
-        void bisection() throws IOException, InterruptedException {
+        void bisection() throws IOException, MediaException, InterruptedException {
             assertTrue(Large.FILE.length > 64 << 20, "the chain exceeds the scan limit");
             var source = new CountingSource(Large.FILE);
             try (var demuxer = new OggDemuxer(source)) {
@@ -504,7 +505,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("seeks into every link exactly as a linear read continues")
-        void seek() throws IOException, InterruptedException {
+        void seek() throws IOException, MediaException, InterruptedException {
             var linear = byTrack(linear(Large.FILE));
             try (var demuxer = new OggDemuxer(MediaSource.of(Large.FILE))) {
                 for (var micros : new long[]{-1, 0, 59_999_999, 119_990_000, 119_993_500, 150_123_456, 209_986_999,
@@ -555,7 +556,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("edits the comment header of every link and keeps the audio pages")
-        void tagEdit() throws IOException, InterruptedException {
+        void tagEdit() throws IOException, MediaException, InterruptedException {
             var edited = TagEditor.write(Large.FILE, tags("large 0", "ALBUM", "all"), TagWriteOptions.defaults());
             try (var demuxer = new OggDemuxer(MediaSource.of(edited))) {
                 for (var index = 0; index < 3; index++) {
@@ -626,7 +627,7 @@ class OggChainedTest {
     class TagEdits {
         @Test
         @DisplayName("carries the changes an edit makes to the first link into every later link")
-        void carries() throws IOException, InterruptedException {
+        void carries() throws IOException, MediaException, InterruptedException {
             var chain = smallChain();
             var current = TagEditor.read(MediaSource.of(chain.file()));
             assertEquals("A", current.get("TITLE").orElseThrow());
@@ -654,7 +655,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("replaces the pictures and chapters of every link when the edit changes them")
-        void replacesPicturesAndChapters() throws IOException, InterruptedException {
+        void replacesPicturesAndChapters() throws IOException, MediaException, InterruptedException {
             var chain = smallChain();
             var edit = TagEditor.read(MediaSource.of(chain.file())).toBuilder().pictures(List.of(picture("new")))
                     .chapters(List.of(Chapter.of(0, 200_000, "only"))).build();
@@ -671,7 +672,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("edits a chain in place when the padded comment headers keep their length")
-        void inPlace() throws IOException, InterruptedException {
+        void inPlace() throws IOException, MediaException, InterruptedException {
             var first = mux(10, opusTrack(2), opusPackets(30, 0xFC, 50, 4), tags("a long title to shrink"));
             var second = mux(11, opusTrack(2), opusPackets(30, 0xFC, 50, 5), tags("another long title"));
             var file = concat(List.of(first, second));
@@ -690,7 +691,7 @@ class OggChainedTest {
     class Unsized {
         @Test
         @DisplayName("are measured, then described and seeked like a sized source")
-        void randomAccess() throws IOException, InterruptedException {
+        void randomAccess() throws IOException, MediaException, InterruptedException {
             var file = mux(9, opusTrack(2), opusPackets(150, 0xFC, 90, 8), tags("u"));
             var linear = byTrack(linear(file));
             long duration;
@@ -714,7 +715,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("a stream read once seeks only forward")
-        void forwardOnly() throws IOException, InterruptedException {
+        void forwardOnly() throws IOException, MediaException, InterruptedException {
             var file = mux(9, opusTrack(2), opusPackets(150, 0xFC, 90, 8), tags("u"));
             var linear = byTrack(linear(file));
             try (var demuxer = new OggDemuxer(MediaSource.of(new ByteArrayInputStream(file), -1))) {
@@ -731,7 +732,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("a stream of known size read once describes every link and seeks forward across them")
-        void forwardOnlyChain() throws IOException, InterruptedException {
+        void forwardOnlyChain() throws IOException, MediaException, InterruptedException {
             // three links of 12 seconds each
             var file = concat(List.of(mux(1, opusTrack(1), opusPackets(600, 0xF8, 1000, 1), tags("a")),
                     mux(2, opusTrack(1), opusPackets(600, 0xF8, 1000, 2), tags("b")),
@@ -753,7 +754,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("are measured, so every link of a chain is described and read")
-        void chainedUnsized() throws IOException, InterruptedException {
+        void chainedUnsized() throws IOException, MediaException, InterruptedException {
             var chain = smallChain();
             try (var sized = new OggDemuxer(MediaSource.of(chain.file()));
                  var demuxer = new OggDemuxer(new UnsizedSource(chain.file(), 1000))) {
@@ -775,7 +776,7 @@ class OggChainedTest {
 
     @Test
     @DisplayName("resists random mutations of a chain while describing, seeking and reading it")
-    void mutations() throws IOException, InterruptedException {
+    void mutations() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var file = smallChain().file();
         for (var variant : AudioMutations.variants(file, 11, 150)) {
             try (var demuxer = new OggDemuxer(MediaSource.of(variant))) {
@@ -797,7 +798,7 @@ class OggChainedTest {
 
     @Test
     @DisplayName("keeps tag edits of a damaged chain to MediaException")
-    void tagEditMutations() throws IOException, InterruptedException {
+    void tagEditMutations() throws IOException, MediaException, InterruptedException {
         var file = smallChain().file();
         for (var variant : AudioMutations.variants(file, 12, 80)) {
             try {

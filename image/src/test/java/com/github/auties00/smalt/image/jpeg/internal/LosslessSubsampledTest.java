@@ -75,7 +75,8 @@ class LosslessSubsampledTest {
         return planes;
     }
 
-    static int[][] decodeComponents(byte[] jpeg, int width, int height, int[][] factors) {
+    static int[][] decodeComponents(byte[] jpeg, int width, int height, int[][] factors)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var scan = new LosslessJpeg(jpeg, 0, jpeg.length, 4, 0, MediaLimits.DEFAULT);
         assertFalse(scan.streamsRows());
         var out = new int[factors.length][];
@@ -114,7 +115,8 @@ class LosslessSubsampledTest {
     @MethodSource("settings")
     @DisplayName("decodes every layout, predictor, precision, restart interval and point transform exactly")
     void roundTrip(Layout layout, int predictor, int width, int height, int precision, int restartRows,
-                   int transform) {
+                   int transform) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var factors = layout.factors();
         var source = planes(width, height, factors, precision, predictor * 977L + width);
         var hMax = Arrays.stream(factors).mapToInt(f -> f[0]).max().orElseThrow();
@@ -135,7 +137,7 @@ class LosslessSubsampledTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("directLayouts")
     @DisplayName("JpegDecoder hands out 4:2:0, 4:2:2 and 4:4:0 YCbCr frames in their stored subsampling with the samples as coded")
-    void stillDecoder(ChromaFormat format, int[][] factors) throws IOException, InterruptedException {
+    void stillDecoder(ChromaFormat format, int[][] factors) throws IOException, MediaException, InterruptedException {
         var width = 37;
         var height = 29;
         for (var precision : new int[]{8, 12}) {
@@ -167,7 +169,7 @@ class LosslessSubsampledTest {
 
     @Test
     @DisplayName("replicates the components of other layouts up to full resolution for the 16-bit output")
-    void replicated() throws IOException, InterruptedException {
+    void replicated() throws IOException, MediaException, InterruptedException {
         var width = 21;
         var height = 13;
         var factors = new int[][]{{4, 1}, {1, 1}, {1, 1}};
@@ -226,7 +228,8 @@ class LosslessSubsampledTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("layouts")
         @DisplayName("ffmpeg decodes the streams to the same planes, with every predictor and restart markers")
-        void sameAsFfmpeg(String pixelFormat, int[][] factors) throws IOException {
+        void sameAsFfmpeg(String pixelFormat, int[][] factors) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 36;
             var height = 24;
@@ -261,7 +264,8 @@ class LosslessSubsampledTest {
     class Damaged {
         @Test
         @DisplayName("a truncated scan decodes every row with zero bits for the missing data")
-        void truncated() {
+        void truncated() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var factors = new int[][]{{2, 2}, {1, 1}, {1, 1}};
             var source = planes(40, 30, factors, 8, 9);
             var jpeg = Lj92Encoder.encodeSampled(source, 40, 30, factors, 8, 1, 0, 0);
@@ -274,7 +278,7 @@ class LosslessSubsampledTest {
         @ParameterizedTest(name = "restart every {0} units")
         @ValueSource(ints = {1, 3, 7, 19, 21, 33})
         @DisplayName("a restart interval that splits rows of units restarts the first line at the interval's first unit")
-        void partialRowRestart(int interval) throws IOException, InterruptedException {
+        void partialRowRestart(int interval) throws IOException, MediaException, InterruptedException {
             var factors = new int[][]{{2, 2}, {1, 1}, {1, 1}};
             var source = planes(40, 30, factors, 8, 13);
             for (var predictor = 1; predictor <= 7; predictor++) {

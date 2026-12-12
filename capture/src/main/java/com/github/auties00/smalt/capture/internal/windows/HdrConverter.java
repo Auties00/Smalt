@@ -105,8 +105,7 @@ final class HdrConverter {
      * @throws IndexOutOfBoundsException if the image does not fit in {@code memory}
      */
     boolean convert(MemorySegment memory, long origin, long pitch, int width, int height, int rotation,
-                    boolean halfFloat, PointerOverlay pointer, float white, CaptureArea area, Yuv16Picture out)
-            throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded {
+                    boolean halfFloat, PointerOverlay pointer, float white, CaptureArea area, Yuv16Picture out) {
         var turned = rotation == Dxgi.ROTATE_90 || rotation == Dxgi.ROTATE_270;
         var uprightWidth = turned ? height : width;
         var uprightHeight = turned ? width : height;

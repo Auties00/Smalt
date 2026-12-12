@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gainmap;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -159,7 +160,7 @@ class GainMapsTest {
         @ParameterizedTest(name = "headroom {0}")
         @ValueSource(doubles = {0, 0.75, 1.5, 2.5, 4})
         @DisplayName("matches the ISO 21496-1 equation encoded as PQ")
-        void pqReference(double headroom) {
+        void pqReference(double headroom) throws MediaException {
             var base = base(37, 23, 1);
             var map = gray(37, 23, 2);
             var metadata = GainMapMetadata.of(0, 2.5, new GainMapChannel(-0.5, 2.5, 1.5, 1.0 / 64, 1.0 / 128));
@@ -188,7 +189,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("dims a brighter base toward its alternate rendition")
-        void baseBrighter() {
+        void baseBrighter() throws MediaException {
             var base = base(16, 16, 3);
             var map = gray(16, 16, 4);
             var metadata = GainMapMetadata.of(2, 0, new GainMapChannel(0, 2, 1, 1.0 / 64, 1.0 / 64));
@@ -208,7 +209,7 @@ class GainMapsTest {
         @ParameterizedTest(name = "headroom {0}")
         @ValueSource(doubles = {0, 0.4, 1, 1.75, 2.5, 3})
         @DisplayName("dims an HDR base by the weight of every headroom between the renditions")
-        void baseBrighterHeadrooms(double headroom) {
+        void baseBrighterHeadrooms(double headroom) throws MediaException {
             var base = base(29, 17, 30);
             var map = gray(29, 17, 31);
             var metadata = GainMapMetadata.of(2.5, 0.4, new GainMapChannel(-0.25, 2.5, 1.3, 1.0 / 64, 1.0 / 32));
@@ -235,7 +236,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("renders the SDR rendition of an HDR base as sRGB")
-        void baseBrighterToSdr() {
+        void baseBrighterToSdr() throws MediaException {
             var base = base(31, 19, 32);
             var map = gray(31, 19, 33);
             var metadata = GainMapMetadata.of(3, 0, new GainMapChannel(0, 3, 1, 1.0 / 64, 1.0 / 64));
@@ -268,7 +269,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("renders an SDR base as sRGB at headroom 0 unchanged")
-        void sdrBaseToSdr() {
+        void sdrBaseToSdr() throws MediaException {
             var base = base(23, 11, 34);
             var map = gray(23, 11, 35);
             var metadata = GainMapMetadata.of(0, 2, new GainMapChannel(0, 2, 1, 1.0 / 64, 1.0 / 64));
@@ -292,7 +293,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("converts to BT.2020 with the BT.2087 matrix")
-        void bt2020() {
+        void bt2020() throws MediaException {
             double[] bt2087 = {0.6274, 0.3293, 0.0433, 0.0691, 0.9195, 0.0114, 0.0164, 0.0880, 0.8956};
             var base = base(20, 10, 5);
             var map = gray(20, 10, 6);
@@ -316,7 +317,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("applies the gain map in the alternate primaries when the metadata says so")
-        void alternateColorSpace() {
+        void alternateColorSpace() throws MediaException {
             var base = base(8, 8, 7);
             var map = base(8, 8, 8);
             var channels = List.of(GainMapChannel.of(0, 2), GainMapChannel.of(0, 1), GainMapChannel.of(-1, 2));
@@ -340,7 +341,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("matches the BT.2100 HLG OETF and inverse system gamma")
-        void hlg() {
+        void hlg() throws MediaException, MediaException.Unsupported.Feature {
             var base = base(19, 13, 9);
             var map = gray(19, 13, 10);
             var metadata = GainMapMetadata.of(0, 2, GainMapChannel.of(0, 2));
@@ -369,7 +370,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("resamples a smaller gain map bilinearly in the log2 domain")
-        void resampled() {
+        void resampled() throws MediaException {
             var base = base(8, 6, 11);
             var map = gray(4, 3, 12);
             var metadata = GainMapMetadata.of(0, 3, new GainMapChannel(0, 3, 1, 0, 0));
@@ -390,7 +391,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("gives each channel its own gain with a color gain map")
-        void multichannel() {
+        void multichannel() throws MediaException {
             var base = base(9, 7, 13);
             var map = base(9, 7, 14);
             var metadata = new GainMapMetadata(0, 2, List.of(GainMapChannel.of(0, 1), GainMapChannel.of(0, 2),
@@ -414,7 +415,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("reads an ICC base through its profile as the matching CICP primaries do")
-        void iccBase() {
+        void iccBase() throws MediaException {
             var base = base(24, 16, 15);
             var map = gray(24, 16, 16);
             var metadata = GainMapMetadata.of(0, 2, GainMapChannel.of(0, 2));
@@ -436,7 +437,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("keeps the size, orientation and metadata of the base image")
-        void decodedImage() {
+        void decodedImage() throws MediaException {
             var base = base(5, 4, 17);
             var decoded = new DecodedImage(base, ImageFormat.AVIF, Orientation.ROTATE_90, 5, 4, Optional.of(new byte[3]),
                     Optional.of(new byte[]{1}), Optional.of(new byte[]{2}), Optional.empty());
@@ -475,7 +476,7 @@ class GainMapsTest {
         @ParameterizedTest(name = "multichannel {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("gives back the alternate rendition when applied in full")
-        void roundTrip(boolean multichannel) {
+        void roundTrip(boolean multichannel) throws MediaException {
             var base = multichannel ? base(64, 48, 19) : neutral(64, 48, 19);
             var alternate = alternate(base);
             var gainMap = GainMaps.compute(decoded(base, Optional.empty()), alternate,
@@ -506,7 +507,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("stores the dimming of a brighter base as negated gains")
-        void brighterBase() {
+        void brighterBase() throws MediaException {
             var sdr = neutral(32, 8, 20);
             var hdr = alternate(sdr);
             var gainMap = GainMaps.compute(hdr, decoded(sdr, Optional.empty()));
@@ -524,7 +525,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("downscales the gain map by block means")
-        void scale() {
+        void scale() throws MediaException {
             var base = base(30, 20, 21);
             var gainMap = GainMaps.compute(decoded(base, Optional.empty()), alternate(base),
                     GainMapComputeOptions.builder().scale(4).gamma(2).alternateHeadroom(3).build());

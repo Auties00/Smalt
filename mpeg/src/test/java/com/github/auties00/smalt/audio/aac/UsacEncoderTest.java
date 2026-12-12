@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacConfig;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -59,7 +60,7 @@ class UsacEncoderTest {
     @ParameterizedTest(name = "{0} channels, noise filling {1}")
     @CsvSource({"1, false", "2, true", "3, false", "4, true", "5, true", "6, false"})
     @DisplayName("the AudioSpecificConfig declares a 1024-sample USAC stream of the layout's elements and a fill element")
-    void configuration(int channels, boolean noiseFilling) {
+    void configuration(int channels, boolean noiseFilling) throws MediaException.Malformed {
         var encoder = new AacEncoder(options(48000, layout(channels), 64000 * channels,
                 noiseFilling));
         var config = UsacConfig.parseAudioSpecificConfig(encoder.codecConfig().orElseThrow());
@@ -172,7 +173,8 @@ class UsacEncoderTest {
 
     /** Writes an M4A file, checks that ffmpeg decodes it cleanly and returns ffmpeg's decode. */
     private float[][] ffmpegDecode(String name, HeAacEncoderTest.Encoded encoded, AacEncoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var test = new HeAacEncoderTest();
         test.directory = directory;
         var file = test.mp4(name, encoded, options);

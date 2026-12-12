@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class Mp3OptionsValueContractTest {
     @Test
     @DisplayName("Layer III encoder options")
-    void layer3() {
+    void layer3() throws Exception {
         ValueContract.check(() -> Mp3EncoderOptions.builder().build(),
                 BuilderVariants.of(Mp3EncoderOptions::builder, Mp3EncoderOptions.Builder::build, 3));
         var options = Mp3EncoderOptions.builder().build();

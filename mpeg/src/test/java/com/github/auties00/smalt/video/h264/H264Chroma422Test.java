@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -414,7 +415,7 @@ class H264Chroma422Test {
 
         @Test
         @DisplayName("reports the High 4:2:2 profile, the chroma format and decoder support")
-        void streamInfo() throws IOException {
+        void streamInfo() throws IOException, MediaException {
             var info = H264StreamInfo.probe(resource("c10-paff-wp"));
             assertEquals(ChromaFormat.YUV422, info.chromaFormat());
             assertEquals(122, info.profileIdc());

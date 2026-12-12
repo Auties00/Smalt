@@ -64,7 +64,7 @@ class SharedCodecTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {1, 2})
         @DisplayName("reads the FLAC configuration fields the former parser read, without the stream info checks")
-        void flacPin(int seed) {
+        void flacPin(int seed) throws MediaException.Malformed {
             var random = new Random(seed);
             for (var trial = 0; trial < 2000; trial++) {
                 var config = new byte[42 + random.nextInt(8)];
@@ -101,7 +101,7 @@ class SharedCodecTest {
 
         @Test
         @DisplayName("keeps the mapping bytes of an OpusHead and its dOps round trip")
-        void opusHead() {
+        void opusHead() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var head = new byte[]{'O', 'p', 'u', 's', 'H', 'e', 'a', 'd', 1, 3, 0x38, 0x01, (byte) 0x80, (byte) 0xBB,
                     0, 0, 0, 0, 1, 2, 1, 0, 2, 1};
             var config = AudioConfigs.parseOpusHead(head);
@@ -148,7 +148,8 @@ class SharedCodecTest {
                 "2, 24000, 1, 48000, true", "2, 44000, 2, 0, false", "1, 8000, 7, 0, false", "40, 32000, 2, 0, false",
                 "2, 16000, 2, 37000, false"})
         @DisplayName("builds an AudioSpecificConfig that parses back to its fields")
-        void audioSpecificConfig(int type, int rate, int channels, int output, boolean ps) {
+        void audioSpecificConfig(int type, int rate, int channels, int output, boolean ps)
+                throws MediaException.Malformed {
             var config = AudioConfigs.audioSpecificConfig(type, rate, channels, output, ps);
             var parsed = AudioConfigs.parseAac(config);
             assertEquals(type, parsed.objectType());
@@ -162,7 +163,8 @@ class SharedCodecTest {
                 "f8e63000, 39, 48000, 480, 48000, false", "f8ec21b9209c00, 39, 24000, 512, 48000, true",
                 "f8ec2126808200, 39, 24000, 512, 24000, true", "898900, 17, 48000, 1024, 48000, false"})
         @DisplayName("parses the frame length and low delay SBR of AAC-LD, AAC-ELD and ER AAC LC configurations")
-        void lowDelay(String hex, int type, int rate, int frameLength, int output, boolean sbr) {
+        void lowDelay(String hex, int type, int rate, int frameLength, int output, boolean sbr)
+                throws MediaException.Malformed {
             // ISO/IEC 14496-26 er_ad1000, er_ad1111, er_eld1100np, er_eld_sbr_e_1 (dual rate), er_eld_sbr_twi_1
             // (downsampled) and er_al10
             var parsed = AudioConfigs.parseAac(java.util.HexFormat.of().parseHex(hex));
@@ -176,7 +178,8 @@ class SharedCodecTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"f9464362, 48000, 24000, 1024, true, 2, 2", "f94a2541, 32000, 12000, 768, true, 1, 1"})
         @DisplayName("parses the output and core rates, frame length and channels of USAC configurations")
-        void usac(String hex, int output, int rate, int frameLength, boolean sbr, int channels, int configuration) {
+        void usac(String hex, int output, int rate, int frameLength, boolean sbr, int channels, int configuration)
+                throws MediaException.Malformed {
             // object type 42, then the start of UsacConfig: the 2:1 SBR of 1024-sample frames at 48 kHz in stereo,
             // and the 8:3 SBR of 768-sample frames at 32 kHz in mono
             var parsed = AudioConfigs.parseAac(java.util.HexFormat.of().parseHex(hex));
@@ -245,7 +248,7 @@ class SharedCodecTest {
     class Layouts {
         @Test
         @DisplayName("gives the AAC configurations their speakers, none to configuration 0 and the reserved ones")
-        void aac() {
+        void aac() throws MediaException.Malformed {
             for (var reserved : new int[]{0, 8, 9, 10, 15}) {
                 assertNull(AudioConfigs.aacLayout(reserved), "configuration " + reserved);
             }

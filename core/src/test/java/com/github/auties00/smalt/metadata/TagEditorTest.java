@@ -2,6 +2,7 @@ package com.github.auties00.smalt.metadata;
 
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -77,7 +78,7 @@ class TagEditorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("reads the tags ffmpeg wrote")
-    void readsFixture(Case container) throws IOException, InterruptedException {
+    void readsFixture(Case container) throws IOException, MediaException, InterruptedException {
         var tags = TagEditor.read(MediaSource.of(Fixtures.read(container.file())));
         var probe = TagFixtures.ffprobeTags(container.file());
         assertEquals(probe.get("title"), tags.get(StandardTag.TITLE).orElse(null));
@@ -97,7 +98,7 @@ class TagEditorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("writes every kind of tag, keeps the packets, and reads them back like ffprobe does")
-    void roundTrip(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+    void roundTrip(Case container, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         var before = TagFixtures.packetHash(file);
         var sample = TagFixtures.sample();
@@ -175,7 +176,8 @@ class TagEditorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("removes every tag, picture and chapter")
-    void removesEverything(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+    void removesEverything(Case container, @TempDir Path directory) throws IOException, MediaException,
+            InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         var before = TagFixtures.packetHash(file);
         TagEditor.write(file, TagFixtures.sample());
@@ -191,7 +193,7 @@ class TagEditorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("agrees with Media.probe on the standard tags it writes")
-    void probeAgrees(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+    void probeAgrees(Case container, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         TagEditor.write(file, TagFixtures.sample());
         var read = TagEditor.read(file).asMap();
@@ -204,7 +206,7 @@ class TagEditorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("keeps several pictures with their types and descriptions")
-    void pictures(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+    void pictures(Case container, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         var tags = MediaTags.builder().set(StandardTag.TITLE, "Pictures")
                 .addPicture(TagFixtures.picture(AttachedPicture.Type.FRONT_COVER, "front"))
@@ -226,7 +228,7 @@ class TagEditorTest {
             "fate-cover_art-ogg_vorbiscomment_cover.opus",
             "fate-id3v2-id3v2_priv.mp3", "fate-id3v2-invalid-tags.mp3"})
     @DisplayName("reads FATE's tagged files as ffprobe does and keeps their tags and cover art through a rewrite")
-    void fate(String name) throws IOException, InterruptedException {
+    void fate(String name) throws IOException, MediaException, InterruptedException {
         var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
         var tags = TagLibCorpusTest.assertTags(file, name);
         if (name.contains("cover")) {

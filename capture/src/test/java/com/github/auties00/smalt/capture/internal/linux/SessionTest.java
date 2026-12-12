@@ -350,7 +350,7 @@ class SessionTest {
 
         @Test
         @DisplayName("an output size scales every grabbed picture to it, as Pictures.fit does")
-        void outputSize() throws InterruptedException {
+        void outputSize() throws CaptureException.Unsupported, CaptureException.DeviceFailure, InterruptedException {
             var grabber = new FakeGrabber();
             var y = grabber.picture.y();
             for (var i = 0; i < y.length; i++) {

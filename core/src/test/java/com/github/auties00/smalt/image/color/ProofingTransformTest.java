@@ -27,17 +27,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * alarm replaces, its accessors and its options; {@link LcmsProofingDifferentialTest} compares it with Little CMS.
  */
 class ProofingTransformTest {
-    private static ColorProfile srgb() throws IOException {
+    private static ColorProfile srgb() throws IOException, MediaException {
         return ProofingFixtures.profile("srgb");
     }
 
-    private static ColorProfile fogra() throws IOException {
+    private static ColorProfile fogra() throws IOException, MediaException {
         return ProofingFixtures.profile("fogra");
     }
 
     @Test
     @DisplayName("is the chain through the proofing profile in both directions")
-    void chain() throws IOException {
+    void chain() throws IOException, MediaException {
         var relative = ColorTransformOptions.builder().intent(RenderingIntent.RELATIVE_COLORIMETRIC).build();
         var proofing = ProofingOptions.builder().intent(RenderingIntent.RELATIVE_COLORIMETRIC).build();
         var proof = ColorTransform.createProofing(srgb(), fogra(), srgb(), relative, proofing);
@@ -57,7 +57,7 @@ class ProofingTransformTest {
 
     @Test
     @DisplayName("replaces the colors the gamut check marks with the alarm, and only them")
-    void alarm() throws IOException {
+    void alarm() throws IOException, MediaException {
         var options = ColorTransformOptions.defaults();
         var unchecked = ColorTransform.createProofing(srgb(), fogra(), srgb(), options, ProofingOptions.defaults());
         var alarm = new int[]{0xFFFF, 0, 0xFFFF};
@@ -103,7 +103,7 @@ class ProofingTransformTest {
 
     @Test
     @DisplayName("a matrix-shaper proofing profile marks the colors outside its gamut")
-    void matrixShaperGamut() throws IOException {
+    void matrixShaperGamut() throws IOException, MediaException {
         var prophoto = ProofingFixtures.profile("prophoto");
         var checked = ColorTransform.createProofing(prophoto, srgb(), prophoto, ColorTransformOptions.defaults(),
                 ProofingOptions.forGamutCheck());
@@ -115,7 +115,7 @@ class ProofingTransformTest {
 
     @Test
     @DisplayName("the gamut check of a CMYK source proofed on RGB reads the black channel too")
-    void blackCounts() throws IOException {
+    void blackCounts() throws IOException, MediaException {
         var swop = ProofingFixtures.profile("swop");
         var checked = ColorTransform.createProofing(swop, srgb(), srgb(), ColorTransformOptions.defaults(),
                 ProofingOptions.forGamutCheck());
@@ -162,7 +162,7 @@ class ProofingTransformTest {
 
     @Test
     @DisplayName("reports its profiles and options and is cached")
-    void accessors() throws IOException {
+    void accessors() throws IOException, MediaException {
         var proofing = ProofingOptions.forGamutCheck();
         var transform = ColorTransform.createProofing(srgb(), fogra(), srgb(), ColorTransformOptions.defaults(),
                 proofing);
@@ -183,7 +183,7 @@ class ProofingTransformTest {
 
     @Test
     @DisplayName("needs profiles that convert between device values and the connection space")
-    void rejects() throws IOException {
+    void rejects() throws IOException, MediaException {
         var pq = ColorProfile.of(new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ, com.github.auties00.smalt.image.ChromaSiting.UNSPECIFIED, Optional.empty(),
                 Optional.empty()));
@@ -222,7 +222,7 @@ class ProofingTransformTest {
 
     @Test
     @DisplayName("the 16-bit gamut alarm is written unchanged")
-    void sixteenBitAlarm() throws IOException {
+    void sixteenBitAlarm() throws IOException, MediaException {
         var alarm = new int[]{0x1234, 0x5678, 0x9ABC};
         var checked = ColorTransform.createProofing(srgb(), fogra(), srgb(), ColorTransformOptions.defaults(),
                 ProofingOptions.builder().gamutCheck(true).alarm(alarm).build());

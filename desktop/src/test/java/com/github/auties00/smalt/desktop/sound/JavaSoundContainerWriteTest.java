@@ -2,6 +2,7 @@ package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
@@ -199,13 +200,13 @@ class JavaSoundContainerWriteTest {
         return new AudioInputStream(new ByteArrayInputStream(data), format, data.length / format.getFrameSize());
     }
 
-    static Codec codecOf(Path file) throws IOException, InterruptedException {
+    static Codec codecOf(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
             return reader.track().codec();
         }
     }
 
-    static float[][] planesOf(Path file) throws IOException, InterruptedException {
+    static float[][] planesOf(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
             var channels = reader.layout().channels();
             var planes = new float[channels][0];
@@ -221,7 +222,8 @@ class JavaSoundContainerWriteTest {
         }
     }
 
-    static long framesOf(Path file, ContainerFormat container) throws IOException, InterruptedException {
+    static long framesOf(Path file, ContainerFormat container) throws IOException, MediaException,
+            InterruptedException {
         try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
             assertEquals(container, reader.format(), "container");
             var count = 0L;

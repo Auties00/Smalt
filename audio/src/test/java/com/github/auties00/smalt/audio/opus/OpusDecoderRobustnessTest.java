@@ -152,7 +152,7 @@ class OpusDecoderRobustnessTest {
 
     @Test
     @DisplayName("rejects a corrupt packet with MediaException.Malformed rather than a runtime exception")
-    void malformed() {
+    void malformed() throws MediaException {
         try (var decoder = new OpusDecoder(track(OpusHead.family0(2, 0, 48000).toBytes()))) {
             var error = assertThrows(MediaException.Malformed.class,
                     () -> Codecs.decode(decoder, new Packet(1, new byte[]{0x0B, 0}, 0, 0, 0, true), buffer -> {
@@ -163,7 +163,7 @@ class OpusDecoderRobustnessTest {
 
     @Test
     @DisplayName("mixes array and pull calls between packets, with the samples of one form")
-    void arraysAndPolls() throws IOException {
+    void arraysAndPolls() throws IOException, MediaException {
         var packets = OpusVectors.readBit(OpusVectors.directory().resolve("testvector02.bit")).subList(0, 40);
         var head = OpusHead.family0(1, 0, 48000).toBytes();
         try (var pulled = new OpusDecoder(track(head)); var mixed = new OpusDecoder(track(head))) {
@@ -194,7 +194,7 @@ class OpusDecoderRobustnessTest {
 
     @Test
     @DisplayName("a reset gives up the output still due")
-    void resetDiscards() {
+    void resetDiscards() throws MediaException {
         try (var decoder = new OpusDecoder(track(OpusHead.family0(1, 0, 48000).toBytes()))) {
             assertEquals(48_000, decoder.conceal(48_000));
             assertEquals(5760, decoder.poll().frames());

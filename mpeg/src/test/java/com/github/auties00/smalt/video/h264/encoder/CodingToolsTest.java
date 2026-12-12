@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -41,7 +42,8 @@ class CodingToolsTest {
     /**
      * Encodes pictures through the core, capturing the reconstruction of every coded picture by display index.
      */
-    static EncoderHarness.Encoded encode(H264Setup setup, List<? extends Picture> pictures) {
+    static EncoderHarness.Encoded encode(H264Setup setup, List<? extends Picture> pictures)
+            throws MediaException.LimitExceeded {
         var packets = new ArrayList<Packet>();
         var byDisplay = new TreeMap<Long, byte[]>();
         try (var encoder = setup.encoder()) {
@@ -204,7 +206,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("a fade costs fewer bits with weighted prediction at the same quantizer")
-        void savesBits() {
+        void savesBits() throws MediaException.LimitExceeded {
             var width = 128;
             var height = 96;
             var pictures = fade(width, height, 24, 11);
@@ -219,7 +221,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("ffmpeg reads the weighting flags and the weights of the slice headers")
-        void signaling() throws IOException {
+        void signaling() throws IOException, MediaException.LimitExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 48;
@@ -311,7 +313,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("faster speeds code 16x16 B macroblocks only")
-        void fasterSpeeds() {
+        void fasterSpeeds() throws MediaException.LimitExceeded {
             var width = 112;
             var height = 80;
             var encoded = encode(new H264Setup(width, height, options(H264Profile.HIGH, H264EncoderSpeed.BALANCED, 3, 1)
@@ -377,7 +379,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("ffmpeg reads CAVLC, B slices and the 8x8 transform from the parameter sets and slice headers")
-        void signaling() throws IOException {
+        void signaling() throws IOException, MediaException.LimitExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 48;
@@ -423,7 +425,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("the slice headers of B pictures clear direct_spatial_mv_pred_flag")
-        void signaling() throws IOException {
+        void signaling() throws IOException, MediaException.LimitExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 48;
@@ -620,7 +622,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("flat matrices code exactly the stream without matrices, apart from the parameter set")
-        void flatEqualsNone() {
+        void flatEqualsNone() throws MediaException.LimitExceeded {
             var width = 64;
             var height = 48;
             var pictures = EncoderHarness.sequence(width, height, 6, 2, 2.0);
@@ -637,7 +639,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("the default matrices quantize the high frequencies coarser, which saves bits")
-        void defaultsSaveBits() {
+        void defaultsSaveBits() throws MediaException.LimitExceeded {
             var width = 96;
             var height = 64;
             var pictures = EncoderHarness.sequence(width, height, 6, 4, 6.0);
@@ -651,7 +653,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("ffmpeg reads seq_scaling_matrix_present_flag from the sequence parameter set")
-        void signaling() throws IOException {
+        void signaling() throws IOException, MediaException.LimitExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var width = 64;
             var height = 32;

@@ -98,5 +98,5 @@ interface PortalBus extends AutoCloseable {
      * Closes the connection.
      */
     @Override
-    void close() throws CaptureException.DeviceFailure;
+    void close();
 }

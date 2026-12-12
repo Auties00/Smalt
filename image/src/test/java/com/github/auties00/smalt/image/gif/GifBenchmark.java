@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.testkit.image.RasterBenchmarkInputs;
 import com.github.auties00.smalt.io.MediaSource;
@@ -34,7 +35,7 @@ public class GifBenchmark {
     }
 
     @Benchmark
-    public int decodeAllFrames() throws IOException, InterruptedException {
+    public int decodeAllFrames() throws IOException, MediaException, InterruptedException {
         var checksum = 0;
         try (var reader = GifDecoder.openAnimation(MediaSource.of(data), ImageDecoderOptions.defaults())) {
             for (var current = reader.read(); current != null; current = reader.read()) {

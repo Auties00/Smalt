@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.Ebml;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSink;
@@ -69,7 +70,8 @@ class MatroskaContentEncodingMuxTest {
         }
     }
 
-    private static Source read(Path file) throws IOException, InterruptedException {
+    private static Source read(Path file) throws IOException, MediaException.Malformed, MediaException,
+            InterruptedException {
         try (var demuxer = file.toString().endsWith(".ac3")
                 ? new com.github.auties00.smalt.container.internal.Ac3FramesDemuxer(MediaSource.of(file))
                 : Containers.openDemuxer(MediaSource.of(file))) {
@@ -86,7 +88,7 @@ class MatroskaContentEncodingMuxTest {
     }
 
     private static Map<Integer, List<Packet>> demux(byte[] file, DecryptionKeys keys) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = new MatroskaDemuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             return EncryptedFixtures.packets(demuxer);
@@ -97,7 +99,7 @@ class MatroskaContentEncodingMuxTest {
      * Returns the payload of the {@code ContentEncodings} element of each {@code TrackEntry} of a file, in order,
      * {@code null} for an entry without one.
      */
-    private static List<byte[]> contentEncodings(byte[] file) {
+    private static List<byte[]> contentEncodings(byte[] file) throws MediaException.LimitExceeded {
         var result = new ArrayList<byte[]>();
         for (var top : Ebml.children(file, 0, file.length, MediaLimits.DEFAULT)) {
             if (top.id() != EbmlIds.SEGMENT) {
@@ -147,7 +149,8 @@ class MatroskaContentEncodingMuxTest {
 
     @Test
     @DisplayName("rejects a frame without the stripped bytes, compression in WebM and invalid settings")
-    void rejects() throws IOException, InterruptedException {
+    void rejects() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
+            InterruptedException {
         var source = read(Conformance.vector(AC3));
         var track = source.tracks().getFirst();
         var options = MatroskaMuxerOptions.builder()

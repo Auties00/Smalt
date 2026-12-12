@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.tiff.TiffEncoder;
 import com.github.auties00.smalt.image.tiff.TiffEncoderOptions;
@@ -25,7 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
  */
 @DisplayName("ImageIO source regions")
 class ImageIoRegionTest {
-    private static byte[] tiledTiff() throws IOException, InterruptedException {
+    private static byte[] tiledTiff() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var picture = RgbaPicture.allocate(300, 200, true);
         new Random(1).nextBytes(picture.pixels());
         return TiffEncoder.encode(picture, TiffEncoderOptions.builder().tiles(64, 64).build());
@@ -42,7 +44,8 @@ class ImageIoRegionTest {
 
     @Test
     @DisplayName("a source region reads the pixels of the whole image, at destination offsets too")
-    void sourceRegions() throws IOException, InterruptedException {
+    void sourceRegions() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var file = tiledTiff();
         var reader = ImageIO.getImageReadersByFormatName(SmaltImageIo.TIFF).next();
         assertInstanceOf(SmaltImageReader.class, reader);

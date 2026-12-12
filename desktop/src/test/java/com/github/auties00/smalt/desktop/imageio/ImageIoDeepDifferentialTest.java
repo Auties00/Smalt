@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
@@ -98,7 +99,7 @@ class ImageIoDeepDifferentialTest {
 
     @Test
     @DisplayName("the 8-bit types of a 16-bit image give the decoder's default 8-bit pixels")
-    void eightBit() throws IOException, InterruptedException {
+    void eightBit() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         var file = Fixtures.read(Fixtures.testImage("png", 40, 30, List.of("-pix_fmt", "rgba64be")));
         var reader = smaltReader();
         try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(file))) {

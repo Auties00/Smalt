@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifValue;
@@ -65,7 +66,7 @@ public final class MetadataSeeds {
     }
 
     static byte[] tiff(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exif, Map<Integer, ExifValue> gps,
-                       ByteOrder order) {
+                       ByteOrder order) throws MediaException.CapacityExceeded {
         return ExifWriter.write(new ExifData(ifd0, exif, gps, Map.of(), Map.of(), Optional.empty()), order);
     }
 
@@ -76,7 +77,7 @@ public final class MetadataSeeds {
     }
 
     /** An Olympus ORF file: a little-endian TIFF structure whose version field reads {@code RO}. */
-    public static byte[] orf() {
+    public static byte[] orf() throws MediaException.CapacityExceeded {
         var tiff = tiff(camera("OLYMPUS IMAGING CORP.", "E-SEED"), shot(), Map.of(), ByteOrder.LITTLE_ENDIAN);
         tiff[2] = 'R';
         tiff[3] = 'O';
@@ -84,7 +85,7 @@ public final class MetadataSeeds {
     }
 
     /** A Panasonic RW2 file: version field {@code U}, with sensor tags below 254 in IFD0. */
-    public static byte[] rw2() {
+    public static byte[] rw2() throws MediaException.CapacityExceeded {
         var ifd0 = camera("Panasonic", "DMC-SEED");
         ifd0.put(0x0002, ExifValue.ofShort(4000));
         ifd0.put(0x0003, ExifValue.ofShort(3000));
@@ -96,7 +97,7 @@ public final class MetadataSeeds {
     }
 
     /** A vendor raw file with a TIFF signature, told from a TIFF file by its color filter array photometric. */
-    public static byte[] tiffRaw() {
+    public static byte[] tiffRaw() throws MediaException.CapacityExceeded {
         var ifd0 = camera("NIKON CORPORATION", "NIKON SEED");
         ifd0.put(0x0106, ExifValue.ofShort(32803));
         ifd0.put(0x011A, ExifValue.ofRational(300, 1));
@@ -106,7 +107,7 @@ public final class MetadataSeeds {
     }
 
     /** A DNG file: a TIFF structure whose IFD0 holds {@code DNGVersion} and {@code UniqueCameraModel}. */
-    public static byte[] dng() {
+    public static byte[] dng() throws MediaException.CapacityExceeded {
         var ifd0 = camera("Canon", "Canon EOS SEED");
         ifd0.put(50706, new ExifValue.Integers(ExifValue.Type.BYTE, new long[]{1, 4, 0, 0}));
         ifd0.put(50708, new ExifValue.Ascii("Canon EOS SEED"));
@@ -122,7 +123,7 @@ public final class MetadataSeeds {
     }
 
     /** A Fujifilm RAF file: a 160-byte header pointing at a JPEG preview that carries EXIF and XMP. */
-    public static byte[] raf() throws IOException, InterruptedException {
+    public static byte[] raf() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var preview = JpegEncoder.encode(RgbaPicture.allocate(16, 16, false), JpegEncoderOptions.ofQuality(80));
         var jpeg = ImageMetadataEditor.apply(preview, ImageMetadataEdit.keepAll().toBuilder().exif(rafExif())
                 .xmp(XmpPacket.empty().with(XmpPacket.DC, "title", "RAF seed")).build());
@@ -142,7 +143,7 @@ public final class MetadataSeeds {
     }
 
     /** A Canon CR3 file: CMT1, CMT2, CMT3 and CMT4 TIFF structures in the Canon uuid box, and an XMP uuid box. */
-    public static byte[] cr3() {
+    public static byte[] cr3() throws MediaException.CapacityExceeded {
         var ftyp = box("ftyp", "crx ".getBytes(StandardCharsets.US_ASCII), new byte[]{0, 0, 0, 1},
                 "crx isom".getBytes(StandardCharsets.US_ASCII));
         var canon = box("uuid", CANON_UUID, box("CNCV", "CanonCR3_001/00.10.00/00.00.00".getBytes(StandardCharsets.US_ASCII)),
@@ -158,7 +159,7 @@ public final class MetadataSeeds {
     }
 
     /** A Minolta MRW file: an MRM block holding a PRD block and a TTW block with a TIFF structure. */
-    public static byte[] mrw() {
+    public static byte[] mrw() throws MediaException.CapacityExceeded {
         var tiff = tiff(camera("KONICA MINOLTA", "DYNAX SEED"), shot(), Map.of(), ByteOrder.BIG_ENDIAN);
         var prd = concat(new byte[]{0, 'P', 'R', 'D'}, u32(24), new byte[24]);
         var ttw = concat(new byte[]{0, 'T', 'T', 'W'}, u32(tiff.length), tiff);
@@ -167,7 +168,7 @@ public final class MetadataSeeds {
     }
 
     /** An EXIF block with UTF-8 text, a type 13 pointer and an uncompressed RGB thumbnail. */
-    public static byte[] extendedExif(ByteOrder order) {
+    public static byte[] extendedExif(ByteOrder order) throws MediaException.CapacityExceeded {
         var ifd1 = new LinkedHashMap<Integer, ExifValue>();
         ifd1.put(0x0100, ExifValue.ofShort(4));
         ifd1.put(0x0101, ExifValue.ofShort(2));
@@ -183,7 +184,8 @@ public final class MetadataSeeds {
     }
 
     /** A JPEG file whose EXIF segment holds the uncompressed RGB thumbnail of {@link #extendedExif}. */
-    public static byte[] uncompressedThumbnailJpeg() {
+    public static byte[] uncompressedThumbnailJpeg() throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var picture = RgbaPicture.allocate(24, 16, false);
         new Random(10).nextBytes(picture.pixels());
         var image = JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(75));

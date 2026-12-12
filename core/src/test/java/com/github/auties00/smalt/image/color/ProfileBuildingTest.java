@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.testkit.Tolerance;
 import java.io.IOException;
@@ -91,7 +92,7 @@ class ProfileBuildingTest {
     class Display {
         @Test
         @DisplayName("an RGB profile with a gamma curve converts as the gamma profile does")
-        void rgbMatchesGamma() {
+        void rgbMatchesGamma() throws MediaException {
             var curve = ColorProfile.rgb(RED, GREEN, BLUE, D65, ProfileCurve.gamma(2.2));
             var gamma = ColorProfile.rgb(RED, GREEN, BLUE, D65, 2.2);
             assertEquals(ProfileClass.DISPLAY, curve.deviceClass());
@@ -103,7 +104,7 @@ class ProfileBuildingTest {
 
         @Test
         @DisplayName("an RGB profile with per-channel curves decodes each channel through its curve")
-        void perChannel() {
+        void perChannel() throws MediaException {
             var profile = ColorProfile.rgb(RED, GREEN, BLUE, D65, ProfileCurve.gamma(1.0), ProfileCurve.srgb(),
                     ProfileCurve.sampled(0f, 0.25f, 1f));
             var linear = ColorProfile.rgb(RED, GREEN, BLUE, D65, ProfileCurve.linear());
@@ -118,7 +119,7 @@ class ProfileBuildingTest {
 
         @Test
         @DisplayName("a gray profile decodes through its curve")
-        void gray() {
+        void gray() throws MediaException {
             var profile = ColorProfile.gray(D65, ProfileCurve.gamma(1.8));
             assertEquals(ProfileColorSpace.GRAY, profile.colorSpace());
             var transform = ColorTransform.create(profile, ColorProfile.gray(D65, ProfileCurve.linear()));
@@ -132,7 +133,7 @@ class ProfileBuildingTest {
 
     @Test
     @DisplayName("the L*a*b* and XYZ identities leave colors unchanged")
-    void identities() {
+    void identities() throws MediaException {
         assertSame(ColorProfile.lab(), ColorProfile.lab());
         assertEquals(ProfileClass.ABSTRACT, ColorProfile.lab().deviceClass());
         assertEquals(ProfileColorSpace.LAB, ColorProfile.lab().colorSpace());
@@ -149,7 +150,7 @@ class ProfileBuildingTest {
 
     @Test
     @DisplayName("a linearization link applies one curve per channel")
-    void linearization() {
+    void linearization() throws MediaException {
         var curves = ProofingFixtures.linearCurves();
         var link = ColorProfile.linearization(ProfileColorSpace.CMYK, curves);
         assertEquals(ProfileClass.DEVICE_LINK, link.deviceClass());
@@ -170,7 +171,7 @@ class ProfileBuildingTest {
     @ParameterizedTest(name = "{0}%")
     @ValueSource(doubles = {1, 120, 280, 400})
     @DisplayName("an ink limiting link keeps the ink within the limit and black unchanged")
-    void inkLimiting(double limit) {
+    void inkLimiting(double limit) throws MediaException {
         var transform = ColorTransform.create(List.of(ColorProfile.inkLimiting(limit)));
         var in = ProofingFixtures.inputs16(4);
         var out = apply(transform, in);
@@ -201,7 +202,7 @@ class ProfileBuildingTest {
     class Adjustments {
         @Test
         @DisplayName("the defaults leave colors unchanged")
-        void identity() {
+        void identity() throws MediaException {
             var profile = ColorProfile.labAdjustment(LabAdjustments.defaults());
             assertEquals(ProfileClass.ABSTRACT, profile.deviceClass());
             var in = ProofingFixtures.inputs16(3);
@@ -212,7 +213,7 @@ class ProfileBuildingTest {
 
         @Test
         @DisplayName("brightness and contrast act on L*")
-        void lightness() {
+        void lightness() throws MediaException {
             var brighter = ColorProfile.labAdjustment(LabAdjustments.builder().brightness(10).build());
             var transform = ColorTransform.create(List.of(ColorProfile.lab(), brighter, ColorProfile.lab()));
             var out = new float[3];
@@ -243,7 +244,7 @@ class ProfileBuildingTest {
 
     @Test
     @DisplayName("a device link reproduces its transform on the grid points")
-    void deviceLink() throws IOException {
+    void deviceLink() throws IOException, MediaException {
         var transform = ColorTransform.create(ColorProfile.srgb(), ProofingFixtures.profile("fogra"));
         var link = ColorProfile.deviceLink(transform);
         assertEquals(ProfileClass.DEVICE_LINK, link.deviceClass());
@@ -280,7 +281,7 @@ class ProfileBuildingTest {
 
     @Test
     @DisplayName("the device link of a proofing transform holds the simulation without the gamut alarm")
-    void proofingDeviceLink() throws IOException {
+    void proofingDeviceLink() throws IOException, MediaException {
         var srgb = ColorProfile.srgb();
         var fogra = ProofingFixtures.profile("fogra");
         var options = ColorTransformOptions.defaults();
@@ -303,7 +304,7 @@ class ProfileBuildingTest {
 
     @Test
     @DisplayName("the device link of a named color transform is a named color profile of its outputs")
-    void namedDeviceLink() throws IOException {
+    void namedDeviceLink() throws IOException, MediaException {
         var transform = ColorTransform.create(List.of(ProofingFixtures.profile("named-cmyk"), ColorProfile.srgb()));
         var link = ColorProfile.deviceLink(transform);
         assertEquals(ProfileClass.NAMED_COLOR, link.deviceClass());
@@ -332,7 +333,7 @@ class ProfileBuildingTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"srgb", "fogra", "mpe-rgb"})
         @DisplayName("are replaced without changing what the profile does")
-        void replaced(String name) throws IOException, NoSuchAlgorithmException {
+        void replaced(String name) throws IOException, MediaException, NoSuchAlgorithmException {
             var profile = ProofingFixtures.profile(name);
             var renamed = profile.withDescription("Renamed").withCopyright("Copyright test");
             assertEquals("Renamed", renamed.description().orElseThrow());
@@ -363,7 +364,7 @@ class ProfileBuildingTest {
 
         @Test
         @DisplayName("of a high-dynamic-range profile keep its color description and its conversions")
-        void highDynamicRange() {
+        void highDynamicRange() throws MediaException {
             var pq = ColorProfile.of(new com.github.auties00.smalt.image.ColorInfo(
                     com.github.auties00.smalt.image.MatrixCoefficients.IDENTITY,
                     com.github.auties00.smalt.image.ColorRange.FULL, com.github.auties00.smalt.image.ColorPrimaries.BT2020,
@@ -382,7 +383,7 @@ class ProfileBuildingTest {
 
         @Test
         @DisplayName("of version 2 profiles hold ASCII only")
-        void asciiOnly() throws IOException {
+        void asciiOnly() throws IOException, MediaException {
             var fogra = ProofingFixtures.profile("fogra");
             var accented = "caf" + (char) 0xE9;
             assertThrows(IllegalArgumentException.class, () -> fogra.withDescription(accented));

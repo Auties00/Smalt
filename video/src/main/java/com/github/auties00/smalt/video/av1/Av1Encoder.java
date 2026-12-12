@@ -521,7 +521,7 @@ public final class Av1Encoder implements VideoEncoder {
      * @param good the good-quality loop
      * @param frame the picture and its timestamp
      */
-    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) throws MediaException.LimitExceeded {
+    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
@@ -778,7 +778,12 @@ public final class Av1Encoder implements VideoEncoder {
         if (options.quality().isPresent()) {
             throw new IllegalStateException("an av1 encoder coding at a constant quality has no target bitrate");
         }
-        reconfigure(options.toBuilder().bitrate(bitrate).build());
+        try {
+            reconfigure(options.toBuilder().bitrate(bitrate).build());
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("a new bitrate keeps the picture size, the limits and the tools the encoder was"
+                    + " built with", exception);
+        }
     }
 
     /**

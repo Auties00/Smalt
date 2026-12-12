@@ -166,7 +166,7 @@ class MpegDrcConformanceTest {
     }
 
     private static void run(Conformance.Archive archive, HashMap<String, String> members, String line)
-            throws IOException {
+            throws IOException, MediaException.Malformed {
         var input = readWav(read(archive, members, argument(line, "-if")));
         var delayMode = argument(line, "-dm") == null ? 0 : Integer.parseInt(argument(line, "-dm"));
         var frameSize = argument(line, "-af") == null ? 1024 : Integer.parseInt(argument(line, "-af"));
