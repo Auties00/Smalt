@@ -132,6 +132,12 @@ class HlsPackedAudioEncryptionTest {
         }
     }
 
+    /** Opens a demuxer over a playlist and closes it, reading no packet. */
+    private static void open(String playlist, Map<String, byte[]> files) throws IOException, MediaException,
+            InterruptedException {
+        new HlsDemuxer(MediaSource.of(playlist.getBytes(StandardCharsets.UTF_8)), options(files)).close();
+    }
+
     private static Dump read(Presentation presentation) throws IOException, MediaException, InterruptedException {
         return read(presentation.playlist(), presentation.files());
     }
@@ -169,6 +175,8 @@ class HlsPackedAudioEncryptionTest {
                     Arrays.toString(noise.packets().getFirst().data()));
             assertArrayEquals(clear.packets().getLast().data(), noise.packets().getLast().data());
         } else {
+            // the first segment's syncframe is checked when the demuxer opens, before any packet is read
+            assertThrows(MediaException.Malformed.class, () -> open(shifted, encrypted.files()));
             assertThrows(MediaException.Malformed.class, () -> read(shifted, encrypted.files()));
             // and a key file holding the first key in place of the second fails on the second key's segments
             assertThrows(MediaException.Malformed.class, () -> read(encrypted.with("keys/b.key", KEY_A)));
@@ -209,7 +217,7 @@ class HlsPackedAudioEncryptionTest {
         // SAMPLE-AES defines no encryption of MPEG audio
         var mp3 = Files.readAllBytes(SAMPLES.resolve("mp3").resolve("cbr.mp3"));
         var files = Map.of("a.key", KEY_A, "s0.mp3", mp3);
-        assertThrows(MediaException.Unsupported.class, () -> read("#EXTM3U\n#EXT-X-TARGETDURATION:2\n"
+        assertThrows(MediaException.Unsupported.class, () -> open("#EXTM3U\n#EXT-X-TARGETDURATION:2\n"
                 + "#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"a.key\"\n#EXTINF:1,\ns0.mp3\n#EXT-X-ENDLIST\n", files));
     }
 

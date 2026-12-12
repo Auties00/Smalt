@@ -587,11 +587,13 @@ public final class OggMuxer implements Muxer {
      *
      * The track may belong to a link that {@link #startLink()} ended.
      *
-     * @throws IllegalArgumentException if the track was not declared, or a FLAC configuration does
-     * not start with a 34-byte {@code STREAMINFO} block or describes another sample rate, channel
-     * count or sample size than the track's
+     * @throws IllegalArgumentException if the track was not declared, or a FLAC configuration's
+     * {@code STREAMINFO} block is not 34 bytes long or describes another sample rate, channel count or
+     * sample size than the track's
      * @throws IllegalStateException if the muxer is finished or closed
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if a FLAC configuration does not start with a valid {@code STREAMINFO}
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -606,12 +608,7 @@ public final class OggMuxer implements Muxer {
         if (stream.flacParameters == null) {
             return;
         }
-        AudioConfigs.FlacConfig parsed;
-        try {
-            parsed = AudioConfigs.parseFlac(config);
-        } catch (MediaException.Malformed exception) {
-            throw new IllegalArgumentException("a FLAC configuration must start with STREAMINFO", exception);
-        }
+        var parsed = AudioConfigs.parseFlac(config);
         checkStreamInfo(config, parsed);
         if (!parsed.equals(stream.flacParameters)) {
             throw new IllegalArgumentException("the final FLAC configuration of track " + trackId

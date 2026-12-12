@@ -151,7 +151,8 @@ class AlacFinalConfigTest {
                 muxer.addTrack(source.track());
                 assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), other),
                         "field at " + field);
-                assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(),
+                // a configuration without an ALACSpecificConfig is damaged data, not a configuration of another stream
+                assertThrows(MediaException.Malformed.class, () -> muxer.updateCodecConfig(source.track().id(),
                         new byte[10]));
             }
         }

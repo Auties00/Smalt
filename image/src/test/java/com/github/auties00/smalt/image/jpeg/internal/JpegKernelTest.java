@@ -294,7 +294,10 @@ class JpegKernelTest {
             dc[2] = 1;
             assertThrows(MediaException.Malformed.class, () -> new HuffmanDecodingTable(new HuffmanSpec(dc, new int[]{16}), true));
             assertDoesNotThrow(() -> new HuffmanDecodingTable(new HuffmanSpec(dc, new int[]{16}), false));
-            assertThrows(MediaException.Malformed.class, () -> new HuffmanSpec(new int[17], new int[]{1}));
+            // counts that disagree with the symbols: a caller's error at the constructor, a damaged input at parse
+            assertThrows(IllegalArgumentException.class, () -> new HuffmanSpec(new int[17], new int[]{1}));
+            assertThrows(MediaException.Malformed.class, () -> HuffmanSpec.parse(new int[17], new int[]{1}));
+            assertThrows(MediaException.Malformed.class, () -> HuffmanSpec.parse(new int[16], new int[0]));
         }
 
         @ParameterizedTest(name = "distribution {0}")

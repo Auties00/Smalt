@@ -837,12 +837,14 @@ public final class MatroskaMuxer implements Muxer {
      * output, or when it does not fit, the initial configuration stays. Every other codec keeps its
      * configuration.
      *
-     * @throws IllegalArgumentException if the track was not declared, a FLAC configuration does
-     * not start with {@code STREAMINFO} or describes another sample rate, channel count or sample
-     * size than the track's, or an ALAC configuration holds no {@code ALACSpecificConfig} or
-     * describes another frame length, sample size, channel count or sampling rate than the track's
+     * @throws IllegalArgumentException if the track was not declared, or a FLAC configuration
+     * describes another sample rate, channel count or sample size than the track's, or an ALAC
+     * configuration another frame length, sample size, channel count or sampling rate
      * @throws IllegalStateException if the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if a FLAC configuration does not start with a valid {@code STREAMINFO}, or an
+     * ALAC configuration holds no valid {@code ALACSpecificConfig}
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -862,25 +864,15 @@ public final class MatroskaMuxer implements Muxer {
         }
         byte[] replacement;
         if (codec == Codec.FLAC) {
-            AudioConfigs.FlacConfig parsed;
-            try {
-                replacement = AudioConfigs.flacContainerConfig(config);
-                parsed = AudioConfigs.parseFlac(replacement);
-            } catch (MediaException.Malformed exception) {
-                throw new IllegalArgumentException("a FLAC configuration must start with STREAMINFO", exception);
-            }
+            replacement = AudioConfigs.flacContainerConfig(config);
+            var parsed = AudioConfigs.parseFlac(replacement);
             if (!parsed.equals(AudioConfigs.parseFlac(state.codecPrivate))) {
                 throw new IllegalArgumentException("the final FLAC configuration of track " + trackId
                         + " describes another stream than the initial one");
             }
         } else {
-            AudioConfigs.AlacConfig parsed;
-            try {
-                replacement = AudioConfigs.alacConfig(config);
-                parsed = AudioConfigs.parseAlac(replacement);
-            } catch (MediaException.Malformed exception) {
-                throw new IllegalArgumentException("invalid ALACSpecificConfig: " + exception.getMessage(), exception);
-            }
+            replacement = AudioConfigs.alacConfig(config);
+            var parsed = AudioConfigs.parseAlac(replacement);
             if (!parsed.equals(AudioConfigs.parseAlac(state.codecPrivate))) {
                 throw new IllegalArgumentException("the final ALAC configuration of track " + trackId
                         + " describes another stream than the initial one");
