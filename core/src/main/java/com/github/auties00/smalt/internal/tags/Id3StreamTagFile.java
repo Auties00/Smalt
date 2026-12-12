@@ -298,7 +298,7 @@ final class Id3StreamTagFile implements TagFile {
 
     @Override
     public EditPlan plan(MediaTags newTags, TagWriteOptions options)
-            throws MediaException {
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var plan = EditPlan.builder();
         var major = major(options);
         var content = tags.isEmpty() ? null : tags.getFirst().decode();

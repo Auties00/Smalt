@@ -1150,7 +1150,9 @@ public final class StillDecoder {
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         boolean accept(int index, Decoders decoders, CodedFrame frame)
-                throws IOException, MediaException, InterruptedException;
+                throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                       MediaException.LimitExceeded, MediaException.Unsupported.MissingProvider,
+                MediaException.Unsupported, MediaException, MediaException.CapacityExceeded, InterruptedException ;
     }
 
     /**

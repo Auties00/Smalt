@@ -123,8 +123,10 @@ public final class VideoEncoders {
      * @throws MediaException.Unsupported if the codec is not encodable, or the options ask for alpha
      * ({@link #encodesAlpha(Codec)}), a chroma format ({@link #chromaFormats(Codec)}), a constant quality
      * ({@link #encodesQuality(Codec)}) or a profile ({@link #profiles(Codec)}) the codec cannot code
+     * @throws MediaException.LimitExceeded if the picture size exceeds the default limits
      */
-    public static VideoEncoder create(Codec codec, VideoEncoderOptions options) throws MediaException.Unsupported {
+    public static VideoEncoder create(Codec codec, VideoEncoderOptions options) throws MediaException.Unsupported,
+            MediaException.LimitExceeded {
         Objects.requireNonNull(codec, "codec");
         Objects.requireNonNull(options, "options");
         if (codec.kind() != TrackKind.VIDEO) {

@@ -32,11 +32,14 @@ public interface Muxer extends AutoCloseable {
      * @throws IllegalStateException if a packet was already written and {@link #supportsLateTracks()} does not
      * hold, or the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the muxer reads the track's codec configuration to write it (an AAC
+     * {@code AudioSpecificConfig}, a {@code WAVEFORMATEX} structure) and that configuration is corrupt
      * @throws MediaException.Unsupported if the muxer cannot carry the track under its options, such as an
      * encrypted PCM track of a progressive MP4 file
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void addTrack(Track track) throws IOException, MediaException.Unsupported, InterruptedException;
+    void addTrack(Track track)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, InterruptedException;
 
     /**
      * Returns whether {@link #addTrack(Track)} takes a track after packets were written.
@@ -165,9 +168,14 @@ public interface Muxer extends AutoCloseable {
      * @param config the final configuration, in the form {@link Track#codecConfig()} describes
      * @throws IllegalArgumentException if the track was not declared
      * @throws IOException if rewriting the output fails
+     * @throws MediaException.Malformed if the muxer reads the configuration to store it (a FLAC
+     * {@code STREAMINFO} block, an ALAC magic cookie) and that configuration is corrupt
+     * @throws MediaException.CapacityExceeded if the output cannot hold the new configuration where the old one
+     * was written
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    default void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
+    default void updateCodecConfig(int trackId, byte[] config)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(config, "config");
     }
 

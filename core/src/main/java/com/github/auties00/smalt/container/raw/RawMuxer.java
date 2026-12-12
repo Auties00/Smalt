@@ -255,7 +255,7 @@ public final class RawMuxer implements Muxer {
      * @throws IllegalStateException if a track was already declared or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished || started) {
             throw new IllegalStateException("tracks must be declared before the first packet");
@@ -269,7 +269,7 @@ public final class RawMuxer implements Muxer {
         var config = track.codecConfig().orElse(null);
         switch (track.codec()) {
             case FLAC -> {
-                flacHeader(config);
+                MuxerTags.checkFlacComment(flacHeader(config));
                 flacConfig = config;
             }
             case AMR_NB, AMR_WB -> {
@@ -324,7 +324,11 @@ public final class RawMuxer implements Muxer {
             throw new MediaException.Unsupported.Feature("raw", "no track is declared");
         }
         if (track.codec() == Codec.FLAC) {
-            MuxerTags.flacMetadata(flacHeader(flacConfig), tags);
+            try {
+                MuxerTags.flacMetadata(flacHeader(flacConfig), tags);
+            } catch (MediaException.Malformed exception) {
+                throw new AssertionError("addTrack and updateCodecConfig checked the comment block", exception);
+            }
             this.id3 = null;
         } else {
             this.id3 = MuxerTags.isId3Empty(tags) ? null : MuxerTags.id3v2(tags);
@@ -547,7 +551,8 @@ public final class RawMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
+    public void updateCodecConfig(int trackId, byte[] config)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(config, "config");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -558,6 +563,7 @@ public final class RawMuxer implements Muxer {
         if (track.codec() != Codec.FLAC) {
             return;
         }
+        MuxerTags.checkFlacComment(flacHeader(config));
         var header = writtenFlacHeader(config);
         if (!started) {
             flacConfig = config.clone();

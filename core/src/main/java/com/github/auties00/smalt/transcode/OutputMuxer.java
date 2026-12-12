@@ -231,7 +231,8 @@ final class OutputMuxer implements AutoCloseable {
      * @param id the track identifier
      * @param config the final configuration
      */
-    void updateCodecConfig(int id, byte[] config) throws IOException, InterruptedException {
+    void updateCodecConfig(int id, byte[] config) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, InterruptedException {
         if (started) {
             muxer.updateCodecConfig(id, config);
         } else if (tracks[id - 1] instanceof AudioTrack audio) {

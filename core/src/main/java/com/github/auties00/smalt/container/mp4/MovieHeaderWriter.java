@@ -51,7 +51,7 @@ final class MovieHeaderWriter {
      * a {@code STRUCT_C} of the simple or main profile nor a sequence header, no QuickTime sample entry stores the
      * frame layout of an uncompressed video track, an AMR track has more than one channel, or a
      * {@link Codec#DATA} track names no sample entry {@link DataEntries} writes
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an AAC, Opus or FLAC
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an AAC, Opus, ALAC or FLAC
      * configuration is invalid
      */
     static void validateConfig(Track track) throws MediaException.Malformed, MediaException.Unsupported.Feature {
@@ -80,6 +80,8 @@ final class MovieHeaderWriter {
             AudioConfigs.parseAac(track.codecConfig().orElseThrow());
         } else if (codec == Codec.FLAC) {
             AudioConfigs.parseFlac(track.codecConfig().orElseThrow());
+        } else if (codec == Codec.ALAC) {
+            AudioConfigs.parseAlac(AudioConfigs.alacConfig(track.codecConfig().orElseThrow()));
         } else if (codec == Codec.RAW_VIDEO) {
             rawSampleEntry((VideoTrack) track);
         } else if (codec == Codec.DATA) {

@@ -478,8 +478,10 @@ public final class Containers {
      * {@link com.github.auties00.smalt.container.packaging.Packager} writes, or {@link ContainerFormat#OTHER}, which
      * names no single container
      * @throws IOException if the sink position cannot be read
+     * @throws MediaException.Unsupported if no provider on the module or class path writes the format
      */
-    public static Muxer openMuxer(ContainerFormat format, MediaSink output) throws IOException {
+    public static Muxer openMuxer(ContainerFormat format, MediaSink output) throws IOException,
+            MediaException.Unsupported {
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(output, "output");
         return switch (format) {
@@ -636,7 +638,8 @@ public final class Containers {
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         @Override
-        public void addTrack(Track track) throws IOException, MediaException.Unsupported, InterruptedException {
+        public void addTrack(Track track) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                InterruptedException {
             Objects.requireNonNull(track, "track");
             if (!accepts.test(track.codec())) {
                 throw new IllegalArgumentException(name + " cannot carry " + track.codec().displayName());
@@ -677,7 +680,8 @@ public final class Containers {
         }
 
         @Override
-        public void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
+        public void updateCodecConfig(int trackId, byte[] config) throws IOException, MediaException.Malformed,
+                MediaException.CapacityExceeded, InterruptedException {
             raw.updateCodecConfig(trackId, config);
         }
 

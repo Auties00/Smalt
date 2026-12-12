@@ -22,7 +22,7 @@ public final class PngEncoderOptions {
     /**
      * The options of {@link #defaults()}.
      */
-    private static final PngEncoderOptions DEFAULTS = new Builder().build();
+    private static final PngEncoderOptions DEFAULTS = constant(new Builder());
 
     private final int compressionLevel;
 
@@ -58,6 +58,21 @@ public final class PngEncoderOptions {
         this.density = builder.density;
         this.exif = builder.exif;
         this.xmp = builder.xmp;
+    }
+
+    /**
+     * Builds the options of a constant, which sets no color profile and so cannot fail the profile check of
+     * {@link Builder#build()}.
+     *
+     * @param builder the builder of the constant
+     * @return the options
+     */
+    private static PngEncoderOptions constant(Builder builder) {
+        try {
+            return builder.build();
+        } catch (MediaException.Unsupported exception) {
+            throw new AssertionError("options without a color profile build", exception);
+        }
     }
 
     /**

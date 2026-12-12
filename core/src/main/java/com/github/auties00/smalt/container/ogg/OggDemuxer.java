@@ -396,8 +396,8 @@ public final class OggDemuxer implements Demuxer {
         this(source, options.limits());
     }
 
-    private OggDemuxer(MediaSource source, MediaLimits limits) throws IOException, MediaException,
-            InterruptedException {
+    private OggDemuxer(MediaSource source, MediaLimits limits) throws IOException, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.limits = limits;
@@ -770,7 +770,7 @@ public final class OggDemuxer implements Demuxer {
      * @return an in-memory source over the file's bytes, or {@code source} itself when it is in
      *         memory, larger than {@value #MAX_BUFFERED_BYTES} bytes, or of unknown size
      */
-    private static MediaSource buffered(MediaSource source) throws IOException, MediaException, InterruptedException {
+    private static MediaSource buffered(MediaSource source) throws IOException, InterruptedException {
         var size = source.size();
         if (size < 0 || size > MAX_BUFFERED_BYTES || SegmentBacked.isInMemory(source)) {
             return source;

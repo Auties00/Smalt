@@ -74,12 +74,19 @@ public final class WebVttText {
      * {@code null}
      * @return the regions and style sheet of the header, empty when it has none or is not a WebVTT header
      */
-    public static Layout layout(String header) throws MediaException.Malformed {
+    public static Layout layout(String header) {
         if (header == null) {
             return Layout.EMPTY;
         }
         var normalized = TextFiles.normalizeLineBreaks(header);
-        return isSignature(normalized) ? parse(normalized).layout() : Layout.EMPTY;
+        if (!isSignature(normalized)) {
+            return Layout.EMPTY;
+        }
+        try {
+            return parse(normalized).layout();
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("parse accepts every text that starts with the signature", exception);
+        }
     }
 
     /**

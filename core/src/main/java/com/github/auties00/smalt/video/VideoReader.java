@@ -235,9 +235,11 @@ public final class VideoReader implements AutoCloseable {
      *
      * <p>Nothing is read to find it.
      * @throws IOException if reading the source fails
+     * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
+     * above the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long durationMicros() throws IOException, InterruptedException {
+    public long durationMicros() throws IOException, MediaException, InterruptedException {
         if (track.duration() > 0) {
             return track.timeBase().toMicros(track.duration());
         }

@@ -233,11 +233,13 @@ public final class TiffEncoder {
      * @return the complete file
      * @throws NullPointerException if {@code picture} is {@code null}
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(Picture picture) throws IOException, MediaException.CapacityExceeded,
-            InterruptedException {
+    public static byte[] encode(Picture picture) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, TiffEncoderOptions.defaults());
     }
 
@@ -251,11 +253,13 @@ public final class TiffEncoder {
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(Picture picture, TiffEncoderOptions options) throws IOException,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encode(picture, options, sink);
         return sink.toByteArray();
@@ -271,11 +275,13 @@ public final class TiffEncoder {
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, TiffEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         var encoder = new TiffEncoder(options, sink);
         encoder.addPage(picture);
@@ -290,11 +296,13 @@ public final class TiffEncoder {
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(List<? extends Picture> pictures) throws IOException, MediaException.CapacityExceeded,
-            InterruptedException {
+    public static byte[] encode(List<? extends Picture> pictures) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(pictures, TiffEncoderOptions.defaults());
     }
 
@@ -308,11 +316,13 @@ public final class TiffEncoder {
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(List<? extends Picture> pictures, TiffEncoderOptions options)
-            throws IOException, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         encode(pictures, options, sink);
         return sink.toByteArray();
@@ -328,11 +338,13 @@ public final class TiffEncoder {
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(List<? extends Picture> pictures, TiffEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(pictures, "pictures");
         if (pictures.isEmpty()) {
             throw new IllegalArgumentException("a TIFF file needs at least one page");
@@ -355,10 +367,13 @@ public final class TiffEncoder {
      * @throws IllegalStateException if {@link #finish()} already ran, or the file is cloud-optimized and has its
      * page
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void addPage(Picture picture) throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    public void addPage(Picture picture) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         addPage(picture, options);
     }
 
@@ -378,11 +393,13 @@ public final class TiffEncoder {
      * @throws IllegalStateException if {@link #finish()} already ran, or the file is cloud-optimized and has its
      * page
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public void addPage(Picture picture, TiffEncoderOptions pageOptions) throws IOException,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(pageOptions, "pageOptions");
         if (finished) {
@@ -474,7 +491,8 @@ public final class TiffEncoder {
      * @return the page, then its levels from the largest to the smallest
      */
     private List<Encoded> encodeLevels(Picture picture, TiffEncoderOptions pageOptions)
-            throws MediaException {
+            throws MediaException
+            {
         var levels = new ArrayList<Encoded>();
         var page = Samples.of(picture, pageOptions, little);
         levels.add(new Encoded(page, compress(page, pageOptions), false));
@@ -1824,7 +1842,7 @@ public final class TiffEncoder {
      * @return the stream
      */
     private byte[] jpegStream(byte[] chunk, int width, int rows, Samples page, JpegEncoderOptions options)
-            throws MediaException {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var channels = page.channels();
         var count = width * rows * channels;
         var cmyk = page.photometric() == 5;

@@ -496,7 +496,8 @@ public final class AvifFiles {
      * @return the image
      */
     private static DecodedImage finish(DecodedImage image, Region crop, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException
+            {
         var converted = options.convertToSrgb() ? ImageOps.toSrgb(image) : image;
         if (crop == null) {
             return converted;

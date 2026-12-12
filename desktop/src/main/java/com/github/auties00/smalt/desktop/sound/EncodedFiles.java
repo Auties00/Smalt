@@ -265,7 +265,8 @@ final class EncodedFiles {
          * @param sink the output, not closed by the encoder
          * @return the encoder, which the caller finishes and closes
          */
-        PcmEncoder open(AudioFormat input, MediaSink sink) throws IOException, MediaException.Unsupported {
+        PcmEncoder open(AudioFormat input, MediaSink sink) throws IOException, MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             return open(input, AudioSystem.NOT_SPECIFIED, AudioSystem.NOT_SPECIFIED, sink);
         }
 
@@ -284,7 +285,7 @@ final class EncodedFiles {
          * @throws IOException if writing the sink fails
          */
         PcmEncoder open(AudioFormat input, int outputRate, int outputChannels, MediaSink sink) throws IOException,
-                MediaException.Unsupported {
+                MediaException.Unsupported, MediaException.CapacityExceeded {
             try {
                 var rate = Math.round(input.getSampleRate());
                 var layout = SampledAudio.layoutOf(input);
@@ -401,7 +402,8 @@ final class EncodedFiles {
          * @param offset the index of the first byte
          * @param frames the number of frames, at most {@link #BLOCK_FRAMES}
          */
-        void write(byte[] data, int offset, int frames) throws IOException, MediaException.Unsupported {
+        void write(byte[] data, int offset, int frames) throws IOException, MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             try {
                 if (frames == 0) {
                     return;
@@ -427,7 +429,7 @@ final class EncodedFiles {
         /**
          * Encodes the rest and completes the file.
          */
-        void finish() throws IOException, MediaException.CapacityExceeded {
+        void finish() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported {
             try {
                 writer.finish();
             } catch (InterruptedException exception) {

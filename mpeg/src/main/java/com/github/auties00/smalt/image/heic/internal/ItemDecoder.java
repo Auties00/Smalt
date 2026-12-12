@@ -140,7 +140,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * parameter sets
      * @throws MediaException.Malformed if the record is corrupt
      */
-    abstract void configure(byte[] record) throws MediaException.Malformed, MediaException;
+    abstract void configure(byte[] record) throws MediaException.Malformed, MediaException ;
 
     /**
      * Decodes one payload of length-prefixed NAL units as one access unit.
@@ -151,12 +151,12 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @throws MediaException.Malformed if a length prefix runs past the payload or a NAL unit is
      * corrupt
      */
-    abstract void feed(byte[] data, long pts, long duration) throws MediaException, MediaException.Malformed;
+    abstract void feed(byte[] data, long pts, long duration) throws MediaException.Malformed, MediaException ;
 
     /**
      * Makes every picture still waiting in the engine due.
      */
-    abstract void flush() throws MediaException;
+    abstract void flush() throws MediaException ;
 
     /**
      * Discards the decoding state, waiting for the pictures in flight.

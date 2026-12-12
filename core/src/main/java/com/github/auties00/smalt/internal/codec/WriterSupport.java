@@ -5,6 +5,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.Packet;
+import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.transcode.OutputContainer;
 
 import java.io.IOException;
@@ -50,7 +52,7 @@ public final class WriterSupport {
      */
     public static Codec codec(Optional<Codec> requested, OutputContainer container, List<Codec> defaults,
                               Predicate<Codec> encodable, String kind)
-            throws MediaException.Unsupported.MissingProvider {
+            throws MediaException.Unsupported {
         if (requested.isPresent()) {
             var codec = requested.get();
             if (!container.supports(codec)) {
@@ -83,7 +85,7 @@ public final class WriterSupport {
      * @throws MediaException.Unsupported if no encoder is available for the codec
      */
     public static Codec codec(Optional<Codec> requested, Predicate<Codec> encodable)
-            throws MediaException.Unsupported.MissingProvider {
+            throws MediaException.Unsupported {
         var codec = requested.orElseThrow(() -> new IllegalArgumentException("a writer over a muxer needs a codec"));
         if (!encodable.test(codec)) {
             throw Artifacts.missingProvider(codec, "encodable", Artifacts.encoderOf(codec));
@@ -98,7 +100,7 @@ public final class WriterSupport {
      * @param tags the tags, which need no support when empty
      * @throws MediaException.Unsupported if the tags are not empty and the muxer cannot store tags
      */
-    public static void requireTags(Muxer muxer, MediaTags tags) throws MediaException.Unsupported.Feature {
+    public static void requireTags(Muxer muxer, MediaTags tags) throws MediaException.Unsupported {
         if (!tags.isEmpty() && !muxer.supportsTags()) {
             throw new MediaException.Unsupported.Feature("tags", muxer.getClass().getSimpleName()
                     + " cannot store tags");
@@ -117,6 +119,79 @@ public final class WriterSupport {
             MediaException.CapacityExceeded, InterruptedException {
         if (!tags.isEmpty()) {
             muxer.setTags(tags);
+        }
+    }
+
+    /**
+     * Declares the track of a writer, whose codec configuration the writer's own encoder made.
+     *
+     * @param muxer the muxer of the writer
+     * @param track the track
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the muxer cannot carry the track under its options
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     */
+    public static void addTrack(Muxer muxer, Track track) throws IOException, MediaException.Unsupported,
+            InterruptedException {
+        try {
+            muxer.addTrack(track);
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the writer's encoder made the codec configuration of the track", exception);
+        }
+    }
+
+    /**
+     * Writes a packet the writer's own encoder made.
+     *
+     * @param muxer the muxer of the writer
+     * @param packet the packet
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the packet changes the codec configuration and the muxer cannot store
+     * the change
+     * @throws MediaException.CapacityExceeded if the output exceeds what the container can represent
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     */
+    public static void writePacket(Muxer muxer, Packet packet) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
+        try {
+            muxer.writePacket(packet);
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the writer's encoder made the packet", exception);
+        }
+    }
+
+    /**
+     * Replaces the codec configuration of the writer's track with the final one its encoder reports.
+     *
+     * @param muxer the muxer of the writer
+     * @param trackId the identifier of the track
+     * @param config the final configuration
+     * @throws IOException if rewriting the sink fails
+     * @throws MediaException.CapacityExceeded if the output cannot hold the new configuration
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     */
+    public static void updateCodecConfig(Muxer muxer, int trackId, byte[] config) throws IOException,
+            MediaException.CapacityExceeded, InterruptedException {
+        try {
+            muxer.updateCodecConfig(trackId, config);
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the writer's encoder made the configuration", exception);
+        }
+    }
+
+    /**
+     * Completes the output of a writer, which holds no subtitle document for its muxer to parse.
+     *
+     * @param muxer the muxer of the writer
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.CapacityExceeded if the completed output exceeds what the container can represent
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     */
+    public static void finish(Muxer muxer) throws IOException, MediaException.CapacityExceeded, InterruptedException {
+        try {
+            muxer.finish();
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+            throw new AssertionError("a writer's muxer parses no data it holds back", exception);
         }
     }
 }

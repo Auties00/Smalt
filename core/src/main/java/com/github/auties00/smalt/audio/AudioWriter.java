@@ -140,7 +140,7 @@ public final class AudioWriter implements AutoCloseable {
         this.track = EncoderTail.track(encoder, TRACK_ID).language(options.language().orElse(null)).build();
         this.tail = new EncoderTail(TRACK_ID);
         WriterSupport.requireTags(muxer, options.tags());
-        muxer.addTrack(track);
+        WriterSupport.addTrack(muxer, track);
         WriterSupport.writeTags(muxer, options.tags());
     }
 
@@ -155,11 +155,12 @@ public final class AudioWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if no encoder is available for a default codec of the
      * profile
      * @throws IOException if writing the sink fails
+     * @throws MediaException.CapacityExceeded if the tags exceed what the container can store
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      * @see #open(MediaSink, OutputContainer, AudioWriterOptions)
      */
     public static AudioWriter open(MediaSink output, OutputContainer container) throws IOException,
-            MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return open(output, container, AudioWriterOptions.defaults());
     }
 
@@ -179,10 +180,11 @@ public final class AudioWriter implements AutoCloseable {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if no encoder is available for the codec, or the tags are not
      * empty and the profile cannot store tags
+     * @throws MediaException.CapacityExceeded if the tags exceed what the container can store
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static AudioWriter open(MediaSink output, OutputContainer container, AudioWriterOptions options)
-            throws IOException, MediaException.Unsupported, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(container, "container");
         Objects.requireNonNull(options, "options");
@@ -220,10 +222,11 @@ public final class AudioWriter implements AutoCloseable {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if no encoder is available for the codec, or the tags are not
      * empty and the muxer cannot store tags
+     * @throws MediaException.CapacityExceeded if the tags exceed what the muxer can store
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static AudioWriter open(Muxer muxer, AudioWriterOptions options) throws IOException,
-            MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(muxer, "muxer");
         Objects.requireNonNull(options, "options");
         var codec = WriterSupport.codec(options.codec(), AudioEncoders::isSupported);
@@ -314,9 +317,11 @@ public final class AudioWriter implements AutoCloseable {
      * @throws IllegalStateException if the writer is finished or an earlier call failed
      * @throws IOException if writing the output fails
      * @throws MediaException.Unsupported if the muxer cannot store a change of the codec configuration
+     * @throws MediaException.CapacityExceeded if the output exceeds what the container can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void write(AudioBuffer input) throws IOException, MediaException.Unsupported, InterruptedException {
+    public void write(AudioBuffer input) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         try {
@@ -348,9 +353,11 @@ public final class AudioWriter implements AutoCloseable {
      * @throws IllegalStateException if the writer is finished or an earlier call failed
      * @throws IOException if writing the output fails
      * @throws MediaException.Unsupported if the muxer cannot store a change of the codec configuration
+     * @throws MediaException.CapacityExceeded if the output exceeds what the container can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void write(IntegerAudioBuffer input) throws IOException, MediaException.Unsupported, InterruptedException {
+    public void write(IntegerAudioBuffer input) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         try {
@@ -389,9 +396,11 @@ public final class AudioWriter implements AutoCloseable {
      * @throws IllegalStateException if the writer is finished or an earlier call failed
      * @throws IOException if writing the output fails
      * @throws MediaException.Unsupported if the muxer cannot store a change of the codec configuration
+     * @throws MediaException.CapacityExceeded if the output exceeds what the container can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void write(DoubleAudioBuffer input) throws IOException, MediaException.Unsupported, InterruptedException {
+    public void write(DoubleAudioBuffer input) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         try {
@@ -454,8 +463,8 @@ public final class AudioWriter implements AutoCloseable {
      * @param planes the input planes, in the input layout
      * @param frames the number of samples per plane
      */
-    private void encodeFloats(float[][] planes, int frames) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void encodeFloats(float[][] planes, int frames) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         var current = planes;
         var count = frames;
         if (mixer != null && mixFirst) {
@@ -492,8 +501,8 @@ public final class AudioWriter implements AutoCloseable {
      * @param planes the planes, one of the writer's own arrays
      * @param frames the number of samples per plane
      */
-    private void encode(float[][] planes, int frames) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void encode(float[][] planes, int frames) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         if (frames == 0) {
             return;
         }
@@ -510,8 +519,8 @@ public final class AudioWriter implements AutoCloseable {
     /**
      * Writes the packets the encoder completed, one behind.
      */
-    private void writePackets() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    private void writePackets() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             write(tail.hold(packet));
         }
@@ -522,10 +531,10 @@ public final class AudioWriter implements AutoCloseable {
      *
      * @param packet the packet, or {@code null} for none
      */
-    private void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    private void write(Packet packet) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         if (packet != null) {
-            muxer.writePacket(packet);
+            WriterSupport.writePacket(muxer, packet);
         }
     }
 
@@ -565,10 +574,13 @@ public final class AudioWriter implements AutoCloseable {
      *
      * @throws IllegalStateException if the writer is already finished or an earlier call failed
      * @throws IOException if writing the output fails
+     * @throws MediaException.Unsupported if a last packet changes the codec configuration and the container cannot
+     * store the change
      * @throws MediaException.CapacityExceeded if the completed file exceeds what the container can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         requireOpen();
         try {
             if (resampler != null) {
@@ -585,9 +597,9 @@ public final class AudioWriter implements AutoCloseable {
             write(tail.finish(encodedFrames + encoder.delay()));
             var config = encoder.codecConfig().orElse(null);
             if (config != null) {
-                muxer.updateCodecConfig(TRACK_ID, config);
+                WriterSupport.updateCodecConfig(muxer, TRACK_ID, config);
             }
-            muxer.finish();
+            WriterSupport.finish(muxer);
             finished = true;
         } catch (Throwable exception) {
             failed = true;

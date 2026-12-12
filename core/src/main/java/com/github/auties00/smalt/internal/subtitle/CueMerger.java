@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.internal.subtitle;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 
 import java.util.ArrayDeque;
@@ -19,22 +18,26 @@ import java.io.IOException;
  * continuation even when other cues come between them.
  *
  * <p>Instances are not thread-safe.
+ *
+ * @param <X> the media exception the receiver of the joined cues throws
  */
-public final class CueMerger {
+public final class CueMerger<X extends Exception> {
     /**
      * Receives the merged cues.
+     *
+     * @param <X> the media exception the receiver throws
      */
     @FunctionalInterface
-    public interface Output {
+    public interface Output<X extends Exception> {
         /**
          * Receives a cue.
          *
          * @param cue the merged cue, in presentation order
          * @throws IOException if writing the cue fails
-         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
+         * @throws X if the receiver rejects the cue
          * @throws InterruptedException if the thread is interrupted while it waits for the output
          */
-        void accept(SubtitleCue cue) throws IOException, MediaException, InterruptedException;
+        void accept(SubtitleCue cue) throws IOException, X, InterruptedException;
     }
 
     /**
@@ -45,7 +48,7 @@ public final class CueMerger {
     /**
      * The receiver of the joined cues.
      */
-    private final Output output;
+    private final Output<X> output;
 
     /**
      * Whether a cue may join a cue that is not the one just before it.
@@ -62,7 +65,7 @@ public final class CueMerger {
      *
      * @param output the receiver of the joined cues
      */
-    public CueMerger(Output output) {
+    public CueMerger(Output<X> output) {
         this(output, false);
     }
 
@@ -72,7 +75,7 @@ public final class CueMerger {
      * @param output the receiver of the joined cues
      * @param several whether a cue may join a held-back cue other than the one just before it
      */
-    public CueMerger(Output output, boolean several) {
+    public CueMerger(Output<X> output, boolean several) {
         this.output = output;
         this.several = several;
     }
@@ -84,7 +87,7 @@ public final class CueMerger {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void offer(SubtitleCue cue) throws IOException, MediaException, InterruptedException {
+    public void offer(SubtitleCue cue) throws IOException, X, InterruptedException {
         offer(cue, false);
     }
 
@@ -96,7 +99,7 @@ public final class CueMerger {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void offer(SubtitleCue cue, boolean open) throws IOException, MediaException, InterruptedException {
+    public void offer(SubtitleCue cue, boolean open) throws IOException, X, InterruptedException {
         var next = new Held(cue, open && cue.durationMicros() == 0);
         if (pending.isEmpty()) {
             pending.addLast(next);
@@ -150,7 +153,7 @@ public final class CueMerger {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() throws IOException, MediaException, InterruptedException {
+    public void finish() throws IOException, X, InterruptedException {
         while (!pending.isEmpty()) {
             output.accept(pending.pollFirst().cue());
         }

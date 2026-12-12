@@ -342,7 +342,7 @@ public final class WavMuxer implements Muxer {
      * @throws IllegalStateException if a track was already declared or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished || started) {
             throw new IllegalStateException("tracks must be declared before the first packet");
@@ -601,7 +601,8 @@ public final class WavMuxer implements Muxer {
      * @param first the first packet, or {@code null} for a file without packets
      * @param stored the stored size of {@code first}
      */
-    private void writeHeader(Packet first, int stored) throws IOException, MediaException, InterruptedException {
+    private void writeHeader(Packet first, int stored) throws IOException, MediaException.CapacityExceeded,
+            InterruptedException {
         started = true;
         var seekable = output.isSeekable();
         var policy = options.rf64Policy();

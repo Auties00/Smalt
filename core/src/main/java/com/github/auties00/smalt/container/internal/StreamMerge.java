@@ -292,7 +292,7 @@ public final class StreamMerge implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long durationMicros() throws IOException, InterruptedException {
+    public long durationMicros() throws IOException, MediaException, InterruptedException {
         var duration = -1L;
         for (var stream : streams) {
             var inner = stream.demuxer().durationMicros();

@@ -263,7 +263,7 @@ public final class HeicFiles {
      * @throws MediaException.Unsupported if the item is of another coding or has an essential property this
      * decoder does not implement
      */
-    public static void requireDecodable(HeifItem item) throws MediaException.Unsupported.Feature {
+    public static void requireDecodable(HeifItem item) throws MediaException.Unsupported {
         StillDecoder.requireDecodable(item);
     }
 
@@ -472,7 +472,8 @@ public final class HeicFiles {
      * @param options the decoding options
      * @return the image
      */
-    private static DecodedImage finish(Still still, ImageDecoderOptions options) throws MediaException {
+    private static DecodedImage finish(Still still, ImageDecoderOptions options)
+            throws MediaException {
         var image = options.convertToSrgb() ? ImageOps.toSrgb(still.image()) : still.image();
         if (still.crop() == null) {
             return image;

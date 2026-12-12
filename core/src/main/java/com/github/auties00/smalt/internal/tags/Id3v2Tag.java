@@ -745,7 +745,7 @@ public final class Id3v2Tag {
      * @param limits the bounds of the packet
      * @return the packet, or {@code null} for another owner or data that is no packet within the limits
      */
-    private static XmpPacket xmpPacket(byte[] data, MediaLimits limits) throws MediaException {
+    private static XmpPacket xmpPacket(byte[] data, MediaLimits limits) {
         if (data.length <= XMP_OWNER.length || !Arrays.equals(data, 0, XMP_OWNER.length, XMP_OWNER, 0,
                 XMP_OWNER.length)) {
             return null;
@@ -1029,7 +1029,7 @@ public final class Id3v2Tag {
      *
      * @return the chapters; unmodifiable
      */
-    public List<ChapterSpan> chapterSpans() throws MediaException.LimitExceeded, MediaException.Malformed {
+    public List<ChapterSpan> chapterSpans() throws MediaException.Malformed, MediaException.LimitExceeded {
         return spans(frames, major, limits);
     }
 
@@ -1501,7 +1501,7 @@ public final class Id3v2Tag {
      * @throws MediaException.CapacityExceeded if the tag exceeds the 256 MiB an ID3v2 tag can hold
      */
     public static byte[] encode(MediaTags tags, List<Frame> preserved, List<Frame> chapterFrames, int major,
-                                long exactSize, int padding) throws MediaException {
+                                long exactSize, int padding) throws MediaException.CapacityExceeded {
         return encode(tags, preserved, chapterFrames, null, major, exactSize, padding);
     }
 
@@ -1523,7 +1523,7 @@ public final class Id3v2Tag {
      * @see #encode(MediaTags, List, List, int, long, int)
      */
     public static byte[] encode(MediaTags tags, List<Frame> preserved, List<Frame> chapterFrames, Frame xmpFrame,
-                                int major, long exactSize, int padding) throws MediaException {
+                                int major, long exactSize, int padding) throws MediaException.CapacityExceeded {
         var out = new ByteWriter(4096);
         var grouped = new LinkedHashMap<String, List<String>>();
         for (var entry : tags.entries()) {
@@ -1602,7 +1602,7 @@ public final class Id3v2Tag {
      * @return the size in bytes
      */
     public static long framesSize(MediaTags tags, List<Frame> preserved, List<Frame> chapterFrames, Frame xmpFrame,
-                                  int major) throws MediaException {
+                                  int major) throws MediaException.CapacityExceeded {
         return encode(tags, preserved, chapterFrames, xmpFrame, major, 0, 0).length - HEADER_SIZE;
     }
 

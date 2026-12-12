@@ -1317,7 +1317,8 @@ public final class AnimationEncoderCore {
      * @param encodedFrame the destination
      */
     private void pickBestCandidate(FrameInfo[] candidates, boolean isKeyFrame, EncodedFrame encodedFrame)
-            throws MediaException {
+            throws MediaException
+            {
         var evaluated = 0;
         for (var candidate : candidates) {
             if (candidate != null) {
@@ -1560,16 +1561,24 @@ public final class AnimationEncoderCore {
      * @param frame the only emitted frame
      * @return the still image file, or {@code null} when the frame cannot be decoded
      */
-    private byte[] optimizeSingleFrame(FrameInfo frame) throws MediaException {
+    private byte[] optimizeSingleFrame(FrameInfo frame)
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var canvas = new byte[canvasWidth * canvasHeight * 4];
         var stride = canvasWidth * 4;
         var offset = frame.y * stride + frame.x * 4;
         var image = frame.image;
-        if (image.lossless()) {
-            Vp8lDecoder.decodeRgbaInto(image.bitstream(), 0, image.bitstream().length, limits, canvas, offset, stride);
-        } else {
-            var picture = FrameDecoder.decodeLossy(image.bitstream(), image.alph(), frame.width, frame.height, limits);
-            YuvConverter.toRgba(picture, canvas, offset, stride);
+        try {
+            if (image.lossless()) {
+                Vp8lDecoder.decodeRgbaInto(image.bitstream(), 0, image.bitstream().length, limits, canvas, offset,
+                        stride);
+            } else {
+                var picture = FrameDecoder.decodeLossy(image.bitstream(), image.alph(), frame.width, frame.height,
+                        limits);
+                YuvConverter.toRgba(picture, canvas, offset, stride);
+            }
+        } catch (MediaException exception) {
+            throw new AssertionError("the encoder decodes the frame it coded within the limits it coded it under",
+                    exception);
         }
         var full = encodeStill(canvas, lastConfigLossless);
         if (allowMixed) {

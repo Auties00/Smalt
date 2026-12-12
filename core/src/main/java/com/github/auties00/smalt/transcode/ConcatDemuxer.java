@@ -296,7 +296,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * the files after one without a declared duration are left out.
      */
     @Override
-    public List<Chapter> chapters() throws IOException, InterruptedException {
+    public List<Chapter> chapters() throws IOException, MediaException, InterruptedException {
         var result = new ArrayList<Chapter>();
         var offset = 0L;
         for (var demuxer : files) {
@@ -347,7 +347,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * <p>The sum of the files' durations, or {@code -1} when a file declares none.
      */
     @Override
-    public long durationMicros() throws IOException, InterruptedException {
+    public long durationMicros() throws IOException, MediaException, InterruptedException {
         var total = 0L;
         for (var demuxer : files) {
             var duration = demuxer.durationMicros();

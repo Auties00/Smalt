@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.internal.io;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -13,8 +12,8 @@ import java.util.Objects;
  * <p>Such a source keeps every byte it has taken from its input, so a backward read never reaches
  * the input again. A parser that reads front to back raises the source's watermark with
  * {@link #release(long)} as it goes: the source drops what lies below the watermark and holds a
- * small window instead of the whole input. A read below the watermark fails with
- * {@link MediaException.Unsupported}.
+ * small window instead of the whole input. A read of dropped bytes fails with an {@link IOException}, since the
+ * input cannot supply them again.
  *
  * <p>Every method of this interface has a static counterpart taking any source, which does
  * nothing special for a source that does not implement it, so parsers call the static methods
@@ -52,11 +51,9 @@ public interface ForwardOnlySource {
      * @throws IndexOutOfBoundsException  if the {@code buffer} range is invalid or
      *                                    {@code position} is negative
      * @throws IOException          if reading the input fails
-     * @throws MediaException.Unsupported if {@code position} is below the watermark
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, MediaException,
-            InterruptedException;
+    int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException;
 
     /**
      * Returns whether reading up to {@code end} keeps every byte this source would hold in
@@ -107,12 +104,10 @@ public interface ForwardOnlySource {
      * @throws IndexOutOfBoundsException  if the {@code buffer} range is invalid or
      *                                    {@code position} is negative
      * @throws IOException          if reading fails
-     * @throws MediaException.Unsupported if the source reads its input once and {@code position}
-     *                                    is below its watermark
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static int readOnce(MediaSource source, long position, byte[] buffer, int offset, int length) throws IOException,
-            MediaException, InterruptedException {
+            InterruptedException {
         if (source instanceof ForwardOnlySource forward) {
             return forward.readOnce(position, buffer, offset, length);
         }

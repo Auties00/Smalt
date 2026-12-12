@@ -95,7 +95,7 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      */
     public JxlAnimationReader(JxlCodestream codestream, int frameCount, MediaLimits limits)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         this.codestream = codestream;
         this.frameCount = frameCount;
         this.limits = limits;
@@ -156,7 +156,8 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      */
-    private AnimationFrame decodeNext() throws MediaException {
+    private AnimationFrame decodeNext()
+            throws MediaException {
         var keyframe = codestream.nextKeyframe();
         if (keyframe == null) {
             return null;
@@ -368,8 +369,8 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a frame header is invalid
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      */
-    public static int countKeyframes(JxlCodestream codestream, MediaLimits limits) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    public static int countKeyframes(JxlCodestream codestream, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var count = 0;
         var frames = 0L;
         while (!codestream.finished()) {

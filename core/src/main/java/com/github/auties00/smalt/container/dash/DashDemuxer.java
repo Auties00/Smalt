@@ -354,7 +354,7 @@ public final class DashDemuxer implements Demuxer {
      * @return its text
      */
     static String fetch(String uri, DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
-            MediaException, InterruptedException {
+            MediaException.Unsupported, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             return text(SourceBytes.readAll(source, options.limits(), false));
         }
@@ -651,10 +651,12 @@ public final class DashDemuxer implements Demuxer {
      * <p>The duration is the manifest's {@code mediaPresentationDuration}, or the longest stream's; unknown for a
      * followed dynamic manifest.
      * @throws IOException if reading the source fails
+     * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
+     * above the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public long durationMicros() throws IOException, InterruptedException {
+    public long durationMicros() throws IOException, MediaException, InterruptedException {
         if (live != null) {
             return -1;
         }
@@ -850,14 +852,16 @@ public final class DashDemuxer implements Demuxer {
         }
 
         @Override
-        public DashManifest.Manifest manifest() throws MediaException, InterruptedException {
+        public DashManifest.Manifest manifest() throws MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, InterruptedException {
             manifest = DashManifest.parse(text, context.at(now()));
             addEvents(manifest);
             return manifest;
         }
 
         @Override
-        public boolean reloadIfDue() throws IOException, MediaException, InterruptedException {
+        public boolean reloadIfDue() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, InterruptedException {
             var update = manifest.minimumUpdateMicros();
             if (update < 0 && !expired) {
                 return false;

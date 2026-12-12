@@ -81,7 +81,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var page = page(picture, options);
         AvifEncoder.encode(page.picture(), page.options(), sink);
     }
@@ -105,7 +106,7 @@ public final class AvifCodecProvider implements ImageCodecProvider {
      * @return the page that encodes the picture
      */
     private static AvifStillEncoder.Page page(Picture picture, ImageEncoderOptions options)
-            throws MediaException {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = prepared.picture();
         if (options.isLossless()) {
@@ -125,7 +126,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) throws MediaException {
+                                               MediaSink sink) throws MediaException.Unsupported,
+                                                       MediaException.LimitExceeded {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = metadata(settings(options).toBuilder().loopCount(options.loopCount()), options);
         if (color.profile() != null) {

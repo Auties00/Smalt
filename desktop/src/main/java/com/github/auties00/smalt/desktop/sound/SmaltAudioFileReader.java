@@ -179,7 +179,8 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * @throws IOException if reading fails
      * @throws UnsupportedAudioFileException if the file is not one this reader handles
      */
-    private static AudioFileFormat describe(MediaSource source) throws IOException, UnsupportedAudioFileException {
+    private static AudioFileFormat describe(MediaSource source) throws IOException, MediaException,
+            UnsupportedAudioFileException {
         try (var reader = openReader(source)) {
             return fileFormat(source, reader);
         }
@@ -193,7 +194,8 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * @throws IOException if reading fails
      * @throws UnsupportedAudioFileException if the file is not one this reader handles
      */
-    private static AudioInputStream stream(MediaSource source) throws IOException, UnsupportedAudioFileException {
+    private static AudioInputStream stream(MediaSource source) throws IOException, MediaException,
+            UnsupportedAudioFileException {
         AudioReader reader = null;
         try {
             reader = openReader(source);
@@ -264,7 +266,8 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * @return the file format, whose audio format is the codec's encoding at the decoded rate and
      * channel count, or the PCM format of a PCM track
      */
-    private static AudioFileFormat fileFormat(MediaSource source, AudioReader reader) throws IOException {
+    private static AudioFileFormat fileFormat(MediaSource source, AudioReader reader) throws IOException,
+            MediaException {
         try {
             var codec = reader.track().codec();
             var rate = reader.sampleRate();

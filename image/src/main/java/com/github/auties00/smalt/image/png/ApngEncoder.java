@@ -356,8 +356,9 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size, the
      * duration is negative, or the delay exceeds 65535 seconds
      * @throws IllegalStateException if {@link #finish()} was called
+     * @throws MediaException.Unsupported if the frame holds ink separations, which the encoder cannot convert
      */
-    public void addFrame(Picture frame, Duration duration) {
+    public void addFrame(Picture frame, Duration duration) throws MediaException.Unsupported {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -389,9 +390,10 @@ public final class ApngEncoder {
      * fallback image
      * @throws IllegalStateException if no frame was added or the encoder is already
      * finished
+     * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    public byte[] finish() throws MediaException.CapacityExceeded {
+    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             if (frames.isEmpty()) {

@@ -120,7 +120,7 @@ public final class TtmlMuxer implements Muxer {
      * @throws IllegalArgumentException if a track is already declared or its codec is not {@link Codec#TTML}
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished || !documents.isEmpty()) {
             throw new IllegalStateException("tracks must be declared before the first packet");

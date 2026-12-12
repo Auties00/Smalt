@@ -166,8 +166,8 @@ public final class HeicAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void write(RgbaPicture picture, long durationMicros)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+    public void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         if (done) {
             throw new IllegalStateException("the writer is finished");

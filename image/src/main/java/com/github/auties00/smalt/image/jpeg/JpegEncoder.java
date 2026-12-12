@@ -195,11 +195,14 @@ public final class JpegEncoder {
      * @throws IllegalArgumentException if a picture is wider or taller than 65535 pixels, the settings do not
      * fit a picture as {@link #encode(Picture, JpegEncoderOptions)} describes, a metadata value is too large
      * for a 32-bit fraction, or an XMP packet of the options does not parse
+     * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments, or an XMP
      * packet cannot be split into Extended XMP segments
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
-                                JpegEncoderOptions gainMapOptions) throws MediaException.CapacityExceeded {
+                                JpegEncoderOptions gainMapOptions) throws MediaException.Unsupported,
+                                        MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -232,7 +235,7 @@ public final class JpegEncoder {
      * @return the packet, or {@code null} when the settings carry none
      * @throws IllegalArgumentException if the packet does not parse
      */
-    private static XmpPacket parseXmp(JpegEncoderOptions options) throws MediaException {
+    private static XmpPacket parseXmp(JpegEncoderOptions options) {
         var xmp = options.xmp();
         if (xmp.isEmpty()) {
             return null;
@@ -257,10 +260,13 @@ public final class JpegEncoder {
      * precision, sampling factors that do not divide the largest ones or put more than 10 data units in an
      * MCU, a progressive bit position beyond the limit of the precision, a lossless restart interval
      * that is not a whole number of MCU rows, or an XMP packet too large for one segment that does not parse
+     * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments, or the
      * XMP packet cannot be split into Extended XMP segments
      */
-    public static byte[] encode(Picture picture, JpegEncoderOptions options) throws MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture, JpegEncoderOptions options) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

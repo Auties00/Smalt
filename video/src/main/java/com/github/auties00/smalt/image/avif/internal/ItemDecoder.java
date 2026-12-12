@@ -65,7 +65,8 @@ final class ItemDecoder {
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     Av1Picture decodeItem(HeifProperty.Av1Configuration config, byte[] payload, int operatingPoint, int layer)
-            throws MediaException {
+            throws MediaException
+            {
         context.reset();
         context.operatingPoint(operatingPoint);
         var selectsLayer = layer != HeifProperty.LayerSelector.ALL_LAYERS;

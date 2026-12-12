@@ -100,21 +100,40 @@ final class SampleEntryWriter {
      * @param writer the writer positioned inside the {@code stsd} box
      * @param plan the track layout
      */
-    static void write(BoxWriter writer, Mp4Muxer.TrackPlan plan) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature {
+    static void write(BoxWriter writer, Mp4Muxer.TrackPlan plan) {
         write(writer, plan, 0);
     }
 
     /**
      * Writes one sample entry of a track that has several.
      *
+     * <p>Every configuration written was accepted by {@link MovieHeaderWriter#validateConfig} when its track was
+     * declared, its configuration updated or a packet switched to it.
+     *
      * @param writer the writer positioned inside the {@code stsd} box
      * @param plan the track layout
      * @param index the zero-based sample description: {@code 0} for the track's own, a later one
      * for a configuration the packets changed to
      */
-    static void write(BoxWriter writer, Mp4Muxer.TrackPlan plan, int index) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature {
+    static void write(BoxWriter writer, Mp4Muxer.TrackPlan plan, int index) {
+        try {
+            writeEntry(writer, plan, index);
+        } catch (MediaException exception) {
+            throw new AssertionError("the muxer validated every configuration it describes", exception);
+        }
+    }
+
+    /**
+     * Writes one sample entry of a track, parsing its configuration.
+     *
+     * @param writer the writer positioned inside the {@code stsd} box
+     * @param plan the track layout
+     * @param index the zero-based sample description
+     * @throws MediaException.Malformed if the configuration is invalid
+     * @throws MediaException.Unsupported.Feature if the configuration uses a feature that is not supported
+     */
+    private static void writeEntry(BoxWriter writer, Mp4Muxer.TrackPlan plan, int index)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var track = plan.track;
         var config = index == 0 ? track.config : track.extraConfigs.get(index - 1);
         var switched = index == 0 ? null : track.extraTracks.get(index - 1);

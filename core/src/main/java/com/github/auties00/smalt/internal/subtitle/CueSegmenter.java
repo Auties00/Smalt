@@ -37,13 +37,11 @@ public final class CueSegmenter<T> {
          * during the call
          * @throws IOException if writing the sink fails
          * @throws MediaException.Malformed if the data is corrupt
-         * @throws MediaException.Unsupported if the data uses a feature that is not supported
          * @throws MediaException.CapacityExceeded if the output cannot represent the result
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         void segment(long start, long end, List<T> cues)
-                throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                       MediaException.CapacityExceeded, MediaException, InterruptedException;
+                throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException;
     }
 
     /**
@@ -102,7 +100,8 @@ public final class CueSegmenter<T> {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void offer(long start, long end, T value) throws IOException, MediaException, InterruptedException {
+    public void offer(long start, long end, T value) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, InterruptedException {
         if (!started) {
             started = true;
             cursor = Math.min(0, start);
@@ -120,7 +119,8 @@ public final class CueSegmenter<T> {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() throws IOException, MediaException, InterruptedException {
+    public void finish() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
+            InterruptedException {
         var last = cursor;
         for (var entry : active) {
             last = Math.max(last, entry.end());
@@ -140,7 +140,8 @@ public final class CueSegmenter<T> {
      *
      * @param time the time to reach, in microseconds
      */
-    private void advance(long time) throws IOException, MediaException, InterruptedException {
+    private void advance(long time) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
+            InterruptedException {
         while (cursor < time) {
             var boundary = time;
             for (var entry : active) {

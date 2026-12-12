@@ -86,7 +86,8 @@ public final class IcoPageWriter implements PageWriter {
     }
 
     @Override
-    public void write(Picture picture) throws MediaException {
+    public void write(Picture picture) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         add(picture, options);
     }
@@ -97,7 +98,8 @@ public final class IcoPageWriter implements PageWriter {
      * <p>The page is converted to sRGB through its color profile and turned upright by its orientation.
      */
     @Override
-    public void write(DecodedImage page) throws MediaException {
+    public void write(DecodedImage page) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(page, "page");
         add(page.picture(), options.toBuilder().metadataOf(page).build());
     }
@@ -109,7 +111,8 @@ public final class IcoPageWriter implements PageWriter {
      * @param metadata the options holding its profile and orientation
      */
     private void add(Picture picture, ImageEncoderOptions metadata)
-            throws MediaException {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded
+            {
         if (finished) {
             throw new IllegalStateException("the icon file is finished");
         }

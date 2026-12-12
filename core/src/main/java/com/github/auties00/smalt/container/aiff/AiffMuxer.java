@@ -163,7 +163,7 @@ public final class AiffMuxer implements Muxer {
      * @throws IllegalStateException if a track was already declared or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished || started) {
             throw new IllegalStateException("tracks must be declared before the first packet");
@@ -305,7 +305,7 @@ public final class AiffMuxer implements Muxer {
     /**
      * Writes the header up to the {@code SSND} chunk's samples.
      */
-    private void writeHeader() throws IOException, MediaException, InterruptedException {
+    private void writeHeader() throws IOException, MediaException.CapacityExceeded, InterruptedException {
         started = true;
         var compression = compression(track.codec());
         var plain = compression.equals("NONE");

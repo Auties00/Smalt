@@ -149,8 +149,10 @@ public final class GifAnimationEncoder {
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot
      * be coded exactly
+     * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
      */
-    public void addFrame(RgbaPicture frame, int delayCentiseconds) throws MediaException.Unsupported {
+    public void addFrame(RgbaPicture frame, int delayCentiseconds) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -219,8 +221,9 @@ public final class GifAnimationEncoder {
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
+     * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
      */
-    public byte[] finish() throws MediaException.Unsupported {
+    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");

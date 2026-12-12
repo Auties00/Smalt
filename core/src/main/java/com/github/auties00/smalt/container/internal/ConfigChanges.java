@@ -27,8 +27,21 @@ public final class ConfigChanges {
      * ({@link com.github.auties00.smalt.track.PacketSideData#newTrack()}), which a consumer of one configuration
      * cannot follow
      */
-    public static byte[] changed(Packet packet, byte[] current) throws MediaException.Unsupported.Feature {
+    public static byte[] changed(Packet packet, byte[] current) throws MediaException.Unsupported {
         rejectSwitch(packet);
+        var next = packet.sideData().newCodecConfig().orElse(null);
+        return next == null || Arrays.equals(next, current) ? null : next;
+    }
+
+    /**
+     * Returns the codec configuration a packet establishes when it differs from the one in use, for a packet that
+     * {@link #changed(Packet, byte[])} accepted earlier and that therefore switches its track to no other codec.
+     *
+     * @param packet the accepted packet
+     * @param current the configuration in use, or {@code null} when there is none
+     * @return the new configuration, or {@code null} when the packet keeps {@code current}
+     */
+    public static byte[] acceptedChange(Packet packet, byte[] current) {
         var next = packet.sideData().newCodecConfig().orElse(null);
         return next == null || Arrays.equals(next, current) ? null : next;
     }
@@ -40,7 +53,7 @@ public final class ConfigChanges {
      * @param packet the packet about to be consumed
      * @throws MediaException.Unsupported if the packet carries a new track description
      */
-    public static void rejectSwitch(Packet packet) throws MediaException.Unsupported.Feature {
+    public static void rejectSwitch(Packet packet) throws MediaException.Unsupported {
         var track = packet.sideData().newTrack().orElse(null);
         if (track != null) {
             throw new MediaException.Unsupported.Feature("codec switch", "track " + packet.trackId() + " switches to "

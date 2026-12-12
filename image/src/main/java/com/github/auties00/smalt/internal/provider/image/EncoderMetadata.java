@@ -44,7 +44,7 @@ final class EncoderMetadata {
      *
      * @param xmp the serialized packet
      */
-    static XmpPacket xmp(byte[] xmp) throws MediaException {
+    static XmpPacket xmp(byte[] xmp) {
         try {
             return XmpPackets.parse(xmp);
         } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {

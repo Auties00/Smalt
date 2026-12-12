@@ -47,7 +47,7 @@ public final class EncodeMetadata {
      * @param options the encoder options of the file
      */
     public static Orientation displayOrientation(ImageEncoderOptions options)
-            throws MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported {
         var explicit = options.orientation();
         if (explicit.isPresent()) {
             return explicit.get();
@@ -141,7 +141,7 @@ public final class EncodeMetadata {
      * {@link Orientation#NORMAL}
      */
     public static Picture upright(Picture picture, ImageEncoderOptions options)
-            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageOps.orient(picture, displayOrientation(options));
     }
 
@@ -153,7 +153,7 @@ public final class EncodeMetadata {
      * @throws MediaException.Unsupported if the options mean the frames to display turned
      */
     public static void requireUpright(ImageEncoderOptions options, String format)
-            throws MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported {
         var orientation = displayOrientation(options);
         if (orientation != Orientation.NORMAL) {
             throw new MediaException.Unsupported.Feature(format, "an animation cannot record the orientation "
@@ -239,7 +239,8 @@ public final class EncodeMetadata {
      * {@link #checkProfile(Picture, ColorProfile)} checks
      */
     public static Prepared color(Picture picture, ImageEncoderOptions options,
-                                 BiPredicate<ColorProfile, Picture> records) throws MediaException {
+                                 BiPredicate<ColorProfile, Picture> records) throws MediaException.Unsupported,
+                                         MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var profile = options.colorProfile().orElse(null);
         if (profile == null) {
             return new Prepared(picture, null);
@@ -270,10 +271,18 @@ public final class EncodeMetadata {
      * @return the converted picture, an RGBA picture of the input's depth, or {@code picture} itself when the
      * profile is sRGB or cannot be applied
      */
-    public static Picture toSrgb(Picture picture, ColorProfile profile) throws MediaException {
+    public static Picture toSrgb(Picture picture, ColorProfile profile) throws MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var image = new DecodedImage(picture, ImageFormat.PNG, Orientation.NORMAL, picture.width(), picture.height(),
                 Optional.empty(), Optional.empty(), Optional.of(profile));
-        return ImageOps.toSrgb(image).picture();
+        try {
+            return ImageOps.toSrgb(image).picture();
+        } catch (MediaException.Unsupported | MediaException.LimitExceeded
+                 | MediaException.CapacityExceeded exception) {
+            throw exception;
+        } catch (MediaException exception) {
+            throw new AssertionError("toSrgb leaves a picture whose profile cannot be applied as it is", exception);
+        }
     }
 
     /**
@@ -296,6 +305,33 @@ public final class EncodeMetadata {
     }
 
     /**
+     * Creates the transform an encoder converts pixels with, from or to the color profile of its options.
+     *
+     * <p>The profile is an argument of the encoding; one whose data is damaged makes the options unusable, which a
+     * caller can find out beforehand with {@link ColorTransform#create(ColorProfile, ColorProfile)}.
+     *
+     * @param source the profile of the pixels
+     * @param target the profile to convert to
+     * @return the transform
+     * @throws IllegalArgumentException if a profile lacks a tag its role needs or a tag is damaged, with the
+     * {@link MediaException.Malformed} as cause
+     * @throws MediaException.Unsupported if a profile cannot take its role
+     * @throws MediaException.LimitExceeded if a tag of a profile exceeds the limits it was parsed under
+     */
+    public static ColorTransform encoderTransform(ColorProfile source, ColorProfile target)
+            throws MediaException.Unsupported, MediaException.LimitExceeded {
+        try {
+            return ColorTransform.create(source, target);
+        } catch (MediaException.Malformed exception) {
+            throw new IllegalArgumentException("the color profile of the options is damaged", exception);
+        } catch (MediaException.Unsupported | MediaException.LimitExceeded exception) {
+            throw exception;
+        } catch (MediaException exception) {
+            throw new AssertionError("creating a transform reads profile data only", exception);
+        }
+    }
+
+    /**
      * Holds how an animation format honors the color profile of its frames.
      *
      * @param profile the profile the file records, or {@code null} for none
@@ -314,15 +350,17 @@ public final class EncodeMetadata {
 
     /**
      * Decides how an animation format honors the color profile of the options: it records an RGB profile
-     * when it can, and otherwise converts every frame to sRGB.
+     * when it can, and otherwise converts every frame to sRGB; a profile that cannot be applied (damaged tags, an
+     * unsupported profile class) leaves the frames as they are, as {@link ImageOps#toSrgb(DecodedImage)} does.
      *
      * @param options the encoder options of the file
      * @param recordsRgb whether the format records RGB profiles
      * @return the profile to record and the frame conversion
      * @throws IllegalArgumentException if the profile is neither RGB nor gray
-     * @throws MediaException.Unsupported if the profile cannot be used as a source
+     * @throws MediaException.LimitExceeded if a tag of the profile exceeds the limits it was parsed under
      */
-    public static AnimationColor animationColor(ImageEncoderOptions options, boolean recordsRgb) throws MediaException {
+    public static AnimationColor animationColor(ImageEncoderOptions options, boolean recordsRgb)
+            throws MediaException.LimitExceeded {
         var profile = options.colorProfile().orElse(null);
         if (profile == null) {
             return new AnimationColor(null, null);
@@ -330,7 +368,22 @@ public final class EncodeMetadata {
         if (recordsRgb && profile.colorSpace() == ProfileColorSpace.RGB) {
             return new AnimationColor(profile, null);
         }
-        return new AnimationColor(null, frameTransform(profile));
+        if (profile.isSrgb()) {
+            return new AnimationColor(null, null);
+        }
+        if (profile.channels() != 1 && profile.channels() != 3) {
+            throw new IllegalArgumentException("a " + profile.colorSpace() + " color profile does not describe an"
+                    + " animation frame");
+        }
+        try {
+            return new AnimationColor(null, ColorTransform.create(profile, ColorProfile.srgb()));
+        } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+            return new AnimationColor(null, null);
+        } catch (MediaException.LimitExceeded exception) {
+            throw exception;
+        } catch (MediaException exception) {
+            throw new AssertionError("creating a transform reads profile data only", exception);
+        }
     }
 
     /**

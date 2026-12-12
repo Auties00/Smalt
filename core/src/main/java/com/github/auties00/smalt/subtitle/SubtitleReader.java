@@ -88,7 +88,7 @@ public final class SubtitleReader implements AutoCloseable {
     /**
      * The joiner of split cues.
      */
-    private CueMerger merger;
+    private CueMerger<RuntimeException> merger;
 
     /**
      * Whether the demuxer reached the end.
@@ -329,6 +329,6 @@ public final class SubtitleReader implements AutoCloseable {
         ended = false;
         decoder = new SubtitleDecoder(track, service, limits);
         extractor = video == null ? null : new CaptionExtractor(video);
-        merger = new CueMerger(ready::addLast, track.codec() == Codec.TTML);
+        merger = new CueMerger<>(ready::addLast, track.codec() == Codec.TTML);
     }
 }

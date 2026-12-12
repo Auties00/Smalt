@@ -132,7 +132,7 @@ final class WebmSegmentMuxer implements Muxer {
      * @throws IllegalStateException if a track was already declared
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (this.track != null) {
             throw new IllegalStateException("a WebM segment stream carries one track");
@@ -199,7 +199,7 @@ final class WebmSegmentMuxer implements Muxer {
     /**
      * Ends the open segment, so that the next packet starts a new one, as a period boundary asks.
      */
-    void startSegment() throws IOException, InterruptedException {
+    void startSegment() throws IOException, MediaException.Malformed, InterruptedException {
         if (open) {
             cut(segmentEnd);
         }
@@ -267,7 +267,7 @@ final class WebmSegmentMuxer implements Muxer {
      *
      * @param end the time the segment lasts until, in microseconds
      */
-    private void cut(long end) throws IOException, InterruptedException {
+    private void cut(long end) throws IOException, MediaException.Malformed, InterruptedException {
         muxer.startCluster();
         writeSegment(Math.max(end, segmentStart));
     }

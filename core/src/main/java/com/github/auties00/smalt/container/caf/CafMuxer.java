@@ -235,7 +235,7 @@ public final class CafMuxer implements Muxer {
      * @throws IllegalStateException if a track was already declared or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished || started) {
             throw new IllegalStateException("tracks must be declared before the first packet");

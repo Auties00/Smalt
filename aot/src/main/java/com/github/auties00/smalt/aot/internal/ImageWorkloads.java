@@ -245,7 +245,8 @@ final class ImageWorkloads {
      * @param count the photos per round
      * @return the workload
      */
-    private static TrainingWorkload jpegDecodeReduced(int count) throws MediaException.CapacityExceeded {
+    private static TrainingWorkload jpegDecodeReduced(int count) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(2560, 1440, 1).getFirst(),
                 JpegEncoderOptions.ofQuality(92));
         var hint = ImageDecoderOptions.builder().minSize(1200, 1200 * 1440 / 2560).build();
@@ -266,7 +267,8 @@ final class ImageWorkloads {
      * @param count the photos per round
      * @return the workload
      */
-    private static TrainingWorkload jpegDecodeFull(int count) throws MediaException.CapacityExceeded {
+    private static TrainingWorkload jpegDecodeFull(int count) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(1280, 720, 1).getFirst(),
                 JpegEncoderOptions.ofQuality(90));
         var output = JpegEncoderOptions.ofQuality(80);
@@ -358,7 +360,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload jpegDecode12() throws MediaException.CapacityExceeded {
+    private static TrainingWorkload jpegDecode12() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var source = JpegEncoder.encode(SyntheticVideo.natural(640, 360, 1).getFirst(), JpegEncoderOptions.ofQuality(90));
         var sequential = SyntheticImages.twelveBitJpeg(source);
         var tiff = SyntheticImages.jpegTiff(sequential, 640, 360);
@@ -512,7 +514,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload jpegTransform() throws MediaException.CapacityExceeded {
+    private static TrainingWorkload jpegTransform() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(1280, 720, 1).getFirst(),
                 JpegEncoderOptions.ofQuality(90));
         var stamp = JpegEncoder.encode(SyntheticVideo.natural(256, 128, 1).getFirst(),
@@ -539,7 +541,8 @@ final class ImageWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload mjpegDecode() throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
+    private static TrainingWorkload mjpegDecode() throws MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            MediaException.Unsupported {
         var pictures = SyntheticVideo.natural(WIDTH, HEIGHT, 8);
         var frames = new ArrayList<byte[]>();
         for (var picture : pictures) {
@@ -777,7 +780,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload jxlEncode() throws MediaException.CapacityExceeded {
+    private static TrainingWorkload jxlEncode() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var frames = SyntheticImages.alphaFrames(256, 2);
         var modes = List.of(
                 JxlEncoderOptions.lossless().toBuilder().effort(1).build(),

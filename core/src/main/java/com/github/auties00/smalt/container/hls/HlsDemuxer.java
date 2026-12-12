@@ -500,8 +500,8 @@ public final class HlsDemuxer implements Demuxer {
      * timeout
      */
     private static Planned awaitMedia(Planned plan, DataReferenceResolver resolver, DemuxerOptions options,
-                                      HlsDemuxerOptions hlsOptions) throws IOException, MediaException,
-            InterruptedException {
+                                      HlsDemuxerOptions hlsOptions) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var waited = 0L;
         while (startItems(plan.playlist(), true, hlsOptions, null).isEmpty() && !plan.playlist().ended()) {
             var target = plan.playlist().targetMicros();
@@ -1013,7 +1013,7 @@ public final class HlsDemuxer implements Demuxer {
      */
     private static Planned readPlaylist(String uri, HlsPlaylist.Media media, DataReferenceResolver resolver,
                                         DemuxerOptions options, Map<String, String> imported) throws IOException,
-            MediaException, InterruptedException {
+            MediaException.Unsupported, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var text = fetch(uri, resolver, options);
         var lines = HlsPlaylist.lines(text, options.limits());
         if (HlsPlaylist.isMaster(lines)) {
@@ -1032,7 +1032,7 @@ public final class HlsDemuxer implements Demuxer {
      * @return the text
      */
     static String fetch(String uri, DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
-            MediaException, InterruptedException {
+            MediaException.Unsupported, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             return text(SourceBytes.readAll(source, options.limits(), false));
         }
@@ -1187,7 +1187,7 @@ public final class HlsDemuxer implements Demuxer {
      */
     private static boolean isWebVtt(HlsPlaylist.Segment segment, SegmentSource.Part part,
                                     DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
-            MediaException, InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var path = segment.uri();
         var query = path.indexOf('?');
         if (query >= 0) {
@@ -1234,8 +1234,8 @@ public final class HlsDemuxer implements Demuxer {
      * @return {@code true} when its first byte is the sync byte {@code 0x47}
      */
     private static boolean isTransportStream(SegmentSource.Part part, DataReferenceResolver resolver,
-                                             DemuxerOptions options) throws IOException, MediaException,
-            InterruptedException {
+                                             DemuxerOptions options) throws IOException, MediaException.Unsupported,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         try (var source = new SegmentSource(List.of(part), resolver, options.limits())) {
             var head = new byte[1];
             return source.size() >= 188 && source.read(0, head, 0, 1) == 1 && head[0] == 0x47;
@@ -1254,7 +1254,8 @@ public final class HlsDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static byte[] keyBytes(String uri, DataReferenceResolver resolver, DemuxerOptions options)
-            throws IOException, MediaException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                   InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             if (source.size() != 16) {
                 throw new MediaException.Malformed("the AES-128 key " + uri + " is " + source.size()
@@ -1287,7 +1288,8 @@ public final class HlsDemuxer implements Demuxer {
      */
     private static SampleAesKey sampleAesKey(HlsPlaylist.Key key, long sequence, DataReferenceResolver resolver,
                                              DemuxerOptions options, Map<String, byte[]> fetched) throws IOException,
-            MediaException, InterruptedException {
+            MediaException.MissingKey, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, InterruptedException {
         if (!key.method().equals("SAMPLE-AES")) {
             throw new MediaException.Unsupported.Feature("hls", "the key method " + key.method()
                     + " for transport stream "
@@ -1514,10 +1516,12 @@ public final class HlsDemuxer implements Demuxer {
      * <p>The duration is the longest stream's, or the longest sum of a media playlist's segment durations; -1 when a
      * live playlist is followed.
      * @throws IOException if reading the source fails
+     * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
+     * above the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public long durationMicros() throws IOException, InterruptedException {
+    public long durationMicros() throws IOException, MediaException, InterruptedException {
         if (playlistDuration < 0) {
             return -1;
         }

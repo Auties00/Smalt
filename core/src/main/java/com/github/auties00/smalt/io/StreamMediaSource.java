@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.exception.MemoryBudgetExceededException;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.LocalSource;
@@ -24,7 +23,8 @@ import java.util.Objects;
  *
  * <p>Parsers raise the watermark through {@link ForwardOnlySource}: every chunk that lies wholly
  * below it is dropped, and a chunk taken from the stream wholly below it is never kept. A read
- * that reaches a dropped chunk fails with {@link MediaException.Unsupported}. The kept ranges are
+ * that reaches a dropped chunk fails with an {@link IOException}: the stream cannot supply those bytes again. The
+ * kept ranges are
  * {@linkplain LocalSource#isLocal(long, long) local}; the bytes past the frontier are not.
  *
  * <p>A stream that ends before its declared length fails every read past its end with an
@@ -41,11 +41,6 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * The smallest chunk size: 4 KiB.
      */
     private static final int MIN_CHUNK_SHIFT = 12;
-
-    /**
-     * The format name of the failure raised by a read of released bytes.
-     */
-    private static final String RELEASED = "released stream bytes";
 
     /**
      * Marks a chunk kept in the spill file.
@@ -232,8 +227,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) throws IOException, MediaException,
-            InterruptedException {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -264,7 +258,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
 
     @Override
     public int readOnce(long position, byte[] buffer, int offset, int length)
-            throws IOException, MediaException, InterruptedException {
+            throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -313,11 +307,9 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * @param count the number of bytes, all below the frontier
      * @throws IllegalStateException if this source is closed
      * @throws IOException if reading the spill file fails
-     * @throws MediaException.Unsupported if a byte was released
      * @throws InterruptedException if the thread is interrupted while it reads the spill file
      */
-    private void copy(long position, byte[] buffer, int offset, int count) throws IOException, MediaException,
-            InterruptedException {
+    private void copy(long position, byte[] buffer, int offset, int count) throws IOException, InterruptedException {
         if (closed) {
             throw new IllegalStateException("the stream source is closed");
         }
@@ -349,11 +341,9 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * @param position the offset read
      * @return the failure
      */
-    private MediaException released(long position) {
-        return new MediaException.Unsupported.Feature(RELEASED, "offset " + position
-                + " of a stream source was read after"
-                + " its parser released every byte below " + watermark + "; a stream is read once, so it cannot"
-                + " seek back to released bytes");
+    private IOException released(long position) {
+        return new IOException("offset " + position + " of a stream source was read after its parser released every"
+                + " byte below " + watermark + "; a stream is read once, so it cannot seek back to released bytes");
     }
 
     /**

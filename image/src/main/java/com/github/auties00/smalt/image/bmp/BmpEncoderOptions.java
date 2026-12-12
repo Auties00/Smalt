@@ -19,7 +19,7 @@ public final class BmpEncoderOptions {
     /**
      * The options of {@link #defaults()}.
      */
-    private static final BmpEncoderOptions DEFAULTS = new Builder().build();
+    private static final BmpEncoderOptions DEFAULTS = constant(new Builder());
 
     private final PixelFormat pixelFormat;
 
@@ -46,6 +46,21 @@ public final class BmpEncoderOptions {
         this.density = builder.density;
         this.method = builder.method;
         this.dithering = builder.dithering;
+    }
+
+    /**
+     * Builds the options of a constant, which sets no color profile and so cannot fail the profile check of
+     * {@link Builder#build()}.
+     *
+     * @param builder the builder of the constant
+     * @return the options
+     */
+    private static BmpEncoderOptions constant(Builder builder) {
+        try {
+            return builder.build();
+        } catch (MediaException.Unsupported exception) {
+            throw new AssertionError("options without a color profile build", exception);
+        }
     }
 
     /**

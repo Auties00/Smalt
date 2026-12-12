@@ -508,7 +508,8 @@ public final class BmpDecoder {
      * @return the decoded image
      */
     private static DecodedImage finishCmyk(Channel8Picture picture, BmpHeader header, byte[] icc,
-                                           ImageDecoderOptions options) throws MediaException {
+                                           ImageDecoderOptions options)
+            throws MediaException {
         var width = header.width();
         var height = header.height();
         var parsed = icc == null ? null : parse(icc);

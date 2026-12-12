@@ -173,10 +173,12 @@ public final class ExifWriter {
      * {@code ExifReader.parse(original)}
      * @return the edited block, in the byte order of the original
      * @throws IOException if writing the sink fails
+     * @throws MediaException if a directory of the original block that the edit keeps is damaged or above the default
+     * limits, or the edited block exceeds what TIFF offsets address
      * @throws MediaException.CapacityExceeded if the block exceeds what TIFF offsets address
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] rewrite(byte[] original, ExifData edited) throws IOException, MediaException.CapacityExceeded,
+    public static byte[] rewrite(byte[] original, ExifData edited) throws IOException, MediaException,
             InterruptedException {
         Objects.requireNonNull(original, "original");
         Objects.requireNonNull(edited, "edited");

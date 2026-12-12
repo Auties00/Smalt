@@ -84,7 +84,8 @@ public final class JpegCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var lossless = options.isLossless();
         var prepared = EncodeMetadata.color(picture, options, (profile, coded) -> records(profile, coded, lossless));
         var input = prepared.picture();

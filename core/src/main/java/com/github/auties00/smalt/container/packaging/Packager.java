@@ -214,13 +214,17 @@ public final class Packager {
      * audio or two subtitle renditions share a label, a rendition reads a file, or two streams of the presentation
      * would have the same file names
      * @throws IOException if writing the key file fails
+     * @throws MediaException.Malformed if the codec configuration of a rendition's track, which a segment muxer reads
+     * to write it, is corrupt
      * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries,
      * a variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
      * segment format
+     * @throws MediaException.CapacityExceeded if the tags of a rendition exceed what its segment format can store
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static PackageWriter open(List<Rendition> renditions, PackageOutput output, PackagingOptions options)
-            throws IOException, MediaException.Unsupported, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
         var names = names(renditions);
