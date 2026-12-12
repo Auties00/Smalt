@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.metadata;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
@@ -116,7 +117,7 @@ final class HeifImageFile implements ImageFile {
             } else if (item.type().equals("mime") && xmp == null
                     && item.contentType() != null && item.contentType().toLowerCase(Locale.ROOT).startsWith(HeifMetaEditor.XMP_TYPE)) {
                 try {
-                    xmp = XmpPacket.parse(file.readItem(source, item, limits), limits);
+                    xmp = XmpPackets.parse(file.readItem(source, item, limits), limits);
                 } catch (MediaException.Malformed | EOFException ignored) {
                     // a packet that does not parse is left out
                 }

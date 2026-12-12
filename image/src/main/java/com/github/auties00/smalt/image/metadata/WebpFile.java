@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.webp.WebpContainer;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSource;
@@ -70,7 +71,7 @@ final class WebpFile implements ImageFile {
         XmpPacket xmp = null;
         if (xmpBytes != null) {
             try {
-                xmp = XmpPacket.parse(xmpBytes, limits);
+                xmp = XmpPackets.parse(xmpBytes, limits);
             } catch (MediaException.Malformed ignored) {
                 // a packet that does not parse is left out
             }

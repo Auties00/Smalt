@@ -17,9 +17,9 @@ import com.github.auties00.smalt.image.gif.GifEncoder;
 import com.github.auties00.smalt.image.gif.GifEncoderOptions;
 import com.github.auties00.smalt.internal.check.LosslessDepth;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
-import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
 import java.io.IOException;
@@ -135,7 +135,7 @@ public final class GifCodecProvider implements ImageCodecProvider {
             for (var value : packet) {
                 if (value == 0) {
                     try {
-                        return Optional.of(XmpPacket.parse(packet).toBytes());
+                        return Optional.of(XmpPackets.parse(packet).toBytes());
                     } catch (MediaException exception) {
                         return Optional.empty();
                     }

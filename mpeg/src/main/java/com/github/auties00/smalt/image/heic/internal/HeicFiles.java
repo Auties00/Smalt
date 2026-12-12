@@ -20,6 +20,7 @@ import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.internal.anim.SeekableAnimationReader;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.gainmap.AppleGainMaps;
 import com.github.auties00.smalt.internal.gainmap.HeifToneMaps;
 import com.github.auties00.smalt.internal.heif.HeifFile;
@@ -812,7 +813,7 @@ public final class HeicFiles {
             return null;
         }
         try {
-            return XmpPacket.parse(xmp, limits);
+            return XmpPackets.parse(xmp, limits);
         } catch (MediaException exception) {
             return null;
         }

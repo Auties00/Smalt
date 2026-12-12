@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Timecode;
 import com.github.auties00.smalt.container.internal.TimecodeTags;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -489,7 +490,7 @@ final class Mp4TagFile implements TagFile {
     private boolean readXmpBox(long[] box) throws IOException, MediaException, InterruptedException {
         var start = box[0] + box[2] + 16;
         try {
-            xmp = XmpPacket.parse(TagIo.read(source, start, box[0] + box[1] - start, limits), limits);
+            xmp = XmpPackets.parse(TagIo.read(source, start, box[0] + box[1] - start, limits), limits);
             return true;
         } catch (MediaException.Malformed | EOFException exception) {
             return false;
@@ -1216,7 +1217,7 @@ final class Mp4TagFile implements TagFile {
             var atom = Mp4Boxes.find(udtaChildren, XMP_ATOM);
             if (atom != null) {
                 try {
-                    xmp = XmpPacket.parse(Arrays.copyOfRange(moov, atom.payload(), atom.end()), limits);
+                    xmp = XmpPackets.parse(Arrays.copyOfRange(moov, atom.payload(), atom.end()), limits);
                 } catch (MediaException.Malformed ignored) {
                     // an atom that holds no packet is kept as it is
                 }

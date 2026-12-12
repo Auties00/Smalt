@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.internal.density.DensityTerms;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions.ColorSpace;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
 import java.nio.charset.StandardCharsets;
@@ -166,7 +167,7 @@ public final class JpegEncoding {
         } else if (xmp != null) {
             XmpPacket packet;
             try {
-                packet = XmpPacket.parse(xmp);
+                packet = XmpPackets.parse(xmp);
             } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
                 throw new IllegalArgumentException("an XMP packet of " + xmp.length + " bytes needs Extended XMP"
                         + " segments, but it does not parse: " + exception.getMessage(), exception);

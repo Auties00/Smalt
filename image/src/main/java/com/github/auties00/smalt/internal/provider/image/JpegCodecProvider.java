@@ -23,9 +23,9 @@ import com.github.auties00.smalt.image.jpeg.internal.JpegEncoding;
 import com.github.auties00.smalt.image.jpeg.internal.JpegXmp;
 import com.github.auties00.smalt.internal.check.LosslessDepth;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
-import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 import java.io.IOException;
 
@@ -120,7 +120,7 @@ public final class JpegCodecProvider implements ImageCodecProvider {
             return true;
         }
         try {
-            XmpPacket.parse(xmp);
+            XmpPackets.parse(xmp);
             return true;
         } catch (MediaException exception) {
             return false;

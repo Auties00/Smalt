@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.metadata.XmpPacket;
@@ -110,7 +111,7 @@ public final class JpegXmp {
             throws MediaException.Malformed, MediaException.LimitExceeded {
         XmpPacket packet;
         try {
-            packet = XmpPacket.parse(main, limits);
+            packet = XmpPackets.parse(main, limits);
         } catch (MediaException exception) {
             return null;
         }
@@ -134,7 +135,7 @@ public final class JpegXmp {
         }
         XmpPacket packet;
         try {
-            packet = XmpPacket.parse(main, limits);
+            packet = XmpPackets.parse(main, limits);
         } catch (MediaException exception) {
             return main;
         }
@@ -188,7 +189,7 @@ public final class JpegXmp {
             return packet;
         }
         try {
-            var properties = XmpPacket.parse(extended, limits);
+            var properties = XmpPackets.parse(extended, limits);
             var merged = packet.without(XmpPacket.XMP_NOTE, HAS_EXTENDED);
             for (var property : properties.properties()) {
                 if (merged.get(property.namespace(), property.name()).isEmpty()) {

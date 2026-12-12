@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -750,7 +751,7 @@ public final class Id3v2Tag {
             return null;
         }
         try {
-            return XmpPacket.parse(Arrays.copyOfRange(data, XMP_OWNER.length, data.length), limits);
+            return XmpPackets.parse(Arrays.copyOfRange(data, XMP_OWNER.length, data.length), limits);
         } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             return null;
         }

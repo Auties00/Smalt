@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.tiff.TiffEncoderOptions;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import java.io.EOFException;
 import java.io.IOException;
@@ -45,7 +46,7 @@ final class EncoderMetadata {
      */
     static XmpPacket xmp(byte[] xmp) throws MediaException {
         try {
-            return XmpPacket.parse(xmp);
+            return XmpPackets.parse(xmp);
         } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             return null;
         }

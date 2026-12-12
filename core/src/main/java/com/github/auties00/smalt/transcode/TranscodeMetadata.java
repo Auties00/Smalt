@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.internal.codec.XmpLocations;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.tiff.ExifBlocks;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.metadata.XmpPacket;
@@ -92,7 +93,7 @@ final class TranscodeMetadata {
         XmpPacket packet = null;
         if (xmp != null) {
             try {
-                var stored = XmpPacket.parse(xmp, limits);
+                var stored = XmpPackets.parse(xmp, limits);
                 var parsed = stripLocation ? stored.withoutIf(XmpLocations::isLocation) : stored;
                 var sized = parsed.get(XmpPacket.EXIF, PIXEL_X).isPresent()
                         || parsed.get(XmpPacket.EXIF, PIXEL_Y).isPresent();

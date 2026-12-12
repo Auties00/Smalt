@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifReader;
 import com.github.auties00.smalt.image.exif.ExifValue;
 import com.github.auties00.smalt.image.exif.ExifWriter;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -350,7 +351,7 @@ final class TiffFile implements ImageFile {
         var xmpBytes = owned(XMP);
         if (xmpBytes != null) {
             try {
-                xmp = XmpPacket.parse(xmpBytes, limits);
+                xmp = XmpPackets.parse(xmpBytes, limits);
             } catch (MediaException.Malformed ignored) {
                 // a packet that does not parse is left out
             }
