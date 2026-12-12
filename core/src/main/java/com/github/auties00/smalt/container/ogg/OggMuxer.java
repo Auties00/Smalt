@@ -284,7 +284,8 @@ public final class OggMuxer implements Muxer {
      * @param track the track; an {@link AudioTrack} with {@link Codec#OPUS}, {@link Codec#VORBIS} or
      * {@link Codec#FLAC}, or a {@link VideoTrack} with {@link Codec#VP8}
      * @throws IllegalArgumentException if the track is not one of these, its identifier is already used (by a track
-     * of any link), its {@code OpusHead}, Vorbis headers or FLAC metadata blocks are missing or invalid, or a VP8
+     * of any link), its {@code OpusHead} or Vorbis headers are missing or invalid, its FLAC metadata blocks are
+     * missing or hold a {@code STREAMINFO} block that is not 34 bytes long or has no sample rate, or a VP8
      * track has no frame rate, a frame size outside 1 to 65535, a frame rate whose terms exceed 32 bits or a sample
      * aspect ratio whose terms exceed 24 bits
      * @throws IllegalStateException if a packet of the current link was already written or the muxer is finished
@@ -1215,14 +1216,8 @@ public final class OggMuxer implements Muxer {
          * @throws IllegalArgumentException if the configuration does not start with a 34-byte
          * {@code STREAMINFO} block of a nonzero sample rate
          */
-        private void configureFlac(byte[] config) {
-            AudioConfigs.FlacConfig parsed;
-            try {
-                parsed = AudioConfigs.parseFlac(config);
-            } catch (MediaException.Malformed exception) {
-                throw new IllegalArgumentException("a FLAC track needs its fLaC marker and STREAMINFO block",
-                        exception);
-            }
+        private void configureFlac(byte[] config) throws MediaException.Malformed {
+            var parsed = AudioConfigs.parseFlac(config);
             checkStreamInfo(config, parsed);
             var blocks = new ArrayList<byte[]>();
             byte[] comment = null;

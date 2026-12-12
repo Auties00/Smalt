@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
@@ -390,12 +391,16 @@ class MatroskaMuxerCodecTest {
             var invalid = List.of(
                     audio(Codec.AMR_NB).sampleRate(16_000).layout(ChannelLayout.MONO).build(),
                     audio(Codec.AMR_WB).sampleRate(16_000).layout(ChannelLayout.STEREO).build(),
-                    audio(Codec.ALAC).sampleRate(44_100).layout(ChannelLayout.STEREO).build(),
-                    audio(Codec.ALAC).sampleRate(44_100).layout(ChannelLayout.STEREO).codecConfig(new byte[10]).build());
+                    audio(Codec.ALAC).sampleRate(44_100).layout(ChannelLayout.STEREO).build());
             for (var track : invalid) {
                 try (var muxer = new MatroskaMuxer(MediaSink.memory())) {
                     assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(track), track.toString());
                 }
+            }
+            // a configuration that does not parse is damaged data, a missing one the caller's error
+            try (var muxer = new MatroskaMuxer(MediaSink.memory())) {
+                assertThrows(MediaException.Malformed.class, () -> muxer.addTrack(audio(Codec.ALAC).sampleRate(44_100)
+                        .layout(ChannelLayout.STEREO).codecConfig(new byte[10]).build()));
             }
             for (var codec : List.of(Codec.MPEG4_PART2, Codec.MJPEG, Codec.ALAC, Codec.AMR_NB, Codec.AMR_WB,
                     Codec.PCM_S8, Codec.PCM_F32BE, Codec.PCM_F64BE)) {

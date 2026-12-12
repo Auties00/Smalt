@@ -356,7 +356,8 @@ class OggFlacMuxerTest {
     void rejections() throws IOException, MediaException, InterruptedException {
         var source = source();
         try (var muxer = new OggMuxer(MediaSink.memory())) {
-            assertThrows(IllegalArgumentException.class,
+            // metadata blocks that do not parse are damaged data, a missing configuration the caller's error
+            assertThrows(MediaException.Malformed.class,
                     () -> muxer.addTrack(source.track().toBuilder().codecConfig(new byte[20]).build()));
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(source.track().toBuilder().codecConfig(null).build()));
             var badLength = source.config().clone();

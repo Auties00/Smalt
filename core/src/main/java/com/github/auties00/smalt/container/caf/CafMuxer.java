@@ -255,15 +255,11 @@ public final class CafMuxer implements Muxer {
             case AAC, ALAC, OPUS, FLAC -> {
                 var config = audio.codecConfig().orElseThrow(() -> new IllegalArgumentException("a CAF "
                         + codec.displayName() + " track needs its codec configuration"));
-                try {
-                    switch (codec) {
-                        case AAC -> AudioConfigs.parseAac(config);
-                        case ALAC -> AudioConfigs.parseAlac(config);
-                        case FLAC -> AudioConfigs.flacContainerConfig(config);
-                        default -> AudioConfigs.parseOpusHead(config);
-                    }
-                } catch (MediaException exception) {
-                    throw new IllegalArgumentException("invalid " + codec.displayName() + " configuration", exception);
+                switch (codec) {
+                    case AAC -> AudioConfigs.parseAac(config);
+                    case ALAC -> AudioConfigs.parseAlac(config);
+                    case FLAC -> AudioConfigs.flacContainerConfig(config);
+                    default -> AudioConfigs.parseOpusHead(config);
                 }
             }
             case AMR_NB, AMR_WB -> {
