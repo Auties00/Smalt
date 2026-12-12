@@ -342,7 +342,7 @@ class PackagerRenditionsTest {
         @Test
         @DisplayName("rejects unknown renditions and packets after the end")
         void misuse() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.CapacityExceeded, InterruptedException {
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var video = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(Rational.timeBaseOf(90_000)).width(320)
                     .height(240).codecConfig(new byte[]{1, 0x64, 0, 0x1F, (byte) 0xFF, (byte) 0xE0, 0}).build();
             var writer = Packager.open(List.of(Rendition.builder(List.of(video)).name("v").build()),

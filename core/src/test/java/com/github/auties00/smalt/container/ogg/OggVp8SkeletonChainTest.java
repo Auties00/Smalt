@@ -211,7 +211,7 @@ class OggVp8SkeletonChainTest {
         @Test
         @DisplayName("rejects a VP8 track without frame rate or size and a stream that does not start with a key"
                 + " frame")
-        void rejects() throws MediaException.Malformed, MediaException.Unsupported {
+        void rejects() throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded {
             var muxer = new OggMuxer(MediaSink.memory());
             var base = VideoTrack.builder().id(1).codec(Codec.VP8).timeBase(new Rational(1, 30)).width(32).height(16);
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(base.build()), "no frame rate");

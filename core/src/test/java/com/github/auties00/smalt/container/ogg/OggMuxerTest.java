@@ -394,8 +394,12 @@ class OggMuxerTest {
                     .layout(ChannelLayout.STEREO)
                     .build();
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(vorbis), "Vorbis without headers");
-            assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(vorbis.toBuilder().codecConfig(new byte[]{2, 1, 1, 0, 0, 0}).build()),
+            assertThrows(MediaException.Malformed.class,
+                    () -> muxer.addTrack(vorbis.toBuilder().codecConfig(new byte[]{2, 1, 1, 0, 0, 0}).build()),
                     "Vorbis with invalid headers");
+            assertThrows(MediaException.Malformed.class,
+                    () -> muxer.addTrack(vorbis.toBuilder().codecConfig(new byte[]{1, 1, 0, 0}).build()),
+                    "Vorbis headers laced as two packets");
             var flac = AudioTrack.builder().codec(Codec.FLAC).timeBase(Rational.timeBaseOf(48000)).sampleRate(48000)
                     .layout(ChannelLayout.STEREO).build();
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(flac));
@@ -438,7 +442,7 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("translates output failures into IOException")
-        void ioFailure() throws MediaException.Malformed, MediaException.Unsupported {
+        void ioFailure() throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded {
             WritableByteChannel failing = new WritableByteChannel() {
                 @Override
                 public int write(ByteBuffer source) throws IOException {

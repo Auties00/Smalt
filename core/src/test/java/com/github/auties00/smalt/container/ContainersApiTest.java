@@ -182,7 +182,8 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("applies the brand of the profile")
-        void brand() throws IOException, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
+        void brand() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, InterruptedException {
             var video = VideoTrack.builder().id(1).codec(Codec.VP9).timeBase(Rational.MILLISECONDS).width(16).height(16).build();
             try (var m4a = Containers.openMuxer(OutputContainer.M4A, MediaSink.memory());
                  var mp4 = Containers.openMuxer(OutputContainer.MP4, MediaSink.memory())) {

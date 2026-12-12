@@ -261,8 +261,8 @@ class AudioWriterTest {
     class Rejects {
         @Test
         @DisplayName("blocks in another format and calls after finishing")
-        void misuse() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void misuse() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = AudioWriter.open(sink, OutputContainer.WAV, AudioWriterOptions.of(44_100, ChannelLayout.STEREO))) {
                 assertThrows(IllegalArgumentException.class,
@@ -298,8 +298,8 @@ class AudioWriterTest {
 
         @Test
         @DisplayName("every call after a failed write, and the failure reaches the caller")
-        void afterFailure() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void afterFailure() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var failing = new UntaggedMuxer(Containers.openMuxer(OutputContainer.WAV, MediaSink.memory())) {
                 @Override
                 public void writePacket(Packet packet) throws IOException {
@@ -347,13 +347,13 @@ class AudioWriterTest {
 
         @Override
         public void addTrack(Track track) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                InterruptedException {
+                MediaException.LimitExceeded, InterruptedException {
             muxer.addTrack(track);
         }
 
         @Override
         public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.CapacityExceeded, InterruptedException {
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             muxer.writePacket(packet);
         }
 
@@ -385,7 +385,8 @@ class AudioWriterTest {
     }
 
     private static void writeIntegers(AudioWriter writer, int[][] samples, int bits) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var layout = writer.layout();
         var offset = 0;
         for (var index = 0; offset < samples[0].length; index++) {
@@ -396,7 +397,8 @@ class AudioWriterTest {
     }
 
     private static void writeFloats(AudioWriter writer, float[][] samples, int rate, ChannelLayout layout)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var offset = 0;
         for (var index = 0; offset < samples[0].length; index++) {
             var frames = Math.min(BLOCKS[index % BLOCKS.length], samples[0].length - offset);

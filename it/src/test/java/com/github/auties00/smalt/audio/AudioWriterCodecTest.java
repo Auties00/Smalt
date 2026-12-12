@@ -198,7 +198,7 @@ class AudioWriterCodecTest {
     }
 
     private static void writeFloats(AudioWriter writer, float[][] input) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var offset = 0;
         for (var index = 0; offset < FRAMES; index++) {
             var frames = Math.min(BLOCKS[index % BLOCKS.length], FRAMES - offset);

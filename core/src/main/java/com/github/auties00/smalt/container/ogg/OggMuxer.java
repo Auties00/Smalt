@@ -284,14 +284,20 @@ public final class OggMuxer implements Muxer {
      * @param track the track; an {@link AudioTrack} with {@link Codec#OPUS}, {@link Codec#VORBIS} or
      * {@link Codec#FLAC}, or a {@link VideoTrack} with {@link Codec#VP8}
      * @throws IllegalArgumentException if the track is not one of these, its identifier is already used (by a track
-     * of any link), its {@code OpusHead} or Vorbis headers are missing or invalid, its FLAC metadata blocks are
-     * missing or hold a {@code STREAMINFO} block that is not 34 bytes long or has no sample rate, or a VP8
-     * track has no frame rate, a frame size outside 1 to 65535, a frame rate whose terms exceed 32 bits or a sample
-     * aspect ratio whose terms exceed 24 bits
+     * of any link), its Vorbis headers or FLAC metadata blocks are missing, an Opus track without an
+     * {@code OpusHead} has no layout, more than two channels or a skip beyond 65535 samples at 48 kHz, or a VP8 track
+     * has no frame rate, a frame size outside 1 to 65535, a frame rate whose terms exceed 32 bits or a sample aspect
+     * ratio whose terms exceed 24 bits
      * @throws IllegalStateException if a packet of the current link was already written or the muxer is finished
+     * @throws MediaException.Malformed if the track's {@code OpusHead}, Vorbis headers or FLAC metadata blocks are
+     * corrupt, including a {@code STREAMINFO} block that is not 34 bytes long
+     * @throws MediaException.Unsupported if the {@code OpusHead} or Vorbis headers use a version or feature this
+     * release does not read, or the {@code STREAMINFO} block declares a sample rate of zero
+     * @throws MediaException.LimitExceeded if the {@code OpusHead} or Vorbis headers exceed the default limits
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded {
         Objects.requireNonNull(track, "track");
         checkOpen();
         if (started) {
@@ -311,9 +317,14 @@ public final class OggMuxer implements Muxer {
         }
         var audio = (AudioTrack) track;
         if (audio.codec() == Codec.FLAC) {
+            var config = audio.codecConfig().orElseThrow(
+                    () -> new IllegalArgumentException("a FLAC track needs its fLaC marker and STREAMINFO block"));
+            if (AudioConfigs.parseFlac(config).sampleRate() <= 0) {
+                throw new MediaException.Unsupported.Feature("Ogg FLAC",
+                        "a FLAC stream in Ogg needs the sample rate of its STREAMINFO");
+            }
             var writer = new StreamWriter(audio);
-            writer.configureFlac(audio.codecConfig().orElseThrow(
-                    () -> new IllegalArgumentException("a FLAC track needs its fLaC marker and STREAMINFO block")));
+            writer.configureFlac(config);
             declare(writer);
             return;
         }
@@ -321,22 +332,14 @@ public final class OggMuxer implements Muxer {
             var headers = unlace(audio.codecConfig().orElseThrow(
                     () -> new IllegalArgumentException("a Vorbis track needs its three headers")));
             var mapping = new VorbisMapping();
-            try {
-                for (var i = 0; i < 3; i++) {
-                    mapping.header(i, headers[i], MediaLimits.DEFAULT, new LinkedHashMap<>());
-                }
-            } catch (MediaException exception) {
-                throw new IllegalArgumentException("invalid Vorbis headers: " + exception.getMessage(), exception);
+            for (var i = 0; i < 3; i++) {
+                mapping.header(i, headers[i], MediaLimits.DEFAULT, new LinkedHashMap<>());
             }
             declare(new StreamWriter(audio, headers, mapping));
             return;
         }
         var head = audio.codecConfig().map(byte[]::clone).orElseGet(() -> synthesizeHead(audio));
-        try {
-            OpusHeader.parse(head, MediaLimits.DEFAULT);
-        } catch (MediaException exception) {
-            throw new IllegalArgumentException("invalid OpusHead: " + exception.getMessage(), exception);
-        }
+        OpusHeader.parse(head, MediaLimits.DEFAULT);
         declare(new StreamWriter(audio, head));
     }
 
@@ -407,12 +410,12 @@ public final class OggMuxer implements Muxer {
      *
      * @param config the laced packets
      * @return the three packets
-     * @throws IllegalArgumentException if the lacing is malformed or does not hold three packets
+     * @throws MediaException.Malformed if the lacing is malformed or does not hold three packets
      */
-    private static byte[][] unlace(byte[] config) {
+    private static byte[][] unlace(byte[] config) throws MediaException.Malformed {
         var packets = XiphLacing.unlace(config);
         if (packets == null || packets.length != 3) {
-            throw new IllegalArgumentException("Vorbis headers must be three Xiph-laced packets");
+            throw new MediaException.Malformed("Vorbis headers must be three Xiph-laced packets");
         }
         return packets;
     }
@@ -589,11 +592,11 @@ public final class OggMuxer implements Muxer {
      * The track may belong to a link that {@link #startLink()} ended.
      *
      * @throws IllegalArgumentException if the track was not declared, or a FLAC configuration's
-     * {@code STREAMINFO} block is not 34 bytes long or describes another sample rate, channel count or
-     * sample size than the track's
+     * {@code STREAMINFO} block describes another sample rate, channel count or sample size than the track's
      * @throws IllegalStateException if the muxer is finished or closed
      * @throws IOException if writing the sink fails
-     * @throws MediaException.Malformed if a FLAC configuration does not start with a valid {@code STREAMINFO}
+     * @throws MediaException.Malformed if a FLAC configuration does not start with a valid 34-byte
+     * {@code STREAMINFO} block
      * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
@@ -610,7 +613,7 @@ public final class OggMuxer implements Muxer {
             return;
         }
         var parsed = AudioConfigs.parseFlac(config);
-        checkStreamInfo(config, parsed);
+        checkStreamInfo(config);
         if (!parsed.equals(stream.flacParameters)) {
             throw new IllegalArgumentException("the final FLAC configuration of track " + trackId
                     + " describes another stream than the initial one");
@@ -962,19 +965,16 @@ public final class OggMuxer implements Muxer {
     }
 
     /**
-     * Rejects a FLAC configuration whose {@code STREAMINFO} block the identification packet cannot
-     * carry.
+     * Rejects a FLAC configuration whose {@code STREAMINFO} block is not 34 bytes long, the only length the
+     * FLAC format defines for it.
      *
      * @param config the {@code fLaC} marker followed by the metadata blocks, {@code STREAMINFO} first
-     * @param parsed the parameters of that {@code STREAMINFO}
-     * @throws IllegalArgumentException if the block is not 34 bytes long or declares a sample rate of zero
+     * @throws MediaException.Malformed if the block is not 34 bytes long
      */
-    private static void checkStreamInfo(byte[] config, AudioConfigs.FlacConfig parsed) {
+    private static void checkStreamInfo(byte[] config) throws MediaException.Malformed {
         if (blockLength(config, 4) != FLAC_STREAMINFO_SIZE) {
-            throw new IllegalArgumentException("a FLAC STREAMINFO block has " + FLAC_STREAMINFO_SIZE + " bytes");
-        }
-        if (parsed.sampleRate() <= 0) {
-            throw new IllegalArgumentException("a FLAC stream in Ogg needs the sample rate of its STREAMINFO");
+            throw new MediaException.Malformed("a FLAC STREAMINFO block has " + FLAC_STREAMINFO_SIZE + " bytes, not "
+                    + blockLength(config, 4));
         }
     }
 
@@ -1213,12 +1213,12 @@ public final class OggMuxer implements Muxer {
          * <p>A truncated block chain ends at the last complete block.
          *
          * @param config the {@code fLaC} marker followed by the metadata blocks
-         * @throws IllegalArgumentException if the configuration does not start with a 34-byte
-         * {@code STREAMINFO} block of a nonzero sample rate
+         * @throws MediaException.Malformed if the configuration does not start with a 34-byte {@code STREAMINFO}
+         * block
          */
         private void configureFlac(byte[] config) throws MediaException.Malformed {
             var parsed = AudioConfigs.parseFlac(config);
-            checkStreamInfo(config, parsed);
+            checkStreamInfo(config);
             var blocks = new ArrayList<byte[]>();
             byte[] comment = null;
             var last = (config[4] & 0x80) != 0;

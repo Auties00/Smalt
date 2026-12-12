@@ -60,7 +60,7 @@ final class EncodingAudioInputStream extends AudioInputStream {
      */
     static EncodingAudioInputStream open(AudioInputStream source, EncodedFiles.Target target, int outputRate,
                                          int outputChannels) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var pump = new Pump(source, target, outputRate, outputChannels);
         var track = pump.encoder.writer().track();
         var format = new AudioFormat(SmaltAudioFormats.encodingOf(target.codec()), track.sampleRate(),
@@ -151,7 +151,8 @@ final class EncodingAudioInputStream extends AudioInputStream {
          * @param outputChannels the coded channel count, or {@link AudioSystem#NOT_SPECIFIED}
          */
         private Pump(AudioInputStream source, EncodedFiles.Target target, int outputRate, int outputChannels)
-                throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+                throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                       MediaException.CapacityExceeded {
             this.source = Objects.requireNonNull(source, "source");
             this.target = Objects.requireNonNull(target, "target");
             var format = source.getFormat();

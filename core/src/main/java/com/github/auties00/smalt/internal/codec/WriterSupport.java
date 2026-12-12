@@ -132,7 +132,7 @@ public final class WriterSupport {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void addTrack(Muxer muxer, Track track) throws IOException, MediaException.Unsupported,
-            InterruptedException {
+            MediaException.LimitExceeded, InterruptedException {
         try {
             muxer.addTrack(track);
         } catch (MediaException.Malformed exception) {
@@ -152,7 +152,7 @@ public final class WriterSupport {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void writePacket(Muxer muxer, Packet packet) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         try {
             muxer.writePacket(packet);
         } catch (MediaException.Malformed exception) {

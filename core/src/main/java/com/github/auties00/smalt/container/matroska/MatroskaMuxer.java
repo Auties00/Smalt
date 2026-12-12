@@ -684,8 +684,11 @@ public final class MatroskaMuxer implements Muxer {
      * live, or the muxer is finished
      * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
      * corrupt
+     * @throws MediaException.Unsupported if an uncompressed video configuration names a pixel format or layout
+     * version this release does not know
      */
-    public void addTrack(Track track, Set<TrackDisposition> flags) throws MediaException.Malformed {
+    public void addTrack(Track track, Set<TrackDisposition> flags)
+            throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(flags, "flags");
         if (finished) {
@@ -733,9 +736,11 @@ public final class MatroskaMuxer implements Muxer {
      * @throws IllegalStateException if a packet was already written, or the muxer is finished
      * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
      * corrupt
+     * @throws MediaException.Unsupported if an uncompressed video configuration names a pixel format or layout version
+     * this release does not know
      */
     public void addVirtualTrack(Track track, Set<TrackDisposition> flags, MatroskaTrackOperation operation)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(operation, "operation");
         if (options.docType() == MatroskaDocType.WEBM) {
             throw new IllegalArgumentException("WebM has no TrackOperation");
@@ -1950,7 +1955,7 @@ public final class MatroskaMuxer implements Muxer {
          *
          * @throws IllegalArgumentException if the track lacks what its codec needs
          */
-        void configure() throws MediaException.Malformed {
+        void configure() throws MediaException.Malformed, MediaException.Unsupported {
             var codec = track.codec();
             var config = track.codecConfig().filter(bytes -> bytes.length > 0).orElse(null);
             if (track.kind() == TrackKind.DATA) {
@@ -1994,7 +1999,7 @@ public final class MatroskaMuxer implements Muxer {
                 case OPUS -> {
                     codecPrivate = config != null ? config : opusHead(audio);
                     if (codecPrivate.length < 19 || !new String(codecPrivate, 0, 8, StandardCharsets.ISO_8859_1).equals("OpusHead")) {
-                        throw new IllegalArgumentException("invalid OpusHead");
+                        throw new MediaException.Malformed("invalid OpusHead");
                     }
                     channels = codecPrivate[9] & 0xFF;
                     sampleRate = 48_000;
@@ -2086,17 +2091,14 @@ public final class MatroskaMuxer implements Muxer {
          *
          * @param video the track
          * @param config the track's configuration
-         * @throws IllegalArgumentException if the configuration is not a raw video format, or none of these stores
-         * its layout
+         * @throws IllegalArgumentException if none of these stores the configuration's layout
+         * @throws MediaException.Malformed if the configuration is corrupt
+         * @throws MediaException.Unsupported if the configuration names a pixel format or layout version this
+         * release does not know
          */
-        private void configureRaw(VideoTrack video, byte[] config) {
-            RawVideoFormat format;
-            try {
-                format = RawVideoFormat.fromCodecConfig(config);
-            } catch (MediaException exception) {
-                throw new IllegalArgumentException("raw video track " + track.id() + " has an unusable configuration: "
-                        + exception.getMessage(), exception);
-            }
+        private void configureRaw(VideoTrack video, byte[] config)
+                throws MediaException.Malformed, MediaException.Unsupported {
+            var format = RawVideoFormat.fromCodecConfig(config);
             var fourCc = RawVideoTags.fourCcOf(format, video.width());
             if (fourCc != null) {
                 colourSpace = fourCc.getBytes(StandardCharsets.ISO_8859_1);
@@ -2234,8 +2236,9 @@ public final class MatroskaMuxer implements Muxer {
          * the track does not declare them.
          *
          * @param config the Xiph-laced header packets
+         * @throws MediaException.Malformed if the lacing does not hold three packets led by an identification header
          */
-        private void vorbisParameters(byte[] config) {
+        private void vorbisParameters(byte[] config) throws MediaException.Malformed {
             var count = (config[0] & 0xFF) + 1;
             var offset = 1;
             for (var lace = 0; lace < count - 1; lace++) {
@@ -2245,7 +2248,7 @@ public final class MatroskaMuxer implements Muxer {
                 offset++;
             }
             if (count != 3 || offset + 16 > config.length || config[offset] != 1) {
-                throw new IllegalArgumentException("invalid Vorbis headers");
+                throw new MediaException.Malformed("invalid Vorbis headers");
             }
             if (channels == 0) {
                 channels = config[offset + 11] & 0xFF;
