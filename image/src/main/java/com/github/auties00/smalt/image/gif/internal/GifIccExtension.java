@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gif.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -39,7 +40,7 @@ public final class GifIccExtension {
      * @param out the datastream
      * @param profile the ICC profile bytes
      */
-    public static void write(GifOutput out, byte[] profile) {
+    public static void write(GifOutput out, byte[] profile) throws MediaException.CapacityExceeded {
         out.write(0x21);
         out.write(0xFF);
         out.write(IDENTIFIER.length);
@@ -58,7 +59,7 @@ public final class GifIccExtension {
      * @param profile the ICC profile bytes
      * @return the extension bytes
      */
-    public static byte[] of(byte[] profile) {
+    public static byte[] of(byte[] profile) throws MediaException.CapacityExceeded {
         var out = new GifOutput((int) Math.min(Integer.MAX_VALUE - 16, size(profile.length)));
         write(out, profile);
         return out.toByteArray();

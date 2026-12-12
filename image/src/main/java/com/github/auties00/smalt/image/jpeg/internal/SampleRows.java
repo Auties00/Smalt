@@ -2,6 +2,7 @@
    Copyright (C) 2009-2025, D. R. Commander; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelPicture;
@@ -119,7 +120,8 @@ abstract sealed class SampleRows permits SampleRows.Ycc8, SampleRows.FromRgb, Sa
      * @param layout the frame
      * @return the rows
      */
-    static SampleRows of(Picture picture, FrameLayout layout) {
+    static SampleRows of(Picture picture, FrameLayout layout)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var precision = layout.precision;
         var space = layout.colorSpace;
         var gray = layout.count == 1;
@@ -251,7 +253,7 @@ abstract sealed class SampleRows permits SampleRows.Ycc8, SampleRows.FromRgb, Sa
          * @param picture the picture to convert
          * @param gray whether only luma is produced
          */
-        Ycc8(Picture picture, boolean gray) {
+        Ycc8(Picture picture, boolean gray) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             this(YccRows.of(picture), picture.width(), gray);
         }
 

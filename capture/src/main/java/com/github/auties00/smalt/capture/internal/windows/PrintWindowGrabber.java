@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 
 import java.lang.foreign.Arena;
@@ -74,7 +75,7 @@ final class PrintWindowGrabber implements ScreenGrabber {
      * @param window the window handle
      * @throws CaptureException if GDI is unavailable, the window cannot be read or the bitmap cannot be created
      */
-    PrintWindowGrabber(MemorySegment window) {
+    PrintWindowGrabber(MemorySegment window) throws CaptureException {
         if (!Gdi.available() || !TopWindows.available()) {
             throw new CaptureException.Unsupported("gdi", "GDI is not available on this system");
         }
@@ -121,7 +122,7 @@ final class PrintWindowGrabber implements ScreenGrabber {
     /**
      * Replaces the bitmap with one of a new size.
      */
-    private void createBitmap(int width, int height) {
+    private void createBitmap(int width, int height) throws CaptureException.DeviceFailure {
         releaseBitmap();
         bitmapInfo.fill((byte) 0);
         bitmapInfo.set(JAVA_INT, 0, 40);
@@ -167,7 +168,8 @@ final class PrintWindowGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grab(YuvPicture out) {
+    public Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException.DeviceFailure {
         if (!TopWindows.exists(window)) {
             return Result.ENDED;
         }

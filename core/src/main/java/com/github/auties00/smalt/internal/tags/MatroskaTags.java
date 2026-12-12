@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -70,7 +71,8 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      */
     public static void decodeTags(byte[] data, Ebml.Element tags, MediaTags.Builder global, List<byte[]> opaque,
-                                  List<MatroskaTag> structured, MediaLimits limits) {
+                                  List<MatroskaTag> structured, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         String total = null;
         var current = MediaTags.builder();
         for (var tag : Ebml.children(data, tags.data(), tags.end(), limits)) {
@@ -149,7 +151,8 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      * @return {@code true} when one does
      */
-    private static boolean holdsBinary(byte[] data, Ebml.Element simple, int depth, MediaLimits limits) {
+    private static boolean holdsBinary(byte[] data, Ebml.Element simple, int depth, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
         for (var field : Ebml.children(data, simple.data(), simple.end(), limits)) {
             if (field.id() == EbmlIds.TAG_BINARY
@@ -170,7 +173,8 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      * @return {@code true} when they can
      */
-    private static boolean flat(byte[] data, Ebml.Element simple, int depth, MediaLimits limits) {
+    private static boolean flat(byte[] data, Ebml.Element simple, int depth, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
         for (var field : Ebml.children(data, simple.data(), simple.end(), limits)) {
             if (field.id() == EbmlIds.TAG_BINARY || field.id() == EbmlIds.TAG_DEFAULT && Ebml.unsigned(data, field) == 0
@@ -191,7 +195,7 @@ public final class MatroskaTags {
      * @return the tag, or {@code null} when it has no {@code SimpleTag} with a name
      */
     private static MatroskaTag matroskaTag(byte[] data, Ebml.Element targets, List<Ebml.Element> children,
-                                           MediaLimits limits) {
+                                           MediaLimits limits) throws MediaException.LimitExceeded {
         var simpleTags = new ArrayList<MatroskaTag.SimpleTag>();
         for (var child : children) {
             if (child.id() == EbmlIds.SIMPLE_TAG) {
@@ -212,7 +216,7 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      */
     private static void addSimple(byte[] data, Ebml.Element simple, List<MatroskaTag.SimpleTag> result, int depth,
-                                  MediaLimits limits) {
+                                  MediaLimits limits) throws MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
         String name = null;
         String text = null;
@@ -260,7 +264,8 @@ public final class MatroskaTags {
      * @return the targets; a target type value out of range is read as the default, and identifiers of 0, which
      * mean every element, are left out
      */
-    private static MatroskaTag.Targets publicTargets(byte[] data, Ebml.Element targets, MediaLimits limits) {
+    private static MatroskaTag.Targets publicTargets(byte[] data, Ebml.Element targets, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var typeValue = MatroskaTag.Targets.DEFAULT_TYPE_VALUE;
         String type = null;
         var tracks = new ArrayList<Long>();
@@ -368,7 +373,7 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      * @return the concatenated {@code SimpleTag} elements, unchanged; empty when there are none
      */
-    public static byte[] binarySimpleTags(List<byte[]> tags, MediaLimits limits) {
+    public static byte[] binarySimpleTags(List<byte[]> tags, MediaLimits limits) throws MediaException.LimitExceeded {
         var out = new ByteWriter(64);
         for (var tag : tags) {
             var root = Ebml.children(tag, 0, tag.length, limits);
@@ -396,7 +401,7 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      */
     private static void decodeSimple(byte[] data, List<Ebml.Element> fields, String prefix, MediaTags.Builder current,
-                                     int depth, MediaLimits limits) {
+                                     int depth, MediaLimits limits) throws MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
         var name = Ebml.find(fields, EbmlIds.TAG_NAME);
         if (name == null) {
@@ -465,7 +470,8 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      * @return the targets
      */
-    public static Targets targets(byte[] data, Ebml.Element targets, MediaLimits limits) {
+    public static Targets targets(byte[] data, Ebml.Element targets, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         if (targets == null) {
             return new Targets(0, 0, false, Targets.DEFAULT_TYPE_VALUE);
         }
@@ -569,7 +575,8 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      * @return the entries, in order
      */
-    public static List<MediaTags.Entry> decodeSimpleTags(byte[] data, Ebml.Element tag, MediaLimits limits) {
+    public static List<MediaTags.Entry> decodeSimpleTags(byte[] data, Ebml.Element tag, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var current = MediaTags.builder();
         for (var simple : Ebml.children(data, tag.data(), tag.end(), limits)) {
             if (simple.id() == EbmlIds.SIMPLE_TAG && !holdsBinary(data, simple, 0, limits)) {
@@ -722,7 +729,7 @@ public final class MatroskaTags {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an element overruns its parent
      */
     public static List<ChapterEdition> decodeEditions(byte[] data, Ebml.Element chapters, long durationMicros,
-                                                      MediaLimits limits) {
+                                                      MediaLimits limits) throws MediaException.LimitExceeded {
         var editions = new ArrayList<ChapterEdition>();
         var count = new int[1];
         for (var child : Ebml.children(data, chapters.data(), chapters.end(), limits)) {
@@ -761,7 +768,8 @@ public final class MatroskaTags {
      * @return the chapters, in file order
      */
     private static List<Chapter> decodeAtoms(byte[] data, List<Ebml.Element> fields, long parentEndMicros,
-                                             int depth, int[] count, MediaLimits limits) {
+                                             int depth, int[] count, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth + 1, "Matroska chapters");
         var atoms = new ArrayList<List<Ebml.Element>>();
         var hidden = new ArrayList<Boolean>();
@@ -872,7 +880,8 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      * @return the editions, in file order
      */
-    public static List<EditionEntry> decodeEditionEntries(byte[] data, Ebml.Element chapters, MediaLimits limits) {
+    public static List<EditionEntry> decodeEditionEntries(byte[] data, Ebml.Element chapters, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var editions = new ArrayList<EditionEntry>();
         var count = new int[1];
         for (var child : Ebml.children(data, chapters.data(), chapters.end(), limits)) {
@@ -924,7 +933,7 @@ public final class MatroskaTags {
      * @return the chapters, in file order
      */
     private static List<AtomEntry> atomEntries(byte[] data, List<Ebml.Element> fields, int depth, int[] count,
-                                               MediaLimits limits) {
+                                               MediaLimits limits) throws MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth + 1, "Matroska chapters");
         var result = new ArrayList<AtomEntry>();
         for (var atom : fields) {
@@ -969,7 +978,7 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      */
     private static void chapterTitles(byte[] data, Ebml.Element display, List<Chapter.Title> titles,
-                                      MediaLimits limits) {
+                                      MediaLimits limits) throws MediaException.LimitExceeded {
         String text = null;
         var legacy = new ArrayList<String>();
         var tags = new ArrayList<String>();
@@ -999,7 +1008,8 @@ public final class MatroskaTags {
      * @param names receives the name once per language the display names, {@code und} when it names none
      * @param limits the bounds of the elements
      */
-    private static void editionName(byte[] data, Ebml.Element display, List<Chapter.Title> names, MediaLimits limits) {
+    private static void editionName(byte[] data, Ebml.Element display, List<Chapter.Title> names, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         String text = null;
         var languages = new ArrayList<String>();
         for (var child : Ebml.children(data, display.data(), display.end(), limits)) {
@@ -1255,7 +1265,8 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      */
     public static void decodeAttachments(byte[] data, Ebml.Element attachments, List<AttachedPicture> pictures,
-                                         List<Attachment> files, List<byte[]> opaque, MediaLimits limits) {
+                                         List<Attachment> files, List<byte[]> opaque, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         for (var file : Ebml.children(data, attachments.data(), attachments.end(), limits)) {
             if (file.id() != EbmlIds.ATTACHED_FILE) {
                 continue;

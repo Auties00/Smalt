@@ -4,6 +4,7 @@ import com.github.auties00.smalt.capture.CameraControls;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
 import com.github.auties00.smalt.capture.CompressedCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.track.Packet;
 
 /**
@@ -44,7 +45,7 @@ final class MacCompressedSession implements CompressedCaptureSession {
     }
 
     @Override
-    public Packet read() throws InterruptedException {
+    public Packet read() throws CaptureException, InterruptedException {
         return session.packets().take();
     }
 
@@ -54,7 +55,7 @@ final class MacCompressedSession implements CompressedCaptureSession {
     }
 
     @Override
-    public void close() {
+    public void close() throws CaptureException {
         session.packets().close();
         session.close();
     }

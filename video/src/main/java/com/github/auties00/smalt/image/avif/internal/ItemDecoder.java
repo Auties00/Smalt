@@ -64,7 +64,8 @@ final class ItemDecoder {
      *                                      requested layer
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    Av1Picture decodeItem(HeifProperty.Av1Configuration config, byte[] payload, int operatingPoint, int layer) {
+    Av1Picture decodeItem(HeifProperty.Av1Configuration config, byte[] payload, int operatingPoint, int layer)
+            throws MediaException {
         context.reset();
         context.operatingPoint(operatingPoint);
         var selectsLayer = layer != HeifProperty.LayerSelector.ALL_LAYERS;
@@ -108,7 +109,7 @@ final class ItemDecoder {
      * @throws MediaException.Malformed     if the sample is corrupt
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    Av1Picture decodeSample(byte[] config, byte[] payload) {
+    Av1Picture decodeSample(byte[] config, byte[] payload) throws MediaException {
         if (!configured) {
             configured = true;
             if (config != null && config.length > 4) {

@@ -41,7 +41,8 @@ final class ImageFiles {
      * @throws MediaException.Malformed if the structure is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ImageFile open(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    static ImageFile open(MediaSource source, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         var format = Images.detect(source)
                 .orElseThrow(() -> new MediaException.Unsupported.Feature("unknown",
                         "the input is not a recognized image"));
@@ -73,7 +74,7 @@ final class ImageFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static byte[] read(MediaSource source, long position, long length, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         LimitChecks.checkAllocation(limits, length);
         if (position < 0 || position + length > source.size()) {
             throw new MediaException.Malformed("range " + position + "+" + length + " runs past the end of the "
@@ -132,7 +133,7 @@ final class ImageFiles {
      * @param limits the bounds of the superbox
      * @return the superbox, or {@code null} when the range does not start with a well-formed one
      */
-    static JumbfBox jumbf(byte[] data, int offset, int length, MediaLimits limits) {
+    static JumbfBox jumbf(byte[] data, int offset, int length, MediaLimits limits) throws MediaException {
         try {
             if (!JumbfBox.SUPERBOX.equals(JumbfBox.type(data, offset))) {
                 return null;
@@ -156,7 +157,7 @@ final class ImageFiles {
      * @return the superbox in a list, or an empty list when the data is {@code null} or does not
      * start with a well-formed superbox of type {@link C2paManifestStore#TYPE}
      */
-    static List<JumbfBox> c2pa(byte[] data, int offset, int length, MediaLimits limits) {
+    static List<JumbfBox> c2pa(byte[] data, int offset, int length, MediaLimits limits) throws MediaException {
         var box = data == null ? null : jumbf(data, offset, length, limits);
         return box == null || !box.type().equals(C2paManifestStore.TYPE) ? List.of() : List.of(box);
     }
@@ -169,7 +170,7 @@ final class ImageFiles {
      * @return the superbox in a list, or an empty list when the data is {@code null} or does not
      * start with a well-formed superbox of type {@link C2paManifestStore#TYPE}
      */
-    static List<JumbfBox> c2pa(byte[] data, MediaLimits limits) {
+    static List<JumbfBox> c2pa(byte[] data, MediaLimits limits) throws MediaException {
         return data == null ? List.of() : c2pa(data, 0, data.length, limits);
     }
 
@@ -182,7 +183,8 @@ final class ImageFiles {
      * @return the plan that copies the file, when the edit changes nothing
      * @throws MediaException.Unsupported if the edit changes anything
      */
-    static EditPlan readOnly(ImageFormat format, MediaSource source, Resolved target) {
+    static EditPlan readOnly(ImageFormat format, MediaSource source, Resolved target)
+            throws MediaException.Unsupported.Feature {
         if (!target.keepsAll()) {
             var name = format.name().toLowerCase(Locale.ROOT);
             throw new MediaException.Unsupported.Feature(name, "the metadata of " + name + " files cannot be edited");

@@ -155,7 +155,8 @@ final class TrackEncryptor {
     private int pairCount;
     private int pendingClear;
 
-    private TrackEncryptor(CommonEncryption options, MuxTrack track, SecureRandom random, boolean progressive) {
+    private TrackEncryptor(CommonEncryption options, MuxTrack track, SecureRandom random, boolean progressive)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         this.options = options;
         this.scheme = TrackEncryption.scheme(options.scheme());
         this.trackId = track.track.id();
@@ -235,7 +236,8 @@ final class TrackEncryptor {
      * @return the encryptor, or {@code null} for a text or data track
      * @throws MediaException.Unsupported if the track is H.264 or HEVC video without its decoder configuration
      */
-    static TrackEncryptor of(CommonEncryption options, MuxTrack track, SecureRandom random, boolean progressive) {
+    static TrackEncryptor of(CommonEncryption options, MuxTrack track, SecureRandom random, boolean progressive)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         return switch (track.kind()) {
             case AUDIO, VIDEO -> new TrackEncryptor(options, track, random, progressive);
             default -> null;
@@ -280,7 +282,8 @@ final class TrackEncryptor {
      * @throws MediaException.CapacityExceeded if the sample needs so many subsamples that its auxiliary information
      * exceeds the 255 bytes a {@code saiz} box describes
      */
-    byte[] encrypt(byte[] data, int offset, int length, long micros, Encrypted result) {
+    byte[] encrypt(byte[] data, int offset, int length, long micros, Encrypted result)
+            throws MediaException.CapacityExceeded, MediaException.Malformed {
         var out = Arrays.copyOfRange(data, offset, offset + length);
         int[] map = null;
         if (lengthSize > 0) {
@@ -327,7 +330,7 @@ final class TrackEncryptor {
      * @throws MediaException.CapacityExceeded if its auxiliary information exceeds the 255 bytes a {@code saiz} box
      * describes
      */
-    void store(int length, SampleEncryption encryption, Encrypted result) {
+    void store(int length, SampleEncryption encryption, Encrypted result) throws MediaException.CapacityExceeded {
         if (encryption == null) {
             result.iv = new byte[0];
             result.subsamples = null;
@@ -423,7 +426,7 @@ final class TrackEncryptor {
      * Divides a length-prefixed H.264 or HEVC sample into subsamples: slices are protected after their slice
      * header, every other NAL unit stays clear.
      */
-    private int[] subsamples(byte[] sample) {
+    private int[] subsamples(byte[] sample) throws MediaException.Malformed {
         startMap();
         var position = 0;
         while (position < sample.length) {

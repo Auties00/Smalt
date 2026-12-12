@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.io.FourCc;
 
@@ -34,7 +35,7 @@ public record LevelAssignment(int level, long trackId, boolean padding, int assi
      * @param leva the payload
      * @return the entries, in box order
      */
-    static List<LevelAssignment> parseAll(BoxCursor leva) {
+    static List<LevelAssignment> parseAll(BoxCursor leva) throws MediaException.Malformed {
         var levels = new ArrayList<LevelAssignment>();
         if (leva.remaining() < 5) {
             return levels;

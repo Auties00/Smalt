@@ -143,7 +143,7 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
     }
 
     @Override
-    public void write(YuvPicture picture) {
+    public void write(YuvPicture picture) throws CaptureException {
         VirtualFrames.check(picture, width, height);
         lock.lock();
         try (var arena = Arena.ofConfined()) {
@@ -177,7 +177,7 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
      * @param picture the picture, checked
      * @throws CaptureException if the buffer cannot be locked or has no memory
      */
-    private void fill(MemorySegment pixelBuffer, YuvPicture picture) {
+    private void fill(MemorySegment pixelBuffer, YuvPicture picture) throws CaptureException.DeviceFailure {
         if (!CoreMediaIo.lockForWriting(pixelBuffer)) {
             throw new CaptureException.DeviceFailure("CVPixelBufferLockBaseAddress", "CVPixelBufferLockBaseAddress failed");
         }
@@ -211,7 +211,7 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
      * @param pixelBuffer the pixel buffer
      * @throws CaptureException if the sample buffer cannot be made or enqueued
      */
-    private void enqueue(Arena arena, MemorySegment pixelBuffer) {
+    private void enqueue(Arena arena, MemorySegment pixelBuffer) throws CaptureException {
         var descriptionOut = arena.allocate(ADDRESS);
         var status = CoreMediaIo.createFormat(pixelBuffer, descriptionOut);
         if (status != CoreMediaIo.SUCCESS) {
@@ -245,7 +245,7 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
      * @return the plane
      * @throws CaptureException if it has no memory
      */
-    private static CoreVideo.Plane writable(CoreVideo.Plane plane) {
+    private static CoreVideo.Plane writable(CoreVideo.Plane plane) throws CaptureException.DeviceFailure {
         if (!plane.readable()) {
             throw new CaptureException.DeviceFailure("CVPixelBufferGetBaseAddress", "a new pixel buffer has no memory");
         }

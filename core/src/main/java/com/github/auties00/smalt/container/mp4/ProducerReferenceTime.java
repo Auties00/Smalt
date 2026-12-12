@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 
 import java.time.Instant;
@@ -78,7 +79,7 @@ public record ProducerReferenceTime(long trackId, long ntpTimestamp, long mediaT
      * @param body the payload
      * @return the reference time, or {@code null} for a truncated box
      */
-    static ProducerReferenceTime parse(BoxCursor body) {
+    static ProducerReferenceTime parse(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 20) {
             return null;
         }

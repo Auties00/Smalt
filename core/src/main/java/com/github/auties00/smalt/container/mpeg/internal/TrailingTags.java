@@ -620,7 +620,7 @@ public final class TrailingTags {
      */
     public static void readMetadata(Tail tail, List<Region> located, List<Region> regions,
                                     Map<String, String> metadata, Annotations annotations, Id3v2.Merge merge)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var limit = annotations != null ? MAX_PARSED_PICTURE_TAG : MAX_PARSED_TAG;
         for (var region : located) {
             var bytes = readRegion(tail, region, limit);
@@ -666,7 +666,8 @@ public final class TrailingTags {
      * @param metadata receives the fields not present yet
      * @param annotations receives the pictures when it holds none, or {@code null}
      */
-    private static void readApe(byte[] bytes, Map<String, String> metadata, Annotations annotations) {
+    private static void readApe(byte[] bytes, Map<String, String> metadata, Annotations annotations)
+            throws MediaException.Malformed {
         ApeTag tag;
         try {
             tag = ApeTag.parse(bytes, MediaLimits.DEFAULT);

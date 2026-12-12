@@ -122,7 +122,8 @@ final class CompressedBoxes {
      * @throws MediaException.Malformed if the payload is not a gzip stream
      * @throws MediaException.LimitExceeded if the box it replaces is larger than the byte limit
      */
-    static byte[] inflate(byte[] compressed, String type, MediaLimits limits) {
+    static byte[] inflate(byte[] compressed, String type, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         try (var input = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
             var output = new ByteArrayOutputStream((int) Math.min(compressed.length * 4L, 1 << 20));
             var buffer = new byte[8192];

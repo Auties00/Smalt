@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp9;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -8,6 +9,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.YuvConverter;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 
 /**
  * Converts pictures to the representation a VP9 stream of given options codes: its chroma
@@ -69,7 +71,13 @@ final class Vp9Pictures {
         if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == format && sameSamples(yuv.color(), color)) {
             return yuv;
         }
-        return converter.convert(picture);
+        try {
+            return converter.convert(picture);
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
+        }
     }
 
     /**
@@ -84,10 +92,17 @@ final class Vp9Pictures {
         if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == format && sameSamples(yuv.color(), color)) {
             return yuv;
         }
-        if (picture instanceof Yuv16Picture yuv && yuv.chromaFormat() == format && sameSamples(yuv.color(), color)) {
-            return ImageOps.toBitDepth(yuv, bitDepth);
+        try {
+            if (picture instanceof Yuv16Picture yuv && yuv.chromaFormat() == format
+                    && sameSamples(yuv.color(), color)) {
+                return ImageOps.toBitDepth(yuv, bitDepth);
+            }
+            return ImageOps.toYuv16(picture, format, color, bitDepth);
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
         }
-        return ImageOps.toYuv16(picture, format, color, bitDepth);
     }
 
     /**

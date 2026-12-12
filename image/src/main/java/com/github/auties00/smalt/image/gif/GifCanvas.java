@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.gif;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 
@@ -126,7 +127,7 @@ final class GifCanvas {
      *                                                                       buffer exceeds the
      *                                                                       limits
      */
-    boolean draw(GifFrame frame) {
+    boolean draw(GifFrame frame) throws MediaException.Malformed, MediaException.LimitExceeded {
         var total = begin(frame);
         if (total == 0) {
             return true;

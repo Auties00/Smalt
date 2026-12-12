@@ -137,7 +137,8 @@ final class PulseStream implements DeviceEngine, Runnable {
      * @throws CaptureException if the server refuses the stream
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openCapture(AudioDevice device, String source, int rate, int channels, AudioStreamOptions options) throws InterruptedException {
+    static AudioCaptureSession openCapture(AudioDevice device, String source, int rate, int channels, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return start(new PulseStream(false, device, source, rate, channels, options)).captureSession;
     }
 
@@ -154,14 +155,14 @@ final class PulseStream implements DeviceEngine, Runnable {
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     static AudioPlaybackSession openPlayback(AudioDevice.Output device, String sink, int rate, int channels,
-                                             AudioStreamOptions options) throws InterruptedException {
+                                             AudioStreamOptions options) throws CaptureException, InterruptedException {
         return start(new PulseStream(true, device, sink, rate, channels, options)).playbackSession;
     }
 
     /**
      * Starts the thread and waits until the stream is open.
      */
-    private static PulseStream start(PulseStream stream) throws InterruptedException {
+    private static PulseStream start(PulseStream stream) throws CaptureException, InterruptedException {
         if (!Pulse.available()) {
             throw new CaptureException.Unsupported("pulseaudio", "libpulse.so.0 or libpulse-simple.so.0 is not installed");
         }
@@ -213,7 +214,7 @@ final class PulseStream implements DeviceEngine, Runnable {
     /**
      * Opens the blocking stream and creates the session.
      */
-    private void open() {
+    private void open() throws CaptureException {
         plan = StreamPlan.resolve(options, nativeRate, nativeChannels);
         var frameBytes = plan.channels() * AudioSampleFormat.FLOAT32.bytes();
         var bufferBytes = (int) Math.min(Integer.MAX_VALUE / 2, (playback
@@ -236,7 +237,7 @@ final class PulseStream implements DeviceEngine, Runnable {
     /**
      * Records periods until the session stops.
      */
-    private void capture(Arena arena) {
+    private void capture(Arena arena) throws CaptureException {
         var session = captureSession;
         var channels = plan.channels();
         var chunk = plan.periodFrames();
@@ -258,7 +259,7 @@ final class PulseStream implements DeviceEngine, Runnable {
     /**
      * Plays periods until the session stops.
      */
-    private void play(Arena arena) {
+    private void play(Arena arena) throws CaptureException {
         var session = playbackSession;
         var channels = plan.channels();
         var chunk = plan.periodFrames();

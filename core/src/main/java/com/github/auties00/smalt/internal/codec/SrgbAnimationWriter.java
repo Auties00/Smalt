@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.color.ColorTransform;
@@ -46,12 +47,14 @@ public final class SrgbAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void write(RgbaPicture picture, long durationMicros) throws IOException, InterruptedException {
+    public void write(RgbaPicture picture, long durationMicros) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         writer.write(converter.convert(Objects.requireNonNull(picture, "picture")), durationMicros);
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         writer.finish();
     }
 

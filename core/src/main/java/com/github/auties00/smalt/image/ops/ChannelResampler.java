@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
@@ -42,7 +43,8 @@ final class ChannelResampler {
      * @return the resampled picture, of the source's type and layout
      */
     static ChannelPicture resample(ChannelPicture picture, Resampler.Window windowX, Resampler.Window windowY,
-                                   int outWidth, int outHeight, ResizeFilter filter) {
+                                   int outWidth, int outHeight, ResizeFilter filter)
+            throws MediaException.CapacityExceeded {
         var channels = picture.channelCount();
         OpChecks.checkArray((long) outWidth * outHeight * channels);
         var out = ChannelOps.allocateLike(picture, outWidth, outHeight, picture.layout());

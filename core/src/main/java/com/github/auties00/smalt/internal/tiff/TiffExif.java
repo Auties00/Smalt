@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -59,7 +60,7 @@ public final class TiffExif {
      * @param offset the index of its byte order mark
      * @return the orientation
      */
-    public static Orientation orientation(byte[] data, int offset) {
+    public static Orientation orientation(byte[] data, int offset) throws MediaException.Unsupported.Feature {
         var header = TiffHeader.parse(data, offset, data.length - offset);
         if (header == null || header.big()) {
             return Orientation.NORMAL;
@@ -110,7 +111,7 @@ public final class TiffExif {
      * @param offset the index of its byte order mark
      * @return the density, or {@code null} when none is recorded
      */
-    public static PixelDensity density(byte[] data, int offset) {
+    public static PixelDensity density(byte[] data, int offset) throws MediaException.Unsupported.Feature {
         var header = TiffHeader.parse(data, offset, data.length - offset);
         if (header == null || header.big()) {
             return null;

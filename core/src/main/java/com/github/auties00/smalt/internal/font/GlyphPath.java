@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Arrays;
 
 /**
@@ -250,7 +251,8 @@ public final class GlyphPath {
      * @param tolerance the largest distance between a curve and its lines, in mapped units, positive
      * @param lines receives each line
      */
-    public void flatten(double[] matrix, double tolerance, GlyphOutline.LineSink lines) {
+    public void flatten(double[] matrix, double tolerance, GlyphOutline.LineSink lines)
+            throws MediaException.LimitExceeded {
         var at = 0;
         var startX = 0.0;
         var startY = 0.0;
@@ -397,7 +399,7 @@ public final class GlyphPath {
      * Splits a quadratic segment into lines.
      */
     private static void quadratic(double x0, double y0, double cx, double cy, double x1, double y1, double tolerance,
-                                  GlyphOutline.LineSink lines) {
+                                  GlyphOutline.LineSink lines) throws MediaException.LimitExceeded {
         var deviation = StrictMath.hypot(x0 - 2 * cx + x1, y0 - 2 * cy + y1) / 4;
         var segments = segments(deviation, tolerance);
         var previousX = x0;
@@ -417,7 +419,8 @@ public final class GlyphPath {
      * Splits a cubic segment into lines.
      */
     private static void cubic(double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1,
-                              double y1, double tolerance, GlyphOutline.LineSink lines) {
+                              double y1, double tolerance, GlyphOutline.LineSink lines)
+            throws MediaException.LimitExceeded {
         // the distance from a cubic to its chord is at most 3/4 of the largest second difference
         var deviation = 0.75 * Math.max(StrictMath.hypot(x0 - 2 * c1x + c2x, y0 - 2 * c1y + c2y),
                 StrictMath.hypot(c1x - 2 * c2x + x1, c1y - 2 * c2y + y1));

@@ -145,7 +145,8 @@ final class TopLevelScan {
      * @throws MediaException.Malformed if the source does not start with a box header
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static TopLevelScan scan(MediaSource source, boolean stopEarly) throws IOException, InterruptedException {
+    static TopLevelScan scan(MediaSource source, boolean stopEarly) throws IOException, MediaException.Malformed,
+            InterruptedException {
         return scan(source, stopEarly, 0);
     }
 
@@ -165,7 +166,7 @@ final class TopLevelScan {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static TopLevelScan scan(MediaSource source, boolean stopEarly, long budget) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, InterruptedException {
         var scan = new TopLevelScan();
         scan.budget = budget > 0 ? budget : -1;
         var size = source.size();

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.aac.internal;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.AacRates;
 
 import java.util.ArrayList;
@@ -53,7 +54,8 @@ public record EncoderLayout(int channelConfiguration, ProgramConfig programConfi
      * @return the coding, or empty when neither a channel configuration nor a program config
      * element expresses the layout
      */
-    public static Optional<EncoderLayout> of(ChannelLayout layout, int sampleRate) {
+    public static Optional<EncoderLayout> of(ChannelLayout layout, int sampleRate) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var wanted = sorted(layout.speakers());
         for (var configuration : CONFIGURATIONS) {
             var mapping = ChannelMapping.ofConfiguration(configuration, MediaLimits.DEFAULT);

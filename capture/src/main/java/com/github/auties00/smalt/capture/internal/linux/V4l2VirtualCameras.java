@@ -46,7 +46,7 @@ final class V4l2VirtualCameras {
      * @return the virtual cameras in node order
      * @throws CaptureException if {@code /dev} cannot be listed
      */
-    static List<VirtualCamera> list() {
+    static List<VirtualCamera> list() throws CaptureException.DeviceFailure {
         var stableIds = V4l2Cameras.stableIds();
         var posix = new Posix();
         var cameras = new ArrayList<VirtualCamera>();
@@ -110,7 +110,8 @@ final class V4l2VirtualCameras {
      * @throws CaptureException if the node cannot be opened, or another process feeds it
      * @throws CaptureException.Unsupported if the node is not a loopback output or refuses the format
      */
-    static VirtualCameraSession open(VirtualCamera camera, int width, int height, Rational frameRate) {
+    static VirtualCameraSession open(VirtualCamera camera, int width, int height, Rational frameRate)
+            throws CaptureException {
         var path = V4l2Cameras.nodePath(camera.id());
         var posix = new Posix();
         var fd = posix.open(path, Posix.O_RDWR | Posix.O_NONBLOCK | Posix.O_CLOEXEC);

@@ -275,7 +275,8 @@ public final class BmpEncoder {
          *
          * @param sink the output
          */
-        void write(MediaSink sink) throws IOException, InterruptedException {
+        void write(MediaSink sink) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+                InterruptedException {
             var width = picture.width();
             var height = picture.height();
             if (bitCount <= 8) {
@@ -390,7 +391,7 @@ public final class BmpEncoder {
         /**
          * Builds the color table and the index of every pixel.
          */
-        private void quantize() {
+        private void quantize() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var opaque = RgbaPicture.of(picture.width(), picture.height(), picture.stride(), picture.pixels(), false);
             var quantized = ImageQuantization.quantize(opaque, QuantizeOptions.builder().colors(1 << bitCount)
                     .method(options.method()).dithering(options.dithering()).build());
@@ -487,7 +488,7 @@ public final class BmpEncoder {
          *
          * @return the encoded rows
          */
-        private byte[] runLength() {
+        private byte[] runLength() throws MediaException.CapacityExceeded {
             var width = picture.width();
             var height = picture.height();
             var out = new Output(width * height / 2 + height * 4 + 16);
@@ -511,7 +512,7 @@ public final class BmpEncoder {
          * @param base the index of the row's first pixel in {@link #indices}
          * @param width the number of pixels
          */
-        private void encodeRle8(Output out, int base, int width) {
+        private void encodeRle8(Output out, int base, int width) throws MediaException.CapacityExceeded {
             var x = 0;
             while (x < width) {
                 var value = indices[base + x];
@@ -556,7 +557,7 @@ public final class BmpEncoder {
          * @param base the index of the row's first pixel in {@link #indices}
          * @param width the number of pixels
          */
-        private void encodeRle4(Output out, int base, int width) {
+        private void encodeRle4(Output out, int base, int width) throws MediaException.CapacityExceeded {
             var x = 0;
             while (x < width) {
                 var run = alternating(base, x, width);
@@ -632,7 +633,7 @@ public final class BmpEncoder {
          *
          * @param value the byte, in its low 8 bits
          */
-        void add(int value) {
+        void add(int value) throws MediaException.CapacityExceeded {
             if (length == data.length) {
                 if (data.length >= Integer.MAX_VALUE - 16) {
                     throw new MediaException.CapacityExceeded("the run-length encoded pixels exceed the largest Java array");

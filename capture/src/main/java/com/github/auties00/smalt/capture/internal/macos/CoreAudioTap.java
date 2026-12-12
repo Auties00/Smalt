@@ -251,7 +251,8 @@ final class CoreAudioTap implements DeviceEngine {
      * @throws CaptureException if no device has the UID or the tap cannot be created
      * @throws CaptureException.Unsupported if the options ask for the exclusive mode
      */
-    static AudioCaptureSession open(AudioDevice.Output device, AudioStreamOptions options) {
+    static AudioCaptureSession open(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException {
         if (options.shareMode() != AudioShareMode.SHARED) {
             throw new CaptureException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
@@ -274,7 +275,8 @@ final class CoreAudioTap implements DeviceEngine {
      * @throws CaptureException if the default output is gone or the tap cannot be created
      */
     static AudioCaptureSession openProcesses(AudioDevice.Output device, AudioDevice.Output output, int[] processes,
-                                             boolean include, AudioStreamOptions options) {
+                                             boolean include, AudioStreamOptions options)
+            throws CaptureException {
         var object = CoreAudioDevices.resolve(output.id());
         if (object == 0) {
             throw new CaptureException.DeviceUnavailable("cannot open the audio device " + output.name() + ": no such device");
@@ -289,7 +291,8 @@ final class CoreAudioTap implements DeviceEngine {
      * @param options the stream options
      * @return its session
      */
-    private static AudioCaptureSession start(CoreAudioTap stream, AudioStreamOptions options) {
+    private static AudioCaptureSession start(CoreAudioTap stream, AudioStreamOptions options)
+            throws CaptureException {
         try {
             stream.start(options);
         } catch (Throwable failure) {
@@ -304,7 +307,7 @@ final class CoreAudioTap implements DeviceEngine {
      *
      * @param options the stream options
      */
-    private void start(AudioStreamOptions options) {
+    private void start(AudioStreamOptions options) throws CaptureException {
         var name = NAME_PREFIX + UUID.randomUUID();
         var pool = ObjC.pushPool();
         try {
@@ -380,7 +383,7 @@ final class CoreAudioTap implements DeviceEngine {
      *
      * @param name the tap's name
      */
-    private void createTap(String name) {
+    private void createTap(String name) throws CaptureException {
         var deviceUid = CoreFoundation.createString(uid);
         var label = CoreFoundation.createString(name);
         var description = MemorySegment.NULL;
@@ -417,7 +420,7 @@ final class CoreAudioTap implements DeviceEngine {
      *
      * @param name the device's name and identifier
      */
-    private void createAggregate(String name) {
+    private void createAggregate(String name) throws CaptureException {
         var tapUid = CoreAudio.stringProperty(tap, CoreAudio.TAP_UID);
         if (tapUid == null) {
             throw new CaptureException.DeviceFailure("AudioObjectGetPropertyData(TapUID)",

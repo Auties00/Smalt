@@ -60,7 +60,7 @@ final class PictureItems {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static CodedFrame decode(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         if (!item.isLocated()) {
             throw new MediaException.Malformed(FORMAT + ": item " + item.id() + " has no data");
         }
@@ -109,7 +109,7 @@ final class PictureItems {
      * @param limits the bounds of the picture
      * @return the decoded picture
      */
-    private static PictureTile jpeg(byte[] data, HeifItem item, MediaLimits limits) throws IOException,
+    private static PictureTile jpeg(byte[] data, HeifItem item, MediaLimits limits) throws IOException, MediaException,
             InterruptedException {
         var configuration = item.property(HeifProperty.JpegConfiguration.class);
         if (configuration != null && configuration.prefix().length > 0) {

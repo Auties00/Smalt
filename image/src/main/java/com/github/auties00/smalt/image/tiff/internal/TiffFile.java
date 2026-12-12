@@ -74,7 +74,8 @@ public final class TiffFile {
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private TiffFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private TiffFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
         this.source = source;
         this.input = TiffInput.of(source);
         this.size = source.size();
@@ -119,7 +120,8 @@ public final class TiffFile {
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffFile open(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    public static TiffFile open(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
         return new TiffFile(source, limits);
     }
 
@@ -132,7 +134,8 @@ public final class TiffFile {
      * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private TiffHeader readHeader() throws IOException, InterruptedException {
+    private TiffHeader readHeader() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            InterruptedException {
         var bytes = new byte[TiffHeader.BIG_SIZE];
         var available = readAvailable(0, bytes, 0, bytes.length);
         if (available < TiffHeader.SIZE) {
@@ -196,7 +199,8 @@ public final class TiffFile {
      * @throws MediaException.LimitExceeded if the directory has more than {@link MediaLimits#maxEntries()} entries
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public TiffDirectory readDirectory(long offset) throws IOException, InterruptedException {
+    public TiffDirectory readDirectory(long offset) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         if (offset < TiffHeader.SIZE) {
             throw new MediaException.Malformed("TIFF directory offset " + offset + " is out of bounds");
         }
@@ -231,7 +235,8 @@ public final class TiffFile {
      * @throws MediaException.LimitExceeded if the block exceeds the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] readBlock(long position, long length) throws IOException, InterruptedException {
+    public byte[] readBlock(long position, long length) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         if (length < 0 || position < 0) {
             throw new MediaException.Malformed("invalid TIFF data block at " + position + " of " + length + " bytes");
         }

@@ -343,7 +343,7 @@ public final class Thumbnails {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static long measureDuration(MediaSource source, int trackId, ThumbnailOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         if (ForwardOnlySource.isForwardOnly(source)) {
             throw new MediaException.Unsupported.Feature("unknown duration",
                     "the video declares no duration, and a source"
@@ -397,7 +397,8 @@ public final class Thumbnails {
      * @return the end of the last frame of the track read, in microseconds, or {@code -1} when no
      * packet of the track read has a timestamp
      */
-    private static long lastFrameEnd(Demuxer demuxer, Track track) throws IOException, InterruptedException {
+    private static long lastFrameEnd(Demuxer demuxer, Track track) throws IOException, MediaException,
+            InterruptedException {
         var timeBase = track.timeBase();
         var timed = Long.MIN_VALUE;
         var last = Long.MIN_VALUE;
@@ -436,7 +437,8 @@ public final class Thumbnails {
      * @param demuxer the demuxer, which can seek
      * @param micros the time in microseconds
      */
-    private static boolean readsAfterSeek(Demuxer demuxer, long micros) throws IOException, InterruptedException {
+    private static boolean readsAfterSeek(Demuxer demuxer, long micros) throws IOException, MediaException,
+            InterruptedException {
         demuxer.seek(micros);
         return demuxer.read() != null;
     }
@@ -452,7 +454,8 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the video cannot seek and
      * {@link ThumbnailOptions#bestFrame()} examines frames up to or past the time of the next picture
      */
-    static void checkForwardReading(boolean seekable, int count, long durationMicros, ThumbnailOptions options) {
+    static void checkForwardReading(boolean seekable, int count, long durationMicros, ThumbnailOptions options)
+            throws MediaException.Unsupported.Feature {
         if (count > 1 && !seekable && options.bestFrame() && durationMicros / count <= BEST_FRAME_WINDOW) {
             throw new MediaException.Unsupported.Feature("seek", "this video cannot seek back to the time of the next"
                     + " picture after choosing a representative frame");
@@ -472,7 +475,7 @@ public final class Thumbnails {
      * @return the thumbnail
      */
     private static Thumbnail video(VideoReader reader, long micros, long duration, MediaSource source,
-                                   ThumbnailOptions options) throws IOException, InterruptedException {
+                                   ThumbnailOptions options) throws IOException, MediaException, InterruptedException {
         var track = reader.track();
         var sampleAspect = VideoConfigs.sampleAspect(track);
         var timeBase = track.timeBase();
@@ -551,7 +554,7 @@ public final class Thumbnails {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static Thumbnail lastFrame(VideoReader reader, long micros, boolean forwardOnly, ThumbnailOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         if (forwardOnly) {
             throw new MediaException.Unsupported.Feature("seek",
                     "the video ends before its declared duration, and a source"
@@ -602,7 +605,7 @@ public final class Thumbnails {
      * @return the frame, or {@code null} at the end
      */
     private static VideoFrame nextFrame(VideoReader reader, long target, SkippedFrame skipped)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var timeBase = reader.track().timeBase();
         while (true) {
             var frame = reader.read();
@@ -661,7 +664,7 @@ public final class Thumbnails {
      * @return the thumbnail
      */
     private static Thumbnail image(MediaSource source, long micros, ThumbnailOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var decoderOptions = ImageDecoderOptions.builder().limits(options.limits()).build();
         var info = Images.probe(source);
         if (info.animated()) {
@@ -697,7 +700,7 @@ public final class Thumbnails {
      * @param options the limits applied while reading the animation
      */
     private static long animationDuration(MediaSource source, ThumbnailOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         if (!Images.probe(source).animated()) {
             return 0;
         }
@@ -722,7 +725,9 @@ public final class Thumbnails {
      * @return the thumbnail picture
      * @throws MediaException.LimitExceeded if the thumbnail of a stretched picture exceeds the options' limits
      */
-    static RgbaPicture finish(Picture picture, Orientation orientation, Rational sampleAspect, ThumbnailOptions options) {
+    static RgbaPicture finish(Picture picture, Orientation orientation, Rational sampleAspect, ThumbnailOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   MediaException.Malformed {
         var applied = options.upright() ? orientation : Orientation.NORMAL;
         var source = picture;
         picture = switch (picture) {

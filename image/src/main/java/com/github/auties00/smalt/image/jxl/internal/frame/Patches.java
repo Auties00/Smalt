@@ -102,7 +102,7 @@ public record Patches(List<PatchRef> refs) {
      * @return the patches
      * @throws MediaException.Malformed if the dictionary is invalid or too large
      */
-    public static Patches read(JxlBitReader br, ImageHeader image, FrameHeader frame) {
+    public static Patches read(JxlBitReader br, ImageHeader image, FrameHeader frame) throws MediaException.Malformed {
         var numExtra = image.extraChannels().size();
         var alphaChannels = new ArrayList<Integer>();
         for (var i = 0; i < numExtra; i++) {

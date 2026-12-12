@@ -96,7 +96,7 @@ public final class VideoEventHub {
      * @throws InterruptedException if the thread is interrupted while the watch starts; the listener is then not
      * registered
      */
-    public void add(VideoDeviceListener listener) throws InterruptedException {
+    public void add(VideoDeviceListener listener) throws CaptureException, InterruptedException {
         Objects.requireNonNull(listener, "listener");
         synchronized (lock) {
             if (watch == null) {
@@ -156,7 +156,7 @@ public final class VideoEventHub {
     /**
      * Starts the dispatch thread and the watch; called with the lock held.
      */
-    private void start() throws InterruptedException {
+    private void start() throws CaptureException, InterruptedException {
         var events = new LinkedBlockingQueue<>();
         var thread = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(() -> dispatch(events));
         thread.start();

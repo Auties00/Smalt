@@ -88,7 +88,8 @@ final class JxlFile implements ImageFile {
      * @throws MediaException.LimitExceeded if the file exceeds the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    JxlFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    JxlFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -104,7 +105,7 @@ final class JxlFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() {
+    public ImageMetadata metadata() throws MediaException {
         var container = codestream.container();
         XmpPacket xmp = null;
         if (container.xmp() != null) {
@@ -141,7 +142,7 @@ final class JxlFile implements ImageFile {
      * @param box a {@code jumb} box, or a {@code brob} box that compresses one
      * @return the superbox, or {@code null} when it is not well formed or its Brotli stream is corrupt
      */
-    private JumbfBox superbox(Box box) {
+    private JumbfBox superbox(Box box) throws MediaException {
         var at = (int) box.offset();
         if (!box.type().equals("brob")) {
             return ImageFiles.jumbf(data, at, (int) box.size(), limits);
@@ -163,7 +164,7 @@ final class JxlFile implements ImageFile {
      * @param box the box tested
      * @return {@code true} for a {@code jumb} box, plain or compressed, of type {@code c2pa}
      */
-    private boolean isC2pa(Box box) {
+    private boolean isC2pa(Box box) throws MediaException {
         if (!box.kind().equals(JumbfBox.SUPERBOX)) {
             return false;
         }
@@ -172,7 +173,7 @@ final class JxlFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) {
+    public EditPlan plan(Resolved target) throws MediaException {
         // removing a profile the codestream does not embed leaves the file as it is
         if (!(target.icc() instanceof ImageMetadataEdit.Change.Keep)
                 && (target.iccProfile() != null || codestream.icc() != null)) {
@@ -283,7 +284,8 @@ final class JxlFile implements ImageFile {
      * @throws MediaException.Unsupported if a changed payload would no longer have the length
      * the reconstruction data records
      */
-    private void checkReconstruction(boolean changeExif, byte[] exifBox, boolean changeXmp, byte[] xmpBox) {
+    private void checkReconstruction(boolean changeExif, byte[] exifBox, boolean changeXmp, byte[] xmpBox)
+            throws MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var jbrd = codestream.container().jbrd();
         if (jbrd == null || (!changeExif && !changeXmp)) {
             return;
@@ -314,7 +316,7 @@ final class JxlFile implements ImageFile {
      * @return the boxes, in file order
      * @throws MediaException.Malformed if a box header is truncated or invalid
      */
-    private List<Box> boxes() {
+    private List<Box> boxes() throws MediaException.Malformed {
         var result = new ArrayList<Box>();
         var offset = 0L;
         while (offset < data.length) {

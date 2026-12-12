@@ -77,7 +77,7 @@ public record HlsVariant(String uri, long bandwidth, OptionalLong averageBandwid
      * @return the variant
      * @throws MediaException.Malformed if a numeric attribute or the resolution is malformed
      */
-    static HlsVariant of(HlsPlaylist.Variant variant) {
+    static HlsVariant of(HlsPlaylist.Variant variant) throws MediaException.Malformed {
         var attributes = variant.attributes();
         var bandwidth = attributes.containsKey("BANDWIDTH") ? number(attributes.get("BANDWIDTH"), "BANDWIDTH") : 0;
         var average = attributes.containsKey("AVERAGE-BANDWIDTH")
@@ -146,7 +146,7 @@ public record HlsVariant(String uri, long bandwidth, OptionalLong averageBandwid
      * @return the number
      * @throws MediaException.Malformed if it is not a non-negative decimal integer
      */
-    private static long number(String text, String what) {
+    private static long number(String text, String what) throws MediaException.Malformed {
         try {
             var value = Long.parseLong(text.strip());
             if (value < 0) {

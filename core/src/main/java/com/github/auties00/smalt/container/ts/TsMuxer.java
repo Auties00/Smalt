@@ -747,7 +747,7 @@ public final class TsMuxer implements Muxer {
      * @throws IllegalArgumentException if a service is named while a declared PID is {@code 0x11}
      * @throws MediaException.CapacityExceeded if a table outgrows its section
      */
-    private void checkTables() {
+    private void checkTables() throws MediaException.CapacityExceeded {
         for (var program : programs) {
             checkSection(programMapBody(program).length);
         }
@@ -804,7 +804,7 @@ public final class TsMuxer implements Muxer {
      * @return the whole section, or {@code null} when no program is named
      * @throws MediaException.CapacityExceeded if the section or a service descriptor outgrows its length
      */
-    private byte[] serviceDescription() {
+    private byte[] serviceDescription() throws MediaException.CapacityExceeded {
         var named = new ArrayList<Program>();
         for (var program : programs) {
             if (names(program.tags != null ? program.tags : tags)) {
@@ -836,7 +836,7 @@ public final class TsMuxer implements Muxer {
      * @param stream the stream to configure from its track
      * @throws IllegalArgumentException if the track's configuration is missing or unusable
      */
-    private void configure(Stream stream) {
+    private void configure(Stream stream) throws MediaException.Malformed {
         var track = stream.track;
         var config = track.codecConfig().orElse(null);
         var video = 0;
@@ -1583,7 +1583,8 @@ public final class TsMuxer implements Muxer {
      *
      * @param all whether to write every queued packet
      */
-    private void drain(boolean all) throws IOException, InterruptedException {
+    private void drain(boolean all) throws IOException, MediaException.CapacityExceeded,
+            MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
         while (true) {
             Stream oldest = null;
             var complete = true;
@@ -1616,7 +1617,8 @@ public final class TsMuxer implements Muxer {
      * @param stream the packet's stream
      * @param packet the packet to write
      */
-    private void emit(Stream stream, Packet packet) throws IOException, InterruptedException {
+    private void emit(Stream stream, Packet packet) throws IOException, MediaException.CapacityExceeded,
+            MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
         var timeBase = stream.track.timeBase();
         var pts = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         var dts = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
@@ -1683,7 +1685,8 @@ public final class TsMuxer implements Muxer {
      * @param packet the frame
      * @param ptsOut the frame's PES presentation time
      */
-    private void gather(Stream stream, Packet packet, long ptsOut) throws IOException, InterruptedException {
+    private void gather(Stream stream, Packet packet, long ptsOut) throws IOException,
+            MediaException.Unsupported.Feature, InterruptedException {
         var frame = audioFrame(stream, packet);
         var limit = stream == stream.program.pcrStream ? Math.min(MAX_AUDIO_TICKS, options.pcrIntervalMicros() * 9 / 100)
                 : MAX_AUDIO_TICKS;
@@ -1725,7 +1728,7 @@ public final class TsMuxer implements Muxer {
      * @param packet the audio packet to frame
      * @return the bytes the PES packet carries for it
      */
-    private byte[] audioFrame(Stream stream, Packet packet) {
+    private byte[] audioFrame(Stream stream, Packet packet) throws MediaException.Unsupported.Feature {
         var newConfig = ConfigChanges.changed(packet, stream.appliedConfig);
         if (newConfig != null && stream.track.codec() == Codec.AAC) {
             configureAac(stream, newConfig);
@@ -1812,7 +1815,8 @@ public final class TsMuxer implements Muxer {
      * @param packet a packet of the stream's track
      * @return the payload
      */
-    private static byte[] videoPayload(Stream stream, Packet packet) {
+    private static byte[] videoPayload(Stream stream, Packet packet) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         return switch (stream.track.codec()) {
             case AV1 -> av1AccessUnit(stream, packet);
             case MPEG4_PART2 -> mpeg4Frame(stream, packet);
@@ -1833,7 +1837,7 @@ public final class TsMuxer implements Muxer {
      * @return the PES payload
      * @throws IllegalArgumentException if an OBU overruns the packet
      */
-    private static byte[] av1AccessUnit(Stream stream, Packet packet) {
+    private static byte[] av1AccessUnit(Stream stream, Packet packet) throws MediaException.Unsupported.Feature {
         var newConfig = ConfigChanges.changed(packet, stream.appliedConfig);
         if (newConfig != null) {
             configureAv1(stream, newConfig);
@@ -1936,7 +1940,7 @@ public final class TsMuxer implements Muxer {
      * @param packet the frame
      * @return the PES payload
      */
-    private static byte[] mpeg4Frame(Stream stream, Packet packet) {
+    private static byte[] mpeg4Frame(Stream stream, Packet packet) throws MediaException.Unsupported.Feature {
         var newConfig = ConfigChanges.changed(packet, stream.appliedConfig);
         if (newConfig != null) {
             stream.parameterSets = newConfig;
@@ -1959,7 +1963,7 @@ public final class TsMuxer implements Muxer {
      * @param packet the frame
      * @return the PES payload
      */
-    private static byte[] mpegVideoFrame(Stream stream, Packet packet) {
+    private static byte[] mpegVideoFrame(Stream stream, Packet packet) throws MediaException.Unsupported.Feature {
         var newConfig = ConfigChanges.changed(packet, stream.appliedConfig);
         if (newConfig != null) {
             stream.parameterSets = newConfig;
@@ -2146,7 +2150,8 @@ public final class TsMuxer implements Muxer {
      * @return the Annex B bytes
      * @throws IllegalArgumentException if a NAL unit length overruns the packet
      */
-    private static byte[] annexB(Stream stream, Packet packet) {
+    private static byte[] annexB(Stream stream, Packet packet) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         var codec = stream.track.codec();
         var newConfig = ConfigChanges.changed(packet, stream.appliedConfig);
         if (newConfig != null) {
@@ -2177,7 +2182,7 @@ public final class TsMuxer implements Muxer {
      * @param config the {@code avcC}, {@code hvcC} or {@code vvcC} record, or {@code null}
      * @return the length prefix size and parameter sets, or {@code null} when the record is missing or truncated
      */
-    private static NalRecords.Parsed parseNalConfig(Codec codec, byte[] config) {
+    private static NalRecords.Parsed parseNalConfig(Codec codec, byte[] config) throws MediaException.Malformed {
         return switch (codec) {
             case HEVC -> NalConfigs.parseHevc(config);
             case VVC -> NalConfigs.parseVvc(config);
@@ -2460,7 +2465,7 @@ public final class TsMuxer implements Muxer {
      * Writes the program association table, the map table of every program and, when a program is named, the service
      * description table.
      */
-    private void writeTables() throws IOException, InterruptedException {
+    private void writeTables() throws IOException, MediaException.CapacityExceeded, InterruptedException {
         var pat = new ByteWriter(8 + 4 * programs.size());
         pat.u16be(TRANSPORT_STREAM_ID);
         pat.u8(0xC1);
@@ -2535,7 +2540,7 @@ public final class TsMuxer implements Muxer {
      * @throws MediaException.CapacityExceeded if the section exceeds the 1021 bytes a PSI section length allows, which
      * the descriptors of many named tracks can reach
      */
-    private static int checkSection(int bodyLength) {
+    private static int checkSection(int bodyLength) throws MediaException.CapacityExceeded {
         var length = bodyLength + 4;
         if (length > MAX_SECTION_LENGTH) {
             throw new MediaException.CapacityExceeded("a PSI section of " + length + " bytes exceeds the "
@@ -2554,7 +2559,7 @@ public final class TsMuxer implements Muxer {
      * @throws MediaException.CapacityExceeded if the section exceeds the 1021 bytes a PSI section length allows, which
      * the descriptors of many named tracks can reach
      */
-    private static byte[] section(int table, byte[] body) {
+    private static byte[] section(int table, byte[] body) throws MediaException.CapacityExceeded {
         var length = checkSection(body.length);
         var section = new byte[3 + body.length + 4];
         section[0] = (byte) table;

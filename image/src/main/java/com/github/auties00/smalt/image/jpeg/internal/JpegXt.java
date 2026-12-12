@@ -265,7 +265,8 @@ public final class JpegXt {
      * @throws MediaException.Unsupported if the file has JPEG XT boxes of a profile or part other than profile B
      * @throws MediaException.LimitExceeded if a layer exceeds the limits
      */
-    public static Hdr decode(byte[] data, MediaLimits limits) {
+    public static Hdr decode(byte[] data, MediaLimits limits)
+            throws MediaException {
         var segments = new ArrayList<Segment>();
         var scanData = headerSegments(data, segments);
         byte[] header = null;
@@ -322,7 +323,7 @@ public final class JpegXt {
      * @param segments receives the segments
      * @return the index of the first scan's entropy-coded data, or {@code data.length} without a scan
      */
-    private static int headerSegments(byte[] data, List<Segment> segments) {
+    private static int headerSegments(byte[] data, List<Segment> segments) throws MediaException.Malformed {
         if (data.length < 2 || (data[0] & 0xFF) != 0xFF || (data[1] & 0xFF) != 0xD8) {
             throw new MediaException.Malformed("not a JPEG stream: no SOI marker");
         }
@@ -368,7 +369,8 @@ public final class JpegXt {
      * @param length the length of the payload, at least 16
      * @param boxes the parts by box type and instance number
      */
-    private static void addBoxPart(byte[] data, int at, int length, Map<Long, List<Part>> boxes) {
+    private static void addBoxPart(byte[] data, int at, int length, Map<Long, List<Part>> boxes)
+            throws MediaException.Malformed {
         var instance = (data[at + 2] & 0xFF) << 8 | (data[at + 3] & 0xFF);
         var sequence = Integer.toUnsignedLong(read32(data, at + 4));
         var boxLength = Integer.toUnsignedLong(read32(data, at + 8));
@@ -444,7 +446,8 @@ public final class JpegXt {
      * @param count the number of segments the parameter segment declares
      * @return the residual image
      */
-    private static byte[] join(byte[] data, Map<Integer, Segment> residuals, int count) {
+    private static byte[] join(byte[] data, Map<Integer, Segment> residuals, int count)
+            throws MediaException.Malformed {
         var size = 0L;
         for (var number = 0; number < count; number++) {
             var segment = residuals.get(number);
@@ -474,7 +477,8 @@ public final class JpegXt {
      * @param limits the resource bounds
      * @return the samples
      */
-    private static Layer layer(byte[] data, int offset, int length, boolean rgb, MediaLimits limits) {
+    private static Layer layer(byte[] data, int offset, int length, boolean rgb, MediaLimits limits)
+            throws MediaException {
         var reader = new JpegReader(data, offset, length, limits);
         var frame = reader.readHeaders();
         reader.checkSupported();
@@ -501,7 +505,8 @@ public final class JpegXt {
      * @param limits the resource bounds
      * @return the output picture
      */
-    private static ChannelFloatPicture output(Layer base, Layer residual, MediaLimits limits) {
+    private static ChannelFloatPicture output(Layer base, Layer residual, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (base.width() != residual.width() || base.height() != residual.height()
                 || base.channels() != residual.channels()) {
             throw new MediaException.Malformed("the residual layer of a JPEG XT file (" + residual.width() + "x"
@@ -523,7 +528,8 @@ public final class JpegXt {
      * @param limits the resource bounds
      * @return the image
      */
-    private static Hdr decodeJpegHdr(byte[] data, byte[] residualImage, String header, MediaLimits limits) {
+    private static Hdr decodeJpegHdr(byte[] data, byte[] residualImage, String header, MediaLimits limits)
+            throws MediaException {
         var values = parseHeader(header);
         var lnMin = values[Field.LN0.ordinal()][0];
         var lnMax = values[Field.LN1.ordinal()][0];
@@ -618,7 +624,7 @@ public final class JpegXt {
      * @return the values by {@link Field} ordinal; vector fields absent from the header are zero, except
      * {@code riq}, which is {@code null}
      */
-    private static float[][] parseHeader(String header) {
+    private static float[][] parseHeader(String header) throws MediaException.Malformed {
         var fields = Field.values();
         var values = new float[fields.length][];
         var parsed = new boolean[fields.length];
@@ -699,7 +705,7 @@ public final class JpegXt {
      * @param tag the field, named in the failure message
      * @return the value
      */
-    private static float number(String text, String tag) {
+    private static float number(String text, String tag) throws MediaException.Malformed {
         for (var index = 0; index < text.length(); index++) {
             var c = text.charAt(index);
             if (!(c >= '0' && c <= '9' || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E')) {
@@ -843,7 +849,8 @@ public final class JpegXt {
      * @param limits the resource bounds
      * @return the image
      */
-    private static Hdr decodeProfileB(byte[] data, Map<Long, List<Part>> boxes, int scanData, MediaLimits limits) {
+    private static Hdr decodeProfileB(byte[] data, Map<Long, List<Part>> boxes, int scanData, MediaLimits limits)
+            throws MediaException {
         var checksum = box(data, boxes, LCHK);
         if (checksum != null) {
             if (checksum.length < 4) {
@@ -992,7 +999,7 @@ public final class JpegXt {
     /**
      * Checks the length of a box of a merging specification box.
      */
-    private static void need(int size, int needed, String what) {
+    private static void need(int size, int needed, String what) throws MediaException.Malformed {
         if (size < needed) {
             throw new MediaException.Malformed("a JPEG XT " + what + " box is truncated");
         }
@@ -1001,7 +1008,7 @@ public final class JpegXt {
     /**
      * {@return the curve of an index, which the merging specification box must define}
      */
-    private static Curve curve(Curve[] curves, int index) {
+    private static Curve curve(Curve[] curves, int index) throws MediaException.Malformed {
         var curve = curves[index];
         if (curve == null) {
             throw new MediaException.Malformed("the JPEG XT merging specification box refers to undefined curve "

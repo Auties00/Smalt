@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Parses the depth representation information SEI message of multiview streams with depth (ITU-T H.264
  * H.13.1.3, {@code payloadType} 50) into the table that maps decoded depth samples to uniformly quantized
@@ -17,7 +19,7 @@ final class DepthRepresentation {
      * @return the 256 entries of {@code DepthLUT}, each from 0 to 255, or {@code null} when the depth samples
      * already represent a uniformly quantized quantity or the message is truncated
      */
-    static int[] parseLut(H264BitReader reader) {
+    static int[] parseLut(H264BitReader reader) throws MediaException.Malformed {
         var allViewsEqual = reader.readFlag();
         var views = allViewsEqual ? 1 : reader.readUe() + 1;
         if (views > 1024) {

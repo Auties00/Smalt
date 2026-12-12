@@ -119,7 +119,8 @@ public final class TimedId3 {
      * @param micros the presentation time, or {@link Packet#NO_TIMESTAMP}
      * @return the sample
      */
-    private static TimedId3 decode(byte[] data, MediaLimits limits, long micros) {
+    private static TimedId3 decode(byte[] data, MediaLimits limits, long micros) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (Id3v2Tag.size(data, 0) < 0) {
             throw new MediaException.Malformed("timed metadata sample does not start with an ID3v2 tag");
         }

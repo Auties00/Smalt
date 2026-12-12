@@ -60,7 +60,8 @@ public final class Sections {
      * @param frame the frame header
      * @throws MediaException.Malformed if a section lies outside the codestream
      */
-    public Sections(byte[] data, int codestreamOffset, int codestreamLength, Toc toc, FrameHeader frame) {
+    public Sections(byte[] data, int codestreamOffset, int codestreamLength, Toc toc, FrameHeader frame)
+            throws MediaException.Malformed {
         this.data = data;
         this.codestreamOffset = codestreamOffset;
         this.codestreamLength = codestreamLength;
@@ -79,7 +80,7 @@ public final class Sections {
      * @param index the section index in logical order
      * @return the reader
      */
-    private JxlBitReader reader(int index) {
+    private JxlBitReader reader(int index) throws MediaException.Malformed {
         var offset = toc.offsets()[index];
         var size = toc.sizes()[index];
         if (offset < 0 || offset + size > codestreamLength) {
@@ -93,7 +94,7 @@ public final class Sections {
      *
      * @return the reader
      */
-    public JxlBitReader lfGlobal() {
+    public JxlBitReader lfGlobal() throws MediaException.Malformed {
         return single != null ? single : reader(0);
     }
 
@@ -103,7 +104,7 @@ public final class Sections {
      * @param lfGroup the LF group index
      * @return the reader
      */
-    public JxlBitReader lfGroup(int lfGroup) {
+    public JxlBitReader lfGroup(int lfGroup) throws MediaException.Malformed {
         return single != null ? single : reader(1 + lfGroup);
     }
 
@@ -112,7 +113,7 @@ public final class Sections {
      *
      * @return the reader
      */
-    public JxlBitReader hfGlobal() {
+    public JxlBitReader hfGlobal() throws MediaException.Malformed {
         return single != null ? single : reader(1 + numLfGroups);
     }
 
@@ -123,7 +124,7 @@ public final class Sections {
      * @param group the group index
      * @return the reader
      */
-    public JxlBitReader passGroup(int pass, int group) {
+    public JxlBitReader passGroup(int pass, int group) throws MediaException.Malformed {
         return single != null ? single : reader(2 + numLfGroups + pass * numGroups + group);
     }
 

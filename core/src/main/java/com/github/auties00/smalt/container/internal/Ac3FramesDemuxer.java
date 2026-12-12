@@ -145,7 +145,8 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no valid sync frame starts the stream
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Ac3FramesDemuxer(MediaSource source) throws IOException, InterruptedException {
+    public Ac3FramesDemuxer(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -158,11 +159,13 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no valid sync frame starts the stream
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Ac3FramesDemuxer(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
+    public Ac3FramesDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this(source, options.limits());
     }
 
-    private Ac3FramesDemuxer(MediaSource input, MediaLimits limits) throws IOException, InterruptedException {
+    private Ac3FramesDemuxer(MediaSource input, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         Objects.requireNonNull(input, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         var inputSize = input.size();
@@ -254,7 +257,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @param limit the largest number of bytes searched
      * @return the offset, or {@code -1} when none is found
      */
-    private long findFrame(long from, long limit) throws IOException, InterruptedException {
+    private long findFrame(long from, long limit) throws IOException, MediaException.Malformed, InterruptedException {
         var position = from;
         var end = from + limit;
         var header = new byte[6];
@@ -293,7 +296,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @param header receives six bytes
      * @return the frame length, or {@code -1} when no valid frame starts there or the input ends
      */
-    private int peekFrame(byte[] header) throws IOException, InterruptedException {
+    private int peekFrame(byte[] header) throws IOException, MediaException.Malformed, InterruptedException {
         var position = reader.position();
         if (reader.remaining(6) < 6) {
             return -1;
@@ -325,7 +328,8 @@ public final class Ac3FramesDemuxer implements Demuxer {
      *
      * @return the unit, or {@code null} when no complete frame starts there
      */
-    private byte[] readUnit() throws IOException, InterruptedException {
+    private byte[] readUnit() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var header = new byte[6];
         var unitStart = reader.position();
         var length = peekFrame(header);
@@ -354,7 +358,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      *
      * @return the number of complete access units
      */
-    private long walk() throws IOException, InterruptedException {
+    private long walk() throws IOException, MediaException.Malformed, InterruptedException {
         var header = new byte[6];
         var count = 0L;
         reader.seek(start);
@@ -450,7 +454,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an AC-3 stream of unknown size cannot seek");
         }
@@ -472,7 +476,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      *
      * @param micros the target in microseconds
      */
-    private void locate(long micros) throws IOException, InterruptedException {
+    private void locate(long micros) throws IOException, MediaException.Malformed, InterruptedException {
         var sampleRate = track.sampleRate();
         var target = Math.max(0, micros) * sampleRate / 1_000_000 / unitSamples;
         if (index != null) {
@@ -522,7 +526,8 @@ public final class Ac3FramesDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var header = new byte[6];
         while (true) {
             if (reader.remaining(6) < 6) {

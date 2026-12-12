@@ -53,7 +53,8 @@ final class DrcLimiter {
      * @param sampleRate the sampling rate
      * @throws MediaException.Malformed if the attack is shorter than one sample
      */
-    DrcLimiter(float attackMs, float releaseMs, float threshold, int channels, int sampleRate) {
+    DrcLimiter(float attackMs, float releaseMs, float threshold, int channels, int sampleRate)
+            throws MediaException.Malformed {
         attack = (int) (attackMs * sampleRate / 1000);
         if (attack < 1) {
             throw new MediaException.Malformed("MPEG-D DRC limiter attack is shorter than one sample");

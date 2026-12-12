@@ -31,7 +31,7 @@ final class Mp4Boxes {
      * @return the boxes in order
      * @throws MediaException.LimitExceeded if the range holds more than {@link MediaLimits#maxEntries()} boxes
      */
-    static List<Box> children(byte[] data, int start, int end, MediaLimits limits) {
+    static List<Box> children(byte[] data, int start, int end, MediaLimits limits) throws MediaException.LimitExceeded {
         var result = new ArrayList<Box>();
         var position = start;
         while (end - position >= 8) {
@@ -91,7 +91,7 @@ final class Mp4Boxes {
      * @param payload the box payload
      * @throws MediaException.CapacityExceeded if the box exceeds 4 GiB
      */
-    static void box(ByteWriter out, String type, byte[] payload) {
+    static void box(ByteWriter out, String type, byte[] payload) throws MediaException.CapacityExceeded {
         var size = 8L + payload.length;
         if (size > 0xFFFFFFFFL) {
             throw new MediaException.CapacityExceeded(type + " box of " + size + " bytes is too large");
@@ -108,7 +108,7 @@ final class Mp4Boxes {
      * @param payload the box payload
      * @return the box
      */
-    static byte[] box(String type, byte[] payload) {
+    static byte[] box(String type, byte[] payload) throws MediaException.CapacityExceeded {
         var out = new ByteWriter(8 + payload.length);
         box(out, type, payload);
         return out.toByteArray();

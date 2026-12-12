@@ -225,7 +225,8 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the input is a hierarchical or JPEG-LS image, or uses the JPG
      * extension marker
      */
-    public JpegFrame readHeaders() {
+    public JpegFrame readHeaders() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         if (firstScan >= 0) {
             return frame();
         }
@@ -252,7 +253,7 @@ public final class JpegReader {
      *
      * @throws MediaException.Malformed if the first scan is not followed by a valid DNL segment
      */
-    private void resolveDnl() {
+    private void resolveDnl() throws MediaException.Malformed, MediaException.LimitExceeded {
         var header = segmentLength(position);
         segments.load(input, position + header, end);
         var at = segments.scanEnd();
@@ -273,7 +274,7 @@ public final class JpegReader {
      * @return {@code true} when positioned just after an SOS marker code, {@code false} at EOI or
      * the end of the input
      */
-    private boolean parseUntilScan() {
+    private boolean parseUntilScan() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         while (true) {
             var marker = nextMarker();
             if (scansDecoded && hasLength(marker) && truncated()) {
@@ -374,7 +375,7 @@ public final class JpegReader {
      * @return the segment length, including the two length bytes
      * @throws MediaException.Malformed if the length is below 2 or runs past the input
      */
-    private int segmentLength(int at) {
+    private int segmentLength(int at) throws MediaException.Malformed {
         if (at + 2 > end) {
             throw new MediaException.Malformed("JPEG segment truncated at offset " + (at - start));
         }
@@ -389,14 +390,14 @@ public final class JpegReader {
     /**
      * Skips the segment at {@link #position}.
      */
-    private void skipSegment() {
+    private void skipSegment() throws MediaException.Malformed {
         position += segmentLength(position);
     }
 
     /**
      * Parses a DQT segment.
      */
-    private void parseDqt() {
+    private void parseDqt() throws MediaException.Malformed {
         var length = segmentLength(position);
         var at = position + 2;
         var limit = position + length;
@@ -424,7 +425,7 @@ public final class JpegReader {
     /**
      * Parses a DHT segment.
      */
-    private void parseDht() {
+    private void parseDht() throws MediaException.Malformed {
         var length = segmentLength(position);
         var at = position + 2;
         var limit = position + length;
@@ -451,7 +452,7 @@ public final class JpegReader {
                 values[i] = input[at + i] & 0xFF;
             }
             at += total;
-            var spec = new HuffmanSpec(bits, values);
+            var spec = HuffmanSpec.parse(bits, values);
             var slot = index & 3;
             if ((index & 0x10) == 0) {
                 dcSpecs[slot] = spec;
@@ -467,7 +468,7 @@ public final class JpegReader {
     /**
      * Parses a DRI segment.
      */
-    private void parseDri() {
+    private void parseDri() throws MediaException.Malformed {
         var length = segmentLength(position);
         if (length != 4) {
             throw new MediaException.Malformed("invalid DRI segment length " + length);
@@ -479,7 +480,7 @@ public final class JpegReader {
     /**
      * Parses a DAC segment.
      */
-    private void parseDac() {
+    private void parseDac() throws MediaException.Malformed {
         var length = segmentLength(position);
         var at = position + 2;
         var limit = position + length;
@@ -510,7 +511,7 @@ public final class JpegReader {
      * Parses a DNL segment outside the DNL lookup of {@link #resolveDnl()}; its value is ignored
      * once the height is known.
      */
-    private void parseDnl() {
+    private void parseDnl() throws MediaException.Malformed {
         var length = segmentLength(position);
         if (length != 4) {
             throw new MediaException.Malformed("invalid DNL segment length " + length);
@@ -523,7 +524,7 @@ public final class JpegReader {
      *
      * @param marker the SOF marker code
      */
-    private void parseSof(int marker) {
+    private void parseSof(int marker) throws MediaException.Malformed {
         if (frame != null) {
             throw new MediaException.Malformed("duplicate JPEG frame header");
         }
@@ -536,7 +537,7 @@ public final class JpegReader {
      * @param marker the marker code
      * @return the frame
      */
-    private JpegFrame parseFrameHeader(int marker) {
+    private JpegFrame parseFrameHeader(int marker) throws MediaException.Malformed {
         var length = segmentLength(position);
         if (length < 8) {
             throw new MediaException.Malformed("truncated SOF segment");
@@ -576,7 +577,7 @@ public final class JpegReader {
      *
      * @param marker the APPn marker code
      */
-    private void parseApp(int marker) {
+    private void parseApp(int marker) throws MediaException.Malformed {
         var length = segmentLength(position);
         var at = position + 2;
         var size = length - 2;
@@ -652,7 +653,7 @@ public final class JpegReader {
      * a differential frame without a DHP segment
      * @throws MediaException.Unsupported if it does not
      */
-    public void checkSupported() {
+    public void checkSupported() throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var marker = frame.marker;
         switch (marker) {
             case 0xC0, 0xC1, 0xC2, 0xC9, 0xCA -> {
@@ -680,7 +681,7 @@ public final class JpegReader {
      * @throws MediaException.Malformed if the precision is not a valid JPEG precision
      * @throws MediaException.Unsupported if the frame is unsupported or lossless
      */
-    private void checkDct() {
+    private void checkDct() throws MediaException.Unsupported.Feature, MediaException.Malformed {
         checkSupported();
         if (lossless()) {
             throw new MediaException.Unsupported.Feature("jpeg lossless", "lossless JPEG frames are not DCT coded");
@@ -705,7 +706,8 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    LosslessSamples openLossless() {
+    LosslessSamples openLossless() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         readHeaders();
         checkSupported();
         if (!lossless()) {
@@ -781,7 +783,7 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public JpegPlanes decodePlanes(int scaleShift) {
+    public JpegPlanes decodePlanes(int scaleShift) throws MediaException {
         return decodePlanes(scaleShift, null);
     }
 
@@ -791,7 +793,8 @@ public final class JpegReader {
      *
      * @return whether a window decodes
      */
-    public boolean windowable() {
+    public boolean windowable() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         readHeaders();
         return !frame.lossless();
     }
@@ -819,7 +822,8 @@ public final class JpegReader {
      * @param rectangle the rectangle, in pixels of the reduced picture, inside it
      * @return the left and top edges of the window, in pixels of the reduced picture
      */
-    public int[] windowOrigin(int scaleShift, Region rectangle) {
+    public int[] windowOrigin(int scaleShift, Region rectangle) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         readHeaders();
         frame.computeLayout();
         var mcus = mcuWindow(scaleShift, rectangle);
@@ -857,7 +861,8 @@ public final class JpegReader {
      * @param wide whether the planes hold 16-bit samples
      * @return the sizes of the planes, in samples
      */
-    private long[] planeSizes(int scaleShift, int[] mcus, int[] strides, boolean wide) {
+    private long[] planeSizes(int scaleShift, int[] mcus, int[] strides, boolean wide) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var components = frame.components;
         var size = 8 >> scaleShift;
         var sizes = new long[components.length];
@@ -893,7 +898,8 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame, or the window, exceeds the limits
      */
-    public JpegPlanes decodePlanes(int scaleShift, Region rectangle) {
+    public JpegPlanes decodePlanes(int scaleShift, Region rectangle)
+            throws MediaException {
         readHeaders();
         checkDct();
         var mcus = prepareWindow(scaleShift, rectangle);
@@ -932,7 +938,8 @@ public final class JpegReader {
      * @return the window, or {@code null} for the whole frame
      * @throws MediaException.LimitExceeded if the frame or the window exceeds the limits
      */
-    private int[] prepareWindow(int scaleShift, Region rectangle) {
+    private int[] prepareWindow(int scaleShift, Region rectangle) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (rectangle == null) {
             prepareFrame();
             return null;
@@ -960,7 +967,7 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public JpegPlanes decodeWidePlanes(int scaleShift) {
+    public JpegPlanes decodeWidePlanes(int scaleShift) throws MediaException {
         return decodeWidePlanes(scaleShift, null);
     }
 
@@ -977,7 +984,8 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame, or the window, exceeds the limits
      */
-    public JpegPlanes decodeWidePlanes(int scaleShift, Region rectangle) {
+    public JpegPlanes decodeWidePlanes(int scaleShift, Region rectangle)
+            throws MediaException {
         readHeaders();
         checkDct();
         if (frame().precision != 12) {
@@ -997,7 +1005,7 @@ public final class JpegReader {
      * @param mcus the window of MCUs the planes hold, or {@code null} for the whole frame
      * @return the planes
      */
-    private JpegPlanes decodeTwelveBit(int scaleShift, boolean wide, int[] mcus) {
+    private JpegPlanes decodeTwelveBit(int scaleShift, boolean wide, int[] mcus) throws MediaException {
         var components = frame.components;
         var strides = new int[components.length];
         var widePlanes = wide ? new short[components.length][] : null;
@@ -1101,7 +1109,7 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public JpegCoefficients decodeCoefficients() {
+    public JpegCoefficients decodeCoefficients() throws MediaException {
         readHeaders();
         checkDct();
         prepareFrame();
@@ -1120,7 +1128,7 @@ public final class JpegReader {
     /**
      * Computes the frame layout and checks it against the limits.
      */
-    private void prepareFrame() {
+    private void prepareFrame() throws MediaException.Malformed, MediaException.LimitExceeded {
         LimitChecks.checkPicture(limits, frame.width, frame.height);
         LimitChecks.checkChannels(limits, frame.components.length);
         frame.computeLayout();
@@ -1159,7 +1167,7 @@ public final class JpegReader {
      *
      * @return the buffers
      */
-    private short[][] allocateCoefficients() {
+    private short[][] allocateCoefficients() throws MediaException.Malformed, MediaException.LimitExceeded {
         var components = frame.components;
         var coefficients = new short[components.length][];
         for (var i = 0; i < components.length; i++) {
@@ -1176,7 +1184,7 @@ public final class JpegReader {
      *
      * @return the masks, or {@code null}
      */
-    private long[][] allocateMasks() {
+    private long[][] allocateMasks() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (frame.arithmetic()) {
             return null;
         }
@@ -1197,7 +1205,7 @@ public final class JpegReader {
      * @return which frame components appeared in at least one scan
      * @throws MediaException.Malformed if a scan header is invalid or no MCU could be decoded
      */
-    private boolean[] decodeScans(DecodeTarget target) {
+    private boolean[] decodeScans(DecodeTarget target) throws MediaException {
         var seen = new boolean[frame.components.length];
         position = firstScan;
         var decoded = 0L;
@@ -1249,7 +1257,7 @@ public final class JpegReader {
      * @param target where decoded blocks go
      * @return the number of MCUs decoded from data
      */
-    private long decodeScan(JpegScan scan, DecodeTarget target) {
+    private long decodeScan(JpegScan scan, DecodeTarget target) throws MediaException {
         var count = scan.components.length;
         if (frame.arithmetic()) {
             if (arithmetic == null) {
@@ -1293,7 +1301,7 @@ public final class JpegReader {
      * @return the table
      * @throws MediaException.Malformed if the slot is out of range, undefined, or invalid
      */
-    private HuffmanDecodingTable dcTable(int slot) {
+    private HuffmanDecodingTable dcTable(int slot) throws MediaException.Malformed {
         if (slot > 3 || dcSpecs[slot] == null) {
             throw new MediaException.Malformed("missing DC Huffman table " + slot);
         }
@@ -1310,7 +1318,7 @@ public final class JpegReader {
      * @return the table
      * @throws MediaException.Malformed if the slot is out of range, undefined, or invalid
      */
-    private HuffmanDecodingTable acTable(int slot) {
+    private HuffmanDecodingTable acTable(int slot) throws MediaException.Malformed {
         if (slot > 3 || acSpecs[slot] == null) {
             throw new MediaException.Malformed("missing AC Huffman table " + slot);
         }
@@ -1326,7 +1334,7 @@ public final class JpegReader {
      * @return the scan
      * @throws MediaException.Malformed if the segment is invalid
      */
-    private JpegScan parseSos() {
+    private JpegScan parseSos() throws MediaException.Malformed {
         var length = segmentLength(position);
         var at = position + 2;
         var count = input[at] & 0xFF;
@@ -1595,7 +1603,7 @@ public final class JpegReader {
      * @param limits the bounds of the extended packet
      * @return a copy of the packet bytes, or {@code null} when absent
      */
-    public byte[] xmp(MediaLimits limits) {
+    public byte[] xmp(MediaLimits limits) throws MediaException.Malformed {
         if (xmp == null) {
             return null;
         }
@@ -1639,7 +1647,7 @@ public final class JpegReader {
      *
      * @return the density, or {@code null} when neither declares a valid one
      */
-    public PixelDensity density() {
+    public PixelDensity density() throws MediaException.Unsupported.Feature {
         if (jfifDensity != null && jfifDensity.isPhysical()) {
             return jfifDensity;
         }

@@ -8,9 +8,9 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 
-import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.function.Consumer;
 
 /**
  * Runs the good-quality VP9 encoding loop: a lookahead of source pictures, golden frame groups
@@ -221,7 +221,7 @@ public final class Vp9GoodEncoder {
      * @param limits the allocation limits
      */
     public Vp9GoodEncoder(int width, int height, int ssX, int ssY, int bitDepth, int tileColumnsLog2, int threads,
-                          MediaLimits limits) {
+                          MediaLimits limits) throws MediaException.LimitExceeded {
         this(width, height, ssX, ssY, bitDepth, tileColumnsLog2, 0, threads, limits);
     }
 
@@ -239,7 +239,7 @@ public final class Vp9GoodEncoder {
      * @param limits the allocation limits
      */
     public Vp9GoodEncoder(int width, int height, int ssX, int ssY, int bitDepth, int tileColumnsLog2,
-                          int tileRowsLog2, int threads, MediaLimits limits) {
+                          int tileRowsLog2, int threads, MediaLimits limits) throws MediaException.LimitExceeded {
         this.width = width;
         this.height = height;
         this.ssX = ssX;
@@ -339,7 +339,7 @@ public final class Vp9GoodEncoder {
      * pass analyzed
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       CheckedConsumer<Packet, MediaException> output) {
+                       Consumer<Packet> output) {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -359,7 +359,7 @@ public final class Vp9GoodEncoder {
      * pass analyzed
      */
     public void encode(Yuv16Picture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       CheckedConsumer<Packet, MediaException> output) {
+                       Consumer<Packet> output) {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -379,7 +379,7 @@ public final class Vp9GoodEncoder {
      * Adds a copied picture to the lookahead.
      */
     private void push(Vp9EncPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                      CheckedConsumer<Packet, MediaException> output) {
+                      Consumer<Packet> output) {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             free.add(picture);
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
@@ -401,7 +401,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    public void finish(CheckedConsumer<Packet, MediaException> output) {
+    public void finish(Consumer<Packet> output) {
         rc.finishStats();
         while (!queue.isEmpty()) {
             codeNext(output);
@@ -413,7 +413,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    private void codeNext(CheckedConsumer<Packet, MediaException> output) {
+    private void codeNext(Consumer<Packet> output) {
         if (rc.nextIsArf() && rc.arfSourceOffset() < queue.size()) {
             codeAltRef(rc.arfSourceOffset());
             return;

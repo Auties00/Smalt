@@ -88,7 +88,7 @@ final class DolbyVisionComposer {
      * @param depth the reconstructed bit depth, from 8 to 14
      * @throws MediaException.Malformed if a regression maps the luma component, which the clause forbids
      */
-    void prepare(DolbyVisionRpu.Mapping mapping, int depth) {
+    void prepare(DolbyVisionRpu.Mapping mapping, int depth) throws MediaException.Malformed {
         if (mapping == prepared && depth == this.depth) {
             return;
         }

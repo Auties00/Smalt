@@ -55,7 +55,7 @@ public final class BoxCursor {
      * @param strict whether the item rules of {@link #strict} apply
      * @throws MediaException.Malformed if the range does not lie within {@code data}
      */
-    private BoxCursor(byte[] data, int offset, int end, int type, boolean strict) {
+    private BoxCursor(byte[] data, int offset, int end, int type, boolean strict) throws MediaException.Malformed {
         if (offset < 0 || end < offset || end > data.length) {
             throw new MediaException.Malformed("invalid range " + offset + ".." + end + " of box '"
                     + FourCc.printable(type) + "'");
@@ -74,7 +74,7 @@ public final class BoxCursor {
      * @param type the four-character code of the box
      * @return the cursor, at the first byte
      */
-    public static BoxCursor of(byte[] data, int type) {
+    public static BoxCursor of(byte[] data, int type) throws MediaException.Malformed {
         return new BoxCursor(data, 0, data.length, type, false);
     }
 
@@ -85,7 +85,7 @@ public final class BoxCursor {
      * @param type the four-character code of the box
      * @return the cursor, at the first byte
      */
-    public static BoxCursor strict(byte[] data, int type) {
+    public static BoxCursor strict(byte[] data, int type) throws MediaException.Malformed {
         return new BoxCursor(data, 0, data.length, type, true);
     }
 
@@ -116,7 +116,7 @@ public final class BoxCursor {
      * @param position the index of the next byte to read
      * @throws MediaException.Malformed if {@code position} is negative or past the end of the range
      */
-    public void position(int position) {
+    public void position(int position) throws MediaException.Malformed {
         if (position < 0 || position > end) {
             throw new MediaException.Malformed("position " + position + " outside box '" + FourCc.printable(type) + "'");
         }
@@ -135,7 +135,7 @@ public final class BoxCursor {
      *
      * @return the copy
      */
-    public BoxCursor duplicate() {
+    public BoxCursor duplicate() throws MediaException.Malformed {
         return new BoxCursor(data, position, end, type, strict);
     }
 
@@ -145,7 +145,7 @@ public final class BoxCursor {
      * @param count the number of bytes about to be read
      * @throws MediaException.Malformed if {@code count} is negative or fewer bytes are left
      */
-    private void need(long count) {
+    private void need(long count) throws MediaException.Malformed {
         if (count < 0 || count > end - position) {
             throw new MediaException.Malformed("box '" + FourCc.printable(type) + "' is truncated: needs " + count
                     + " bytes, " + (end - position) + " remain");
@@ -168,7 +168,7 @@ public final class BoxCursor {
      * @param count the number of bytes to skip
      * @throws MediaException.Malformed if fewer bytes are left
      */
-    public void skip(long count) {
+    public void skip(long count) throws MediaException.Malformed {
         need(count);
         position += (int) count;
     }
@@ -179,7 +179,7 @@ public final class BoxCursor {
      * @return the value, from 0 to 255
      * @throws MediaException.Malformed if the field does not fit
      */
-    public int u8() {
+    public int u8() throws MediaException.Malformed {
         need(1);
         return data[position++] & 0xFF;
     }
@@ -190,7 +190,7 @@ public final class BoxCursor {
      * @return the value, from 0 to 65535
      * @throws MediaException.Malformed if the field does not fit
      */
-    public int u16() {
+    public int u16() throws MediaException.Malformed {
         need(2);
         var value = ((data[position] & 0xFF) << 8) | (data[position + 1] & 0xFF);
         position += 2;
@@ -203,7 +203,7 @@ public final class BoxCursor {
      * @return the value, from -32768 to 32767
      * @throws MediaException.Malformed if the field does not fit
      */
-    public int s16() {
+    public int s16() throws MediaException.Malformed {
         return (short) u16();
     }
 
@@ -213,7 +213,7 @@ public final class BoxCursor {
      * @return the value, from 0 to 2^24 - 1
      * @throws MediaException.Malformed if the field does not fit
      */
-    public int u24() {
+    public int u24() throws MediaException.Malformed {
         need(3);
         var value = ((data[position] & 0xFF) << 16) | ((data[position + 1] & 0xFF) << 8) | (data[position + 2] & 0xFF);
         position += 3;
@@ -226,7 +226,7 @@ public final class BoxCursor {
      * @return the value
      * @throws MediaException.Malformed if the field does not fit
      */
-    public int s32() {
+    public int s32() throws MediaException.Malformed {
         need(4);
         var value = ((data[position] & 0xFF) << 24) | ((data[position + 1] & 0xFF) << 16)
                 | ((data[position + 2] & 0xFF) << 8) | (data[position + 3] & 0xFF);
@@ -240,7 +240,7 @@ public final class BoxCursor {
      * @return the value, from 0 to 2^32 - 1
      * @throws MediaException.Malformed if the field does not fit
      */
-    public long u32() {
+    public long u32() throws MediaException.Malformed {
         return s32() & 0xFFFFFFFFL;
     }
 
@@ -250,7 +250,7 @@ public final class BoxCursor {
      * @return the value; values of 2^63 and above are negative
      * @throws MediaException.Malformed if the field does not fit
      */
-    public long u64() {
+    public long u64() throws MediaException.Malformed {
         return ((long) s32() << 32) | u32();
     }
 
@@ -263,7 +263,7 @@ public final class BoxCursor {
      * @throws MediaException.Malformed if {@code size} is not one of the allowed sizes or the field
      * does not fit
      */
-    public long uN(int size) {
+    public long uN(int size) throws MediaException.Malformed {
         return switch (size) {
             case 0 -> 0;
             case 1 -> u8();
@@ -281,7 +281,7 @@ public final class BoxCursor {
      * @return the code as a big-endian integer
      * @throws MediaException.Malformed if the field does not fit
      */
-    public int fourCc() {
+    public int fourCc() throws MediaException.Malformed {
         return s32();
     }
 
@@ -291,7 +291,7 @@ public final class BoxCursor {
      * @return the version in bits 24 to 31 and the flags in bits 0 to 23
      * @throws MediaException.Malformed if the field does not fit
      */
-    public int fullBoxHeader() {
+    public int fullBoxHeader() throws MediaException.Malformed {
         return s32();
     }
 
@@ -302,7 +302,7 @@ public final class BoxCursor {
      * @return a new array holding them
      * @throws MediaException.Malformed if fewer bytes are left
      */
-    public byte[] bytes(int count) {
+    public byte[] bytes(int count) throws MediaException.Malformed {
         need(count);
         var result = Arrays.copyOfRange(data, position, position + count);
         position += count;
@@ -314,7 +314,7 @@ public final class BoxCursor {
      *
      * @return a new array holding them
      */
-    public byte[] rest() {
+    public byte[] rest() throws MediaException.Malformed {
         return bytes(remaining());
     }
 
@@ -342,7 +342,7 @@ public final class BoxCursor {
      * @return the string
      * @throws MediaException.Malformed if fewer bytes are left
      */
-    public String string(int count) {
+    public String string(int count) throws MediaException.Malformed {
         need(count);
         var stop = position;
         var limit = position + count;
@@ -362,7 +362,7 @@ public final class BoxCursor {
      * @return the slice
      * @throws MediaException.Malformed if fewer bytes are left
      */
-    public BoxCursor slice(int count) {
+    public BoxCursor slice(int count) throws MediaException.Malformed {
         need(count);
         var slice = new BoxCursor(data, position, position + count, type, strict);
         position += count;
@@ -401,7 +401,7 @@ public final class BoxCursor {
      * @throws MediaException.Malformed if the header does not fit, or the size is smaller than the
      * header or runs past the end of the range
      */
-    public BoxCursor nextBox() {
+    public BoxCursor nextBox() throws MediaException.Malformed {
         var start = position;
         var size = u32();
         var child = s32();

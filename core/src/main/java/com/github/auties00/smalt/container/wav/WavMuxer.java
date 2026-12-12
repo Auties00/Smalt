@@ -601,7 +601,7 @@ public final class WavMuxer implements Muxer {
      * @param first the first packet, or {@code null} for a file without packets
      * @param stored the stored size of {@code first}
      */
-    private void writeHeader(Packet first, int stored) throws IOException, InterruptedException {
+    private void writeHeader(Packet first, int stored) throws IOException, MediaException, InterruptedException {
         started = true;
         var seekable = output.isSeekable();
         var policy = options.rf64Policy();

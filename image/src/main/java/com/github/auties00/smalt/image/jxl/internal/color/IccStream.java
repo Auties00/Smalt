@@ -55,7 +55,8 @@ public final class IccStream {
      * @throws MediaException.Malformed if the stream is invalid
      * @throws MediaException.LimitExceeded if the profile exceeds {@code maxBytes}
      */
-    public static byte[] read(JxlBitReader br, long maxBytes) {
+    public static byte[] read(JxlBitReader br, long maxBytes) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return decode(readEncoded(br, maxBytes), maxBytes);
     }
 
@@ -68,7 +69,8 @@ public final class IccStream {
      * @throws MediaException.Malformed if the stream is invalid
      * @throws MediaException.LimitExceeded if the stream exceeds {@code maxBytes}
      */
-    private static byte[] readEncoded(JxlBitReader br, long maxBytes) {
+    private static byte[] readEncoded(JxlBitReader br, long maxBytes)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var size = br.readU64();
         if (size < 0 || size > MAX_SIZE) {
             throw new MediaException.Malformed("encoded ICC profile too large");
@@ -175,7 +177,7 @@ public final class IccStream {
      * @return the value
      * @throws MediaException.Malformed if the integer runs past {@code end}
      */
-    private static long varint(byte[] data, int end, int[] cursor) {
+    private static long varint(byte[] data, int end, int[] cursor) throws MediaException.Malformed {
         var value = 0L;
         var shift = 0;
         while (shift < 63) {
@@ -323,7 +325,7 @@ public final class IccStream {
      * @throws MediaException.Malformed if a command is invalid
      * @throws MediaException.LimitExceeded if the profile exceeds the limits
      */
-    static byte[] decode(byte[] stream, long maxBytes) {
+    static byte[] decode(byte[] stream, long maxBytes) throws MediaException.Malformed, MediaException.LimitExceeded {
         var cursor = new int[]{0};
         var outputSize = varint(stream, stream.length, cursor);
         var commandsSize = varint(stream, stream.length, cursor);
@@ -510,7 +512,7 @@ public final class IccStream {
      * @return the count as an {@code int}
      * @throws MediaException.Malformed if the count exceeds the data left
      */
-    private static int checkedLength(long value, int available) {
+    private static int checkedLength(long value, int available) throws MediaException.Malformed {
         if (value < 0 || value > available) {
             throw new MediaException.Malformed("ICC data stream too short");
         }
@@ -525,7 +527,7 @@ public final class IccStream {
      * @return the profile
      * @throws MediaException.Malformed if the sizes differ
      */
-    private static byte[] finish(Output out, long outputSize) {
+    private static byte[] finish(Output out, long outputSize) throws MediaException.Malformed {
         if (out.size() != outputSize) {
             throw new MediaException.Malformed("decoded ICC profile size mismatch");
         }

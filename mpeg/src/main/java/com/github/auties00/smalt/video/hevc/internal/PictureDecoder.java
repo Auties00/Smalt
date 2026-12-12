@@ -125,7 +125,7 @@ final class PictureDecoder implements IntConsumer {
      * @param job the picture
      * @return the first failure of the picture, or {@code null}
      */
-    MediaException decode(PictureJob job) {
+    MediaException decode(PictureJob job) throws MediaException {
         var picture = job.frame;
         var sps = job.states[0].sps;
         MediaException failure = null;
@@ -169,7 +169,7 @@ final class PictureDecoder implements IntConsumer {
      * @param plane the {@code colour_plane_id}
      * @return the first failure of the plane, or {@code null}
      */
-    private MediaException colorPlane(PictureJob job, int plane) {
+    private MediaException colorPlane(PictureJob job, int plane) throws MediaException {
         var target = job.frame.planes[plane];
         try {
             return hasPlane(job, plane) ? decodePlane(target, job.states[plane], job, plane)
@@ -228,7 +228,8 @@ final class PictureDecoder implements IntConsumer {
      * @param plane the {@code colour_plane_id} of the slices to decode, or -1 for every slice
      * @return the first failure, or {@code null}
      */
-    private MediaException decodePlane(HevcFrame target, PictureState state, PictureJob job, int plane) {
+    private MediaException decodePlane(HevcFrame target, PictureState state, PictureJob job, int plane)
+            throws MediaException {
         frame = target;
         pic = state;
         var sps = pic.sps;
@@ -303,7 +304,7 @@ final class PictureDecoder implements IntConsumer {
      * @throws MediaException.Malformed if a substream is corrupt or the substreams do not match the
      * tiles
      */
-    private void decodeTiles(PictureJob.Slice slice) {
+    private void decodeTiles(PictureJob.Slice slice) throws MediaException {
         var header = slice.header();
         var pps = header.pps;
         var firstTile = pps.tileId[pps.ctbAddrRsToTs[header.segmentAddress]];
@@ -342,7 +343,7 @@ final class PictureDecoder implements IntConsumer {
      * @throws MediaException.Malformed if a substream is corrupt or the substreams do not match the
      * rows
      */
-    private void decodeWavefront(PictureJob.Slice slice) {
+    private void decodeWavefront(PictureJob.Slice slice) throws MediaException {
         var header = slice.header();
         var widthCtbs = header.sps.widthInCtbs;
         var firstRow = header.segmentAddress / widthCtbs;

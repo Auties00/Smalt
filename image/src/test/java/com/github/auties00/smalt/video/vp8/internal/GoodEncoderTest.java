@@ -4,7 +4,6 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
@@ -12,6 +11,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.vp8.Vp8Decoder;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderSpeed;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -94,7 +94,7 @@ class GoodEncoderTest {
         engine.keepReconstruction(true);
         var packets = new ArrayList<GoodEncoder.Packet>();
         var recons = new ArrayList<byte[]>();
-        CheckedConsumer<GoodEncoder.Packet, MediaException> sink = packet -> {
+        Consumer<GoodEncoder.Packet> sink = packet -> {
             packets.add(packet);
             if (!packet.hidden()) {
                 var recon = YuvPicture.allocate(WIDTH, HEIGHT, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);

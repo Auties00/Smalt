@@ -226,12 +226,12 @@ public final class IcoDecoder {
             }
 
             @Override
-            public ImageInfo probe(int index) {
+            public ImageInfo probe(int index) throws MediaException.Malformed {
                 return info(directory.entries().get(Objects.checkIndex(index, pageCount())), pageCount());
             }
 
             @Override
-            public DecodedImage read(int index) throws IOException, InterruptedException {
+            public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
                 Objects.checkIndex(index, pageCount());
                 return directory.decode(index, full);
             }
@@ -313,7 +313,7 @@ public final class IcoDecoder {
      * @return the summary
      * @throws MediaException.Malformed if the entry has no valid size
      */
-    private static ImageInfo info(IcoEntry entry, int count) {
+    private static ImageInfo info(IcoEntry entry, int count) throws MediaException.Malformed {
         if (entry.width() <= 0 || entry.height() <= 0) {
             throw new MediaException.Malformed("the icon entry has no valid size");
         }
@@ -341,7 +341,8 @@ public final class IcoDecoder {
          * @throws MediaException.LimitExceeded if the entry count exceeds the frame limit
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        static Directory read(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+        static Directory read(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
             var header = new byte[6];
             if (SourceBytes.readAvailable(source, 0, header, 0, 6) < 6 || header[0] != 0 || header[1] != 0
                     || (header[2] != 1 && header[2] != 2) || header[3] != 0) {
@@ -419,7 +420,8 @@ public final class IcoDecoder {
          * @throws MediaException.Malformed if the entry is invalid
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        DecodedImage decode(int index, ImageDecoderOptions options) throws IOException, InterruptedException {
+        DecodedImage decode(int index, ImageDecoderOptions options) throws IOException, MediaException,
+                InterruptedException {
             LimitChecks.checkAllocation(limits, sizes[index]);
             var bytes = new byte[(int) sizes[index]];
             var read = SourceBytes.readAvailable(source, offsets[index], bytes, 0, bytes.length);
@@ -448,7 +450,7 @@ public final class IcoDecoder {
          * @throws MediaException.Malformed if the bitmap is invalid
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        private DecodedImage decodeBitmap(byte[] dib, ImageDecoderOptions options) throws IOException,
+        private DecodedImage decodeBitmap(byte[] dib, ImageDecoderOptions options) throws IOException, MediaException,
                 InterruptedException {
             if (dib.length < 16) {
                 throw new MediaException.Malformed("truncated icon bitmap");

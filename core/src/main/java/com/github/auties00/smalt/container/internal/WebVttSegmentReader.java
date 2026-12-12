@@ -52,7 +52,8 @@ public final class WebVttSegmentReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Demuxer open(List<SegmentSource.Part> segments, DataReferenceResolver resolver,
-                               DemuxerOptions options, long originTicks) throws IOException, InterruptedException {
+                               DemuxerOptions options, long originTicks) throws IOException, MediaException,
+            InterruptedException {
         var origins = new long[segments.size()];
         Arrays.fill(origins, originTicks);
         return open(segments, resolver, options, origins, new long[segments.size()]);
@@ -78,7 +79,7 @@ public final class WebVttSegmentReader {
      */
     public static Demuxer open(List<SegmentSource.Part> segments, DataReferenceResolver resolver,
                                DemuxerOptions options, long[] originTicks, long[] shiftMicros) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         if (originTicks.length != segments.size() || shiftMicros.length != segments.size()) {
             throw new IllegalArgumentException("one origin and one shift per segment");
         }
@@ -129,7 +130,7 @@ public final class WebVttSegmentReader {
      * (RFC 8216 clause 3.5)
      * @throws MediaException.Malformed if the map is invalid
      */
-    private static long offset(String header, long originTicks) {
+    private static long offset(String header, long originTicks) throws MediaException.Malformed {
         var mpegTs = 0L;
         var local = 0L;
         var found = false;

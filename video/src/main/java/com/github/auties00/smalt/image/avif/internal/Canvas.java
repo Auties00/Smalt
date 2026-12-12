@@ -84,7 +84,8 @@ final class Canvas {
      * @param hasAlpha whether to allocate an alpha plane
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
-    Canvas(MediaLimits limits, int width, int height, ChromaFormat format, int bitDepth, boolean wide, boolean hasAlpha) {
+    Canvas(MediaLimits limits, int width, int height, ChromaFormat format, int bitDepth, boolean wide, boolean hasAlpha)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         LimitChecks.checkPicture(limits, width, height);
         var luma = (long) width * height;
         var chroma = format.hasChroma() ? (long) format.chromaWidth(width) * format.chromaHeight(height) : 0;
@@ -204,7 +205,7 @@ final class Canvas {
      * @param limited whether the alpha samples are limited range
      * @throws MediaException.Malformed if the picture is not planar
      */
-    void writeAlpha(Picture picture, int x, int y, int w, int h, boolean limited) {
+    void writeAlpha(Picture picture, int x, int y, int w, int h, boolean limited) throws MediaException.Malformed {
         switch (picture) {
             case YuvPicture yuv -> {
                 var samples = new short[w];

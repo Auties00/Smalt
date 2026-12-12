@@ -69,7 +69,8 @@ public record OpusHeader(int version, int channels, int preSkip, long inputSampl
      * @throws MediaException.LimitExceeded if the channel count exceeds
      * {@link MediaLimits#maxChannels()}
      */
-    public static OpusHeader parse(byte[] data, MediaLimits limits) {
+    public static OpusHeader parse(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var header = parseLenient(data);
         var channels = header.channels;
         if (header.family == 0) {
@@ -108,7 +109,8 @@ public record OpusHeader(int version, int channels, int preSkip, long inputSampl
      * declares zero channels
      * @throws MediaException.Unsupported if the major version is not 0
      */
-    public static OpusHeader parseLenient(byte[] data) {
+    public static OpusHeader parseLenient(byte[] data)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (data.length < BASE_SIZE || !Arrays.equals(data, 0, MAGIC.length, MAGIC, 0, MAGIC.length)) {
             throw new MediaException.Malformed("invalid OpusHead");
         }

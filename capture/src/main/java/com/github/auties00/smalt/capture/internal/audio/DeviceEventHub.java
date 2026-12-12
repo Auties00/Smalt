@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.audio;
 
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
 import com.github.auties00.smalt.capture.audio.AudioDeviceListener;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.PumpThread;
 
 import java.time.Duration;
@@ -92,7 +93,7 @@ public final class DeviceEventHub {
      * @throws com.github.auties00.smalt.capture.exception.CaptureException if the watch cannot be started; the
      * listener is then not registered
      */
-    public void add(AudioDeviceListener listener) {
+    public void add(AudioDeviceListener listener) throws CaptureException {
         synchronized (lock) {
             if (watch == null) {
                 start();
@@ -131,7 +132,7 @@ public final class DeviceEventHub {
     /**
      * Starts the dispatch thread and the backend's watch; called with the lock held.
      */
-    private void start() {
+    private void start() throws CaptureException {
         var events = new LinkedBlockingQueue<>();
         var thread = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(() -> dispatch(events));
         thread.start();

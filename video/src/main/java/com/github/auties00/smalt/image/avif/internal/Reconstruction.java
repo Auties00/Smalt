@@ -135,7 +135,7 @@ final class Reconstruction {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static HeifStill decode(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                            boolean highBitDepth) throws IOException, InterruptedException {
+                            boolean highBitDepth) throws IOException, MediaException, InterruptedException {
         return decode(source, file, item, limits, highBitDepth, null);
     }
 
@@ -160,7 +160,8 @@ final class Reconstruction {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static HeifStill decode(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                            boolean highBitDepth, Region region) throws IOException, InterruptedException {
+                            boolean highBitDepth, Region region) throws IOException, MediaException,
+            InterruptedException {
         if (StillPlan.isCoded(file, item)) {
             var plan = StillPlan.of(source, file, item, limits);
             if (plan.hasAlpha() || !takesForeignAlpha(source, file, item, limits)) {
@@ -197,7 +198,8 @@ final class Reconstruction {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Picture reconstructInput(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                    boolean highBitDepth, int depth) throws IOException, InterruptedException {
+                                    boolean highBitDepth, int depth) throws IOException, MediaException,
+            InterruptedException {
         return new Reconstruction(source, file, limits).reconstruct(item, highBitDepth, depth);
     }
 
@@ -218,7 +220,7 @@ final class Reconstruction {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         requireDecodable(source, file, item, limits, 0, new HashSet<>(), new HashSet<>());
     }
 
@@ -235,7 +237,7 @@ final class Reconstruction {
      */
     private static void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
                                          int depth, Set<Integer> path, Set<Integer> checked) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         LimitChecks.checkDepth(limits, depth, "derived AVIF images");
         if (!path.add(item.id())) {
             throw new MediaException.Malformed("avif: item " + item.id() + " is derived from itself");
@@ -286,7 +288,7 @@ final class Reconstruction {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static int[] declaredSize(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.LimitExceeded, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
         var current = item;
         for (var depth = 0; ; depth++) {
             LimitChecks.checkDepth(limits, depth, "derived AVIF images");
@@ -330,7 +332,7 @@ final class Reconstruction {
      * for an overlay
      */
     static boolean hasAlpha(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return hasAlpha(source, file, item, limits, 0, new HashMap<>());
     }
 
@@ -346,7 +348,8 @@ final class Reconstruction {
      * @return whether the image has alpha
      */
     private static boolean hasAlpha(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits, int depth,
-                                    Map<Integer, Boolean> known) throws IOException, InterruptedException {
+                                    Map<Integer, Boolean> known) throws IOException, MediaException,
+            InterruptedException {
         if (item == null || depth > limits.maxDepth()) {
             return false;
         }
@@ -393,7 +396,8 @@ final class Reconstruction {
      * @return the picture: planar, or packed RGBA for an overlay, a premultiplied image and a
      * grid of such images
      */
-    private Picture reconstruct(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture reconstruct(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         LimitChecks.checkDepth(limits, depth, "derived AVIF images");
         if (!inProgress.add(item.id())) {
             throw new MediaException.Malformed("avif: item " + item.id() + " is derived from itself");
@@ -431,7 +435,8 @@ final class Reconstruction {
      * @param depth the nesting depth of the item
      * @return the picture
      */
-    private Picture output(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture output(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var picture = reconstruct(item, wide, depth);
         var geometry = HeifGeometry.resolve(item.properties(), picture.width(), picture.height());
         if (geometry.crops(picture.width(), picture.height())) {
@@ -448,7 +453,7 @@ final class Reconstruction {
      * @return the input item
      * @throws MediaException.Malformed if the item does not exist
      */
-    private HeifItem input(HeifItem item, int id) {
+    private HeifItem input(HeifItem item, int id) throws MediaException.Malformed {
         var input = file.item(id);
         if (input == null) {
             throw new MediaException.Malformed("avif: input " + id + " of item " + item.id() + " is missing");
@@ -462,7 +467,7 @@ final class Reconstruction {
      * @param samples the samples decoded or composed
      * @throws MediaException.LimitExceeded if the budget is exhausted
      */
-    private void charge(long samples) {
+    private void charge(long samples) throws MediaException.LimitExceeded {
         budget -= Math.max(samples, MIN_CHARGE);
         if (budget < 0) {
             var allowed = LimitChecks.pixelBudget(limits);
@@ -480,7 +485,8 @@ final class Reconstruction {
      * @param depth the nesting depth of the item
      * @return the picture
      */
-    private Picture coded(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture coded(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var plan = StillPlan.of(source, file, item, limits);
         var picture = StillDecoder.reconstruct(source, file, plan, limits, wide);
         charge((long) picture.width() * picture.height() * (plan.hasAlpha() ? 2 : 1));
@@ -535,7 +541,7 @@ final class Reconstruction {
      * @return {@code true} when such alpha images are found
      */
     private static boolean takesForeignAlpha(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         return HeifImageCodec.foreignAlpha(source, file, item, limits, ImageFormat.AVIF) != null
                 || item.type().equals("grid") && foreignTileAlphas(source, file, item, limits) != null;
     }
@@ -551,7 +557,8 @@ final class Reconstruction {
      * tile
      */
     private static List<HeifItem> foreignTileAlphas(MediaSource source, HeifFile file, HeifItem item,
-                                                    MediaLimits limits) throws IOException, InterruptedException {
+                                                    MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         var ids = item.references("dimg");
         if (ids.length == 0) {
             return null;
@@ -582,7 +589,7 @@ final class Reconstruction {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static HeifItem alphaOf(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         for (var candidate : HeifStills.alphaCandidates(file, item, StillPlan.SUPPORTED_PROPERTIES)) {
             switch (candidate.type()) {
                 case "av01", "grid" -> {
@@ -608,7 +615,8 @@ final class Reconstruction {
      * @param alpha the alpha item
      * @param depth the nesting depth of the item the alpha belongs to
      */
-    private void attachAlpha(HeifCanvas canvas, HeifItem alpha, int depth) throws IOException, InterruptedException {
+    private void attachAlpha(HeifCanvas canvas, HeifItem alpha, int depth) throws IOException, MediaException,
+            InterruptedException {
         var picture = output(alpha, true, depth + 1);
         var limited = !HeifPictures.isPacked(picture) && HeifPictures.colorOf(picture).range() == ColorRange.LIMITED;
         canvas.writeAlpha(HeifPictures.resampleAlpha(picture, canvas.width(), canvas.height()), limited);
@@ -622,7 +630,8 @@ final class Reconstruction {
      * @param depth the nesting depth of the item
      * @return the picture
      */
-    private Picture grid(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture grid(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var grid = HeifStills.readGrid(FORMAT, source, file, item, limits);
         var ids = item.references("dimg");
         if (ids.length != grid.tiles()) {
@@ -708,7 +717,8 @@ final class Reconstruction {
      * @throws MediaException.Malformed if the item does not have exactly one input
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Picture identity(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture identity(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var ids = item.references("dimg");
         if (ids.length != 1) {
             throw new MediaException.Malformed("avif: identity item " + item.id() + " has " + ids.length + " inputs");
@@ -724,7 +734,8 @@ final class Reconstruction {
      * @param depth the nesting depth of the item
      * @return the composed RGBA picture: 16-bit when {@code wide} and an input has more than 8 bits
      */
-    private Picture overlay(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture overlay(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var ids = item.references("dimg");
         if (ids.length == 0) {
             throw new MediaException.Malformed("avif: overlay item " + item.id() + " has no input");
@@ -762,7 +773,8 @@ final class Reconstruction {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static HeifSampleTransform sampleTransformOf(MediaSource source, HeifFile file, HeifItem item,
-                                                         MediaLimits limits) throws IOException, InterruptedException {
+                                                         MediaLimits limits) throws IOException,
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var inputs = item.references("dimg").length;
         if (!item.isLocated() || item.size() == 0) {
             throw new MediaException.Malformed("avif: sample transform item " + item.id() + " has no data");
@@ -783,7 +795,8 @@ final class Reconstruction {
      * differ in depth
      * @throws MediaException.Unsupported if the depth is outside 8 to 16
      */
-    private static int sampleTransformDepth(HeifItem item) {
+    private static int sampleTransformDepth(HeifItem item)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var pixi = item.property(HeifProperty.PixelInformation.class);
         if (pixi == null || pixi.depths().length == 0) {
             throw new MediaException.Malformed("avif: sample transform item " + item.id() + " has no pixi property");
@@ -814,7 +827,8 @@ final class Reconstruction {
      * @throws MediaException.Unsupported if an input is packed or the inputs differ in alpha
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Picture sampleTransform(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture sampleTransform(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var transform = sampleTransformOf(source, file, item, limits);
         var bits = sampleTransformDepth(item);
         var ids = item.references("dimg");

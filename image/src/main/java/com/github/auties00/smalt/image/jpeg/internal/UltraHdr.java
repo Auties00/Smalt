@@ -74,7 +74,8 @@ public final class UltraHdr {
      * @return the images after the primary one, in file order
      * @throws MediaException.Malformed if the file does not start with an SOI marker
      */
-    public static List<Secondary> secondaries(byte[] data, MediaLimits limits) {
+    public static List<Secondary> secondaries(byte[] data, MediaLimits limits)
+            throws MediaException {
         var primary = JpegContainer.headers(data, 0, data.length);
         var images = JpegContainer.images(data, JpegContainer.xmp(data, primary, limits));
         var result = new ArrayList<Secondary>();
@@ -93,7 +94,8 @@ public final class UltraHdr {
      * @param limits the bounds of the packet
      * @return the packet, or {@code null}
      */
-    private static XmpPacket xmp(byte[] data, JpegContainer.Image image, MediaLimits limits) {
+    private static XmpPacket xmp(byte[] data, JpegContainer.Image image, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         try {
             return JpegContainer.xmp(data, JpegContainer.headers(data, image.offset(), image.offset() + image.length()),
                     limits);
@@ -110,7 +112,8 @@ public final class UltraHdr {
      * @param limits the bounds of the XMP packet
      * @return the metadata, or {@code null}
      */
-    private static GainMapMetadata metadata(byte[] data, JpegContainer.Image image, MediaLimits limits) {
+    private static GainMapMetadata metadata(byte[] data, JpegContainer.Image image, MediaLimits limits)
+            throws MediaException {
         List<JpegContainer.Segment> headers;
         try {
             headers = JpegContainer.headers(data, image.offset(), image.offset() + image.length());
@@ -197,7 +200,7 @@ public final class UltraHdr {
      * @throws MediaException.CapacityExceeded if a packet cannot be split to fit its segments
      */
     public static byte[] write(byte[] primary, byte[] gainMap, GainMapMetadata metadata, XmpPacket primaryXmp,
-                               XmpPacket gainMapXmp) {
+                               XmpPacket gainMapXmp) throws MediaException.CapacityExceeded {
         var secondary = new ByteArrayOutputStream(gainMap.length + 1024);
         var gainMapHeader = insertionPoint(gainMap);
         secondary.write(gainMap, 0, gainMapHeader);
@@ -254,7 +257,8 @@ public final class UltraHdr {
      * @param caller the caller's properties, or {@code null}
      * @throws MediaException.CapacityExceeded if the packet cannot be split to fit its segments
      */
-    private static void xmp(ByteArrayOutputStream out, String description, XmpPacket caller) {
+    private static void xmp(ByteArrayOutputStream out, String description, XmpPacket caller)
+            throws MediaException.CapacityExceeded {
         if (caller == null) {
             segment(out, 0xE1, JpegXmp.XMP_ID, packet(description).getBytes(StandardCharsets.UTF_8));
             return;
@@ -351,7 +355,8 @@ public final class UltraHdr {
      * @param payload the rest of the payload
      * @throws MediaException.CapacityExceeded if the payload exceeds a segment
      */
-    private static void segment(ByteArrayOutputStream out, int marker, byte[] id, byte[] payload) {
+    private static void segment(ByteArrayOutputStream out, int marker, byte[] id, byte[] payload)
+            throws MediaException.CapacityExceeded {
         var length = 2 + id.length + payload.length;
         if (length > 0xFFFF) {
             throw new MediaException.CapacityExceeded("the gain map metadata exceeds a JPEG segment");

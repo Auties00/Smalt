@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -25,7 +26,8 @@ interface AnimationWriters {
 
         @Override
         public AnimationWriter open(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                    MediaSink sink) {
+                                    MediaSink sink) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             return Images.openAnimationWriter(format, width, height, options, sink);
         }
     };
@@ -49,5 +51,6 @@ interface AnimationWriters {
      * @param sink the output; not closed by the writer
      * @return the writer, which the caller finishes and closes
      */
-    AnimationWriter open(ImageFormat format, int width, int height, ImageEncoderOptions options, MediaSink sink);
+    AnimationWriter open(ImageFormat format, int width, int height, ImageEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded;
 }

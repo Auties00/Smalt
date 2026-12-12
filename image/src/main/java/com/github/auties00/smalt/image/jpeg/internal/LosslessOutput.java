@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -41,7 +42,8 @@ public final class LosslessOutput {
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public static LosslessSamples open(JpegReader reader) {
+    public static LosslessSamples open(JpegReader reader) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         return reader.openLossless();
     }
 
@@ -105,7 +107,8 @@ public final class LosslessOutput {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a header is invalid
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public static RgbaPicture decodeReversibleRgb(JpegReader reader, MediaLimits limits) {
+    public static RgbaPicture decodeReversibleRgb(JpegReader reader, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var jpeg = reader.openLossless();
         var frame = reader.frame();
         var width = frame.width;
@@ -140,7 +143,8 @@ public final class LosslessOutput {
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public static JpegPlanes decodePlanes(JpegReader reader, MediaLimits limits) {
+    public static JpegPlanes decodePlanes(JpegReader reader, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var jpeg = reader.openLossless();
         var frame = reader.frame();
         var components = frame.components;
@@ -202,7 +206,8 @@ public final class LosslessOutput {
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public static Channel16Picture decodeCmyk(JpegReader reader, boolean inverted, MediaLimits limits) {
+    public static Channel16Picture decodeCmyk(JpegReader reader, boolean inverted, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var jpeg = reader.openLossless();
         var frame = reader.frame();
         var width = frame.width;
@@ -237,7 +242,8 @@ public final class LosslessOutput {
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public static Picture decodePicture(JpegReader reader, JpegColorSpace colorSpace, MediaLimits limits) {
+    public static Picture decodePicture(JpegReader reader, JpegColorSpace colorSpace, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var jpeg = reader.openLossless();
         var frame = reader.frame();
         var width = frame.width;
@@ -300,7 +306,8 @@ public final class LosslessOutput {
      * @return the picture
      */
     private static Picture decodeSubsampled(LosslessSamples jpeg, ChromaFormat format, int width, int height,
-                                            int precision, MediaLimits limits) {
+                                            int precision, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var chroma = (long) ((width + (1 << format.shiftX()) - 1) >> format.shiftX())
                 * ((height + (1 << format.shiftY()) - 1) >> format.shiftY());
         LimitChecks.checkAllocation(limits, 2L * ((long) width * height + 2 * chroma));
@@ -335,7 +342,8 @@ public final class LosslessOutput {
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public static Channel16Picture decodeChannels(JpegReader reader, PixelLayout layout, MediaLimits limits) {
+    public static Channel16Picture decodeChannels(JpegReader reader, PixelLayout layout, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var jpeg = reader.openLossless();
         var frame = reader.frame();
         var width = frame.width;
@@ -366,7 +374,8 @@ public final class LosslessOutput {
      * @param limits the resource bounds checked before every allocation
      * @param sink receives the rows
      */
-    private static void decodeRows(LosslessSamples jpeg, JpegFrame frame, MediaLimits limits, LosslessJpeg.RowSink sink) {
+    private static void decodeRows(LosslessSamples jpeg, JpegFrame frame, MediaLimits limits, LosslessJpeg.RowSink sink)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (jpeg.streamsRows()) {
             jpeg.decode(sink);
             return;

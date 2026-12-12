@@ -70,7 +70,7 @@ final class BlackPreservingIntents {
      * @throws MediaException.Unsupported if consecutive color spaces do not match
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
      */
-    static Pipeline kOnly(Linker.Node[] nodes) {
+    static Pipeline kOnly(Linker.Node[] nodes) throws MediaException {
         var last = lastPreserved(nodes);
         if (!applies(nodes, last)) {
             return Linker.link(nodes);
@@ -110,7 +110,7 @@ final class BlackPreservingIntents {
      * @throws MediaException.Unsupported if consecutive color spaces do not match
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
      */
-    static Pipeline kPlane(Linker.Node[] nodes) {
+    static Pipeline kPlane(Linker.Node[] nodes) throws MediaException {
         var last = lastPreserved(nodes);
         var output = nodes[last];
         if (!applies(nodes, last) || output.isLab() || output.profile().deviceClass != IccReader.signature("prtr")) {
@@ -231,7 +231,7 @@ final class BlackPreservingIntents {
      * @return the pipeline
      * @throws MediaException.Malformed if a device link lacks its table
      */
-    private static Pipeline finish(Linker.Node[] nodes, int last, int[] table) {
+    private static Pipeline finish(Linker.Node[] nodes, int last, int[] table) throws MediaException {
         var grid = new int[]{GRID_POINTS, GRID_POINTS, GRID_POINTS, GRID_POINTS};
         var stages = new ArrayList<Stage>();
         stages.add(new Stage.Clut(grid, 4, table, false, Stage.Role.PLAIN));
@@ -312,7 +312,7 @@ final class BlackPreservingIntents {
      * @return the curve, or {@code null} when the chain is not CMYK to a CMYK output profile or the curve is not
      * monotonic
      */
-    static ToneCurve kTone(Linker.Node[] nodes) {
+    static ToneCurve kTone(Linker.Node[] nodes) throws MediaException {
         var cmyk = IccReader.signature("CMYK");
         var lastNode = nodes[nodes.length - 1];
         if (nodes[0].colorSpace() != cmyk || lastNode.colorSpace() != cmyk) {
@@ -333,7 +333,7 @@ final class BlackPreservingIntents {
      * @param nodes the chain, starting in CMYK
      * @return the curve, segmented
      */
-    private static ToneCurve kToLightness(Linker.Node[] nodes) {
+    private static ToneCurve kToLightness(Linker.Node[] nodes) throws MediaException {
         var chain = new ArrayList<>(Arrays.asList(nodes));
         chain.add(Linker.Node.lab(4, Linker.RELATIVE));
         var pipeline = Linker.link(chain);

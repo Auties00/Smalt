@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle.render;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.font.GlyphPath;
 import com.github.auties00.smalt.internal.font.OpenTypeLayout;
 import com.github.auties00.smalt.internal.font.TrueTypeFont;
@@ -27,7 +28,7 @@ public final class FontFace {
      *
      * @param font the font the face draws with
      */
-    public FontFace(TrueTypeFont font) {
+    public FontFace(TrueTypeFont font) throws MediaException.Malformed {
         this.font = font;
         this.layout = OpenTypeLayout.of(font);
         this.families = font.familyNames().stream().map(name -> name.toLowerCase(Locale.ROOT)).toList();
@@ -80,7 +81,7 @@ public final class FontFace {
      *
      * @param codePoint the character
      */
-    public boolean has(int codePoint) {
+    public boolean has(int codePoint) throws MediaException.Malformed {
         return font.glyph(codePoint) != 0;
     }
 
@@ -89,7 +90,7 @@ public final class FontFace {
      *
      * @param glyph the glyph index
      */
-    public GlyphPath path(int glyph) {
+    public GlyphPath path(int glyph) throws MediaException.Malformed, MediaException.LimitExceeded {
         var cached = paths.get(glyph);
         if (cached != null) {
             return cached;

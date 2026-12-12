@@ -135,7 +135,8 @@ public final class VorbisDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if a header uses a reserved type value
      * @throws MediaException.LimitExceeded if the stream exceeds {@code limits}
      */
-    VorbisDecoder(AudioTrack track, MediaLimits limits, VorbisKernel kernel) {
+    VorbisDecoder(AudioTrack track, MediaLimits limits, VorbisKernel kernel) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(kernel, "kernel");
         Objects.requireNonNull(limits, "limits");

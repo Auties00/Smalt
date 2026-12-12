@@ -276,7 +276,8 @@ public final class IcoEncoder {
      * @param hotspot the hotspot in the source pixels, or {@code null}
      * @return the entry, with the hotspot moved into it
      */
-    private static Entry scaled(RgbaPicture picture, int size, IcoEntry.Hotspot hotspot) {
+    private static Entry scaled(RgbaPicture picture, int size, IcoEntry.Hotspot hotspot)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
         var width = picture.width();
         var height = picture.height();
         var scale = Math.min((double) size / width, (double) size / height);
@@ -307,7 +308,8 @@ public final class IcoEncoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private static void write(List<Entry> entries, boolean cursor, IcoEncoderOptions options, MediaSink sink)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         if (entries.size() > 0xFFFF) {
             throw new IllegalArgumentException("an icon file holds at most 65535 entries");
         }

@@ -164,7 +164,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void decode(PngReader reader, int width, int height, byte[] target, int targetOffset, int targetStride)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         decode(reader, width, height, target, null, targetOffset, targetStride);
     }
 
@@ -184,7 +184,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void decodeWide(PngReader reader, int width, int height, short[] target, int targetOffset, int targetStride)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         decode(reader, width, height, null, target, targetOffset, targetStride);
     }
 
@@ -200,7 +200,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param targetStride the sample distance between destination rows
      */
     private void decode(PngReader reader, int width, int height, byte[] target, short[] wide, int targetOffset,
-                        int targetStride) throws IOException, InterruptedException {
+                        int targetStride) throws IOException, MediaException, InterruptedException {
         inflater.reset();
         var rowBytes = (int) header.rowBytes(width);
         ensureBuffers(rowBytes, (long) height * (rowBytes + 1));
@@ -265,7 +265,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param pixelStep    the sample distance between the destinations of consecutive pixels
      */
     private void decodeRows(PngReader reader, int width, int height, byte[] target, short[] wide, int targetOffset,
-                            int rowStep, int pixelStep) throws IOException, InterruptedException {
+                            int rowStep, int pixelStep) throws IOException, MediaException, InterruptedException {
         var rowBytes = (int) header.rowBytes(width);
         var distance = header.filterDistance();
         var direct = wide == null && pixelStep == 4 && header.colorType() == PngHeader.RGBA && header.bitDepth() == 8;
@@ -352,7 +352,8 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param destination the index of the first destination pixel
      * @param pixelStep   the sample distance between destination pixels
      */
-    private void convert(byte[] row, int width, byte[] target, short[] wide, int destination, int pixelStep) {
+    private void convert(byte[] row, int width, byte[] target, short[] wide, int destination, int pixelStep)
+            throws MediaException.Malformed {
         if (wide != null) {
             converter.convertWide(row, 0, width, wide, destination, pixelStep);
         } else {
@@ -416,7 +417,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @throws MediaException.Malformed if the filter type is not 0 to 4
      */
     private void unfilter(int type, byte[] raw, int rawOffset, byte[] out, int outOffset, byte[] above,
-                          int aboveOffset, int length, int distance) {
+                          int aboveOffset, int length, int distance) throws MediaException.Malformed {
         switch (type) {
             case 0 -> System.arraycopy(raw, rawOffset, out, outOffset, length);
             case 1 -> kernel.unfilterSub(raw, rawOffset, out, outOffset, length, distance);
@@ -440,7 +441,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void inflateFully(PngReader reader, byte[] buffer, int offset, int length) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
         var stalls = 0;
         while (length > 0) {
             int count;
@@ -487,7 +488,8 @@ final class PngPixelDecoder implements AutoCloseable {
      * @throws MediaException.Malformed if the stream holds more data than the image, or is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void checkEnd(PngReader reader) throws IOException, InterruptedException {
+    void checkEnd(PngReader reader) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            InterruptedException {
         var probe = new byte[1];
         var stalls = 0;
         while (true) {

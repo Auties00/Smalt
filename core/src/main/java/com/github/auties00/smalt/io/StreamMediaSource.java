@@ -232,7 +232,8 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, MediaException,
+            InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -263,7 +264,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
 
     @Override
     public int readOnce(long position, byte[] buffer, int offset, int length)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -315,7 +316,8 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * @throws MediaException.Unsupported if a byte was released
      * @throws InterruptedException if the thread is interrupted while it reads the spill file
      */
-    private void copy(long position, byte[] buffer, int offset, int count) throws IOException, InterruptedException {
+    private void copy(long position, byte[] buffer, int offset, int count) throws IOException, MediaException,
+            InterruptedException {
         if (closed) {
             throw new IllegalStateException("the stream source is closed");
         }

@@ -264,7 +264,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @throws CaptureException if the camera cannot be opened, is in use, or fails
      * @throws CaptureException.Unsupported if the camera cannot capture {@code mode}
      */
-    static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode) {
+    static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException {
         return open(camera, mode, null, V4l2.FIELD_ANY);
     }
 
@@ -278,7 +278,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @throws CaptureException if the camera cannot be opened, is in use, or fails
      * @throws CaptureException.Unsupported if the camera cannot capture {@code mode} in {@code format}
      */
-    static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode, V4l2PixelFormat format, int field) {
+    static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode, V4l2PixelFormat format, int field)
+            throws CaptureException {
         return open(camera, mode, format, field, false);
     }
 
@@ -291,7 +292,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @throws CaptureException.Unsupported if the device is not a streaming capture device or
      * cannot capture {@code mode}
      */
-    static V4l2CameraSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
+    static V4l2CameraSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException {
         return open(camera, mode, null, V4l2.FIELD_ANY, true);
     }
 
@@ -305,7 +306,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @return the session
      */
     private static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode, V4l2PixelFormat format, int field,
-                                          boolean compressed) {
+                                          boolean compressed) throws CaptureException {
         var path = V4l2Cameras.nodePath(camera.id());
         var posix = new Posix();
         var fd = posix.open(path, Posix.O_RDWR | Posix.O_NONBLOCK | Posix.O_CLOEXEC);
@@ -379,7 +380,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @return the number of allocated buffers
      * @throws CaptureException if the request fails or allocates no buffer
      */
-    private static int allocateBuffers(V4l2Device device) {
+    private static int allocateBuffers(V4l2Device device) throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var request = arena.allocate(V4l2.REQUESTBUFFERS);
             request.set(JAVA_INT, V4l2.REQBUFS_COUNT, REQUESTED_BUFFERS);
@@ -405,7 +406,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @return the location of each memory plane
      * @throws CaptureException if the query fails or a length is not usable
      */
-    private static BufferLocation[] locate(V4l2Device device, int index, int planes) {
+    private static BufferLocation[] locate(V4l2Device device, int index, int planes)
+            throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var buffer = describe(arena, device, index, planes);
             var error = device.ioctl(V4l2.VIDIOC_QUERYBUF, buffer);
@@ -441,7 +443,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @return the location
      * @throws CaptureException if the length is not usable
      */
-    private static BufferLocation location(int index, long offset, long length) {
+    private static BufferLocation location(int index, long offset, long length) throws CaptureException.DeviceFailure {
         if (length == 0 || length > Math.min(MediaLimits.DEFAULT.maxBytes(), Integer.MAX_VALUE - 16)) {
             throw new CaptureException.DeviceFailure("VIDIOC_QUERYBUF", "the driver allocated buffer " + index + " of " + length
                     + " bytes, which is not usable");
@@ -552,7 +554,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
     }
 
     @Override
-    public Frame read() throws InterruptedException {
+    public Frame read() throws CaptureException, InterruptedException {
         readLock.lockInterruptibly();
         try {
             while (true) {
@@ -662,7 +664,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * is gone, or {@code -3 - index} for a buffer that holds no usable data
      * @throws CaptureException if the request fails for another reason than the device leaving
      */
-    private int dequeue(MemorySegment buffer, MemorySegment array) {
+    private int dequeue(MemorySegment buffer, MemorySegment array)
+            throws CaptureException {
         var planes = buffers[0].length;
         prepare(buffer, array, bufferType, 0, planes);
         var error = posix.ioctl(fd, V4l2.VIDIOC_DQBUF, buffer);
@@ -716,7 +719,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @return {@link #PUBLISHED}, {@link #NOTHING} or {@link #STOPPED}
      * @throws CaptureException if a request fails for another reason than the device leaving
      */
-    private int drain(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray) {
+    private int drain(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray)
+            throws CaptureException {
         if (packets != null) {
             return drainAll(buffer, array, requeued, requeuedArray);
         }
@@ -767,7 +771,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @return {@link #PUBLISHED}, {@link #NOTHING} or {@link #STOPPED}
      * @throws CaptureException if a request fails for another reason than the device leaving
      */
-    private int drainFields(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray) {
+    private int drainFields(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray)
+            throws CaptureException {
         var outcome = NOTHING;
         for (var attempt = 0; attempt < 2 * buffers.length; attempt++) {
             var index = dequeue(buffer, array);
@@ -819,7 +824,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @return {@link #PUBLISHED}, {@link #NOTHING} or {@link #STOPPED}
      * @throws CaptureException if a request fails for another reason than the device leaving
      */
-    private int drainAll(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray) {
+    private int drainAll(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray)
+            throws CaptureException {
         var outcome = NOTHING;
         var frame = exchange.producerFrame();
         for (var attempt = 0; attempt < 2 * buffers.length; attempt++) {
@@ -918,7 +924,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @return {@code 0} on success, non-zero when the device is gone
      * @throws CaptureException if the request fails for another reason
      */
-    private int requeue(MemorySegment scratch, MemorySegment array, int index) {
+    private int requeue(MemorySegment scratch, MemorySegment array, int index) throws CaptureException {
         prepare(scratch, array, bufferType, index, buffers[0].length);
         var error = posix.ioctl(fd, V4l2.VIDIOC_QBUF, scratch);
         if (error == 0 || gone(error)) {

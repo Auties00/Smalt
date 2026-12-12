@@ -265,7 +265,7 @@ public final class OpusDecoder implements AudioDecoder {
         this(options, OpusHead.family0(options.channels().orElse(2), 0, options.sampleRate()), PACKET_TIME_BASE);
     }
 
-    private OpusDecoder(OpusDecoderOptions options, OpusHead head, Rational timeBase) {
+    private OpusDecoder(OpusDecoderOptions options, OpusHead head, Rational timeBase) throws MediaException.Malformed {
         this.options = options;
         this.sampleRate = options.sampleRate();
         this.timeBase = timeBase;
@@ -347,7 +347,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @return a family 0 header for the track's declared mono or stereo layout
      * @throws MediaException.Malformed if the track declares no usable layout
      */
-    private static OpusHead fallbackHead(AudioTrack track) {
+    private static OpusHead fallbackHead(AudioTrack track) throws MediaException.Malformed {
         var channels = track.layout().map(ChannelLayout::channels).orElse(0);
         if (channels != 1 && channels != 2) {
             throw new MediaException.Malformed("Opus track without an OpusHead");
@@ -452,7 +452,7 @@ public final class OpusDecoder implements AudioDecoder {
      *
      * @return the number of samples per channel, pre-skip included
      */
-    private int decodePacket(Packet packet) {
+    private int decodePacket(Packet packet) throws MediaException.Malformed {
         var data = packet.data();
         var planes = buffer.planes();
         int result;
@@ -628,7 +628,8 @@ public final class OpusDecoder implements AudioDecoder {
      * {@code length} conceals {@code frameSize} samples, and {@code fec} rebuilds the previous packet
      * from this packet's in-band copy.
      */
-    private int decode(byte[] packet, int offset, int length, short[] pcm, int pcmOffset, int frameSize, boolean fec) {
+    private int decode(byte[] packet, int offset, int length, short[] pcm, int pcmOffset, int frameSize, boolean fec)
+            throws MediaException.Malformed {
         Objects.requireNonNull(pcm, "pcm");
         checkIdle();
         checkSpan(packet, offset, length, pcm.length, pcmOffset, frameSize);
@@ -641,7 +642,8 @@ public final class OpusDecoder implements AudioDecoder {
     /**
      * Decodes, conceals or recovers into interleaved float samples, as the 16-bit overload does.
      */
-    private int decode(byte[] packet, int offset, int length, float[] pcm, int pcmOffset, int frameSize, boolean fec) {
+    private int decode(byte[] packet, int offset, int length, float[] pcm, int pcmOffset, int frameSize, boolean fec)
+            throws MediaException.Malformed {
         Objects.requireNonNull(pcm, "pcm");
         checkIdle();
         checkSpan(packet, offset, length, pcm.length, pcmOffset, frameSize);
@@ -1097,7 +1099,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalArgumentException if the frame size was rejected
      * @throws MediaException.Malformed if the packet was rejected
      */
-    private int decoded(int result, int frameSize) {
+    private int decoded(int result, int frameSize) throws MediaException.Malformed {
         if (result >= 0) {
             if (result > 0) {
                 lastDuration = result;

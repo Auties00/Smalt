@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.subtitle.bitmap;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.subtitle.BitmapRegion;
@@ -73,7 +74,8 @@ public final class Scte27Stream implements BitmapStream {
     }
 
     @Override
-    public void decode(byte[] data, long micros, Sink sink) {
+    public void decode(byte[] data, long micros, Sink sink) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         expire(micros, sink);
         if (data.length < 12 || (data[8] & 0xF0) >> 4 != SIMPLE_BITMAP) {
             return;
@@ -154,7 +156,8 @@ public final class Scte27Stream implements BitmapStream {
      * @param highDefinition whether the colors use the ITU-R BT.709 matrix
      * @return the picture, or {@code null} when it is cut short, empty or shows nothing
      */
-    private Drawn bitmap(byte[] data, int start, int end, boolean highDefinition) {
+    private Drawn bitmap(byte[] data, int start, int end, boolean highDefinition) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (start + 9 > end) {
             return null;
         }

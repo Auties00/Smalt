@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Arrays;
 
 /**
@@ -154,7 +155,8 @@ public final class InterPredictor {
      * @param height the prediction block height
      * @param m the motion of the prediction unit
      */
-    public void predict(HevcFrame frame, int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m) {
+    public void predict(HevcFrame frame, int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m)
+            throws MediaException.Malformed {
         target = frame;
         if (m.subPbWidth != 0) {
             var index = 0;
@@ -196,7 +198,8 @@ public final class InterPredictor {
      * @param height the block height
      * @param m the motion of the block
      */
-    private void predictBlock(HevcFrame frame, int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m) {
+    private void predictBlock(HevcFrame frame, int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m)
+            throws MediaException.Malformed {
         if (m.residualWeight != 0 || m.illuminationCompensation) {
             predictor3d.predict(frame, xPb, yPb, width, height, m);
             return;

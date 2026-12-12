@@ -285,7 +285,7 @@ final class SpaPod {
      * @throws CaptureException.DeviceFailure if a size or offset leaves the pod, or a choice holds more than
      * 4096 values
      */
-    static Map<Integer, Values> readObject(byte[] bytes) {
+    static Map<Integer, Values> readObject(byte[] bytes) throws CaptureException.DeviceFailure {
         if (bytes.length < 8) {
             throw malformed("an SPA pod of " + bytes.length + " bytes");
         }
@@ -493,7 +493,7 @@ final class SpaPod {
      * and a size
      * @throws CaptureException.DeviceFailure if a size or offset leaves the pod
      */
-    static VideoFormat readVideoFormat(MemorySegment pod) {
+    static VideoFormat readVideoFormat(MemorySegment pod) throws CaptureException.DeviceFailure {
         if (pod.byteSize() < 8) {
             throw malformed("an SPA pod of " + pod.byteSize() + " bytes");
         }
@@ -515,7 +515,7 @@ final class SpaPod {
      * and a size
      * @throws CaptureException.DeviceFailure if a size or offset leaves the pod
      */
-    static VideoFormat readVideoFormat(byte[] bytes) {
+    static VideoFormat readVideoFormat(byte[] bytes) throws CaptureException.DeviceFailure {
         var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder());
         if (bytes.length < 8) {
             throw malformed("an SPA pod of " + bytes.length + " bytes");

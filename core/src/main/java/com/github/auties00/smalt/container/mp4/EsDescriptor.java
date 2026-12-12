@@ -70,7 +70,7 @@ record EsDescriptor(int objectType, int streamType, int bufferSize, long maxBitr
      * @return the descriptor
      * @throws MediaException.Malformed if the descriptors are truncated or missing
      */
-    static EsDescriptor parse(BoxCursor payload) {
+    static EsDescriptor parse(BoxCursor payload) throws MediaException.Malformed {
         payload.fullBoxHeader();
         var tag = payload.u8();
         var length = readLength(payload);
@@ -109,7 +109,7 @@ record EsDescriptor(int objectType, int streamType, int bufferSize, long maxBitr
      * @param descriptor the cursor over the descriptor body
      * @return the descriptor fields
      */
-    private static EsDescriptor parseDecoderConfig(BoxCursor descriptor) {
+    private static EsDescriptor parseDecoderConfig(BoxCursor descriptor) throws MediaException.Malformed {
         var objectType = descriptor.u8();
         var streamType = descriptor.u8() >>> 2;
         var bufferSize = descriptor.u24();
@@ -139,7 +139,7 @@ record EsDescriptor(int objectType, int streamType, int bufferSize, long maxBitr
      * @return the length in bytes
      * @throws MediaException.Malformed if the length uses more than four bytes
      */
-    private static int readLength(BoxCursor cursor) {
+    private static int readLength(BoxCursor cursor) throws MediaException.Malformed {
         var length = 0;
         for (var index = 0; index < 4; index++) {
             var value = cursor.u8();

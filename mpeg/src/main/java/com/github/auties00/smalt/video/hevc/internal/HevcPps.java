@@ -442,7 +442,7 @@ public final class HevcPps implements Cloneable {
      * @return the picture parameter set
      * @throws MediaException.Malformed if a field is out of range or the payload is truncated
      */
-    public static HevcPps parse(H264BitReader reader) {
+    public static HevcPps parse(H264BitReader reader) throws MediaException.Malformed {
         var pps = new HevcPps();
         pps.id = reader.readUe(63, "pps_pic_parameter_set_id");
         pps.spsId = reader.readUe(15, "pps_seq_parameter_set_id");
@@ -553,7 +553,7 @@ public final class HevcPps implements Cloneable {
      * @param pps the picture parameter set being parsed
      * @throws MediaException.Malformed if a field is out of range
      */
-    private static void parse3dExtension(H264BitReader reader, HevcPps pps) {
+    private static void parse3dExtension(H264BitReader reader, HevcPps pps) throws MediaException.Malformed {
         pps.dltsPresent = reader.readFlag();
         if (!pps.dltsPresent) {
             return;
@@ -608,7 +608,8 @@ public final class HevcPps implements Cloneable {
      * @return {@code DltVal}, with {@code NumValDlt} entries
      * @throws MediaException.Malformed if a field is out of range
      */
-    private static int[] deltaLookUpTable(H264BitReader reader, int bitDepth, int depthMaxValue, int[] reference) {
+    private static int[] deltaLookUpTable(H264BitReader reader, int bitDepth, int depthMaxValue, int[] reference)
+            throws MediaException.Malformed {
         var count = reader.readBits(bitDepth);
         var deltas = new int[count];
         if (count > 0) {
@@ -654,7 +655,7 @@ public final class HevcPps implements Cloneable {
      * @param pps the picture parameter set being parsed
      * @throws MediaException.Malformed if a field is out of range
      */
-    private static void parseMultilayerExtension(H264BitReader reader, HevcPps pps) {
+    private static void parseMultilayerExtension(H264BitReader reader, HevcPps pps) throws MediaException.Malformed {
         pps.pocResetInfoPresent = reader.readFlag();
         if (reader.readFlag()) {
             pps.scalingListRefLayerId = reader.readBits(6);
@@ -698,7 +699,7 @@ public final class HevcPps implements Cloneable {
      * @param name the syntax element name
      * @return the offset
      */
-    private static int readOffset(H264BitReader reader, String name) {
+    private static int readOffset(H264BitReader reader, String name) throws MediaException.Malformed {
         return reader.readSe(-(1 << 14), (1 << 14) - 1, name);
     }
 
@@ -710,7 +711,7 @@ public final class HevcPps implements Cloneable {
      * @return the table
      * @throws MediaException.Malformed if a field is out of range
      */
-    private static ColourMapping parseColourMapping(H264BitReader reader) {
+    private static ColourMapping parseColourMapping(H264BitReader reader) throws MediaException.Malformed {
         var layers = reader.readUe(61, "num_cm_ref_layers_minus1") + 1;
         var ids = new int[layers];
         for (var i = 0; i < layers; i++) {
@@ -808,7 +809,7 @@ public final class HevcPps implements Cloneable {
          * @param idxCr the Cr octant index
          * @param length {@code inpLength}
          */
-        void parse(int depth, int idxY, int idxCb, int idxCr, int length) {
+        void parse(int depth, int idxY, int idxCb, int idxCr, int length) throws MediaException.Malformed {
             if (depth < octantDepth && reader.readFlag()) {
                 var half = length / 2;
                 for (var k = 0; k < 2; k++) {
@@ -849,7 +850,7 @@ public final class HevcPps implements Cloneable {
      * @param pps the picture parameter set being parsed
      * @throws MediaException.Malformed if a field is out of range
      */
-    private static void parseSccExtension(H264BitReader reader, HevcPps pps) {
+    private static void parseSccExtension(H264BitReader reader, HevcPps pps) throws MediaException.Malformed {
         pps.currPicRefEnabled = reader.readFlag();
         pps.actEnabled = reader.readFlag();
         if (pps.actEnabled) {
@@ -1020,7 +1021,7 @@ public final class HevcPps implements Cloneable {
      * @throws MediaException.Malformed if the tile layout does not fit the picture, or a range or
      *                                  screen content extension field does not fit the sequence
      */
-    public void activate(HevcSps sps) {
+    public void activate(HevcSps sps) throws MediaException.Malformed {
         if (activeFor == sps) {
             return;
         }

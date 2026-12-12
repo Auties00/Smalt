@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -11,6 +12,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.YuvConverter;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.color.LumaWeights;
 import com.github.auties00.smalt.internal.plane.Planes;
 
@@ -136,14 +138,20 @@ final class InputConverter {
      * @param frame the destination
      */
     void convert(Picture picture, int width, int height, Frame frame) {
-        switch (picture) {
-            case YuvPicture yuv -> convertYuv(yuv, width, height, frame);
-            case RgbaPicture rgba when exact != null -> convertYuv(exact.convert(rgba), width, height, frame);
-            case Rgba16Picture high when exact != null -> convertYuv(exact.convert(high), width, height, frame);
-            case RgbaPicture rgba -> convertRgba(rgba, width, height, frame);
-            case Yuv16Picture high -> convertYuv(ImageOps.toEightBit(high), width, height, frame);
-            case Rgba16Picture high -> convertRgba(ImageOps.toEightBit(high), width, height, frame);
-            case ChannelPicture channels -> convertRgba(ImageOps.toRgba(channels), width, height, frame);
+        try {
+            switch (picture) {
+                case YuvPicture yuv -> convertYuv(yuv, width, height, frame);
+                case RgbaPicture rgba when exact != null -> convertYuv(exact.convert(rgba), width, height, frame);
+                case Rgba16Picture high when exact != null -> convertYuv(exact.convert(high), width, height, frame);
+                case RgbaPicture rgba -> convertRgba(rgba, width, height, frame);
+                case Yuv16Picture high -> convertYuv(ImageOps.toEightBit(high), width, height, frame);
+                case Rgba16Picture high -> convertRgba(ImageOps.toEightBit(high), width, height, frame);
+                case ChannelPicture channels -> convertRgba(ImageOps.toRgba(channels), width, height, frame);
+            }
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
         }
         extend(frame.y, frame.lumaOrigin, frame.lumaStride, width, height, frame.width, frame.height);
         var chromaWidth = (width + 1) >> 1;

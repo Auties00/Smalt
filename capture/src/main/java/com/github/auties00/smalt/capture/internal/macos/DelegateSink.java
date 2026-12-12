@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.exception.MediaException;
 import java.lang.foreign.MemorySegment;
 
 /**
@@ -22,7 +24,8 @@ interface DelegateSink {
      *
      * @param sampleBuffer the {@code CMSampleBufferRef}, borrowed
      */
-    void sampleBuffer(MemorySegment sampleBuffer);
+    void sampleBuffer(MemorySegment sampleBuffer) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException.DeviceFailure;
 
     /**
      * Receives a captured audio sample buffer of a ScreenCaptureKit stream.

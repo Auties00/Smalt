@@ -80,7 +80,8 @@ public final class LzwDecoder {
      * @return the number of bytes written, at most {@code outLength}
      * @throws MediaException.Malformed if a code refers to an undefined string
      */
-    public int decode(byte[] input, int inputOffset, int inputLength, byte[] output, int outOffset, int outLength) {
+    public int decode(byte[] input, int inputOffset, int inputLength, byte[] output, int outOffset, int outLength)
+            throws MediaException.Malformed {
         if (inputLength >= 2 && input[inputOffset] == 0 && (input[inputOffset + 1] & 1) != 0) {
             return decodeCompat(input, inputOffset, inputLength, output, outOffset, outLength);
         }
@@ -199,7 +200,8 @@ public final class LzwDecoder {
      * @return the number of bytes written, at most {@code outLength}
      * @throws MediaException.Malformed if a code refers to an undefined string
      */
-    private int decodeCompat(byte[] input, int inputOffset, int inputLength, byte[] output, int outOffset, int outLength) {
+    private int decodeCompat(byte[] input, int inputOffset, int inputLength, byte[] output, int outOffset, int outLength)
+            throws MediaException.Malformed {
         var starts = this.starts;
         var lengths = this.lengths;
         var position = inputOffset;

@@ -634,7 +634,7 @@ public final class SmaltImageReader extends ImageReader {
      * @return the picture, its types and its coordinates
      * @throws IOException if the input cannot be read
      */
-    private Selection select(int imageIndex, ImageReadParam param) throws IOException {
+    private Selection select(int imageIndex, ImageReadParam param) throws IOException, MediaException {
         try {
             var summary = info();
             var paged = paged();
@@ -715,7 +715,7 @@ public final class SmaltImageReader extends ImageReader {
      * @return the picture, at least {@code ceil(width / xStep)} by {@code ceil(height / yStep)}
      * @throws IOException if the input cannot be read
      */
-    private Picture decode(int width, int height, int xStep, int yStep) throws IOException {
+    private Picture decode(int width, int height, int xStep, int yStep) throws IOException, MediaException {
         try {
             if (still != null || (xStep == 1 && yStep == 1) || !REDUCIBLE.contains(info().format())) {
                 return still().picture();
@@ -1018,7 +1018,7 @@ public final class SmaltImageReader extends ImageReader {
      * @param picture the decoded picture
      * @return the layout
      */
-    private Layout layoutOf(Picture picture) {
+    private Layout layoutOf(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var alpha = picture.hasAlpha();
         if (BufferedImages.isDeep(picture)) {
             return new Layout(BufferedImages.channelsOf(isGray(picture), alpha), 16);
@@ -1033,7 +1033,8 @@ public final class SmaltImageReader extends ImageReader {
      * @param picture the decoded picture
      * @return the types
      */
-    private List<ImageTypeSpecifier> typesFor(Picture picture) {
+    private List<ImageTypeSpecifier> typesFor(Picture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var types = new ArrayList<ImageTypeSpecifier>();
         var alpha = picture.hasAlpha();
         int preferred;
@@ -1068,7 +1069,7 @@ public final class SmaltImageReader extends ImageReader {
      * @param picture the picture to inspect
      * @return {@code true} when the picture is gray
      */
-    private boolean isGray(Picture picture) {
+    private boolean isGray(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (BufferedImages.isMonochrome(picture) || !BufferedImages.isDeep(picture)) {
             return BufferedImages.isMonochrome(picture);
         }
@@ -1082,7 +1083,7 @@ public final class SmaltImageReader extends ImageReader {
      * @param picture the deep picture
      * @return its 16-bit RGBA form
      */
-    private Rgba16Picture widen(Picture picture) {
+    private Rgba16Picture widen(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (picture != widened) {
             var wide = ImageOps.toRgba16(picture);
             widenedGray = BufferedImages.isMonochrome(picture) || BufferedImages.isGray(wide);
@@ -1101,7 +1102,8 @@ public final class SmaltImageReader extends ImageReader {
      * @param destination the destination image
      * @return the picture to copy
      */
-    private Picture copySource(Picture picture, BufferedImage destination) {
+    private Picture copySource(Picture picture, BufferedImage destination) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (!BufferedImages.isDeep(picture) || !BufferedImages.isSixteenBitComponent(destination)) {
             return picture;
         }

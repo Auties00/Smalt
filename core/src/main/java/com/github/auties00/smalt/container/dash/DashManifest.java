@@ -318,7 +318,7 @@ final class DashManifest {
      * @throws MediaException.LimitExceeded if a representation lists too many segments
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Manifest parse(String text) throws InterruptedException {
+    static Manifest parse(String text) throws MediaException, InterruptedException {
         return parse(text, new Context("", reference -> Optional.empty(), MediaLimits.DEFAULT, null, new HashMap<>()));
     }
 
@@ -335,7 +335,7 @@ final class DashManifest {
      * remote elements, or a document nests too deeply or holds too many elements
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Manifest parse(String text, Context context) throws InterruptedException {
+    static Manifest parse(String text, Context context) throws MediaException, InterruptedException {
         try {
             var root = XmlReader.parse(text, context.limits());
             var resolved = link(root, context, 0, new int[1]);
@@ -365,7 +365,7 @@ final class DashManifest {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static List<XmlReader.Element> link(XmlReader.Element element, DashManifest.Context context, int depth,
-                                                int[] count) throws InterruptedException {
+                                                int[] count) throws MediaException, InterruptedException {
         var href = element.attribute(XLINK, "href");
         if (href != null) {
             href = href.strip();
@@ -415,7 +415,7 @@ final class DashManifest {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static List<XmlReader.Element> remote(String uri, String name, DashManifest.Context context)
-            throws InterruptedException {
+            throws MediaException, InterruptedException {
         String text;
         try (var source = context.resolver().resolve(new DataReference(DataReference.Kind.URL, uri, ""))
                 .orElse(null)) {
@@ -453,7 +453,8 @@ final class DashManifest {
      * @param context the location and the time of the listing
      * @return the manifest
      */
-    private static Manifest parse(XmlReader.Element mpd, Context context) {
+    private static Manifest parse(XmlReader.Element mpd, Context context) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (!mpd.name().equals("MPD") || !mpd.namespace().equals(NAMESPACE) && !mpd.namespace().isEmpty()) {
             throw new MediaException.Malformed("not a DASH manifest: the root element is " + mpd.name());
         }
@@ -639,7 +640,7 @@ final class DashManifest {
      *
      * @param element the element whose {@code BaseURL} children are read
      */
-    private static double baseOffset(XmlReader.Element element) {
+    private static double baseOffset(XmlReader.Element element) throws MediaException.Malformed {
         var urls = children(element, "BaseURL");
         return urls.isEmpty() ? 0 : availabilityOffset(urls.getFirst().attribute("", "availabilityTimeOffset"));
     }
@@ -651,7 +652,7 @@ final class DashManifest {
      * @return the offset in seconds, possibly infinite; 0 when absent
      * @throws MediaException.Malformed if it is not a non-negative number or {@code INF}
      */
-    private static double availabilityOffset(String text) {
+    private static double availabilityOffset(String text) throws MediaException.Malformed {
         if (text == null) {
             return 0;
         }
@@ -753,7 +754,7 @@ final class DashManifest {
      * @return the descriptor
      * @throws MediaException.Malformed if the element has no {@code schemeIdUri}
      */
-    private static ContentProtection protection(XmlReader.Element descriptor) {
+    private static ContentProtection protection(XmlReader.Element descriptor) throws MediaException.Malformed {
         var scheme = descriptor.attribute("", "schemeIdUri");
         if (scheme == null) {
             throw new MediaException.Malformed("a DASH ContentProtection without a schemeIdUri");
@@ -794,7 +795,8 @@ final class DashManifest {
      * @return the representation
      */
     private static Representation representation(Scope scope, int period, int group, boolean dynamic,
-                                                 boolean followed) {
+                                                 boolean followed) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var element = scope.element();
         var set = scope.set();
         var id = element.attribute("", "id");
@@ -974,7 +976,8 @@ final class DashManifest {
      * @return the nominal segment duration in the timescale, or -1
      */
     private static long template(List<XmlReader.Element> levels, XmlReader.Element element, Scope scope,
-                                 Timing timing, List<Segment> segments) {
+                                 Timing timing, List<Segment> segments)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var media = inherited(levels, "SegmentTemplate", "media");
         var number = number(inherited(levels, "SegmentTemplate", "startNumber"), 1);
         var endNumber = number(inherited(levels, "SegmentTemplate", "endNumber"), Long.MAX_VALUE);
@@ -1062,7 +1065,8 @@ final class DashManifest {
      * @return the nominal segment duration in the timescale, or -1
      */
     private static long list(List<XmlReader.Element> levels, XmlReader.Element list, Scope scope, Timing timing,
-                             List<Segment> segments) {
+                             List<Segment> segments) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var urls = children(list, "SegmentURL");
         var timeline = firstChild(levels, "SegmentList", "SegmentTimeline");
         var duration = number(inherited(levels, "SegmentList", "duration"), -1);
@@ -1119,7 +1123,8 @@ final class DashManifest {
      * @throws MediaException.Unsupported if an entry repeats to the end of a period of unknown length
      * @throws MediaException.LimitExceeded if the timeline lists too many segments
      */
-    private static List<Entry> timeline(XmlReader.Element timeline, long end, MediaLimits limits) {
+    private static List<Entry> timeline(XmlReader.Element timeline, long end, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var entries = children(timeline, "S");
         var out = new ArrayList<Entry>();
         var time = 0L;
@@ -1164,7 +1169,8 @@ final class DashManifest {
      * @param limits bounds the segments listed
      * @throws MediaException.LimitExceeded if the representation lists too many segments
      */
-    private static void add(List<Segment> segments, Segment segment, MediaLimits limits) {
+    private static void add(List<Segment> segments, Segment segment, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         LimitChecks.checkEntries(limits, segments.size() + 1L, "segments of a DASH representation");
         segments.add(segment);
     }
@@ -1178,7 +1184,8 @@ final class DashManifest {
      * @return the part, its other base URLs its alternatives
      * @throws MediaException.Malformed if the range is malformed
      */
-    private static SegmentSource.Part part(List<String> bases, String url, String range) {
+    private static SegmentSource.Part part(List<String> bases, String url, String range)
+            throws MediaException.Malformed {
         var locations = new ArrayList<String>();
         for (var base : bases) {
             var uri = url == null ? base : Uris.resolve(base, url);
@@ -1218,7 +1225,7 @@ final class DashManifest {
      * or {@code $SubNumber$} outside a segment sequence
      */
     private static String substitute(String template, XmlReader.Element representation, long number, long time,
-                                     long sub) {
+                                     long sub) throws MediaException.Malformed {
         var matcher = IDENTIFIER.matcher(template);
         var out = new StringBuilder();
         while (matcher.find()) {
@@ -1423,7 +1430,7 @@ final class DashManifest {
      * @return the value
      * @throws MediaException.Malformed if it is not a non-negative integer
      */
-    private static long number(String text, long fallback) {
+    private static long number(String text, long fallback) throws MediaException.Malformed {
         if (text == null) {
             return fallback;
         }
@@ -1445,7 +1452,7 @@ final class DashManifest {
      * @return the timescale
      * @throws MediaException.Malformed if it is not a positive integer
      */
-    private static long timescale(String text) {
+    private static long timescale(String text) throws MediaException.Malformed {
         var value = number(text, 1);
         if (value == 0) {
             throw new MediaException.Malformed("a DASH timescale of 0");
@@ -1460,7 +1467,7 @@ final class DashManifest {
      * @return the count, zero when absent, negative to repeat to the next entry
      * @throws MediaException.Malformed if it is not an integer
      */
-    private static long signed(String text) {
+    private static long signed(String text) throws MediaException.Malformed {
         if (text == null) {
             return 0;
         }
@@ -1478,7 +1485,7 @@ final class DashManifest {
      * @return the duration in microseconds, or -1 when absent
      * @throws MediaException.Malformed if it is malformed or uses years or months
      */
-    static long duration(String text) {
+    static long duration(String text) throws MediaException.Malformed {
         if (text == null) {
             return -1;
         }
@@ -1522,7 +1529,7 @@ final class DashManifest {
      * @return the time, UTC when it has no offset, or {@code null} when absent
      * @throws MediaException.Malformed if it is malformed
      */
-    private static Instant time(String text) {
+    private static Instant time(String text) throws MediaException.Malformed {
         if (text == null) {
             return null;
         }

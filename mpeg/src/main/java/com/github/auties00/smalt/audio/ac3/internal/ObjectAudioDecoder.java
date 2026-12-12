@@ -301,7 +301,8 @@ public final class ObjectAudioDecoder {
      * it
      * @throws MediaException.Unsupported if the program carries intermediate spatial format objects
      */
-    public AudioBuffer process(AudioBuffer bed) {
+    public AudioBuffer process(AudioBuffer bed) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         var samples = bed.frames();
         var slots = samples / ComplexQmf.BANDS;
         lastBed = bed.layout();
@@ -403,7 +404,8 @@ public final class ObjectAudioDecoder {
      * @param freshMetadata whether the access unit carried metadata
      * @return the output, before the delay is dropped
      */
-    private AudioBuffer decodeObjects(AudioBuffer bed, int[] map, int slots, boolean freshMetadata) {
+    private AudioBuffer decodeObjects(AudioBuffer bed, int[] map, int slots, boolean freshMetadata)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var samples = bed.frames();
         var subbands = slots * ComplexQmf.BANDS;
         for (var ch = 0; ch < map.length; ch++) {
@@ -544,7 +546,8 @@ public final class ObjectAudioDecoder {
      * @param slots the number of time slots
      * @return the output, before the delay is dropped
      */
-    private AudioBuffer passBed(AudioBuffer bed, int slots) {
+    private AudioBuffer passBed(AudioBuffer bed, int slots) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var samples = bed.frames();
         var layout = bed.layout();
         var channels = Math.min(layout.channels(), MAX_BED);
@@ -676,7 +679,8 @@ public final class ObjectAudioDecoder {
      *
      * @return the samples, valid until the next access unit, or {@code null} when there are none
      */
-    public AudioBuffer drain() {
+    public AudioBuffer drain() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         AudioBuffer held = null;
         if (lastBed != null && skip < ComplexQmf.DELAY) {
             var tail = ComplexQmf.DELAY - skip;
@@ -732,7 +736,8 @@ public final class ObjectAudioDecoder {
      * @param sampleRate the sampling rate
      * @return the buffer, with room for 1536 samples
      */
-    private AudioBuffer buffer(ChannelLayout layout, int sampleRate) {
+    private AudioBuffer buffer(ChannelLayout layout, int sampleRate) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var buffer = buffers.get(layout);
         if (buffer == null || buffer.sampleRate() != sampleRate) {
             LimitChecks.checkChannels(limits, layout.channels());

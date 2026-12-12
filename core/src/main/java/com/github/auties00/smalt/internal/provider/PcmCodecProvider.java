@@ -9,6 +9,7 @@ import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.pcm.PcmDecoder;
 import com.github.auties00.smalt.audio.pcm.PcmEncoder;
 import com.github.auties00.smalt.audio.pcm.PcmEncoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.spi.AudioCodecProvider;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -30,7 +31,7 @@ public final class PcmCodecProvider implements AudioCodecProvider {
     }
 
     @Override
-    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         return new PcmDecoder(track, options);
     }
 

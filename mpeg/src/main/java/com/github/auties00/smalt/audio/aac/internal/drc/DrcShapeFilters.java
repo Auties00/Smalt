@@ -32,7 +32,7 @@ final class DrcShapeFilters {
         final float[] audioOutState1 = new float[CHANNEL_COUNT_MAX];
         final float[] audioOutState2 = new float[CHANNEL_COUNT_MAX];
 
-        void init(ShapeFilterParams params, int shapeFilterType) {
+        void init(ShapeFilterParams params, int shapeFilterType) throws MediaException.Malformed {
             type = shapeFilterType;
             var corner = params.cornerFreqIndex;
             var strength = params.filterStrengthIndex;
@@ -162,7 +162,7 @@ final class DrcShapeFilters {
      *
      * @param params the shape filters of the block
      */
-    void init(ShapeFilterBlockParams params) {
+    void init(ShapeFilterBlockParams params) throws MediaException.Malformed {
         initFilter(0, params.lfCutFilterPresent, params.lfCutParams, SHAPE_FILTER_TYPE_LF_CUT);
         initFilter(1, params.lfBoostFilterPresent, params.lfBoostParams, SHAPE_FILTER_TYPE_LF_BOOST);
         initFilter(2, params.hfCutFilterPresent, params.hfCutParams, SHAPE_FILTER_TYPE_HF_CUT);
@@ -185,7 +185,8 @@ final class DrcShapeFilters {
         present = false;
     }
 
-    private void initFilter(int index, int filterPresent, ShapeFilterParams params, int type) {
+    private void initFilter(int index, int filterPresent, ShapeFilterParams params, int type)
+            throws MediaException.Malformed {
         if (filterPresent != 0) {
             filters[index].init(params, type);
         } else {

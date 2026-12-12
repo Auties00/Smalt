@@ -282,7 +282,7 @@ public final class WebpDecoder {
      * when its header hints it or an output pixel is not opaque
      */
     private static RgbaPicture decodeScaled(SourceReader in, WebpParser.Layout layout, MediaLimits limits, int width,
-                                            int height) throws IOException, InterruptedException {
+                                            int height) throws IOException, MediaException, InterruptedException {
         if (layout.lossless) {
             var payload = FrameDecoder.read(in, layout.image, limits);
             var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, Integer.MAX_VALUE);
@@ -307,7 +307,7 @@ public final class WebpDecoder {
      * @return the RGBA picture, declaring alpha when the header hints it or a pixel is not opaque
      */
     private static RgbaPicture decodeLossless(SourceReader in, WebpParser.Layout layout, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         return decodeLossless(in, layout, limits, Integer.MAX_VALUE);
     }
 
@@ -322,7 +322,8 @@ public final class WebpDecoder {
      * opaque
      */
     private static RgbaPicture decodeLossless(SourceReader in, WebpParser.Layout layout, MediaLimits limits,
-                                              int rows) throws IOException, InterruptedException {
+                                              int rows) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var payload = FrameDecoder.read(in, layout.image, limits);
         var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, rows);
         var hasAlpha = result.alphaHint() || YuvConverter.hasTransparency(result.rgba(), result.width() * 4,
@@ -339,7 +340,7 @@ public final class WebpDecoder {
      * @return the RGBA picture
      */
     private static RgbaPicture decodeStillRgba(MediaSource source, WebpParser.Layout layout, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var in = new SourceReader(source, 16 * 1024);
         if (layout.lossless) {
             return decodeLossless(in, layout, limits);

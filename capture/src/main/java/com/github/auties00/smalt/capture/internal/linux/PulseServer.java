@@ -157,7 +157,7 @@ final class PulseServer implements AutoCloseable {
     /**
      * Creates the loop and context, without connecting.
      */
-    private PulseServer() {
+    private PulseServer() throws CaptureException.DeviceFailure {
         var lookup = MethodHandles.lookup();
         try {
             var state = lookup.findVirtual(PulseServer.class, "onState", MethodType.methodType(void.class,

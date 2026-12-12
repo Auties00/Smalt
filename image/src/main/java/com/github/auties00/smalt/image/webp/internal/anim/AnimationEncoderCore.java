@@ -424,7 +424,7 @@ public final class AnimationEncoderCore {
          *
          * @return the copy
          */
-        FrameInfo copy() {
+        FrameInfo copy() throws MediaException {
             var copy = new FrameInfo();
             copy.x = x;
             copy.y = y;
@@ -487,7 +487,7 @@ public final class AnimationEncoderCore {
      * @param useAlpha whether the alpha channel is meaningful
      * @param previousDuration the duration of the previous frame, ignored for the first frame
      */
-    public void add(byte[] rgba, int stride, boolean useAlpha, int previousDuration) {
+    public void add(byte[] rgba, int stride, boolean useAlpha, int previousDuration) throws MediaException {
         if (!isFirstFrame) {
             increasePreviousDuration(previousDuration);
             if (count == frameCapacity) {
@@ -516,7 +516,7 @@ public final class AnimationEncoderCore {
      * @param lastDuration the duration of the last frame
      * @return the WebP file
      */
-    public byte[] finish(int lastDuration) {
+    public byte[] finish(int lastDuration) throws MediaException {
         if (!isFirstFrame) {
             increasePreviousDuration(lastDuration);
         }
@@ -1037,7 +1037,7 @@ public final class AnimationEncoderCore {
      *
      * @param info the placement
      */
-    private static void resolve(FrameInfo info) {
+    private static void resolve(FrameInfo info) throws MediaException {
         var candidate = info.source;
         if (candidate == null || candidate.resolved) {
             return;
@@ -1221,7 +1221,7 @@ public final class AnimationEncoderCore {
      * @param encodedFrame the destination
      * @return whether the frame was skipped because nothing changed
      */
-    private boolean setFrame(boolean isKeyFrame, EncodedFrame encodedFrame) {
+    private boolean setFrame(boolean isKeyFrame, EncodedFrame encodedFrame) throws MediaException {
         var plan = planFrame(isKeyFrame);
         if (plan == null) {
             return true;
@@ -1316,7 +1316,8 @@ public final class AnimationEncoderCore {
      * @param isKeyFrame whether the frame is a key frame
      * @param encodedFrame the destination
      */
-    private void pickBestCandidate(FrameInfo[] candidates, boolean isKeyFrame, EncodedFrame encodedFrame) {
+    private void pickBestCandidate(FrameInfo[] candidates, boolean isKeyFrame, EncodedFrame encodedFrame)
+            throws MediaException {
         var evaluated = 0;
         for (var candidate : candidates) {
             if (candidate != null) {
@@ -1409,7 +1410,7 @@ public final class AnimationEncoderCore {
     /**
      * Encodes the current frame and decides whether it or an earlier frame becomes a key frame.
      */
-    private void cacheFrame() {
+    private void cacheFrame() throws MediaException {
         var position = count;
         var encodedFrame = frameAt(position);
         encodedFrame.release();
@@ -1483,7 +1484,7 @@ public final class AnimationEncoderCore {
     /**
      * Emits the frames whose key frame decision is final.
      */
-    private void flushFrames() {
+    private void flushFrames() throws MediaException {
         while (flushCount > 0) {
             var curr = frameAt(0);
             var info = curr.isKeyFrame ? curr.keyFrame : curr.subFrame;
@@ -1511,7 +1512,7 @@ public final class AnimationEncoderCore {
      * @param frames the emitted frames, in display order
      * @return the WebP file
      */
-    private byte[] assemble(List<FrameInfo> frames) {
+    private byte[] assemble(List<FrameInfo> frames) throws MediaException.CapacityExceeded {
         var chunks = new ArrayList<byte[]>();
         if (frames.size() == 1 && covers(frames.getFirst())) {
             var image = frames.getFirst().image;
@@ -1559,7 +1560,7 @@ public final class AnimationEncoderCore {
      * @param frame the only emitted frame
      * @return the still image file, or {@code null} when the frame cannot be decoded
      */
-    private byte[] optimizeSingleFrame(FrameInfo frame) {
+    private byte[] optimizeSingleFrame(FrameInfo frame) throws MediaException {
         var canvas = new byte[canvasWidth * canvasHeight * 4];
         var stride = canvasWidth * 4;
         var offset = frame.y * stride + frame.x * 4;
@@ -1587,7 +1588,8 @@ public final class AnimationEncoderCore {
      * @param lossless whether to encode losslessly
      * @return the WebP file
      */
-    private byte[] encodeStill(byte[] canvas, boolean lossless) {
+    private byte[] encodeStill(byte[] canvas, boolean lossless) throws MediaException.CapacityExceeded,
+            MediaException.Malformed, MediaException.LimitExceeded {
         FrameEncoder.EncodedImage image;
         if (lossless) {
             var argb = FrameEncoder.toArgb(canvas, 0, canvasWidth * 4, canvasWidth, canvasHeight, true, false);

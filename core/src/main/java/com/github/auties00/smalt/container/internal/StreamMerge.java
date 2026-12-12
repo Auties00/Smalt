@@ -44,7 +44,7 @@ public final class StreamMerge implements AutoCloseable {
          * @throws com.github.auties00.smalt.exception.MediaException if loading fails
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        boolean refill() throws IOException, InterruptedException;
+        boolean refill() throws IOException, MediaException.Malformed, MediaException, InterruptedException;
 
         /**
          * {@return the time the media loaded so far reaches on the stream's timeline, before its offset is added,
@@ -310,7 +310,7 @@ public final class StreamMerge implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         if (!primed) {
             primed = true;
             for (var index = 0; index < streams.size(); index++) {
@@ -374,7 +374,7 @@ public final class StreamMerge implements AutoCloseable {
      *
      * @param index the stream index
      */
-    private void advance(int index) throws IOException, InterruptedException {
+    private void advance(int index) throws IOException, MediaException, InterruptedException {
         next[index] = null;
         if (ended[index]) {
             return;
@@ -433,7 +433,7 @@ public final class StreamMerge implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         for (var index = 0; index < streams.size(); index++) {
             var stream = streams.get(index);
             stream.demuxer().seek(micros - stream.offsetMicros());

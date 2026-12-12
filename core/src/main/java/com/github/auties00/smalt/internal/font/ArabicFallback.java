@@ -2,6 +2,7 @@
  * authors (COPYING); "Old MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -72,7 +73,7 @@ final class ArabicFallback {
      * @return the fallback, or {@code null} when the font has neither presentation forms nor the
      * Windows-1256 layout
      */
-    static ArabicFallback of(ShapePlan plan) {
+    static ArabicFallback of(ShapePlan plan) throws MediaException.Malformed {
         var font = plan.layout.font();
         var lookups = new ArrayList<Lookup>();
         var masks = new ArrayList<Integer>();
@@ -112,7 +113,7 @@ final class ArabicFallback {
      * @param buffer the glyphs
      * @param rightToLeft whether the run is right-to-left
      */
-    void apply(ShapeBuffer buffer, boolean rightToLeft) {
+    void apply(ShapeBuffer buffer, boolean rightToLeft) throws MediaException.LimitExceeded, MediaException.Malformed {
         layout.substitute(buffer, lookups, masks, rightToLeft);
     }
 
@@ -122,7 +123,7 @@ final class ArabicFallback {
     private record Lookup(int type, int flag, List<byte[]> subtables) {
     }
 
-    private static Lookup single(TrueTypeFont font, int column) {
+    private static Lookup single(TrueTypeFont font, int column) throws MediaException.Malformed {
         var pairs = new ArrayList<int[]>();
         for (var entry : SHAPING.entrySet()) {
             var form = entry.getValue()[column];
@@ -143,7 +144,7 @@ final class ArabicFallback {
         return new Lookup(1, IGNORE_MARKS, List.of(singleSubtable(pairs)));
     }
 
-    private static Lookup ligature(TrueTypeFont font, List<int[]> table, int flag) {
+    private static Lookup ligature(TrueTypeFont font, List<int[]> table, int flag) throws MediaException.Malformed {
         // the first glyphs in table order, then sorted by glyph (stable), each with its ligatures
         var firsts = new ArrayList<int[]>();
         var seen = new ArrayList<Integer>();
@@ -197,7 +198,8 @@ final class ArabicFallback {
      * Adds HarfBuzz's lookups for fonts laid out by the Windows-1256 code page, when the font maps alef,
      * lam, alef maksura, yeh and sukun to the glyphs of their code page bytes.
      */
-    private static void win1256(ShapePlan plan, List<Lookup> lookups, List<Integer> masks) {
+    private static void win1256(ShapePlan plan, List<Lookup> lookups, List<Integer> masks)
+            throws MediaException.Malformed {
         var font = plan.layout.font();
         if (font.glyph(0x0627) != 199 || font.glyph(0x0644) != 225 || font.glyph(0x0649) != 236
                 || font.glyph(0x064A) != 237 || font.glyph(0x0652) != 250) {

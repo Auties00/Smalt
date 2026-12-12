@@ -148,7 +148,7 @@ public record ProgramConfig(int instanceTag, int objectType, int samplingIndex, 
      * @return the configuration
      * @throws MediaException.Malformed if the element is truncated or declares no channel
      */
-    public static ProgramConfig parse(AacBitReader reader) {
+    public static ProgramConfig parse(AacBitReader reader) throws MediaException.Malformed {
         var instanceTag = reader.read(4);
         var objectType = reader.read(2);
         var samplingIndex = reader.read(4);

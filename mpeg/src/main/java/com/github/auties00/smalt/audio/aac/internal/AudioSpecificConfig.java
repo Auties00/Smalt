@@ -72,7 +72,8 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
      * @throws MediaException.Unsupported if it describes an object type other than AAC Low Complexity (possibly with
      * SBR or PS)
      */
-    public static AudioSpecificConfig parse(byte[] data) {
+    public static AudioSpecificConfig parse(byte[] data) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         if (data.length == 0) {
             throw new MediaException.Malformed("empty AudioSpecificConfig");
         }
@@ -368,7 +369,7 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
      * @return the sampling frequency in hertz
      * @throws MediaException.Malformed if the index is reserved or the frequency is zero
      */
-    private static int readSampleRate(AacBitReader reader) {
+    private static int readSampleRate(AacBitReader reader) throws MediaException.Malformed {
         var index = reader.read(4);
         if (index == 15) {
             var rate = reader.read(24);
@@ -390,7 +391,8 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
      * @throws MediaException.Unsupported if the object type is another one
      * @throws MediaException.Malformed if the object type is zero or nests another extension
      */
-    private static void checkObjectType(int objectType) {
+    private static void checkObjectType(int objectType)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         switch (objectType) {
             case AOT_LC -> {
             }
@@ -409,7 +411,7 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
      * @param channelConfiguration the channel configuration
      * @throws MediaException.Malformed if the configuration is reserved
      */
-    private static void validateChannelConfiguration(int channelConfiguration) {
+    private static void validateChannelConfiguration(int channelConfiguration) throws MediaException.Malformed {
         switch (channelConfiguration) {
             case 0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14 -> {
             }

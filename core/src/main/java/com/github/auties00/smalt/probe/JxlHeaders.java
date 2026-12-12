@@ -85,7 +85,8 @@ final class JxlHeaders {
      * @throws MediaException.Malformed if the headers are corrupt or truncated
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ImageHeaders.Header read(MediaSource source) throws IOException, InterruptedException {
+    static ImageHeaders.Header read(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var reader = new JxlHeaders(codestream(source));
         if (reader.bits(16) != 0x0AFF) {
             throw new MediaException.Malformed("missing JPEG XL codestream signature");
@@ -102,7 +103,8 @@ final class JxlHeaders {
      * @throws MediaException.Malformed if the container is invalid or has no codestream
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static byte[] codestream(MediaSource source) throws IOException, InterruptedException {
+    private static byte[] codestream(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var reader = new SourceReader(source, 4096);
         var size = reader.size();
         if (reader.u8() == 0xFF) {
@@ -152,7 +154,7 @@ final class JxlHeaders {
      *
      * @return the header
      */
-    private ImageHeaders.Header imageHeader() {
+    private ImageHeaders.Header imageHeader() throws MediaException.Malformed {
         var result = new ImageHeaders.Header();
         var size = size();
         result.width = size[0];
@@ -194,7 +196,7 @@ final class JxlHeaders {
      * @return the width and the height
      * @throws MediaException.Malformed if the width does not fit an {@code int}
      */
-    private int[] size() {
+    private int[] size() throws MediaException.Malformed {
         var small = bool();
         var height = small ? 8 * (1 + bits(5)) : u32(9, 1, 13, 1, 18, 1, 30, 1);
         var ratio = (int) bits(3);
@@ -213,7 +215,7 @@ final class JxlHeaders {
     /**
      * Skips a preview header.
      */
-    private void preview() {
+    private void preview() throws MediaException.Malformed {
         var div8 = bool();
         if (div8) {
             u32(0, 16, 0, 32, 5, 1, 9, 33);
@@ -234,7 +236,7 @@ final class JxlHeaders {
      *
      * @return the bits per sample
      */
-    private int bitDepth() {
+    private int bitDepth() throws MediaException.Malformed {
         if (bool()) {
             var bits = (int) u32(0, 32, 0, 16, 0, 24, 6, 1);
             bits(4);
@@ -248,7 +250,7 @@ final class JxlHeaders {
      *
      * @return whether the channel is alpha
      */
-    private boolean extraChannelIsAlpha() {
+    private boolean extraChannelIsAlpha() throws MediaException.Malformed {
         if (bool()) {
             return true;
         }
@@ -281,7 +283,8 @@ final class JxlHeaders {
      * @return the value
      * @throws MediaException.Malformed if the header bytes end first
      */
-    private long u32(int bits0, int offset0, int bits1, int offset1, int bits2, int offset2, int bits3, int offset3) {
+    private long u32(int bits0, int offset0, int bits1, int offset1, int bits2, int offset2, int bits3, int offset3)
+            throws MediaException.Malformed {
         return switch ((int) bits(2)) {
             case 0 -> bits(bits0) + offset0;
             case 1 -> bits(bits1) + offset1;
@@ -295,7 +298,7 @@ final class JxlHeaders {
      *
      * @throws MediaException.Malformed if the header bytes end first
      */
-    private boolean bool() {
+    private boolean bool() throws MediaException.Malformed {
         return bits(1) != 0;
     }
 
@@ -305,7 +308,7 @@ final class JxlHeaders {
      * @param count the number of bits to skip
      * @throws MediaException.Malformed if {@code count} is negative or the header bytes end first
      */
-    private void skip(long count) {
+    private void skip(long count) throws MediaException.Malformed {
         if (count < 0 || count > stream.bitsLeft()) {
             throw new MediaException.Malformed("truncated JPEG XL image header");
         }
@@ -319,7 +322,7 @@ final class JxlHeaders {
      * @return the unsigned value
      * @throws MediaException.Malformed if the header bytes end first
      */
-    private long bits(int count) {
+    private long bits(int count) throws MediaException.Malformed {
         if (count > stream.bitsLeft()) {
             throw new MediaException.Malformed("truncated JPEG XL image header");
         }

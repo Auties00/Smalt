@@ -369,7 +369,7 @@ final class Dxgi {
      * @return the {@code IDXGIFactory1} pointer
      * @throws CaptureException if DXGI is unavailable or the factory cannot be created
      */
-    static MemorySegment createFactory(MemorySegment result) {
+    static MemorySegment createFactory(MemorySegment result) throws CaptureException {
         if (FUNCTIONS == null) {
             throw new CaptureException.Unsupported("dxgi", "DXGI is not available on this system");
         }
@@ -392,7 +392,8 @@ final class Dxgi {
      * @param context a pointer-sized slot receiving the {@code ID3D11DeviceContext}
      * @return the {@code HRESULT} of the last attempt
      */
-    static int createDefaultDevice(MemorySegment device, MemorySegment featureLevel, MemorySegment context) {
+    static int createDefaultDevice(MemorySegment device, MemorySegment featureLevel, MemorySegment context)
+            throws CaptureException.Unsupported {
         if (FUNCTIONS == null) {
             throw new CaptureException.Unsupported("direct3d 11", "Direct3D 11 is not available on this system");
         }
@@ -419,7 +420,8 @@ final class Dxgi {
      * @param context a pointer-sized slot receiving the immediate {@code ID3D11DeviceContext}
      * @return the {@code HRESULT}
      */
-    static int createDevice(MemorySegment adapter, MemorySegment device, MemorySegment featureLevel, MemorySegment context) {
+    static int createDevice(MemorySegment adapter, MemorySegment device, MemorySegment featureLevel, MemorySegment context)
+            throws CaptureException.Unsupported {
         if (FUNCTIONS == null) {
             throw new CaptureException.Unsupported("direct3d 11", "Direct3D 11 is not available on this system");
         }

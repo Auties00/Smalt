@@ -77,7 +77,7 @@ final class EsbrFrequencies {
      * @param upsample the SBR ratio, 2 or 4
      * @throws MediaException.Malformed if the header describes an invalid band layout
      */
-    void reset(EsbrHeader header, int sampleRate, int upsample) {
+    void reset(EsbrHeader header, int sampleRate, int upsample) throws MediaException.Malformed {
         var start = startBand(sampleRate, header.startFrequency, upsample);
         int stop;
         if (header.stopFrequency < 14) {
@@ -217,7 +217,8 @@ final class EsbrFrequencies {
         return result;
     }
 
-    private void updateMaster(int start, int stop, int frequencyScale, int alterScale, int upsample) {
+    private void updateMaster(int start, int stop, int frequencyScale, int alterScale, int upsample)
+            throws MediaException.Malformed {
         if (frequencyScale > 0) {
             var bandsPerOctave = frequencyScale == 1 ? 12 : frequencyScale == 2 ? 10 : 8;
             var warp = alterScale == 0 ? 1.0f : 1.3f;
@@ -295,7 +296,7 @@ final class EsbrFrequencies {
         }
     }
 
-    private static void checkBands(int count) {
+    private static void checkBands(int count) throws MediaException.Malformed {
         if (count < 0 || count > CAPACITY - 2) {
             throw new MediaException.Malformed("SBR header describes " + count + " master bands");
         }

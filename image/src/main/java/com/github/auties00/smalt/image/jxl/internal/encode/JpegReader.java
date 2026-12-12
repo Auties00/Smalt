@@ -169,24 +169,26 @@ final class JpegReader {
      * @throws MediaException.Unsupported if the file uses a process JPEG XL cannot hold
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
-    static JpegReader read(byte[] data, MediaLimits limits) {
+    static JpegReader read(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var r = new JpegReader(data, limits);
         r.parse();
         return r;
     }
 
-    private int u8(int pos) {
+    private int u8(int pos) throws MediaException.Malformed {
         if (pos >= length) {
             throw malformed("truncated");
         }
         return data[pos] & 0xFF;
     }
 
-    private int u16(int pos) {
+    private int u16(int pos) throws MediaException.Malformed {
         return (u8(pos) << 8) | u8(pos + 1);
     }
 
-    private void parse() {
+    private void parse() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var pos = 0;
         if (length < 2 || u8(0) != 0xFF || u8(1) != 0xD8) {
             throw malformed("no SOI marker");
@@ -280,7 +282,7 @@ final class JpegReader {
         }
     }
 
-    private int processSegment(int pos, List<byte[]> into) {
+    private int processSegment(int pos, List<byte[]> into) throws MediaException.Malformed {
         var len = u16(pos);
         if (len < 2 || pos + len > length) {
             throw malformed("invalid segment length");
@@ -289,7 +291,8 @@ final class JpegReader {
         return pos + len;
     }
 
-    private int processSof(int pos) {
+    private int processSof(int pos) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         if (width != 0) {
             throw malformed("duplicate SOF marker");
         }
@@ -357,7 +360,7 @@ final class JpegReader {
         return pos;
     }
 
-    private int processDqt(int pos) {
+    private int processDqt(int pos) throws MediaException.Malformed {
         var start = pos;
         var len = u16(pos);
         if (len == 2) {
@@ -394,7 +397,7 @@ final class JpegReader {
         return pos;
     }
 
-    private int processDht(int pos) {
+    private int processDht(int pos) throws MediaException.Malformed {
         var start = pos;
         var len = u16(pos);
         if (len == 2) {
@@ -537,7 +540,7 @@ final class JpegReader {
             return v;
         }
 
-        int symbol(int[] lut) {
+        int symbol(int[] lut) throws MediaException.Malformed {
             fill();
             var peek = (int) ((val >>> (bitsLeft - 16)) & 0xFFFF);
             var e = lut[peek];
@@ -548,7 +551,7 @@ final class JpegReader {
             return e & 0xFFFF;
         }
 
-        int finish() {
+        int finish() throws MediaException.Malformed {
             var pad = bitsLeft & 7;
             if (pad > 0) {
                 var mask = (1L << pad) - 1;
@@ -579,7 +582,7 @@ final class JpegReader {
         return x >= half ? x : x - (1 << s) + 1;
     }
 
-    private int processScan(int pos, int[][] progression, boolean progressive) {
+    private int processScan(int pos, int[][] progression, boolean progressive) throws MediaException.Malformed {
         var start = pos;
         var len = u16(pos);
         var count = u8(pos + 2);
@@ -735,7 +738,8 @@ final class JpegReader {
     }
 
     private void decodeBlock(int[] dcTable, int[] acTable, int ss, int se, int al, int[] eobrun, boolean[] reset,
-                             int[] zeroRuns, BitReader br, int[] lastDc, int comp, short[] coeffs, int offset) {
+                             int[] zeroRuns, BitReader br, int[] lastDc, int comp, short[] coeffs, int offset)
+            throws MediaException.Malformed {
         var am = 1 << al;
         var eobAllowed = ss > 0;
         if (ss == 0) {
@@ -799,7 +803,7 @@ final class JpegReader {
     }
 
     private void refineBlock(int[] acTable, int ss, int se, int al, int[] eobrun, boolean[] reset, BitReader br,
-                             short[] coeffs, int offset) {
+                             short[] coeffs, int offset) throws MediaException.Malformed {
         var am = 1 << al;
         var eobAllowed = ss > 0;
         if (ss == 0) {

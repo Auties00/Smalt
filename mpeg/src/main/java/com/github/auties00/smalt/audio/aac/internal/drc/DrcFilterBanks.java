@@ -47,7 +47,7 @@ final class DrcFilterBanks {
             state = new float[CHANNEL_COUNT_MAX * statesPerChannel];
         }
 
-        static Filter lowPass(int crossoverFreqIndex) {
+        static Filter lowPass(int crossoverFreqIndex) throws MediaException.Malformed {
             var filter = new Filter(4);
             var gamma = gamma(crossoverFreqIndex);
             var delta = delta(crossoverFreqIndex);
@@ -59,7 +59,7 @@ final class DrcFilterBanks {
             return filter;
         }
 
-        static Filter highPass(int crossoverFreqIndex) {
+        static Filter highPass(int crossoverFreqIndex) throws MediaException.Malformed {
             var filter = new Filter(4);
             var gamma = gamma(crossoverFreqIndex);
             var delta = delta(crossoverFreqIndex);
@@ -71,7 +71,7 @@ final class DrcFilterBanks {
             return filter;
         }
 
-        static Filter allPass(int crossoverFreqIndex) {
+        static Filter allPass(int crossoverFreqIndex) throws MediaException.Malformed {
             var filter = new Filter(2);
             var gamma = gamma(crossoverFreqIndex);
             var delta = delta(crossoverFreqIndex);
@@ -150,7 +150,8 @@ final class DrcFilterBanks {
      * @param coefficients the coefficients, or {@code null}
      * @param instructions the DRC set
      */
-    DrcFilterBanks(DrcCoefficientsUniDrc coefficients, DrcInstructionsUniDrc instructions) {
+    DrcFilterBanks(DrcCoefficientsUniDrc coefficients, DrcInstructionsUniDrc instructions)
+            throws MediaException.Malformed {
         var nChannelsInGroups = 0;
         for (var g = 0; g < instructions.nDrcChannelGroups; g++) {
             nChannelsInGroups += instructions.nChannelsPerChannelGroup[g];
@@ -243,22 +244,22 @@ final class DrcFilterBanks {
         }
     }
 
-    private static int checkedIndex(int crossoverFreqIndex) {
+    private static int checkedIndex(int crossoverFreqIndex) throws MediaException.Malformed {
         if (crossoverFreqIndex < 0 || crossoverFreqIndex >= FILTER_BANK_PARAMS.length) {
             throw new MediaException.Malformed("MPEG-D DRC crossover frequency index is invalid");
         }
         return crossoverFreqIndex;
     }
 
-    private static float gamma(int crossoverFreqIndex) {
+    private static float gamma(int crossoverFreqIndex) throws MediaException.Malformed {
         return FILTER_BANK_PARAMS[checkedIndex(crossoverFreqIndex)][1];
     }
 
-    private static float delta(int crossoverFreqIndex) {
+    private static float delta(int crossoverFreqIndex) throws MediaException.Malformed {
         return FILTER_BANK_PARAMS[checkedIndex(crossoverFreqIndex)][2];
     }
 
-    private static void initFilterBank(int nBands, GainParams[] gainParams, Bank bank) {
+    private static void initFilterBank(int nBands, GainParams[] gainParams, Bank bank) throws MediaException.Malformed {
         bank.complexity = 0;
         bank.nBands = nBands;
         switch (nBands) {
@@ -311,7 +312,7 @@ final class DrcFilterBanks {
      * @param bands receives the bands of all channels in order
      */
     static void apply(DrcFilterBanks banks, DrcInstructionsUniDrc instructions, int frameSize, float[][] input,
-                      float[][] bands) {
+                      float[][] bands) throws MediaException.Malformed {
         var e = 0;
         for (var c = 0; c < instructions.audioChannelCount; c++) {
             var audioIn = input[c];

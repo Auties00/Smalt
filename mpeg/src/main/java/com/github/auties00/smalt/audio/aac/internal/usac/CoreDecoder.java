@@ -81,7 +81,7 @@ final class CoreDecoder {
      * @throws MediaException.Malformed if the element is corrupt
      */
     void decodeSingle(AacBitReader reader, UsacChannel channel, boolean lfe, UsacConfig.Element element,
-                      boolean independent) {
+                      boolean independent) throws MediaException.Malformed {
         channel.lastLpd = channel.lpd;
         var lpdMode = !lfe && reader.readFlag();
         channel.lpd = lpdMode;
@@ -117,7 +117,7 @@ final class CoreDecoder {
      * @param channel the state of the channel
      * @param element the element configuration
      */
-    void conceal(UsacChannel channel, UsacConfig.Element element) {
+    void conceal(UsacChannel channel, UsacConfig.Element element) throws MediaException.Malformed {
         channel.lastLpd = channel.lpd;
         var ec = channel.ec;
         if (channel.lpd) {
@@ -166,7 +166,7 @@ final class CoreDecoder {
      * @throws MediaException.Malformed if the element is corrupt
      */
     void decodePair(AacBitReader reader, UsacChannel left, UsacChannel right, PairState state,
-                    UsacConfig.Element element, boolean independent) {
+                    UsacConfig.Element element, boolean independent) throws MediaException.Malformed {
         left.lastLpd = left.lpd;
         right.lastLpd = right.lpd;
         left.lpd = reader.readFlag();
@@ -190,7 +190,7 @@ final class CoreDecoder {
     }
 
     private void decodeFdPair(AacBitReader reader, UsacChannel left, UsacChannel right, PairState state,
-                              UsacConfig.Element element, boolean independent) {
+                              UsacConfig.Element element, boolean independent) throws MediaException.Malformed {
         var l = left.fd;
         var r = right.fd;
         var tnsActive = reader.readFlag();
@@ -281,7 +281,8 @@ final class CoreDecoder {
      * @param tnsPresent 1 to read TNS data, 0 to clear it, -1 when common TNS data was read
      */
     private void readFdStream(AacBitReader reader, UsacChannel channel, UsacConfig.Element element,
-                              boolean independent, boolean commonWindow, boolean commonTw, int tnsPresent) {
+                              boolean independent, boolean commonWindow, boolean commonTw, int tnsPresent)
+            throws MediaException.Malformed {
         var fd = channel.fd;
         fd.globalGain = reader.read(8);
         fd.noiseLevel = element.noiseFilling() ? reader.read(8) : 0;
@@ -315,7 +316,8 @@ final class CoreDecoder {
      *
      * @param received whether the frame was decoded, which makes its spectrum the one a later loss repeats
      */
-    private void synthesize(UsacChannel channel, UsacConfig.Element element, boolean received) {
+    private void synthesize(UsacChannel channel, UsacConfig.Element element, boolean received)
+            throws MediaException.Malformed {
         var fd = channel.fd;
         if (received) {
             channel.ec.save(fd.spectrum, fd.windowSequence, fd.windowShape);
@@ -348,7 +350,7 @@ final class CoreDecoder {
      * <p>After a linear prediction domain frame the bass postfilter does not reach into the frame: the time-warped
      * frame completes the samples it would filter only in the next frame.
      */
-    private void synthesizeWarped(UsacChannel channel, UsacConfig.Element element) {
+    private void synthesizeWarped(UsacChannel channel, UsacConfig.Element element) throws MediaException.Malformed {
         var fd = channel.fd;
         var warped = warped(channel, element);
         var afterLpd = channel.lastLpd;

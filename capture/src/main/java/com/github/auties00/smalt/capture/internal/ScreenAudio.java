@@ -50,7 +50,8 @@ public final class ScreenAudio {
      * @throws CaptureException.Unsupported if the output has no loopback
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession defaultLoopback(ScreenCaptureOptions options, long originNanos) throws InterruptedException {
+    public static AudioCaptureSession defaultLoopback(ScreenCaptureOptions options, long originNanos)
+            throws CaptureException, InterruptedException {
         var backend = AudioBackend.current();
         var output = backend.defaultOutput().orElseThrow(() -> new CaptureException.DeviceUnavailable(
                 "there is no default audio output whose sound the screen capture could record"));
@@ -69,7 +70,8 @@ public final class ScreenAudio {
      * @throws InterruptedException if the thread is interrupted while the audio session opens
      */
     public static VideoCaptureSession attach(VideoCaptureSession video,
-                                             CaptureTask<AudioCaptureSession, InterruptedException> audio) throws InterruptedException {
+                                             CaptureTask<AudioCaptureSession, InterruptedException> audio)
+            throws CaptureException, InterruptedException {
         AudioCaptureSession opened;
         try {
             opened = Objects.requireNonNull(audio.run(), "audio");
@@ -103,7 +105,7 @@ public final class ScreenAudio {
         }
 
         @Override
-        public Frame read() throws InterruptedException {
+        public Frame read() throws CaptureException, InterruptedException {
             return video.read();
         }
 

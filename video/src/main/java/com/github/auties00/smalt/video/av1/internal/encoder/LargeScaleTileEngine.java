@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.video.av1.internal.Av1Picture;
 import com.github.auties00.smalt.video.av1.internal.FrameHeader;
@@ -144,7 +145,8 @@ public final class LargeScaleTileEngine implements AutoCloseable {
      * width and height, rounded up to 8 samples, must be whole numbers of tiles
      */
     public LargeScaleTileEngine(int width, int height, StreamFormat format, int qindex, int stillSpeed,
-                                int interSpeed, int tileColsLog2, int tileRowsLog2, int threads, MediaLimits limits) {
+                                int interSpeed, int tileColsLog2, int tileRowsLog2, int threads, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         this.width = width;
         this.height = height;
         this.qindex = Math.clamp(qindex, 1, 255);
@@ -163,6 +165,9 @@ public final class LargeScaleTileEngine implements AutoCloseable {
         var seq = Av1RtEncoder.sequenceHeader(width, height, format, 1);
         seq.refFrameMvs = false;
         this.frame = new FrameEncoder(width, height, seq, limits);
+        if (StillSettings.of(this.qindex, this.stillSpeed).intrabc) {
+            IntraBcHash.checkLimits(width, height, limits);
+        }
         var p = camera;
         p.key = false;
         p.errorResilient = false;
@@ -268,7 +273,14 @@ public final class LargeScaleTileEngine implements AutoCloseable {
         byte[] obu;
         Av1Picture recon;
         FrameHeader header;
-        try (var still = new StillFrameEncoder(width, height, frame.sequenceHeader(), settings, limits)) {
+        StillFrameEncoder encoder;
+        try {
+            encoder = new StillFrameEncoder(width, height, frame.sequenceHeader(), settings, limits);
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("the constructor checked this geometry and its intra block copy index against"
+                    + " the same limits", exception);
+        }
+        try (var still = encoder) {
             obu = still.encodeKeyFrame(planes, strides, anchors.size());
             recon = still.reconstruction().retain();
             header = still.header();

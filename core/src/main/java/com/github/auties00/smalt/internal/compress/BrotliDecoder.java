@@ -202,7 +202,8 @@ public final class BrotliDecoder {
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if the output exceeds {@code maxOutput}
      */
-    public static byte[] decompress(byte[] data, int offset, int length, long maxOutput) {
+    public static byte[] decompress(byte[] data, int offset, int length, long maxOutput)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         Objects.checkFromIndexSize(offset, length, data.length);
         var decoder = new BrotliDecoder(data, offset, length, Math.min(maxOutput, Integer.MAX_VALUE - 64));
         decoder.decode();
@@ -212,7 +213,7 @@ public final class BrotliDecoder {
     /**
      * Decodes the stream header and every meta-block.
      */
-    private void decode() {
+    private void decode() throws MediaException.Malformed, MediaException.LimitExceeded {
         var windowBits = windowBits();
         var maxBackwardDistance = (1 << windowBits) - 16;
         while (true) {
@@ -273,7 +274,7 @@ public final class BrotliDecoder {
      *
      * @return the base-2 logarithm of the window size
      */
-    private int windowBits() {
+    private int windowBits() throws MediaException.Malformed {
         if (bits(1) == 0) {
             return 16;
         }
@@ -294,7 +295,7 @@ public final class BrotliDecoder {
      * @param length the number of bytes it produces
      * @param maxBackwardDistance the largest distance within the window
      */
-    private void compressedMetaBlock(int length, int maxBackwardDistance) {
+    private void compressedMetaBlock(int length, int maxBackwardDistance) throws MediaException.Malformed {
         var types = new int[3];
         var typeTrees = new int[3][];
         var lengthTrees = new int[3][];
@@ -427,7 +428,7 @@ public final class BrotliDecoder {
      * @param remaining the bytes left in the meta-block
      * @return the number of bytes written
      */
-    private int dictionaryWord(int address, int length, int remaining) {
+    private int dictionaryWord(int address, int length, int remaining) throws MediaException.Malformed {
         var dictionary = BrotliDictionary.data();
         if (length < BrotliDictionary.MIN_WORD_LENGTH || length > BrotliDictionary.MAX_WORD_LENGTH) {
             throw malformed("invalid dictionary reference");
@@ -487,7 +488,7 @@ public final class BrotliDecoder {
      * @return the new block type
      */
     private int blockSwitch(int[] typeTree, int[] lengthTree, int typeCount, int[] rings, int ringOffset,
-                            int[] blockLengths, int kind) {
+                            int[] blockLengths, int kind) throws MediaException.Malformed {
         var type = symbol(typeTree);
         blockLengths[kind] = blockLength(lengthTree);
         if (type == 1) {
@@ -511,7 +512,7 @@ public final class BrotliDecoder {
      * @param tree the block length code
      * @return the length
      */
-    private int blockLength(int[] tree) {
+    private int blockLength(int[] tree) throws MediaException.Malformed {
         var code = symbol(tree);
         return BLOCK_LENGTH_OFFSET[code] + bits(BLOCK_LENGTH_N_BITS[code]);
     }
@@ -522,7 +523,7 @@ public final class BrotliDecoder {
      * @param map the map, filled
      * @return the number of trees it references
      */
-    private int contextMap(byte[] map) {
+    private int contextMap(byte[] map) throws MediaException.Malformed {
         var trees = varLenUint8() + 1;
         if (trees == 1) {
             return 1;
@@ -568,7 +569,7 @@ public final class BrotliDecoder {
      * @param alphabetLimit the number of valid symbols
      * @return the lookup table
      */
-    private int[] huffmanCode(int alphabetMax, int alphabetLimit) {
+    private int[] huffmanCode(int alphabetMax, int alphabetLimit) throws MediaException.Malformed {
         var lengths = new int[alphabetLimit];
         var kind = bits(2);
         if (kind == 1) {
@@ -848,7 +849,7 @@ public final class BrotliDecoder {
      *
      * @return the number
      */
-    private int varLenUint8() {
+    private int varLenUint8() throws MediaException.Malformed {
         if (bits(1) == 0) {
             return 0;
         }
@@ -862,7 +863,7 @@ public final class BrotliDecoder {
      * @param more the number of bytes about to be written, plus a dictionary word's slack
      * @throws MediaException.LimitExceeded if the output would exceed the bound
      */
-    private void ensureCapacity(int more) {
+    private void ensureCapacity(int more) throws MediaException.LimitExceeded {
         var needed = (long) size + more + 64;
         if ((long) size + more > maxOutput) {
             throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, (long) size + more,
@@ -877,7 +878,7 @@ public final class BrotliDecoder {
     /**
      * Skips to the next byte boundary, whose padding bits must be zero.
      */
-    private void alignToByte() {
+    private void alignToByte() throws MediaException.Malformed {
         var padding = count & 7;
         if (padding != 0 && bits(padding) != 0) {
             throw malformed("non-zero padding bits");
@@ -889,7 +890,7 @@ public final class BrotliDecoder {
      *
      * @param length the number of bytes
      */
-    private void copyBytes(int length) {
+    private void copyBytes(int length) throws MediaException.Malformed {
         var left = length;
         while (count >= 8 && left > 0) {
             output[size++] = (byte) bits(8);
@@ -910,7 +911,7 @@ public final class BrotliDecoder {
      *
      * @param length the number of bytes
      */
-    private void skipBytes(int length) {
+    private void skipBytes(int length) throws MediaException.Malformed {
         var left = length;
         while (count >= 8 && left > 0) {
             bits(8);
@@ -975,7 +976,7 @@ public final class BrotliDecoder {
      * @param n the number of bits, at most 24
      * @return the value
      */
-    private int bits(int n) {
+    private int bits(int n) throws MediaException.Malformed {
         if (n == 0) {
             return 0;
         }

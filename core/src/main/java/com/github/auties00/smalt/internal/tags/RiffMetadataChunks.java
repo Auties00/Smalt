@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.tags;
 
 import com.github.auties00.smalt.container.Chapter;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -269,7 +270,8 @@ public final class RiffMetadataChunks {
      * @param little whether the integers are little-endian (RIFF) rather than big-endian
      * @param out receives the entries
      */
-    public static void decodeBext(byte[] data, boolean little, List<MediaTags.Entry> out) {
+    public static void decodeBext(byte[] data, boolean little, List<MediaTags.Entry> out)
+            throws MediaException.Malformed {
         if (data.length < BEXT_FIXED) {
             return;
         }
@@ -375,7 +377,7 @@ public final class RiffMetadataChunks {
      * @param data the chunk payload
      * @param out receives the entry
      */
-    public static void decodeXml(String id, byte[] data, List<MediaTags.Entry> out) {
+    public static void decodeXml(String id, byte[] data, List<MediaTags.Entry> out) throws MediaException.Malformed {
         add(out, id.equals("iXML") ? IXML : AXML, RiffTagFile.text(data));
     }
 
@@ -386,7 +388,8 @@ public final class RiffMetadataChunks {
      * @param little whether the integers are little-endian
      * @param out receives the entry
      */
-    public static void decodeChna(byte[] data, boolean little, List<MediaTags.Entry> out) {
+    public static void decodeChna(byte[] data, boolean little, List<MediaTags.Entry> out)
+            throws MediaException.Malformed {
         if (data.length < 4) {
             return;
         }
@@ -467,7 +470,8 @@ public final class RiffMetadataChunks {
      * @param little whether the integers are little-endian
      * @param out receives the entries
      */
-    public static void decodeSmpl(byte[] data, boolean little, List<MediaTags.Entry> out) {
+    public static void decodeSmpl(byte[] data, boolean little, List<MediaTags.Entry> out)
+            throws MediaException.Malformed {
         if (data.length < 36) {
             return;
         }
@@ -556,7 +560,8 @@ public final class RiffMetadataChunks {
      * @param little whether the integers are little-endian
      * @param out receives the entries
      */
-    public static void decodeCart(byte[] data, boolean little, List<MediaTags.Entry> out) {
+    public static void decodeCart(byte[] data, boolean little, List<MediaTags.Entry> out)
+            throws MediaException.Malformed {
         if (data.length < CART_FIXED) {
             return;
         }
@@ -653,7 +658,8 @@ public final class RiffMetadataChunks {
      * @param little whether the integers are little-endian
      * @param out receives the entries
      */
-    public static void decodeAcid(byte[] data, boolean little, List<MediaTags.Entry> out) {
+    public static void decodeAcid(byte[] data, boolean little, List<MediaTags.Entry> out)
+            throws MediaException.Malformed {
         if (data.length < ACID_SIZE) {
             return;
         }
@@ -715,7 +721,8 @@ public final class RiffMetadataChunks {
      * @param little whether the integers are little-endian
      * @param out receives the entry
      */
-    public static void decodeDisp(byte[] data, boolean little, List<MediaTags.Entry> out) {
+    public static void decodeDisp(byte[] data, boolean little, List<MediaTags.Entry> out)
+            throws MediaException.Malformed {
         if (isTextDisp(data, little)) {
             add(out, DISP, RiffTagFile.text(Arrays.copyOfRange(data, 4, data.length)));
         }
@@ -740,7 +747,8 @@ public final class RiffMetadataChunks {
      * @param little whether the integers are little-endian
      * @param out receives the entries
      */
-    public static void decodeDbmd(byte[] data, boolean little, List<MediaTags.Entry> out) {
+    public static void decodeDbmd(byte[] data, boolean little, List<MediaTags.Entry> out)
+            throws MediaException.Malformed {
         if (data.length < 4) {
             return;
         }
@@ -1017,7 +1025,8 @@ public final class RiffMetadataChunks {
      * @param out receives the entries
      * @param loopMarkers receives the identifiers of the markers the loops use
      */
-    public static void decodeInst(byte[] data, Markers markers, List<MediaTags.Entry> out, Set<Integer> loopMarkers) {
+    public static void decodeInst(byte[] data, Markers markers, List<MediaTags.Entry> out, Set<Integer> loopMarkers)
+            throws MediaException.Malformed {
         if (data.length < 20) {
             return;
         }
@@ -1031,7 +1040,7 @@ public final class RiffMetadataChunks {
     }
 
     private static void loop(byte[] data, int offset, Markers markers, String key, List<MediaTags.Entry> out,
-                             Set<Integer> loopMarkers) {
+                             Set<Integer> loopMarkers) throws MediaException.Malformed {
         var mode = (short) ByteArrays.u16be(data, offset);
         var begin = (int) (short) ByteArrays.u16be(data, offset + 2);
         var end = (int) (short) ByteArrays.u16be(data, offset + 4);
@@ -1051,7 +1060,7 @@ public final class RiffMetadataChunks {
      * @param data the chunk payload
      * @param out receives one {@code comment} entry per text
      */
-    public static void decodeComments(byte[] data, List<MediaTags.Entry> out) {
+    public static void decodeComments(byte[] data, List<MediaTags.Entry> out) throws MediaException.Malformed {
         if (data.length < 2) {
             return;
         }
@@ -1226,7 +1235,7 @@ public final class RiffMetadataChunks {
         return result;
     }
 
-    private static void add(List<MediaTags.Entry> out, String key, String value) {
+    private static void add(List<MediaTags.Entry> out, String key, String value) throws MediaException.Malformed {
         if (!value.isBlank()) {
             out.add(TagEntries.entry(key, value.strip().replace("\0", "")));
         }

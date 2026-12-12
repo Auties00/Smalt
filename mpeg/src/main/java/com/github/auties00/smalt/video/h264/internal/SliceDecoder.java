@@ -1072,7 +1072,7 @@ final class SliceDecoder {
      * @param onMacroblock notified after each decoded macroblock with its address
      * @throws MediaException.Malformed if the slice data is corrupt
      */
-    void decodeSlice(SliceTask task, MacroblockListener onMacroblock) {
+    void decodeSlice(SliceTask task, MacroblockListener onMacroblock) throws MediaException.Malformed {
         var header = task.header;
         var rbsp = task.rbsp;
         var offset = 0;
@@ -1372,7 +1372,8 @@ final class SliceDecoder {
      * @param stopBit the bit position of the {@code rbsp_stop_one_bit}
      * @param onMacroblock the per-macroblock listener
      */
-    private void decodeCavlcSlice(int firstMb, int filter, long stopBit, MacroblockListener onMacroblock) {
+    private void decodeCavlcSlice(int firstMb, int filter, long stopBit, MacroblockListener onMacroblock)
+            throws MediaException.Malformed {
         var addr = firstMb;
         while (true) {
             if (!iSlice) {
@@ -1423,7 +1424,8 @@ final class SliceDecoder {
      * @param filter the packed deblocking parameters of the slice
      * @param onMacroblock the per-macroblock listener
      */
-    private void decodeCabacSlice(int firstMb, int filter, MacroblockListener onMacroblock) {
+    private void decodeCabacSlice(int firstMb, int filter, MacroblockListener onMacroblock)
+            throws MediaException.Malformed {
         var addr = firstMb;
         while (true) {
             if (addr >= mbCount) {
@@ -1536,7 +1538,8 @@ final class SliceDecoder {
      * @param stopBit the bit position of the {@code rbsp_stop_one_bit}
      * @param onMacroblock the per-macroblock listener
      */
-    private void decodeCavlcMbaffSlice(int firstMb, int filter, long stopBit, MacroblockListener onMacroblock) {
+    private void decodeCavlcMbaffSlice(int firstMb, int filter, long stopBit, MacroblockListener onMacroblock)
+            throws MediaException.Malformed {
         var addr = firstMb;
         var pairIsField = false;
         var flagRead = false;
@@ -1600,7 +1603,8 @@ final class SliceDecoder {
      * @param filter the packed deblocking parameters of the slice
      * @param onMacroblock the per-macroblock listener
      */
-    private void decodeCabacMbaffSlice(int firstMb, int filter, MacroblockListener onMacroblock) {
+    private void decodeCabacMbaffSlice(int firstMb, int filter, MacroblockListener onMacroblock)
+            throws MediaException.Malformed {
         var addr = firstMb;
         if ((addr & 1) != 0) {
             throw new MediaException.Malformed("MBAFF slice starts at a bottom macroblock");
@@ -2109,7 +2113,7 @@ final class SliceDecoder {
     /**
      * Decodes a P_Skip or B_Skip macroblock.
      */
-    private void decodeSkip() {
+    private void decodeSkip() throws MediaException.Malformed {
         mbFlags = DecoderFrame.MB_SKIP;
         lastQpDeltaNonZero = false;
         if (tools3d) {
@@ -2205,7 +2209,7 @@ final class SliceDecoder {
     /**
      * Decodes one macroblock layer (ITU-T H.264 7.3.5).
      */
-    private void decodeMacroblock() {
+    private void decodeMacroblock() throws MediaException.Malformed {
         var type = cabacMode ? decodeMbTypeCabac() : bits.readUe();
         int intraType;
         if (iSlice) {
@@ -2261,7 +2265,7 @@ final class SliceDecoder {
      * @param si whether the macroblock is the SI macroblock of an SI slice, which {@code type} 0
      * then stands for
      */
-    private void decodeIntraMacroblock(int type, boolean si) {
+    private void decodeIntraMacroblock(int type, boolean si) throws MediaException.Malformed {
         var addr = mbAddr;
         if (type == 25) {
             decodePcm();
@@ -2435,7 +2439,7 @@ final class SliceDecoder {
      * Decodes an I_PCM macroblock (ITU-T H.264 7.3.5, {@code pcm_sample_luma} and
      * {@code pcm_sample_chroma}).
      */
-    private void decodePcm() {
+    private void decodePcm() throws MediaException.Malformed {
         mbFlags = DecoderFrame.MB_INTRA | DecoderFrame.MB_PCM;
         if (partitioned) {
             decodePartitionedPcm();
@@ -2536,7 +2540,7 @@ final class SliceDecoder {
      * @return the index of the byte after the last sample
      * @throws MediaException.Malformed if the samples run past the slice data
      */
-    private int readPcm(byte[] data, int position, int end) {
+    private int readPcm(byte[] data, int position, int end) throws MediaException.Malformed {
         var rows = chromaRows;
         var columns = chromaColumns;
         var needed = 256 + (hasChroma ? 2 * columns * rows : 0);
@@ -2573,7 +2577,7 @@ final class SliceDecoder {
      * @return the index of the byte after the last sample
      * @throws MediaException.Malformed if the samples run past the slice data
      */
-    private int readWidePcm(byte[] data, int position, int end) {
+    private int readWidePcm(byte[] data, int position, int end) throws MediaException.Malformed {
         var lumaDepth = frame.bitDepthLuma;
         var chromaDepth = frame.bitDepthChroma;
         var needed = 32 * lumaDepth + (hasChroma ? chromaColumns * chromaRows * chromaDepth / 4 : 0);
@@ -2644,7 +2648,7 @@ final class SliceDecoder {
      * @param intraNxN whether the macroblock is Intra_4x4 or Intra_8x8
      * @return the coded block pattern
      */
-    private int decodeCbp(boolean intraNxN) {
+    private int decodeCbp(boolean intraNxN) throws MediaException.Malformed {
         if (cabacMode) {
             return decodeCbpCabac();
         }
@@ -2664,7 +2668,7 @@ final class SliceDecoder {
     /**
      * Decodes {@code mb_qp_delta} when present and the residual of the current macroblock.
      */
-    private void decodeQpDeltaAndResidual() {
+    private void decodeQpDeltaAndResidual() throws MediaException.Malformed {
         var intra16 = (mbFlags & DecoderFrame.MB_I16X16) != 0;
         if (cbp == 0 && !intra16) {
             lastQpDeltaNonZero = false;
@@ -2839,7 +2843,7 @@ final class SliceDecoder {
     /**
      * Parses the residual of the current macroblock with CAVLC (ITU-T H.264 7.3.5.3).
      */
-    private void residualCavlc() {
+    private void residualCavlc() throws MediaException.Malformed {
         var addr = mbAddr;
         var base = addr * PictureState.NNZ_STRIDE;
         pic.nonZero[addr] = residualPlaneCavlc(0, base);
@@ -2863,7 +2867,7 @@ final class SliceDecoder {
      * @param base the index of the macroblock in {@link PictureState#nnz}
      * @return the 4x4 blocks of the component with coefficients, one bit per raster index
      */
-    private int residualPlaneCavlc(int comp, int base) {
+    private int residualPlaneCavlc(int comp, int base) throws MediaException.Malformed {
         var nnz = pic.nnz;
         fillNnzCacheCavlc(comp);
         var intra16 = (mbFlags & DecoderFrame.MB_I16X16) != 0;
@@ -2955,7 +2959,7 @@ final class SliceDecoder {
      *
      * @param base the index of the macroblock in {@link PictureState#nnz}
      */
-    private void residualChromaCavlc(int base) {
+    private void residualChromaCavlc(int base) throws MediaException.Malformed {
         var nnz = pic.nnz;
         var chroma = cbp >> 4;
         if (chroma == 0) {
@@ -3342,7 +3346,7 @@ final class SliceDecoder {
      *
      * @param type the P or B {@code mb_type}
      */
-    private void decodeInterMacroblock(int type) {
+    private void decodeInterMacroblock(int type) throws MediaException.Malformed {
         if (tools3d) {
             computeNbdv();
             if (cabacMode) {
@@ -3512,7 +3516,7 @@ final class SliceDecoder {
      * Parses {@code mb_pred()} of an inter macroblock with one or two partitions and derives its
      * motion vectors.
      */
-    private void decodeMbPred() {
+    private void decodeMbPred() throws MediaException.Malformed {
         if (partShape == 0) {
             decodeMbPred16x16();
             return;
@@ -3575,7 +3579,7 @@ final class SliceDecoder {
      * macroblock's motion ({@link #storeMotion()} and the inter predictor) read that entry
      * alone.
      */
-    private void decodeMbPred16x16() {
+    private void decodeMbPred16x16() throws MediaException.Malformed {
         var pred = partPred[0];
         var ref0 = (pred & 1) != 0 ? decodeRefIdx(0, CACHE_ORIGIN) : -1;
         var ref1 = (pred & 2) != 0 ? decodeRefIdx(1, CACHE_ORIGIN) : -1;
@@ -3895,7 +3899,7 @@ final class SliceDecoder {
      * @param refZero for P slices, whether the macroblock is P_8x8ref0 (reference indices are
      * all zero); ignored for B slices
      */
-    private void decodeSubMbPred(boolean refZero) {
+    private void decodeSubMbPred(boolean refZero) throws MediaException.Malformed {
         directMask = 0;
         for (var i = 0; i < 4; i++) {
             if (bSlice) {
@@ -4038,7 +4042,7 @@ final class SliceDecoder {
     /**
      * Derives the motion of a P_Skip macroblock (ITU-T H.264 8.4.1.1).
      */
-    private void derivePSkip() {
+    private void derivePSkip() throws MediaException.Malformed {
         if (tools3d && avc3d.dmvp) {
             derivePSkip3d();
             return;
@@ -4978,7 +4982,7 @@ final class SliceDecoder {
      * and then only the quadrant corners are compared. Other layouts compare every 4x4 block.
      * A 16x16 partition stores its single motion for every block from the top-left cache entry.
      */
-    private void storeMotion() {
+    private void storeMotion() throws MediaException.Malformed {
         var addr = mbAddr;
         var lists = bSlice ? 2 : 1;
         int uniformity;
@@ -5021,7 +5025,7 @@ final class SliceDecoder {
      * @param lists the number of lists to store
      * @throws MediaException.Malformed if a reference index exceeds the list size
      */
-    private void storeUniformMotion(int addr, int lists) {
+    private void storeUniformMotion(int addr, int lists) throws MediaException.Malformed {
         for (var list = 0; list < lists; list++) {
             var r = refCache[list][CACHE_ORIGIN];
             var mv = mvCache[list][CACHE_ORIGIN];
@@ -5063,7 +5067,7 @@ final class SliceDecoder {
      * @param lists the number of lists to store
      * @throws MediaException.Malformed if a reference index exceeds the list size
      */
-    private void storeMotionBlocks(int addr, int lists) {
+    private void storeMotionBlocks(int addr, int lists) throws MediaException.Malformed {
         for (var list = 0; list < lists; list++) {
             var rc = refCache[list];
             var mc = mvCache[list];
@@ -5192,7 +5196,7 @@ final class SliceDecoder {
      * @return the reference index
      * @throws MediaException.Malformed if the index is not below the active count
      */
-    private int decodeRefIdx(int list, int c) {
+    private int decodeRefIdx(int list, int c) throws MediaException.Malformed {
         var count = activeRefs(list);
         if (count <= 1) {
             return 0;
@@ -5230,7 +5234,7 @@ final class SliceDecoder {
      * @param c the cache index of the block's top-left 4x4 block
      * @return the packed difference
      */
-    private int decodeMvd(int list, int c) {
+    private int decodeMvd(int list, int c) throws MediaException.Malformed {
         int x;
         int y;
         if (cabacMode) {
@@ -5254,7 +5258,7 @@ final class SliceDecoder {
      * @param sum the sum of the neighboring absolute differences
      * @return the signed difference
      */
-    private int decodeMvdComponent(int base, int sum) {
+    private int decodeMvdComponent(int base, int sum) throws MediaException.Malformed {
         var inc = sum < 3 ? 0 : (sum > 32 ? 2 : 1);
         if (cabac.decision(base + inc) == 0) {
             return 0;
@@ -5485,7 +5489,7 @@ final class SliceDecoder {
      *
      * @return the signed delta
      */
-    private int decodeQpDeltaCabac() {
+    private int decodeQpDeltaCabac() throws MediaException.Malformed {
         var ctx = 60 + (lastQpDeltaNonZero ? 1 : 0);
         if (cabac.decision(ctx) == 0) {
             return 0;
@@ -5601,7 +5605,7 @@ final class SliceDecoder {
      * Parses the residual of the current macroblock with CABAC (ITU-T H.264 7.3.5.3 and
      * 9.3.3.1.1.9).
      */
-    private void residualCabac() {
+    private void residualCabac() throws MediaException.Malformed {
         var addr = mbAddr;
         var nnz = pic.nnz;
         var base = addr * PictureState.NNZ_STRIDE;
@@ -5666,7 +5670,7 @@ final class SliceDecoder {
      * @param isIntra whether the macroblock is intra coded
      * @return the 4x4 blocks of the component with coefficients, one bit per raster index
      */
-    private int residualPlaneCabac(int comp, int base, boolean isIntra) {
+    private int residualPlaneCabac(int comp, int base, boolean isIntra) throws MediaException.Malformed {
         var nnz = pic.nnz;
         var intra16 = (mbFlags & DecoderFrame.MB_I16X16) != 0;
         var transform8x8 = (mbFlags & DecoderFrame.MB_T8X8) != 0;
@@ -5889,7 +5893,7 @@ final class SliceDecoder {
      * @return the number of non-zero coefficients
      */
     private int residualBlockCabac(int category, int[] coeffs, int coeffOffset, byte[] scan, int scanStart,
-                                   int maxCoeff, int[] dequant, int shift, boolean dc) {
+                                   int maxCoeff, int[] dequant, int shift, boolean dc) throws MediaException.Malformed {
         var indices = significantIndices;
         var levels = significantLevels;
         var count = cabac.residualBlock(category, maxCoeff, fieldMb, indices, levels);
@@ -6680,7 +6684,7 @@ final class SliceDecoder {
      * Decodes the skip flags and the macroblock of a P or B macroblock of a slice using the 3D-AVC texture
      * coding tools: view synthesis skip, adaptive luminance compensation skip, or a coded macroblock.
      */
-    private void decodeMacroblock3d() {
+    private void decodeMacroblock3d() throws MediaException.Malformed {
         var flags = pic.avc3dFlags;
         var vsp = avc3d.vspRefExist;
         var leftVs = availA && (flags[mbA] & AVC3D_VSSKIP) != 0;
@@ -6784,7 +6788,7 @@ final class SliceDecoder {
      * <p>A B slice predicts it so only with spatial direct prediction under {@code direct_8x8_inference_flag};
      * otherwise it is predicted as a B_Skip macroblock.
      */
-    private void decodeVsSkip() {
+    private void decodeVsSkip() throws MediaException.Malformed {
         mbFlags = DecoderFrame.MB_SKIP;
         lastQpDeltaNonZero = false;
         computeNbdv();
@@ -6869,7 +6873,7 @@ final class SliceDecoder {
      * refined with the depth of the view synthesis reference view, which also gives the disparity of each 8x8
      * block of every partitioning.
      */
-    private void computeNbdv() {
+    private void computeNbdv() throws MediaException.Malformed {
         if (!tools3d || !avc3d.textureFirst || !avc3d.hasInterviewRef) {
             return;
         }
@@ -7061,7 +7065,7 @@ final class SliceDecoder {
      * view at the macroblock's disparity, else a depth-based prediction from reference index 0; with adaptive
      * luminance compensation, a prediction from the inter-view reference.
      */
-    private void derivePSkip3d() {
+    private void derivePSkip3d() throws MediaException.Malformed {
         int r;
         int mv;
         if ((mbFlags3d & AVC3D_ALC) != 0) {
@@ -7226,7 +7230,7 @@ final class SliceDecoder {
      * @param c the cache index of the partition's top-left 4x4 block
      * @return the reference index
      */
-    private int decodeRefIdx3d(int list, int c) {
+    private int decodeRefIdx3d(int list, int c) throws MediaException.Malformed {
         if (list == 0 && (mbFlags3d & AVC3D_ALC) != 0) {
             if (avc3d.ivRef < 0) {
                 throw new MediaException.Malformed("adaptive luminance compensation without an inter-view reference");
@@ -7301,7 +7305,7 @@ final class SliceDecoder {
      * Parses {@code mb_pred()} of an inter macroblock with one or two partitions in a slice using the 3D-AVC
      * texture coding tools and derives its motion vectors.
      */
-    private void decodeMbPred3d() {
+    private void decodeMbPred3d() throws MediaException.Malformed {
         var parts = partShape == 0 ? 1 : 2;
         var w = partShape == 2 ? 2 : 4;
         var h = partShape == 1 ? 2 : 4;
@@ -7359,7 +7363,7 @@ final class SliceDecoder {
      *
      * @param refZero for P slices, whether the macroblock is P_8x8ref0; ignored for B slices
      */
-    private void decodeSubMbPred3d(boolean refZero) {
+    private void decodeSubMbPred3d(boolean refZero) throws MediaException.Malformed {
         directMask = 0;
         for (var i = 0; i < 4; i++) {
             if (bSlice) {
@@ -7443,7 +7447,7 @@ final class SliceDecoder {
      * @param w the width in 4x4 blocks
      * @param h the height in 4x4 blocks
      */
-    private void subMvd(int list, int c, int w, int h) {
+    private void subMvd(int list, int c, int w, int h) throws MediaException.Malformed {
         if (!isVsp(list, c)) {
             fillMvd(list, c, w, h, decodeMvd(list, c));
         }
@@ -7534,7 +7538,7 @@ final class SliceDecoder {
      * partition so the decoded samples of a partition serve the luminance templates of the next, and then adds
      * the chroma residual.
      */
-    private void predictAlc() {
+    private void predictAlc() throws MediaException.Malformed {
         inter.setUnweighted(true);
         try {
             switch (partShape) {

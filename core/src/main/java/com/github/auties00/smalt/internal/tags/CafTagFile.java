@@ -93,7 +93,8 @@ final class CafTagFile implements TagFile {
      * @throws MediaException.Unsupported if the file is not CAF version 1
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    CafTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    CafTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         var size = source.size();
         if (size < FILE_HEADER + CHUNK_HEADER) {
@@ -181,7 +182,7 @@ final class CafTagFile implements TagFile {
      * @param body the chunk body
      * @param builder receives the entries, in order
      */
-    private static void decode(byte[] body, MediaTags.Builder builder) {
+    private static void decode(byte[] body, MediaTags.Builder builder) throws MediaException.Malformed {
         if (body.length < 4) {
             return;
         }
@@ -305,7 +306,8 @@ final class CafTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         if (!newTags.pictures().isEmpty() || !newTags.attachments().isEmpty() || newTags.xmp().isPresent()
                 || !newTags.tracks().isEmpty()) {
             throw new MediaException.Unsupported.Feature("caf", "CAF files store no pictures, attachments, XMP or track"
@@ -395,7 +397,8 @@ final class CafTagFile implements TagFile {
      * @param options the write options
      * @return the plan
      */
-    private EditPlan planRewrite(List<byte[]> chunks, Set<String> dropped, TagWriteOptions options) {
+    private EditPlan planRewrite(List<byte[]> chunks, Set<String> dropped, TagWriteOptions options)
+            throws MediaException.Malformed {
         var plan = EditPlan.builder();
         plan.copy(0, FILE_HEADER);
         var inserted = chunks.isEmpty();

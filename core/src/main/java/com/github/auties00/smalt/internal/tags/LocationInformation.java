@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 
@@ -81,7 +82,8 @@ public final class LocationInformation {
      * @return the box, header included
      * @throws IllegalArgumentException if the coordinates are not ISO 6709 coordinates in range
      */
-    static byte[] box(byte[] template, int payload, int end, String coordinates) {
+    static byte[] box(byte[] template, int payload, int end, String coordinates)
+            throws MediaException.CapacityExceeded {
         var fixed = parse(coordinates);
         var fields = template == null ? null : Fields.parse(template, payload, end);
         var out = new ByteWriter(64);

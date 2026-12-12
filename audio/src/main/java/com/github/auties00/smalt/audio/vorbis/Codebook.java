@@ -155,7 +155,8 @@ final class Codebook {
      * @throws MediaException.Unsupported if the lookup type is reserved
      * @throws MediaException.LimitExceeded if its tables exceed the allocation budget
      */
-    static Codebook read(BitReader reader, AllocationBudget budget) {
+    static Codebook read(BitReader reader, AllocationBudget budget)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (reader.read(24) != SYNC) {
             throw new MediaException.Malformed("invalid Vorbis codebook sync pattern");
         }
@@ -221,7 +222,8 @@ final class Codebook {
      * @throws MediaException.LimitExceeded if the tables exceed the allocation budget
      */
     private static float[] readValues(BitReader reader, AllocationBudget budget, int lookupType, int dimensions,
-                                      int entries, byte[] lengths) {
+                                      int entries, byte[] lengths) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var minimum = float32Unpack(reader.read(32));
         var delta = float32Unpack(reader.read(32));
         var valueBits = reader.read(4) + 1;
@@ -290,7 +292,7 @@ final class Codebook {
      * @throws MediaException.LimitExceeded if the tables exceed the allocation budget
      */
     static Codebook build(int dimensions, int entries, int lookupType, float[] values, byte[] lengths,
-                          AllocationBudget budget) {
+                          AllocationBudget budget) throws MediaException.Malformed, MediaException.LimitExceeded {
         var used = 0;
         var maxLength = 0;
         var firstUsed = -1;

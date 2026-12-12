@@ -147,7 +147,8 @@ public final class HeicStillEncoder {
      * @throws MediaException.Unsupported if the picture's color description cannot be coded: a YCgCo-R matrix, or
      * the identity matrix on an image that is not 4:4:4 or, with automatic chroma, not lossless
      */
-    static EncodeImage prepare(Picture picture, HeicEncoderOptions options) {
+    static EncodeImage prepare(Picture picture, HeicEncoderOptions options) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var lossless = options.lossless();
         var format = options.chromaFormat().orElse(null);
         if (format == null) {
@@ -233,7 +234,8 @@ public final class HeicStillEncoder {
      * @param options the encoder settings, whose codec, losslessness, speed and limits apply
      * @return the coded picture
      */
-    static Coded code(Yuv16Picture picture, int quality, int threads, HeicEncoderOptions options) {
+    static Coded code(Yuv16Picture picture, int quality, int threads, HeicEncoderOptions options)
+            throws MediaException.LimitExceeded {
         var format = picture.chromaFormat();
         try (var encoder = HeicCoding.still(picture.width(), picture.height(), picture.bitDepth(), format, quality,
                 picture.color(), threads, options)) {
@@ -269,7 +271,7 @@ public final class HeicStillEncoder {
      * @param alpha whether the picture has an alpha grid besides its color grid
      * @throws MediaException.CapacityExceeded if the grid does not fit
      */
-    static void checkGrid(int cols, int rows, boolean alpha) {
+    static void checkGrid(int cols, int rows, boolean alpha) throws MediaException.CapacityExceeded {
         if (cols > 256 || rows > 256) {
             throw new MediaException.CapacityExceeded("heic: an image grid holds at most 256 images per side, "
                     + "not " + cols + "x" + rows);
@@ -303,7 +305,7 @@ public final class HeicStillEncoder {
      * @return the coded image
      */
     private static Image codeImage(EncodeImage image, boolean alpha, int tileSize, int quality,
-                                   HeicEncoderOptions options) {
+                                   HeicEncoderOptions options) throws MediaException.LimitExceeded {
         var threads = threads(options);
         if (tileSize == 0) {
             return new Image(image.width(), image.height(), image.bitDepth(), image.format(), 0, 0,
@@ -335,7 +337,8 @@ public final class HeicStillEncoder {
      * than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      */
-    public static byte[] encode(Picture picture, HeicEncoderOptions options) {
+    public static byte[] encode(Picture picture, HeicEncoderOptions options) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded {
         return encode(picture, options, List.of(), null, null);
     }
 
@@ -355,7 +358,8 @@ public final class HeicStillEncoder {
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, HeicEncoderOptions options, List<HeicAuxiliaryPicture> auxiliary,
-                                GainMap gainMap, HeicEncoderOptions gainMapOptions) {
+                                GainMap gainMap, HeicEncoderOptions gainMapOptions)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var image = prepare(picture, options);
         var tileSize = gridTile(image.width(), image.height(), options);
         if (tileSize > 0) {
@@ -481,7 +485,7 @@ public final class HeicStillEncoder {
      * @param gainMap the gain map, whose metadata, alternate color and light level the item carries
      */
     private static void addToneMap(HeifWriter writer, int colorId, int gainMapId, int width, int height,
-                                   GainMap gainMap) {
+                                   GainMap gainMap) throws MediaException.CapacityExceeded {
         var properties = new ArrayList<HeifWriter.Property>();
         properties.add(HeifWriter.ispe(width, height));
         gainMap.alternateProfile().ifPresent(profile -> {
@@ -537,7 +541,7 @@ public final class HeicStillEncoder {
      * @return the identifier of the image item
      */
     private static int addImage(HeifWriter writer, HeicCodec codec, Image image, boolean hidden,
-                                List<HeifWriter.Property> properties) {
+                                List<HeifWriter.Property> properties) throws MediaException.CapacityExceeded {
         var type = HeicCoding.itemType(codec);
         if (image.columns() == 0) {
             var coded = image.cells().getFirst();

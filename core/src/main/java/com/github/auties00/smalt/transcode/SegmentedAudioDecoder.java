@@ -3,6 +3,7 @@ package com.github.auties00.smalt.transcode;
 import com.github.auties00.smalt.audio.AudioStreamDecoder;
 import com.github.auties00.smalt.audio.AudioStreamDecoderOptions;
 import com.github.auties00.smalt.audio.SampleFormat;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 
@@ -95,7 +96,7 @@ final class SegmentedAudioDecoder implements AutoCloseable {
      *
      * @param packet the next packet of the track
      */
-    void decode(Packet packet) {
+    void decode(Packet packet) throws MediaException {
         current.decode(packet);
     }
 
@@ -105,7 +106,7 @@ final class SegmentedAudioDecoder implements AutoCloseable {
      * @param track the next file's track, with the first file's identifier and time base
      * @param startMicros the start of the next file on the concatenated timeline, in microseconds
      */
-    void startSegment(AudioTrack track, long startMicros) {
+    void startSegment(AudioTrack track, long startMicros) throws MediaException {
         current.finish();
         var next = AudioStreamDecoder.create(track, options);
         if (draining != null) {
@@ -123,7 +124,7 @@ final class SegmentedAudioDecoder implements AutoCloseable {
     /**
      * Ends the last file.
      */
-    void finish() {
+    void finish() throws MediaException {
         current.finish();
     }
 

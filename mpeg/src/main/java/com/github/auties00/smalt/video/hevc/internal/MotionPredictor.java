@@ -340,7 +340,7 @@ public final class MotionPredictor {
      * marking of its references when the slice was received
      */
     public void setSlice(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList,
-                         int sliceIndex) {
+                         int sliceIndex) throws MediaException.Malformed {
         this.frame = frame;
         this.pic = pic;
         this.header = header;
@@ -393,7 +393,7 @@ public final class MotionPredictor {
      * @param slice the availability of neighbors
      */
     public void derive(int xCb, int yCb, int nCbS, int xPb, int yPb, int nPbW, int nPbH, int partIdx, PuMotion m,
-                       NeighborAvailability slice) {
+                       NeighborAvailability slice) throws MediaException.Malformed {
         this.slice = slice;
         if (m.merge && views != null) {
             merge3d(xCb, yCb, nCbS, xPb, yPb, nPbW, nPbH, partIdx, m);
@@ -1278,7 +1278,7 @@ public final class MotionPredictor {
      * slice without an inter-view reference picture of its access unit takes a zero vector towards
      * view 0.
      */
-    public void deriveDepthDisparity() {
+    public void deriveDepthDisparity() throws MediaException.Malformed {
         cuDispVec = 0;
         cuRefViewIdx = 0;
         if (views.dispAvail) {
@@ -1445,7 +1445,8 @@ public final class MotionPredictor {
      * @param partIdx the partition index
      * @param m the motion record
      */
-    private void merge3d(int xCb, int yCb, int nCbS, int xPb, int yPb, int nPbW, int nPbH, int partIdx, PuMotion m) {
+    private void merge3d(int xCb, int yCb, int nCbS, int xPb, int yPb, int nPbW, int nPbH, int partIdx, PuMotion m)
+            throws MediaException.Malformed {
         var origW = nPbW;
         var origH = nPbH;
         var partMode = m.partMode;
@@ -1739,7 +1740,7 @@ public final class MotionPredictor {
      * @throws MediaException.Malformed if the texture picture of the
      * view is missing
      */
-    private void textureCandidate(int xPb, int yPb, int nPbW, int nPbH) {
+    private void textureCandidate(int xPb, int yPb, int nPbW, int nPbH) throws MediaException.Malformed {
         var texture = header.texturePicture;
         if (texture == null) {
             throw new MediaException.Malformed(

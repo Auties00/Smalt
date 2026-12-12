@@ -154,7 +154,7 @@ public final class VideoConfigs {
      * @param config the record
      * @return the description, or {@code null}
      */
-    static Info avc(byte[] config) {
+    static Info avc(byte[] config) throws MediaException.Malformed {
         if (config.length < 7 || config[0] != 1) {
             return null;
         }
@@ -177,7 +177,7 @@ public final class VideoConfigs {
      * @param nal the NAL unit, header byte included, with emulation prevention bytes
      * @return the description, or {@code null}
      */
-    public static Info avcSps(byte[] nal) {
+    public static Info avcSps(byte[] nal) throws MediaException.Malformed {
         var rbsp = unescape(nal, 1);
         var bits = new MsbBitReader(rbsp);
         var profileIdc = bits.read(8);
@@ -328,7 +328,7 @@ public final class VideoConfigs {
      * @param bits the reader
      * @param size the number of coefficients
      */
-    private static void skipScalingList(MsbBitReader bits, int size) {
+    private static void skipScalingList(MsbBitReader bits, int size) throws MediaException.Malformed {
         var last = 8;
         var next = 8;
         for (var index = 0; index < size; index++) {
@@ -453,7 +453,7 @@ public final class VideoConfigs {
      * @param nal the NAL unit, two-byte header included, with emulation prevention bytes
      * @return the description, or {@code null} when the unit is truncated
      */
-    public static Info hevcSps(byte[] nal) {
+    public static Info hevcSps(byte[] nal) throws MediaException.Malformed {
         var bits = new MsbBitReader(unescape(nal, 2));
         bits.read(4);
         var maxSubLayersMinus1 = bits.read(3);
@@ -679,7 +679,7 @@ public final class VideoConfigs {
      * @param config the record
      * @return the description, or {@code null} when the record is truncated
      */
-    static Info vvc(byte[] config) {
+    static Info vvc(byte[] config) throws MediaException.Malformed {
         var parsed = NalRecords.parseVvc(config);
         if (parsed == null) {
             return null;

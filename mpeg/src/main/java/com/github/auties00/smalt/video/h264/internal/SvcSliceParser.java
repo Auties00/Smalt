@@ -449,7 +449,7 @@ final class SvcSliceParser {
      * @return {@code false} when the slice has no more macroblocks
      * @throws MediaException.Malformed if the slice data is invalid
      */
-    boolean next() {
+    boolean next() throws MediaException.Malformed {
         if (ended) {
             return false;
         }
@@ -481,7 +481,7 @@ final class SvcSliceParser {
      *
      * @return {@code false} at the end of the slice
      */
-    private boolean nextCavlc() {
+    private boolean nextCavlc() throws MediaException.Malformed {
         if (pendingSkips > 0) {
             pendingSkips--;
             advance();
@@ -571,7 +571,7 @@ final class SvcSliceParser {
      *
      * @return {@code false} at the end of the slice
      */
-    private boolean nextCabac() {
+    private boolean nextCabac() throws MediaException.Malformed {
         advance();
         var top = (mbAddr & 1) == 0;
         if (mbaff) {
@@ -713,7 +713,7 @@ final class SvcSliceParser {
      * Moves to the next macroblock address of the slice and derives the availability of its
      * neighboring macroblocks or pairs.
      */
-    private void advance() {
+    private void advance() throws MediaException.Malformed {
         if (mbAddr < 0) {
             mbAddr = header.firstMbInSlice * (mbaff ? 2 : 1);
         } else if (groupMap == null) {
@@ -909,7 +909,7 @@ final class SvcSliceParser {
     /**
      * Parses a {@code macroblock_layer()} or {@code macroblock_layer_in_scalable_extension()}.
      */
-    private void parseMacroblock() {
+    private void parseMacroblock() throws MediaException.Malformed {
         clearMacroblock();
         var crop = inCropWindow(mbAddr);
         if (crop && slice.adaptiveBaseMode) {
@@ -1019,7 +1019,7 @@ final class SvcSliceParser {
      *
      * @param raw the {@code mb_type} in the numbering of the slice type
      */
-    private void decodeType(int raw) {
+    private void decodeType(int raw) throws MediaException.Malformed {
         var intraType = raw;
         if (sliceType == H264SliceHeader.P) {
             if (raw < 5) {
@@ -1052,7 +1052,7 @@ final class SvcSliceParser {
     /**
      * Parses the samples of an I_PCM macroblock.
      */
-    private void parsePcm() {
+    private void parsePcm() throws MediaException.Malformed {
         if (cabacMode) {
             var position = cabac.alignedBytePosition();
             var data = slice.rbsp;
@@ -1096,7 +1096,7 @@ final class SvcSliceParser {
      *
      * @param crop whether the macroblock lies inside the scaled reference layer window
      */
-    private void parseMbPred(boolean crop) {
+    private void parseMbPred(boolean crop) throws MediaException.Malformed {
         clearMotionSyntax();
         if (SvcMb.intra(type)) {
             if (type == SvcMb.I4X4 || type == SvcMb.I8X8) {
@@ -1170,7 +1170,7 @@ final class SvcSliceParser {
      *
      * @param crop whether the macroblock lies inside the scaled reference layer window
      */
-    private void parseSubMbPred(boolean crop) {
+    private void parseSubMbPred(boolean crop) throws MediaException.Malformed {
         clearMotionSyntax();
         var b = sliceType == H264SliceHeader.B;
         for (var p = 0; p < 4; p++) {
@@ -1333,7 +1333,7 @@ final class SvcSliceParser {
      * @param count the number of indices the partition can code
      * @return the index
      */
-    private int decodeRefIdx(int list, int x, int y, int count) {
+    private int decodeRefIdx(int list, int x, int y, int count) throws MediaException.Malformed {
         int value;
         if (cabacMode) {
             var inc = 0;
@@ -1416,7 +1416,8 @@ final class SvcSliceParser {
      * @param h the height of the partition in 4x4 blocks
      * @param mvds receives the difference
      */
-    private void decodeMvd(int list, int index, int x, int y, int w, int h, int[] mvds) {
+    private void decodeMvd(int list, int index, int x, int y, int w, int h, int[] mvds)
+            throws MediaException.Malformed {
         int dx;
         int dy;
         var stored = list == 0 ? layer.mvd0 : layer.mvd1;
@@ -1472,7 +1473,7 @@ final class SvcSliceParser {
      * @param sum the sum of the neighboring absolute differences
      * @return the signed difference
      */
-    private int decodeMvdComponent(int base, int sum) {
+    private int decodeMvdComponent(int base, int sum) throws MediaException.Malformed {
         var inc = sum < 3 ? 0 : (sum > 32 ? 2 : 1);
         if (cabac.decision(base + inc) == 0) {
             return 0;
@@ -1693,7 +1694,7 @@ final class SvcSliceParser {
      *
      * @return the signed delta
      */
-    private int decodeQpDeltaCabac() {
+    private int decodeQpDeltaCabac() throws MediaException.Malformed {
         if (cabac.decision(60 + (prevQpDeltaNonZero ? 1 : 0)) == 0) {
             return 0;
         }
@@ -1715,7 +1716,7 @@ final class SvcSliceParser {
      * @param intra whether the macroblock uses the Intra_4x4 or Intra_8x8 mapping
      * @return the coded block pattern
      */
-    private int decodeCbpCavlc(boolean intra) {
+    private int decodeCbpCavlc(boolean intra) throws MediaException.Malformed {
         var code = bits.readUe();
         if (cbpShift) {
             code--;
@@ -1950,7 +1951,7 @@ final class SvcSliceParser {
      * @param i16 whether the macroblock is an Intra_16x16 macroblock with {@code base_mode_flag}
      * 0
      */
-    private void residualCavlc(boolean i16) {
+    private void residualCavlc(boolean i16) throws MediaException.Malformed {
         var counts = layer.totalCoeff;
         var base = mbAddr * 24;
         Arrays.fill(counts, base, base + 24, (byte) 0);
@@ -2018,7 +2019,7 @@ final class SvcSliceParser {
      * @param i16 whether the macroblock is an Intra_16x16 macroblock with {@code base_mode_flag}
      * 0
      */
-    private void residualCabac(boolean intra, boolean i16) {
+    private void residualCabac(boolean intra, boolean i16) throws MediaException.Malformed {
         var counts = layer.totalCoeff;
         var base = mbAddr * 24;
         Arrays.fill(counts, base, base + 24, (byte) 0);
@@ -2099,7 +2100,8 @@ final class SvcSliceParser {
      * @param target receives the levels at their list positions
      * @param offset the index of list position 0 in {@code target}
      */
-    private void readCabacBlock(int category, int start, int end, int[] target, int offset) {
+    private void readCabacBlock(int category, int start, int end, int[] target, int offset)
+            throws MediaException.Malformed {
         var count = cabac.residualBlock(category, start, end, fieldMb, indices, values);
         for (var k = 0; k < count; k++) {
             target[offset + indices[k]] = values[k];

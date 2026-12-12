@@ -74,7 +74,8 @@ public final class ShortTermRps {
      * @return the parsed set
      * @throws MediaException.Malformed if a field is out of range
      */
-    public static ShortTermRps parse(H264BitReader reader, int index, ShortTermRps[] sets, int numSets, int maxDpb) {
+    public static ShortTermRps parse(H264BitReader reader, int index, ShortTermRps[] sets, int numSets, int maxDpb)
+            throws MediaException.Malformed {
         var rps = new ShortTermRps();
         var predict = index != 0 && reader.readFlag();
         if (predict) {
@@ -155,7 +156,7 @@ public final class ShortTermRps {
      * @return the new number of negative deltas
      * @throws MediaException.Malformed if the set overflows
      */
-    private int addNegative(int i, int dPoc, boolean used) {
+    private int addNegative(int i, int dPoc, boolean used) throws MediaException.Malformed {
         if (i >= MAX_PICTURES) {
             throw new MediaException.Malformed("short-term reference picture set overflow");
         }
@@ -173,7 +174,7 @@ public final class ShortTermRps {
      * @return the new number of positive deltas
      * @throws MediaException.Malformed if the set overflows
      */
-    private int addPositive(int i, int dPoc, boolean used) {
+    private int addPositive(int i, int dPoc, boolean used) throws MediaException.Malformed {
         if (i >= MAX_PICTURES) {
             throw new MediaException.Malformed("short-term reference picture set overflow");
         }

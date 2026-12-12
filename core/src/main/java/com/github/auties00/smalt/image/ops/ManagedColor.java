@@ -74,7 +74,8 @@ final class ManagedColor {
      * target
      * @throws IllegalArgumentException if a profile of the transform does not fit the picture
      */
-    static Picture convert(Picture picture, ColorTransform transform) {
+    static Picture convert(Picture picture, ColorTransform transform) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var in = transform.inputChannels();
         var out = transform.outputChannels();
         var model = targetModel(transform);
@@ -233,7 +234,8 @@ final class ManagedColor {
      * @param options the transform options
      * @return the sRGB picture
      */
-    static RgbaPicture toSrgb(Picture picture, ColorTransformOptions options) {
+    static RgbaPicture toSrgb(Picture picture, ColorTransformOptions options)
+            throws MediaException {
         return switch (picture) {
             case RgbaPicture rgba -> rgba;
             case Rgba16Picture rgba -> ImageOps.toEightBit(rgba);
@@ -266,7 +268,7 @@ final class ManagedColor {
      * @param options the transform options
      * @return the converted image, or {@code image} itself
      */
-    static DecodedImage toSrgb(DecodedImage image, ColorTransformOptions options) {
+    static DecodedImage toSrgb(DecodedImage image, ColorTransformOptions options) throws MediaException {
         if (image.picture() instanceof ChannelPicture channels) {
             return channelsToSrgb(image, channels, options);
         }
@@ -296,7 +298,7 @@ final class ManagedColor {
      * @return the image holding an {@link RgbaPicture} for 8-bit samples and an {@link Rgba16Picture} otherwise
      */
     private static DecodedImage channelsToSrgb(DecodedImage image, ChannelPicture channels,
-                                               ColorTransformOptions options) {
+                                               ColorTransformOptions options) throws MediaException {
         var profile = image.colorProfile().orElse(null);
         var sixteen = !(channels instanceof Channel8Picture);
         var layout = channels.layout();
@@ -349,6 +351,9 @@ final class ManagedColor {
             return table.get();
         } catch (MediaException.Malformed exception) {
             return List.of();
+        } catch (MediaException exception) {
+            // the accessors declare the family, as every read of a profile does, but parse one tag
+            throw new AssertionError("reading a colorant table fails only when the table is damaged", exception);
         }
     }
 
@@ -366,7 +371,8 @@ final class ManagedColor {
      * @throws IllegalArgumentException if the target is not gray, RGB, CMYK or multi-ink
      */
     private static ChannelPicture convertChannels(ChannelPicture picture, ColorTransform transform,
-                                                  ColorModel model, boolean straight, int[] inputs) {
+                                                  ColorModel model, boolean straight, int[] inputs)
+            throws MediaException.CapacityExceeded {
         if (model == null) {
             throw new IllegalArgumentException("a picture converts only to RGB, gray, CMYK and multi-ink profiles,"
                     + " not " + transform.outputColorSpace());
@@ -663,7 +669,8 @@ final class ManagedColor {
      * @param transform the color transform to apply
      * @return the converted picture
      */
-    private static Picture convert8(RgbaPicture picture, ColorTransform transform) {
+    private static Picture convert8(RgbaPicture picture, ColorTransform transform)
+            throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         OpChecks.checkArray(4L * width * height);
@@ -698,7 +705,8 @@ final class ManagedColor {
      * @param transform the color transform to apply
      * @return the converted picture
      */
-    private static Rgba16Picture convert16(Rgba16Picture picture, ColorTransform transform) {
+    private static Rgba16Picture convert16(Rgba16Picture picture, ColorTransform transform)
+            throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         OpChecks.checkArray(4L * width * height);

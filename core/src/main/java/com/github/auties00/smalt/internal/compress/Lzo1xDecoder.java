@@ -30,7 +30,8 @@ public final class Lzo1xDecoder {
      * start
      * @throws MediaException.LimitExceeded if the decompressed bytes exceed the allocation limit
      */
-    public static byte[] decode(byte[] data, int offset, int length, MediaLimits limits) {
+    public static byte[] decode(byte[] data, int offset, int length, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (offset < 0 || length < 0 || offset > data.length - length) {
             throw new IndexOutOfBoundsException("range [" + offset + ", " + offset + " + " + length + ") out of "
                     + data.length);
@@ -126,7 +127,7 @@ public final class Lzo1xDecoder {
      *
      * @throws MediaException.Malformed if the index is at or past the end
      */
-    private static int next(byte[] data, int index, int end) {
+    private static int next(byte[] data, int index, int end) throws MediaException.Malformed {
         if (index >= end) {
             throw new MediaException.Malformed("lzo1x: stream is truncated");
         }
@@ -139,7 +140,7 @@ public final class Lzo1xDecoder {
      *
      * @throws MediaException.Malformed if the length overflows an {@code int}
      */
-    private static int extendedLength(int zeros, int base, int last) {
+    private static int extendedLength(int zeros, int base, int last) throws MediaException.Malformed {
         var length = zeros * 255L + base + last;
         if (length > Integer.MAX_VALUE - 16) {
             throw new MediaException.Malformed("lzo1x: length overflows");
@@ -165,7 +166,8 @@ public final class Lzo1xDecoder {
          *
          * @return the index of the input after them
          */
-        int literals(byte[] data, int in, int end, int count) {
+        int literals(byte[] data, int in, int end, int count) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             if (count > end - in) {
                 throw new MediaException.Malformed("lzo1x: stream is truncated");
             }
@@ -178,7 +180,7 @@ public final class Lzo1xDecoder {
         /**
          * Copies bytes from earlier output, overlapping when the distance is shorter than the count.
          */
-        void copy(int distance, int count) {
+        void copy(int distance, int count) throws MediaException.Malformed, MediaException.LimitExceeded {
             if (distance > size) {
                 throw new MediaException.Malformed("lzo1x: match reaches before the start of the output");
             }
@@ -194,7 +196,7 @@ public final class Lzo1xDecoder {
             size += count;
         }
 
-        private void ensure(int more) {
+        private void ensure(int more) throws MediaException.Malformed, MediaException.LimitExceeded {
             var needed = (long) size + more;
             if (needed > bytes.length) {
                 LimitChecks.checkAllocation(limits, needed);

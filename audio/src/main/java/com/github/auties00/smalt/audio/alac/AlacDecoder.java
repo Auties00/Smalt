@@ -318,7 +318,8 @@ public final class AlacDecoder implements AudioDecoder {
      * @param track the track to decode
      * @param limits the resource limits
      */
-    private AlacDecoder(AudioTrack track, MediaLimits limits) {
+    private AlacDecoder(AudioTrack track, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         Objects.requireNonNull(track, "track");
         this.limits = limits;
         if (track.codec() != Codec.ALAC) {
@@ -387,7 +388,7 @@ public final class AlacDecoder implements AudioDecoder {
      * @return the 24 configuration bytes
      * @throws MediaException.Malformed if the cookie holds no configuration
      */
-    private static byte[] specificConfig(byte[] cookie) {
+    private static byte[] specificConfig(byte[] cookie) throws MediaException.Malformed {
         var offset = 0;
         if (cookie.length - offset >= 12 && cookie[offset + 4] == 'f' && cookie[offset + 5] == 'r'
                 && cookie[offset + 6] == 'm' && cookie[offset + 7] == 'a') {
@@ -442,7 +443,7 @@ public final class AlacDecoder implements AudioDecoder {
      *
      * @return whether a block was due
      */
-    private boolean takeBlock() throws MediaException {
+    private boolean takeBlock() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (!output.take() || coded == null) {
             return false;
         }
@@ -612,7 +613,7 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the packet is corrupt
      * @throws MediaException.Unsupported if it holds a 33-bit channel pair
      */
-    private void decodePacket(Packet packet) {
+    private void decodePacket(Packet packet) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         decodeFrame(packet.data());
     }
 
@@ -644,7 +645,7 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the packet is corrupt
      * @throws MediaException.Unsupported if it holds a 33-bit channel pair
      */
-    private void decodeFrame(byte[] data) {
+    private void decodeFrame(byte[] data) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var bits = reader;
         bits.reset(data);
         var channelIndex = 0;
@@ -701,7 +702,7 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if a reserved field is set or the frame is too long or
      * disagrees with the channels already decoded
      */
-    private int elementHeader() {
+    private int elementHeader() throws MediaException.Malformed {
         var bits = reader;
         bits.read(4);
         if (bits.read(12) != 0) {
@@ -732,7 +733,7 @@ public final class AlacDecoder implements AudioDecoder {
      *
      * @param channelIndex the bitstream index of the channel
      */
-    private void decodeSingle(int channelIndex) {
+    private void decodeSingle(int channelIndex) throws MediaException.Malformed {
         var bits = reader;
         var header = elementHeader();
         var count = elementSamples;
@@ -779,7 +780,7 @@ public final class AlacDecoder implements AudioDecoder {
      *
      * @param channelIndex the bitstream index of the pair's first channel
      */
-    private void decodePair(int channelIndex) {
+    private void decodePair(int channelIndex) throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var bits = reader;
         var header = elementHeader();
         var count = elementSamples;
@@ -870,7 +871,8 @@ public final class AlacDecoder implements AudioDecoder {
      * @param count the number of samples
      * @param chanBits the sample size of the channel's prediction
      */
-    private void decodeChannel(int header, short[] coefficients, int order, int[] out, int count, int chanBits) {
+    private void decodeChannel(int header, short[] coefficients, int order, int[] out, int count, int chanBits)
+            throws MediaException.Malformed {
         var mode = (header >> 16) & 0xF;
         var denShift = (header >> 12) & 0xF;
         var rateFactor = (header >> 8) & 0x7;

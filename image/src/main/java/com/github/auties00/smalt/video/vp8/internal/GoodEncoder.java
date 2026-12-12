@@ -4,11 +4,11 @@ package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.function.Consumer;
 
 /**
  * Runs the good-quality VP8 encoding loop: a lookahead of source pictures, golden frame groups
@@ -202,7 +202,7 @@ public final class GoodEncoder {
      * @param height the picture height
      * @param options the encoder options; their token partitions, threads and limits apply
      */
-    public GoodEncoder(int width, int height, Vp8EncoderOptions options) {
+    public GoodEncoder(int width, int height, Vp8EncoderOptions options) throws MediaException.LimitExceeded {
         this.width = width;
         this.height = height;
         this.mbCols = (width + 15) >> 4;
@@ -289,7 +289,7 @@ public final class GoodEncoder {
      * pass analyzed
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       CheckedConsumer<Packet, MediaException> output) {
+                       Consumer<Packet> output) throws MediaException.CapacityExceeded {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
                     + " pictures; the second pass received more");
@@ -300,7 +300,12 @@ public final class GoodEncoder {
         }
         var copy = free.pollFirst();
         if (copy == null) {
-            copy = new FrameBuffer(mbCols, mbRows, options.limits());
+            try {
+                copy = new FrameBuffer(mbCols, mbRows, options.limits());
+            } catch (MediaException.LimitExceeded exception) {
+                throw new AssertionError("the constructor allocated buffers of this size under the same limits",
+                        exception);
+            }
         }
         load(picture, copy);
         pushed++;
@@ -363,7 +368,7 @@ public final class GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    public void finish(CheckedConsumer<Packet, MediaException> output) {
+    public void finish(Consumer<Packet> output) throws MediaException.CapacityExceeded {
         rc.finishStats();
         while (!queue.isEmpty()) {
             codeNext(output);
@@ -375,7 +380,7 @@ public final class GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    private void codeNext(CheckedConsumer<Packet, MediaException> output) {
+    private void codeNext(Consumer<Packet> output) throws MediaException.CapacityExceeded {
         if (rc.nextIsArf()) {
             var offset = rc.arfSourceOffset();
             if (offset < queue.size()) {
@@ -401,7 +406,7 @@ public final class GoodEncoder {
      * @param offset the distance
      * @param output the receiver of the packets
      */
-    private void codeAltRef(int offset, CheckedConsumer<Packet, MediaException> output) {
+    private void codeAltRef(int offset, Consumer<Packet> output) throws MediaException.CapacityExceeded {
         rc.beginAltRef(showIdx + offset);
         var picture = queued(offset);
         if (settings.filterFrames() > 0) {
@@ -446,7 +451,7 @@ public final class GoodEncoder {
      * @param show whether the frame is shown
      * @return the coded frame
      */
-    private byte[] codeFrame(FrameBuffer picture, boolean show) {
+    private byte[] codeFrame(FrameBuffer picture, boolean show) throws MediaException.CapacityExceeded {
         enc.showFrame = show;
         enc.signBiasAlt = rc.altRefActive();
         enc.srcFrameAltRef = rc.srcFrameAltRef();

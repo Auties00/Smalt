@@ -36,7 +36,8 @@ public record GainMapBundle(int version, byte[] metadata, ColorEncoding colorEnc
      * invalid, or the gain map codestream is empty
      * @throws MediaException.LimitExceeded if the ICC profile exceeds the byte limit
      */
-    public static GainMapBundle parse(byte[] data, MediaLimits limits) {
+    public static GainMapBundle parse(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var cursor = 0;
         if (data.length < 3) {
             throw new MediaException.Malformed("truncated jhgm box");

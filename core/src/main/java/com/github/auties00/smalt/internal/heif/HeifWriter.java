@@ -202,7 +202,8 @@ public final class HeifWriter {
      * @return the item identifier
      * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
-    public int addItem(String type, byte[] data, boolean hidden, Property... properties) {
+    public int addItem(String type, byte[] data, boolean hidden, Property... properties)
+            throws MediaException.CapacityExceeded {
         return add(new Item(items.size() + 1, type, data, null, false, hidden), properties);
     }
 
@@ -216,7 +217,8 @@ public final class HeifWriter {
      * @return the item identifier
      * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
-    public int addSampleItem(String type, long offset, int length, Property... properties) {
+    public int addSampleItem(String type, long offset, int length, Property... properties)
+            throws MediaException.CapacityExceeded {
         var item = new Item(items.size() + 1, type, new byte[0], null, false, false);
         item.sampleOffset = offset;
         item.sampleLength = length;
@@ -247,7 +249,7 @@ public final class HeifWriter {
      * @return the item identifier
      * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
-    public int addIdatItem(String type, byte[] data, Property... properties) {
+    public int addIdatItem(String type, byte[] data, Property... properties) throws MediaException.CapacityExceeded {
         return addIdatItem(type, data, false, properties);
     }
 
@@ -261,7 +263,8 @@ public final class HeifWriter {
      * @return the item identifier
      * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
-    public int addIdatItem(String type, byte[] data, boolean hidden, Property... properties) {
+    public int addIdatItem(String type, byte[] data, boolean hidden, Property... properties)
+            throws MediaException.CapacityExceeded {
         return add(new Item(items.size() + 1, type, data, null, true, hidden), properties);
     }
 
@@ -273,7 +276,7 @@ public final class HeifWriter {
      * @return the item identifier
      * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
-    public int addMimeItem(String contentType, byte[] data) {
+    public int addMimeItem(String contentType, byte[] data) throws MediaException.CapacityExceeded {
         return add(new Item(items.size() + 1, "mime", data, contentType, false, false));
     }
 
@@ -285,7 +288,7 @@ public final class HeifWriter {
      * @return the item identifier
      * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
-    private int add(Item item, Property... properties) {
+    private int add(Item item, Property... properties) throws MediaException.CapacityExceeded {
         if (item.id > MAX_ITEMS) {
             throw new MediaException.CapacityExceeded(format + ": a file holds at most " + MAX_ITEMS + " items");
         }
@@ -325,7 +328,7 @@ public final class HeifWriter {
      * @param to the referenced items, in order
      * @throws MediaException.CapacityExceeded if more than {@value #MAX_ITEMS} items are referenced
      */
-    public void reference(String type, int from, int... to) {
+    public void reference(String type, int from, int... to) throws MediaException.CapacityExceeded {
         if (to.length > MAX_ITEMS) {
             throw new MediaException.CapacityExceeded(format + ": a reference names at most " + MAX_ITEMS + " items");
         }
@@ -351,7 +354,7 @@ public final class HeifWriter {
      * {@code Exif\0\0} marker, or {@code null} for none
      * @param xmp the XMP packet, or {@code null} for none
      */
-    public void addMetadata(int described, byte[] exif, byte[] xmp) {
+    public void addMetadata(int described, byte[] exif, byte[] xmp) throws MediaException.CapacityExceeded {
         if (exif != null) {
             var exifId = addItem("Exif", exifPayload(exif), false);
             reference("cdsc", exifId, described);
@@ -390,7 +393,7 @@ public final class HeifWriter {
      * @return the file bytes
      * @throws MediaException.CapacityExceeded if the file would exceed 2 GiB
      */
-    public byte[] write() {
+    public byte[] write() throws MediaException.CapacityExceeded {
         var ftyp = ftyp();
         long itemData = 0;
         for (var item : items) {

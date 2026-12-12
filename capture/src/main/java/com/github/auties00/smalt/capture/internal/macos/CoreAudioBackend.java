@@ -101,12 +101,14 @@ public final class CoreAudioBackend implements AudioBackend {
     }
 
     @Override
-    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
+    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return CoreAudioStream.openCapture(device, options);
     }
 
     @Override
-    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return CoreAudioStream.openPlayback(device, options);
     }
 
@@ -118,7 +120,8 @@ public final class CoreAudioBackend implements AudioBackend {
      * process taps, or {@code options} asks for the exclusive mode
      */
     @Override
-    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) {
+    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException {
         requireProcessTaps(CoreAudio.processTapsAvailable());
         requireTapPermission(CoreAudio.tapPermission());
         return CoreAudioTap.open(device, options);
@@ -136,7 +139,8 @@ public final class CoreAudioBackend implements AudioBackend {
      * process taps
      */
     @Override
-    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) {
+    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options)
+            throws CaptureException {
         requireProcessTaps(CoreAudio.processTapsAvailable());
         requireTapPermission(CoreAudio.tapPermission());
         var output = CoreAudioDevices.output(null).orElseThrow(() -> new CaptureException.DeviceUnavailable(
@@ -166,22 +170,22 @@ public final class CoreAudioBackend implements AudioBackend {
     }
 
     @Override
-    public float volume(AudioDevice device) {
+    public float volume(AudioDevice device) throws CaptureException {
         return CoreAudioVolume.volume(device);
     }
 
     @Override
-    public void setVolume(AudioDevice device, float volume) {
+    public void setVolume(AudioDevice device, float volume) throws CaptureException {
         CoreAudioVolume.setVolume(device, volume);
     }
 
     @Override
-    public boolean muted(AudioDevice device) {
+    public boolean muted(AudioDevice device) throws CaptureException.Unsupported, CaptureException.DeviceUnavailable {
         return CoreAudioVolume.muted(device);
     }
 
     @Override
-    public void setMuted(AudioDevice device, boolean muted) {
+    public void setMuted(AudioDevice device, boolean muted) throws CaptureException {
         CoreAudioVolume.setMuted(device, muted);
     }
 
@@ -191,7 +195,7 @@ public final class CoreAudioBackend implements AudioBackend {
      * @param available whether the system has them
      * @throws CaptureException.Unsupported if it has not
      */
-    static void requireProcessTaps(boolean available) {
+    static void requireProcessTaps(boolean available) throws CaptureException.Unsupported {
         if (!available) {
             throw new CaptureException.Unsupported("loopback capture",
                     "loopback capture needs macOS 14.2 or later");
@@ -204,7 +208,7 @@ public final class CoreAudioBackend implements AudioBackend {
      * @param permission the state from {@link CoreAudio#tapPermission()}
      * @throws CaptureException.AccessDenied if the permission was refused
      */
-    static void requireTapPermission(int permission) {
+    static void requireTapPermission(int permission) throws CaptureException.AccessDenied {
         if (permission == CoreAudio.TAP_PERMISSION_DENIED) {
             throw new CaptureException.AccessDenied(
                     "the user refused this application the System Audio Recording permission (System Settings, Privacy & Security)");

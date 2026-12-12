@@ -2,6 +2,7 @@
  * Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -83,7 +84,7 @@ final class Normalizer {
      * @param plan the plan, whose shaper chooses the mode, decompositions and compositions
      * @param buffer the characters; replaced by the normalized characters, with their nominal glyphs
      */
-    static void normalize(ShapePlan plan, ShapeBuffer buffer) {
+    static void normalize(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed {
         if (buffer.length == 0) {
             return;
         }
@@ -253,7 +254,7 @@ final class Normalizer {
      * Decomposes one character into the output, or copies it with its glyph.
      */
     private static void decomposeCurrent(ComplexShaper shaper, TrueTypeFont font, ShapeBuffer buffer, int index,
-                                         ShapeBuffer out, boolean shortest) {
+                                         ShapeBuffer out, boolean shortest) throws MediaException.Malformed {
         var codePoint = buffer.codePoints[index];
         var glyph = font.glyph(codePoint);
         if (shortest && glyph != 0) {
@@ -305,7 +306,7 @@ final class Normalizer {
      * @return the index after the cluster
      */
     private static int variationSelectorCluster(TrueTypeFont font, ShapeBuffer buffer, int index, int end,
-                                                ShapeBuffer out) {
+                                                ShapeBuffer out) throws MediaException.Malformed {
         while (index < end - 1) {
             if (isVariationSelector(buffer.codePoints[index + 1])) {
                 var glyph = font.variationGlyph(buffer.codePoints[index], buffer.codePoints[index + 1]);
@@ -354,7 +355,7 @@ final class Normalizer {
      * @return the number of characters written, 0 when it does not decompose so
      */
     private static int decompose(ComplexShaper shaper, TrueTypeFont font, ShapeBuffer buffer, int index,
-                                 ShapeBuffer out, boolean shortest, int codePoint) {
+                                 ShapeBuffer out, boolean shortest, int codePoint) throws MediaException.Malformed {
         var parts = shaper.decompose(codePoint);
         if (parts == null) {
             return 0;

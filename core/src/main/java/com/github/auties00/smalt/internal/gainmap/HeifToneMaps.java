@@ -104,7 +104,7 @@ public final class HeifToneMaps {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ToneMap find(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits,
-                               boolean brand) throws IOException, InterruptedException {
+                               boolean brand) throws IOException, MediaException, InterruptedException {
         if (brand && !file.hasBrand("tmap")) {
             return null;
         }
@@ -159,7 +159,7 @@ public final class HeifToneMaps {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<Auxiliary> auxiliaries(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits,
-                                              boolean brand) throws IOException, InterruptedException {
+                                              boolean brand) throws IOException, MediaException, InterruptedException {
         var result = new ArrayList<Auxiliary>();
         for (var item : file.auxiliariesOf(primary.id())) {
             var auxiliary = item.property(HeifProperty.AuxiliaryType.class);

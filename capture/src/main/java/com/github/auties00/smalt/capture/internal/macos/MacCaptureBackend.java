@@ -60,7 +60,7 @@ public final class MacCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public List<CaptureDevice.Camera> cameras() {
+    public List<CaptureDevice.Camera> cameras() throws CaptureException {
         return guard("cannot list the cameras", () -> PlatformThreads.call(MacCameras::list));
     }
 
@@ -70,7 +70,7 @@ public final class MacCaptureBackend implements CaptureBackend {
      * @implNote This implementation reads the formats of the returned camera only.
      */
     @Override
-    public Optional<CaptureDevice.Camera> defaultCamera() {
+    public Optional<CaptureDevice.Camera> defaultCamera() throws CaptureException {
         return guard("cannot list the cameras", () -> PlatformThreads.call(MacCameras::first));
     }
 
@@ -80,17 +80,18 @@ public final class MacCaptureBackend implements CaptureBackend {
      * @implNote This implementation reads the formats of the returned camera only.
      */
     @Override
-    public Optional<CaptureDevice.Camera> camera(String id) {
+    public Optional<CaptureDevice.Camera> camera(String id) throws CaptureException {
         return guard("cannot list the cameras", () -> PlatformThreads.call(() -> MacCameras.find(id)));
     }
 
     @Override
-    public List<CaptureDevice.Screen> screens() {
+    public List<CaptureDevice.Screen> screens() throws CaptureException {
         return guard("cannot list the screens", () -> PlatformThreads.call(MacDisplays::list));
     }
 
     @Override
-    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException,
+            InterruptedException {
         return guard("cannot open the camera " + camera.name(), () -> {
             var objc = bridge();
             return PlatformThreads.call(() -> MacCameraSession.open(objc, camera, mode));
@@ -105,7 +106,8 @@ public final class MacCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         return guard("cannot open the camera " + camera.name(), () -> {
             var objc = bridge();
             return new MacCompressedSession(PlatformThreads.call(() -> MacCameraSession.openCompressed(objc, camera, mode)));
@@ -113,7 +115,8 @@ public final class MacCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws CaptureException,
+            InterruptedException {
         return guard("cannot open the screen " + screen.name(), () -> {
             if (!isDisplayId(screen)) {
                 throw new CaptureException.DeviceUnavailable("the screen " + screen.name() + " is not a macOS display");
@@ -148,7 +151,8 @@ public final class MacCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         if (!ScreenCaptureKit.AVAILABLE) {
             throw new CaptureException.Unsupported("HDR screen capture",
                     "ScreenCaptureKit captures in high dynamic range"
@@ -164,7 +168,7 @@ public final class MacCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public List<CaptureDevice.Window> windows() throws InterruptedException {
+    public List<CaptureDevice.Window> windows() throws CaptureException, InterruptedException {
         if (!ScreenCaptureKit.AVAILABLE) {
             return List.of();
         }
@@ -181,7 +185,8 @@ public final class MacCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
+    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         if (!ScreenCaptureKit.AVAILABLE) {
             throw new CaptureException.Unsupported("window capture", "window capture needs ScreenCaptureKit (macOS 12.3 or later)");
         }
@@ -198,7 +203,7 @@ public final class MacCaptureBackend implements CaptureBackend {
      * extensions made to be fed declare ({@link MacVirtualCameras}).
      */
     @Override
-    public List<VirtualCamera> virtualCameras() {
+    public List<VirtualCamera> virtualCameras() throws CaptureException {
         return guard("cannot list the virtual cameras", () -> PlatformThreads.call(MacVirtualCameras::list));
     }
 
@@ -209,7 +214,8 @@ public final class MacCaptureBackend implements CaptureBackend {
      * buffers on the sink stream ({@link MacVirtualCameraSession}).
      */
     @Override
-    public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate) {
+    public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate)
+            throws CaptureException {
         return guard("cannot open the virtual camera " + camera.name(),
                 () -> PlatformThreads.call(() -> MacVirtualCameras.open(camera, width, height, frameRate)));
     }
@@ -233,7 +239,7 @@ public final class MacCaptureBackend implements CaptureBackend {
      *
      * @return the bridge
      */
-    private ObjcBridge bridge() {
+    private ObjcBridge bridge() throws CaptureException {
         lock.lock();
         try {
             if (bridge == null) {

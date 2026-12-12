@@ -45,7 +45,7 @@ final class CoreAudioVolume {
      * @throws CaptureException if the device is gone or the read fails
      * @throws CaptureException.Unsupported if the device has no volume control
      */
-    static float volume(AudioDevice device) {
+    static float volume(AudioDevice device) throws CaptureException {
         var object = resolve(device);
         var scope = scope(device);
         if (!CoreAudio.hasServiceProperty(object, CoreAudio.VIRTUAL_MAIN_VOLUME, scope)) {
@@ -67,7 +67,7 @@ final class CoreAudioVolume {
      * @throws CaptureException if the device is gone or the write fails
      * @throws CaptureException.Unsupported if the device has no settable volume control
      */
-    static void setVolume(AudioDevice device, float volume) {
+    static void setVolume(AudioDevice device, float volume) throws CaptureException {
         var object = resolve(device);
         var scope = scope(device);
         if (!CoreAudio.hasServiceProperty(object, CoreAudio.VIRTUAL_MAIN_VOLUME, scope)) {
@@ -85,7 +85,7 @@ final class CoreAudioVolume {
      * @throws CaptureException if the device is gone
      * @throws CaptureException.Unsupported if the device has no mute control
      */
-    static boolean muted(AudioDevice device) {
+    static boolean muted(AudioDevice device) throws CaptureException.Unsupported, CaptureException.DeviceUnavailable {
         var object = resolve(device);
         var value = CoreAudio.intProperty(object, CoreAudio.MUTE, scope(device), -1);
         if (value == -1) {
@@ -102,7 +102,8 @@ final class CoreAudioVolume {
      * @throws CaptureException if the device is gone or the write fails
      * @throws CaptureException.Unsupported if the device has no settable mute control
      */
-    static void setMuted(AudioDevice device, boolean muted) {
+    static void setMuted(AudioDevice device, boolean muted)
+            throws CaptureException {
         var object = resolve(device);
         check(device, "mute", CoreAudio.setIntProperty(object, CoreAudio.MUTE, scope(device), muted ? 1 : 0),
                 "AudioObjectSetPropertyData(Mute)");
@@ -115,7 +116,7 @@ final class CoreAudioVolume {
      * @return the {@code AudioObjectID}
      * @throws CaptureException if no device has its UID any more
      */
-    private static int resolve(AudioDevice device) {
+    private static int resolve(AudioDevice device) throws CaptureException.DeviceUnavailable {
         var object = CoreAudioDevices.resolve(device.id());
         if (object == 0) {
             throw new CaptureException.DeviceUnavailable("the audio device " + device.name()
@@ -144,7 +145,8 @@ final class CoreAudioVolume {
      * @throws CaptureException.Unsupported if the device has no such settable control
      * @throws CaptureException if the call failed otherwise
      */
-    private static void check(AudioDevice device, String control, int status, String operation) {
+    private static void check(AudioDevice device, String control, int status, String operation)
+            throws CaptureException {
         if (status == UNKNOWN_PROPERTY || status == ILLEGAL_OPERATION || status == UNSUPPORTED_OPERATION) {
             throw unsupported(device, control);
         }

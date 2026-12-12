@@ -36,7 +36,7 @@ public final class TagIo {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] read(MediaSource source, long position, long length, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         LimitChecks.checkAllocation(limits, length);
         if (position < 0 || position + length > source.size()) {
             throw new MediaException.Malformed("range " + position + "+" + length + " runs past the end of the "

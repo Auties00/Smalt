@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
@@ -63,7 +64,7 @@ final class Tone {
      * @param blue the table of blue
      * @return the adjusted picture
      */
-    static Picture lookup(Picture packed, int[] red, int[] green, int[] blue) {
+    static Picture lookup(Picture packed, int[] red, int[] green, int[] blue) throws MediaException.CapacityExceeded {
         var out = allocate(packed);
         var height = packed.height();
         var bands = ParallelBands.bands(height, PIXEL_WORK * packed.width() * height);
@@ -119,7 +120,7 @@ final class Tone {
      * {@code 32768}
      * @return the mixed picture
      */
-    static Picture mix(Picture packed, int[] matrix) {
+    static Picture mix(Picture packed, int[] matrix) throws MediaException.CapacityExceeded {
         var out = allocate(packed);
         var height = packed.height();
         var width = packed.width();
@@ -172,7 +173,7 @@ final class Tone {
      * @param function the function, called with the samples at the picture's depth
      * @return the adjusted picture
      */
-    static Picture map(Picture packed, PixelFunction function) {
+    static Picture map(Picture packed, PixelFunction function) throws MediaException.CapacityExceeded {
         var out = allocate(packed);
         var height = packed.height();
         var width = packed.width();
@@ -252,7 +253,8 @@ final class Tone {
      * @return whether each pixel is selected, row after row
      * @throws IllegalArgumentException if the mask is not {@code width} by {@code height}
      */
-    static boolean[] selection(Picture mask, int width, int height) {
+    static boolean[] selection(Picture mask, int width, int height) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (mask.width() != width || mask.height() != height) {
             throw new IllegalArgumentException("the " + mask.width() + "x" + mask.height() + " mask does not match the "
                     + width + "x" + height + " picture");
@@ -385,7 +387,7 @@ final class Tone {
      * @param packed the packed picture
      * @return the new picture
      */
-    static Picture allocate(Picture packed) {
+    static Picture allocate(Picture packed) throws MediaException.CapacityExceeded {
         var width = packed.width();
         var height = packed.height();
         return switch (packed) {

@@ -54,7 +54,7 @@ final class AssDrawing {
      * @return the shape; empty when the text draws nothing
      * @throws MediaException.LimitExceeded if the drawing has more than {@link MediaLimits#maxEntries()} points
      */
-    static Shape parse(String text, MediaLimits limits) {
+    static Shape parse(String text, MediaLimits limits) throws MediaException.LimitExceeded {
         var types = new ArrayList<Integer>();
         var xs = new ArrayList<Double>();
         var ys = new ArrayList<Double>();
@@ -160,7 +160,7 @@ final class AssDrawing {
     }
 
     private static void tokenize(String text, ArrayList<Integer> types, ArrayList<Double> xs, ArrayList<Double> ys,
-                                 MediaLimits limits) {
+                                 MediaLimits limits) throws MediaException.LimitExceeded {
         var position = new int[]{0};
         var root = false;
         var mSeen = false;

@@ -65,7 +65,8 @@ public final class XmlReader {
      * @throws MediaException.LimitExceeded if the elements nest deeper than {@link MediaLimits#maxDepth()} or number
      * more than {@link MediaLimits#maxEntries()}
      */
-    public static Element parse(String text, MediaLimits limits) {
+    public static Element parse(String text, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var reader = new XmlReader(text, limits);
         reader.skipMisc();
         if (reader.position >= text.length() || text.charAt(reader.position) != '<') {
@@ -80,7 +81,7 @@ public final class XmlReader {
      * Skips whitespace, comments and processing instructions, rejecting a document type
      * declaration.
      */
-    private void skipMisc() {
+    private void skipMisc() throws MediaException.Malformed {
         while (position < text.length()) {
             var c = text.charAt(position);
             if (Character.isWhitespace(c) || c == '\uFEFF') {
@@ -103,7 +104,7 @@ public final class XmlReader {
      * @param delimiter the text that ends the skipped part
      * @throws MediaException.Malformed if it does not occur
      */
-    private void skipPast(String delimiter) {
+    private void skipPast(String delimiter) throws MediaException.Malformed {
         var end = text.indexOf(delimiter, position);
         if (end < 0) {
             throw new MediaException.Malformed("unterminated XML construct, expected " + delimiter);
@@ -118,7 +119,8 @@ public final class XmlReader {
      * @param depth the nesting depth, 1 for the root
      * @return the element
      */
-    private Element element(Map<String, String> inherited, int depth) {
+    private Element element(Map<String, String> inherited, int depth) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth, "XML elements");
         LimitChecks.checkEntries(limits, ++elements, "elements of an XML document");
         position++;
@@ -270,7 +272,8 @@ public final class XmlReader {
      * @return the namespace
      * @throws MediaException.Malformed if the prefix is unbound
      */
-    private static String resolve(Map<String, String> namespaces, String prefix, String name) {
+    private static String resolve(Map<String, String> namespaces, String prefix, String name)
+            throws MediaException.Malformed {
         var namespace = namespaces.get(prefix);
         if (namespace == null) {
             throw new MediaException.Malformed("unbound XML namespace prefix in " + name);
@@ -284,7 +287,7 @@ public final class XmlReader {
      * @return the name
      * @throws MediaException.Malformed if no name starts here
      */
-    private String name() {
+    private String name() throws MediaException.Malformed {
         var start = position;
         while (position < text.length()) {
             var c = text.charAt(position);
@@ -314,7 +317,7 @@ public final class XmlReader {
      * @param expected the character
      * @throws MediaException.Malformed if another character follows
      */
-    private void expect(char expected) {
+    private void expect(char expected) throws MediaException.Malformed {
         if (position >= text.length() || text.charAt(position) != expected) {
             throw new MediaException.Malformed("expected '" + expected + "' in XML at offset " + position);
         }
@@ -328,7 +331,7 @@ public final class XmlReader {
      * @return the text
      * @throws MediaException.Malformed if a reference is unknown or invalid
      */
-    public static String unescape(String raw) {
+    public static String unescape(String raw) throws MediaException.Malformed {
         if (raw.indexOf('&') < 0 && !hasControl(raw)) {
             return raw;
         }

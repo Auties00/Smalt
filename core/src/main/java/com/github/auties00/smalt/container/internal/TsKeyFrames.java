@@ -96,7 +96,8 @@ public final class TsKeyFrames implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public TsKeyFrames(SegmentSource.Part tables, List<SegmentSource.Part> ranges, DataReferenceResolver resolver,
-                       DemuxerOptions options, List<SampleAesKey> keys) throws IOException, InterruptedException {
+                       DemuxerOptions options, List<SampleAesKey> keys) throws IOException, MediaException,
+            InterruptedException {
         this.tables = tables;
         this.ranges = List.copyOf(ranges);
         this.resolver = resolver;
@@ -125,7 +126,7 @@ public final class TsKeyFrames implements Demuxer {
      * @param index the index of the range
      * @return the source
      */
-    private SegmentSource source(int index) throws IOException, InterruptedException {
+    private SegmentSource source(int index) throws IOException, MediaException, InterruptedException {
         var range = ranges.get(index);
         var leading = tables != null ? tables : leadingTables(range);
         var parts = leading == null ? List.of(range) : List.of(leading, range);
@@ -140,7 +141,8 @@ public final class TsKeyFrames implements Demuxer {
      * @return the part of the leading table packets, or {@code null} when the range starts its resource, is encrypted
      * whole or the resource opens with no table
      */
-    private SegmentSource.Part leadingTables(SegmentSource.Part range) throws IOException, InterruptedException {
+    private SegmentSource.Part leadingTables(SegmentSource.Part range) throws IOException, MediaException,
+            InterruptedException {
         if (range.offset() < PACKET || range.key() != null) {
             return null;
         }
@@ -254,7 +256,7 @@ public final class TsKeyFrames implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         while (cursor >= pending.size()) {
             if (next >= ranges.size()) {
                 return null;

@@ -34,7 +34,7 @@ public interface AudioBackend {
      * @return the devices, the default one first
      * @throws CaptureException if the platform's device enumeration fails
      */
-    List<AudioDevice.Input> inputs();
+    List<AudioDevice.Input> inputs() throws CaptureException;
 
     /**
      * Lists the active output devices with their formats.
@@ -42,7 +42,7 @@ public interface AudioBackend {
      * @return the devices, the default one first
      * @throws CaptureException if the platform's device enumeration fails
      */
-    List<AudioDevice.Output> outputs();
+    List<AudioDevice.Output> outputs() throws CaptureException;
 
     /**
      * Returns the default input device.
@@ -52,7 +52,7 @@ public interface AudioBackend {
      * @return the device, or empty when there is none
      * @throws CaptureException if the platform's device enumeration fails
      */
-    default Optional<AudioDevice.Input> defaultInput() {
+    default Optional<AudioDevice.Input> defaultInput() throws CaptureException {
         return inputs().stream().filter(AudioDevice::defaultDevice).findFirst();
     }
 
@@ -64,7 +64,7 @@ public interface AudioBackend {
      * @return the device, or empty when there is none
      * @throws CaptureException if the platform's device enumeration fails
      */
-    default Optional<AudioDevice.Output> defaultOutput() {
+    default Optional<AudioDevice.Output> defaultOutput() throws CaptureException {
         return outputs().stream().filter(AudioDevice::defaultDevice).findFirst();
     }
 
@@ -77,7 +77,7 @@ public interface AudioBackend {
      * @return the device, or empty when no active input has that identifier
      * @throws CaptureException if the platform's device enumeration fails
      */
-    default Optional<AudioDevice.Input> input(String id) {
+    default Optional<AudioDevice.Input> input(String id) throws CaptureException {
         return inputs().stream().filter(device -> device.id().equals(id)).findFirst();
     }
 
@@ -90,7 +90,7 @@ public interface AudioBackend {
      * @return the device, or empty when no active output has that identifier
      * @throws CaptureException if the platform's device enumeration fails
      */
-    default Optional<AudioDevice.Output> output(String id) {
+    default Optional<AudioDevice.Output> output(String id) throws CaptureException {
         return outputs().stream().filter(device -> device.id().equals(id)).findFirst();
     }
 
@@ -103,7 +103,9 @@ public interface AudioBackend {
      * @throws CaptureException.Unsupported if the share mode or format cannot be honored
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException;
+    AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
+            throws CaptureException.Unsupported, CaptureException.DeviceUnavailable, CaptureException.DeviceFailure,
+                   CaptureException, InterruptedException;
 
     /**
      * Opens an output device.
@@ -114,7 +116,9 @@ public interface AudioBackend {
      * @throws CaptureException.Unsupported if the share mode or format cannot be honored
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException;
+    AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException.Unsupported, CaptureException.DeviceUnavailable, CaptureException.DeviceFailure,
+                   CaptureException, InterruptedException;
 
     /**
      * Opens the loopback of an output device.
@@ -125,7 +129,9 @@ public interface AudioBackend {
      * @throws CaptureException.Unsupported if the platform has no loopback capture
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException;
+    AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException.Unsupported, CaptureException.AccessDenied, CaptureException.DeviceUnavailable,
+                   CaptureException.DeviceFailure, CaptureException, InterruptedException;
 
     /**
      * Opens the loopback of a process tree, or of every process but that tree.
@@ -138,7 +144,9 @@ public interface AudioBackend {
      * @throws CaptureException.Unsupported if the platform has no process loopback
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException;
+    AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options)
+            throws CaptureException.Unsupported, CaptureException.DeviceUnavailable, CaptureException.AccessDenied,
+                   CaptureException.DeviceFailure, CaptureException, InterruptedException;
 
     /**
      * Reads the master volume of a device.
@@ -149,7 +157,7 @@ public interface AudioBackend {
      * @throws CaptureException if the device is gone or the request fails
      * @throws CaptureException.Unsupported if the device has no volume control
      */
-    float volume(AudioDevice device);
+    float volume(AudioDevice device) throws CaptureException.Unsupported, CaptureException;
 
     /**
      * Sets the master volume of a device, keeping the balance of its channels.
@@ -159,7 +167,7 @@ public interface AudioBackend {
      * @throws CaptureException if the device is gone or the request fails
      * @throws CaptureException.Unsupported if the device has no volume control
      */
-    void setVolume(AudioDevice device, float volume);
+    void setVolume(AudioDevice device, float volume) throws CaptureException.Unsupported, CaptureException;
 
     /**
      * Reads whether a device is muted.
@@ -169,7 +177,7 @@ public interface AudioBackend {
      * @throws CaptureException if the device is gone or the request fails
      * @throws CaptureException.Unsupported if the device has no mute control
      */
-    boolean muted(AudioDevice device);
+    boolean muted(AudioDevice device) throws CaptureException.Unsupported, CaptureException;
 
     /**
      * Mutes or unmutes a device.
@@ -179,7 +187,7 @@ public interface AudioBackend {
      * @throws CaptureException if the device is gone or the request fails
      * @throws CaptureException.Unsupported if the device has no mute control
      */
-    void setMuted(AudioDevice device, boolean muted);
+    void setMuted(AudioDevice device, boolean muted) throws CaptureException.Unsupported, CaptureException;
 
     /**
      * Starts reporting device changes.
@@ -188,7 +196,7 @@ public interface AudioBackend {
      * @return the watch, whose {@link DeviceWatch#close()} stops the reports
      * @throws CaptureException if the platform's notifications cannot be started
      */
-    DeviceWatch watch(Consumer<AudioDeviceEvent> sink);
+    DeviceWatch watch(Consumer<AudioDeviceEvent> sink) throws CaptureException.DeviceFailure, CaptureException;
 
     /**
      * Returns the backend of the running operating system, created on first use.

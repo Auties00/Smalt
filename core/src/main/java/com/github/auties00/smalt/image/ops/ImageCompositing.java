@@ -48,10 +48,12 @@ public final class ImageCompositing {
      * @param x the backdrop column of the overlay's left edge; may be negative
      * @param y the backdrop row of the overlay's top edge; may be negative
      * @return the composited picture, as {@link #composite(Picture, Picture, int, int, CompositeOptions)} describes
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
     public static Picture composite(Picture base, Picture overlay, int x, int y)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return composite(base, overlay, x, y, CompositeOptions.defaults());
     }
 
@@ -69,10 +71,12 @@ public final class ImageCompositing {
      * @param y the backdrop row of the overlay's top edge; may be negative
      * @param options the blend mode, opacity and linear-light option
      * @return a new picture with the size of the backdrop
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
     public static Picture composite(Picture base, Picture overlay, int x, int y, CompositeOptions options)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(base, "base");
             Objects.requireNonNull(overlay, "overlay");
@@ -95,11 +99,13 @@ public final class ImageCompositing {
      * @param mark the watermark, typically with transparency
      * @param options the placement, size and blending
      * @return a new picture with the size of {@code picture}
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.LimitExceeded if the resized mark is larger than the mark and exceeds the default limits
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
     public static Picture watermark(Picture picture, Picture mark, WatermarkOptions options)
-            throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(mark, "mark");

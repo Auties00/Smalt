@@ -110,7 +110,8 @@ final class CameraSession implements CameraCaptureSession {
      * capture in {@code mode}
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    static CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException,
+            InterruptedException {
         return start(camera, mode, false);
     }
 
@@ -124,7 +125,8 @@ final class CameraSession implements CameraCaptureSession {
      * capture in {@code mode}
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static CompressedCameraSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    static CompressedCameraSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         return new CompressedCameraSession(start(camera, mode, true));
     }
 
@@ -135,7 +137,8 @@ final class CameraSession implements CameraCaptureSession {
      * @param compressed whether the samples are passed through undecoded
      * @return the session
      */
-    private static CameraSession start(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) throws InterruptedException {
+    private static CameraSession start(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed)
+            throws CaptureException, InterruptedException {
         if (!MediaFoundation.available()) {
             throw new CaptureException.Unsupported("media foundation", "Media Foundation is not installed on this system");
         }
@@ -180,7 +183,7 @@ final class CameraSession implements CameraCaptureSession {
     }
 
     @Override
-    public Frame read() throws InterruptedException {
+    public Frame read() throws CaptureException, InterruptedException {
         return worker.exchange.take();
     }
 
@@ -418,7 +421,7 @@ final class CameraSession implements CameraCaptureSession {
          * @throws CaptureException if a Media Foundation call fails
          * @throws CaptureException.Unsupported if no media type serves the requested mode
          */
-        private void openCamera(Arena arena) {
+        private void openCamera(Arena arena) throws CaptureException {
             source = CameraDevices.openSource(camera.id(), arena);
             controls = DirectShowControls.open(source);
             var created = MediaFoundation.createSourceReader(source, MemorySegment.NULL, arena.allocate(ADDRESS));
@@ -469,7 +472,8 @@ final class CameraSession implements CameraCaptureSession {
          *
          * @param arena the arena of the capture thread
          */
-        private void capture(Arena arena) {
+        private void capture(Arena arena) throws MediaException.LimitExceeded, MediaException.Unsupported,
+                MediaException.CapacityExceeded, CaptureException {
             var stream = arena.allocate(JAVA_INT);
             var flags = arena.allocate(JAVA_INT);
             var time = arena.allocate(JAVA_LONG);
@@ -525,7 +529,9 @@ final class CameraSession implements CameraCaptureSession {
          * @param buffers the buffer access helper of the capture thread
          * @throws CaptureException if too many consecutive frames failed to convert
          */
-        private void deliver(MemorySegment sample, long sampleTime, Buffers buffers) {
+        private void deliver(MemorySegment sample, long sampleTime, Buffers buffers)
+                throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
+                       CaptureException {
             var out = exchange.acquire();
             var sameSize = converter.width() == out.width() && converter.height() == out.height();
             YuvPicture target;
@@ -664,7 +670,7 @@ final class CameraSession implements CameraCaptureSession {
          * @return the number of bytes copied
          * @throws CaptureException if the sample cannot be read or exceeds the default limits
          */
-        int copy(MemorySegment sample) {
+        int copy(MemorySegment sample) throws CaptureException {
             Com.check(Com.call(sample, MediaFoundation.SAMPLE_CONVERT_TO_CONTIGUOUS_BUFFER, slot),
                     "IMFSample::ConvertToContiguousBuffer");
             var buffer = slot.get(ADDRESS, 0);
@@ -696,7 +702,8 @@ final class CameraSession implements CameraCaptureSession {
          * @throws MediaException if a Motion-JPEG sample cannot be decoded
          * @throws CaptureException if the sample cannot be read
          */
-        void convert(MemorySegment sample, CameraConverter converter, YuvPicture out) {
+        void convert(MemorySegment sample, CameraConverter converter, YuvPicture out)
+                throws MediaException, CaptureException {
             Com.check(Com.call(sample, MediaFoundation.SAMPLE_GET_BUFFER_COUNT, count), "IMFSample::GetBufferCount");
             int hr;
             if (count.get(JAVA_INT, 0) == 1) {
@@ -742,7 +749,8 @@ final class CameraSession implements CameraCaptureSession {
          * @param buffer the {@code IMF2DBuffer2}
          * @param out the picture receiving the frame
          */
-        private void convertLocked2(MemorySegment buffer, CameraConverter converter, YuvPicture out) {
+        private void convertLocked2(MemorySegment buffer, CameraConverter converter, YuvPicture out)
+                throws CaptureException {
             Com.check(Com.call(buffer, MediaFoundation.BUFFER_2D_LOCK_SIZE, MediaFoundation.LOCK_READ, scanline, pitch,
                     bufferStart, length), "IMF2DBuffer2::Lock2DSize");
             try {
@@ -762,7 +770,8 @@ final class CameraSession implements CameraCaptureSession {
          * @param buffer the {@code IMF2DBuffer}
          * @param out the picture receiving the frame
          */
-        private void convertLocked(MemorySegment buffer, CameraConverter converter, YuvPicture out) {
+        private void convertLocked(MemorySegment buffer, CameraConverter converter, YuvPicture out)
+                throws CaptureException {
             Com.check(Com.call(buffer, MediaFoundation.BUFFER_2D_LOCK, scanline, pitch), "IMF2DBuffer::Lock2D");
             try {
                 var first = scanline.get(ADDRESS, 0);
@@ -783,7 +792,8 @@ final class CameraSession implements CameraCaptureSession {
          * @param buffer the {@code IMFMediaBuffer}
          * @param out the picture receiving the frame
          */
-        private void convertContiguous(MemorySegment buffer, CameraConverter converter, YuvPicture out) {
+        private void convertContiguous(MemorySegment buffer, CameraConverter converter, YuvPicture out)
+                throws MediaException, CaptureException {
             Com.check(Com.call(buffer, MediaFoundation.BUFFER_LOCK, scanline, count, length), "IMFMediaBuffer::Lock");
             try {
                 var memory = scanline.get(ADDRESS, 0).reinterpret(Integer.toUnsignedLong(length.get(JAVA_INT, 0)));

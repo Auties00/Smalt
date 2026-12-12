@@ -261,7 +261,7 @@ public final class MsbBitReader {
      * @return the decoded value
      * @throws MediaException.Malformed if the code has more than 31 leading zeros
      */
-    public int readUe() {
+    public int readUe() throws MediaException.Malformed {
         if (count < 32) {
             refill();
         }
@@ -294,7 +294,7 @@ public final class MsbBitReader {
      * @return the decoded value
      * @throws MediaException.Malformed if the code has more than 31 leading zeros
      */
-    public int readSe() {
+    public int readSe() throws MediaException.Malformed {
         var code = readUe();
         return (code & 1) != 0 ? (code >>> 1) + 1 : -(code >>> 1);
     }
@@ -349,7 +349,7 @@ public final class MsbBitReader {
      *
      * @throws MediaException.Malformed if more bits were read than the input holds
      */
-    public void checkNotOverrun() {
+    public void checkNotOverrun() throws MediaException.Malformed {
         if (bitsLeft() < 0) {
             throw new MediaException.Malformed("bit stream truncated by " + -bitsLeft() + " bits");
         }

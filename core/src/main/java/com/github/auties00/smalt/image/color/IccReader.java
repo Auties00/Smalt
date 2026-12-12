@@ -144,7 +144,19 @@ final class IccReader {
      * @throws MediaException.LimitExceeded if the directory holds more tags than the {@link MediaLimits#maxEntries()}
      * of the default limits
      */
-    IccReader(byte[] data) {
+    IccReader(byte[] data) throws MediaException.Malformed, MediaException.LimitExceeded {
+        this(data, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Parses the header and the tag directory of a profile under the given limits.
+     *
+     * @param data the profile bytes, not copied
+     * @param limits the limits on the number of tags
+     * @throws MediaException.Malformed if the header or the tag directory is invalid
+     * @throws MediaException.LimitExceeded if the directory holds more tags than {@link MediaLimits#maxEntries()}
+     */
+    IccReader(byte[] data, MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
         this.data = data;
         if (data.length < HEADER_SIZE + 4) {
             throw new MediaException.Malformed("ICC profile of " + data.length + " bytes is shorter than its header");
@@ -172,7 +184,7 @@ final class IccReader {
         if (HEADER_SIZE + 4 + count * 12 > size) {
             throw new MediaException.Malformed("ICC profile tag table of " + count + " entries does not fit");
         }
-        LimitChecks.checkEntries(MediaLimits.DEFAULT, count, "tags of an ICC profile");
+        LimitChecks.checkEntries(limits, count, "tags of an ICC profile");
         this.tags = new HashMap<>();
         for (var i = 0; i < count; i++) {
             var entry = HEADER_SIZE + 4 + i * 12;
@@ -257,7 +269,7 @@ final class IccReader {
      * @return the first XYZ value, or {@code null} when the tag is absent
      * @throws MediaException.Malformed if the tag is not a valid XYZ tag
      */
-    double[] xyz(int tag) {
+    double[] xyz(int tag) throws MediaException.Malformed {
         var entry = tags.get(tag);
         if (entry == null) {
             return null;
@@ -277,7 +289,7 @@ final class IccReader {
      * @return the curve, or {@code null} when the tag is absent
      * @throws MediaException.Malformed if the tag is not a valid curve
      */
-    ToneCurve curve(int tag) {
+    ToneCurve curve(int tag) throws MediaException.Malformed {
         var entry = tags.get(tag);
         if (entry == null) {
             return null;
@@ -303,7 +315,7 @@ final class IccReader {
      * @return the curve
      * @throws MediaException.Malformed if the tag is not a valid curve
      */
-    private ToneCurve decodeCurve(int tag, int[] entry) {
+    private ToneCurve decodeCurve(int tag, int[] entry) throws MediaException.Malformed {
         var curve = readCurve(entry[0], entry[0] + entry[1]);
         if (curve == null) {
             throw new MediaException.Malformed("ICC tag " + name(tag) + " is not a curve");
@@ -360,7 +372,7 @@ final class IccReader {
      * @return the stages of the table in evaluation order, or {@code null} when the tag is absent
      * @throws MediaException.Malformed if the tag is not a valid lookup table
      */
-    Pipeline lut(int tag) {
+    Pipeline lut(int tag) throws MediaException {
         var entry = tags.get(tag);
         if (entry == null) {
             return null;
@@ -378,7 +390,8 @@ final class IccReader {
      * @return the pipeline
      * @throws MediaException.Malformed if the tag is invalid
      */
-    private Pipeline readLut(int tag, int at, int length) {
+    private Pipeline readLut(int tag, int at, int length) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         var end = at + length;
         var type = u32(at);
         if (type == signature("mft1")) {
@@ -409,7 +422,8 @@ final class IccReader {
      * @return the pipeline
      * @throws MediaException.Unsupported if an element type is unknown
      */
-    private Pipeline readMultiProcess(int at, int end) {
+    private Pipeline readMultiProcess(int at, int end)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         checkRange(at, 16, end);
         var inputs = u16(at + 8);
         var outputs = u16(at + 10);
@@ -456,7 +470,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the offset of the element
      */
-    private int position(int base, int entry, int end) {
+    private int position(int base, int entry, int end) throws MediaException.Malformed {
         checkRange(entry, 8, end);
         var offset = u32(entry) & 0xFFFFFFFFL;
         if (base + offset + 8 > end) {
@@ -471,7 +485,7 @@ final class IccReader {
      * @param inputs the number of inputs
      * @param outputs the number of outputs
      */
-    private static void checkElementChannels(int inputs, int outputs) {
+    private static void checkElementChannels(int inputs, int outputs) throws MediaException.Malformed {
         if (inputs == 0 || inputs > MAX_CHANNELS || outputs == 0 || outputs > MAX_CHANNELS) {
             throw new MediaException.Malformed("ICC element with an invalid channel count");
         }
@@ -484,7 +498,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the stage
      */
-    private Stage readCurveSetElement(int at, int end) {
+    private Stage readCurveSetElement(int at, int end) throws MediaException.Malformed {
         checkRange(at, 12, end);
         var inputs = u16(at + 8);
         var outputs = u16(at + 10);
@@ -507,7 +521,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the curve
      */
-    private ToneCurve readSegmentedCurve(int at, int end) {
+    private ToneCurve readSegmentedCurve(int at, int end) throws MediaException.Malformed {
         checkRange(at, 12, end);
         if (u32(at) != signature("curf")) {
             throw new MediaException.Malformed("ICC curve set element is not a segmented curve");
@@ -565,7 +579,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the stage
      */
-    private Stage readMatrixElement(int at, int end) {
+    private Stage readMatrixElement(int at, int end) throws MediaException.Malformed {
         checkRange(at, 12, end);
         var inputs = u16(at + 8);
         var outputs = u16(at + 10);
@@ -590,7 +604,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the stage
      */
-    private Stage readClutElement(int at, int end) {
+    private Stage readClutElement(int at, int end) throws MediaException.Malformed {
         checkRange(at, 28, end);
         var inputs = u16(at + 8);
         var outputs = u16(at + 10);
@@ -622,7 +636,7 @@ final class IccReader {
      * @return the colors, or {@code null} when the tag is absent
      * @throws MediaException.Malformed if the tag is not a valid {@code namedColor2Type}
      */
-    NamedColors namedColors() {
+    NamedColors namedColors() throws MediaException.Malformed {
         var tag = signature("ncl2");
         var entry = tags.get(tag);
         if (entry == null) {
@@ -670,7 +684,7 @@ final class IccReader {
      * @throws MediaException.Malformed if the tag is not a valid {@code colorantTableType} or lists more than
      * 15 colorants
      */
-    Colorants colorants(int tag) {
+    Colorants colorants(int tag) throws MediaException.Malformed {
         var entry = tags.get(tag);
         if (entry == null) {
             return null;
@@ -721,7 +735,7 @@ final class IccReader {
      * @return the value
      * @throws MediaException.Malformed if the value is out of range, subnormal, infinite or NaN
      */
-    private float float32(int at) {
+    private float float32(int at) throws MediaException.Malformed {
         var value = Float.intBitsToFloat(u32(at));
         if (value > 1e20 || value < -1e20 || !(value == 0 || Math.getExponent(value) >= Float.MIN_EXPONENT)
                 || Float.isNaN(value)) {
@@ -737,7 +751,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the pipeline
      */
-    private Pipeline readLut8(int at, int end) {
+    private Pipeline readLut8(int at, int end) throws MediaException.Malformed {
         checkRange(at, 48, end);
         var inputs = u8(at + 8);
         var outputs = u8(at + 9);
@@ -772,7 +786,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the pipeline
      */
-    private Pipeline readLut16(int at, int end) {
+    private Pipeline readLut16(int at, int end) throws MediaException.Malformed {
         checkRange(at, 52, end);
         var inputs = u8(at + 8);
         var outputs = u8(at + 9);
@@ -813,7 +827,7 @@ final class IccReader {
      * (the reverse order)
      * @return the pipeline
      */
-    private Pipeline readLutAtoB(int at, int end, boolean forward) {
+    private Pipeline readLutAtoB(int at, int end, boolean forward) throws MediaException.Malformed {
         checkRange(at, 32, end);
         var inputs = u8(at + 8);
         var outputs = u8(at + 9);
@@ -873,7 +887,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the element offset relative to the tag, or {@code 0} when absent
      */
-    private int offset(int at, int field, int end) {
+    private int offset(int at, int field, int end) throws MediaException.Malformed {
         var value = u32(at + field) & 0xFFFFFFFFL;
         if (value != 0 && at + value >= end) {
             throw new MediaException.Malformed("ICC element offset outside the tag");
@@ -889,7 +903,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the stage
      */
-    private Stage readOffsetMatrix(int at, int end) {
+    private Stage readOffsetMatrix(int at, int end) throws MediaException.Malformed {
         checkRange(at, 48, end);
         var matrix = readMatrix(at);
         var offset = new double[]{s15Fixed16(at + 36), s15Fixed16(at + 40), s15Fixed16(at + 44)};
@@ -919,7 +933,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the stage
      */
-    private Stage readClut(int at, int inputs, int outputs, int end) {
+    private Stage readClut(int at, int inputs, int outputs, int end) throws MediaException.Malformed {
         checkRange(at, 20, end);
         var grid = new int[inputs];
         var samples = (long) outputs;
@@ -967,7 +981,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the stage
      */
-    private Stage readCurveSet(int at, int channels, int end) {
+    private Stage readCurveSet(int at, int channels, int end) throws MediaException.Malformed {
         var curves = new ToneCurve[channels];
         var cursor = at;
         for (var i = 0; i < channels; i++) {
@@ -990,7 +1004,7 @@ final class IccReader {
      * @param end the end of the tag
      * @return the offset after the tables
      */
-    private int readTables8(Pipeline pipeline, int at, int channels, int end) {
+    private int readTables8(Pipeline pipeline, int at, int channels, int end) throws MediaException.Malformed {
         checkRange(at, channels * 256, end);
         var curves = new ToneCurve[channels];
         for (var c = 0; c < channels; c++) {
@@ -1015,7 +1029,8 @@ final class IccReader {
      * @param end the end of the tag
      * @return the offset after the tables
      */
-    private int readTables16(Pipeline pipeline, int at, int channels, int entries, int end) {
+    private int readTables16(Pipeline pipeline, int at, int channels, int entries, int end)
+            throws MediaException.Malformed {
         if (entries == 0) {
             return at;
         }
@@ -1042,7 +1057,7 @@ final class IccReader {
      * @param outputs the number of outputs
      * @param points the number of grid points
      */
-    private static void checkLutShape(int inputs, int outputs, int points) {
+    private static void checkLutShape(int inputs, int outputs, int points) throws MediaException.Malformed {
         if (inputs == 0 || inputs > MAX_CHANNELS || outputs == 0 || outputs > MAX_CHANNELS || points == 1) {
             throw new MediaException.Malformed("ICC lookup table with an invalid shape");
         }
@@ -1056,7 +1071,7 @@ final class IccReader {
      * @param outputs the number of outputs
      * @return the sample count, {@code 0} without a table
      */
-    private long clutSamples(int points, int inputs, int outputs) {
+    private long clutSamples(int points, int inputs, int outputs) throws MediaException.Malformed {
         if (points == 0) {
             return 0;
         }
@@ -1099,7 +1114,7 @@ final class IccReader {
      * @param end the end of the enclosing tag
      * @return the curve, or {@code null} when the element is not a curve type
      */
-    private ReadCurve readCurve(int at, int end) {
+    private ReadCurve readCurve(int at, int end) throws MediaException.Malformed {
         checkRange(at, 12, end);
         var type = u32(at);
         if (type == signature("curv")) {
@@ -1144,7 +1159,7 @@ final class IccReader {
      * @param length the length of the tag
      * @return the text, or {@code null} when the type is not a text type
      */
-    private String readText(int at, int length) {
+    private String readText(int at, int length) throws MediaException.Malformed {
         var end = at + length;
         var type = u32(at);
         if (type == signature("mluc")) {
@@ -1205,7 +1220,7 @@ final class IccReader {
      * @param end the end of the tag
      * @throws MediaException.Malformed if the range leaves the tag
      */
-    private void checkRange(long at, long length, int end) {
+    private void checkRange(long at, long length, int end) throws MediaException.Malformed {
         if (at < 0 || length < 0 || at + length > end || end > size) {
             throw new MediaException.Malformed("an ICC tag declares a range outside the tag");
         }
@@ -1219,7 +1234,7 @@ final class IccReader {
      * @param tag the tag signature, for the message
      * @throws MediaException.Malformed if the type differs
      */
-    private void expectType(int at, String expected, int tag) {
+    private void expectType(int at, String expected, int tag) throws MediaException.Malformed {
         if (u32(at) != signature(expected)) {
             throw new MediaException.Malformed("ICC tag " + name(tag) + " has type " + name(u32(at))
                     + ", expected " + expected);
@@ -1233,7 +1248,7 @@ final class IccReader {
      * @param tag the tag signature, for the message
      * @throws MediaException.Malformed if the invariant does not hold
      */
-    private static void require(boolean condition, int tag) {
+    private static void require(boolean condition, int tag) throws MediaException.Malformed {
         if (!condition) {
             throw new MediaException.Malformed("ICC tag " + name(tag) + " is truncated");
         }

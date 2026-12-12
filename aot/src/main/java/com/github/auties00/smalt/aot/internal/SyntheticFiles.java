@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.aac.AacEncoder;
 import com.github.auties00.smalt.audio.aac.AacEncoderOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -56,7 +57,7 @@ final class SyntheticFiles {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] mp4(int width, int height, double seconds) throws IOException, InterruptedException {
+    static byte[] mp4(int width, int height, double seconds) throws IOException, MediaException, InterruptedException {
         if (width <= 0 || height <= 0 || width % 2 != 0 || height % 2 != 0) {
             throw new IllegalArgumentException("size must be positive and even: " + width + "x" + height);
         }
@@ -89,7 +90,7 @@ final class SyntheticFiles {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] m4a(double seconds) throws IOException, InterruptedException {
+    static byte[] m4a(double seconds) throws IOException, MediaException, InterruptedException {
         checkSeconds(seconds);
         var aac = new AacEncoder(AacEncoderOptions.of(RATE, ChannelLayout.STEREO, 128_000));
         var audio = aac(aac, seconds);
@@ -117,7 +118,7 @@ final class SyntheticFiles {
      * @param seconds the duration
      * @return the packets, the encoder flushed
      */
-    private static List<Packet> aac(AacEncoder aac, double seconds) {
+    private static List<Packet> aac(AacEncoder aac, double seconds) throws MediaException {
         var audio = new ArrayList<Packet>();
         var block = new AudioBuffer(ChannelLayout.STEREO, RATE, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         SyntheticAudio.feed(SyntheticAudio.music(RATE, seconds), block, buffer -> Codecs.encode(aac, buffer,
@@ -135,7 +136,8 @@ final class SyntheticFiles {
      * @return the file
      */
     private static byte[] mux(List<? extends Track> tracks, List<Packet> video, List<Packet> audio) throws IOException,
-            InterruptedException {
+            MediaException.Unsupported, MediaException.Malformed, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.defaults())) {
             for (var track : tracks) {

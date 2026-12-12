@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -37,7 +38,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
      * @param options the decoder options
      * @param stages the stages, each created without a decoder
      */
-    VideoFanOut(VideoTrack source, VideoDecoderOptions options, List<VideoEncodeStage> stages) {
+    VideoFanOut(VideoTrack source, VideoDecoderOptions options, List<VideoEncodeStage> stages) throws MediaException {
         this.source = source;
         this.options = options;
         this.stages = List.copyOf(stages);
@@ -51,7 +52,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     }
 
     @Override
-    public void accept(Packet packet) throws IOException, InterruptedException, Cancellation.Canceled {
+    public void accept(Packet packet) throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         if (done()) {
             return;
         }
@@ -68,7 +69,8 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     }
 
     @Override
-    public void startSegment(Track track, long startMicros) throws IOException, InterruptedException, Cancellation.Canceled {
+    public void startSegment(Track track, long startMicros) throws IOException, MediaException, Cancellation.Canceled,
+            InterruptedException {
         if (done()) {
             return;
         }
@@ -85,7 +87,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
      * @param track the track the new decoder decodes
      * @param newConfig its codec configuration, or {@code null}
      */
-    private void replace(Track track, byte[] newConfig) {
+    private void replace(Track track, byte[] newConfig) throws MediaException {
         var replacement = VideoDecoders.create((VideoTrack) track, options);
         decoder.close();
         decoder = replacement;
@@ -96,7 +98,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
      * Hands every frame the decoder has due to each stage still running; the rest are left once all are done, as
      * nothing more is decoded.
      */
-    private void deliverFrames() throws IOException, InterruptedException, Cancellation.Canceled {
+    private void deliverFrames() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         while (!done()) {
             var frame = decoder.poll();
             if (frame == null) {
@@ -113,7 +115,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     /**
      * Ends the stream of the decoder and hands the frames it held to the stages.
      */
-    private void drain() throws IOException, InterruptedException, Cancellation.Canceled {
+    private void drain() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         decoder.finish();
         deliverFrames();
     }
@@ -121,7 +123,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     /**
      * Drains the decoder into the stages at the end of the input.
      */
-    void finish() throws IOException, InterruptedException, Cancellation.Canceled {
+    void finish() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         if (!done()) {
             drain();
         }

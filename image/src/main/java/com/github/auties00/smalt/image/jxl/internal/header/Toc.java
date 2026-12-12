@@ -35,7 +35,8 @@ public record Toc(long[] offsets, int[] sizes, long end) {
      * @throws MediaException.Malformed if the table is invalid
      * @throws MediaException.LimitExceeded if the frame has more than {@link MediaLimits#maxEntries()} sections
      */
-    public static Toc read(JxlBitReader br, FrameHeader header, long frameOffset, MediaLimits limits) {
+    public static Toc read(JxlBitReader br, FrameHeader header, long frameOffset, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var numGroups = header.numGroups();
         var numPasses = header.numPasses;
         long count = numGroups == 1 && numPasses == 1 ? 1 : 1L + header.numLfGroups() + 1 + (long) numGroups * numPasses;

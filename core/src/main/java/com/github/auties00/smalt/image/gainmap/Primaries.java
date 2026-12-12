@@ -71,7 +71,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      * @throws MediaException.Unsupported if the profile is not an RGB profile
      * @throws MediaException.Malformed if the profile is damaged
      */
-    static Primaries of(ColorProfile profile) {
+    static Primaries of(ColorProfile profile) throws MediaException {
         if (profile == null || profile.isSrgb()) {
             return of(ColorPrimaries.BT709);
         }
@@ -142,7 +142,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      *
      * @return the 3x3 matrix, row-major
      */
-    double[] toXyz() {
+    double[] toXyz() throws MediaException.Unsupported.Feature {
         var matrix = new double[9];
         for (var channel = 0; channel < 3; channel++) {
             var x = xy[channel * 2];
@@ -164,7 +164,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
     /**
      * {@return the luminance weights of red, green and blue}
      */
-    double[] luminance() {
+    double[] luminance() throws MediaException.Unsupported.Feature {
         var matrix = toXyz();
         return new double[]{matrix[3], matrix[4], matrix[5]};
     }
@@ -176,7 +176,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      * @param target the target primaries
      * @return the 3x3 matrix, row-major
      */
-    double[] conversion(Primaries target) {
+    double[] conversion(Primaries target) throws MediaException.Unsupported.Feature {
         var source = toXyz();
         var whiteSource = white();
         var whiteTarget = target.white();
@@ -189,7 +189,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
     /**
      * {@return the colorants of these primaries adapted to the D50 white, as the columns of a row-major matrix}
      */
-    private double[] adaptedToD50() {
+    private double[] adaptedToD50() throws MediaException.Unsupported.Feature {
         return multiply(adaptation(white(), D50), toXyz());
     }
 
@@ -208,7 +208,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      * @param profile the RGB profile
      * @return the colorants as the columns of a row-major matrix
      */
-    private static double[] colorants(ColorProfile profile) {
+    private static double[] colorants(ColorProfile profile) throws MediaException {
         var transform = ColorTransform.create(List.of(profile), ColorTransformOptions.relativeColorimetric());
         var source = new short[]{(short) 0xFFFF, 0, 0, 0, (short) 0xFFFF, 0, 0, 0, (short) 0xFFFF};
         var target = new short[9];
@@ -253,7 +253,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      * @param to the target white, XYZ
      * @return the 3x3 matrix, row-major
      */
-    private static double[] adaptation(double[] from, double[] to) {
+    private static double[] adaptation(double[] from, double[] to) throws MediaException.Unsupported.Feature {
         var coneFrom = multiply(BRADFORD, from);
         var coneTo = multiply(BRADFORD, to);
         var scale = new double[]{coneTo[0] / coneFrom[0], 0, 0, 0, coneTo[1] / coneFrom[1], 0, 0, 0,
@@ -289,7 +289,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      * @return the inverse
      * @throws MediaException.Unsupported if the matrix is singular, as primaries that span no color space
      */
-    static double[] invert(double[] m) {
+    static double[] invert(double[] m) throws MediaException.Unsupported.Feature {
         var c00 = m[4] * m[8] - m[5] * m[7];
         var c01 = m[5] * m[6] - m[3] * m[8];
         var c02 = m[3] * m[7] - m[4] * m[6];

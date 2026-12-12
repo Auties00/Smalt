@@ -1050,7 +1050,8 @@ final class Pulse {
      * @return the stream
      * @throws CaptureException if the server refuses the stream
      */
-    static MemorySegment simpleNew(int direction, String device, String streamName, int rate, int channels, int bufferBytes) {
+    static MemorySegment simpleNew(int direction, String device, String streamName, int rate, int channels, int bufferBytes)
+            throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var spec = arena.allocate(SAMPLE_SPEC);
             spec.set(JAVA_INT, SAMPLE_SPEC.byteOffset(groupElement("format")), SAMPLE_FLOAT32LE);

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.heic.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -65,7 +66,7 @@ final class PictureTile implements CodedFrame {
      * @return the frame
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the picture is of another kind
      */
-    static PictureTile of(Picture picture, boolean premultiplied) {
+    static PictureTile of(Picture picture, boolean premultiplied) throws MediaException.Unsupported.Feature {
         return switch (picture) {
             case YuvPicture yuv -> new PictureTile(yuv, yuv.color().matrix() == MatrixCoefficients.IDENTITY,
                     premultiplied);

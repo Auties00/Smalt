@@ -49,19 +49,19 @@ public final class GifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
+    public ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return GifDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return GifDecoder.decode(source, options);
     }
 
     @Override
     public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Optional.of(GifDecoder.openAnimation(source, options));
     }
 
@@ -72,7 +72,7 @@ public final class GifCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = EncodeMetadata.upright(prepared.picture(), options);
         if (options.isLossless()) {
@@ -93,7 +93,8 @@ public final class GifCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) {
+                                               MediaSink sink)
+            throws MediaException {
         EncodeMetadata.requireUpright(options, "gif");
         var color = EncodeMetadata.animationColor(options, true);
         var builder = settings(options).toBuilder().loopCount(options.loopCount());
@@ -111,7 +112,7 @@ public final class GifCodecProvider implements ImageCodecProvider {
      * @param options the format-independent settings: lossless coding or a quality from 0 to 100
      * @return the GIF settings
      */
-    private static GifEncoderOptions settings(ImageEncoderOptions options) {
+    private static GifEncoderOptions settings(ImageEncoderOptions options) throws MediaException.Unsupported {
         if (options.isLossless()) {
             return GifEncoderOptions.lossless();
         }

@@ -116,7 +116,7 @@ final class ScreenCastPortal implements AutoCloseable {
      * @throws CaptureException.AccessDenied if the user cancels
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    static Cast start(Selection selection) throws InterruptedException {
+    static Cast start(Selection selection) throws CaptureException, InterruptedException {
         return start(DBusConnection.session(PortalClient.CALL_TIMEOUT), selection);
     }
 
@@ -132,7 +132,7 @@ final class ScreenCastPortal implements AutoCloseable {
      * @throws CaptureException.AccessDenied if the user cancels
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    static Cast start(PortalBus bus, Selection selection) throws InterruptedException {
+    static Cast start(PortalBus bus, Selection selection) throws CaptureException, InterruptedException {
         var portal = new ScreenCastPortal(new PortalClient(bus, SCREEN_CAST, "screen cast"));
         try {
             return portal.run(selection);
@@ -145,7 +145,7 @@ final class ScreenCastPortal implements AutoCloseable {
     /**
      * Runs the requests of a cast.
      */
-    private Cast run(Selection selection) throws InterruptedException {
+    private Cast run(Selection selection) throws CaptureException, InterruptedException {
         var sourceType = selection.sourceType();
         var sourceTypes = portal.unsignedProperty("AvailableSourceTypes");
         if ((sourceTypes & sourceType) == 0) {
@@ -256,7 +256,7 @@ final class ScreenCastPortal implements AutoCloseable {
      * Closes the session, which ends every stream of the cast, and the bus connection.
      */
     @Override
-    public void close() {
+    public void close() throws CaptureException.DeviceFailure {
         try {
             if (session != null) {
                 portal.closeSession(session);
@@ -301,7 +301,7 @@ final class ScreenCastPortal implements AutoCloseable {
          * Ends the cast; the PipeWire descriptor belongs to whoever connected with it.
          */
         @Override
-        public void close() {
+        public void close() throws CaptureException.DeviceFailure {
             portal.close();
         }
     }

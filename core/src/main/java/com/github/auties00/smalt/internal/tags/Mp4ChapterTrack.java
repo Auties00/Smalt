@@ -135,7 +135,8 @@ public final class Mp4ChapterTrack {
      * @throws MediaException.CapacityExceeded if a chapter lasts longer than a 32-bit sample duration in
      * milliseconds holds
      */
-    public static Mp4ChapterTrack of(List<Chapter> chapters, long movieEndMicros) {
+    public static Mp4ChapterTrack of(List<Chapter> chapters, long movieEndMicros)
+            throws MediaException.CapacityExceeded {
         if (chapters.isEmpty()) {
             throw new IllegalArgumentException("no chapters");
         }
@@ -296,7 +297,8 @@ public final class Mp4ChapterTrack {
      * @return the box
      * @throws IllegalArgumentException if {@code co64} is {@code false} and the offset does not fit 32 bits
      */
-    public byte[] trak(long trackId, long movieTimescale, long chunkOffset, boolean co64) {
+    public byte[] trak(long trackId, long movieTimescale, long chunkOffset, boolean co64)
+            throws MediaException.CapacityExceeded {
         if (!co64 && (chunkOffset < 0 || chunkOffset > U32_MAX)) {
             throw new IllegalArgumentException("chunk offset " + chunkOffset + " needs co64");
         }
@@ -310,7 +312,7 @@ public final class Mp4ChapterTrack {
      * @param trackId the track identifier
      * @return the box
      */
-    public byte[] fragmentedTrak(long trackId) {
+    public byte[] fragmentedTrak(long trackId) throws MediaException.CapacityExceeded {
         return trak(trackId, 1, 0, false, true);
     }
 
@@ -324,7 +326,8 @@ public final class Mp4ChapterTrack {
      * @param fragmented whether the samples are in movie fragments
      * @return the box
      */
-    private byte[] trak(long trackId, long movieTimescale, long chunkOffset, boolean co64, boolean fragmented) {
+    private byte[] trak(long trackId, long movieTimescale, long chunkOffset, boolean co64, boolean fragmented)
+            throws MediaException.CapacityExceeded {
         var mediaDuration = 0L;
         if (!fragmented) {
             for (var duration : durations) {
@@ -515,7 +518,7 @@ public final class Mp4ChapterTrack {
      * @param trackId the identifier of the chapter track
      * @return the box
      */
-    public static byte[] chapReference(long trackId) {
+    public static byte[] chapReference(long trackId) throws MediaException.CapacityExceeded {
         var payload = new byte[4];
         payload[0] = (byte) (trackId >>> 24);
         payload[1] = (byte) (trackId >>> 16);
@@ -531,7 +534,7 @@ public final class Mp4ChapterTrack {
      * @param trackId the identifier of the chapter track
      * @return the box
      */
-    public static byte[] trackReference(long trackId) {
+    public static byte[] trackReference(long trackId) throws MediaException.CapacityExceeded {
         return Mp4Boxes.box("tref", chapReference(trackId));
     }
 
@@ -543,7 +546,7 @@ public final class Mp4ChapterTrack {
      * @param empty whether the sample tables are empty, the samples being in movie fragments
      * @return the payload
      */
-    private byte[] sampleTable(long chunkOffset, boolean co64, boolean empty) {
+    private byte[] sampleTable(long chunkOffset, boolean co64, boolean empty) throws MediaException.CapacityExceeded {
         var out = new ByteWriter(160 + sizes.length * 12);
         var stsd = new ByteWriter(72);
         stsd.u32be(0);

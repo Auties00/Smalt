@@ -112,7 +112,7 @@ public final class GifEncoder {
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more
      * than {@link Integer#MAX_VALUE} pixels
      */
-    static void checkDimensions(int width, int height) {
+    static void checkDimensions(int width, int height) throws MediaException.CapacityExceeded {
         if (width > GifEncoderCore.MAX_DIMENSION || height > GifEncoderCore.MAX_DIMENSION) {
             throw new MediaException.CapacityExceeded("GIF dimensions are at most " + GifEncoderCore.MAX_DIMENSION
                     + ", not " + width + "x" + height);

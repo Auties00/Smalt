@@ -77,7 +77,7 @@ final class CaptureMixers {
      * @return the device, or empty when it is no longer listed
      * @throws CaptureException if the platform's device enumeration fails
      */
-    static Optional<? extends AudioDevice> device(CaptureMixerInfo info) {
+    static Optional<? extends AudioDevice> device(CaptureMixerInfo info) throws CaptureException {
         return info.loopback() ? AudioDevices.output(info.id()) : AudioDevices.input(info.id());
     }
 

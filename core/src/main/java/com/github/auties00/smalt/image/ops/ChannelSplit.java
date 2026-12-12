@@ -36,7 +36,8 @@ final class ChannelSplit {
      * @param picture the picture to split
      * @return the channels, in the order of the picture's layout
      */
-    static List<ChannelPicture> split(Picture picture) {
+    static List<ChannelPicture> split(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var channels = switch (picture) {
             case ChannelPicture channel -> channel;
             case Rgba16Picture _, Yuv16Picture _ -> ChannelOps.toChannel16(picture);
@@ -90,7 +91,8 @@ final class ChannelSplit {
      * @throws IllegalArgumentException if the number of pictures differs from the layout's channel count, or a
      * picture is not a single-channel {@link ChannelPicture} of the size and sample type of the first one
      */
-    static ChannelPicture merge(PixelLayout layout, List<? extends Picture> channels) {
+    static ChannelPicture merge(PixelLayout layout, List<? extends Picture> channels)
+            throws MediaException.CapacityExceeded {
         var count = layout.count();
         if (channels.size() != count) {
             throw new IllegalArgumentException(channels.size() + " pictures cannot fill the " + count
@@ -158,7 +160,8 @@ final class ChannelSplit {
      * @return the values, row after row, at the returned depth
      * @throws IllegalArgumentException if the picture is not {@code width} by {@code height}
      */
-    static Values alphaValues(Picture alpha, int width, int height) {
+    static Values alphaValues(Picture alpha, int width, int height) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (alpha.width() != width || alpha.height() != height) {
             throw new IllegalArgumentException("the " + alpha.width() + "x" + alpha.height()
                     + " alpha does not match the " + width + "x" + height + " picture");
@@ -191,7 +194,8 @@ final class ChannelSplit {
      * @return the picture with the alpha, as {@link ImageOps#putAlpha(Picture, Picture)} describes
      * @throws MediaException.Unsupported if the picture is a channel picture with premultiplied alpha
      */
-    static Picture putAlpha(Picture picture, Values alpha) {
+    static Picture putAlpha(Picture picture, Values alpha)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var width = picture.width();
         var height = picture.height();
         if (picture instanceof ChannelPicture channels) {
@@ -244,7 +248,8 @@ final class ChannelSplit {
      * @return the new picture, of the same sample type
      * @throws MediaException.Unsupported if the picture has premultiplied alpha
      */
-    private static ChannelPicture putAlpha(ChannelPicture picture, Values alpha) {
+    private static ChannelPicture putAlpha(ChannelPicture picture, Values alpha)
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         var layout = picture.layout();
         if (layout.isAlphaPremultiplied()) {
             throw new MediaException.Unsupported.Feature("premultiplied alpha",

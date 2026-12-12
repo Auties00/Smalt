@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.aac.internal.EncoderEngine;
 import com.github.auties00.smalt.audio.aac.internal.EncoderLayout;
 import com.github.auties00.smalt.audio.aac.internal.EncoderMetadata;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Arrays;
 import java.util.Optional;
 
@@ -158,7 +159,8 @@ public final class SbrEncoder {
      * @throws IllegalArgumentException if the tuning table covers neither the rate nor the bitrate of an element
      */
     public SbrEncoder(int outputRate, int frameLength, EncoderLayout layout, int bitrate, boolean vbr,
-                      boolean parametricStereo, AacKernel kernel) {
+                      boolean parametricStereo, AacKernel kernel) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         this.outputRate = outputRate;
         this.frameLength = frameLength;
         this.columnsPerFrame = frameLength / 32;
@@ -448,7 +450,7 @@ public final class SbrEncoder {
      * @param coreRate the core rate
      * @return the layout
      */
-    private static EncoderLayout mono(int coreRate) {
+    private static EncoderLayout mono(int coreRate) throws MediaException.Malformed, MediaException.LimitExceeded {
         return EncoderLayout.of(com.github.auties00.smalt.audio.ChannelLayout.MONO, coreRate).orElseThrow();
     }
 

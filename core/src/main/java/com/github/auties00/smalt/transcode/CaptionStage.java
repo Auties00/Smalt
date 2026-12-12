@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.CaptionExtractor;
 import com.github.auties00.smalt.track.Packet;
 import java.io.IOException;
@@ -29,14 +30,14 @@ final class CaptionStage implements Stage {
     }
 
     @Override
-    public void accept(Packet packet) throws IOException, InterruptedException {
+    public void accept(Packet packet) throws IOException, MediaException, InterruptedException {
         for (var captions : extractor.extract(packet)) {
             subtitles.accept(captions);
         }
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException, InterruptedException {
         for (var captions : extractor.flush()) {
             subtitles.accept(captions);
         }

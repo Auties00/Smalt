@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -108,7 +109,8 @@ final class VideoOverlay {
      * @param template a picture of the layout, size and color of the pictures the mark goes on
      * @param conversion the options of the conversion to the picture color
      */
-    VideoOverlay(Picture mark, int x, int y, CompositeOptions options, Picture template, ColorTransformOptions conversion) {
+    VideoOverlay(Picture mark, int x, int y, CompositeOptions options, Picture template, ColorTransformOptions conversion)
+            throws MediaException {
         this(mark, x, y, options, template, conversion, false);
     }
 
@@ -126,7 +128,7 @@ final class VideoOverlay {
      * are, rather than sRGB
      */
     VideoOverlay(Picture mark, int x, int y, CompositeOptions options, Picture template,
-                 ColorTransformOptions conversion, boolean pictureColorimetry) {
+                 ColorTransformOptions conversion, boolean pictureColorimetry) throws MediaException {
         var color = colorOf(template);
         var converted = convertMark(mark, pictureColorimetry ? null : color, conversion);
         // compositing an 8-bit picture with a 16-bit mark would give a 16-bit picture
@@ -158,7 +160,7 @@ final class VideoOverlay {
      *
      * @param picture the picture, of the template's layout and size; modified in place
      */
-    void apply(Picture picture) {
+    void apply(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
         if (isEmpty()) {
             return;
         }
@@ -177,7 +179,8 @@ final class VideoOverlay {
      * @param conversion the conversion options
      * @return the mark, RGBA
      */
-    private static Picture convertMark(Picture mark, ColorInfo color, ColorTransformOptions conversion) {
+    private static Picture convertMark(Picture mark, ColorInfo color, ColorTransformOptions conversion)
+            throws MediaException {
         var packed = mark instanceof RgbaPicture || mark instanceof Rgba16Picture ? mark : ImageOps.toRgba16(mark);
         if (color == null || VideoColor.sameColorimetry(SRGB, color)) {
             return packed;
@@ -219,7 +222,8 @@ final class VideoOverlay {
      * @param template a picture of the target layout
      * @param color the picture color
      */
-    private void prepareDirect(Picture template, ColorInfo color) {
+    private void prepareDirect(Picture template, ColorInfo color) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         var format = template instanceof YuvPicture yuv ? yuv.chromaFormat() : ((Yuv16Picture) template).chromaFormat();
         var depth = template instanceof Yuv16Picture yuv ? yuv.bitDepth() : 8;
         var ycc = ImageOps.toYuv16(mark, ChromaFormat.YUV444, color, 16);
@@ -306,7 +310,7 @@ final class VideoOverlay {
      *
      * @param picture the picture the mark goes on
      */
-    private void blendDirect(Picture picture) {
+    private void blendDirect(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var width = right - left;
         var height = bottom - top;
         var chromaWidth = chromaRight - chromaLeft;
@@ -436,7 +440,7 @@ final class VideoOverlay {
      *
      * @param picture the picture the mark goes on
      */
-    private void blendThroughRgb(Picture picture) {
+    private void blendThroughRgb(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
         switch (picture) {
             case RgbaPicture rgba -> {
                 var crop = ImageOps.crop(rgba, left, top, right - left, bottom - top);

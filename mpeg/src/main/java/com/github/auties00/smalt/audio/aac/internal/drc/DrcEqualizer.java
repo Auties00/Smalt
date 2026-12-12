@@ -37,7 +37,7 @@ final class DrcEqualizer {
             return copy;
         }
 
-        void allocate(int channels) {
+        void allocate(int channels) throws MediaException.Malformed {
             if (delay > EQ_AUDIO_DELAY_MAX) {
                 throw new MediaException.Malformed("MPEG-D DRC equalizer delay is too long");
             }
@@ -233,7 +233,7 @@ final class DrcEqualizer {
      * @param eqCoefficients the filter coefficients of the configuration
      * @param eqInstructions the equalizer set
      */
-    DrcEqualizer(EqCoefficients eqCoefficients, EqInstructions eqInstructions) {
+    DrcEqualizer(EqCoefficients eqCoefficients, EqInstructions eqInstructions) throws MediaException.Malformed {
         audioChannelCount = eqInstructions.eqChannelCount;
         channels = Math.max(1, audioChannelCount);
         eqChannelGroupForChannel = new int[channels];
@@ -325,7 +325,8 @@ final class DrcEqualizer {
 
     private void deriveFilterCascade(UniqueTdFilterElement[] uniqueElements,
                                      FilterBlock[] filterBlocks,
-                                     TdFilterCascade tdFilterCascade, int channelGroupCount) {
+                                     TdFilterCascade tdFilterCascade, int channelGroupCount)
+            throws MediaException.Malformed {
         if (channelGroupCount > EQ_CHANNEL_GROUP_COUNT_MAX) {
             throw new MediaException.Malformed("MPEG-D DRC equalizer has too many channel groups");
         }
@@ -361,7 +362,7 @@ final class DrcEqualizer {
     }
 
     private static int[][] deriveCascadeAlignmentGroups(int eqChannelGroupCount, int eqPhaseAlignmentPresent,
-                                                        int[][] eqPhaseAlignment) {
+                                                        int[][] eqPhaseAlignment) throws MediaException.Malformed {
         var members = new int[EQ_CHANNEL_GROUP_COUNT_MAX][EQ_CHANNEL_GROUP_COUNT_MAX];
         var memberCount = new int[EQ_CHANNEL_GROUP_COUNT_MAX];
         var groupCount = 0;
@@ -401,7 +402,8 @@ final class DrcEqualizer {
         return groups;
     }
 
-    private static boolean checkPresenceAndAddCascade(int[] members, int[] memberCount, int group, int c1, int c2) {
+    private static boolean checkPresenceAndAddCascade(int[] members, int[] memberCount, int group, int c1, int c2)
+            throws MediaException.Malformed {
         var done = false;
         for (var m = 0; m < memberCount[group]; m++) {
             if (members[m] == c1) {
@@ -422,7 +424,7 @@ final class DrcEqualizer {
         return done;
     }
 
-    private PhaseAlignmentFilter[] deriveAllpassChain(FilterCascade cascade) {
+    private PhaseAlignmentFilter[] deriveAllpassChain(FilterCascade cascade) throws MediaException.Malformed {
         var chain = new java.util.ArrayList<PhaseAlignmentFilter>();
         for (var b = 0; b < cascade.blockCount; b++) {
             var block = cascade.blocks[b];
@@ -441,7 +443,8 @@ final class DrcEqualizer {
         return chain.toArray(new PhaseAlignmentFilter[0]);
     }
 
-    private PhaseAlignmentFilter deriveMatchingPhaseFilter(UniqueTdFilterElement element, int filterElementIndex) {
+    private PhaseAlignmentFilter deriveMatchingPhaseFilter(UniqueTdFilterElement element, int filterElementIndex)
+            throws MediaException.Malformed {
         var filter = new PhaseAlignmentFilter();
         if (element.eqFilterFormat == FILTER_ELEMENT_FORMAT_POLE_ZERO) {
             for (var i = 0; i < element.realPoleCount; i++) {
@@ -465,7 +468,8 @@ final class DrcEqualizer {
         return filter;
     }
 
-    private void addMatchingPhaseSection(PhaseAlignmentFilter filter, int config, float radius, float angle) {
+    private void addMatchingPhaseSection(PhaseAlignmentFilter filter, int config, float radius, float angle)
+            throws MediaException.Malformed {
         if (filter.sectionCount >= SECTION_COUNT_MAX) {
             throw new MediaException.Malformed("MPEG-D DRC equalizer has too many filter sections");
         }
@@ -510,7 +514,8 @@ final class DrcEqualizer {
         return equal;
     }
 
-    private void deriveElementPhaseAlignmentFilters(PhaseAlignmentFilter[] matching, EqFilterBlock block) {
+    private void deriveElementPhaseAlignmentFilters(PhaseAlignmentFilter[] matching, EqFilterBlock block)
+            throws MediaException.Malformed {
         var optimized = new PhaseAlignmentFilter[block.elementCount];
         var optimizedCount = 0;
         for (var i = 0; i < block.elementCount; i++) {
@@ -573,7 +578,7 @@ final class DrcEqualizer {
     }
 
     private int convertPoleZeroToFilterParams(int config, float radius, float angle, SecondOrderParams[] params,
-                                              int index) {
+                                              int index) throws MediaException.Malformed {
         if (index + 2 > params.length) {
             throw new MediaException.Malformed("MPEG-D DRC equalizer element has too many poles or zeros");
         }
@@ -657,7 +662,7 @@ final class DrcEqualizer {
     }
 
     private void deriveEqFilterElements(SecondOrderParams[] zeros, int zeroCount, SecondOrderParams[] poles,
-                                        int poleCount, FilterElement element) {
+                                        int poleCount, FilterElement element) throws MediaException.Malformed {
         var polesDone = new boolean[Math.max(1, poleCount)];
         var zerosDone = new boolean[Math.max(1, zeroCount)];
         var filter = element.poleZeroFilter;
@@ -745,7 +750,8 @@ final class DrcEqualizer {
         filter.audioDelay.allocate(channels);
     }
 
-    private EqFilterBlock deriveFilterBlock(UniqueTdFilterElement[] uniqueElements, FilterBlock source) {
+    private EqFilterBlock deriveFilterBlock(UniqueTdFilterElement[] uniqueElements, FilterBlock source)
+            throws MediaException.Malformed {
         for (var i = 0; i < source.filterElementCount; i++) {
             if (uniqueElements[source.filterElement[i].filterElementIndex].eqFilterFormat == FILTER_ELEMENT_FORMAT_FIR
                     && source.filterElementCount > 1) {

@@ -345,7 +345,7 @@ public record WaveFormat(int tag, int channels, long sampleRate, long byteRate, 
      * @return the format
      * @throws MediaException.Malformed if {@code length} is below 14
      */
-    public static WaveFormat parse(byte[] data, int length) {
+    public static WaveFormat parse(byte[] data, int length) throws MediaException.Malformed {
         if (length < 14) {
             throw new MediaException.Malformed("WAVEFORMATEX of " + length + " bytes is too short");
         }
@@ -678,7 +678,7 @@ public record WaveFormat(int tag, int channels, long sampleRate, long byteRate, 
      * @return {@code false} for another codec, a missing configuration, or the RealAudio configuration of an ATRAC3
      * track ({@code A_REAL/ATRC})
      */
-    public static boolean isAtracStructure(Codec codec, byte[] config) {
+    public static boolean isAtracStructure(Codec codec, byte[] config) throws MediaException.Malformed {
         if (!isAtrac(codec) || config == null || config.length < 18) {
             return false;
         }

@@ -248,7 +248,7 @@ public final class LsbBitReader {
      *
      * @throws MediaException.Malformed if more bits were read than the input holds
      */
-    public void checkNotOverrun() {
+    public void checkNotOverrun() throws MediaException.Malformed {
         if (bitsLeft() < 0) {
             throw new MediaException.Malformed("bit stream truncated by " + -bitsLeft() + " bits");
         }

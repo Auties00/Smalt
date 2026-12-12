@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.field.FieldOps;
 import com.github.auties00.smalt.internal.field.Plane;
@@ -67,7 +68,7 @@ final class TelecineStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException, MediaException,
             InterruptedException {
         var phase = (int) (received++ % 4);
         switch (phase) {
@@ -111,7 +112,7 @@ final class TelecineStep implements FrameSink {
      * @param picture the frame
      * @param mixed whether it is the mixed frame {@code BC}
      */
-    private void emit(Picture picture, boolean mixed) throws IOException, InterruptedException {
+    private void emit(Picture picture, boolean mixed) throws IOException, MediaException, InterruptedException {
         var time = tick.rescale(sent, timeBase);
         var length = Math.max(1, tick.rescale(sent + 1, timeBase) - time);
         next.accept(picture, time, length, FieldOrder.TOP_FIRST);
@@ -120,7 +121,7 @@ final class TelecineStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) throws IOException, InterruptedException {
+    public void finish(long end) throws IOException, MediaException, InterruptedException {
         if (mixedLast && held != null) {
             emit(held, false);
         }

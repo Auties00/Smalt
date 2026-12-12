@@ -190,7 +190,7 @@ final class OggTagFile implements TagFile {
          *
          * @return the tags
          */
-        private MediaTags read() {
+        private MediaTags read() throws MediaException.Malformed {
             var comment = headers.getFirst();
             var parsed = VorbisComment.parse(comment, commentOffset(), comment.length - commentOffset());
             var tags = VorbisComment.decode(parsed.fields(), durationMicros);
@@ -221,7 +221,8 @@ final class OggTagFile implements TagFile {
      * @throws MediaException.Malformed if the pages are corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    OggTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    OggTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Unsupported,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         var found = new ArrayList<Link>();
         var start = 0L;
@@ -284,7 +285,7 @@ final class OggTagFile implements TagFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Link parseLink(long start, long beginningsEnd, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var position = start;
         OggPages.Page first = null;
         Codec found = null;
@@ -495,7 +496,7 @@ final class OggTagFile implements TagFile {
      * @param link a link with an edited stream
      * @throws MediaException.Malformed if it does not
      */
-    private static void validateHeaders(Link link) {
+    private static void validateHeaders(Link link) throws MediaException.Malformed {
         var comment = link.headers.getFirst();
         var valid = switch (link.codec) {
             case VORBIS -> comment.length >= 7 && comment[0] == 3 && TagIo.matches(comment, 1, "vorbis");
@@ -545,12 +546,13 @@ final class OggTagFile implements TagFile {
     }
 
     @Override
-    public MediaTags read() {
+    public MediaTags read() throws MediaException.Malformed {
         return links.getFirst().read();
     }
 
     @Override
-    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, InterruptedException {
+    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
         var base = read();
         var plan = EditPlan.builder();
         var position = 0L;
@@ -612,7 +614,8 @@ final class OggTagFile implements TagFile {
      * @return the offset up to which the plan covers the original afterwards, the end of the link
      */
     private long plan(EditPlan.Builder plan, long position, Link link, MediaTags tags, TagWriteOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+                   InterruptedException {
         var headers = link.headers;
         var comment = headers.getFirst();
         var parsed = VorbisComment.parse(comment, link.commentOffset(), comment.length - link.commentOffset());
@@ -779,7 +782,7 @@ final class OggTagFile implements TagFile {
      * @return the packet
      * @throws MediaException.CapacityExceeded if the body exceeds a block's 24-bit length
      */
-    private static byte[] flacBlock(int type, byte[] body) {
+    private static byte[] flacBlock(int type, byte[] body) throws MediaException.CapacityExceeded {
         if (body.length >= 1 << 24) {
             throw new MediaException.CapacityExceeded("FLAC metadata block of " + body.length + " bytes is too large");
         }

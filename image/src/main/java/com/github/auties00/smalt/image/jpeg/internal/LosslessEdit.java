@@ -130,7 +130,7 @@ final class LosslessEdit {
      * source's
      */
     static void drop(Image source, Image drop, LosslessTransform plan, int[][] slotTables, int x, int y,
-                     boolean requantize) {
+                     boolean requantize) throws MediaException.Unsupported.Feature {
         var width = plan.outputWidth();
         var height = plan.outputHeight();
         var dropWidth = drop.frame().width;

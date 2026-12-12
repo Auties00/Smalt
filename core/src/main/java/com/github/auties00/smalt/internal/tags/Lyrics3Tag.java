@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 
@@ -125,7 +126,7 @@ final class Lyrics3Tag {
      *
      * @return the non-blank fields as entries, in block order
      */
-    List<MediaTags.Entry> entries() {
+    List<MediaTags.Entry> entries() throws MediaException.Malformed {
         var result = new ArrayList<MediaTags.Entry>();
         for (var field : fields) {
             var tag = tagOf(field.id());

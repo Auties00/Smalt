@@ -161,7 +161,8 @@ public final class UsacDecoder {
      * invalid
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the limits allow
      */
-    public UsacDecoder(UsacConfig config, MediaLimits limits) {
+    public UsacDecoder(UsacConfig config, MediaLimits limits) throws MediaException.LimitExceeded,
+            MediaException.Malformed {
         this(config, limits, DrcRequest.DEFAULT);
     }
 
@@ -176,7 +177,8 @@ public final class UsacDecoder {
      * invalid
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the limits allow
      */
-    public UsacDecoder(UsacConfig config, MediaLimits limits, DrcRequest request) {
+    public UsacDecoder(UsacConfig config, MediaLimits limits, DrcRequest request)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         this.config = config;
         this.limits = limits;
         this.coreLength = config.coreFrameLength();
@@ -243,7 +245,7 @@ public final class UsacDecoder {
     /**
      * {@return a new MPEG-D DRC decoder for the configuration and the playback request}
      */
-    private MpegDrcDecoder newDrc() {
+    private MpegDrcDecoder newDrc() throws MediaException.Malformed {
         return new MpegDrcDecoder(config.samplingFrequency(), channelOutputs.length, outputLength,
                 esbr != null ? SBR_GAIN_DELAY : 0, drcConfig, config.loudnessInfo(), drcRequest.targetLoudness(),
                 drcRequest.effectRequest(), drcRequest.boost(), drcRequest.compress(), true);
@@ -303,7 +305,8 @@ public final class UsacDecoder {
      * @throws MediaException.Unsupported if the access unit uses a tool the decoder does not implement; the dependent
      * access units after it are concealed
      */
-    public AudioBuffer decode(byte[] data, int offset, int length) {
+    public AudioBuffer decode(byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         if (!started) {
             started = true;
             PreRoll preRoll;
@@ -337,7 +340,7 @@ public final class UsacDecoder {
      * @throws MediaException.Unsupported if the new configuration uses a tool this decoder lacks
      * @throws MediaException.LimitExceeded if the new configuration declares more channels than the limits allow
      */
-    public UsacDecoder reconfigure(byte[] data, int offset, int length) {
+    public UsacDecoder reconfigure(byte[] data, int offset, int length) throws MediaException.LimitExceeded {
         try {
             var preRoll = readPreRoll(data, offset, length);
             if (preRoll == null || preRoll.config().length == 0) {
@@ -359,7 +362,7 @@ public final class UsacDecoder {
      * @return a block of at most {@link #frameLength()} samples, valid until the next call, or {@code null} when none
      * is left
      */
-    public AudioBuffer drain() {
+    public AudioBuffer drain() throws MediaException.Malformed {
         if (drc == null || drcDiscard <= 0) {
             return null;
         }
@@ -399,11 +402,12 @@ public final class UsacDecoder {
      *
      * @return the block, valid until the next call, or {@code null} when the DRC delay swallows all of it
      */
-    public AudioBuffer conceal() {
+    public AudioBuffer conceal() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         return concealUnit(false);
     }
 
-    private AudioBuffer concealUnit(boolean discard) {
+    private AudioBuffer concealUnit(boolean discard) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         drcPayloadComplete = false;
         for (var element : elements) {
             if (element.config.type() != UsacConfig.EXT) {
@@ -420,7 +424,8 @@ public final class UsacDecoder {
      * @param discard whether its samples are not output
      * @return the block, or {@code null} when none is output
      */
-    private AudioBuffer decodeUnit(byte[] data, int offset, int length, boolean discard) {
+    private AudioBuffer decodeUnit(byte[] data, int offset, int length, boolean discard)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (length == 0) {
             return concealUnit(discard);
         }
@@ -456,7 +461,7 @@ public final class UsacDecoder {
      * @param discard whether the block is not output
      * @return the block, or {@code null} when it is not output or the DRC delay swallows all of it
      */
-    private AudioBuffer frame(boolean discard) {
+    private AudioBuffer frame(boolean discard) throws MediaException.Malformed {
         if (drc == null) {
             if (discard) {
                 return null;
@@ -532,7 +537,7 @@ public final class UsacDecoder {
      * @return the pre-roll, or {@code null} without a valid one
      * @throws MediaException.Malformed if the pre-roll is truncated
      */
-    private PreRoll readPreRoll(byte[] data, int offset, int length) {
+    private PreRoll readPreRoll(byte[] data, int offset, int length) throws MediaException.Malformed {
         var first = config.elements().getFirst();
         if (first.type() != UsacConfig.EXT || first.extensionType() != UsacConfig.EXT_AUDIO_PRE_ROLL) {
             return null;
@@ -581,7 +586,8 @@ public final class UsacDecoder {
      *
      * @return whether the element decoded, which leaves the reader at the next element
      */
-    private boolean decodeElement(ElementState element, boolean independent) {
+    private boolean decodeElement(ElementState element, boolean independent) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         var config = element.config;
         if (config.type() == UsacConfig.EXT) {
             try {
@@ -631,7 +637,8 @@ public final class UsacDecoder {
     /**
      * Conceals every channel of an element and the tools that follow its core coder.
      */
-    private void concealElement(ElementState element) {
+    private void concealElement(ElementState element) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         for (var channel : element.channels) {
             core.conceal(channel, element.config);
         }
@@ -646,7 +653,8 @@ public final class UsacDecoder {
      * @param ok whether the element's data decoded so far
      * @return whether the element's data decoded
      */
-    private boolean finishElement(ElementState element, boolean independent, boolean ok) {
+    private boolean finishElement(ElementState element, boolean independent, boolean ok)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var config = element.config;
         var mps = element.mps;
         if (mps != null && config.stereoConfigIndex() > 1 && config.mps().pseudoLr()) {
@@ -724,7 +732,7 @@ public final class UsacDecoder {
      * Reads one {@code UsacExtElement}: an MPEG-D DRC gain payload is kept for the DRC decoder (and assembled from
      * its fragments), any other payload is skipped.
      */
-    private void readExtension(UsacConfig.Element config) {
+    private void readExtension(UsacConfig.Element config) throws MediaException.Malformed {
         if (!reader.readFlag()) {
             return;
         }

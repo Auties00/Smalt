@@ -54,7 +54,7 @@ public final class FragmentKeyFrames implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public FragmentKeyFrames(SegmentSource.Part initialization, List<SegmentSource.Part> ranges,
-                             DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
+                             DataReferenceResolver resolver, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
         this.ranges = List.copyOf(ranges);
         this.resolver = resolver;
@@ -93,7 +93,7 @@ public final class FragmentKeyFrames implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         while (next < ranges.size()) {
             var range = ranges.get(next++);
             byte[] bytes;
@@ -116,7 +116,7 @@ public final class FragmentKeyFrames implements Demuxer {
      * @return the packet, or {@code null} when its track is not in the initialization section
      * @throws MediaException.Malformed if the range holds no movie fragment with a first sample
      */
-    private Packet keyFrame(byte[] data, long rangeOffset) {
+    private Packet keyFrame(byte[] data, long rangeOffset) throws MediaException.Malformed {
         var moof = box(data, 0, data.length, "moof");
         if (moof < 0) {
             throw new MediaException.Malformed("an I-frame byte range without a movie fragment");
@@ -240,7 +240,7 @@ public final class FragmentKeyFrames implements Demuxer {
      * @param box the offset of the box
      * @throws MediaException.Malformed if the field lies past the box
      */
-    private static void check(byte[] data, int at, int length, int box) {
+    private static void check(byte[] data, int at, int length, int box) throws MediaException.Malformed {
         if (at + length > box + u32(data, box) || at + length > data.length) {
             throw new MediaException.Malformed("an I-frame box field past its box");
         }

@@ -31,7 +31,8 @@ record TrackProtection(int originalFormat, CencScheme scheme, CencParams default
      * @throws MediaException.Malformed if no {@code sinf} box is present or one is incomplete
      * @throws MediaException.Unsupported if no {@code sinf} box names a supported scheme
      */
-    static TrackProtection parse(List<BoxCursor> sinfs, int format) {
+    static TrackProtection parse(List<BoxCursor> sinfs, int format)
+            throws MediaException.Malformed, MediaException.Unsupported {
         if (sinfs.isEmpty()) {
             throw new MediaException.Malformed("encrypted sample entry '" + FourCc.printable(format) + "' has no sinf");
         }
@@ -84,7 +85,7 @@ record TrackProtection(int originalFormat, CencScheme scheme, CencParams default
      * @return the defaults it declares
      * @throws MediaException.Malformed if the box is truncated or declares an invalid size
      */
-    static CencParams parseTenc(BoxCursor tenc) {
+    static CencParams parseTenc(BoxCursor tenc) throws MediaException.Malformed {
         var version = tenc.fullBoxHeader() >>> 24;
         tenc.u8();
         var pattern = tenc.u8();
@@ -109,7 +110,7 @@ record TrackProtection(int originalFormat, CencScheme scheme, CencParams default
      * @throws MediaException.Malformed if the entry is truncated, declares an invalid size or a multi-key entry
      * without keys
      */
-    static CencParams parseSeig(BoxCursor entry) {
+    static CencParams parseSeig(BoxCursor entry) throws MediaException.Malformed {
         var multiKey = (entry.u8() & 0x80) != 0;
         var pattern = entry.u8();
         var isProtected = entry.u8();
@@ -133,7 +134,7 @@ record TrackProtection(int originalFormat, CencScheme scheme, CencParams default
      * Reads one key of a {@code seig} entry: its initialization vector size, identifier and constant
      * initialization vector.
      */
-    private static CencParams key(BoxCursor entry, boolean isProtected, int pattern) {
+    private static CencParams key(BoxCursor entry, boolean isProtected, int pattern) throws MediaException.Malformed {
         var ivSize = entry.u8();
         var keyId = entry.bytes(16);
         byte[] constantIv = null;
@@ -147,7 +148,7 @@ record TrackProtection(int originalFormat, CencScheme scheme, CencParams default
      * Checks and assembles protection parameters.
      */
     private static CencParams params(boolean isProtected, int ivSize, byte[] keyId, byte[] constantIv, int crypt,
-                                     int skip) {
+                                     int skip) throws MediaException.Malformed {
         if (ivSize != 0 && ivSize != 8 && ivSize != 16) {
             throw new MediaException.Malformed("per-sample initialization vector size " + ivSize);
         }

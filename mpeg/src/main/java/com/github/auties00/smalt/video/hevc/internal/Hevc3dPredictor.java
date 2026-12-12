@@ -141,7 +141,8 @@ final class Hevc3dPredictor {
      * @param height the prediction block height
      * @param m the motion of the prediction unit
      */
-    void predict(HevcFrame frame, int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m) {
+    void predict(HevcFrame frame, int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m)
+            throws MediaException.Malformed {
         target = frame;
         var sps = header.sps;
         var chroma = sps.chromaArrayType != 0;
@@ -196,7 +197,8 @@ final class Hevc3dPredictor {
      * @param m the motion of the prediction unit
      * @param x the list
      */
-    private void temporalResidual(int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m, int x) {
+    private void temporalResidual(int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m, int x)
+            throws MediaException.Malformed {
         var refIdx = m.refIdx[x];
         var mv = pack(m.mvX[x], m.mvY[x]);
         var weight = m.residualWeight;

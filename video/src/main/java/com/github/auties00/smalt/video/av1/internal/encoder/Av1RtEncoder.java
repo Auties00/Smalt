@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.video.av1.Av1FilmGrain;
@@ -371,7 +372,8 @@ public final class Av1RtEncoder implements Av1Engine {
      * @param color the color description signaled in the sequence header
      * @param limits the allocation limits
      */
-    public Av1RtEncoder(int width, int height, ColorInfo color, MediaLimits limits) {
+    public Av1RtEncoder(int width, int height, ColorInfo color, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         this(width, height, color, 1, limits);
     }
 
@@ -384,7 +386,8 @@ public final class Av1RtEncoder implements Av1Engine {
      * @param temporalLayers the number of temporal layers, 1 to 3
      * @param limits the allocation limits
      */
-    public Av1RtEncoder(int width, int height, ColorInfo color, int temporalLayers, MediaLimits limits) {
+    public Av1RtEncoder(int width, int height, ColorInfo color, int temporalLayers, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         this(width, height, StreamFormat.of(color), temporalLayers, limits);
     }
 
@@ -397,7 +400,8 @@ public final class Av1RtEncoder implements Av1Engine {
      * @param temporalLayers the number of temporal layers, 1 to 3
      * @param limits the allocation limits
      */
-    public Av1RtEncoder(int width, int height, StreamFormat format, int temporalLayers, MediaLimits limits) {
+    public Av1RtEncoder(int width, int height, StreamFormat format, int temporalLayers, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         this(width, height, sequenceHeader(width, height, format, Math.clamp(temporalLayers, 1, 3)), format,
                 temporalLayers, 0, 1, limits);
     }
@@ -415,7 +419,7 @@ public final class Av1RtEncoder implements Av1Engine {
      * @param limits the allocation limits
      */
     Av1RtEncoder(int width, int height, SequenceHeader seq, StreamFormat format, int temporalLayers, int spatialId,
-                 int spatialLayers, MediaLimits limits) {
+                 int spatialLayers, MediaLimits limits) throws MediaException.LimitExceeded {
         this.width = width;
         this.height = height;
         this.limits = limits;
@@ -545,7 +549,7 @@ public final class Av1RtEncoder implements Av1Engine {
      * @return {@code true} when the size changed; {@code false}, with nothing changed, when it
      * exceeds the sequence's largest size and the stream needs a new sequence header
      */
-    public boolean resize(int width, int height) {
+    public boolean resize(int width, int height) throws MediaException.LimitExceeded {
         var seq = frame.seq;
         if (width > seq.maxWidth || height > seq.maxHeight) {
             return false;

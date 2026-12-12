@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.CameraControl;
 import com.github.auties00.smalt.capture.CameraControls;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.NativeCameraControls;
 
 import java.lang.foreign.Arena;
@@ -262,7 +263,7 @@ final class DirectShowControls extends NativeCameraControls {
     }
 
     @Override
-    protected State read(Capability capability) {
+    protected State read(Capability capability) throws CaptureException {
         var binding = bindings.get(capability.control());
         try (var arena = Arena.ofConfined()) {
             var value = arena.allocate(JAVA_INT);
@@ -283,7 +284,7 @@ final class DirectShowControls extends NativeCameraControls {
     }
 
     @Override
-    protected void write(Capability capability, long value) {
+    protected void write(Capability capability, long value) throws CaptureException {
         var binding = bindings.get(capability.control());
         var raw = switch (capability.control()) {
             case EXPOSURE -> exposureLog2(value);
@@ -295,7 +296,7 @@ final class DirectShowControls extends NativeCameraControls {
     }
 
     @Override
-    protected void writeAutomatic(Capability capability, boolean automatic) {
+    protected void writeAutomatic(Capability capability, boolean automatic) throws CaptureException {
         var binding = bindings.get(capability.control());
         var self = self(binding);
         var property = binding.target().property();

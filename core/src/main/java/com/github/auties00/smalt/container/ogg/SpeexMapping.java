@@ -63,7 +63,8 @@ final class SpeexMapping extends OggMapping {
     }
 
     @Override
-    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata) {
+    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (index == 0) {
             if (packet.length < 80) {
                 throw new MediaException.Malformed("Speex header truncated");

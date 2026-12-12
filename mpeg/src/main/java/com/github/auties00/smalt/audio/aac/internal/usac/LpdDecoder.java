@@ -157,7 +157,7 @@ final class LpdDecoder {
      * @param length the number of coefficients, a multiple of 8
      * @param out receives the gain index at index 0 and the coefficients after it
      */
-    void readFac(AacBitReader reader, int length, int[] out) {
+    void readFac(AacBitReader reader, int length, int[] out) throws MediaException.Malformed {
         out[0] = reader.read(7);
         for (var i = 0; i < length; i += 8) {
             avq.readUnary(reader, out, 1 + i);
@@ -193,7 +193,8 @@ final class LpdDecoder {
      * this one, or {@code null} for an element that uses the plain filterbank
      * @throws MediaException.Malformed if the stream is corrupt
      */
-    void decode(AacBitReader reader, UsacChannel channel, boolean independent, TimeWarpedSynthesis warped) {
+    void decode(AacBitReader reader, UsacChannel channel, boolean independent, TimeWarpedSynthesis warped)
+            throws MediaException.Malformed {
         var state = channel.lpdState;
         var lastMode = channel.lastLpd ? state.modePrevious : channel.lastSequence == FdChannel.EIGHT_SHORT ? -2 : -1;
         parse(reader, channel, independent, lastMode);
@@ -223,7 +224,7 @@ final class LpdDecoder {
      * @param channel the state of the channel, whose concealment state has already advanced
      * @param warped whether the element uses the time-warped MDCT
      */
-    void conceal(UsacChannel channel, boolean warped) {
+    void conceal(UsacChannel channel, boolean warped) throws MediaException.Malformed {
         this.warped = warped;
         var state = channel.lpdState;
         System.arraycopy(state.receivedMod, 0, mod, 0, 4);
@@ -293,7 +294,8 @@ final class LpdDecoder {
      * @param lastMode the mode of the last division before the frame: 0 for ACELP, above 0 for TCX, -1 after a
      * frequency domain frame with long windows and -2 after one with short windows
      */
-    private void parse(AacBitReader reader, UsacChannel channel, boolean independent, int lastMode) {
+    private void parse(AacBitReader reader, UsacChannel channel, boolean independent, int lastMode)
+            throws MediaException.Malformed {
         coreMode = reader.read(3);
         var lpdMode = reader.read(5);
         if (lpdMode > 25) {
@@ -431,7 +433,7 @@ final class LpdDecoder {
         };
     }
 
-    private int codebookIndices(AacBitReader reader, int nkMode, int position) {
+    private int codebookIndices(AacBitReader reader, int nkMode, int position) throws MediaException.Malformed {
         var qn0 = 0;
         var qn1 = 0;
         if (nkMode == 1) {
@@ -494,7 +496,7 @@ final class LpdDecoder {
         };
     }
 
-    private static int unaryCount(AacBitReader reader) {
+    private static int unaryCount(AacBitReader reader) throws MediaException.Malformed {
         var count = 0;
         while (reader.readBit() == 1) {
             count++;
@@ -505,7 +507,7 @@ final class LpdDecoder {
         return count;
     }
 
-    private static int unary(AacBitReader reader) {
+    private static int unary(AacBitReader reader) throws MediaException.Malformed {
         var count = unaryCount(reader);
         return count > 0 ? count + 1 : 0;
     }
@@ -513,7 +515,7 @@ final class LpdDecoder {
     /**
      * Reads the LPC filter indices ({@code ixheaacd_lpc_data}).
      */
-    private void readLpc(AacBitReader reader) {
+    private void readLpc(AacBitReader reader) throws MediaException.Malformed {
         var nk = nkMode;
         nk[0] = 0;
         var j = 0;
@@ -556,7 +558,7 @@ final class LpdDecoder {
         }
     }
 
-    private int avqTool(int position, int[] out) {
+    private int avqTool(int position, int[] out) throws MediaException.Malformed {
         var start = position;
         position += 2;
         for (var k = 0; k < 2; k++) {
@@ -576,7 +578,7 @@ final class LpdDecoder {
      * Decodes an absolute LPC vector: the first stage codebook vector refined by the second stage
      * ({@code vlpc_1st_dec}, {@code vlpc_2st_dec} with mode 0).
      */
-    private int firstApproximationAbsolute(int target, int position) {
+    private int firstApproximationAbsolute(int target, int position) throws MediaException.Malformed {
         var index = lpcIndices[position];
         for (var i = 0; i < ORDER; i++) {
             lsf[target + i] = LpdTables.LSF_ABSOLUTE[index * ORDER + i];
@@ -588,7 +590,7 @@ final class LpdDecoder {
      * Refines an LPC vector with the second stage ({@code vlpc_2st_dec}): weights derived from the vector's
      * spacing, the RE8 refinement, and reordering to a minimum spacing of 50 Hz.
      */
-    private int secondStage(int target, int position, int mode) {
+    private int secondStage(int target, int position, int mode) throws MediaException.Malformed {
         for (var i = 0; i < ORDER; i++) {
             var lower = i == 0 ? lsf[target] : lsf[target + i] - lsf[target + i - 1];
             var upper = i == ORDER - 1 ? 6400.0f - lsf[target + ORDER - 1] : lsf[target + i + 1] - lsf[target + i];
@@ -615,14 +617,14 @@ final class LpdDecoder {
         return consumed;
     }
 
-    private int firstApproximationRelative(int target, int position, int mode) {
+    private int firstApproximationRelative(int target, int position, int mode) throws MediaException.Malformed {
         return secondStage(target, position, mode);
     }
 
     /**
      * Dequantizes the LPC filters of the superframe ({@code ixheaacd_alg_vec_dequant}).
      */
-    private void dequantizeLpc() {
+    private void dequantizeLpc() throws MediaException.Malformed {
         var position = firstApproximationAbsolute(4 * ORDER, 0);
         if (firstLpd) {
             var mode = lpcIndices[position++];
@@ -753,7 +755,7 @@ final class LpdDecoder {
         lspToLp(newLsp, out, 2 * (ORDER + 1));
     }
 
-    private void synthesize(UsacChannel channel, LpdState state) {
+    private void synthesize(UsacChannel channel, LpdState state) throws MediaException.Malformed {
         var synthBase = MAX_PITCH + synthDelay;
         var excitationBase = MAX_PITCH + INTERPOLATION_ORDER + 1;
         begin(state);
@@ -818,7 +820,7 @@ final class LpdDecoder {
     /**
      * Synthesizes a lost frame in the mode of the last division, from the extrapolated LSF vectors in {@link #lsf}.
      */
-    private void concealSynthesis(UsacChannel channel, LpdState state) {
+    private void concealSynthesis(UsacChannel channel, LpdState state) throws MediaException.Malformed {
         var synthBase = MAX_PITCH + synthDelay;
         var excitationBase = MAX_PITCH + INTERPOLATION_ORDER + 1;
         begin(state);
@@ -906,7 +908,7 @@ final class LpdDecoder {
     /**
      * Stores the histories and pitch of a synthesized frame and runs the bass postfilter.
      */
-    private void finish(LpdState state) {
+    private void finish(LpdState state) throws MediaException.Malformed {
         var excitationBase = MAX_PITCH + INTERPOLATION_ORDER + 1;
         System.arraycopy(excitationBuffer, frameLength, state.excitationPrevious, 0, excitationBase);
         System.arraycopy(synthBuffer, frameLength, state.synthPrevious, 0, MAX_PITCH + synthDelay);
@@ -1081,7 +1083,8 @@ final class LpdDecoder {
      * @param lost whether the division is concealed: the pitch lag is the last one, the innovation is random and
      * the gains decay from the last ones
      */
-    private void acelp(LpdState state, int k, float stability, int synth, int excitation, boolean lost) {
+    private void acelp(LpdState state, int k, float stability, int synth, int excitation, boolean lost)
+            throws MediaException.Malformed {
         var fl = facLength;
         var s = synthBuffer;
         var e = excitationBuffer;
@@ -1867,7 +1870,8 @@ final class LpdDecoder {
      * Runs the bass postfilter ({@code ixheaacd_bass_post_filter}); the output lags the synthesis by one
      * subframe.
      */
-    private void bassPostFilter(float[] synth, int base, float[] out, int length, int lookahead, float[] memory) {
+    private void bassPostFilter(float[] synth, int base, float[] out, int length, int lookahead, float[] memory)
+            throws MediaException.Malformed {
         System.arraycopy(synth, base - SUBFRAME, out, 0, length);
         if (length % 64 != 0) {
             Arrays.fill(out, length, length + SUBFRAME - length % 64, 0f);
@@ -2035,7 +2039,7 @@ final class LpdDecoder {
      * @param channel the state of the channel
      * @param shortWindows whether the frequency domain frame has eight short windows
      */
-    void postFilterTransition(UsacChannel channel, boolean shortWindows) {
+    void postFilterTransition(UsacChannel channel, boolean shortWindows) throws MediaException.Malformed {
         var state = channel.lpdState;
         var length = frameLength;
         var lpdSubframes = superframeSubframes / 2;

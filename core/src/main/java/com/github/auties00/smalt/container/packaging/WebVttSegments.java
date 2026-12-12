@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.packaging;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.WebVttText;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
@@ -68,7 +69,7 @@ final class WebVttSegments {
      *
      * @param packet a packet of the subtitle track
      */
-    void add(Packet packet) {
+    void add(Packet packet) throws MediaException {
         insert(decoder.decodeAll(packet, SubtitleMarkup.WEBVTT));
     }
 

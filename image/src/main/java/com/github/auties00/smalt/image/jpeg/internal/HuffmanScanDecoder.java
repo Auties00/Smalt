@@ -337,7 +337,7 @@ final class HuffmanScanDecoder {
      * @return the number of MCUs decoded entirely from data of the scan
      */
     long decode(JpegScan scan, HuffmanDecodingTable[] dc, HuffmanDecodingTable[] ac, int restartInterval,
-                DecodeTarget target, boolean progressive) {
+                DecodeTarget target, boolean progressive) throws MediaException {
         var components = scan.components.length;
         this.dcTables = dc;
         this.acTables = ac;
@@ -498,7 +498,8 @@ final class HuffmanScanDecoder {
      * or the stitched sequence misses blocks; the planes are then rewritten entirely by the
      * sequential decode
      */
-    private long decodeSpeculative(JpegScan scan, int scaleShift, int runCount, int[] window) {
+    private long decodeSpeculative(JpegScan scan, int scaleShift, int runCount, int[] window)
+            throws MediaException {
         var speculative = new SpeculativeScanDecoder(data, segments.start(0), segments.end(0), scan, dcTables, acTables,
                 limits);
         var mcus = (long) scan.mcusWide * scan.mcusHigh;

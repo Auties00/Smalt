@@ -60,7 +60,8 @@ public final class JpegTranscoder {
      * @throws MediaException.LimitExceeded if the image or the dropped image exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] transcode(byte[] data, JpegTransformOptions options) throws IOException, InterruptedException {
+    public static byte[] transcode(byte[] data, JpegTransformOptions options) throws IOException, MediaException,
+            InterruptedException {
         return transcode(data, options, false);
     }
 
@@ -82,7 +83,7 @@ public final class JpegTranscoder {
      * @throws MediaException.LimitExceeded if the image or the dropped image exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] autoOrient(byte[] data, JpegTransformOptions options) throws IOException,
+    public static byte[] autoOrient(byte[] data, JpegTransformOptions options) throws IOException, MediaException,
             InterruptedException {
         return transcode(data, options, true);
     }
@@ -97,7 +98,7 @@ public final class JpegTranscoder {
      * @return the transformed file
      */
     private static byte[] transcode(byte[] data, JpegTransformOptions options, boolean autoOrient) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var reader = new JpegReader(data, 0, data.length, options.limits());
         var coefficients = reader.decodeCoefficients();
         if (autoOrient) {
@@ -122,7 +123,7 @@ public final class JpegTranscoder {
      * @return the transformed image
      */
     private static byte[] image(byte[] data, JpegTransformOptions options, boolean keepIndex) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var reader = new JpegReader(data, 0, data.length, options.limits());
         var coefficients = reader.decodeCoefficients();
         return write(data, reader, coefficients, options, plan(reader, coefficients, options), null, keepIndex);
@@ -146,7 +147,8 @@ public final class JpegTranscoder {
      * @return the transformed image, or {@code null} when a crop cannot be carried to it exactly
      */
     private static byte[] secondary(byte[] data, JpegTransformOptions options, LosslessTransform primary,
-                                    int primaryWidth, int primaryHeight) throws IOException, InterruptedException {
+                                    int primaryWidth, int primaryHeight) throws IOException, MediaException,
+            InterruptedException {
         if (options.crop().isEmpty()) {
             return image(data, options, true);
         }
@@ -210,7 +212,7 @@ public final class JpegTranscoder {
      * losslessly, or {@link JpegTransformOptions#perfect()} is set and the transform is not perfect for the image
      */
     private static LosslessTransform plan(JpegReader reader, JpegCoefficients coefficients,
-                                          JpegTransformOptions options) {
+                                          JpegTransformOptions options) throws MediaException.Unsupported.Feature {
         var frame = coefficients.frame();
         var colorSpace = reader.colorSpace();
         var frameComponents = frame.components;
@@ -256,7 +258,7 @@ public final class JpegTranscoder {
      */
     private static byte[] write(byte[] data, JpegReader reader, JpegCoefficients coefficients,
                                 JpegTransformOptions options, LosslessTransform plan, JpegSecondaries secondaries,
-                                boolean keepIndex) throws IOException, InterruptedException {
+                                boolean keepIndex) throws IOException, MediaException, InterruptedException {
         var frame = coefficients.frame();
         var colorSpace = reader.colorSpace();
         var frameComponents = frame.components;

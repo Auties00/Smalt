@@ -66,7 +66,8 @@ final class MacVirtualCameras {
      * @throws CaptureException if the device is gone or its stream cannot be started
      * @throws CaptureException.Unsupported if the sink offers no format of the size this backend fills
      */
-    static VirtualCameraSession open(VirtualCamera camera, int width, int height, Rational frameRate) {
+    static VirtualCameraSession open(VirtualCamera camera, int width, int height, Rational frameRate)
+            throws CaptureException {
         var device = 0;
         for (var candidate : CoreMediaIo.objectIds(CoreMediaIo.SYSTEM_OBJECT, CoreMediaIo.HARDWARE_DEVICES)) {
             if (camera.id().equals(CoreMediaIo.string(candidate, CoreMediaIo.DEVICE_UID))) {
@@ -123,7 +124,8 @@ final class MacVirtualCameras {
      * @return the pixel format of the current format
      * @throws CaptureException.Unsupported if no offered format fits, or the fitting one cannot be made current
      */
-    private static int selectFormat(int stream, VirtualCamera camera, int width, int height) {
+    private static int selectFormat(int stream, VirtualCamera camera, int width, int height)
+            throws CaptureException.Unsupported {
         var offered = new ArrayList<SinkFormat>();
         var descriptions = CoreMediaIo.copyObject(stream, CoreMediaIo.STREAM_FORMATS);
         var current = CoreMediaIo.copyObject(stream, CoreMediaIo.STREAM_FORMAT);

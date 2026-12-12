@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.jpeg.internal.JpegWriter;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.codec.FrameClock;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -143,7 +144,7 @@ public final class MjpegEncoder implements VideoEncoder {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
         LimitChecks.checkEncoderSize(width, height);
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         this.width = width;
         this.height = height;
         this.clock = new FrameClock(options.frameRate(), options.timeBase());
@@ -288,8 +289,14 @@ public final class MjpegEncoder implements VideoEncoder {
      * @return the image
      */
     private byte[] encodeImage(Picture picture, int quality, byte[] app0) {
-        return JpegWriter.encodeMotion(picture, quality, options.chromaFormat(), options.optimizeHuffman(),
-                options.restartInterval(), app0, options.huffmanTables(), options.threads());
+        try {
+            return JpegWriter.encodeMotion(picture, quality, options.chromaFormat(), options.optimizeHuffman(),
+                    options.restartInterval(), app0, options.huffmanTables(), options.threads());
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
+        }
     }
 
     /**
@@ -301,10 +308,14 @@ public final class MjpegEncoder implements VideoEncoder {
      * @return the two images, concatenated
      */
     private byte[] encodeFields(Picture picture, int quality) {
-        var source = switch (picture) {
-            case ChannelPicture channels -> ImageOps.toRgba(channels);
-            default -> picture;
-        };
+        Picture source;
+        try {
+            source = picture instanceof ChannelPicture channels ? ImageOps.toRgba(channels) : picture;
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
+        }
         var topFirst = options.fieldOrder() == FieldOrder.TOP_FIRST;
         var first = encodeImage(field(source, !topFirst), quality, avi1[0]);
         var second = encodeImage(field(source, topFirst), quality, avi1[1]);

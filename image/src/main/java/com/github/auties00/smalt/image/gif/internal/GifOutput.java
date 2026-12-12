@@ -41,7 +41,7 @@ public final class GifOutput {
      * @param value the byte, in its low 8 bits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    public void write(int value) {
+    public void write(int value) throws MediaException.CapacityExceeded {
         if (size == buffer.length) {
             reserve(1);
         }
@@ -54,7 +54,7 @@ public final class GifOutput {
      * @param value the value, in its low 16 bits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    public void write16(int value) {
+    public void write16(int value) throws MediaException.CapacityExceeded {
         reserve(2);
         buffer[size] = (byte) value;
         buffer[size + 1] = (byte) (value >>> 8);
@@ -69,7 +69,7 @@ public final class GifOutput {
      * @param length the number of bytes
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    public void write(byte[] data, int offset, int length) {
+    public void write(byte[] data, int offset, int length) throws MediaException.CapacityExceeded {
         reserve(length);
         System.arraycopy(data, offset, buffer, size, length);
         size += length;
@@ -99,7 +99,7 @@ public final class GifOutput {
      * @param extra the number of bytes about to be appended
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    private void reserve(long extra) {
+    private void reserve(long extra) throws MediaException.CapacityExceeded {
         var needed = size + extra;
         if (needed > MAX_SIZE) {
             throw new MediaException.CapacityExceeded("encoded GIF exceeds the largest Java array");

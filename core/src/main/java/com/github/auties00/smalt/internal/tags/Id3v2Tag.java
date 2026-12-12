@@ -344,7 +344,8 @@ public final class Id3v2Tag {
      * @return the tag
      * @throws MediaException.Malformed if the header is not an ID3v2 header
      */
-    public static Id3v2Tag parse(byte[] tag, MediaLimits limits) {
+    public static Id3v2Tag parse(byte[] tag, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return parse(tag, limits, _ -> true);
     }
 
@@ -360,7 +361,8 @@ public final class Id3v2Tag {
      * @return the tag
      * @throws MediaException.Malformed if the header is not an ID3v2 header
      */
-    public static Id3v2Tag parse(byte[] tag, MediaLimits limits, Predicate<String> keep) {
+    public static Id3v2Tag parse(byte[] tag, MediaLimits limits, Predicate<String> keep)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var total = size(tag, 0);
         if (total < 0) {
             throw new MediaException.Malformed("not an ID3v2 tag header");
@@ -405,7 +407,8 @@ public final class Id3v2Tag {
      * @param frames receives the frames
      */
     private static void readFrames(byte[] body, int offset, int end, int major, boolean forceUnsync,
-                                   MediaLimits limits, Predicate<String> keep, List<Frame> frames) {
+                                   MediaLimits limits, Predicate<String> keep, List<Frame> frames)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         var headerSize = major == 2 ? 6 : 10;
         while (end - offset >= headerSize) {
             String id;
@@ -454,7 +457,8 @@ public final class Id3v2Tag {
      * @return the canonical frame, or {@code null} when it cannot be canonicalized
      */
     private static Frame canonicalize(String id, int major, int rawFlags, byte[] body, int offset, int size,
-                                      boolean forceUnsync, MediaLimits limits) {
+                                      boolean forceUnsync, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var payload = Arrays.copyOfRange(body, offset, offset + size);
         if (major == 2) {
             return new Frame(id, 2, 0, payload);
@@ -536,7 +540,8 @@ public final class Id3v2Tag {
      * @return the decompressed bytes, or {@code null} when they are corrupt
      * @throws MediaException.LimitExceeded if the output exceeds the allocation limit
      */
-    private static byte[] inflate(byte[] data, MediaLimits limits) {
+    private static byte[] inflate(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var inflater = new Inflater();
         try {
             inflater.setInput(data);
@@ -563,7 +568,7 @@ public final class Id3v2Tag {
      *
      * @return the decoded content
      */
-    public Content decode() {
+    public Content decode() throws MediaException.Malformed, MediaException.LimitExceeded {
         var entries = new ArrayList<MediaTags.Entry>();
         var pictures = new ArrayList<AttachedPicture>();
         var attachments = new ArrayList<Attachment>();
@@ -739,7 +744,7 @@ public final class Id3v2Tag {
      * @param limits the bounds of the packet
      * @return the packet, or {@code null} for another owner or data that is no packet within the limits
      */
-    private static XmpPacket xmpPacket(byte[] data, MediaLimits limits) {
+    private static XmpPacket xmpPacket(byte[] data, MediaLimits limits) throws MediaException {
         if (data.length <= XMP_OWNER.length || !Arrays.equals(data, 0, XMP_OWNER.length, XMP_OWNER, 0,
                 XMP_OWNER.length)) {
             return null;
@@ -863,7 +868,7 @@ public final class Id3v2Tag {
      * @return one entry per pair with a name, or {@code null} when the list does not hold whole pairs or a role is
      * blank or no key can hold it
      */
-    private static List<MediaTags.Entry> involvedPeople(String id, byte[] data) {
+    private static List<MediaTags.Entry> involvedPeople(String id, byte[] data) throws MediaException.Malformed {
         var values = text(data);
         if (values.isEmpty() || values.size() % 2 != 0) {
             return null;
@@ -949,7 +954,7 @@ public final class Id3v2Tag {
      * @param key the tag key
      * @param value the tag value; a blank value is ignored
      */
-    private static void add(List<MediaTags.Entry> entries, String key, String value) {
+    private static void add(List<MediaTags.Entry> entries, String key, String value) throws MediaException.Malformed {
         if (value.isBlank()) {
             return;
         }
@@ -999,7 +1004,8 @@ public final class Id3v2Tag {
      * @param frames the {@code CHAP} and {@code CTOC} frames
      * @param chapters receives the chapters
      */
-    private void decodeChapters(List<Frame> frames, List<Chapter> chapters) {
+    private void decodeChapters(List<Frame> frames, List<Chapter> chapters) throws MediaException.LimitExceeded,
+            MediaException.Malformed {
         var spans = spans(frames, major, limits);
         for (var k = 0; k < spans.size(); k++) {
             var span = spans.get(k);
@@ -1022,7 +1028,7 @@ public final class Id3v2Tag {
      *
      * @return the chapters; unmodifiable
      */
-    public List<ChapterSpan> chapterSpans() {
+    public List<ChapterSpan> chapterSpans() throws MediaException.LimitExceeded, MediaException.Malformed {
         return spans(frames, major, limits);
     }
 
@@ -1034,7 +1040,8 @@ public final class Id3v2Tag {
      * @param limits the bounds of the frames a chapter holds
      * @return the chapters; unmodifiable
      */
-    private static List<ChapterSpan> spans(List<Frame> frames, int major, MediaLimits limits) {
+    private static List<ChapterSpan> spans(List<Frame> frames, int major, MediaLimits limits)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         var byId = new LinkedHashMap<String, ChapterSpan>();
         for (var frame : frames) {
             if (!frame.id().equals("CHAP")) {
@@ -1116,7 +1123,7 @@ public final class Id3v2Tag {
      * @param maxFrameBytes the largest frame decoded; larger frames are skipped
      * @return the fields in tag order
      */
-    public Map<String, String> fields(int maxFrameBytes) {
+    public Map<String, String> fields(int maxFrameBytes) throws MediaException.Malformed {
         var fields = new LinkedHashMap<String, String>();
         for (var frame : frames) {
             if ((frame.flags() & ENCRYPTED) != 0 || frame.content().length > maxFrameBytes) {
@@ -1493,7 +1500,7 @@ public final class Id3v2Tag {
      * @throws MediaException.CapacityExceeded if the tag exceeds the 256 MiB an ID3v2 tag can hold
      */
     public static byte[] encode(MediaTags tags, List<Frame> preserved, List<Frame> chapterFrames, int major,
-                                long exactSize, int padding) {
+                                long exactSize, int padding) throws MediaException {
         return encode(tags, preserved, chapterFrames, null, major, exactSize, padding);
     }
 
@@ -1515,7 +1522,7 @@ public final class Id3v2Tag {
      * @see #encode(MediaTags, List, List, int, long, int)
      */
     public static byte[] encode(MediaTags tags, List<Frame> preserved, List<Frame> chapterFrames, Frame xmpFrame,
-                                int major, long exactSize, int padding) {
+                                int major, long exactSize, int padding) throws MediaException {
         var out = new ByteWriter(4096);
         var grouped = new LinkedHashMap<String, List<String>>();
         for (var entry : tags.entries()) {
@@ -1594,7 +1601,7 @@ public final class Id3v2Tag {
      * @return the size in bytes
      */
     public static long framesSize(MediaTags tags, List<Frame> preserved, List<Frame> chapterFrames, Frame xmpFrame,
-                                  int major) {
+                                  int major) throws MediaException {
         return encode(tags, preserved, chapterFrames, xmpFrame, major, 0, 0).length - HEADER_SIZE;
     }
 
@@ -1662,7 +1669,8 @@ public final class Id3v2Tag {
      * @param musicians the instrument and name pairs of the musician credits list
      * @param major the version
      */
-    private static void writePeople(ByteWriter out, List<String> involved, List<String> musicians, int major) {
+    private static void writePeople(ByteWriter out, List<String> involved, List<String> musicians, int major)
+            throws MediaException.CapacityExceeded {
         if (major == 3) {
             var all = new ArrayList<>(involved);
             all.addAll(musicians);
@@ -1703,7 +1711,8 @@ public final class Id3v2Tag {
      * {@link #describedTemplates(List)} returns them
      */
     private static void writeEntry(ByteWriter out, String key, List<String> values, Map<String, List<String>> grouped,
-                                   int major, Frame template, Map<String, Frame> described) {
+                                   int major, Frame template, Map<String, Frame> described)
+            throws MediaException.CapacityExceeded {
         if (writeDescribed(out, key, values, major, described) || writeUserUrl(out, key, values, major)) {
             return;
         }
@@ -1823,7 +1832,7 @@ public final class Id3v2Tag {
      * @return whether the key names such a frame
      */
     private static boolean writeDescribed(ByteWriter out, String key, List<String> values, int major,
-                                          Map<String, Frame> described) {
+                                          Map<String, Frame> described) throws MediaException.CapacityExceeded {
         String id;
         String description;
         if (key.equalsIgnoreCase(StandardTag.COMMENT.key())) {
@@ -1878,7 +1887,8 @@ public final class Id3v2Tag {
      * @param major the version
      * @return whether the key names a user URL frame
      */
-    private static boolean writeUserUrl(ByteWriter out, String key, List<String> values, int major) {
+    private static boolean writeUserUrl(ByteWriter out, String key, List<String> values, int major)
+            throws MediaException.CapacityExceeded {
         if (!key.equalsIgnoreCase(USER_URL) && !startsWith(key, USER_URL + ":")) {
             return false;
         }
@@ -1901,7 +1911,8 @@ public final class Id3v2Tag {
      * @param values the values of the tag, joined with {@code /} in version 2.3
      * @param major the version
      */
-    private static void writeUserText(ByteWriter out, String description, List<String> values, int major) {
+    private static void writeUserText(ByteWriter out, String description, List<String> values, int major)
+            throws MediaException.CapacityExceeded {
         var all = new ArrayList<String>(values.size() + 1);
         all.add(description);
         if (major == 3) {
@@ -1936,7 +1947,7 @@ public final class Id3v2Tag {
      * @param date the ISO 8601 date, possibly with a time
      * @param major the version
      */
-    private static void writeDate(ByteWriter out, String date, int major) {
+    private static void writeDate(ByteWriter out, String date, int major) throws MediaException.CapacityExceeded {
         if (major >= 4) {
             writeFrame(out, "TDRC", 0, textContent(List.of(date), major, true), major);
             return;
@@ -1962,7 +1973,8 @@ public final class Id3v2Tag {
      * @param chapters the chapters in start order
      * @param major the version
      */
-    private static void writeChapters(ByteWriter out, List<Chapter> chapters, int major) {
+    private static void writeChapters(ByteWriter out, List<Chapter> chapters, int major)
+            throws MediaException.CapacityExceeded {
         var toc = new ByteWriter(64 + 8 * chapters.size());
         toc.bytes("toc".getBytes(StandardCharsets.ISO_8859_1));
         toc.u8(0);
@@ -2002,7 +2014,7 @@ public final class Id3v2Tag {
      * @param frame a frame read from a tag
      * @param major the version
      */
-    private static void writePreserved(ByteWriter out, Frame frame, int major) {
+    private static void writePreserved(ByteWriter out, Frame frame, int major) throws MediaException.CapacityExceeded {
         if (frame.major() == 2 || frame.id().length() != 4) {
             return;
         }
@@ -2024,7 +2036,8 @@ public final class Id3v2Tag {
      * @param content the frame content
      * @param major the version
      */
-    private static void writeFrame(ByteWriter out, String id, int flags, byte[] content, int major) {
+    private static void writeFrame(ByteWriter out, String id, int flags, byte[] content, int major)
+            throws MediaException.CapacityExceeded {
         int raw;
         if (major == 3) {
             raw = ((flags & TAG_ALTER) != 0 ? 0x8000 : 0) | ((flags & FILE_ALTER) != 0 ? 0x4000 : 0)
@@ -2046,7 +2059,8 @@ public final class Id3v2Tag {
      * @param major the version
      * @throws MediaException.CapacityExceeded if the frame exceeds what a frame size can hold
      */
-    private static void writeRaw(ByteWriter out, String id, int flags, byte[] content, int major) {
+    private static void writeRaw(ByteWriter out, String id, int flags, byte[] content, int major)
+            throws MediaException.CapacityExceeded {
         if (content.length > MAX_BODY) {
             throw new MediaException.CapacityExceeded("ID3v2 frame " + id + " of " + content.length + " bytes is too large");
         }

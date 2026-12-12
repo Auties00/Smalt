@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -113,7 +114,8 @@ final class Id3StreamTagFile implements TagFile {
      * @param source the MP3, ADTS or AC-3 file; not closed
      * @param limits the resource bounds
      */
-    Id3StreamTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    Id3StreamTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -179,7 +181,8 @@ final class Id3StreamTagFile implements TagFile {
      * @param target the offset the first {@code SEEK} frame points at
      * @param located the located tags, which receives the new ones
      */
-    private void follow(long target, List<Located> located) throws IOException, InterruptedException {
+    private void follow(long target, List<Located> located) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var regions = TrailingTags.seekRegions(new TrailingTags.Tail(source, audioStart), target, audioStart, audioEnd);
         for (var region : regions) {
             located.add(new Located(Id3v2Tag.parse(TagIo.read(source, region.offset(), region.length(), limits), limits),
@@ -188,7 +191,7 @@ final class Id3StreamTagFile implements TagFile {
     }
 
     @Override
-    public MediaTags read() {
+    public MediaTags read() throws MediaException.Malformed, MediaException.LimitExceeded {
         var builder = MediaTags.builder();
         var keys = new HashSet<String>();
         List<AttachedPicture> pictures = List.of();
@@ -258,7 +261,7 @@ final class Id3StreamTagFile implements TagFile {
      *
      * @return the content holding the packet, or {@code null} when the file presents none
      */
-    private Id3v2Tag.Content xmpContent() {
+    private Id3v2Tag.Content xmpContent() throws MediaException.Malformed, MediaException.LimitExceeded {
         Id3v2Tag.Content result = null;
         if (!tags.isEmpty() && tags.getFirst().decode().xmp() != null) {
             result = tags.getFirst().decode();
@@ -294,7 +297,8 @@ final class Id3StreamTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options)
+            throws MediaException {
         var plan = EditPlan.builder();
         var major = major(options);
         var content = tags.isEmpty() ? null : tags.getFirst().decode();
@@ -388,7 +392,8 @@ final class Id3StreamTagFile implements TagFile {
      * @param options the write options
      * @return the tag, or {@code null} when there is nothing to store
      */
-    private byte[] apeTag(MediaTags newTags, TagWriteOptions options) {
+    private byte[] apeTag(MediaTags newTags, TagWriteOptions options)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var preserved = ape != null && options.preserveUnknown() ? ape.decode().opaque() : List.<ApeTag.Item>of();
         var bytes = ApeTag.encode(newTags, preserved);
         return bytes.length == 0 ? null : bytes;

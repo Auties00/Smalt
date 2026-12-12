@@ -70,7 +70,8 @@ final class Vp8Mapping extends OggMapping {
     }
 
     @Override
-    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata) {
+    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (packet.length < 7 || !isVp8Header(packet)) {
             throw new MediaException.Malformed("VP8 header " + (index + 1) + " is invalid");
         }

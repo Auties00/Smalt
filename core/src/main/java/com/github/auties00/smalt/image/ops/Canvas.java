@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -31,7 +32,7 @@ final class Canvas {
      * {@link Rgba16Picture} for a {@link Yuv16Picture}
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the picture is a {@link ChannelPicture}
      */
-    static Picture toPacked(Picture picture) {
+    static Picture toPacked(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return switch (picture) {
             case RgbaPicture rgba -> rgba;
             case Rgba16Picture rgba -> rgba;
@@ -54,7 +55,7 @@ final class Canvas {
      * @return the canvas, at the picture's depth
      */
     static Picture place(Picture picture, int canvasWidth, int canvasHeight, int x, int y, ExtendMode mode,
-                         int argbBackground) {
+                         int argbBackground) throws MediaException.CapacityExceeded {
         var hasAlpha = picture.hasAlpha() || (mode == ExtendMode.BACKGROUND && argbBackground >>> 24 != 255);
         var width = picture.width();
         var height = picture.height();

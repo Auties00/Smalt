@@ -619,7 +619,8 @@ public final class ExifWriter {
      * @param ifd0Offset the offset of IFD0
      * @return the directories found, their regions and the thumbnail range
      */
-    private static Scan scan(byte[] tiff, boolean little, long ifd0Offset) throws IOException, InterruptedException {
+    private static Scan scan(byte[] tiff, boolean little, long ifd0Offset) throws IOException, MediaException,
+            InterruptedException {
         var directories = new HashMap<ExifData.Directory, Scanned>();
         var regions = new ArrayList<long[]>();
         var visited = new java.util.HashSet<Long>();

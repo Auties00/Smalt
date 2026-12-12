@@ -38,7 +38,7 @@ public final class WebpWriter {
      * @return the chunk bytes, padded to an even length
      * @throws MediaException.CapacityExceeded if the chunk would exceed the largest Java array
      */
-    public static byte[] chunk(int fourCc, byte[] payload) {
+    public static byte[] chunk(int fourCc, byte[] payload) throws MediaException.CapacityExceeded {
         return chunk(fourCc, payload, 0, payload.length);
     }
 
@@ -52,7 +52,8 @@ public final class WebpWriter {
      * @return the chunk bytes, padded to an even length
      * @throws MediaException.CapacityExceeded if the chunk would exceed the largest Java array
      */
-    public static byte[] chunk(int fourCc, byte[] payload, int offset, int length) {
+    public static byte[] chunk(int fourCc, byte[] payload, int offset, int length)
+            throws MediaException.CapacityExceeded {
         var size = diskSize(length);
         if (size > Integer.MAX_VALUE - 16) {
             throw new MediaException.CapacityExceeded("chunk of " + length + " bytes is too large");
@@ -71,7 +72,7 @@ public final class WebpWriter {
      * @return the file
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      */
-    public static byte[] riff(List<byte[]> chunks) {
+    public static byte[] riff(List<byte[]> chunks) throws MediaException.CapacityExceeded {
         long total = 12;
         for (var chunk : chunks) {
             total += chunk.length;
@@ -97,7 +98,7 @@ public final class WebpWriter {
      * @param height the canvas height, from 1 to 16777216
      * @return the chunk bytes
      */
-    public static byte[] vp8x(int flags, int width, int height) {
+    public static byte[] vp8x(int flags, int width, int height) throws MediaException.CapacityExceeded {
         var payload = new byte[WebpParser.VP8X_SIZE];
         ByteArrays.put32le(payload, 0, flags);
         ByteArrays.put24le(payload, 4, width - 1);

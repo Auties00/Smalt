@@ -105,7 +105,7 @@ final class AlacResidual {
      * @throws MediaException.Malformed if the residual runs past the packet or a zero run past
      * the frame
      */
-    void decode(AlacBitReader bits, int[] out, int count, int maxBits, int rateFactor) {
+    void decode(AlacBitReader bits, int[] out, int count, int maxBits, int rateFactor) throws MediaException.Malformed {
         var pb = rate * rateFactor / 4;
         var mb = initialMean;
         var zmode = 0;

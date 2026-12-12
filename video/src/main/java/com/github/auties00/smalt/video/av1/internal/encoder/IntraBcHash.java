@@ -4,6 +4,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 /**
@@ -65,15 +66,41 @@ final class IntraBcHash {
     }
 
     /**
+     * Checks against limits the memory {@link #build} allocates for a picture of the given size, so that an
+     * encoder that may code with intra block copy rejects the size at construction.
+     *
+     * @param width the picture width
+     * @param height the picture height
+     * @param limits the allocation limits
+     * @throws MediaException.LimitExceeded if the index of such a picture exceeds the limits
+     */
+    static void checkLimits(int width, int height, MediaLimits limits) throws MediaException.LimitExceeded {
+        var cols = width - SIZE + 1;
+        var rows = height - SIZE + 1;
+        if (cols > 0 && rows > 0) {
+            var count = (long) cols * rows;
+            LimitChecks.checkAllocationLimits(limits, count * 8 + (8L << bucketBits(count)));
+        }
+    }
+
+    /**
+     * {@return the number of hash bits that address the buckets of an index of {@code count} positions}
+     *
+     * @param count the number of block positions, positive
+     */
+    private static int bucketBits(long count) {
+        return Math.clamp(63 - Long.numberOfLeadingZeros(count), 10, 22);
+    }
+
+    /**
      * Indexes the 8x8 blocks of a luma plane at every position where they lie inside the picture.
      *
      * @param plane the luma samples
      * @param stride the plane stride
      * @param width the picture width
      * @param height the picture height
-     * @param limits the allocation limits
      */
-    void build(short[] plane, int stride, int width, int height, MediaLimits limits) {
+    void build(short[] plane, int stride, int width, int height) {
         this.width = width;
         var cols = width - SIZE + 1;
         var rows = height - SIZE + 1;
@@ -84,9 +111,8 @@ final class IntraBcHash {
             return;
         }
         var count = (long) cols * rows;
-        bucketBits = Math.clamp(63 - Long.numberOfLeadingZeros(count), 10, 22);
+        bucketBits = bucketBits(count);
         var buckets = 1 << bucketBits;
-        LimitChecks.checkAllocation(limits, count * 8 + buckets * 8L);
         var hashes = new int[(int) count];
         var counts = new int[buckets + 1];
         var rowHash = new int[SIZE][cols];

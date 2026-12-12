@@ -74,7 +74,7 @@ final class HevcItemDecoder extends ItemDecoder {
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
     CodedFrame decodeLayered(List<byte[]> configurations, List<byte[]> payloads, int outputLayerSet, int layer,
-                             HevcDecoderEngine.ExternalBaseLayer base) {
+                             HevcDecoderEngine.ExternalBaseLayer base) throws MediaException {
         this.outputLayerSet = outputLayerSet;
         this.selectedLayer = layer;
         this.externalBase = base;
@@ -112,7 +112,7 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void configure(byte[] record) {
+    void configure(byte[] record) throws MediaException {
         if (record == null || Arrays.equals(record, configuration)) {
             return;
         }
@@ -161,14 +161,14 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void feed(byte[] data, long pts, long duration) {
+    void feed(byte[] data, long pts, long duration) throws MediaException {
         engine.beginPacket(pts, duration);
         forEachNal(data, engine::decodeNal);
         engine.endAccessUnit();
     }
 
     @Override
-    void flush() {
+    void flush() throws MediaException {
         engine.flush();
     }
 

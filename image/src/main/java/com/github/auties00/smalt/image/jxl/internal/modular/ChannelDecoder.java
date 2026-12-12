@@ -2,6 +2,7 @@
    contributors; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.modular;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.image.jxl.internal.entropy.EntropyDecoder;
 
@@ -46,7 +47,7 @@ final class ChannelDecoder {
      * @param distMultiplier the LZ77 distance multiplier of the stream
      */
     static void decode(JxlBitReader br, EntropyDecoder decoder, MaTree.Pruned tree, WpHeader wp, int[] data,
-                       int width, int height, int[][] prev, int distMultiplier) {
+                       int width, int height, int[][] prev, int distMultiplier) throws MediaException.Malformed {
         if (width == 0 || height == 0) {
             return;
         }
@@ -92,7 +93,7 @@ final class ChannelDecoder {
      * @param distMultiplier the LZ77 distance multiplier
      */
     private static void decodeGradient(JxlBitReader br, EntropyDecoder decoder, int cluster, int[] data, int width,
-                                       int height, int distMultiplier) {
+                                       int height, int distMultiplier) throws MediaException.Malformed {
         var w = 0;
         for (var x = 0; x < width; x++) {
             w += MaTree.unpackSigned(decoder.readUintClustered(br, cluster, distMultiplier));
@@ -127,7 +128,7 @@ final class ChannelDecoder {
      */
     private static void decodeSingleLeaf(JxlBitReader br, EntropyDecoder decoder, int predictor, int cluster,
                                          int offset, int multiplier, int[] data, int width, int height,
-                                         int distMultiplier) {
+                                         int distMultiplier) throws MediaException.Malformed {
         for (var y = 0; y < height; y++) {
             var row = y * width;
             for (var x = 0; x < width; x++) {
@@ -160,7 +161,8 @@ final class ChannelDecoder {
      * @param distMultiplier the LZ77 distance multiplier
      */
     private static void decodeGeneral(JxlBitReader br, EntropyDecoder decoder, MaTree.Pruned tree, WpHeader wp,
-                                      int[] data, int width, int height, int[][] prev, int distMultiplier) {
+                                      int[] data, int width, int height, int[][] prev, int distMultiplier)
+            throws MediaException.Malformed {
         var property = tree.property();
         var value = tree.value();
         var left = tree.left();

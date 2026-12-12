@@ -44,7 +44,8 @@ public record LfGlobal(Patches patches, Splines splines, float[] noise, float[] 
      * @throws MediaException.Malformed if the section is invalid
      * @throws MediaException.LimitExceeded if it exceeds the limits
      */
-    public static LfGlobal read(JxlBitReader br, ImageHeader image, FrameHeader frame, MediaLimits limits) {
+    public static LfGlobal read(JxlBitReader br, ImageHeader image, FrameHeader frame, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         Patches patches = null;
         if (frame.hasFlag(FrameHeader.FLAG_PATCHES)) {
             patches = Patches.read(br, image, frame);

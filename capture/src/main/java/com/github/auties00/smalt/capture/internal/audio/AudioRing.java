@@ -253,7 +253,7 @@ public final class AudioRing {
      * @throws InterruptedException if the calling thread is interrupted before any frame was
      *                              taken; nothing is consumed then
      */
-    public int read(float[] target, int offset, int frames) throws InterruptedException {
+    public int read(float[] target, int offset, int frames) throws CaptureException, InterruptedException {
         lock.lockInterruptibly();
         try {
             var copied = 0;
@@ -310,7 +310,7 @@ public final class AudioRing {
      * @throws InterruptedException if the calling thread is interrupted while waiting; the frames
      *                              written so far stay queued
      */
-    public int write(float[] source, int offset, int frames) throws InterruptedException {
+    public int write(float[] source, int offset, int frames) throws CaptureException, InterruptedException {
         lock.lockInterruptibly();
         try {
             var written = 0;
@@ -344,7 +344,7 @@ public final class AudioRing {
      * @throws CaptureException the device's failure, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    public void awaitEmpty() throws InterruptedException {
+    public void awaitEmpty() throws CaptureException, InterruptedException {
         lock.lockInterruptibly();
         try {
             while (head > tail && !closed && !ended) {
@@ -425,7 +425,7 @@ public final class AudioRing {
      *
      * @throws CaptureException the failure, if one is pending
      */
-    private void throwFailure() {
+    private void throwFailure() throws CaptureException {
         var pending = failure;
         if (pending != null) {
             failure = null;

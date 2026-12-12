@@ -51,7 +51,7 @@ final class Vp9BitReader {
      * @return {@code 0} or {@code 1}
      * @throws MediaException.Malformed if the input is exhausted
      */
-    public int readBit() {
+    public int readBit() throws MediaException.Malformed {
         var position = start + (bitOffset >> 3);
         if (position >= end) {
             throw new MediaException.Malformed("truncated vp9 frame header");
@@ -68,7 +68,7 @@ final class Vp9BitReader {
      * @return the literal
      * @throws MediaException.Malformed if the input is exhausted
      */
-    public int readLiteral(int bits) {
+    public int readLiteral(int bits) throws MediaException.Malformed {
         var value = 0;
         for (var bit = bits - 1; bit >= 0; bit--) {
             value |= readBit() << bit;
@@ -83,7 +83,7 @@ final class Vp9BitReader {
      * @return the signed value
      * @throws MediaException.Malformed if the input is exhausted
      */
-    public int readSignedLiteral(int bits) {
+    public int readSignedLiteral(int bits) throws MediaException.Malformed {
         var value = readLiteral(bits);
         return readBit() != 0 ? -value : value;
     }

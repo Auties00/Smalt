@@ -2,6 +2,7 @@ package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.aot.TrainingFamily;
 import com.github.auties00.smalt.aot.TrainingWorkload;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -127,7 +128,7 @@ final class VideoWorkloads {
      *                and so the kernels the encoder runs, depend on it
      * @return the workload
      */
-    private static TrainingWorkload av1Encode(int threads, int bitrate) {
+    private static TrainingWorkload av1Encode(int threads, int bitrate) throws MediaException.LimitExceeded {
         var encoder = new Av1Encoder(WIDTH, HEIGHT, Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate)
                 .speed(Av1EncoderSpeed.FASTER).dropFrames(false).threads(threads)
                 .tileColumnsLog2(threads > 1 ? 1 : 0).timeBase(TIME_BASE).build());
@@ -144,7 +145,7 @@ final class VideoWorkloads {
      *                transforms of a low-bitrate stream
      * @return the packets
      */
-    private static List<Packet> av1Stream(int bitrate) {
+    private static List<Packet> av1Stream(int bitrate) throws MediaException {
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate).timeBase(TIME_BASE).build();
         var encoder = new Av1Encoder(WIDTH, HEIGHT, bitrate < BITRATE
                 ? options.toBuilder().speed(Av1EncoderSpeed.FASTER).threads(2).tileColumnsLog2(1).build() : options);
@@ -163,7 +164,7 @@ final class VideoWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload av1DecodeShapes() {
+    private static TrainingWorkload av1DecodeShapes() throws MediaException {
         var motion = VideoStreams.encodeAll(new Av1Encoder(WIDTH, HEIGHT, Av1EncoderOptions.ofQuality(95).toBuilder()
                 .speed(Av1EncoderSpeed.FASTEST).threads(2).timeBase(TIME_BASE).build()),
                 SyntheticVideo.content(2, WIDTH, HEIGHT, 12));
@@ -191,7 +192,7 @@ final class VideoWorkloads {
      * @param speed the speed level, as {@code Vp9EncoderSpeed.of} takes it
      * @return the workload
      */
-    private static TrainingWorkload vp9Encode(int threads, int speed) {
+    private static TrainingWorkload vp9Encode(int threads, int speed) throws MediaException.LimitExceeded {
         var encoder = new Vp9Encoder(WIDTH, HEIGHT, Vp9EncoderOptions.builder()
                 .timeBase(TIME_BASE)
                 .bitrate(BITRATE)
@@ -218,7 +219,7 @@ final class VideoWorkloads {
      *                        decoder decodes in parallel
      * @return the packets
      */
-    private static List<Packet> vp9Stream(int tileColumnsLog2) {
+    private static List<Packet> vp9Stream(int tileColumnsLog2) throws MediaException {
         var encoder = new Vp9Encoder(WIDTH, HEIGHT, Vp9EncoderOptions.forRealtime().toBuilder()
                 .timeBase(TIME_BASE).bitrate(BITRATE).tileColumnsLog2(tileColumnsLog2).build());
         return VideoStreams.encodeAll(encoder, SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.DECODED_FRAMES));
@@ -271,7 +272,7 @@ final class VideoWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload av1EncodeIntra() {
+    private static TrainingWorkload av1EncodeIntra() throws MediaException.LimitExceeded {
         var pictures = SyntheticVideo.natural(SMALL_WIDTH, SMALL_HEIGHT, 2);
         var encoders = List.of(
                 new Av1Encoder(SMALL_WIDTH, SMALL_HEIGHT, Av1EncoderOptions.forIntraOnly(70).toBuilder()
@@ -320,7 +321,7 @@ final class VideoWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload av1Decode() {
+    private static TrainingWorkload av1Decode() throws MediaException {
         var quality = VideoStreams.encodeAll(new Av1Encoder(SMALL_WIDTH, SMALL_HEIGHT,
                 Av1EncoderOptions.ofQuality(50).toBuilder().speed(Av1EncoderSpeed.FASTEST).timeBase(TIME_BASE).build()),
                 SyntheticVideo.natural(SMALL_WIDTH, SMALL_HEIGHT, 16));
@@ -370,7 +371,9 @@ final class VideoWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload avifDecode() throws IOException, InterruptedException {
+    private static TrainingWorkload avifDecode() throws IOException, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Malformed,
+            InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(384, 256, 1).getFirst(), true);
         var lossy = AvifEncoder.encode(picture, AvifEncoderOptions.lossy(60));
         var grid = AvifEncoder.encode(picture, AvifEncoderOptions.lossy(60).toBuilder().speed(10).gridTileSize(64)

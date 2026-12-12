@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureLimits;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 
@@ -126,7 +127,8 @@ final class ScreenCastBuffer implements AutoCloseable {
      * @return whether a frame should be shown: new pixels were read, or the pointer changed over the
      * pixels of the last frame, which have this size
      */
-    boolean read(MemorySegment buffer, int width, int height) {
+    boolean read(MemorySegment buffer, int width, int height) throws CaptureException.DeviceFailure,
+            CaptureException.Unsupported {
         var fresh = !buffer.equals(MemorySegment.NULL) && readPixels(buffer, width, height);
         if (!fresh && (!cursorChanged || frameWidth != width || frameHeight != height)) {
             return false;
@@ -178,7 +180,8 @@ final class ScreenCastBuffer implements AutoCloseable {
      *
      * @return whether they do
      */
-    private boolean readPixels(MemorySegment buffer, int width, int height) {
+    private boolean readPixels(MemorySegment buffer, int width, int height)
+            throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var datum = spa(buffer).get(ADDRESS, PipeWire.BUFFER_DATAS).reinterpret(PipeWire.SPA_DATA.byteSize());
         var type = datum.get(JAVA_INT, PipeWire.DATA_TYPE);
         var chunk = datum.get(ADDRESS, PipeWire.DATA_CHUNK).reinterpret(PipeWire.SPA_CHUNK.byteSize());
@@ -233,7 +236,7 @@ final class ScreenCastBuffer implements AutoCloseable {
     /**
      * Grows the array of pixels.
      */
-    private void ensureCapacity(int bytes) {
+    private void ensureCapacity(int bytes) throws CaptureException.Unsupported {
         if (pixels.length < bytes) {
             CaptureLimits.checkAllocation("a frame of the screen cast", bytes);
             pixels = new byte[bytes];

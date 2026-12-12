@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -34,7 +35,8 @@ final class Rotation {
      * @return the rotated picture
      */
     static Picture rotate(Picture picture, double degrees, Interpolation interpolation, RotationCanvas canvas,
-                          int argbBackground) {
+                          int argbBackground) throws MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         var normalized = degrees % 360;
         if (normalized < 0) {
             normalized += 360;
@@ -112,7 +114,7 @@ final class Rotation {
      * @return the resampled picture, at the input's depth
      */
     static Picture warp(Picture packed, AffineTransform inverse, int width, int height, Interpolation interpolation,
-                        int argbBackground, boolean hasAlpha) {
+                        int argbBackground, boolean hasAlpha) throws MediaException.CapacityExceeded {
         return warp(packed, SourceMap.affine(inverse), width, height, interpolation, argbBackground, hasAlpha);
     }
 
@@ -129,7 +131,7 @@ final class Rotation {
      * @return the resampled picture, at the input's depth
      */
     static Picture warp(Picture packed, SourceMap map, int width, int height, Interpolation interpolation,
-                        int argbBackground, boolean hasAlpha) {
+                        int argbBackground, boolean hasAlpha) throws MediaException.CapacityExceeded {
         return switch (packed) {
             case RgbaPicture rgba -> {
                 OpChecks.checkArray(4L * width * height);
@@ -151,7 +153,7 @@ final class Rotation {
      * @throws com.github.auties00.smalt.exception.MediaException.CapacityExceeded if the side exceeds the largest
      * integer
      */
-    private static int size(double side) {
+    private static int size(double side) throws MediaException.CapacityExceeded {
         if (side > Integer.MAX_VALUE) {
             throw new com.github.auties00.smalt.exception.MediaException.CapacityExceeded("rotated picture side " + side
                     + " is too large");

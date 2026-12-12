@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.tags;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -118,7 +119,7 @@ final class Mp4KeyedMetadata {
      * @param limits the bounds of the boxes
      * @return {@code true} for keyed metadata
      */
-    static boolean isKeyed(byte[] data, Mp4Boxes.Box meta, MediaLimits limits) {
+    static boolean isKeyed(byte[] data, Mp4Boxes.Box meta, MediaLimits limits) throws MediaException.LimitExceeded {
         var hdlr = Mp4Boxes.find(Mp4Boxes.children(data, childrenStart(data, meta), meta.end(), limits), "hdlr");
         return hdlr != null && hdlr.size() >= hdlr.header() + 12 && Mp4Boxes.type(data, hdlr.payload() + 8)
                 .equals(HANDLER);
@@ -148,7 +149,8 @@ final class Mp4KeyedMetadata {
      * @param limits the bounds of the boxes
      * @return the metadata; items naming a key the {@code keys} box lacks are left out
      */
-    static Mp4KeyedMetadata parse(byte[] data, Mp4Boxes.Box meta, MediaLimits limits) {
+    static Mp4KeyedMetadata parse(byte[] data, Mp4Boxes.Box meta, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var children = Mp4Boxes.children(data, childrenStart(data, meta), meta.end(), limits);
         var keysBox = Mp4Boxes.find(children, "keys");
         var ilst = Mp4Boxes.find(children, "ilst");
@@ -200,7 +202,7 @@ final class Mp4KeyedMetadata {
      * @param limits the bounds of the boxes
      * @return the values and the form of the first atom, or {@code null} when the item is opaque
      */
-    private static Decoded decode(byte[] body, String key, MediaLimits limits) {
+    private static Decoded decode(byte[] body, String key, MediaLimits limits) throws MediaException.LimitExceeded {
         try {
             new MediaTags.Entry(key, "-");
         } catch (IllegalArgumentException exception) {
@@ -328,7 +330,7 @@ final class Mp4KeyedMetadata {
      * without items and other children
      */
     byte[] rebuild(byte[] data, Mp4Boxes.Box meta, Map<String, List<String>> values, boolean keepOpaque,
-            MediaLimits limits) {
+            MediaLimits limits) throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var wanted = new LinkedHashMap<String, Map.Entry<String, List<String>>>();
         for (var entry : values.entrySet()) {
             wanted.put(entry.getKey().toLowerCase(Locale.ROOT), entry);
@@ -411,7 +413,7 @@ final class Mp4KeyedMetadata {
      * @param values the values, by key in order
      * @return the box
      */
-    static byte[] create(Map<String, List<String>> values) {
+    static byte[] create(Map<String, List<String>> values) throws MediaException.CapacityExceeded {
         var written = new ArrayList<Item>();
         for (var entry : values.entrySet()) {
             written.add(encode(entry.getKey(), entry.getValue(), null));
@@ -425,7 +427,7 @@ final class Mp4KeyedMetadata {
     /**
      * {@return the {@code hdlr} box of keyed metadata}
      */
-    private static byte[] handler() {
+    private static byte[] handler() throws MediaException.CapacityExceeded {
         var payload = new byte[25];
         payload[8] = 'm';
         payload[9] = 'd';
@@ -472,7 +474,7 @@ final class Mp4KeyedMetadata {
      * @param written the items, in order
      * @return the two boxes
      */
-    private static byte[] boxes(List<Item> written) {
+    private static byte[] boxes(List<Item> written) throws MediaException.CapacityExceeded {
         var keys = new ByteWriter(64 + written.size() * 48);
         var ilst = new ByteWriter(64 + written.size() * 48);
         var indexes = new LinkedHashMap<String, Integer>();
@@ -509,7 +511,7 @@ final class Mp4KeyedMetadata {
      * @param form the form of the key's first atom in the file, or {@code null} for UTF-8 text
      * @return the item
      */
-    private static Item encode(String key, List<String> values, Form form) {
+    private static Item encode(String key, List<String> values, Form form) throws MediaException.CapacityExceeded {
         var body = new ByteWriter(64);
         for (var value : values) {
             var type = UTF8;

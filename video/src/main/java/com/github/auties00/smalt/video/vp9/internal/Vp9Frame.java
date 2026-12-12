@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 /**
@@ -198,9 +199,10 @@ public final class Vp9Frame {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds
      *                                                                       the limits
      */
-    public void allocate(int width, int height, int ssX, int ssY, int bitDepth, MediaLimits limits) {
-        LimitChecks.checkPicture(limits, width, height);
-        LimitChecks.checkAllocation(limits, allocationSize(width, height, ssX, ssY, bitDepth));
+    public void allocate(int width, int height, int ssX, int ssY, int bitDepth, MediaLimits limits)
+            throws MediaException.LimitExceeded {
+        LimitChecks.checkPictureLimits(limits, width, height);
+        LimitChecks.checkAllocationLimits(limits, allocationSize(width, height, ssX, ssY, bitDepth));
         this.width = width;
         this.height = height;
         this.alignedWidth = (width + 7) & ~7;

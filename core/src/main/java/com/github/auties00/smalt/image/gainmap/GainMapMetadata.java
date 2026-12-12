@@ -354,7 +354,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
      * @return one or three values
      * @throws MediaException.Malformed if a value is not a number or the count is not 1 or 3
      */
-    private static double[] reals(XmpPacket xmp, String name, double fallback) {
+    private static double[] reals(XmpPacket xmp, String name, double fallback) throws MediaException.Malformed {
         var texts = xmp.texts(XMP_NAMESPACE, name);
         if (texts.isEmpty()) {
             if (Double.isNaN(fallback)) {
@@ -393,7 +393,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
      * @return the boolean
      * @throws MediaException.Malformed if the text is neither
      */
-    private static boolean parseBoolean(String text) {
+    private static boolean parseBoolean(String text) throws MediaException.Malformed {
         if (text.equalsIgnoreCase("true")) {
             return true;
         }
@@ -452,7 +452,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
         /**
          * {@return the next unsigned byte}
          */
-        int u8() {
+        int u8() throws MediaException.Malformed {
             require(1);
             return data[position++] & 0xFF;
         }
@@ -460,7 +460,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
         /**
          * {@return the next unsigned 16-bit field}
          */
-        int u16() {
+        int u16() throws MediaException.Malformed {
             require(2);
             var value = (data[position] & 0xFF) << 8 | data[position + 1] & 0xFF;
             position += 2;
@@ -470,14 +470,14 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
         /**
          * {@return the next unsigned 32-bit field}
          */
-        long u32() {
+        long u32() throws MediaException.Malformed {
             return s32() & 0xFFFFFFFFL;
         }
 
         /**
          * {@return the next signed 32-bit field}
          */
-        long s32() {
+        long s32() throws MediaException.Malformed {
             require(4);
             var value = (data[position] & 0xFF) << 24 | (data[position + 1] & 0xFF) << 16
                     | (data[position + 2] & 0xFF) << 8 | data[position + 3] & 0xFF;
@@ -494,7 +494,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
          * @return the value
          * @throws MediaException.Malformed if the denominator is 0
          */
-        double fraction(long numerator, long denominator, String what) {
+        double fraction(long numerator, long denominator, String what) throws MediaException.Malformed {
             if (denominator == 0) {
                 throw new MediaException.Malformed("gain map: the " + what + " denominator is 0");
             }
@@ -514,7 +514,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
          * @param bytes the field size
          * @throws MediaException.Malformed if the structure ends first
          */
-        private void require(int bytes) {
+        private void require(int bytes) throws MediaException.Malformed {
             if (data.length - position < bytes) {
                 throw new MediaException.Malformed("gain map: the ISO 21496-1 metadata is truncated");
             }

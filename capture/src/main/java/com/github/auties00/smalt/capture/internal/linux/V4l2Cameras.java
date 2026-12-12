@@ -69,7 +69,7 @@ final class V4l2Cameras {
      * @return the identifiers in node order
      * @throws CaptureException if {@code /dev} cannot be listed
      */
-    static List<String> ids() {
+    static List<String> ids() throws CaptureException.DeviceFailure {
         var stableIds = stableIds();
         var posix = new Posix();
         var ids = new ArrayList<String>();
@@ -86,7 +86,7 @@ final class V4l2Cameras {
      * @return the cameras in node order
      * @throws CaptureException if {@code /dev} cannot be listed
      */
-    static List<CaptureDevice.Camera> list() {
+    static List<CaptureDevice.Camera> list() throws CaptureException.DeviceFailure {
         var stableIds = stableIds();
         var posix = new Posix();
         var cameras = new ArrayList<CaptureDevice.Camera>();
@@ -102,7 +102,7 @@ final class V4l2Cameras {
      * @return the camera, or empty when there is none
      * @throws CaptureException if {@code /dev} cannot be listed
      */
-    static Optional<CaptureDevice.Camera> first() {
+    static Optional<CaptureDevice.Camera> first() throws CaptureException.DeviceFailure {
         var stableIds = stableIds();
         var posix = new Posix();
         for (var node : nodes()) {
@@ -139,7 +139,7 @@ final class V4l2Cameras {
      * @return the {@code /dev/videoN} paths in node order; empty when {@code /dev} does not exist
      * @throws CaptureException if {@code /dev} cannot be listed
      */
-    static List<Path> nodes() {
+    static List<Path> nodes() throws CaptureException.DeviceFailure {
         if (!Files.isDirectory(DEV)) {
             return List.of();
         }
@@ -198,7 +198,9 @@ final class V4l2Cameras {
      * @throws CaptureException          if the identifier does not exist
      * @throws CaptureException.Unsupported if the identifier is not a Video4Linux2 capture node
      */
-    static String nodePath(String id) {
+    static String nodePath(String id)
+            throws CaptureException.DeviceUnavailable, CaptureException.AccessDenied, CaptureException.DeviceFailure,
+                   CaptureException.Unsupported {
         Path real;
         try {
             real = Path.of(id).toRealPath();

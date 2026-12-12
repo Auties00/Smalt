@@ -204,7 +204,8 @@ final class CoreAudioStream implements DeviceEngine {
      * @throws CaptureException.Unsupported if the device cannot run exclusively in the asked format
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
+    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         var stream = new CoreAudioStream(false, device, resolve(device));
         try {
             stream.openInput(options);
@@ -224,7 +225,8 @@ final class CoreAudioStream implements DeviceEngine {
      * @throws CaptureException.Unsupported if the device cannot run exclusively in the asked format
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         var stream = new CoreAudioStream(true, device, resolve(device));
         try {
             stream.openOutput(options);
@@ -241,7 +243,7 @@ final class CoreAudioStream implements DeviceEngine {
      * @return the {@code AudioObjectID}
      * @throws CaptureException if no device has the UID
      */
-    private static int resolve(AudioDevice device) {
+    private static int resolve(AudioDevice device) throws CaptureException.DeviceUnavailable {
         var object = CoreAudioDevices.resolve(device.id());
         if (object == 0) {
             throw new CaptureException.DeviceUnavailable("cannot open the audio device " + device.name() + ": no such device");
@@ -254,7 +256,7 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param options the stream options
      */
-    private void openInput(AudioStreamOptions options) throws InterruptedException {
+    private void openInput(AudioStreamOptions options) throws CaptureException, InterruptedException {
         // TODO: follow a change of the device's rate as CoreAudioTap does; the unit stops delivering until it returns
         var voice = options.voiceProcessing();
         var deviceChannels = voice ? 1 : Math.max(1, CoreAudioDevices.channels(object, CoreAudio.SCOPE_INPUT));
@@ -296,7 +298,7 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param options the stream options
      */
-    private void openOutput(AudioStreamOptions options) throws InterruptedException {
+    private void openOutput(AudioStreamOptions options) throws CaptureException, InterruptedException {
         var deviceChannels = Math.max(1, CoreAudioDevices.channels(object, CoreAudio.SCOPE_OUTPUT));
         var deviceRate = deviceRate(options, deviceChannels);
         plan = StreamPlan.resolve(options, deviceRate, deviceChannels);
@@ -321,7 +323,7 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @throws CaptureException if the unit does not start
      */
-    private void startUnit() {
+    private void startUnit() throws CaptureException {
         var status = CoreAudio.start(unit);
         if (status == 0) {
             return;
@@ -346,7 +348,8 @@ final class CoreAudioStream implements DeviceEngine {
      * or the device refuses the hog mode
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    private int deviceRate(AudioStreamOptions options, int deviceChannels) throws InterruptedException {
+    private int deviceRate(AudioStreamOptions options, int deviceChannels) throws CaptureException.Unsupported,
+            CaptureException.DeviceBusy, InterruptedException {
         var nominal = (int) Math.round(CoreAudio.doubleProperty(object, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, 48_000));
         if (options.shareMode() != AudioShareMode.EXCLUSIVE) {
             return nominal;
@@ -367,7 +370,7 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param deviceRate the device's nominal rate
      */
-    private void bind(int deviceRate) {
+    private void bind(int deviceRate) throws CaptureException {
         var id = arena.allocate(JAVA_INT);
         id.set(JAVA_INT, 0, object);
         CoreAudio.check(CoreAudio.setUnitProperty(unit, CoreAudio.UNIT_CURRENT_DEVICE, CoreAudio.UNIT_SCOPE_GLOBAL, 0, id),
@@ -383,7 +386,7 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param deviceRate the device's nominal rate
      */
-    private void bindVoice(int deviceRate) {
+    private void bindVoice(int deviceRate) throws CaptureException {
         var id = arena.allocate(JAVA_INT);
         id.set(JAVA_INT, 0, object);
         CoreAudio.check(CoreAudio.setUnitProperty(unit, CoreAudio.UNIT_CURRENT_DEVICE, CoreAudio.UNIT_SCOPE_GLOBAL, CoreAudio.INPUT_ELEMENT, id),

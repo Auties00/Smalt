@@ -106,7 +106,8 @@ public final class JpegXmp {
      * @param limits the resource bounds of the extended packet
      * @return the merged packet, or {@code null}
      */
-    public static XmpPacket merge(byte[] main, List<byte[]> chunks, MediaLimits limits) {
+    public static XmpPacket merge(byte[] main, List<byte[]> chunks, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         XmpPacket packet;
         try {
             packet = XmpPacket.parse(main, limits);
@@ -126,7 +127,8 @@ public final class JpegXmp {
      * packet is incomplete, does not parse or exceeds the limits; otherwise the serialization of
      * the merged packet
      */
-    public static byte[] mergeBytes(byte[] main, List<byte[]> chunks, MediaLimits limits) {
+    public static byte[] mergeBytes(byte[] main, List<byte[]> chunks, MediaLimits limits)
+            throws MediaException.Malformed {
         if (chunks.isEmpty()) {
             return main;
         }
@@ -152,7 +154,8 @@ public final class JpegXmp {
      * @param limits the resource bounds of the extended packet
      * @return {@code packet} itself when nothing is merged, otherwise the merged packet
      */
-    private static XmpPacket merge(XmpPacket packet, List<byte[]> chunks, MediaLimits limits) {
+    private static XmpPacket merge(XmpPacket packet, List<byte[]> chunks, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var guid = packet.text(XmpPacket.XMP_NOTE, HAS_EXTENDED).orElse(null);
         if (guid == null || chunks.isEmpty()) {
             return packet;
@@ -228,7 +231,7 @@ public final class JpegXmp {
      * @return the payloads, the main one first
      * @throws MediaException.LimitExceeded if the packet cannot be split to fit
      */
-    public static List<byte[]> payloads(XmpPacket packet) {
+    public static List<byte[]> payloads(XmpPacket packet) throws MediaException.CapacityExceeded {
         return payloads(packet, XmpPacket::toBytes);
     }
 
@@ -246,7 +249,8 @@ public final class JpegXmp {
      * @return the payloads, the main one first
      * @throws MediaException.CapacityExceeded if the packet cannot be split to fit
      */
-    public static List<byte[]> payloads(XmpPacket packet, Function<XmpPacket, byte[]> serializer) {
+    public static List<byte[]> payloads(XmpPacket packet, Function<XmpPacket, byte[]> serializer)
+            throws MediaException.CapacityExceeded {
         var cleaned = packet.without(XmpPacket.XMP_NOTE, HAS_EXTENDED);
         var full = serializer.apply(cleaned);
         if (full.length <= MAX_MAIN) {

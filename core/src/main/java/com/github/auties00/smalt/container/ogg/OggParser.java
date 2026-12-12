@@ -336,7 +336,8 @@ final class OggParser {
      *
      * @return {@code false} at the end of the input
      */
-    boolean pump() throws IOException, InterruptedException {
+    boolean pump() throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         if (exhausted) {
             return false;
         }
@@ -696,7 +697,8 @@ final class OggParser {
         /**
          * Reassembles the packets of the current page.
          */
-        private void consume() {
+        private void consume() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var sequence = reader.sequence;
             var lost = seenPage && sequence != expectedSequence;
             expectedSequence = sequence + 1;
@@ -788,7 +790,7 @@ final class OggParser {
          * @param needed the packet size up to the end of the current segment
          * @throws MediaException.LimitExceeded if a larger buffer exceeds the limits
          */
-        private void reserve(long needed) {
+        private void reserve(long needed) throws MediaException.Malformed, MediaException.LimitExceeded {
             if (needed > partial.length) {
                 LimitChecks.checkAllocation(limits, needed);
                 partial = Arrays.copyOf(partial, (int) Math.min(Integer.MAX_VALUE - 16, Math.max(256, Math.max(needed, 2L * partial.length))));
@@ -817,7 +819,8 @@ final class OggParser {
          *
          * @param packet a packet completed on the current page
          */
-        private void complete(byte[] packet) {
+        private void complete(byte[] packet) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             if (!headersDone) {
                 if (mapping == null) {
                     mapping = OggMapping.detect(packet);

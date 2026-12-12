@@ -200,7 +200,8 @@ public final class AacRawBlocks {
      * @throws MediaException.Unsupported if the object type has no {@code raw_data_block} element syntax
      * @throws MediaException.Malformed if the sampling frequency index or frame length is invalid
      */
-    public AacRawBlocks(int objectType, int samplingIndex, int frameLength) {
+    public AacRawBlocks(int objectType, int samplingIndex, int frameLength)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         if (objectType < AOT_MAIN || objectType > AOT_LTP) {
             throw new MediaException.Unsupported.Feature("aac object type " + objectType,
                     "raw data blocks of AAC object type " + objectType + " are not supported");
@@ -275,7 +276,7 @@ public final class AacRawBlocks {
      * {@code length} bytes
      * @throws MediaException.Malformed if the bytes are not a valid raw data block
      */
-    public int[] channelElements(byte[] data, int offset, int length) {
+    public int[] channelElements(byte[] data, int offset, int length) throws MediaException.Malformed {
         this.data = data;
         this.limit = offset + length;
         this.bit = (long) offset << 3;
@@ -327,7 +328,7 @@ public final class AacRawBlocks {
      * @return the length in bytes, or {@code -1} when the block does not end within {@code length} bytes
      * @throws MediaException.Malformed if the bytes are not a valid raw data block
      */
-    public int measure(byte[] data, int offset, int length) {
+    public int measure(byte[] data, int offset, int length) throws MediaException.Malformed {
         this.data = data;
         this.limit = offset + length;
         this.bit = (long) offset << 3;
@@ -470,7 +471,7 @@ public final class AacRawBlocks {
      * @return the header
      * @throws MediaException.Malformed if the bytes are not a complete ADIF header
      */
-    public static Adif readAdif(byte[] data, int offset, int length) {
+    public static Adif readAdif(byte[] data, int offset, int length) throws MediaException.Malformed {
         if (!isAdif(data, offset, length)) {
             throw new MediaException.Malformed("not an ADIF header");
         }
@@ -532,7 +533,7 @@ public final class AacRawBlocks {
      * LFE element
      * @throws MediaException.Malformed if the element is truncated
      */
-    public static int copyProgramConfig(MsbBitReader reader, MsbBitWriter writer) {
+    public static int copyProgramConfig(MsbBitReader reader, MsbBitWriter writer) throws MediaException.Malformed {
         return copyProgramConfig(reader, writer, -1);
     }
 
@@ -551,7 +552,8 @@ public final class AacRawBlocks {
      * LFE element
      * @throws MediaException.Malformed if the element is truncated
      */
-    public static int copyProgramConfig(MsbBitReader reader, MsbBitWriter writer, long alignBase) {
+    public static int copyProgramConfig(MsbBitReader reader, MsbBitWriter writer, long alignBase)
+            throws MediaException.Malformed {
         var front = copy(reader, writer, 4);
         var side = copy(reader, writer, 4);
         var back = copy(reader, writer, 4);
@@ -611,7 +613,7 @@ public final class AacRawBlocks {
     /**
      * Walks a channel pair element.
      */
-    private void channelPair() throws Truncated {
+    private void channelPair() throws MediaException.Malformed, Truncated {
         skip(4);
         var common = read(1) != 0;
         if (common) {
@@ -631,7 +633,7 @@ public final class AacRawBlocks {
     /**
      * Walks a coupling channel element.
      */
-    private void couplingChannel() throws Truncated {
+    private void couplingChannel() throws MediaException.Malformed, Truncated {
         skip(4);
         var independent = read(1) != 0;
         var targets = read(3) + 1;
@@ -717,7 +719,7 @@ public final class AacRawBlocks {
      *
      * @param commonWindow whether the {@code ics_info} was read for a channel pair
      */
-    private void channelStream(boolean commonWindow) throws Truncated {
+    private void channelStream(boolean commonWindow) throws MediaException.Malformed, Truncated {
         skip(8);
         if (!commonWindow) {
             info(false);
@@ -745,7 +747,7 @@ public final class AacRawBlocks {
      *
      * @param commonWindow whether it is shared by the channels of a pair
      */
-    private void info(boolean commonWindow) {
+    private void info(boolean commonWindow) throws MediaException.Malformed {
         if (read(1) != 0) {
             throw new MediaException.Malformed("AAC ics_info reserved bit is set");
         }
@@ -802,7 +804,7 @@ public final class AacRawBlocks {
     /**
      * Walks the section data, recording the codebook of every band.
      */
-    private void sections() throws Truncated {
+    private void sections() throws MediaException.Malformed, Truncated {
         var lengthBits = windowCount == 8 ? 3 : 5;
         var escape = (1 << lengthBits) - 1;
         var end = (long) limit << 3;
@@ -839,7 +841,7 @@ public final class AacRawBlocks {
     /**
      * Walks the scalefactors, intensity positions and noise energies.
      */
-    private void scalefactors() {
+    private void scalefactors() throws MediaException.Malformed {
         var firstNoise = true;
         for (var group = 0; group < groupCount; group++) {
             var base = group * MAX_BANDS;
@@ -922,7 +924,7 @@ public final class AacRawBlocks {
     /**
      * Walks the Huffman-coded spectral data.
      */
-    private void spectralData() throws Truncated {
+    private void spectralData() throws MediaException.Malformed, Truncated {
         var offsets = windowCount == 8 ? shortOffsets : longOffsets;
         var end = (long) limit << 3;
         for (var group = 0; group < groupCount; group++) {
@@ -958,7 +960,7 @@ public final class AacRawBlocks {
     /**
      * Skips an escape sequence: a prefix of {@code N} one bits, a zero, and an {@code N + 4}-bit word.
      */
-    private void escape() {
+    private void escape() throws MediaException.Malformed {
         var prefix = 0;
         while (read(1) != 0) {
             if (++prefix > 8) {
@@ -971,7 +973,7 @@ public final class AacRawBlocks {
     /**
      * Skips a scalefactor codeword.
      */
-    private void scalefactor() {
+    private void scalefactor() throws MediaException.Malformed {
         bit += decode(SCALEFACTOR_TABLE) & 31;
     }
 
@@ -982,7 +984,7 @@ public final class AacRawBlocks {
      * @return the leaf entry
      * @throws MediaException.Malformed if the bits are not a codeword
      */
-    private int decode(int[] table) {
+    private int decode(int[] table) throws MediaException.Malformed {
         var word = peek();
         var entry = table[word >>> (32 - ROOT_BITS)];
         if (entry < 0) {

@@ -104,7 +104,8 @@ public final class TiffJpeg {
      * @throws MediaException.Malformed if a table is truncated
      */
     public static byte[] rebuild(byte[] data, int length, int width, int height, int components, byte[][] quantization,
-                                 byte[][] dc, byte[][] ac, int hSampling, int vSampling, int restartInterval) {
+                                 byte[][] dc, byte[][] ac, int hSampling, int vSampling, int restartInterval)
+            throws MediaException.Malformed {
         var out = new ByteWriter(length + 1024);
         marker(out, 0xD8);
         for (var c = 0; c < components; c++) {
@@ -171,7 +172,8 @@ public final class TiffJpeg {
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     public static Samples decode(byte[] stream, int offset, int length, MediaLimits limits, boolean ycbcrToRgb,
-                                 YCbCrTables tiffTables, boolean little) {
+                                 YCbCrTables tiffTables, boolean little)
+            throws MediaException {
         var reader = new JpegReader(stream, offset, length, limits);
         var frame = reader.readHeaders();
         reader.checkSupported();
@@ -272,7 +274,8 @@ public final class TiffJpeg {
      * @throws MediaException.Unsupported if a component is subsampled, or YCbCr samples of other than 8 bits are to
      * be converted
      */
-    private static Samples decodeLossless(JpegReader reader, MediaLimits limits, boolean ycbcrToRgb, boolean little) {
+    private static Samples decodeLossless(JpegReader reader, MediaLimits limits, boolean ycbcrToRgb, boolean little)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var samples = LosslessOutput.open(reader);
         if (!samples.fullResolution()) {
             throw new MediaException.Unsupported.Feature("tiff jpeg lossless subsampled",
@@ -336,7 +339,8 @@ public final class TiffJpeg {
      * @return the samples
      * @throws MediaException.LimitExceeded if the samples exceed the limits
      */
-    private static Samples decodeTwelveBit(JpegPlanes planes, MediaLimits limits, boolean ycbcrToRgb) {
+    private static Samples decodeTwelveBit(JpegPlanes planes, MediaLimits limits, boolean ycbcrToRgb)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var frame = planes.frame();
         var width = planes.width();
         var height = planes.height();
@@ -397,7 +401,7 @@ public final class TiffJpeg {
      * @param table the 16 code counts followed by the values
      * @throws MediaException.Malformed if the table is truncated
      */
-    private static void huffman(ByteWriter out, int id, byte[] table) {
+    private static void huffman(ByteWriter out, int id, byte[] table) throws MediaException.Malformed {
         if (table.length < 16) {
             throw new MediaException.Malformed("truncated old-style JPEG Huffman table");
         }

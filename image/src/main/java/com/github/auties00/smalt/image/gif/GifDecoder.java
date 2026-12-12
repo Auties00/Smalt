@@ -151,7 +151,7 @@ public final class GifDecoder {
      * @return the decoded image
      */
     private static DecodedImage decodeWhole(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             var limits = options.limits();
             var reader = new GifReader(source, limits);

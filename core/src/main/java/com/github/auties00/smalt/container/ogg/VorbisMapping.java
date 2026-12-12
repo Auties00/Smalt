@@ -83,7 +83,8 @@ final class VorbisMapping extends OggMapping {
     }
 
     @Override
-    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata) {
+    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var type = index * 2 + 1;
         if (packet.length < 7 || (packet[0] & 0xFF) != type || !startsWith(packet, 1, "vorbis")) {
             throw new MediaException.Malformed("Vorbis header " + (index + 1) + " is invalid");
@@ -110,7 +111,8 @@ final class VorbisMapping extends OggMapping {
      * @param packet the header
      * @param limits the resource bounds
      */
-    private void parseIdentification(byte[] packet, MediaLimits limits) {
+    private void parseIdentification(byte[] packet, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (packet.length < 30) {
             throw new MediaException.Malformed("Vorbis identification header truncated");
         }
@@ -136,7 +138,7 @@ final class VorbisMapping extends OggMapping {
      *
      * @param packet the setup header
      */
-    private void parseSetup(byte[] packet) {
+    private void parseSetup(byte[] packet) throws MediaException.Malformed {
         if (channels == 0) {
             throw new MediaException.Malformed("Vorbis setup header before the identification header");
         }

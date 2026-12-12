@@ -41,35 +41,67 @@ public record HuffmanSpec(int[] bits, int[] values) {
      * Validates the counts and copies the arrays.
      *
      * @throws NullPointerException     if an array is {@code null}
-     * @throws MediaException.Malformed if {@code bits} does not have 17 entries, a count is
-     *                                  negative, the counts add up to more than 256, or
-     *                                  {@code values} does not hold exactly that many symbols
-     *                                  from 0 to 255
+     * @throws IllegalArgumentException if {@code bits} does not have 17 entries, a count is negative, the counts
+     *                                  add up to more than 256, or {@code values} does not hold exactly that many
+     *                                  symbols from 0 to 255
      */
     public HuffmanSpec {
         bits = bits.clone();
         values = values.clone();
+        var problem = problem(bits, values);
+        if (problem != null) {
+            throw new IllegalArgumentException(problem);
+        }
+    }
+
+    /**
+     * Returns the table a DHT segment of an input describes.
+     *
+     * @param bits   the code counts, as the record component
+     * @param values the symbols, as the record component
+     * @return the table
+     * @throws MediaException.Malformed if {@code bits} does not have 17 entries, a count is negative, the counts
+     *                                  add up to more than 256, or {@code values} does not hold exactly that many
+     *                                  symbols from 0 to 255
+     */
+    public static HuffmanSpec parse(int[] bits, int[] values) throws MediaException.Malformed {
+        var problem = problem(bits, values);
+        if (problem != null) {
+            throw new MediaException.Malformed(problem);
+        }
+        return new HuffmanSpec(bits, values);
+    }
+
+    /**
+     * Returns what makes counts and symbols an invalid table description.
+     *
+     * @param bits   the code counts
+     * @param values the symbols
+     * @return the problem, or {@code null} when they describe a table
+     */
+    private static String problem(int[] bits, int[] values) {
         if (bits.length != 17) {
-            throw new MediaException.Malformed("a Huffman table has 16 code-length counts, got " + (bits.length - 1));
+            return "a Huffman table has 16 code-length counts, got " + (bits.length - 1);
         }
         var total = 0;
         for (var length = 1; length <= 16; length++) {
             if (bits[length] < 0) {
-                throw new MediaException.Malformed("negative Huffman code count");
+                return "negative Huffman code count";
             }
             total += bits[length];
         }
         if (total > 256) {
-            throw new MediaException.Malformed("Huffman table declares " + total + " symbols, more than 256");
+            return "Huffman table declares " + total + " symbols, more than 256";
         }
         if (values.length != total) {
-            throw new MediaException.Malformed("Huffman table declares " + total + " symbols but has " + values.length);
+            return "Huffman table declares " + total + " symbols but has " + values.length;
         }
         for (var value : values) {
             if (value < 0 || value > 255) {
-                throw new MediaException.Malformed("Huffman symbol " + value + " is not a byte");
+                return "Huffman symbol " + value + " is not a byte";
             }
         }
+        return null;
     }
 
     /**
@@ -104,7 +136,7 @@ public record HuffmanSpec(int[] bits, int[] values) {
      * @throws MediaException.Malformed if the counts oversubscribe a code length, so that some
      *                                  code would not fit or would be all ones
      */
-    public int[] codes() {
+    public int[] codes() throws MediaException.Malformed {
         var lengths = lengths();
         var codes = new int[values.length];
         var code = 0;

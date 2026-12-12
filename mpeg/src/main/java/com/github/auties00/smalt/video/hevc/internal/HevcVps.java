@@ -438,7 +438,7 @@ public final class HevcVps {
      * @return the video parameter set
      * @throws MediaException.Malformed if a field is out of range or the payload is truncated
      */
-    public static HevcVps parse(H264BitReader reader) {
+    public static HevcVps parse(H264BitReader reader) throws MediaException.Malformed {
         var vps = new HevcVps();
         vps.raw = Arrays.copyOfRange(reader.data(), reader.bytePosition(), reader.end());
         vps.id = reader.readBits(4);
@@ -528,7 +528,8 @@ public final class HevcVps {
      * first one already filled
      * @throws MediaException.Malformed if a field is out of range
      */
-    private void parseExtension(H264BitReader reader, int maxLayersMinus1, int[] ptlProfile) {
+    private void parseExtension(H264BitReader reader, int maxLayersMinus1, int[] ptlProfile)
+            throws MediaException.Malformed {
         extension = true;
         var layers = maxLayers;
         var subLayersMinus1 = maxSubLayers - 1;
@@ -935,7 +936,7 @@ public final class HevcVps {
      * @param reader the reader, positioned at the syntax structure
      * @throws MediaException.Malformed if a field is out of range
      */
-    private void parseVui(H264BitReader reader) {
+    private void parseVui(H264BitReader reader) throws MediaException.Malformed {
         var picTypeAligned = reader.readFlag();
         var irapAligned = picTypeAligned || reader.readFlag();
         if (irapAligned) {
@@ -1020,7 +1021,7 @@ public final class HevcVps {
      * @param reader the reader, positioned at the syntax structure
      * @throws MediaException.Malformed if a field is out of range
      */
-    private void parseBspHrd(H264BitReader reader) {
+    private void parseBspHrd(H264BitReader reader) throws MediaException.Malformed {
         var numAdd = reader.readUe(1024, "vps_num_add_hrd_params");
         for (var i = numHrdParameters; i < numHrdParameters + numAdd; i++) {
             var common = i == 0 || reader.readFlag();
@@ -1068,7 +1069,7 @@ public final class HevcVps {
      * @param reader the reader, positioned at the syntax structure
      * @throws MediaException.Malformed if a field is out of range
      */
-    private void parse3dExtension(H264BitReader reader) {
+    private void parse3dExtension(H264BitReader reader) throws MediaException.Malformed {
         cpPrecision = reader.readUe(5, "cp_precision");
         for (var n = 1; n < viewOIdxList.length; n++) {
             var i = viewOIdxList[n];
@@ -1143,7 +1144,7 @@ public final class HevcVps {
      *
      * @param reader the reader, positioned at the syntax structure
      */
-    private void parseDpbSize(H264BitReader reader) {
+    private void parseDpbSize(H264BitReader reader) throws MediaException.Malformed {
         var numOls = olsIdxToLsIdx.length;
         maxDecPicBuffering = new int[numOls][][];
         maxNumReorder = new int[numOls][];
@@ -1197,7 +1198,7 @@ public final class HevcVps {
      * @return the structure
      * @throws MediaException.Malformed if a field is out of range
      */
-    private static RepFormat parseRepFormat(H264BitReader reader, RepFormat previous) {
+    private static RepFormat parseRepFormat(H264BitReader reader, RepFormat previous) throws MediaException.Malformed {
         var width = reader.readBits(16);
         var height = reader.readBits(16);
         int chroma;

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.io.FourCc;
 
@@ -90,7 +91,7 @@ public record TrackGroup(String type, long id, byte[] data) {
      * @param trgr the payload
      * @return the groups, in box order
      */
-    static List<TrackGroup> parseAll(BoxCursor trgr) {
+    static List<TrackGroup> parseAll(BoxCursor trgr) throws MediaException.Malformed {
         var groups = new ArrayList<TrackGroup>();
         while (trgr.hasBox()) {
             var box = trgr.nextBox();

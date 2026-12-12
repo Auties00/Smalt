@@ -214,7 +214,8 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public DtsFramesDemuxer(MediaSource source, long dataStart, long dataEnd, MediaLimits limits,
-                            ContainerFormat format) throws IOException, InterruptedException {
+                            ContainerFormat format) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.format = format;
         this.limits = limits;
         this.source = source;
@@ -469,7 +470,8 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a frame needs a larger buffer than the limits allow
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private int measure() throws IOException, InterruptedException {
+    private int measure() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         while (position < end) {
             var available = fill(position);
             var at = (int) (position - bufferStart);
@@ -522,7 +524,7 @@ public final class DtsFramesDemuxer implements Demuxer {
      * Walks the frames of the data, counting the samples and indexing every sixteenth frame; a frame that is not
      * valid ends the walk.
      */
-    private void walk() throws IOException, InterruptedException {
+    private void walk() throws IOException, MediaException.LimitExceeded, InterruptedException {
         var walkIndex = new SeekIndex();
         position = first;
         var time = 0L;
@@ -588,7 +590,7 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException.LimitExceeded, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("DTS in a WAVE file of unknown size cannot seek");
         }
@@ -609,7 +611,8 @@ public final class DtsFramesDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         while (true) {
             var length = measure();
             if (length < 0) {

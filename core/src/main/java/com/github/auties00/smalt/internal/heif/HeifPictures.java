@@ -45,7 +45,8 @@ public final class HeifPictures {
      * @param height the height of the rectangle, in pixels
      * @return the cropped picture
      */
-    public static Picture crop(Picture picture, int x, int y, int width, int height) {
+    public static Picture crop(Picture picture, int x, int y, int width, int height)
+            throws MediaException.CapacityExceeded {
         return crop(picture, x, y, width, height, false);
     }
 
@@ -61,7 +62,8 @@ public final class HeifPictures {
      * @param height the height of the rectangle, in pixels
      * @return the cropped picture
      */
-    public static Picture cropToFullChroma(Picture picture, int x, int y, int width, int height) {
+    public static Picture cropToFullChroma(Picture picture, int x, int y, int width, int height)
+            throws MediaException.CapacityExceeded {
         return crop(picture, x, y, width, height, true);
     }
 
@@ -77,7 +79,8 @@ public final class HeifPictures {
      * boundary
      * @return the cropped picture
      */
-    private static Picture crop(Picture picture, int x, int y, int width, int height, boolean fullChroma) {
+    private static Picture crop(Picture picture, int x, int y, int width, int height, boolean fullChroma)
+            throws MediaException.CapacityExceeded {
         return switch (picture) {
             case YuvPicture yuv -> crop(yuv, x, y, width, height, fullChroma);
             case Yuv16Picture yuv -> crop(yuv, x, y, width, height, fullChroma);
@@ -241,7 +244,9 @@ public final class HeifPictures {
      * @return the resampled picture, whose luma is the alpha plane
      * @throws MediaException.Malformed if the picture is not planar
      */
-    public static Picture resampleAlpha(Picture alpha, int width, int height) {
+    public static Picture resampleAlpha(Picture alpha, int width, int height)
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                   MediaException.CapacityExceeded {
         if (alpha.width() == width && alpha.height() == height) {
             return alpha;
         }
@@ -322,7 +327,8 @@ public final class HeifPictures {
      * @return the straight-alpha picture: an {@link RgbaPicture} for an 8-bit picture, an
      * {@link Rgba16Picture} for a 16-bit one
      */
-    public static Picture unpremultiply(Picture picture) {
+    public static Picture unpremultiply(Picture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return switch (picture) {
             case Yuv16Picture _, Rgba16Picture _ -> unpremultiply(ImageOps.toRgba16(picture));
             default -> unpremultiply(ImageOps.toRgba(picture));
@@ -390,7 +396,8 @@ public final class HeifPictures {
      * @param h the region height
      * @return the canvas, promoted to 16 bits when it was 8-bit and the input is deeper
      */
-    public static Picture place(Picture canvas, Picture picture, int x, int y, int w, int h) {
+    public static Picture place(Picture canvas, Picture picture, int x, int y, int w, int h)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (canvas instanceof RgbaPicture narrow && isDeep(picture)) {
             canvas = ImageOps.toSixteenBit(narrow);
         }

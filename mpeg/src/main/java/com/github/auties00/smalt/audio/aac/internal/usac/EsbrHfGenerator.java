@@ -78,7 +78,7 @@ final class EsbrHfGenerator {
     void generate(float[][] sourceReal, float[][] sourceImag, int sourceBase, float[][] transposedReal,
                   float[][] transposedImag, int transposedBase, boolean harmonic, EsbrFrame frame,
                   EsbrFrequencies bands, int sampleRate, float[][] targetReal, float[][] targetImag, int targetBase,
-                  boolean sbr41) {
+                  boolean sbr41) throws MediaException.Malformed {
         var frameInfo = frame.frameInfo;
         var master = bands.master;
         var numMaster = bands.masterBands;

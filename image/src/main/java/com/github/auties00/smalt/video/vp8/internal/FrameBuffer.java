@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.plane.Planes;
@@ -94,15 +95,15 @@ final class FrameBuffer {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if a plane exceeds the
      *                                                                        allocation limit
      */
-    FrameBuffer(int mbCols, int mbRows, MediaLimits limits) {
+    FrameBuffer(int mbCols, int mbRows, MediaLimits limits) throws MediaException.LimitExceeded {
         this.width16 = mbCols * 16;
         this.height16 = mbRows * 16;
         this.yStride = width16 + 2 * LUMA_BORDER;
         this.uvStride = width16 / 2 + 2 * CHROMA_BORDER;
         var ySize = (long) yStride * (height16 + 2 * LUMA_BORDER);
         var uvSize = (long) uvStride * (height16 / 2 + 2 * CHROMA_BORDER);
-        LimitChecks.checkAllocation(limits, ySize);
-        LimitChecks.checkAllocation(limits, uvSize);
+        LimitChecks.checkAllocationLimits(limits, ySize);
+        LimitChecks.checkAllocationLimits(limits, uvSize);
         this.y = new byte[(int) ySize];
         this.u = new byte[(int) uvSize];
         this.v = new byte[(int) uvSize];

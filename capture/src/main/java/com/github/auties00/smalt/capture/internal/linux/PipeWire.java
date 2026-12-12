@@ -854,7 +854,7 @@ final class PipeWire {
      * @return the method's address and the object to pass first
      * @throws CaptureException.Unsupported if the implementation has no such method
      */
-    private static MemorySegment[] method(MemorySegment object, long offset) {
+    private static MemorySegment[] method(MemorySegment object, long offset) throws CaptureException.Unsupported {
         var iface = object.reinterpret(SPA_INTERFACE.byteSize());
         var funcs = iface.get(ADDRESS, SPA_INTERFACE.byteOffset(groupElement("funcs")));
         var data = iface.get(ADDRESS, SPA_INTERFACE.byteOffset(groupElement("data")));
@@ -876,7 +876,8 @@ final class PipeWire {
      * @param events the events, alive as long as the object
      * @param data the value the events receive first
      */
-    static void addListener(MemorySegment object, long offset, MemorySegment hook, MemorySegment events, MemorySegment data) {
+    static void addListener(MemorySegment object, long offset, MemorySegment hook, MemorySegment events, MemorySegment data)
+            throws CaptureException.Unsupported {
         var method = method(object, offset);
         try {
             var ignored = (int) ADD_LISTENER.invokeExact(method[0], method[1], hook, events, data);
@@ -890,7 +891,7 @@ final class PipeWire {
      *
      * @return the sequence number the {@code done} event will carry
      */
-    static int sync(MemorySegment core) {
+    static int sync(MemorySegment core) throws CaptureException.Unsupported {
         var method = method(core, CORE_SYNC);
         try {
             return (int) SYNC.invokeExact(method[0], method[1], ID_CORE, 0);
@@ -904,7 +905,7 @@ final class PipeWire {
      *
      * @return the registry proxy, or {@link MemorySegment#NULL}
      */
-    static MemorySegment registry(MemorySegment core) {
+    static MemorySegment registry(MemorySegment core) throws CaptureException.Unsupported {
         var method = method(core, CORE_GET_REGISTRY);
         try {
             return (MemorySegment) GET_REGISTRY.invokeExact(method[0], method[1], VERSION_REGISTRY, 0L);
@@ -919,7 +920,7 @@ final class PipeWire {
      * @param id the node's global id
      * @return the node proxy, or {@link MemorySegment#NULL}
      */
-    static MemorySegment bindNode(MemorySegment registry, int id) {
+    static MemorySegment bindNode(MemorySegment registry, int id) throws CaptureException.Unsupported {
         var method = method(registry, REGISTRY_BIND);
         try (var arena = Arena.ofConfined()) {
             return (MemorySegment) BIND.invokeExact(method[0], method[1], id, arena.allocateFrom(TYPE_NODE), VERSION_NODE, 0L);
@@ -934,7 +935,7 @@ final class PipeWire {
      * @param id the parameter id, such as {@code SPA_PARAM_EnumFormat}
      * @return the sequence number, or a negative error
      */
-    static int enumParams(MemorySegment node, int id) {
+    static int enumParams(MemorySegment node, int id) throws CaptureException.Unsupported {
         var method = method(node, NODE_ENUM_PARAMS);
         try {
             return (int) ENUM_PARAMS.invokeExact(method[0], method[1], 0, id, 0, -1, MemorySegment.NULL);

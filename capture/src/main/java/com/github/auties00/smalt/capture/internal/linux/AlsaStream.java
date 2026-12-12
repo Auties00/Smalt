@@ -147,7 +147,8 @@ final class AlsaStream implements DeviceEngine, Runnable {
      * @throws CaptureException.Unsupported if the device accepts no encoding at the format
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
+    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return start(new AlsaStream(false, device, options)).captureSession;
     }
 
@@ -160,7 +161,8 @@ final class AlsaStream implements DeviceEngine, Runnable {
      * @throws CaptureException.Unsupported if the device accepts no encoding at the format
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return start(new AlsaStream(true, device, options)).playbackSession;
     }
 
@@ -171,7 +173,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
      * @throws CaptureException if opening fails or times out
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    private static AlsaStream start(AlsaStream stream) throws InterruptedException {
+    private static AlsaStream start(AlsaStream stream) throws CaptureException, InterruptedException {
         stream.pump.start(stream);
         stream.pump.awaitOpen(OPEN_TIMEOUT, "the audio device " + stream.device.name(), stream::stop);
         return stream;
@@ -239,7 +241,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
      * @throws CaptureException if the PCM cannot be opened
      * @throws CaptureException.Unsupported if the PCM accepts no encoding at the format
      */
-    private void openPcm(Arena arena) {
+    private void openPcm(Arena arena) throws CaptureException {
         var nativeFormat = device.formats().isEmpty() ? null : device.formats().getFirst();
         plan = StreamPlan.resolve(options, nativeFormat == null ? DEFAULT_RATE : nativeFormat.sampleRate(),
                 nativeFormat == null ? DEFAULT_CHANNELS : nativeFormat.channels());
@@ -287,7 +289,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
      *
      * @param arena the arena of the stream thread
      */
-    private void capture(Arena arena) {
+    private void capture(Arena arena) throws CaptureException {
         var session = captureSession;
         var channels = plan.channels();
         var frameBytes = (long) channels * sampleFormat.bytes();
@@ -322,7 +324,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
      *
      * @param arena the arena of the stream thread
      */
-    private void play(Arena arena) {
+    private void play(Arena arena) throws CaptureException {
         var session = playbackSession;
         var channels = plan.channels();
         var frameBytes = (long) channels * sampleFormat.bytes();
@@ -365,7 +367,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
      * @param error the negative error
      * @throws CaptureException if the error cannot be recovered
      */
-    private void recover(int error) {
+    private void recover(int error) throws CaptureException {
         if (error == Alsa.EINTR || error == Alsa.EAGAIN) {
             return;
         }

@@ -78,7 +78,8 @@ public final class ImageQuantization {
      * @param options the palette size, algorithm and dithering
      * @return the quantized image
      */
-    private static QuantizedImage quantize(RgbaPicture rgba, QuantizeOptions options) {
+    private static QuantizedImage quantize(RgbaPicture rgba, QuantizeOptions options)
+            throws MediaException.CapacityExceeded {
         var width = rgba.width();
         var height = rgba.height();
         var count = (long) width * height;

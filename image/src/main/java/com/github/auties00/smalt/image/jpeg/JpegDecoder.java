@@ -543,7 +543,8 @@ public final class JpegDecoder {
      * @param limits the bounds of the XMP packets
      * @return the images
      */
-    private static List<Listed> listed(byte[] data, MediaLimits limits) throws IOException, InterruptedException {
+    private static List<Listed> listed(byte[] data, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         var result = new ArrayList<Listed>();
         for (var secondary : UltraHdr.secondaries(data, limits)) {
             var image = secondary.image();
@@ -592,7 +593,7 @@ public final class JpegDecoder {
      * @throws IllegalArgumentException if the region does not lie inside the image
      */
     private static DecodedImage decodeRegion(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
-                                             Region region) {
+                                             Region region) throws MediaException {
         var whole = options.toBuilder().wholeImage().build();
         if (!reader.windowable() || frame.height() == 0) {
             // the size of a frame whose height a DNL segment gives is known once decoded
@@ -623,7 +624,7 @@ public final class JpegDecoder {
      * @return the decoded image, or the window, without its pixel density
      */
     private static DecodedImage decodeImage(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
-                                            Region rectangle) {
+                                            Region rectangle) throws MediaException {
         var reversible = LosslessOutput.reversibleRgb(reader);
         var colorSpace = reversible ? JpegColorSpace.RGB : reader.colorSpace();
         if (colorSpace == JpegColorSpace.UNKNOWN) {
@@ -695,7 +696,8 @@ public final class JpegDecoder {
      * @param rectangle the rectangle of the reduced picture whose MCUs decode, or {@code null} for all of them
      * @return the decoded image
      */
-    private static DecodedImage decodeChannels(JpegReader reader, ImageDecoderOptions options, Region rectangle) {
+    private static DecodedImage decodeChannels(JpegReader reader, ImageDecoderOptions options, Region rectangle)
+            throws MediaException {
         var frame = reader.frame();
         var count = frame.components().size();
         var limits = options.limits();
@@ -761,7 +763,7 @@ public final class JpegDecoder {
      * @return the names of its colorant table, or empty names when it has none of {@code count} colorants or a
      * damaged one
      */
-    private static List<String> inkNames(ColorProfile profile, int count) {
+    private static List<String> inkNames(ColorProfile profile, int count) throws MediaException {
         List<Colorant> colorants;
         try {
             colorants = profile.colorants();
@@ -784,7 +786,7 @@ public final class JpegDecoder {
      * @param profile the embedded profile, or {@code null}
      * @return the layout
      */
-    private static PixelLayout channelLayout(int count, ColorProfile profile) {
+    private static PixelLayout channelLayout(int count, ColorProfile profile) throws MediaException {
         if (profile == null) {
             return JpegOutput.rawLayout(count);
         }
@@ -844,7 +846,8 @@ public final class JpegDecoder {
      * @return the picture of the {@link PixelLayout#CMYK} layout
      */
     private static Channel8Picture keptCmyk(JpegPlanes planes, JpegColorSpace colorSpace, boolean inverted,
-                                            MediaLimits limits) {
+                                            MediaLimits limits) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded {
         var samples = JpegOutput.toCmyk(planes, colorSpace, limits);
         if (inverted) {
             for (var i = 0; i < samples.length; i++) {
@@ -876,7 +879,7 @@ public final class JpegDecoder {
      * @return the opaque sRGB picture, or {@code null} when there is no usable CMYK profile
      */
     private static RgbaPicture cmykToSrgb(JpegPlanes planes, JpegColorSpace colorSpace, boolean inverted, byte[] icc,
-                                          MediaLimits limits) {
+                                          MediaLimits limits) throws MediaException {
         if (icc == null) {
             return null;
         }

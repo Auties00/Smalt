@@ -337,7 +337,7 @@ final class CoefficientWriter {
      * @throws MediaException.Malformed if a coefficient is too large for the precision
      */
     byte[] write(Header header, List<MarkerSegment> markers, boolean progressive, boolean arithmetic,
-                 boolean optimize, boolean ycbcr) {
+                 boolean optimize, boolean ycbcr) throws MediaException.Malformed {
         var interleave = interleavable();
         var scans = progressive ? progressiveScript(components.length, ycbcr, interleave)
                 : sequentialScans(interleave);
@@ -375,7 +375,7 @@ final class CoefficientWriter {
      * @throws MediaException.Malformed if a coefficient is too large for the precision
      */
     byte[] write(Header header, List<MarkerSegment> markers, List<Scan> scans, boolean progressive,
-                 boolean arithmetic, boolean optimize) {
+                 boolean arithmetic, boolean optimize) throws MediaException.Malformed {
         this.arithmetic = arithmetic;
         if (arithmetic) {
             coder = new ArithmeticEncoder(out);
@@ -622,7 +622,7 @@ final class CoefficientWriter {
      *
      * @param scan the scan being written
      */
-    private void writeScanHeader(Scan scan) {
+    private void writeScanHeader(Scan scan) throws MediaException.Malformed {
         if (arithmetic) {
             writeConditioning(scan);
         } else {
@@ -700,7 +700,7 @@ final class CoefficientWriter {
      * @param slot the table slot
      * @param ac whether the table is an AC table
      */
-    private void writeHuffmanTable(int slot, boolean ac) {
+    private void writeHuffmanTable(int slot, boolean ac) throws MediaException.Malformed {
         var sent = ac ? acSent : dcSent;
         if (sent[slot]) {
             return;
@@ -719,7 +719,7 @@ final class CoefficientWriter {
      * @param scan the scan being written
      * @param progressive whether the file is progressive
      */
-    private void gatherPass(Scan scan, boolean progressive) {
+    private void gatherPass(Scan scan, boolean progressive) throws MediaException.Malformed {
         gather = true;
         for (var counts : dcCounts) {
             Arrays.fill(counts, 0);
@@ -777,7 +777,7 @@ final class CoefficientWriter {
      * @param scan the scan being written
      * @param progressive whether the file is progressive
      */
-    private void outputPass(Scan scan, boolean progressive) {
+    private void outputPass(Scan scan, boolean progressive) throws MediaException.Malformed {
         if (arithmetic) {
             startArithmetic(scan, progressive);
             encodeScan(scan, progressive);
@@ -825,7 +825,7 @@ final class CoefficientWriter {
      * @param scan the scan being written
      * @param progressive whether the file is progressive
      */
-    private void encodeScan(Scan scan, boolean progressive) {
+    private void encodeScan(Scan scan, boolean progressive) throws MediaException.Malformed {
         Arrays.fill(lastDc, 0);
         eobRun = 0;
         bufferedBits = 0;
@@ -913,7 +913,7 @@ final class CoefficientWriter {
      * @param progressive whether the file is progressive
      * @param blocks the number of blocks in the MCU
      */
-    private void encodeMcu(Scan scan, boolean progressive, int blocks) {
+    private void encodeMcu(Scan scan, boolean progressive, int blocks) throws MediaException.Malformed {
         if (arithmetic) {
             encodeArithmeticMcu(scan, progressive, blocks);
             return;
@@ -971,7 +971,7 @@ final class CoefficientWriter {
      * @param progressive whether the file is progressive
      * @param blocks the number of blocks in the MCU
      */
-    private void encodeArithmeticMcu(Scan scan, boolean progressive, int blocks) {
+    private void encodeArithmeticMcu(Scan scan, boolean progressive, int blocks) throws MediaException.Malformed {
         if (restartInterval != 0) {
             if (restartsToGo == 0) {
                 coder.finish();
@@ -1043,7 +1043,8 @@ final class CoefficientWriter {
      * @param se the last coefficient of the band
      * @param al the point transform
      */
-    private void arithmeticAc(short[] data, int base, int slot, int ss, int se, int al) {
+    private void arithmeticAc(short[] data, int base, int slot, int ss, int se, int al)
+            throws MediaException.Malformed {
         var stats = acStats[slot];
         var end = se;
         for (; end > 0; end--) {
@@ -1148,7 +1149,8 @@ final class CoefficientWriter {
      * @param component the block's component
      * @param member the component's position in the scan
      */
-    private void sequentialBlock(short[] data, int base, Component component, int member) {
+    private void sequentialBlock(short[] data, int base, Component component, int member)
+            throws MediaException.Malformed {
         var difference = data[base] - lastDc[member];
         lastDc[member] = data[base];
         var magnitude = Math.abs(difference);
@@ -1194,7 +1196,8 @@ final class CoefficientWriter {
      * @param member the component's position in the scan
      * @param al the point transform
      */
-    private void dcFirst(short[] data, int base, Component component, int member, int al) {
+    private void dcFirst(short[] data, int base, Component component, int member, int al)
+            throws MediaException.Malformed {
         var shifted = data[base] >> al;
         var difference = shifted - lastDc[member];
         lastDc[member] = shifted;
@@ -1215,7 +1218,7 @@ final class CoefficientWriter {
      * @param base the index of the block's first coefficient
      * @param scan the scan being written
      */
-    private void acFirst(short[] data, int base, Scan scan) {
+    private void acFirst(short[] data, int base, Scan scan) throws MediaException.Malformed {
         var table = components[scan.components[0]].acTable;
         var run = 0;
         var pendingEob = true;
@@ -1260,7 +1263,7 @@ final class CoefficientWriter {
      * @param base the index of the block's first coefficient
      * @param scan the scan being written
      */
-    private void acRefine(short[] data, int base, Scan scan) {
+    private void acRefine(short[] data, int base, Scan scan) throws MediaException.Malformed {
         var table = components[scan.components[0]].acTable;
         var length = scan.se - scan.ss + 1;
         var magnitudes = new int[length];
@@ -1315,7 +1318,7 @@ final class CoefficientWriter {
      *
      * @param scan the scan being written
      */
-    private void emitEobRun(Scan scan) {
+    private void emitEobRun(Scan scan) throws MediaException.Malformed {
         if (eobRun <= 0) {
             return;
         }
@@ -1353,7 +1356,7 @@ final class CoefficientWriter {
      * @param slot the table slot
      * @param symbol the Huffman symbol
      */
-    private void emitDc(int slot, int symbol) {
+    private void emitDc(int slot, int symbol) throws MediaException.Malformed {
         if (gather) {
             dcCounts[slot][symbol]++;
             return;
@@ -1372,7 +1375,7 @@ final class CoefficientWriter {
      * @param slot the table slot
      * @param symbol the Huffman symbol
      */
-    private void emitAc(int slot, int symbol) {
+    private void emitAc(int slot, int symbol) throws MediaException.Malformed {
         if (gather) {
             acCounts[slot][symbol]++;
             return;

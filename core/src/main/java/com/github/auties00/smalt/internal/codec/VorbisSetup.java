@@ -27,7 +27,7 @@ public final class VorbisSetup {
      * @return whether each mode uses the long block, by mode number
      * @throws MediaException.Malformed if the setup header is not valid
      */
-    public static boolean[] modeBlockFlags(byte[] packet, int channels) {
+    public static boolean[] modeBlockFlags(byte[] packet, int channels) throws MediaException.Malformed {
         if (packet.length < 7) {
             throw new MediaException.Malformed("Vorbis setup header truncated");
         }
@@ -74,7 +74,7 @@ public final class VorbisSetup {
      *
      * @param reader the setup header reader
      */
-    private static void skipCodebook(LsbBitReader reader) {
+    private static void skipCodebook(LsbBitReader reader) throws MediaException.Malformed {
         if (reader.read(24) != 0x564342) {
             throw new MediaException.Malformed("invalid Vorbis codebook sync pattern");
         }
@@ -168,7 +168,7 @@ public final class VorbisSetup {
      *
      * @param reader the setup header reader
      */
-    private static void skipFloor(LsbBitReader reader) {
+    private static void skipFloor(LsbBitReader reader) throws MediaException.Malformed {
         var type = reader.read(16);
         if (type == 0) {
             reader.read(8);
@@ -216,7 +216,7 @@ public final class VorbisSetup {
      *
      * @param reader the setup header reader
      */
-    private static void skipResidue(LsbBitReader reader) {
+    private static void skipResidue(LsbBitReader reader) throws MediaException.Malformed {
         var type = reader.read(16);
         if (type > 2) {
             throw new MediaException.Malformed("invalid Vorbis residue type " + type);
@@ -243,7 +243,7 @@ public final class VorbisSetup {
      * @param reader the setup header reader
      * @param channels the channel count
      */
-    private static void skipMapping(LsbBitReader reader, int channels) {
+    private static void skipMapping(LsbBitReader reader, int channels) throws MediaException.Malformed {
         if (reader.read(16) != 0) {
             throw new MediaException.Malformed("invalid Vorbis mapping type");
         }
@@ -266,7 +266,7 @@ public final class VorbisSetup {
      *
      * @param reader the setup header reader
      */
-    private static void checkRemaining(LsbBitReader reader) {
+    private static void checkRemaining(LsbBitReader reader) throws MediaException.Malformed {
         if (reader.bitsLeft() < 0) {
             throw new MediaException.Malformed("Vorbis setup header truncated");
         }

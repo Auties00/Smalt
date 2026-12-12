@@ -182,7 +182,8 @@ public final class HeifFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #parse(MediaSource, MediaLimits, boolean)
      */
-    public static HeifFile parse(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    public static HeifFile parse(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         return parse(source, limits, true);
     }
 
@@ -209,6 +210,7 @@ public final class HeifFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict) throws IOException,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         return parse(source, limits, strict, DataReferenceResolver.none());
     }
@@ -232,7 +234,8 @@ public final class HeifFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict, DataReferenceResolver resolver)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                   MediaException.LimitExceeded, InterruptedException {
         var header = new byte[16];
         var size = source.size();
         long position = 0;
@@ -392,7 +395,8 @@ public final class HeifFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static byte[] readPayload(MediaSource source, long size, String box, long offset, long length,
-                              MediaLimits limits) throws IOException, InterruptedException {
+                              MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         LimitChecks.checkAllocation(limits, length);
         if (size >= 0) {
             if (length > size - offset) {
@@ -432,7 +436,8 @@ public final class HeifFile {
      * @return the parsed file
      */
     private static HeifFile parseMeta(String majorBrand, List<String> brands, byte[] meta, long movieOffset,
-                                      long movieSize, boolean strict, DataReferenceResolver resolver) {
+                                      long movieSize, boolean strict, DataReferenceResolver resolver)
+            throws MediaException.Malformed {
         var box = BoxCursor.strict(meta, FourCc.of("meta"));
         if ((box.fullBoxHeader() >>> 24) != 0) {
             throw new MediaException.Malformed("heif: unsupported meta box version");
@@ -511,7 +516,7 @@ public final class HeifFile {
      * @throws MediaException.Malformed in a strict parse, if a group is truncated, declares more
      * entities than its box holds, names an entity twice or reuses the identifier of another group
      */
-    private static List<EntityGroup> parseGroups(BoxCursor grpl, boolean strict) {
+    private static List<EntityGroup> parseGroups(BoxCursor grpl, boolean strict) throws MediaException.Malformed {
         var groups = new ArrayList<EntityGroup>();
         try {
             parseGroups(grpl, strict, groups);
@@ -534,7 +539,8 @@ public final class HeifFile {
      * box holds, or, in a strict parse, names an entity twice or reuses the identifier of another
      * group
      */
-    private static void parseGroups(BoxCursor grpl, boolean strict, List<EntityGroup> groups) {
+    private static void parseGroups(BoxCursor grpl, boolean strict, List<EntityGroup> groups)
+            throws MediaException.Malformed {
         var groupIds = new HashSet<Long>();
         while (grpl.hasBox()) {
             var group = grpl.nextBox();
@@ -582,7 +588,7 @@ public final class HeifFile {
      * @return {@code child}
      * @throws MediaException.Malformed if {@code previous} is not {@code null}
      */
-    private static BoxCursor unique(BoxCursor previous, BoxCursor child) {
+    private static BoxCursor unique(BoxCursor previous, BoxCursor child) throws MediaException.Malformed {
         if (previous != null) {
             throw new MediaException.Malformed("heif: duplicate " + FourCc.toString(child.type()) + " box in meta");
         }
@@ -596,7 +602,7 @@ public final class HeifFile {
      * @param wide whether the identifier has 32 bits
      * @return the identifier
      */
-    private static int itemId(BoxCursor box, boolean wide) {
+    private static int itemId(BoxCursor box, boolean wide) throws MediaException.Malformed {
         var id = wide ? box.u32() : box.u16();
         if (id == 0 || id > Integer.MAX_VALUE) {
             throw new MediaException.Malformed("heif: invalid item identifier " + id + " in box '"
@@ -611,7 +617,7 @@ public final class HeifFile {
      * @param iinf the cursor over the {@code iinf} payload
      * @param items receives the items
      */
-    private static void parseItemInfo(BoxCursor iinf, Map<Integer, HeifItem> items) {
+    private static void parseItemInfo(BoxCursor iinf, Map<Integer, HeifItem> items) throws MediaException.Malformed {
         var version = iinf.fullBoxHeader() >>> 24;
         long count = switch (version) {
             case 0 -> iinf.u16();
@@ -651,7 +657,8 @@ public final class HeifFile {
      * @param iloc the cursor over the {@code iloc} payload
      * @param items the items to locate
      */
-    private static void parseItemLocations(BoxCursor iloc, Map<Integer, HeifItem> items) {
+    private static void parseItemLocations(BoxCursor iloc, Map<Integer, HeifItem> items)
+            throws MediaException.Malformed {
         var version = iloc.fullBoxHeader() >>> 24;
         if (version > 2) {
             throw new MediaException.Malformed("heif: unsupported iloc version " + version);
@@ -720,7 +727,8 @@ public final class HeifFile {
      * @param items the items to associate properties with
      * @param strict whether to enforce the rules on essential properties
      */
-    private static void parseItemProperties(BoxCursor iprp, Map<Integer, HeifItem> items, boolean strict) {
+    private static void parseItemProperties(BoxCursor iprp, Map<Integer, HeifItem> items, boolean strict)
+            throws MediaException.Malformed {
         if (!iprp.hasBox()) {
             throw new MediaException.Malformed("heif: the iprp box is empty");
         }
@@ -799,7 +807,8 @@ public final class HeifFile {
      * @param items the items that make the references
      * @param strict whether to reject a {@code dimg} reference that names an input twice
      */
-    private static void parseItemReferences(BoxCursor iref, Map<Integer, HeifItem> items, boolean strict) {
+    private static void parseItemReferences(BoxCursor iref, Map<Integer, HeifItem> items, boolean strict)
+            throws MediaException.Malformed {
         var version = iref.fullBoxHeader() >>> 24;
         if (version > 1) {
             return;
@@ -1035,7 +1044,7 @@ public final class HeifFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         return readItem(source, item, limits, new Construction());
     }
 
@@ -1055,7 +1064,7 @@ public final class HeifFile {
          * @throws MediaException.Malformed if the item is constructed from itself
          * @throws MediaException.LimitExceeded if the items nest too deeply, or hold too many extents or bytes together
          */
-        void enter(HeifItem item, MediaLimits limits) {
+        void enter(HeifItem item, MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
             if (!path.add(item.id())) {
                 throw new MediaException.Malformed("heif: item " + item.id() + " is constructed from itself");
             }
@@ -1085,7 +1094,8 @@ public final class HeifFile {
      * @return the data
      */
     private byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits, Construction construction)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                   InterruptedException {
         if (!item.located) {
             throw new MediaException.Malformed("heif: item " + item.id() + " has no location");
         }
@@ -1144,7 +1154,7 @@ public final class HeifFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private byte[] readReferencedItem(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var index = item.dataReferenceIndex;
         var dataReferences = dataReferences();
         if (index > dataReferences.size()) {
@@ -1174,7 +1184,7 @@ public final class HeifFile {
      * @return the entries, empty when the {@code meta} box has no {@code dinf} or its {@code dinf} no {@code dref}
      * @throws MediaException.Malformed if the {@code dref} box is damaged
      */
-    private List<DataReferences.Entry> dataReferences() {
+    private List<DataReferences.Entry> dataReferences() throws MediaException.Malformed {
         if (dataInformation == null) {
             return List.of();
         }
@@ -1197,7 +1207,7 @@ public final class HeifFile {
      * @param item the item to check
      * @throws MediaException.Malformed if an extent lies outside its source
      */
-    private void checkExtents(MediaSource source, HeifItem item) {
+    private void checkExtents(MediaSource source, HeifItem item) throws MediaException.Malformed {
         var targets = item.constructionMethod == 2 ? item.references("iloc") : null;
         for (var e = 0; e < item.extentOffsets.length; e++) {
             long size;
@@ -1229,7 +1239,8 @@ public final class HeifFile {
      * @param item the item, for error messages
      * @param what the name of the buffer, for error messages
      */
-    private static void copyRange(byte[] buffer, long offset, byte[] target, int at, int length, HeifItem item, String what) {
+    private static void copyRange(byte[] buffer, long offset, byte[] target, int at, int length, HeifItem item, String what)
+            throws MediaException.Malformed {
         if (offset < 0 || offset > buffer.length || length > buffer.length - offset) {
             throw new MediaException.Malformed("heif: an extent of item " + item.id() + " lies outside " + what);
         }
@@ -1302,7 +1313,8 @@ public final class HeifFile {
      * @throws MediaException.Malformed if the compressed data is corrupt or truncated
      * @throws MediaException.LimitExceeded if the decoded data exceeds the limits
      */
-    static byte[] decodeContent(byte[] data, String encoding, MediaLimits limits) {
+    static byte[] decodeContent(byte[] data, String encoding, MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Malformed {
         return switch (encoding.trim().toLowerCase(Locale.ROOT)) {
             case "", "identity" -> data;
             case "deflate" -> {
@@ -1322,7 +1334,7 @@ public final class HeifFile {
      * @return the offset of the deflate stream
      * @throws MediaException.Malformed if the header is invalid or truncated
      */
-    private static int gzipHeaderLength(byte[] data) {
+    private static int gzipHeaderLength(byte[] data) throws MediaException.Malformed {
         if (data.length < 10 || (data[0] & 0xFF) != 0x1F || (data[1] & 0xFF) != 0x8B || data[2] != 8) {
             throw new MediaException.Malformed("heif: invalid gzip header");
         }
@@ -1361,7 +1373,8 @@ public final class HeifFile {
      * @param limits the bound of the inflated size
      * @return the inflated bytes
      */
-    private static byte[] inflate(byte[] data, int offset, int end, boolean raw, MediaLimits limits) {
+    private static byte[] inflate(byte[] data, int offset, int end, boolean raw, MediaLimits limits)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         var inflater = new Inflater(raw);
         try {
             inflater.setInput(data, offset, end - offset);

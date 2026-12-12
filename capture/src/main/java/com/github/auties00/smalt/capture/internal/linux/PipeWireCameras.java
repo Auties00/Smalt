@@ -56,7 +56,7 @@ final class PipeWireCameras {
      * @throws CaptureException.AccessDenied if the user denies the camera
      * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static PipeWireGraph connect() throws InterruptedException {
+    static PipeWireGraph connect() throws CaptureException, InterruptedException {
         if (!PipeWire.graphAvailable()) {
             return null;
         }
@@ -144,7 +144,8 @@ final class PipeWireCameras {
      * @return the camera
      * @throws CaptureException.DeviceFailure if a parameter is malformed
      */
-    static CaptureDevice.Camera camera(PipeWireGraph.Node node, List<byte[]> params) {
+    static CaptureDevice.Camera camera(PipeWireGraph.Node node, List<byte[]> params)
+            throws CaptureException.DeviceFailure {
         var properties = node.properties();
         return new CaptureDevice.Camera(PREFIX + properties.get("node.name"), PipeWireCameraFormats.name(properties),
                 PipeWireCameraFormats.modes(PipeWireCameraFormats.offers(params)), PipeWireCameraFormats.position(properties));

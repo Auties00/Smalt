@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.gainmap;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.PixelLayout;
@@ -58,7 +59,8 @@ public final class AppleGainMaps {
      * @return the gain map, or empty when no packet holds {@code HDRGainMap:HDRGainMapVersion} or the headroom
      * is unknown
      */
-    public static Optional<GainMap> convert(Picture image, byte[] exif, List<XmpPacket> xmp) {
+    public static Optional<GainMap> convert(Picture image, byte[] exif, List<XmpPacket> xmp)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var declared = false;
         var declaredHeadroom = OptionalDouble.empty();
         for (var packet : xmp) {
@@ -97,7 +99,8 @@ public final class AppleGainMaps {
      * @param headroom the linear headroom, at least 1
      * @return the gain map
      */
-    public static GainMap convert(Picture image, double headroom) {
+    public static GainMap convert(Picture image, double headroom) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         var stops = StrictMath.log(headroom) / StrictMath.log(2);
         var bits = image.bitDepth() <= 8 ? 8 : 16;
         var max = (1 << bits) - 1;

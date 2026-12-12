@@ -99,7 +99,7 @@ final class Residue {
      *                                  codebook, uses a book without values, or its classbook
      *                                  cannot code every class combination
      */
-    static Residue read(BitReader reader, int type, Codebook[] books) {
+    static Residue read(BitReader reader, int type, Codebook[] books) throws MediaException.Malformed {
         var begin = reader.read(24);
         var end = reader.read(24);
         var partitionSize = reader.read(24) + 1;

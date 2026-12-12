@@ -56,7 +56,7 @@ public final class FrameDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] read(SourceReader in, WebpParser.ChunkRef ref, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         LimitChecks.checkAllocation(limits, ref.size());
         in.seek(ref.offset());
         return in.bytes(ref.size(), limits.maxBytes());
@@ -78,7 +78,8 @@ public final class FrameDecoder {
      *                                  decoded size differs from the declared size
      *
      */
-    public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits) {
+    public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits)
+            throws MediaException {
         var parallel = alph != null && ParallelBands.enabled() && (long) width * height >= STILL_PARALLEL_PIXELS;
         return decodeLossy(vp8, alph, width, height, limits, parallel);
     }
@@ -99,7 +100,7 @@ public final class FrameDecoder {
      * from the declared size
      */
     public static YuvPicture decodeLossyStill(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                              boolean loopFilter) {
+                                              boolean loopFilter) throws MediaException {
         var parallel = alph != null && ParallelBands.enabled() && (long) width * height >= STILL_PARALLEL_PIXELS;
         return decodeLossy(vp8, alph, width, height, limits, parallel, height, loopFilter);
     }
@@ -120,7 +121,7 @@ public final class FrameDecoder {
      *                                  decoded size differs from the declared size
      */
     public static YuvPicture decodeLossyRows(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                             int rows) {
+                                             int rows) throws MediaException {
         var shown = Math.min(rows, height);
         var parallel = alph != null && ParallelBands.enabled() && (long) width * shown >= STILL_PARALLEL_PIXELS;
         return decodeLossy(vp8, alph, width, height, limits, parallel, rows);
@@ -146,7 +147,7 @@ public final class FrameDecoder {
      *                                  decoded size differs from the declared size
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                         boolean parallel) {
+                                         boolean parallel) throws MediaException {
         return decodeLossy(vp8, alph, width, height, limits, parallel, height);
     }
 
@@ -170,7 +171,7 @@ public final class FrameDecoder {
      * from the declared size
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                         boolean parallel, int rows) {
+                                         boolean parallel, int rows) throws MediaException {
         return decodeLossy(vp8, alph, width, height, limits, parallel, rows, true);
     }
 
@@ -193,7 +194,7 @@ public final class FrameDecoder {
      * from the declared size
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                         boolean parallel, int rows, boolean loopFilter) {
+                                         boolean parallel, int rows, boolean loopFilter) throws MediaException {
         var shown = Math.min(rows, height);
         var colorRows = rows >= height ? Integer.MAX_VALUE : rows;
         if (alph == null) {
@@ -230,7 +231,8 @@ public final class FrameDecoder {
      * @return the 4:2:0 picture
      */
     private static YuvPicture decodeColor(byte[] vp8, MediaLimits limits, boolean parallel, int rows,
-                                          boolean loopFilter) {
+                                          boolean loopFilter) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (!loopFilter) {
             return Vp8FrameDecoder.decodeKeyFrame(vp8, 0, vp8.length, limits, parallel, rows, false);
         }
@@ -250,7 +252,7 @@ public final class FrameDecoder {
      * @return {@code picture}
      * @throws MediaException.Malformed if the sizes differ
      */
-    private static YuvPicture checkSize(YuvPicture picture, int width, int height) {
+    private static YuvPicture checkSize(YuvPicture picture, int width, int height) throws MediaException.Malformed {
         if (picture.width() != width || picture.height() != height) {
             throw new MediaException.Malformed("VP8 frame is " + picture.width() + "x" + picture.height()
                     + ", its header declares " + width + "x" + height);
@@ -277,7 +279,7 @@ public final class FrameDecoder {
      */
     public static void decodeInto(SourceReader in, WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha,
                                   int width, int height, MediaLimits limits, byte[] dst, int offset, int stride)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         decodeInto(in, image, lossless, alpha, width, height, limits, dst, offset, stride, false);
     }
 
@@ -303,7 +305,7 @@ public final class FrameDecoder {
      */
     public static void decodeInto(SourceReader in, WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha,
                                   int width, int height, MediaLimits limits, byte[] dst, int offset, int stride,
-                                  boolean parallel) throws IOException, InterruptedException {
+                                  boolean parallel) throws IOException, MediaException, InterruptedException {
         var payload = read(in, image, limits);
         if (lossless) {
             var header = Vp8lDecoder.decodeRgbaInto(payload, 0, payload.length, limits, dst, offset, stride);

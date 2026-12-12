@@ -145,7 +145,7 @@ public final class Latm {
      * @return the configuration, or {@code null} for an unsupported layout
      * @throws MediaException.Malformed if a program config element is truncated
      */
-    private static Config streamMuxConfig(MsbBitReader bits) {
+    private static Config streamMuxConfig(MsbBitReader bits) throws MediaException.Malformed {
         var version = bits.read(1);
         if (version == 1 && bits.read(1) == 1) {
             return null;
@@ -569,7 +569,8 @@ public final class Latm {
      * configuration
      * @throws MediaException.Malformed if a program config element is truncated
      */
-    private static Asc readAudioSpecificConfig(MsbBitReader bits, long start, long length) {
+    private static Asc readAudioSpecificConfig(MsbBitReader bits, long start, long length)
+            throws MediaException.Malformed {
         var writer = new MsbBitWriter(16);
         var objectType = copyObjectType(bits, writer);
         var frequency = bits.read(4);

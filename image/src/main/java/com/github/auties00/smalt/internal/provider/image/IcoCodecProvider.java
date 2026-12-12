@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
@@ -42,19 +43,19 @@ public final class IcoCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
+    public ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return IcoDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return IcoDecoder.decode(source, options);
     }
 
     @Override
     public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Optional.of(IcoDecoder.openPages(source, options));
     }
 
@@ -65,7 +66,7 @@ public final class IcoCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         picture = EncodeMetadata.upright(EncodeMetadata.color(picture, options, (profile, coded) -> false).picture(),
                 options);
         if (options.isLossless()) {

@@ -42,43 +42,44 @@ public final class HeicImageCodec implements HeifImageCodec {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    public ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         return guarded(() -> HeicFiles.probe(source, limits));
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return HeicDecoder.decode(source, options);
     }
 
     @Override
     public AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return HeicDecoder.openAnimation(source, options);
     }
 
     @Override
-    public PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+    public PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return HeicDecoder.openPages(source, options);
     }
 
     @Override
     public Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return HeicDecoder.decodeGainMap(source, options);
     }
 
     @Override
     public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return HeicDecoder.auxiliaryImages(source, limits);
     }
 
     @Override
     public DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         return HeicDecoder.decodeAuxiliaryImage(source, index, options);
     }
 
@@ -89,7 +90,7 @@ public final class HeicImageCodec implements HeifImageCodec {
 
     @Override
     public void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Unsupported.Feature, InterruptedException {
         guarded(() -> {
             HeicFiles.requireDecodable(item);
             return null;
@@ -98,19 +99,20 @@ public final class HeicImageCodec implements HeifImageCodec {
 
     @Override
     public ImageInfo probe(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return guarded(() -> HeicFiles.probeItem(source, file, item, limits));
     }
 
     @Override
     public DecodedImage decode(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         return guarded(() -> HeicFiles.decodeItem(source, file, item, options));
     }
 
     @Override
     public Picture reconstructInput(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                    boolean highBitDepth, int depth) throws IOException, InterruptedException {
+                                    boolean highBitDepth, int depth) throws IOException, MediaException,
+            InterruptedException {
         return StillDecoder.reconstructInput(source, file, item, limits, highBitDepth, depth);
     }
 

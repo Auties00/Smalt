@@ -146,7 +146,8 @@ public final class DequantMatrices {
      * @throws MediaException.Malformed if a set is invalid
      */
     public static DequantMatrices read(JxlBitReader br, int bitDepth, int numLfGroups, MaTree globalTree,
-                                       MediaLimits limits) {
+                                       MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var params = new Params[17];
         var allDefault = br.readBool();
         for (var i = 0; i < 17; i++) {
@@ -193,7 +194,7 @@ public final class DequantMatrices {
      * @throws MediaException.Malformed if the encoding does not suit the set
      */
     private static Params readParams(JxlBitReader br, int set, int bitDepth, int streamIndex, MaTree globalTree,
-                                     MediaLimits limits) {
+                                     MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
         var mode = br.readBits(3);
         if (mode >= 1 && mode <= 5 && !(set == 0 || set == 1 || set == 2 || set == 3 || set == 9 || set == 10)) {
             throw new MediaException.Malformed("invalid dequantization encoding for its transform");
@@ -265,7 +266,7 @@ public final class DequantMatrices {
      * @param count the number of parameters per channel
      * @return the parameters
      */
-    private static float[][] readFixed(JxlBitReader br, int count) {
+    private static float[][] readFixed(JxlBitReader br, int count) throws MediaException.Malformed {
         var out = new float[3][count];
         for (var c = 0; c < 3; c++) {
             for (var k = 0; k < count; k++) {
@@ -281,7 +282,7 @@ public final class DequantMatrices {
      * @param br the bitstream
      * @return the parameters, the first of each channel scaled by 64
      */
-    private static float[][] readDctParams(JxlBitReader br) {
+    private static float[][] readDctParams(JxlBitReader br) throws MediaException.Malformed {
         var count = br.readBits(4) + 1;
         var out = new float[3][count];
         for (var c = 0; c < 3; c++) {
@@ -449,7 +450,7 @@ public final class DequantMatrices {
      * @return the weights, row by row
      * @throws MediaException.Malformed if a band is not positive
      */
-    private static float[] dctWeights(float[] params, int width, int height) {
+    private static float[] dctWeights(float[] params, int width, int height) throws MediaException.Malformed {
         var bands = new float[params.length];
         bands[0] = params[0];
         for (var i = 1; i < params.length; i++) {
@@ -481,7 +482,7 @@ public final class DequantMatrices {
      * @return the matrices of the three channels
      * @throws MediaException.Malformed if a weight is not positive or too large
      */
-    private static float[][] build(Params p, int set) {
+    private static float[][] build(Params p, int set) throws MediaException.Malformed {
         var width = TransformType.matrixWidth(set);
         var height = TransformType.matrixHeight(set);
         var out = new float[3][];
@@ -575,7 +576,7 @@ public final class DequantMatrices {
      * @param dct4 the DCT4 band parameters
      * @return the 64 weights
      */
-    private static float[] afvWeights(float[] params, float[] dct, float[] dct4) {
+    private static float[] afvWeights(float[] params, float[] dct, float[] dct4) throws MediaException.Malformed {
         var w4x8 = dctWeights(dct, 8, 4);
         var w4x4 = dctWeights(dct4, 4, 4);
         var bands = new float[4];

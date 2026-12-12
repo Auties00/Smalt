@@ -75,7 +75,8 @@ final class EsbrPvc {
      * @param independent the frame's {@code usacIndependencyFlag}
      * @throws MediaException.Unsupported if the frame uses the reserved mode 3
      */
-    void read(AacBitReader reader, int pvcMode, boolean independent) {
+    void read(AacBitReader reader, int pvcMode, boolean independent)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         mode = pvcMode;
         if (pvcMode == 3) {
             throw new MediaException.Unsupported.Feature("usac pvc mode 3",
@@ -198,7 +199,8 @@ final class EsbrPvc {
      * @param low the core band energies, {@code 64 / rate} subbands per time slot for 16 time slots
      * @param out receives the predicted energies, 64 subbands per time slot for 16 time slots
      */
-    void decode(boolean active, int rate, int band, int firstSlot, float[] low, float[] out) {
+    void decode(boolean active, int rate, int band, int firstSlot, float[] low, float[] out)
+            throws MediaException.Malformed {
         if (active) {
             if (band > 64 / rate) {
                 throw new MediaException.Malformed("USAC predictive vector coding starts above the core band");

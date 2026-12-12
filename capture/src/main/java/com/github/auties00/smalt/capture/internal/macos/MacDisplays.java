@@ -62,7 +62,7 @@ final class MacDisplays {
      *
      * @return the screens, the main one first
      */
-    static List<CaptureDevice.Screen> list() {
+    static List<CaptureDevice.Screen> list() throws CaptureException {
         var ids = CoreGraphics.activeDisplays();
         var displays = new ArrayList<Display>(ids.length);
         for (var id : ids) {
@@ -136,7 +136,7 @@ final class MacDisplays {
      *
      * @throws CaptureException.AccessDenied if the Screen Recording permission is not granted
      */
-    static void requireCapturePermission() {
+    static void requireCapturePermission() throws CaptureException.AccessDenied {
         if (CoreGraphics.screenCaptureAllowed()) {
             return;
         }

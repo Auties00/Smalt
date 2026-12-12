@@ -231,7 +231,7 @@ public final class JpegEncoder {
      * @return the packet, or {@code null} when the settings carry none
      * @throws IllegalArgumentException if the packet does not parse
      */
-    private static XmpPacket parseXmp(JpegEncoderOptions options) {
+    private static XmpPacket parseXmp(JpegEncoderOptions options) throws MediaException {
         var xmp = options.xmp();
         if (xmp.isEmpty()) {
             return null;

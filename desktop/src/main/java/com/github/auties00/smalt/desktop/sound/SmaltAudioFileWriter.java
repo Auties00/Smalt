@@ -251,7 +251,7 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * @throws IOException if reading the input fails
      */
     private static int encode(AudioInputStream input, EncodedFiles.Target target, MediaSink sink)
-            throws IOException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var format = input.getFormat();
         try (var encoder = target.open(format, sink)) {
             var frameSize = SampledAudio.frameSize(format);
@@ -279,7 +279,7 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * @throws IOException if reading the input, the temporary file or writing the output fails
      */
     private static int spool(AudioInputStream input, EncodedFiles.Target target, OutputStream out)
-            throws IOException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var file = Files.createTempFile("smalt-sound-", ".tmp");
         try (var channel = FileChannel.open(file, StandardOpenOption.READ, StandardOpenOption.WRITE,
                 StandardOpenOption.DELETE_ON_CLOSE)) {

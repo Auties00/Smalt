@@ -226,7 +226,8 @@ final class CavlcReader {
      * @throws MediaException.Malformed if the block is not a valid CAVLC block
      */
     int residualBlock(H264BitReader reader, int nC, int maxCoeff, int[] coeffs, int coeffOffset,
-                      byte[] scan, int scanStart, int scanStep, int scanBase, int[] dequant, int qpShift) {
+                      byte[] scan, int scanStart, int scanStep, int scanBase, int[] dequant, int qpShift)
+            throws MediaException.Malformed {
         var data = reader.data;
         var loadLimit = reader.loadLimit;
         var next = reader.next;
@@ -458,7 +459,7 @@ final class CavlcReader {
      * @throws MediaException.Malformed if the block is not a valid CAVLC block
      */
     int scalableBlock(H264BitReader reader, int nC, int startIdx, int endIdx, int maxCoeff, int remapRange,
-                      int[] levels, int offset) {
+                      int[] levels, int offset) throws MediaException.Malformed {
         for (var i = startIdx; i <= endIdx; i++) {
             levels[offset + i] = 0;
         }
@@ -588,7 +589,7 @@ final class CavlcReader {
      * @return the symbol of the code
      * @throws MediaException.Malformed if the next bits start no code of the table
      */
-    private static int lookup(H264BitReader reader, int[] table, int rootBits) {
+    private static int lookup(H264BitReader reader, int[] table, int rootBits) throws MediaException.Malformed {
         var data = reader.data;
         var next = reader.next;
         var cache = reader.cache;

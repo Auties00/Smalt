@@ -178,7 +178,8 @@ final class TsScanner {
      *
      * @param parser the parser of an elementary stream
      */
-    void parse(ElementaryParser parser) {
+    void parse(ElementaryParser parser) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         parse(parser.entry.pid(), parser);
     }
 
@@ -188,7 +189,8 @@ final class TsScanner {
      * @param pid the PID
      * @param parser the parser; a section-carried parser receives the sections of the PID
      */
-    void parse(int pid, ElementaryParser parser) {
+    void parse(int pid, ElementaryParser parser) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         unparse(pid);
         if (parser.sectionCarried()) {
             sections.put(pid, new SectionState(parser, null));
@@ -206,7 +208,8 @@ final class TsScanner {
      * @param pid the PID
      * @return the parser the PID had, or {@code null}
      */
-    ElementaryParser unparse(int pid) {
+    ElementaryParser unparse(int pid) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         return unparse(pid, null);
     }
 
@@ -217,7 +220,8 @@ final class TsScanner {
      * @param sink receives the packets the parser completes with that PES packet, or {@code null} to drop it
      * @return the parser the PID had, or {@code null}
      */
-    ElementaryParser unparse(int pid, ElementaryParser.UnitSink sink) {
+    ElementaryParser unparse(int pid, ElementaryParser.UnitSink sink) throws MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
         var state = byPid[pid];
         if (state != null && state.active && sink != null) {
             deliver(state, sink);
@@ -269,7 +273,7 @@ final class TsScanner {
      * @param sink receives the packets the parsers complete
      * @return {@code false} at the end of the scanned range
      */
-    boolean step(ElementaryParser.UnitSink sink) throws IOException, InterruptedException {
+    boolean step(ElementaryParser.UnitSink sink) throws IOException, MediaException, InterruptedException {
         while (true) {
             var size = geometry.packetSize();
             if (position > end - size) {
@@ -302,7 +306,8 @@ final class TsScanner {
      *
      * @param sink receives the packets the parsers complete
      */
-    void finish(ElementaryParser.UnitSink sink) {
+    void finish(ElementaryParser.UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         for (var state : pids) {
             if (state.active) {
                 deliver(state, sink);
@@ -323,7 +328,7 @@ final class TsScanner {
      * @param offset the file offset of the packet
      * @param sink receives the packets the parsers complete
      */
-    private void process(int header, long offset, ElementaryParser.UnitSink sink) {
+    private void process(int header, long offset, ElementaryParser.UnitSink sink) throws MediaException {
         var b1 = packet[header + 1] & 0xFF;
         var pid = (b1 & 0x1F) << 8 | (packet[header + 2] & 0xFF);
         var state = byPid[pid];
@@ -402,7 +407,8 @@ final class TsScanner {
      */
     private void elementary(PidState state, long offset, boolean error, boolean unitStart, boolean scrambled,
                             int counter, boolean counted, boolean discontinuity, boolean randomAccess, int from,
-                            int to, ElementaryParser.UnitSink sink) {
+                            int to, ElementaryParser.UnitSink sink) throws MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
         if (error) {
             state.damaged = true;
             return;
@@ -459,7 +465,8 @@ final class TsScanner {
      * @param from the index of the first payload byte in {@link #packet}
      * @param to the index after the payload
      */
-    private void append(PidState state, int from, int to) {
+    private void append(PidState state, int from, int to) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var count = to - from;
         if (state.length + count > MAX_PES || state.length + count > limits.maxBytes()) {
             state.corrupt = true;
@@ -482,7 +489,8 @@ final class TsScanner {
      * @param state the PID state
      * @param sink receives the packets the parser completes
      */
-    private void deliver(PidState state, ElementaryParser.UnitSink sink) {
+    private void deliver(PidState state, ElementaryParser.UnitSink sink) throws MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
         state.active = false;
         var data = state.data;
         var length = state.length;

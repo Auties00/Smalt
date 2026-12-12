@@ -50,7 +50,8 @@ public final class AlphaDecoder {
      *                                      truncated
      * @throws MediaException.LimitExceeded if the plane exceeds {@code limits}
      */
-    public static byte[] decode(byte[] data, int offset, int length, int width, int height, MediaLimits limits) {
+    public static byte[] decode(byte[] data, int offset, int length, int width, int height, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         return decode(data, offset, length, width, height, limits, height);
     }
 
@@ -71,7 +72,7 @@ public final class AlphaDecoder {
      * @throws MediaException.LimitExceeded if the plane exceeds {@code limits}
      */
     public static byte[] decode(byte[] data, int offset, int length, int width, int height, MediaLimits limits,
-                                int rows) {
+                                int rows) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (length <= 1) {
             throw new MediaException.Malformed("ALPH chunk of " + length + " bytes has no data");
         }

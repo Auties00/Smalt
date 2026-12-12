@@ -84,7 +84,7 @@ public final class CueMerger {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void offer(SubtitleCue cue) throws IOException, InterruptedException {
+    public void offer(SubtitleCue cue) throws IOException, MediaException, InterruptedException {
         offer(cue, false);
     }
 
@@ -96,7 +96,7 @@ public final class CueMerger {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void offer(SubtitleCue cue, boolean open) throws IOException, InterruptedException {
+    public void offer(SubtitleCue cue, boolean open) throws IOException, MediaException, InterruptedException {
         var next = new Held(cue, open && cue.durationMicros() == 0);
         if (pending.isEmpty()) {
             pending.addLast(next);
@@ -150,7 +150,7 @@ public final class CueMerger {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException, InterruptedException {
         while (!pending.isEmpty()) {
             output.accept(pending.pollFirst().cue());
         }

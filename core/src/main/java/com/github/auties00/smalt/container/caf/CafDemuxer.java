@@ -218,7 +218,8 @@ public final class CafDemuxer implements Demuxer {
         this(source, options.limits());
     }
 
-    private CafDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private CafDemuxer(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         var header = parse(new SourceReader(source, 4096), limits);
@@ -417,7 +418,8 @@ public final class CafDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @return the parsed values
      */
-    private Header parse(SourceReader reader, MediaLimits limits) throws IOException, InterruptedException {
+    private Header parse(SourceReader reader, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (reader.fourCc() != 0x63616666) {
             throw new MediaException.Malformed("not a CAF file");
         }
@@ -516,7 +518,7 @@ public final class CafDemuxer implements Demuxer {
      * @param header the parsed values
      * @return {@code header}
      */
-    private static Header finish(Header header) {
+    private static Header finish(Header header) throws MediaException.Malformed {
         if (header.description == null) {
             throw new MediaException.Malformed("CAF file without a desc chunk");
         }
@@ -534,7 +536,7 @@ public final class CafDemuxer implements Demuxer {
      * @return the description
      */
     private static Description description(SourceReader reader, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var rate = Double.longBitsToDouble(reader.u64be());
         var formatId = reader.fourCc();
         var flags = reader.u32be();
@@ -562,7 +564,7 @@ public final class CafDemuxer implements Demuxer {
      * @return the body, {@code previous} when there was one, or {@code null} when the chunk is too large or truncated
      */
     private static byte[] small(SourceReader reader, long chunkSize, byte[] previous) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (previous != null || chunkSize > MAX_SMALL_CHUNK || chunkSize > reader.remaining()) {
             return previous;
         }
@@ -627,7 +629,8 @@ public final class CafDemuxer implements Demuxer {
      * @param dataSize the size of the audio data, or {@code -1} when unknown
      * @param limits the bound of a packet
      */
-    private void readTable(byte[] table, long count, long framesPerPacket, long dataSize, MediaLimits limits) {
+    private void readTable(byte[] table, long count, long framesPerPacket, long dataSize, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var position = 0;
         var offset = 0L;
         var frame = 0L;
@@ -673,7 +676,7 @@ public final class CafDemuxer implements Demuxer {
      * @return the codec
      * @throws MediaException.Unsupported if the format is not one the class description lists
      */
-    private static Codec codec(Description description) {
+    private static Codec codec(Description description) throws MediaException.Unsupported.Feature {
         var bits = description.bitsPerChannel;
         return switch (description.formatId) {
             case 0x6C70636D -> {
@@ -731,7 +734,8 @@ public final class CafDemuxer implements Demuxer {
      * @return the configuration, or {@code null} for a codec that has none
      * @throws MediaException.Malformed if the configuration the codec needs is missing or invalid
      */
-    private static byte[] config(Codec codec, Description description, byte[] cookie, int priming) {
+    private static byte[] config(Codec codec, Description description, byte[] cookie, int priming)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         return switch (codec) {
             case AAC -> {
                 var config = cookie == null ? null : CafCookies.aacConfig(cookie);
@@ -781,7 +785,7 @@ public final class CafDemuxer implements Demuxer {
      * @param config the codec configuration, or {@code null}
      * @return the size in bits (for ALAC and FLAC, the bit depth of its configuration), or 0 when not applicable
      */
-    private static int bitsPerSample(Codec codec, byte[] config) {
+    private static int bitsPerSample(Codec codec, byte[] config) throws MediaException.Malformed {
         return switch (codec) {
             case PCM_ALAW, PCM_MULAW -> 8;
             case ADPCM_IMA_QT -> 4;
@@ -859,7 +863,8 @@ public final class CafDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @return the track, or {@code null} when no entry is an AAC layer at least as rich as the core
      */
-    private static AudioTrack layered(AudioTrack declared, byte[] formats, MediaLimits limits) {
+    private static AudioTrack layered(AudioTrack declared, byte[] formats, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var declaredRate = declared.sampleRate();
         var declaredLayout = declared.layout().orElseThrow();
         var best = -1;

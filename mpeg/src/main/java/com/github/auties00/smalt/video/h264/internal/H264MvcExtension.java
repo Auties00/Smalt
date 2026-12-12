@@ -102,7 +102,8 @@ public final class H264MvcExtension {
      * @return the extension
      * @throws MediaException.Malformed if a field is out of range or the extension is truncated
      */
-    static H264MvcExtension parse(H264BitReader reader, int profileIdc, boolean frameMbsOnly) {
+    static H264MvcExtension parse(H264BitReader reader, int profileIdc, boolean frameMbsOnly)
+            throws MediaException.Malformed {
         var count = reader.readUe() + 1;
         if (count > 1024) {
             throw new MediaException.Malformed("num_views_minus1 out of range");
@@ -187,7 +188,7 @@ public final class H264MvcExtension {
      * @return the extension, or {@code null} when it declares no view with depth
      * @throws MediaException.Malformed if a field is out of range or the extension is truncated
      */
-    static H264MvcExtension parseMvcd(H264BitReader reader) {
+    static H264MvcExtension parseMvcd(H264BitReader reader) throws MediaException.Malformed {
         var count = reader.readUe() + 1;
         if (count > 1024) {
             throw new MediaException.Malformed("num_views_minus1 out of range");
@@ -262,7 +263,7 @@ public final class H264MvcExtension {
      * @return the extension of the texture views, at index 0, and of the depth views, at index 1
      * @throws MediaException.Malformed if a field is out of range or the extension is truncated
      */
-    static H264MvcExtension[] parse3dAvc(H264BitReader reader) {
+    static H264MvcExtension[] parse3dAvc(H264BitReader reader) throws MediaException.Malformed {
         var count = reader.readUe() + 1;
         if (count > 1024) {
             throw new MediaException.Malformed("num_views_minus1 out of range");
@@ -337,7 +338,7 @@ public final class H264MvcExtension {
      * @param reader the reader positioned at the extension
      * @param depth whether the extension is the MVCD one, whose target views carry a depth and a texture flag
      */
-    private static void skipVuiExtension(H264BitReader reader, boolean depth) {
+    private static void skipVuiExtension(H264BitReader reader, boolean depth) throws MediaException.Malformed {
         var operations = reader.readUe() + 1;
         if (operations > 1024) {
             throw new MediaException.Malformed("VUI extension num_ops_minus1 out of range");
@@ -382,7 +383,7 @@ public final class H264MvcExtension {
      *
      * @param reader the reader positioned at the parameters
      */
-    private static void skipHrd(H264BitReader reader) {
+    private static void skipHrd(H264BitReader reader) throws MediaException.Malformed {
         var count = reader.readUe() + 1;
         if (count > 32) {
             throw new MediaException.Malformed("cpb_cnt_minus1 out of range");
@@ -403,7 +404,7 @@ public final class H264MvcExtension {
      * @param views the number of views
      * @return the {@code view_id}s
      */
-    private static int[] readRefs(H264BitReader reader, int views) {
+    private static int[] readRefs(H264BitReader reader, int views) throws MediaException.Malformed {
         var count = reader.readUe();
         if (count > Math.min(15, views - 1) || reader.overrun()) {
             throw new MediaException.Malformed("number of inter-view references out of range");

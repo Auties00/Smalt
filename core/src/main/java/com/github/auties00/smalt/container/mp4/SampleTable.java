@@ -110,7 +110,7 @@ final class SampleTable {
      * @param capacity the initial capacity; non-negative
      * @throws MediaException.LimitExceeded if {@code capacity} exceeds the limits
      */
-    SampleTable(MediaLimits limits, int capacity) {
+    SampleTable(MediaLimits limits, int capacity) throws MediaException.LimitExceeded, MediaException.Malformed {
         this(limits, capacity, true);
     }
 
@@ -124,7 +124,8 @@ final class SampleTable {
      * bound
      * @throws MediaException.LimitExceeded if {@code capacity} exceeds the limits
      */
-    SampleTable(MediaLimits limits, int capacity, boolean framesBounded) {
+    SampleTable(MediaLimits limits, int capacity, boolean framesBounded) throws MediaException.LimitExceeded,
+            MediaException.Malformed {
         this.limits = limits;
         this.framesBounded = framesBounded;
         checkCapacity(capacity);
@@ -142,7 +143,7 @@ final class SampleTable {
      * @param capacity the number of samples
      * @throws MediaException.LimitExceeded if the count or the memory it needs exceeds the limits
      */
-    private void checkCapacity(long capacity) {
+    private void checkCapacity(long capacity) throws MediaException.LimitExceeded, MediaException.Malformed {
         if (framesBounded) {
             LimitChecks.checkFrames(limits, capacity);
         }
@@ -161,7 +162,7 @@ final class SampleTable {
      * @param extra the number of samples about to be appended
      * @throws MediaException.LimitExceeded if the resulting count exceeds the limits
      */
-    void ensureCapacity(long extra) {
+    void ensureCapacity(long extra) throws MediaException.LimitExceeded, MediaException.Malformed {
         var needed = count + extra;
         if (needed <= offsets.length) {
             return;
@@ -198,7 +199,8 @@ final class SampleTable {
      * @param keyframe whether the sample is a sync sample
      * @throws MediaException.LimitExceeded if the table is full
      */
-    void add(long offset, int size, long dts, int duration, int ctsOffset, boolean keyframe) {
+    void add(long offset, int size, long dts, int duration, int ctsOffset, boolean keyframe)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         if (count == offsets.length) {
             ensureCapacity(1);
         }

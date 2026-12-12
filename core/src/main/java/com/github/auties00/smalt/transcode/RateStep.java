@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.field.FieldOps;
 import com.github.auties00.smalt.internal.field.Plane;
@@ -60,7 +61,7 @@ final class RateStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException, MediaException,
             InterruptedException {
         if (last == null) {
             last = PictureCopy.copy(picture, null);
@@ -81,7 +82,7 @@ final class RateStep implements FrameSink {
      * @param time the time the ticks end at, exclusive
      * @param following the frame presented at {@code time}, or {@code null} to repeat {@link #last}
      */
-    private void emitUpTo(long time, Picture following) throws IOException, InterruptedException {
+    private void emitUpTo(long time, Picture following) throws IOException, MediaException, InterruptedException {
         while (true) {
             var tickTime = tick.rescale(nextTick, timeBase);
             if (tickTime >= time) {
@@ -119,7 +120,7 @@ final class RateStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) throws IOException, InterruptedException {
+    public void finish(long end) throws IOException, MediaException, InterruptedException {
         if (last != null) {
             emitUpTo(end, null);
         }

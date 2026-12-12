@@ -53,7 +53,8 @@ public record HfMetadata(int[] xFromY, int[] bFromY, int cflWidth, int[] blocks,
      * @throws MediaException.Malformed if the varblocks do not tile the LF group
      */
     public static HfMetadata read(JxlBitReader br, FrameHeader frame, int lfGroup, int lfWidth, int lfHeight,
-                                  int globalScale, int bitDepth, MaTree globalTree, MediaLimits limits) {
+                                  int globalScale, int bitDepth, MaTree globalTree, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var bw = (lfWidth + 7) / 8;
         var bh = (lfHeight + 7) / 8;
         var hUp = false;

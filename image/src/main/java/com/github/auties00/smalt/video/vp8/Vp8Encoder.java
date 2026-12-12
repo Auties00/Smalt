@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.YuvConverter;
 import com.github.auties00.smalt.internal.codec.AlphaStreamEncoder;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.codec.RealtimeEncoderClock;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -179,7 +180,7 @@ public final class Vp8Encoder implements VideoEncoder {
             throw new IllegalArgumentException("the first-pass statistics were measured on " + stats.get().width()
                     + "x" + stats.get().height() + " pictures, not " + width + "x" + height);
         }
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         this.width = width;
         this.height = height;
         this.clock = new RealtimeEncoderClock(options.frameRate(), options.timeBase());
@@ -291,8 +292,9 @@ public final class Vp8Encoder implements VideoEncoder {
      * returns; none when the rate control drops the frame. In the good-quality usage the picture
      * enters the lookahead and the packets of the frames it lets out are completed.
      *
-     * @throws IllegalArgumentException if the picture size differs from the encoder's or the
-     * timestamp does not increase
+     * @throws IllegalArgumentException if the picture size differs from the encoder's, the
+     * timestamp does not increase, the picture has no form the encoder codes, or its coded frame
+     * exceeds the 512 KiB first partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed, or a two-pass encode receives more
      * pictures than its first pass measured
      */
@@ -319,7 +321,11 @@ public final class Vp8Encoder implements VideoEncoder {
             if (alpha != null) {
                 alpha.push(picture, timing.pts(), timing.duration());
             }
-            good.encode(toYuv420(picture), timing.pts(), timing.duration(), ticks, key, this::complete);
+            try {
+                good.encode(toYuv420(picture), timing.pts(), timing.duration(), ticks, key, this::complete);
+            } catch (MediaException.CapacityExceeded exception) {
+                throw EncoderInput.uncodable(exception);
+            }
             frames.commit(timing.pts());
         }
     }
@@ -356,8 +362,9 @@ public final class Vp8Encoder implements VideoEncoder {
      * @param frame the next frame in presentation order
      * @return the packet, or empty when the rate control dropped the frame because its buffer is
      * empty
-     * @throws IllegalArgumentException if the picture size differs from the encoder's or the
-     * timestamp does not increase
+     * @throws IllegalArgumentException if the picture size differs from the encoder's, the
+     * timestamp does not increase, the picture has no form the encoder codes, or its coded frame
+     * exceeds the 512 KiB first partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
      * whose lookahead holds pictures back; use {@link #encode(VideoFrame)} and {@link #poll()} there
      */
@@ -381,8 +388,13 @@ public final class Vp8Encoder implements VideoEncoder {
             if (alpha != null) {
                 alpha.push(picture, timing.pts(), timing.duration());
             }
-            var data = encoder.encode(toYuv420(picture), frames.startTicks(timing, TICKS),
-                    frames.endTicks(timing, TICKS), clock.takeKeyframe(false));
+            byte[] data;
+            try {
+                data = encoder.encode(toYuv420(picture), frames.startTicks(timing, TICKS),
+                        frames.endTicks(timing, TICKS), clock.takeKeyframe(false));
+            } catch (MediaException.CapacityExceeded exception) {
+                throw EncoderInput.uncodable(exception);
+            }
             if (data == null) {
                 clock.dropped(timing);
                 return Optional.empty();
@@ -404,7 +416,13 @@ public final class Vp8Encoder implements VideoEncoder {
                 && yuv.color().range() == ColorRange.LIMITED && codesAsBt601(yuv.color().matrix())) {
             return yuv;
         }
-        return converter.convert(picture);
+        try {
+            return converter.convert(picture);
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
+        }
     }
 
     /**
@@ -425,6 +443,8 @@ public final class Vp8Encoder implements VideoEncoder {
      * good-quality usage the pictures of the lookahead are coded. In both the
      * encoder stays usable, later pictures continuing the stream.
      *
+     * @throws IllegalArgumentException if the coded frame of a held picture exceeds the 512 KiB first
+     * partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed
      */
     @Override
@@ -436,7 +456,11 @@ public final class Vp8Encoder implements VideoEncoder {
             return;
         }
         try (var _ = ParallelBands.operation(operation)) {
-            good.finish(this::complete);
+            try {
+                good.finish(this::complete);
+            } catch (MediaException.CapacityExceeded exception) {
+                throw EncoderInput.uncodable(exception);
+            }
         }
     }
 

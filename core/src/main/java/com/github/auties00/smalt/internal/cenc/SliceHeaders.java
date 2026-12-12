@@ -212,7 +212,7 @@ public final class SliceHeaders {
      *
      * @return the header size in bits, or -1
      */
-    private long avcSliceHeader(byte header) {
+    private long avcSliceHeader(byte header) throws MediaException.Malformed {
         var type = header & 0x1F;
         var refIdc = (header >>> 5) & 3;
         var idr = type == 5;
@@ -348,7 +348,7 @@ public final class SliceHeaders {
      *
      * @return {@code false} when the list is malformed
      */
-    private boolean skipAvcModifications() {
+    private boolean skipAvcModifications() throws MediaException.Malformed {
         var r = reader;
         if (!r.readFlag()) {
             return true;
@@ -369,7 +369,7 @@ public final class SliceHeaders {
     /**
      * Skips the weights of one reference list of an H.264 {@code pred_weight_table}.
      */
-    private void skipAvcWeights(int references, int chromaArrayType) {
+    private void skipAvcWeights(int references, int chromaArrayType) throws MediaException.Malformed {
         var r = reader;
         for (var index = 0; index < references && !r.overrun(); index++) {
             if (r.readFlag()) {
@@ -389,7 +389,7 @@ public final class SliceHeaders {
      *
      * @return the header size in bits, or -1
      */
-    private long hevcSliceHeader(byte first, byte second) {
+    private long hevcSliceHeader(byte first, byte second) throws MediaException.Malformed {
         var type = (first >>> 1) & 0x3F;
         var layer = ((first & 1) << 5) | ((second & 0xFF) >>> 3);
         if (layer != 0) {
@@ -565,7 +565,7 @@ public final class SliceHeaders {
     /**
      * Skips the weights of one reference list of an HEVC {@code pred_weight_table}.
      */
-    private void skipHevcWeights(int references, int chromaArrayType) {
+    private void skipHevcWeights(int references, int chromaArrayType) throws MediaException.Malformed {
         var r = reader;
         var luma = new boolean[references];
         var chroma = new boolean[references];
@@ -598,7 +598,8 @@ public final class SliceHeaders {
      * @param index the index of the set being parsed; {@code sets.length} for the set of a slice header
      * @return the delta POCs and flags as {@link HevcSps#shortTermSets} stores them, or {@code null} when malformed
      */
-    private static int[] parseReferencePictureSet(MsbBitReader r, int[][] sets, int index) {
+    private static int[] parseReferencePictureSet(MsbBitReader r, int[][] sets, int index)
+            throws MediaException.Malformed {
         var predicted = index != 0 && r.readFlag();
         if (predicted) {
             var delta = 1;
@@ -714,7 +715,7 @@ public final class SliceHeaders {
     /**
      * Parses the fields of an H.264 sequence parameter set that slice headers depend on.
      */
-    private static H264Sps parseAvcSps(MsbBitReader r) {
+    private static H264Sps parseAvcSps(MsbBitReader r) throws MediaException.Malformed {
         var sps = new H264Sps();
         var profile = r.read(8);
         r.skip(16);
@@ -773,7 +774,7 @@ public final class SliceHeaders {
     /**
      * Skips an H.264 {@code scaling_list}.
      */
-    private static void skipAvcScalingList(MsbBitReader r, int size) {
+    private static void skipAvcScalingList(MsbBitReader r, int size) throws MediaException.Malformed {
         var last = 8;
         var next = 8;
         for (var index = 0; index < size; index++) {
@@ -787,7 +788,7 @@ public final class SliceHeaders {
     /**
      * Parses the fields of an H.264 picture parameter set that slice headers depend on.
      */
-    private static H264Pps parseAvcPps(MsbBitReader r) {
+    private static H264Pps parseAvcPps(MsbBitReader r) throws MediaException.Malformed {
         var pps = new H264Pps();
         pps.id = r.readUe();
         pps.spsId = r.readUe();
@@ -842,7 +843,7 @@ public final class SliceHeaders {
     /**
      * Parses the fields of an HEVC sequence parameter set that slice headers depend on.
      */
-    private static HevcSps parseHevcSps(MsbBitReader r) {
+    private static HevcSps parseHevcSps(MsbBitReader r) throws MediaException.Malformed {
         var sps = new HevcSps();
         r.read(4);
         var subLayers = r.read(3);
@@ -952,7 +953,7 @@ public final class SliceHeaders {
     /**
      * Skips an HEVC {@code scaling_list_data}.
      */
-    private static void skipHevcScalingLists(MsbBitReader r) {
+    private static void skipHevcScalingLists(MsbBitReader r) throws MediaException.Malformed {
         for (var size = 0; size < 4; size++) {
             for (var matrix = 0; matrix < 6; matrix += size == 3 ? 3 : 1) {
                 if (!r.readFlag()) {
@@ -973,7 +974,7 @@ public final class SliceHeaders {
     /**
      * Parses the fields of an HEVC picture parameter set that slice headers depend on.
      */
-    private static HevcPps parseHevcPps(MsbBitReader r) {
+    private static HevcPps parseHevcPps(MsbBitReader r) throws MediaException.Malformed {
         var pps = new HevcPps();
         pps.id = r.readUe();
         pps.spsId = r.readUe();

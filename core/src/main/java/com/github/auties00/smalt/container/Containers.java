@@ -302,7 +302,8 @@ public final class Containers {
      * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static Demuxer open(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
+    private static Demuxer open(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         var detection = recognize(source);
         if (detection == null) {
             if (isTak(source)) {
@@ -353,7 +354,7 @@ public final class Containers {
      * @return the demuxer, or {@code null} when core reads no file of {@code format}
      */
     private static Demuxer openBuiltIn(ContainerFormat format, MediaSource source, DemuxerOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         return switch (format) {
             case MP4 -> new Mp4Demuxer(source, options);
             case MATROSKA -> new MatroskaDemuxer(source, options);
@@ -546,7 +547,8 @@ public final class Containers {
      * @return the muxer
      * @throws MediaException.Unsupported if no provider writes the container
      */
-    private static Muxer openProvided(ContainerFormat format, String name, MediaSink output) {
+    private static Muxer openProvided(ContainerFormat format, String name, MediaSink output)
+            throws MediaException.Unsupported {
         var provider = provider(format, name, ContainerProvider::muxes);
         if (provider == null) {
             throw Artifacts.missingProvider(format, name, "writable", missingArtifact(format, name));
@@ -634,7 +636,7 @@ public final class Containers {
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         @Override
-        public void addTrack(Track track) throws IOException, InterruptedException {
+        public void addTrack(Track track) throws IOException, MediaException.Unsupported, InterruptedException {
             Objects.requireNonNull(track, "track");
             if (!accepts.test(track.codec())) {
                 throw new IllegalArgumentException(name + " cannot carry " + track.codec().displayName());
@@ -663,12 +665,14 @@ public final class Containers {
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         @Override
-        public void setTags(MediaTags tags) throws IOException, InterruptedException {
+        public void setTags(MediaTags tags) throws IOException, MediaException.Unsupported,
+                MediaException.CapacityExceeded, InterruptedException {
             raw.setTags(tags);
         }
 
         @Override
-        public void writePacket(Packet packet) throws IOException, InterruptedException {
+        public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.CapacityExceeded, InterruptedException {
             raw.writePacket(packet);
         }
 
@@ -678,7 +682,8 @@ public final class Containers {
         }
 
         @Override
-        public void finish() throws IOException, InterruptedException {
+        public void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             raw.finish();
         }
 

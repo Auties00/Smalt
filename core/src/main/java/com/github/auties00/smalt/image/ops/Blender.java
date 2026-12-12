@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -43,7 +44,8 @@ final class Blender {
      * @param options the blending
      * @return the composited picture: 16-bit when either input is, with the backdrop's alpha flag
      */
-    static Picture composite(Picture base, Picture overlay, int x, int y, CompositeOptions options) {
+    static Picture composite(Picture base, Picture overlay, int x, int y, CompositeOptions options)
+            throws MediaException.CapacityExceeded {
         var deep = base instanceof Rgba16Picture || overlay instanceof Rgba16Picture;
         if (deep) {
             base = widen(base);
@@ -83,7 +85,7 @@ final class Blender {
      * @param packed the packed picture
      * @return the picture itself if it is 16-bit, otherwise its 16-bit copy
      */
-    private static Picture widen(Picture packed) {
+    private static Picture widen(Picture packed) throws MediaException.CapacityExceeded {
         return packed instanceof RgbaPicture rgba ? ImageOps.toSixteenBit(rgba) : packed;
     }
 
@@ -93,7 +95,7 @@ final class Blender {
      * @param packed the packed picture
      * @return the copy
      */
-    private static Picture copy(Picture packed) {
+    private static Picture copy(Picture packed) throws MediaException.CapacityExceeded {
         var width = packed.width();
         var height = packed.height();
         return switch (packed) {

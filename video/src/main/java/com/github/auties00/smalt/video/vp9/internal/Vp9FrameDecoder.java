@@ -572,7 +572,7 @@ public final class Vp9FrameDecoder {
      * @throws MediaException.Unsupported if a frame uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      */
-    public void decodePacket(byte[] data, int offset, int length) {
+    public void decodePacket(byte[] data, int offset, int length) throws MediaException {
         showResult = false;
         if (length <= 0) {
             return;
@@ -623,7 +623,7 @@ public final class Vp9FrameDecoder {
      * @param size the frame's size in bytes
      * @return the index of the first byte after the frame's data
      */
-    private int decodeOne(byte[] data, int offset, int size) {
+    private int decodeOne(byte[] data, int offset, int size) throws MediaException {
         try {
             var result = decodeFrame(data, offset, offset + size);
             showResult = showFrame;
@@ -649,7 +649,7 @@ public final class Vp9FrameDecoder {
      * @param end the index one past the frame's last byte
      * @return the index of the first byte after the frame's data
      */
-    private int decodeFrame(byte[] data, int start, int end) {
+    private int decodeFrame(byte[] data, int start, int end) throws MediaException {
         var rb = new Vp9BitReader(data, start, end);
         var headerSize = readUncompressedHeader(rb);
         if (headerSize == 0) {
@@ -759,7 +759,8 @@ public final class Vp9FrameDecoder {
      * @throws MediaException.Malformed if the header is invalid
      * @throws MediaException.Unsupported if the profile is unknown
      */
-    private int readUncompressedHeader(Vp9BitReader rb) {
+    private int readUncompressedHeader(Vp9BitReader rb)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         lastKeyFrame = keyFrame;
         lastIntraOnly = intraOnly;
         if (rb.readLiteral(2) != 2) {
@@ -870,7 +871,7 @@ public final class Vp9FrameDecoder {
      * @param rb the header reader
      * @throws MediaException.Malformed if the code is wrong
      */
-    private static void readSyncCode(Vp9BitReader rb) {
+    private static void readSyncCode(Vp9BitReader rb) throws MediaException.Malformed {
         if (rb.readLiteral(8) != 0x49 || rb.readLiteral(8) != 0x83 || rb.readLiteral(8) != 0x42) {
             throw new MediaException.Malformed("invalid vp9 frame sync code");
         }
@@ -883,7 +884,7 @@ public final class Vp9FrameDecoder {
      * @param rb the header reader
      * @throws MediaException.Malformed if the combination is invalid for the profile
      */
-    private void readColorConfig(Vp9BitReader rb) {
+    private void readColorConfig(Vp9BitReader rb) throws MediaException.Malformed {
         bitDepth = profile >= 2 ? (rb.readBit() != 0 ? 12 : 10) : 8;
         colorSpace = rb.readLiteral(3);
         if (colorSpace != 7) {
@@ -921,7 +922,7 @@ public final class Vp9FrameDecoder {
      *
      * @param rb the header reader
      */
-    private void setupFrameSize(Vp9BitReader rb) {
+    private void setupFrameSize(Vp9BitReader rb) throws MediaException.Malformed, MediaException.LimitExceeded {
         var w = rb.readLiteral(16) + 1;
         var h = rb.readLiteral(16) + 1;
         resizeContextBuffers(w, h);
@@ -937,7 +938,7 @@ public final class Vp9FrameDecoder {
      * @throws MediaException.Malformed if no reference has a usable size or a reference has
      * another format
      */
-    private void setupFrameSizeWithRefs(Vp9BitReader rb) {
+    private void setupFrameSizeWithRefs(Vp9BitReader rb) throws MediaException.Malformed, MediaException.LimitExceeded {
         var w = 0;
         var h = 0;
         var found = false;
@@ -992,7 +993,7 @@ public final class Vp9FrameDecoder {
      *
      * @param rb the header reader
      */
-    private void readRenderSize(Vp9BitReader rb) {
+    private void readRenderSize(Vp9BitReader rb) throws MediaException.Malformed {
         renderWidth = width;
         renderHeight = height;
         if (rb.readBit() != 0) {
@@ -1028,7 +1029,7 @@ public final class Vp9FrameDecoder {
      * @param h the frame height
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    private void resizeContextBuffers(int w, int h) {
+    private void resizeContextBuffers(int w, int h) throws MediaException.Malformed, MediaException.LimitExceeded {
         LimitChecks.checkPicture(limits, w, h);
         if (width != w || height != h) {
             var newMiRows = (h + 7) >> 3;
@@ -1070,7 +1071,7 @@ public final class Vp9FrameDecoder {
      *
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    private void allocateFrame() {
+    private void allocateFrame() throws MediaException.LimitExceeded {
         Vp9Frame free = null;
         for (var frame : pool) {
             if (frame.refCount == 0 && frame != prevFrame && frame != frameToShow) {
@@ -1124,7 +1125,7 @@ public final class Vp9FrameDecoder {
      *
      * @param rb the header reader
      */
-    private void readLoopFilter(Vp9BitReader rb) {
+    private void readLoopFilter(Vp9BitReader rb) throws MediaException.Malformed {
         filterLevel = rb.readLiteral(6);
         sharpnessLevel = rb.readLiteral(3);
         modeRefDeltaEnabled = rb.readBit() != 0;
@@ -1147,7 +1148,7 @@ public final class Vp9FrameDecoder {
      *
      * @param rb the header reader
      */
-    private void readQuantization(Vp9BitReader rb) {
+    private void readQuantization(Vp9BitReader rb) throws MediaException.Malformed {
         baseQindex = rb.readLiteral(8);
         yDcDeltaQ = rb.readBit() != 0 ? rb.readSignedLiteral(4) : 0;
         uvDcDeltaQ = rb.readBit() != 0 ? rb.readSignedLiteral(4) : 0;
@@ -1160,7 +1161,7 @@ public final class Vp9FrameDecoder {
      *
      * @param rb the header reader
      */
-    private void readSegmentation(Vp9BitReader rb) {
+    private void readSegmentation(Vp9BitReader rb) throws MediaException.Malformed {
         segUpdateMap = false;
         segEnabled = rb.readBit() != 0;
         if (!segEnabled) {
@@ -1255,7 +1256,7 @@ public final class Vp9FrameDecoder {
      * @param rb the header reader
      * @throws MediaException.Malformed if there are too many tile columns
      */
-    private void readTileInfo(Vp9BitReader rb) {
+    private void readTileInfo(Vp9BitReader rb) throws MediaException.Malformed {
         var sb64Cols = (miCols + 7) >> 3;
         var minLog2 = 0;
         while ((64 << minLog2) < sb64Cols) {
@@ -1303,7 +1304,7 @@ public final class Vp9FrameDecoder {
      * @param size the header size
      * @return {@code true} when the header is corrupt
      */
-    private boolean readCompressedHeader(byte[] data, int offset, int size) {
+    private boolean readCompressedHeader(byte[] data, int offset, int size) throws MediaException.Malformed {
         var r = new Vp9BoolDecoder();
         if (r.init(data, offset, size)) {
             throw new MediaException.Malformed("corrupt vp9 compressed header marker bit");
@@ -1565,7 +1566,7 @@ public final class Vp9FrameDecoder {
      * @return the index of the first byte after the last tile's data
      * @throws MediaException.Malformed if a tile size is corrupt or a tile is
      */
-    private int decodeTiles(byte[] data, int start, int end) {
+    private int decodeTiles(byte[] data, int start, int end) throws MediaException {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         var alignedCols = (miCols + 7) & ~7;
@@ -1695,7 +1696,7 @@ public final class Vp9FrameDecoder {
      * @return the index of the first byte after the last tile's data
      * @throws MediaException.Malformed if a tile is corrupt
      */
-    private int decodePipelined(byte[] data, int tileCols, int workers) {
+    private int decodePipelined(byte[] data, int tileCols, int workers) throws MediaException {
         var sbRows = (miRows + 7) >> 3;
         var frame = curFrame;
         Vp9Wavefront front = null;
@@ -1800,7 +1801,8 @@ public final class Vp9FrameDecoder {
      * @param workers the number of parsing decoders, the distance between their columns
      * @param filter the loop filter wavefront, or {@code null} when the frame is not filtered
      */
-    private void parseColumns(Vp9TileDecoder parser, byte[] data, int first, int workers, Vp9Wavefront filter) throws Vp9Wavefront.Aborted {
+    private void parseColumns(Vp9TileDecoder parser, byte[] data, int first, int workers, Vp9Wavefront filter)
+            throws MediaException.Malformed, Vp9Wavefront.Aborted {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         try {
@@ -1828,7 +1830,8 @@ public final class Vp9FrameDecoder {
      * @param rows the loop filter wavefront, or {@code null} when the frame is not filtered
      */
     private void reconstructColumns(Vp9TileDecoder parser, int first, int workers, Vp9LoopFilter filter,
-                                    Vp9Frame frame, int sbRows, Vp9Wavefront rows) throws Vp9Wavefront.Aborted {
+                                    Vp9Frame frame, int sbRows, Vp9Wavefront rows) throws MediaException.Malformed,
+            Vp9Wavefront.Aborted {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         var reconstructor = parser.recon;
@@ -1897,7 +1900,7 @@ public final class Vp9FrameDecoder {
      * @return the index of the first byte after the last tile's data
      * @throws MediaException.Malformed if a tile is corrupt
      */
-    private int decodeRowByRow(byte[] data, int tileCols, int tileRows) {
+    private int decodeRowByRow(byte[] data, int tileCols, int tileRows) throws MediaException.Malformed {
         while (tileDecoders.size() < tileCols) {
             var decoder = new Vp9TileDecoder(this);
             decoder.counts.clear();
@@ -1939,7 +1942,8 @@ public final class Vp9FrameDecoder {
      * @param workers the number of tile decoders, the distance between their columns
      * @throws MediaException.Malformed if a tile is corrupt
      */
-    private void decodeTileColumns(Vp9TileDecoder decoder, byte[] data, int first, int workers) throws Vp9Wavefront.Aborted {
+    private void decodeTileColumns(Vp9TileDecoder decoder, byte[] data, int first, int workers)
+            throws MediaException.Malformed, Vp9Wavefront.Aborted {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         try {
@@ -1971,7 +1975,7 @@ public final class Vp9FrameDecoder {
      * at most as many as {@link ParallelBands#available()} reports free and one fewer
      * than the superblock rows; the result does not depend on their number.
      */
-    private void filterFrame() {
+    private void filterFrame() throws MediaException {
         var frame = curFrame;
         var sbRows = (miRows + 7) >> 3;
         if (filteredSbRows > 0 || filterWorkers.isEmpty() && !startFilterWorkers(false)) {
@@ -2050,7 +2054,7 @@ public final class Vp9FrameDecoder {
      * @throws RuntimeException the failure to report
      * @throws Error the failure to report
      */
-    private void joinFilterWorkers(Throwable failure) {
+    private void joinFilterWorkers(Throwable failure) throws MediaException {
         for (var worker : filterWorkers) {
             if (worker.tryCancel()) {
                 continue;
@@ -2076,7 +2080,7 @@ public final class Vp9FrameDecoder {
      *
      * @param failure the failure, or {@code null} for none
      */
-    private static void rethrow(Throwable failure) {
+    private static void rethrow(Throwable failure) throws MediaException {
         switch (failure) {
             case null -> {
             }

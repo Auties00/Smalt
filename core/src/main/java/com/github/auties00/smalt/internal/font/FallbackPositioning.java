@@ -2,6 +2,8 @@
  * MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 
 /**
  * Positions what a font without the layout tables for it leaves unpositioned, as HarfBuzz's (MIT License)
@@ -81,7 +83,7 @@ final class FallbackPositioning {
      * class slot
      * @param advances the advance of each glyph, in design units
      */
-    static void spaces(TrueTypeFont font, ShapeBuffer buffer, GlyphAdvances advances) {
+    static void spaces(TrueTypeFont font, ShapeBuffer buffer, GlyphAdvances advances) throws MediaException.Malformed {
         var em = font.unitsPerEm();
         for (var index = 0; index < buffer.length; index++) {
             if (buffer.generalCategories[index] != Character.SPACE_SEPARATOR || buffer.isLigated(index)) {
@@ -218,7 +220,7 @@ final class FallbackPositioning {
      * @param adjustOffsets whether zeroed marks keep their place by an offset
      */
     static void positionMarks(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances,
-                              boolean adjustOffsets) {
+                              boolean adjustOffsets) throws MediaException.Malformed, MediaException.LimitExceeded {
         var start = 0;
         for (var index = 1; index < buffer.length; index++) {
             if (!buffer.isUnicodeMark(index) && (buffer.unicodeFlags[index] & ShapeBuffer.HIDDEN) == 0
@@ -231,7 +233,8 @@ final class FallbackPositioning {
     }
 
     private static void positionCluster(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances, int start,
-                                        int end, boolean adjustOffsets) {
+                                        int end, boolean adjustOffsets) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (end - start < 2) {
             return;
         }
@@ -274,7 +277,8 @@ final class FallbackPositioning {
         }
     }
 
-    private static Extents extents(TrueTypeFont font, int glyph) {
+    private static Extents extents(TrueTypeFont font, int glyph) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (glyph < 0 || glyph >= font.glyphCount()) {
             return null;
         }
@@ -283,7 +287,8 @@ final class FallbackPositioning {
     }
 
     private static void positionAroundBase(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances, int base,
-                                           int end, boolean adjustOffsets) {
+                                           int end, boolean adjustOffsets) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var font = plan.layout.font();
         var baseExtents = extents(font, buffer.glyphs[base]);
         if (baseExtents == null) {
@@ -356,7 +361,8 @@ final class FallbackPositioning {
     }
 
     private static void positionMark(TrueTypeFont font, ShapeBuffer buffer, Extents base, int index, int klass,
-                                     boolean rightToLeft) {
+                                     boolean rightToLeft) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var mark = extents(font, buffer.glyphs[index]);
         if (mark == null) {
             return;

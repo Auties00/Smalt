@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.Chromaticity;
@@ -72,6 +73,11 @@ public final class ColorProfile {
     private static final Map<List<Object>, HdrForm> HDR_FORMS = new ConcurrentHashMap<>();
 
     /**
+     * The limits under which the profiles Smalt writes are parsed: any number of tags.
+     */
+    private static final MediaLimits WRITTEN_LIMITS = MediaLimits.builder().maxEntries(Integer.MAX_VALUE).build();
+
+    /**
      * The parsed ICC profile.
      */
     private final IccReader icc;
@@ -125,26 +131,48 @@ public final class ColorProfile {
     }
 
     /**
-     * Creates an ICC profile, high-dynamic-range when its {@code cicp} tag declares PQ or HLG.
+     * Creates an ICC profile from bytes parsed elsewhere.
      *
      * @param bytes the profile bytes, owned by the new instance
+     * @param icc the parsed profile
+     * @param hdr the high-dynamic-range description, or {@code null}
      */
-    private ColorProfile(byte[] bytes) {
-        this.icc = new IccReader(bytes);
+    private ColorProfile(byte[] bytes, IccReader icc, HdrSpec hdr) {
+        this.icc = icc;
         this.bytes = bytes;
-        this.hdr = cicp(icc);
+        this.hdr = hdr;
     }
 
     /**
-     * Creates a high-dynamic-range profile from its ICC bytes and its description.
+     * Parses an ICC profile, high-dynamic-range when its {@code cicp} tag declares PQ or HLG.
      *
      * @param bytes the profile bytes, owned by the new instance
-     * @param hdr the description
+     * @return the profile
+     * @throws MediaException.Malformed if the header or the tag directory is invalid
+     * @throws MediaException.LimitExceeded if the directory holds more tags than the
+     * {@link MediaLimits#maxEntries()} of the default limits
      */
-    private ColorProfile(byte[] bytes, HdrSpec hdr) {
-        this.icc = new IccReader(bytes);
-        this.bytes = bytes;
-        this.hdr = hdr;
+    private static ColorProfile read(byte[] bytes) throws MediaException.Malformed, MediaException.LimitExceeded {
+        var icc = new IccReader(bytes);
+        return new ColorProfile(bytes, icc, cicp(icc));
+    }
+
+    /**
+     * Creates a profile from bytes Smalt wrote itself, or rewrote from a profile that parsed, which are valid and
+     * are parsed without the limit on the number of tags (a rewritten profile may hold one tag more than its
+     * original).
+     *
+     * @param bytes the profile bytes, owned by the new instance
+     * @param hdr the high-dynamic-range description, or {@code null} to read it from the {@code cicp} tag
+     * @return the profile
+     */
+    private static ColorProfile written(byte[] bytes, HdrSpec hdr) {
+        try {
+            var icc = new IccReader(bytes, WRITTEN_LIMITS);
+            return new ColorProfile(bytes, icc, hdr != null ? hdr : cicp(icc));
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+            throw new AssertionError("a profile Smalt writes is valid", exception);
+        }
     }
 
     /**
@@ -152,19 +180,18 @@ public final class ColorProfile {
      *
      * @param hdr the description
      * @param description the profile description
+     * @return the profile
      */
-    private ColorProfile(HdrSpec hdr, String description) {
+    private static ColorProfile written(HdrSpec hdr, String description) {
         var key = List.<Object>of(hdr.color().primaries(), hdr.transfer());
         var form = HDR_FORMS.get(key);
         if (form == null) {
             var written = IccWriter.hdr(description, hdr.red(), hdr.green(), hdr.blue(), hdr.white(),
                     hdr.color().primaries().code(), hdr.transfer());
-            form = new HdrForm(written, new IccReader(written));
+            form = new HdrForm(written, written(written, hdr).icc);
             HDR_FORMS.putIfAbsent(key, form);
         }
-        this.bytes = form.bytes();
-        this.icc = form.icc();
-        this.hdr = hdr;
+        return new ColorProfile(form.bytes(), form.icc(), hdr);
     }
 
     /**
@@ -227,7 +254,7 @@ public final class ColorProfile {
      */
     public static ColorProfile parse(byte[] data) throws MediaException {
         Objects.requireNonNull(data, "data");
-        return new ColorProfile(data.clone());
+        return read(data.clone());
     }
 
     /**
@@ -322,8 +349,8 @@ public final class ColorProfile {
         if (white.y() == 0) {
             throw new IllegalArgumentException("white point with y = 0");
         }
-        return new ColorProfile(IccWriter.rgb("RGB, gamma " + gamma, xy(red), xy(green), xy(blue), xy(white),
-                IccWriter.Curve.gamma(gamma)));
+        return written(IccWriter.rgb("RGB, gamma " + gamma, xy(red), xy(green), xy(blue), xy(white),
+                IccWriter.Curve.gamma(gamma)), null);
     }
 
     /**
@@ -356,9 +383,9 @@ public final class ColorProfile {
         if (white.y() == 0) {
             throw new IllegalArgumentException("white point with y = 0");
         }
-        return new ColorProfile(IccWriter.rgb("RGB, gamma " + redGamma + "/" + greenGamma + "/" + blueGamma, xy(red),
+        return written(IccWriter.rgb("RGB, gamma " + redGamma + "/" + greenGamma + "/" + blueGamma, xy(red),
                 xy(green), xy(blue), xy(white), IccWriter.Curve.gamma(redGamma), IccWriter.Curve.gamma(greenGamma),
-                IccWriter.Curve.gamma(blueGamma)));
+                IccWriter.Curve.gamma(blueGamma)), null);
     }
 
     /**
@@ -370,8 +397,8 @@ public final class ColorProfile {
      */
     public static ColorProfile gray(double gamma) {
         checkGamma(gamma);
-        return new ColorProfile(IccWriter.gray("Gray, gamma " + gamma, new double[]{0.3127, 0.3290},
-                IccWriter.Curve.gamma(gamma)));
+        return written(IccWriter.gray("Gray, gamma " + gamma, new double[]{0.3127, 0.3290},
+                IccWriter.Curve.gamma(gamma)), null);
     }
 
     /**
@@ -424,8 +451,8 @@ public final class ColorProfile {
         if (white.y() == 0) {
             throw new IllegalArgumentException("white point with y = 0");
         }
-        return new ColorProfile(IccWriter.rgb("RGB", xy(red), xy(green), xy(blue), xy(white), redCurve.curve(),
-                greenCurve.curve(), blueCurve.curve()));
+        return written(IccWriter.rgb("RGB", xy(red), xy(green), xy(blue), xy(white), redCurve.curve(),
+                greenCurve.curve(), blueCurve.curve()), null);
     }
 
     /**
@@ -442,7 +469,7 @@ public final class ColorProfile {
         if (white.y() == 0) {
             throw new IllegalArgumentException("white point with y = 0");
         }
-        return new ColorProfile(IccWriter.gray("Gray", xy(white), curve.curve()));
+        return written(IccWriter.gray("Gray", xy(white), curve.curve()), null);
     }
 
     /**
@@ -491,7 +518,7 @@ public final class ColorProfile {
         for (var i = 0; i < encoded.length; i++) {
             encoded[i] = list.get(i).curve();
         }
-        return new ColorProfile(IccWriter.linearization("Linearization", signature(space, list.size()), encoded));
+        return written(IccWriter.linearization("Linearization", signature(space, list.size()), encoded), null);
     }
 
     /**
@@ -507,7 +534,7 @@ public final class ColorProfile {
      */
     public static ColorProfile inkLimiting(double limit) {
         Checks.inRange("ink limit", limit, 1.0, 400.0);
-        return new ColorProfile(VirtualProfiles.inkLimiting(limit));
+        return written(VirtualProfiles.inkLimiting(limit), null);
     }
 
     /**
@@ -526,7 +553,7 @@ public final class ColorProfile {
      */
     public static ColorProfile labAdjustment(LabAdjustments adjustments) {
         Objects.requireNonNull(adjustments, "adjustments");
-        return new ColorProfile(VirtualProfiles.labAdjustment(adjustments));
+        return written(VirtualProfiles.labAdjustment(adjustments), null);
     }
 
     /**
@@ -546,10 +573,12 @@ public final class ColorProfile {
      *
      * @param transform the transform the link holds
      * @return the profile
+     * @throws MediaException.Malformed if a colorant table or the media white point of a profile of the transform,
+     * which the link copies, is damaged
      */
-    public static ColorProfile deviceLink(ColorTransform transform) {
+    public static ColorProfile deviceLink(ColorTransform transform) throws MediaException {
         Objects.requireNonNull(transform, "transform");
-        return new ColorProfile(VirtualProfiles.deviceLink(transform));
+        return written(VirtualProfiles.deviceLink(transform), null);
     }
 
     /**
@@ -592,7 +621,7 @@ public final class ColorProfile {
             throw new IllegalArgumentException("a version 2 profile holds ASCII text only");
         }
         var written = IccWriter.retag(bytes, signature, text);
-        return hdr == null ? new ColorProfile(written) : new ColorProfile(written, hdr);
+        return written(written, hdr);
     }
 
     /**
@@ -654,19 +683,22 @@ public final class ColorProfile {
         var description = "CICP " + color.primaries() + " / " + color.transfer();
         return switch (color.transfer()) {
             case SRGB, BT709, SMPTE170M, BT2020_10, BT2020_12, IEC61966_2_4, BT1361, UNSPECIFIED ->
-                    new ColorProfile(IccWriter.rgb(description, c[0], c[1], c[2], c[3], IccWriter.Curve.SRGB));
-            case GAMMA22 -> new ColorProfile(IccWriter.rgb(description, c[0], c[1], c[2], c[3], IccWriter.Curve.gamma(2.2)));
-            case GAMMA28 -> new ColorProfile(IccWriter.rgb(description, c[0], c[1], c[2], c[3], IccWriter.Curve.gamma(2.8)));
-            case LINEAR -> new ColorProfile(IccWriter.rgb(description, c[0], c[1], c[2], c[3], IccWriter.Curve.gamma(1.0)));
-            case SMPTE240M -> new ColorProfile(IccWriter.rgb(description, c[0], c[1], c[2], c[3],
-                    new IccWriter.Curve(3, 1 / 0.45, 1 / 1.1115, 0.1115 / 1.1115, 1 / 4.0, 0.0913)));
-            case LOG100, LOG316 -> new ColorProfile(IccWriter.rgb(description, c[0], c[1], c[2], c[3],
-                    IccWriter.Curve.sampled(color.transfer())));
-            case SMPTE428 -> new ColorProfile(IccWriter.rgb(description, c[0], c[1], c[2], c[3],
-                    new IccWriter.Curve(1, 2.6, StrictMath.pow(52.37 / 48, 1 / 2.6), 0)));
+                    written(IccWriter.rgb(description, c[0], c[1], c[2], c[3], IccWriter.Curve.SRGB), null);
+            case GAMMA22 -> written(IccWriter.rgb(description, c[0], c[1], c[2], c[3], IccWriter.Curve.gamma(2.2)),
+                    null);
+            case GAMMA28 -> written(IccWriter.rgb(description, c[0], c[1], c[2], c[3], IccWriter.Curve.gamma(2.8)),
+                    null);
+            case LINEAR -> written(IccWriter.rgb(description, c[0], c[1], c[2], c[3], IccWriter.Curve.gamma(1.0)),
+                    null);
+            case SMPTE240M -> written(IccWriter.rgb(description, c[0], c[1], c[2], c[3],
+                    new IccWriter.Curve(3, 1 / 0.45, 1 / 1.1115, 0.1115 / 1.1115, 1 / 4.0, 0.0913)), null);
+            case LOG100, LOG316 -> written(IccWriter.rgb(description, c[0], c[1], c[2], c[3],
+                    IccWriter.Curve.sampled(color.transfer())), null);
+            case SMPTE428 -> written(IccWriter.rgb(description, c[0], c[1], c[2], c[3],
+                    new IccWriter.Curve(1, 2.6, StrictMath.pow(52.37 / 48, 1 / 2.6), 0)), null);
             case PQ, HLG -> {
                 var spec = spec(color);
-                yield new ColorProfile(spec, "CICP " + spec.color().primaries() + " / " + color.transfer());
+                yield written(spec, "CICP " + spec.color().primaries() + " / " + color.transfer());
             }
         };
     }
@@ -896,7 +928,7 @@ public final class ColorProfile {
      * @param xyz whether the values are XYZ rather than L*a*b*
      * @return the colorants, empty when the tag is absent
      */
-    private List<Colorant> colorants(int tag, boolean xyz) {
+    private List<Colorant> colorants(int tag, boolean xyz) throws MediaException.Malformed {
         var table = icc.colorants(tag);
         if (table == null) {
             return List.of();
@@ -1070,12 +1102,12 @@ public final class ColorProfile {
         /**
          * The L*a*b* identity profile.
          */
-        static final ColorProfile LAB = new ColorProfile(IccWriter.identity("L*a*b* identity", "Lab "));
+        static final ColorProfile LAB = written(IccWriter.identity("L*a*b* identity", "Lab "), null);
 
         /**
          * The XYZ identity profile.
          */
-        static final ColorProfile XYZ = new ColorProfile(IccWriter.identity("XYZ identity", "XYZ "));
+        static final ColorProfile XYZ = written(IccWriter.identity("XYZ identity", "XYZ "), null);
 
         /**
          * The sRGB profile.
@@ -1090,16 +1122,16 @@ public final class ColorProfile {
         /**
          * The Adobe RGB (1998) compatible profile.
          */
-        static final ColorProfile ADOBE_RGB = new ColorProfile(IccWriter.rgb("Adobe RGB (1998) compatible",
+        static final ColorProfile ADOBE_RGB = written(IccWriter.rgb("Adobe RGB (1998) compatible",
                 new double[]{0.64, 0.33}, new double[]{0.21, 0.71}, new double[]{0.15, 0.06}, D65,
-                new IccWriter.Curve(-1, 563.0 / 256.0)));
+                new IccWriter.Curve(-1, 563.0 / 256.0)), null);
 
         /**
          * The ProPhoto RGB profile.
          */
-        static final ColorProfile PRO_PHOTO = new ColorProfile(IccWriter.rgb("ProPhoto RGB",
+        static final ColorProfile PRO_PHOTO = written(IccWriter.rgb("ProPhoto RGB",
                 new double[]{0.7347, 0.2653}, new double[]{0.1596, 0.8404}, new double[]{0.0366, 0.0001},
-                new double[]{0.3457, 0.3585}, IccWriter.Curve.gamma(1.8)));
+                new double[]{0.3457, 0.3585}, IccWriter.Curve.gamma(1.8)), null);
 
         /**
          * The BT.709 profile.
@@ -1114,8 +1146,8 @@ public final class ColorProfile {
         /**
          * The gray gamma 2.2 profile.
          */
-        static final ColorProfile GRAY_22 = new ColorProfile(IccWriter.gray("Gray gamma 2.2", D65,
-                IccWriter.Curve.gamma(2.2)));
+        static final ColorProfile GRAY_22 = written(IccWriter.gray("Gray gamma 2.2", D65,
+                IccWriter.Curve.gamma(2.2)), null);
 
         /**
          * Prevents instantiation.
@@ -1134,7 +1166,7 @@ public final class ColorProfile {
          */
         private static ColorProfile cicp(String description, ColorPrimaries primaries, IccWriter.Curve curve) {
             var c = Hdr.chromaticities(primaries);
-            return new ColorProfile(IccWriter.rgb(description, c[0], c[1], c[2], c[3], curve));
+            return written(IccWriter.rgb(description, c[0], c[1], c[2], c[3], curve), null);
         }
     }
 }

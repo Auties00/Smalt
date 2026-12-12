@@ -697,7 +697,8 @@ public final class ApngEncoder {
      *
      * @return the datastream
      */
-    private byte[] write() {
+    private byte[] write() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         if (frames.size() == 1 && fallback == null) {
             var still = PngEncoderOptions.builder().compressionLevel(options.compressionLevel())
                     .filter(options.filter()).colorProfile(options.colorProfile().orElse(null));
@@ -924,7 +925,7 @@ public final class ApngEncoder {
      * @param hidden the coded fallback image, or {@code null}
      * @return the datastream
      */
-    private byte[] assemble(int type, List<Coded> coded, Coded hidden) {
+    private byte[] assemble(int type, List<Coded> coded, Coded hidden) throws MediaException.CapacityExceeded {
         var size = 1024L;
         for (var frame : coded) {
             size += frame.data.length + 64;

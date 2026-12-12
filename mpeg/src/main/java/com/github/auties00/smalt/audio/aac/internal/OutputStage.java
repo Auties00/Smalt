@@ -144,7 +144,7 @@ public final class OutputStage {
      * @return the processed block, valid until the next call, or {@code null} when the DRC delay swallows all of it
      * @throws MediaException.Malformed if the {@code uniDrc()} payload is invalid
      */
-    public AudioBuffer process(AudioBuffer block) {
+    public AudioBuffer process(AudioBuffer block) throws MediaException.Malformed {
         var bits = payloadBits;
         payloadBits = -1;
         var current = block;
@@ -164,7 +164,7 @@ public final class OutputStage {
      * @param bits the number of bits of the block's payload, or -1 when it carries none
      * @return the processed samples, or {@code null} when the delay swallows all of them
      */
-    private AudioBuffer applyDrc(AudioBuffer block, int bits) {
+    private AudioBuffer applyDrc(AudioBuffer block, int bits) throws MediaException.Malformed {
         var frames = block.frames();
         var layout = block.layout();
         if (drc == null || !layout.equals(drcLayout) || block.sampleRate() != drcRate || frames != drcFrames) {
@@ -245,7 +245,7 @@ public final class OutputStage {
      *
      * @return the samples, valid until the next call, or {@code null} when none is left
      */
-    public AudioBuffer drain() {
+    public AudioBuffer drain() throws MediaException.Malformed {
         if (draining == 0) {
             return null;
         }

@@ -152,7 +152,8 @@ final class Manifests {
      * @param kind what the durations are, for the message
      * @throws MediaException.Unsupported if a duration exceeds the target
      */
-    private static void checkTarget(SegmentedStream stream, long target, long[] durations, int from, String kind) {
+    private static void checkTarget(SegmentedStream stream, long target, long[] durations, int from, String kind)
+            throws MediaException.Unsupported.Feature {
         for (var index = from; index < durations.length; index++) {
             if ((durations[index] + 500_000) / 1_000_000 > target) {
                 throw new MediaException.Unsupported.Feature("hls target duration", String.format(Locale.ROOT,
@@ -193,7 +194,8 @@ final class Manifests {
      * @throws MediaException.Unsupported if a segment listed lasts longer than the target duration, or a part
      * listed longer than the part target or, before the last part of its segment, shorter than 85% of it
      */
-    static String mediaPlaylist(Presentation presentation, Presentation.Output output) {
+    static String mediaPlaylist(Presentation presentation, Presentation.Output output)
+            throws MediaException.Unsupported.Feature {
         var stream = output.stream;
         var durations = durations(stream);
         var first = windowStart(presentation, stream);
@@ -308,7 +310,8 @@ final class Manifests {
      * @param from the index of the first segment whose parts are listed
      * @throws MediaException.Unsupported if a part breaks either rule
      */
-    private static void checkParts(SegmentedStream stream, long partTarget, int from) {
+    private static void checkParts(SegmentedStream stream, long partTarget, int from)
+            throws MediaException.Unsupported.Feature {
         var lists = new ArrayList<List<SegmentedStream.Written>>(stream.parts.subList(from, stream.parts.size()));
         if (stream.openParts != null) {
             lists.add(stream.openParts);
@@ -520,7 +523,8 @@ final class Manifests {
      * @return the playlist text
      * @throws MediaException.Unsupported if a key frame listed lasts longer than the target duration
      */
-    static String iFramePlaylist(Presentation presentation, Presentation.Output output) {
+    static String iFramePlaylist(Presentation presentation, Presentation.Output output)
+            throws MediaException.Unsupported.Feature {
         var stream = output.stream;
         var frames = stream.keyFrames;
         var first = windowStart(presentation, stream);

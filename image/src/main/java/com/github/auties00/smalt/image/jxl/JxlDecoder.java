@@ -372,7 +372,8 @@ public final class JxlDecoder {
      * @param options the decoding options
      * @return the decoded image
      */
-    private static DecodedImage decodeImage(JxlCodestream codestream, ImageDecoderOptions options) {
+    private static DecodedImage decodeImage(JxlCodestream codestream, ImageDecoderOptions options)
+            throws MediaException {
         codestream.setRenderSpotColors(!keepsChannels(options));
         FrameImage canvas = null;
         if (options.minWidth() > 0 || options.minHeight() > 0) {
@@ -396,7 +397,8 @@ public final class JxlDecoder {
      * @return the canvas of the preview, of a reduced frame or of the full frame, or {@code null} when no
      * smaller rendition satisfies the hint
      */
-    private static FrameImage reducedCanvas(JxlCodestream codestream, ImageDecoderOptions options) {
+    private static FrameImage reducedCanvas(JxlCodestream codestream, ImageDecoderOptions options)
+            throws MediaException {
         var header = codestream.header();
         var minWidth = options.minWidth();
         var minHeight = options.minHeight();
@@ -443,7 +445,8 @@ public final class JxlDecoder {
      * @param options the decoding options
      * @return the decoded image
      */
-    private static DecodedImage image(JxlCodestream codestream, FrameImage canvas, ImageDecoderOptions options) {
+    private static DecodedImage image(JxlCodestream codestream, FrameImage canvas, ImageDecoderOptions options)
+            throws MediaException {
         var header = codestream.header();
         var container = codestream.container();
         var orientation = Orientation.ofExif(header.orientation());

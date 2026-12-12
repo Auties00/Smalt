@@ -302,7 +302,8 @@ public final class MpegAudioDemuxer implements Demuxer {
         this(source, options.limits());
     }
 
-    private MpegAudioDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private MpegAudioDemuxer(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.kept = new ArrayDeque<>(0);

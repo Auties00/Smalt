@@ -154,7 +154,7 @@ final class ArithmeticDecoder {
      * @param count the number of coded 2-tuples
      * @param total the number of 2-tuples of the spectrum or window
      */
-    void decode(AacBitReader reader, int[] out, int offset, int count, int total) {
+    void decode(AacBitReader reader, int[] out, int offset, int count, int total) throws MediaException.Malformed {
         for (var i = 0; i < total; i++) {
             previous[i + 2] = context[i + 2];
             context[i + 2] = 1;

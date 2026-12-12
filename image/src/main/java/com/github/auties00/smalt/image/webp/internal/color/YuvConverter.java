@@ -123,7 +123,8 @@ public final class YuvConverter {
      * @param dstStride the distance in bytes between destination rows
      * @throws MediaException.Unsupported if the picture is not 4:2:0
      */
-    public static void toRgba(YuvPicture picture, byte[] dst, int dstOffset, int dstStride) {
+    public static void toRgba(YuvPicture picture, byte[] dst, int dstOffset, int dstStride)
+            throws MediaException.Unsupported.Feature {
         if (picture.chromaFormat() != ChromaFormat.YUV420) {
             throw new MediaException.Unsupported.Feature("webp " + picture.chromaFormat(),
                     "WebP lossy pictures are 4:2:0");
@@ -244,7 +245,8 @@ public final class YuvConverter {
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                      MediaLimits limits) {
+                                      MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var hasAlpha = considerAlpha && hasTransparency(rgba, stride, width, height);
         var uvWidth = (width + 1) >> 1;
         var uvHeight = (height + 1) >> 1;
@@ -311,7 +313,8 @@ public final class YuvConverter {
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
      */
     public static YuvPicture fromRgbaDithered(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                              float dithering, MediaLimits limits) {
+                                              float dithering, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (!(dithering > 0)) {
             return fromRgba(rgba, stride, width, height, considerAlpha, limits);
         }

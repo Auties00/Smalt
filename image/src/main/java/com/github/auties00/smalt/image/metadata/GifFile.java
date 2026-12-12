@@ -110,7 +110,8 @@ final class GifFile implements ImageFile {
      *                                  ends inside a block
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    GifFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    GifFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.limits = limits;
         var header = ImageFiles.readAvailable(source, 0, 13);
@@ -157,7 +158,7 @@ final class GifFile implements ImageFile {
      * @throws MediaException.Malformed if the file ends there
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private int byteAt(long position) throws IOException, InterruptedException {
+    private int byteAt(long position) throws IOException, MediaException.Malformed, InterruptedException {
         if (position < bufferStart || position >= bufferStart + bufferLength) {
             if (buffer == null) {
                 buffer = new byte[BUFFER];
@@ -179,7 +180,8 @@ final class GifFile implements ImageFile {
      * @param length   the number of bytes
      * @return the bytes
      */
-    private byte[] bytes(long position, int length) throws IOException, InterruptedException {
+    private byte[] bytes(long position, int length) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         return ImageFiles.read(source, position, length, limits);
     }
 
@@ -189,7 +191,7 @@ final class GifFile implements ImageFile {
      * @param position the offset of the first sub-block's length byte
      * @return the offset after the block terminator
      */
-    private long skipSubBlocks(long position) throws IOException, InterruptedException {
+    private long skipSubBlocks(long position) throws IOException, MediaException.Malformed, InterruptedException {
         while (true) {
             var length = byteAt(position);
             position += 1 + length;
@@ -205,7 +207,7 @@ final class GifFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() throws IOException, InterruptedException {
+    public ImageMetadata metadata() throws IOException, MediaException, InterruptedException {
         var comments = new ArrayList<String>();
         var jumbf = new ArrayList<JumbfBox>();
         XmpPacket xmp = null;
@@ -240,7 +242,8 @@ final class GifFile implements ImageFile {
      * @param end      the end of the block
      * @return the data
      */
-    private byte[] subBlockData(long position, long end) throws IOException, InterruptedException {
+    private byte[] subBlockData(long position, long end) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var out = new ByteArrayOutputStream();
         while (position < end) {
             var length = byteAt(position);
@@ -286,7 +289,7 @@ final class GifFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) {
+    public EditPlan plan(Resolved target) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (target.exif() instanceof ImageMetadataEdit.Change.Replace) {
             throw ImageFiles.unsupported(ImageFormat.GIF, "EXIF");
         }

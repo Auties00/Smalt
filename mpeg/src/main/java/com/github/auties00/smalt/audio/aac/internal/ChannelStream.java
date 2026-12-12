@@ -227,7 +227,7 @@ public final class ChannelStream {
      * @throws MediaException.Malformed if the reserved bit is set, too many bands are declared or prediction, which
      * AAC Low Complexity does not have, is signaled
      */
-    public void readInfo(AacBitReader reader) {
+    public void readInfo(AacBitReader reader) throws MediaException.Malformed {
         if (reader.readFlag()) {
             throw new MediaException.Malformed("AAC ics_info reserved bit is set");
         }
@@ -295,7 +295,8 @@ public final class ChannelStream {
      * @throws MediaException.Malformed if the stream is invalid, including gain control data, which AAC Low
      * Complexity does not have
      */
-    public void parse(AacBitReader reader, boolean commonWindow, boolean intensityAllowed) {
+    public void parse(AacBitReader reader, boolean commonWindow, boolean intensityAllowed)
+            throws MediaException.Malformed {
         globalGain = reader.read(8);
         if (!commonWindow) {
             readInfo(reader);
@@ -326,7 +327,7 @@ public final class ChannelStream {
      * @param intensityAllowed whether intensity codebooks may appear
      * @throws MediaException.Malformed if a section is invalid
      */
-    private void readSections(AacBitReader reader, boolean intensityAllowed) {
+    private void readSections(AacBitReader reader, boolean intensityAllowed) throws MediaException.Malformed {
         var lengthBits = windowCount == 8 ? 3 : 5;
         var escape = (1 << lengthBits) - 1;
         for (var group = 0; group < groupCount; group++) {
@@ -367,7 +368,7 @@ public final class ChannelStream {
      * @param reader the bit source
      * @throws MediaException.Malformed if a value leaves its range
      */
-    private void readScalefactors(AacBitReader reader) {
+    private void readScalefactors(AacBitReader reader) throws MediaException.Malformed {
         var scalefactor = globalGain;
         var position = 0;
         var noiseEnergy = globalGain - 90;
@@ -415,7 +416,7 @@ public final class ChannelStream {
      * @param reader the bit source
      * @throws MediaException.Malformed if pulses appear in short windows or leave the spectrum
      */
-    private void readPulses(AacBitReader reader) {
+    private void readPulses(AacBitReader reader) throws MediaException.Malformed {
         if (windowCount == 8) {
             throw new MediaException.Malformed("AAC pulse data in short windows");
         }
@@ -441,7 +442,7 @@ public final class ChannelStream {
      * @param reader the bit source
      * @throws MediaException.Malformed if a filter order exceeds the profile limit
      */
-    private void readTns(AacBitReader reader) {
+    private void readTns(AacBitReader reader) throws MediaException.Malformed {
         tnsPresent = true;
         var shortWindow = windowCount == 8;
         var maxOrder = shortWindow ? TNS_MAX_ORDER_SHORT : TNS_MAX_ORDER_LONG;
@@ -493,7 +494,7 @@ public final class ChannelStream {
      * @param reader the bit source
      * @throws MediaException.Malformed if an escape sequence is too long
      */
-    private void readSpectralData(AacBitReader reader) {
+    private void readSpectralData(AacBitReader reader) throws MediaException.Malformed {
         var offsets = windowCount == 8 ? shortOffsets : longOffsets;
         var windowLength = windowCount == 8 ? shortLength : frameLength;
         var firstWindow = 0;
@@ -541,7 +542,8 @@ public final class ChannelStream {
      * @param end the line after the last
      * @throws MediaException.Malformed if an escape prefix is longer than eight bits
      */
-    private void decodeRun(AacBitReader reader, int[] table, int codebook, int start, int end) {
+    private void decodeRun(AacBitReader reader, int[] table, int codebook, int start, int end)
+            throws MediaException.Malformed {
         var values = quant;
         var data = reader.data;
         var limit = reader.end - 8;

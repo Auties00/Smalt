@@ -17,6 +17,7 @@ import com.github.auties00.smalt.container.packaging.PackagingOptions;
 import com.github.auties00.smalt.container.packaging.Rendition;
 import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.ByteArrayMediaSink;
 import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -86,7 +87,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload audio() throws IOException, InterruptedException {
+    private static TrainingWorkload audio() throws IOException, MediaException, InterruptedException {
         var m4a = SyntheticFiles.m4a(2);
         var aac = read(m4a);
         var big = pcm(Codec.PCM_S16BE, true);
@@ -128,7 +129,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload video() throws IOException, InterruptedException {
+    private static TrainingWorkload video() throws IOException, MediaException, InterruptedException {
         var mp4 = SyntheticFiles.mp4(320, 180, 2);
         var stream = read(mp4);
         var concat = TranscodeOptions.of(OutputContainer.MATROSKA).toBuilder().video(VideoTranscodeOptions.copy())
@@ -149,7 +150,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload joinedInputs() throws IOException, InterruptedException {
+    private static TrainingWorkload joinedInputs() throws IOException, MediaException, InterruptedException {
         var mp4 = SyntheticFiles.mp4(320, 180, 2);
         var m4a = SyntheticFiles.m4a(2);
         var flac = transcode(m4a, TranscodeOptions.of(OutputContainer.FLAC).toBuilder()
@@ -235,7 +236,9 @@ final class ContainerWorkloads {
      * @param options the options of the WAVE muxer
      * @return the file
      */
-    private static byte[] wav(Tracks tracks, WavMuxerOptions options) throws IOException, InterruptedException {
+    private static byte[] wav(Tracks tracks, WavMuxerOptions options) throws IOException, MediaException.Unsupported,
+            MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink, options)) {
             for (var track : tracks.tracks()) {
@@ -255,7 +258,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload presentations() throws IOException, InterruptedException {
+    private static TrainingWorkload presentations() throws IOException, MediaException, InterruptedException {
         var mp4 = SyntheticFiles.mp4(320, 180, 4);
         return TrainingWorkload.of("streaming-presentations", () -> {
             for (var options : List.of(PackagingOptions.hls(), PackagingOptions.dash())) {
@@ -295,7 +298,7 @@ final class ContainerWorkloads {
      *
      * @return the tracks and packets
      */
-    static Tracks read(byte[] file) throws IOException, InterruptedException {
+    static Tracks read(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -309,7 +312,7 @@ final class ContainerWorkloads {
      * Probes a file and reads every packet of it.
      *
      */
-    private static void readAll(byte[] file) throws IOException, InterruptedException {
+    private static void readAll(byte[] file) throws IOException, MediaException, InterruptedException {
         Blackhole.consume(Media.probe(MediaSource.of(file)).hashCode());
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -324,7 +327,9 @@ final class ContainerWorkloads {
      * @param stream the tracks and packets
      * @return the file
      */
-    static byte[] write(ContainerFormat format, Tracks stream) throws IOException, InterruptedException {
+    static byte[] write(ContainerFormat format, Tracks stream) throws IOException, MediaException.Unsupported,
+            MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(format, sink)) {
             for (var track : stream.tracks()) {
@@ -343,7 +348,7 @@ final class ContainerWorkloads {
      *
      * @return the transcoded file
      */
-    private static byte[] transcode(byte[] file, TranscodeOptions options) throws IOException,
+    private static byte[] transcode(byte[] file, TranscodeOptions options) throws IOException, MediaException,
             InterruptedException {
         var sink = MediaSink.memory();
         try (var in = MediaSource.of(file)) {

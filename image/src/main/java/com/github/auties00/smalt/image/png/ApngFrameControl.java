@@ -76,7 +76,7 @@ record ApngFrameControl(long sequence, long width, long height, long x, long y, 
      * @throws MediaException.Malformed if the frame is empty, extends past the canvas, or uses an
      * undefined disposal or blend operation
      */
-    void validate(int canvasWidth, int canvasHeight) {
+    void validate(int canvasWidth, int canvasHeight) throws MediaException.Malformed {
         if (width == 0 || height == 0 || x + width > canvasWidth || y + height > canvasHeight) {
             throw new MediaException.Malformed("APNG frame " + width + "x" + height + " at " + x + "," + y
                     + " does not fit the " + canvasWidth + "x" + canvasHeight + " canvas");

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
@@ -65,7 +66,8 @@ public final class AlphaStreamEncoder implements AutoCloseable {
     /**
      * Constructs an alpha stream over an engine, which it owns.
      *
-     * @param engine the encoder of the alpha pictures, of the stream's size, codec and time base
+     * @param engine the encoder of the alpha pictures, of the stream's size, codec and time base, which forces
+     * keyframes on request
      * @param color the color description the engine codes without conversion, limited-range 4:2:0
      */
     public AlphaStreamEncoder(VideoEncoder engine, ColorInfo color) {
@@ -121,7 +123,11 @@ public final class AlphaStreamEncoder implements AutoCloseable {
         var entry = pending.removeFirst();
         try {
             if (packet.keyframe()) {
-                engine.requestKeyframe();
+                try {
+                    engine.requestKeyframe();
+                } catch (MediaException.Unsupported exception) {
+                    throw new AssertionError("the engine forces keyframes, as the constructor requires", exception);
+                }
             }
             engine.encode(new VideoFrame(entry.picture(this), entry.pts, entry.duration, false));
             byte[] alpha = null;

@@ -119,7 +119,7 @@ public final class H264SvcExtension {
      * @return the extension
      * @throws MediaException.Malformed if a field is out of range or the extension is truncated
      */
-    static H264SvcExtension parse(H264BitReader reader, int chromaArrayType) {
+    static H264SvcExtension parse(H264BitReader reader, int chromaArrayType) throws MediaException.Malformed {
         var deblocking = reader.readFlag();
         var spatial = reader.readBits(2);
         if (spatial > 2) {

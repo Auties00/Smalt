@@ -42,9 +42,29 @@ public final class LimitChecks {
      * @throws MediaException.LimitExceeded if a side exceeds {@link MediaLimits#maxDimension()} or the area exceeds
      * {@link MediaLimits#maxPixels()}
      */
-    public static void checkPicture(MediaLimits limits, int width, int height) {
+    public static void checkPicture(MediaLimits limits, int width, int height)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (width <= 0 || height <= 0) {
             throw new MediaException.Malformed("invalid picture size " + width + "x" + height);
+        }
+        checkPictureLimits(limits, width, height);
+    }
+
+    /**
+     * Checks that a picture of a size its caller has already validated, such as an encoder's or an image
+     * operation's own arguments, is within the limits.
+     *
+     * @param limits the bounds
+     * @param width the width in pixels, positive
+     * @param height the height in pixels, positive
+     * @throws IllegalArgumentException if {@code width} or {@code height} is not positive
+     * @throws MediaException.LimitExceeded if a side exceeds {@link MediaLimits#maxDimension()} or the area exceeds
+     * {@link MediaLimits#maxPixels()}
+     */
+    public static void checkPictureLimits(MediaLimits limits, int width, int height)
+            throws MediaException.LimitExceeded {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
         var maxDimension = limits.maxDimension();
         if (width > maxDimension || height > maxDimension) {
@@ -81,7 +101,8 @@ public final class LimitChecks {
      * @param what the picture, a noun phrase for the message, such as {@code "subtitle mask"}
      * @throws MediaException.LimitExceeded if the area exceeds {@link MediaLimits#maxPixels()} or an array
      */
-    public static void checkArea(MediaLimits limits, int width, int height, String what) {
+    public static void checkArea(MediaLimits limits, int width, int height, String what)
+            throws MediaException.LimitExceeded {
         var pixels = (long) width * height;
         var allowed = Math.min(limits.maxPixels(), MAX_ARRAY_BYTES);
         if (pixels > allowed) {
@@ -97,7 +118,7 @@ public final class LimitChecks {
      * @param frames the declared or observed number of frames
      * @throws MediaException.LimitExceeded if {@code frames} exceeds {@link MediaLimits#maxFrames()}
      */
-    public static void checkFrames(MediaLimits limits, long frames) {
+    public static void checkFrames(MediaLimits limits, long frames) throws MediaException.LimitExceeded {
         if (frames > limits.maxFrames()) {
             throw new MediaException.LimitExceeded(Limit.FRAMES, frames, limits.maxFrames(),
                     "frame count " + frames + " exceeds the " + limits.maxFrames() + " frame limit");
@@ -112,7 +133,8 @@ public final class LimitChecks {
      * @throws MediaException.Malformed if {@code channels} is not positive
      * @throws MediaException.LimitExceeded if {@code channels} exceeds {@link MediaLimits#maxChannels()}
      */
-    public static void checkChannels(MediaLimits limits, int channels) {
+    public static void checkChannels(MediaLimits limits, int channels)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (channels <= 0) {
             throw new MediaException.Malformed("invalid channel count " + channels);
         }
@@ -131,9 +153,27 @@ public final class LimitChecks {
      * @throws MediaException.LimitExceeded if {@code bytes} exceeds {@link MediaLimits#maxBytes()} or
      * {@link #MAX_ARRAY_BYTES}
      */
-    public static void checkAllocation(MediaLimits limits, long bytes) {
+    public static void checkAllocation(MediaLimits limits, long bytes)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (bytes < 0) {
             throw new MediaException.Malformed("negative allocation size " + bytes);
+        }
+        checkAllocationLimits(limits, bytes);
+    }
+
+    /**
+     * Checks that a single allocation whose size its caller computed from validated values, such as an encoder's
+     * own picture size, is within the limits.
+     *
+     * @param limits the bounds
+     * @param bytes the number of bytes about to be allocated, not negative
+     * @throws IllegalArgumentException if {@code bytes} is negative
+     * @throws MediaException.LimitExceeded if {@code bytes} exceeds {@link MediaLimits#maxBytes()} or
+     * {@link #MAX_ARRAY_BYTES}
+     */
+    public static void checkAllocationLimits(MediaLimits limits, long bytes) throws MediaException.LimitExceeded {
+        if (bytes < 0) {
+            throw new IllegalArgumentException("negative allocation size " + bytes);
         }
         var allowed = Math.min(limits.maxBytes(), MAX_ARRAY_BYTES);
         if (bytes > allowed) {
@@ -150,7 +190,7 @@ public final class LimitChecks {
      * @param what the structure and its entries, a noun phrase for the message, such as {@code "tracks of the movie"}
      * @throws MediaException.LimitExceeded if {@code entries} exceeds {@link MediaLimits#maxEntries()}
      */
-    public static void checkEntries(MediaLimits limits, long entries, String what) {
+    public static void checkEntries(MediaLimits limits, long entries, String what) throws MediaException.LimitExceeded {
         if (entries > limits.maxEntries()) {
             throw new MediaException.LimitExceeded(Limit.ENTRIES, entries, limits.maxEntries(),
                     "more than " + limits.maxEntries() + " " + what);
@@ -165,7 +205,7 @@ public final class LimitChecks {
      * @param what the structure, a noun phrase for the message, such as {@code "XML elements"}
      * @throws MediaException.LimitExceeded if {@code depth} exceeds {@link MediaLimits#maxDepth()}
      */
-    public static void checkDepth(MediaLimits limits, int depth, String what) {
+    public static void checkDepth(MediaLimits limits, int depth, String what) throws MediaException.LimitExceeded {
         if (depth > limits.maxDepth()) {
             throw new MediaException.LimitExceeded(Limit.DEPTH, depth, limits.maxDepth(),
                     what + " nest deeper than " + limits.maxDepth() + " levels");

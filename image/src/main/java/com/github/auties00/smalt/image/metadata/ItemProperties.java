@@ -51,7 +51,8 @@ final class ItemProperties {
      * @throws MediaException.LimitExceeded if the new property cannot be indexed
      */
     static void encode(ByteWriter out, byte[] iprp, Set<Long> removed, long primary, boolean replaceIcc, byte[] icc,
-                       MediaLimits limits) {
+                       MediaLimits limits) throws MediaException.Malformed, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
         if (removed.isEmpty() && !replaceIcc) {
             out.bytes(iprp);
             return;
@@ -114,7 +115,8 @@ final class ItemProperties {
      * @param icc the new profile, or {@code null} to remove it
      * @throws MediaException.CapacityExceeded if the new property cannot be indexed
      */
-    private static void changeIcc(List<byte[]> properties, List<Ipma> maps, long primary, byte[] icc) {
+    private static void changeIcc(List<byte[]> properties, List<Ipma> maps, long primary, byte[] icc)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
         var entry = primaryEntry(maps, primary, icc != null);
         if (entry == null) {
             return;
@@ -181,7 +183,8 @@ final class ItemProperties {
      * @param create whether to create a missing entry
      * @return the entry, or {@code null} when it is missing and not created
      */
-    private static Entry primaryEntry(List<Ipma> maps, long primary, boolean create) {
+    private static Entry primaryEntry(List<Ipma> maps, long primary, boolean create)
+            throws MediaException.Unsupported.Feature {
         for (var map : maps) {
             for (var entry : map.entries()) {
                 if (entry.id() == primary) {
@@ -283,7 +286,8 @@ final class ItemProperties {
      * @return the child boxes, in order
      * @throws MediaException.Malformed if a child is corrupt
      */
-    private static List<byte[]> parseContainer(byte[] box, MediaLimits limits) {
+    private static List<byte[]> parseContainer(byte[] box, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var result = new ArrayList<byte[]>();
         var at = headerSize(box);
         while (box.length - at >= 8) {
@@ -303,7 +307,7 @@ final class ItemProperties {
      * @throws MediaException.Malformed if the box uses a 64-bit size, which property boxes never
      * need
      */
-    private static int headerSize(byte[] box) {
+    private static int headerSize(byte[] box) throws MediaException.Malformed {
         if (box.length >= 4 && ByteArrays.u32be(box, 0) == 1) {
             throw new MediaException.Malformed("a HEIF property box with a 64-bit size");
         }
@@ -318,7 +322,7 @@ final class ItemProperties {
      * @return the size
      * @throws MediaException.Malformed if the size is invalid
      */
-    private static int boxSize(byte[] data, int at) {
+    private static int boxSize(byte[] data, int at) throws MediaException.Malformed {
         var size = ByteArrays.u32be(data, at);
         if (size < 8 || size > data.length - at) {
             throw new MediaException.Malformed("invalid HEIF property box size " + size);
@@ -353,7 +357,8 @@ final class ItemProperties {
          * @return the parsed box
          * @throws MediaException.Malformed if the box is truncated
          */
-        static Ipma parse(byte[] data, int at, int size, MediaLimits limits) {
+        static Ipma parse(byte[] data, int at, int size, MediaLimits limits) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             var version = data[at + 8] & 0xFF;
             var flags = (int) (ByteArrays.u32be(data, at + 8) & 0xFFFFFF);
             var count = ByteArrays.u32be(data, at + 12);
@@ -395,7 +400,7 @@ final class ItemProperties {
          * @param out the destination
          * @throws MediaException.CapacityExceeded if an entry has more than 255 associations
          */
-        void encode(ByteWriter out) {
+        void encode(ByteWriter out) throws MediaException.CapacityExceeded {
             var newVersion = version;
             var newFlags = flags;
             for (var entry : entries) {

@@ -91,7 +91,7 @@ public final class JpegContainer {
      * @return the segments, in order; the segments read before a damaged one when the header is damaged
      * @throws MediaException.Malformed if the image does not start with an SOI marker
      */
-    public static List<Segment> headers(byte[] data, int offset, int end) {
+    public static List<Segment> headers(byte[] data, int offset, int end) throws MediaException.Malformed {
         if (end - offset < 2 || (data[offset] & 0xFF) != 0xFF || (data[offset + 1] & 0xFF) != 0xD8) {
             throw new MediaException.Malformed("missing JPEG SOI marker");
         }
@@ -178,7 +178,7 @@ public final class JpegContainer {
      * @return the images
      * @throws MediaException.Malformed if the file does not start with an SOI marker
      */
-    public static List<Image> images(byte[] data, XmpPacket xmp) {
+    public static List<Image> images(byte[] data, XmpPacket xmp) throws MediaException.Malformed {
         var headers = headers(data, 0, data.length);
         var semantics = semantics(xmp);
         var images = new ArrayList<Image>();
@@ -364,7 +364,8 @@ public final class JpegContainer {
      * @param limits the bounds of the packet
      * @return the packet, or {@code null} when the header has none or it does not parse
      */
-    public static XmpPacket xmp(byte[] data, List<Segment> segments, MediaLimits limits) {
+    public static XmpPacket xmp(byte[] data, List<Segment> segments, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         byte[] main = null;
         var chunks = new ArrayList<byte[]>();
         for (var segment : segments) {

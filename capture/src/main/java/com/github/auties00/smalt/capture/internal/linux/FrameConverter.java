@@ -127,7 +127,8 @@ final class FrameConverter {
      * @throws CaptureException.Unsupported if the size is smaller than 2x2 or exceeds the default limits, or the
      * stride cannot hold a row
      */
-    FrameConverter(V4l2PixelFormat format, int width, int height, int bytesPerLine, ColorInfo color, ConversionKernel kernel) {
+    FrameConverter(V4l2PixelFormat format, int width, int height, int bytesPerLine, ColorInfo color, ConversionKernel kernel)
+            throws CaptureException.Unsupported {
         this(new V4l2FrameLayout(format, width, height, V4l2.FIELD_NONE, bytesPerLine), color, kernel);
     }
 

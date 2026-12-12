@@ -298,7 +298,8 @@ public final class SubtitleRenderer {
      * @param height the height of the picture
      * @param result receives the placed cues
      */
-    private static void stackRegion(WebVttRegion region, List<Drawn> drawn, int height, List<SubtitleBitmap> result) {
+    private static void stackRegion(WebVttRegion region, List<Drawn> drawn, int height, List<SubtitleBitmap> result)
+            throws MediaException.CapacityExceeded {
         var top = (int) Math.round(region.top() * height);
         var offset = 0.0;
         var placed = new ArrayList<SubtitleBitmap>();
@@ -536,7 +537,8 @@ public final class SubtitleRenderer {
     }
 
     private static Drawn drawStyled(SubtitleCue cue, SubtitleMarkup markup, SubtitleStyle style, int width,
-                                    int height, WebVttText.Layout webVtt, long now, MediaLimits limits) {
+                                    int height, WebVttText.Layout webVtt, long now, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var fonts = fontSet(style);
         var primary = style.font().font();
         var em = style.size() * height;
@@ -722,7 +724,8 @@ public final class SubtitleRenderer {
      * @return the lines, at least one, their glyphs in visual order with pen positions
      */
     private static List<Line> layout(List<StyledText.Run> runs, FontSet fonts, SubtitleStyle style, double em,
-                                     int height, double maxWidth) {
+                                     int height, double maxWidth) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         // the characters with the run of each, split into paragraphs at line feeds
         var text = new StringBuilder();
         var runOf = new ArrayList<Integer>();
@@ -755,7 +758,7 @@ public final class SubtitleRenderer {
 
     private static void paragraph(int[] codePoints, int start, int end, List<Integer> runOf, List<StyledText.Run> runs,
                                   FontSet fonts, SubtitleStyle style, double em, int height, double maxWidth,
-                                  List<Line> lines) {
+                                  List<Line> lines) throws MediaException.Malformed, MediaException.LimitExceeded {
         var count = end - start;
         if (count == 0) {
             lines.add(new Line());
@@ -898,7 +901,8 @@ public final class SubtitleRenderer {
 
     private static void shapeRun(int[] codePoints, int paragraphStart, int start, int end, StyledText.Run run,
                                  FontFace face, Character.UnicodeScript script, boolean rightToLeft, int level,
-                                 SubtitleStyle style, double em, int height, List<Glyph> out) {
+                                 SubtitleStyle style, double em, int height, List<Glyph> out)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var font = face.font();
         var runEm = Double.isNaN(run.size()) || !(run.size() > 0) ? em
                 : Math.min(4.0 * em, run.size() / StyledText.REFERENCE_HEIGHT * height);

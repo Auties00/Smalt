@@ -150,7 +150,7 @@ final class OutputMuxer implements AutoCloseable {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void declare(Track track) throws IOException, InterruptedException {
+    void declare(Track track) throws IOException, MediaException, InterruptedException {
         var index = track.id() - 1;
         if (index < 0 || index >= reserved || tracks[index] != null) {
             throw new IllegalStateException("output track " + track.id() + " is not reserved or already declared");
@@ -184,7 +184,7 @@ final class OutputMuxer implements AutoCloseable {
     /**
      * Creates the muxer, adds every declared track to it, sets the tags and writes the held packets.
      */
-    private void start() throws IOException, InterruptedException {
+    private void start() throws IOException, MediaException, InterruptedException {
         muxer = factory.get();
         started = true;
         for (var index = 0; index < reserved; index++) {
@@ -208,7 +208,8 @@ final class OutputMuxer implements AutoCloseable {
      * before every track is declared
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void write(Packet packet) throws IOException, InterruptedException {
+    void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (started) {
             muxer.writePacket(packet);
             return;
@@ -245,7 +246,8 @@ final class OutputMuxer implements AutoCloseable {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void finish() throws IOException, InterruptedException {
+    void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         if (!started) {
             throw new IllegalStateException("an output track was never declared");
         }

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.DtsConfigs;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.track.Codec;
@@ -38,7 +39,8 @@ final class SniffingParser extends ElementaryParser {
     }
 
     @Override
-    void accept(Pes pes, TsClock clock, UnitSink sink) {
+    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         if (delegate == null) {
             if (pes.length() < 4) {
                 return;
@@ -67,7 +69,8 @@ final class SniffingParser extends ElementaryParser {
     }
 
     @Override
-    void flush(TsClock clock, UnitSink sink) {
+    void flush(TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         if (delegate != null) {
             delegate.flush(clock, (packet, offset) -> {
                 track = delegate.track();
@@ -78,7 +81,7 @@ final class SniffingParser extends ElementaryParser {
     }
 
     @Override
-    ElementaryParser fresh() {
+    ElementaryParser fresh() throws MediaException.Malformed {
         return delegate != null ? delegate.fresh() : new PesParser(entry, limits, Codec.DATA, "private");
     }
 

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.codec.CodecConfigs;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -92,7 +93,7 @@ final class Mpeg4VideoParser extends ElementaryParser {
     }
 
     @Override
-    void accept(Pes pes, TsClock clock, UnitSink sink) {
+    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         var dts = pes.dts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.dts(), true);
         var pts = pes.pts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.pts(), dts == TsClock.NONE);
         if (dts == TsClock.NONE) {
@@ -187,7 +188,7 @@ final class Mpeg4VideoParser extends ElementaryParser {
      *
      * @param headers the visual object sequence, visual object and video object layer headers
      */
-    private void configure(byte[] headers) {
+    private void configure(byte[] headers) throws MediaException.Malformed, MediaException.LimitExceeded {
         var builder = VideoTrack.builder()
                 .id(trackId())
                 .codec(Codec.MPEG4_PART2)

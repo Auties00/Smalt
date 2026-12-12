@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle.bitmap;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.BitmapRegion;
 
 import java.io.IOException;
@@ -26,7 +27,9 @@ public interface BitmapStream {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void decode(byte[] data, long micros, Sink sink) throws IOException, InterruptedException;
+    void decode(byte[] data, long micros, Sink sink) throws IOException, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
+            InterruptedException;
 
     /**
      * Forgets the state built from earlier packets, as after a seek.

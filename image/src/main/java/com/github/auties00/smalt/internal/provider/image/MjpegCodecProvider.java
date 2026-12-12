@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jpeg.MjpegDecoder;
 import com.github.auties00.smalt.image.jpeg.MjpegEncoder;
 import com.github.auties00.smalt.image.jpeg.MjpegEncoderOptions;
@@ -45,7 +46,7 @@ public final class MjpegCodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) {
+    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) throws MediaException.LimitExceeded {
         return new MjpegEncoder(options.width(), options.height(), MjpegEncoderOptions.defaults().toBuilder()
                 .frameRate(options.frameRate())
                 .bitrate(options.bitrate())

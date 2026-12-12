@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.internal.raster;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
@@ -50,7 +51,8 @@ public final class RasterOutput {
      * @return the decoded image
      */
     public static DecodedImage finish(Picture picture, ImageFormat format, Orientation orientation,
-                                      ColorProfile profile, byte[] icc, ImageDecoderOptions options) {
+                                      ColorProfile profile, byte[] icc, ImageDecoderOptions options)
+            throws MediaException {
         var width = picture.width();
         var height = picture.height();
         var fits = picture instanceof ChannelPicture && profile != null && fitsChannels(picture, profile);
@@ -89,7 +91,8 @@ public final class RasterOutput {
      * @param options the decoding options
      * @return the picture to return, {@code picture} itself when it is kept
      */
-    private static Picture convert(Picture picture, ColorProfile profile, ImageDecoderOptions options) {
+    private static Picture convert(Picture picture, ColorProfile profile, ImageDecoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var keep = options.keepChannels() && !options.convertToSrgb();
         return switch (picture) {
             case RgbaPicture rgba -> rgba;

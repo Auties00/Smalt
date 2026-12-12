@@ -93,7 +93,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static HeifImageCodec foreign(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Unsupported.MissingProvider, InterruptedException {
         return HeifImageCodec.formatOf(source, file, limits) == ImageFormat.AVIF
                 ? HeifImageCodec.require(ImageFormat.AVIF) : null;
     }
@@ -107,7 +107,7 @@ public final class HeicFiles {
      * @return {@code true} when a color track exists
      */
     private static boolean hasColorTrack(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.LimitExceeded, InterruptedException {
         try {
             return SequenceReader.colorTrack(HeifMovie.parse(source, file, limits)) != null;
         } catch (MediaException.Malformed | EOFException exception) {
@@ -122,7 +122,7 @@ public final class HeicFiles {
      * @return the primary item
      * @throws MediaException.Malformed if the file has no primary item
      */
-    private static HeifItem primary(HeifFile file) {
+    private static HeifItem primary(HeifFile file) throws MediaException.Malformed {
         var primary = file.primaryItem();
         if (primary == null) {
             throw new MediaException.Malformed("heic: the file has neither a primary item nor an image sequence");
@@ -166,7 +166,8 @@ public final class HeicFiles {
      * @return the image
      */
     private static HeifStill decodeShown(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits,
-                                         boolean highBitDepth, Region region) throws IOException, InterruptedException {
+                                         boolean highBitDepth, Region region) throws IOException, MediaException,
+            InterruptedException {
         var shown = shown(file, primary);
         if (shown != primary) {
             try {
@@ -191,7 +192,8 @@ public final class HeicFiles {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    public static ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         var file = HeifFile.parse(source, limits, false);
         var foreign = foreign(source, file, limits);
         if (foreign != null) {
@@ -232,7 +234,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probeItem(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         return stillInfo(source, file, shown(file, item), limits);
     }
 
@@ -248,7 +250,8 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decodeItem(MediaSource source, HeifFile file, HeifItem item,
-                                          ImageDecoderOptions options) throws IOException, InterruptedException {
+                                          ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         return finish(decodeStill(source, file, item, options), options);
     }
 
@@ -259,7 +262,7 @@ public final class HeicFiles {
      * @throws MediaException.Unsupported if the item is of another coding or has an essential property this
      * decoder does not implement
      */
-    public static void requireDecodable(HeifItem item) {
+    public static void requireDecodable(HeifItem item) throws MediaException.Unsupported.Feature {
         StillDecoder.requireDecodable(item);
     }
 
@@ -277,7 +280,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static ImageInfo stillInfo(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         StillDecoder.requireDecodable(primary);
         var geometry = geometry(source, file, primary, limits);
         return new ImageInfo(ImageFormat.HEIC, geometry.width(), geometry.height(),
@@ -296,7 +299,7 @@ public final class HeicFiles {
      * image is found for the item or for every tile of a grid, or for an overlay
      */
     private static boolean hasAlpha(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         if (StillDecoder.alphaOf(source, file, item, limits) != null || StillDecoder.hasOwnAlpha(item)
                 || item.type().equals("iovl")) {
             return true;
@@ -332,7 +335,8 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static HeifGeometry geometry(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                   InterruptedException {
         long width;
         long height;
         var extent = item.property(HeifProperty.SpatialExtent.class);
@@ -400,7 +404,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var foreign = foreign(source, file, limits);
@@ -443,7 +447,8 @@ public final class HeicFiles {
      * @return an {@link Rgba16Picture} when {@code highBitDepth} is set and the picture is deeper than 8 bits,
      * an {@link com.github.auties00.smalt.image.RgbaPicture} otherwise
      */
-    private static Picture packed(ChannelPicture channels, boolean highBitDepth) {
+    private static Picture packed(ChannelPicture channels, boolean highBitDepth) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return highBitDepth && channels.bitDepth() > 8 ? ImageOps.toRgba16(channels) : ImageOps.toRgba(channels);
     }
 
@@ -454,7 +459,8 @@ public final class HeicFiles {
      * @param picture the decoded picture
      * @param highBitDepth whether a picture deeper than 8 bits keeps 16 bits
      */
-    private static Picture unchanneled(Picture picture, boolean highBitDepth) {
+    private static Picture unchanneled(Picture picture, boolean highBitDepth) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return picture instanceof ChannelPicture channels ? packed(channels, highBitDepth) : picture;
     }
 
@@ -465,7 +471,7 @@ public final class HeicFiles {
      * @param options the decoding options
      * @return the image
      */
-    private static DecodedImage finish(Still still, ImageDecoderOptions options) {
+    private static DecodedImage finish(Still still, ImageDecoderOptions options) throws MediaException {
         var image = options.convertToSrgb() ? ImageOps.toSrgb(still.image()) : still.image();
         if (still.crop() == null) {
             return image;
@@ -497,7 +503,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<DecodedImage> decodeStereoView(MediaSource source, int view, ImageDecoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var file = HeifFile.parse(source, options.limits(), false, options.dataReferences());
         var primary = file.primaryItem();
         if (primary == null) {
@@ -554,7 +560,8 @@ public final class HeicFiles {
      * @return the decoded image and the rectangle of its picture to keep
      */
     private static Still decodeStill(MediaSource source, HeifFile file, HeifItem primary,
-                                     ImageDecoderOptions options) throws IOException, InterruptedException {
+                                     ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         var limits = options.limits();
         var region = options.region().orElse(null);
         var hinted = ImageRegions.hinted(options);
@@ -734,7 +741,7 @@ public final class HeicFiles {
      * @return the TIFF structure, or {@code null} when there is none
      */
     private static byte[] exif(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Unsupported, InterruptedException {
         for (var current : file.lineage(item, true, limits)) {
             for (var description : file.descriptionsOf(current.id())) {
                 if (!description.type().equals("Exif") || !description.isLocated()) {
@@ -764,7 +771,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var foreign = foreign(source, file, limits);
@@ -821,7 +828,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var file = HeifFile.parse(source, limits, false);
         var foreign = foreign(source, file, limits);
         if (foreign != null) {
@@ -842,7 +849,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var foreign = foreign(source, file, limits);
@@ -894,7 +901,7 @@ public final class HeicFiles {
      * @return the images
      */
     private static List<Listed> listed(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         if (showsSequence(file) || file.primaryItem() == null) {
             return List.of();
         }
@@ -925,7 +932,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var limits = options.limits();
         var highBitDepth = options.highBitDepth();
         var file = HeifFile.parse(source, limits, false);
@@ -942,7 +949,7 @@ public final class HeicFiles {
             private Picture decoded;
 
             @Override
-            public Picture get() throws IOException, InterruptedException {
+            public Picture get() throws IOException, MediaException, InterruptedException {
                 if (decoded == null) {
                     var picture = decodeShown(source, file, primary, limits, highBitDepth, null).picture();
                     if (picture instanceof ChannelPicture channels) {
@@ -1016,7 +1023,7 @@ public final class HeicFiles {
         }
 
         @Override
-        public AnimationFrame read() throws IOException, InterruptedException {
+        public AnimationFrame read() throws IOException, MediaException, InterruptedException {
             if (consumed) {
                 return null;
             }

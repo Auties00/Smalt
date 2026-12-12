@@ -205,7 +205,8 @@ public final class ImageMetadataEditor {
      * cannot hold one, or the format cannot store another change
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static EditPlan plan(ImageFile file, ImageMetadataEdit edit) throws IOException, InterruptedException {
+    private static EditPlan plan(ImageFile file, ImageMetadataEdit edit) throws IOException, MediaException,
+            InterruptedException {
         var metadata = file.metadata();
         if (edit.c2pa() instanceof Change.Replace && !file.holdsC2pa()) {
             throw ImageFiles.unsupported(metadata.format(), "a C2PA manifest store");
@@ -224,7 +225,8 @@ public final class ImageMetadataEditor {
      * @param edit the edit to apply
      * @return the resolved metadata
      */
-    static Resolved resolve(ImageMetadata current, ImageMetadataEdit edit) throws IOException, InterruptedException {
+    static Resolved resolve(ImageMetadata current, ImageMetadataEdit edit) throws IOException, MediaException,
+            InterruptedException {
         var exif = resolveExif(current, edit);
         var xmp = resolveXmp(current, edit);
         var iptc = resolveIptc(current, edit);
@@ -256,7 +258,7 @@ public final class ImageMetadataEditor {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static Change<byte[]> resolveExif(ImageMetadata current, ImageMetadataEdit edit) throws IOException,
-            InterruptedException {
+            MediaException.CapacityExceeded, InterruptedException {
         var original = current.rawExif();
         ExifData base;
         switch (edit.exif()) {

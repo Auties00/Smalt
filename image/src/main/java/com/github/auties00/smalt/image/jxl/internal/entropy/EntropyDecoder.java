@@ -358,7 +358,7 @@ public final class EntropyDecoder {
      * @return the decoder
      * @throws MediaException.Malformed if the distributions are invalid
      */
-    public static EntropyDecoder read(JxlBitReader br, int numDist) {
+    public static EntropyDecoder read(JxlBitReader br, int numDist) throws MediaException.Malformed {
         return read(br, numDist, true);
     }
 
@@ -371,7 +371,8 @@ public final class EntropyDecoder {
      * @return the decoder
      * @throws MediaException.Malformed if the distributions are invalid
      */
-    private static EntropyDecoder read(JxlBitReader br, int numDist, boolean allowLz77) {
+    private static EntropyDecoder read(JxlBitReader br, int numDist, boolean allowLz77)
+            throws MediaException.Malformed {
         if (numDist <= 0) {
             throw new MediaException.Malformed("entropy stream without contexts");
         }
@@ -453,7 +454,7 @@ public final class EntropyDecoder {
      * token bits
      * @throws MediaException.Malformed if the configuration is inconsistent
      */
-    private static int[] readIntegerConfig(JxlBitReader br, int logAlphabetSize) {
+    private static int[] readIntegerConfig(JxlBitReader br, int logAlphabetSize) throws MediaException.Malformed {
         var splitExponent = br.readBits(addLog2Ceil(logAlphabetSize));
         var msb = 0;
         var lsb = 0;
@@ -491,7 +492,7 @@ public final class EntropyDecoder {
      * @return {@code {{numClusters}, clusterOfContext}}
      * @throws MediaException.Malformed if the clustering is invalid or leaves a cluster unused
      */
-    public static int[][] readClusters(JxlBitReader br, int numDist) {
+    public static int[][] readClusters(JxlBitReader br, int numDist) throws MediaException.Malformed {
         var clusters = new int[numDist];
         if (numDist == 1) {
             return new int[][]{{1}, clusters};
@@ -553,7 +554,8 @@ public final class EntropyDecoder {
      * @return the single symbol of the distribution, or -1 when it has several
      * @throws MediaException.Malformed if the distribution is invalid
      */
-    private static int readAnsHistogram(JxlBitReader br, int logAlphabetSize, long[] buckets, int base) {
+    private static int readAnsHistogram(JxlBitReader br, int logAlphabetSize, long[] buckets, int base)
+            throws MediaException.Malformed {
         var tableSize = 1 << logAlphabetSize;
         var logBucketSize = 12 - logAlphabetSize;
         var bucketSize = 1 << logBucketSize;
@@ -740,7 +742,7 @@ public final class EntropyDecoder {
      * @param br the bitstream
      * @return the value, from 0 to 255
      */
-    private static int readU8(JxlBitReader br) {
+    private static int readU8(JxlBitReader br) throws MediaException.Malformed {
         if (br.readBool()) {
             var n = br.readBits(3);
             return (1 << n) + br.readBits(n);
@@ -754,7 +756,7 @@ public final class EntropyDecoder {
      * @param br the bitstream
      * @return the code, from 0 to 13
      */
-    private static int readLogCount(JxlBitReader br) {
+    private static int readLogCount(JxlBitReader br) throws MediaException.Malformed {
         return switch (br.readBits(3)) {
             case 0 -> 10;
             case 1 -> {
@@ -790,7 +792,8 @@ public final class EntropyDecoder {
      * @param cluster the cluster the code belongs to
      * @throws MediaException.Malformed if the code is invalid
      */
-    private static void readPrefixCode(JxlBitReader br, int alphabetSize, Parts parts, int cluster) {
+    private static void readPrefixCode(JxlBitReader br, int alphabetSize, Parts parts, int cluster)
+            throws MediaException.Malformed {
         if (alphabetSize == 1) {
             setSingleSymbol(parts, cluster, 0);
             return;
@@ -964,7 +967,7 @@ public final class EntropyDecoder {
      * @param length the code length in bits
      * @throws MediaException.Malformed if the symbol is outside the alphabet
      */
-    private static void setLength(int[] lengths, int symbol, int length) {
+    private static void setLength(int[] lengths, int symbol, int length) throws MediaException.Malformed {
         if (symbol >= lengths.length) {
             throw new MediaException.Malformed("invalid prefix code");
         }
@@ -997,7 +1000,7 @@ public final class EntropyDecoder {
      * @param cluster the cluster index
      * @throws MediaException.Malformed if the lengths do not form a complete code
      */
-    private static void buildPrefixTables(int[] lengths, Parts parts, int cluster) {
+    private static void buildPrefixTables(int[] lengths, Parts parts, int cluster) throws MediaException.Malformed {
         var maxLength = 0;
         var counts = new int[MAX_PREFIX_BITS + 1];
         for (var length : lengths) {
@@ -1115,7 +1118,8 @@ public final class EntropyDecoder {
      * @param second the second-level table
      * @return the symbol
      */
-    private static int readPrefixSymbol(JxlBitReader br, int[] top, int topBits, int[] second) {
+    private static int readPrefixSymbol(JxlBitReader br, int[] top, int topBits, int[] second)
+            throws MediaException.Malformed {
         var peeked = br.peek(MAX_PREFIX_BITS);
         var entry = top[peeked & ((1 << topBits) - 1)];
         if ((entry & (1 << 24)) != 0) {
@@ -1132,7 +1136,7 @@ public final class EntropyDecoder {
      * @param br the bitstream
      * @throws MediaException.Malformed if the bitstream is exhausted
      */
-    public void begin(JxlBitReader br) {
+    public void begin(JxlBitReader br) throws MediaException.Malformed {
         if (!prefixCoded) {
             ansState = br.readBits(32);
             ansStarted = true;
@@ -1145,7 +1149,7 @@ public final class EntropyDecoder {
      *
      * @throws MediaException.Malformed if the final ANS state is wrong
      */
-    public void checkFinalState() {
+    public void checkFinalState() throws MediaException.Malformed {
         if (!prefixCoded && ansStarted && ansState != ANS_FINAL_STATE) {
             throw new MediaException.Malformed("invalid final ANS state");
         }
@@ -1158,7 +1162,7 @@ public final class EntropyDecoder {
      * @return the cluster
      * @throws MediaException.Malformed if the context is out of range
      */
-    public int cluster(int context) {
+    public int cluster(int context) throws MediaException.Malformed {
         if (context < 0 || context >= clusters.length) {
             throw new MediaException.Malformed("entropy context " + context + " out of range");
         }
@@ -1209,7 +1213,7 @@ public final class EntropyDecoder {
      * @return the value, an unsigned 32-bit pattern
      * @throws MediaException.Malformed if the stream is invalid or truncated
      */
-    public int readUint(JxlBitReader br, int context) {
+    public int readUint(JxlBitReader br, int context) throws MediaException.Malformed {
         return readUintClustered(br, cluster(context), 0);
     }
 
@@ -1222,7 +1226,7 @@ public final class EntropyDecoder {
      * @return the value, an unsigned 32-bit pattern
      * @throws MediaException.Malformed if the stream is invalid or truncated
      */
-    public int readUintClustered(JxlBitReader br, int cluster, int distMultiplier) {
+    public int readUintClustered(JxlBitReader br, int cluster, int distMultiplier) throws MediaException.Malformed {
         if (!lz77) {
             var token = readSymbol(br, cluster);
             return readHybrid(br, token, splitExponent[cluster], msbInToken[cluster], lsbInToken[cluster]);
@@ -1239,7 +1243,7 @@ public final class EntropyDecoder {
      * @return the value
      * @throws MediaException.Malformed if a copy starts before any value was decoded
      */
-    private int readLz77(JxlBitReader br, int cluster, int distMultiplier) {
+    private int readLz77(JxlBitReader br, int cluster, int distMultiplier) throws MediaException.Malformed {
         int value;
         if (numToCopy > 0) {
             value = window[copyPos & (WINDOW_SIZE - 1)];
@@ -1299,7 +1303,7 @@ public final class EntropyDecoder {
      * @return the symbol
      * @throws MediaException.Malformed if the bitstream is exhausted
      */
-    private int readSymbol(JxlBitReader br, int cluster) {
+    private int readSymbol(JxlBitReader br, int cluster) throws MediaException.Malformed {
         if (prefixCoded) {
             return readPrefixSymbol(br, prefixTop[cluster], prefixTopBits[cluster], prefixSecond[cluster]);
         }
@@ -1339,7 +1343,8 @@ public final class EntropyDecoder {
      * @return the value, an unsigned 32-bit pattern
      * @throws MediaException.Malformed if the bitstream is exhausted
      */
-    private static int readHybrid(JxlBitReader br, int token, int splitExponent, int msb, int lsb) {
+    private static int readHybrid(JxlBitReader br, int token, int splitExponent, int msb, int lsb)
+            throws MediaException.Malformed {
         var split = 1 << splitExponent;
         if (Integer.compareUnsigned(token, split) < 0) {
             return token;

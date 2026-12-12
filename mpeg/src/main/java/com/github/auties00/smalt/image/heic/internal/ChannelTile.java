@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.heic.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -64,14 +65,16 @@ final class ChannelTile implements CodedFrame {
      * @param wide whether ink components of more than 8 bits keep 16 bits
      * @return the picture
      */
-    ChannelPicture picture(boolean wide) {
+    ChannelPicture picture(boolean wide) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         return HeifComponentPictures.toChannels(FORMAT, components, wide, color, limits);
     }
 
     /**
      * {@return the monochrome picture of the first component, built on first use}
      */
-    private PictureTile first() {
+    private PictureTile first() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (first == null) {
             var plane = components.planes().getFirst();
             var width = components.width();
@@ -118,12 +121,14 @@ final class ChannelTile implements CodedFrame {
     }
 
     @Override
-    public boolean limitedAlpha(HeifProperty.ColorNclx nclx) {
+    public boolean limitedAlpha(HeifProperty.ColorNclx nclx) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded {
         return first().limitedAlpha(nclx);
     }
 
     @Override
-    public Picture lumaPicture() {
+    public Picture lumaPicture() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         return first().lumaPicture();
     }
 
@@ -133,22 +138,26 @@ final class ChannelTile implements CodedFrame {
     }
 
     @Override
-    public byte[] plane8(int plane) {
+    public byte[] plane8(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         return first().plane8(plane);
     }
 
     @Override
-    public short[] plane16(int plane) {
+    public short[] plane16(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         return first().plane16(plane);
     }
 
     @Override
-    public int offset(int plane) {
+    public int offset(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         return first().offset(plane);
     }
 
     @Override
-    public int stride(int plane) {
+    public int stride(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         return first().stride(plane);
     }
 

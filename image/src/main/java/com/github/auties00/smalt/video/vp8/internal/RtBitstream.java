@@ -107,7 +107,7 @@ final class RtBitstream {
      * @return the frame
      * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
      */
-    byte[] pack() {
+    byte[] pack() throws MediaException.CapacityExceeded {
         packStart();
         packModes();
         packTokens();
@@ -222,7 +222,7 @@ final class RtBitstream {
      * @return the frame
      * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
      */
-    byte[] assemble() {
+    byte[] assemble() throws MediaException.CapacityExceeded {
         return BoolEncoder.assembleFrame(enc.keyFrame, enc.showFrame, 0, enc.width, enc.height, header, parts);
     }
 

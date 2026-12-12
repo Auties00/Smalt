@@ -320,7 +320,8 @@ public final class FlacDecoder implements AudioDecoder {
      * @param limits the resource limits
      * @param verify whether to check the {@code STREAMINFO} signature
      */
-    private FlacDecoder(AudioTrack track, MediaLimits limits, boolean verify) {
+    private FlacDecoder(AudioTrack track, MediaLimits limits, boolean verify) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         Objects.requireNonNull(track, "track");
         this.limits = limits;
         if (track.codec() != Codec.FLAC) {
@@ -357,7 +358,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @return the parsed stream parameters
      * @throws MediaException.Malformed if the configuration holds no valid {@code STREAMINFO}
      */
-    private static FlacStreamInfo parseConfig(byte[] config) {
+    private static FlacStreamInfo parseConfig(byte[] config) throws MediaException.Malformed {
         var offset = 0;
         if (config.length >= 4 && config[0] == 'f' && config[1] == 'L' && config[2] == 'a' && config[3] == 'C') {
             offset = 4;
@@ -408,7 +409,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @return whether a block was due, which is then decoded into {@link #samples}
      * @throws IllegalStateException if concealed blocks are due
      */
-    private boolean takeExact() {
+    private boolean takeExact() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (concealing > 0) {
             throw new IllegalStateException("concealed blocks are due, which only poll() returns");
         }
@@ -420,7 +421,7 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @return whether a block was due
      */
-    private boolean decodeCoded() {
+    private boolean decodeCoded() throws MediaException.Malformed, MediaException.LimitExceeded {
         var packet = coded;
         if (packet == null) {
             return false;
@@ -516,7 +517,8 @@ public final class FlacDecoder implements AudioDecoder {
      * @param rate the sampling rate
      * @return the concealer
      */
-    private WaveformConcealer concealer(int channels, int rate) {
+    private WaveformConcealer concealer(int channels, int rate) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (concealer == null || concealerChannels != channels || concealerRate != rate) {
             LimitChecks.checkAllocation(limits, WaveformConcealer.footprint(channels, rate));
             concealer = new WaveformConcealer(channels, rate);
@@ -655,7 +657,7 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @throws MediaException.Malformed if a sample of the last frame is out of range
      */
-    private void checkRange() {
+    private void checkRange() throws MediaException.Malformed {
         var bits = lastBitsPerSample;
         if (bits == 32) {
             return;
@@ -682,7 +684,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @param packet the packet to decode, one frame
      * @throws MediaException.Malformed if the frame is corrupt
      */
-    private void decodePacket(Packet packet) {
+    private void decodePacket(Packet packet) throws MediaException.Malformed, MediaException.LimitExceeded {
         decodeFrame(packet.data());
     }
 
@@ -692,7 +694,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if frames are missing, the sample count differs from
      * {@code STREAMINFO}'s, or the signature differs
      */
-    private void checkSignature() {
+    private void checkSignature() throws MediaException.Malformed {
         var state = check;
         if (state == CHECK_WAITING || state == CHECK_NONE) {
             return;
@@ -803,7 +805,7 @@ public final class FlacDecoder implements AudioDecoder {
      * {@code STREAMINFO}
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    private void decodeFrame(byte[] data) {
+    private void decodeFrame(byte[] data) throws MediaException.Malformed, MediaException.LimitExceeded {
         var length = data.length;
         if (!header.parse(data, 0, length)) {
             throw new MediaException.Malformed("invalid FLAC frame header");
@@ -898,7 +900,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @param bitsPerSample the sample size
      * @throws MediaException.Malformed if a subframe is invalid
      */
-    private void decodeSubframes(int channels, int blockSize, int bitsPerSample) {
+    private void decodeSubframes(int channels, int blockSize, int bitsPerSample) throws MediaException.Malformed {
         var assignment = header.channelAssignment();
         if (assignment < 8) {
             for (var channel = 0; channel < channels; channel++) {
@@ -944,7 +946,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @param bitsPerSample the subframe's sample size, side-channel bit included, at most 32
      * @throws MediaException.Malformed if the subframe uses a reserved code or is inconsistent
      */
-    private void decodeSubframe(int[] out, int blockSize, int bitsPerSample) {
+    private void decodeSubframe(int[] out, int blockSize, int bitsPerSample) throws MediaException.Malformed {
         var type = subframeType();
         var wasted = wastedBits(bitsPerSample);
         var bits = bitsPerSample - wasted;
@@ -984,7 +986,8 @@ public final class FlacDecoder implements AudioDecoder {
      * @param bitsPerSample the subframe's sample size, side-channel bit included, at most 33
      * @throws MediaException.Malformed if the subframe uses a reserved code or is inconsistent
      */
-    private void decodeWideSubframe(long[] out, int[] residual, int blockSize, int bitsPerSample) {
+    private void decodeWideSubframe(long[] out, int[] residual, int blockSize, int bitsPerSample)
+            throws MediaException.Malformed {
         var type = subframeType();
         var wasted = wastedBits(bitsPerSample);
         var bits = bitsPerSample - wasted;
@@ -1042,7 +1045,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @param assignment the channel assignment code, from 8 to 10
      * @param blockSize the number of samples per channel
      */
-    private void decodeWideStereo(int assignment, int blockSize) {
+    private void decodeWideStereo(int assignment, int blockSize) throws MediaException.Malformed {
         if (wide.length < blockSize) {
             wide = new long[blockSize];
         }
@@ -1084,7 +1087,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @return the six-bit type code
      * @throws MediaException.Malformed if the padding bit is set
      */
-    private int subframeType() {
+    private int subframeType() throws MediaException.Malformed {
         if (reader.read(1) != 0) {
             throw new MediaException.Malformed("FLAC subframe padding bit is set");
         }
@@ -1098,7 +1101,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @return the number of wasted bits, zero when the flag is clear
      * @throws MediaException.Malformed if every bit of the sample would be wasted
      */
-    private int wastedBits(int bitsPerSample) {
+    private int wastedBits(int bitsPerSample) throws MediaException.Malformed {
         if (reader.read(1) == 0) {
             return 0;
         }
@@ -1116,7 +1119,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @param blockSize the number of samples
      * @throws MediaException.Malformed if the order exceeds the block size
      */
-    private static void checkOrder(int order, int blockSize) {
+    private static void checkOrder(int order, int blockSize) throws MediaException.Malformed {
         if (order > blockSize) {
             throw new MediaException.Malformed("FLAC predictor order " + order + " exceeds the block size " + blockSize);
         }
@@ -1130,7 +1133,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @return the right shift applied to the prediction
      * @throws MediaException.Malformed if the precision code is reserved or the shift is negative
      */
-    private int readPredictor(int order) {
+    private int readPredictor(int order) throws MediaException.Malformed {
         var precision = reader.read(4) + 1;
         if (precision == 16) {
             throw new MediaException.Malformed("reserved FLAC coefficient precision");
@@ -1154,7 +1157,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the coding method is reserved or the partitioning does
      * not fit the block
      */
-    private void readResidual(int[] out, int blockSize, int order) {
+    private void readResidual(int[] out, int blockSize, int order) throws MediaException.Malformed {
         var method = reader.read(2);
         if (method > 1) {
             throw new MediaException.Malformed("reserved FLAC residual coding method " + method);

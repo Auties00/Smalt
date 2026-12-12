@@ -64,7 +64,7 @@ final class CameraDevices {
      * @return the links, in enumeration order
      * @throws CaptureException if the enumeration fails
      */
-    static List<String> ids() {
+    static List<String> ids() throws CaptureException {
         return list(null, false, false).stream().map(CaptureDevice.Camera::id).toList();
     }
 
@@ -77,7 +77,7 @@ final class CameraDevices {
      * @return the cameras, in the system's order
      * @throws CaptureException if the enumeration fails
      */
-    static List<CaptureDevice.Camera> list() {
+    static List<CaptureDevice.Camera> list() throws CaptureException {
         return list(null, false, true);
     }
 
@@ -88,7 +88,7 @@ final class CameraDevices {
      * @return the camera, or empty when none matches
      * @throws CaptureException if the enumeration fails
      */
-    static Optional<CaptureDevice.Camera> find(String id) {
+    static Optional<CaptureDevice.Camera> find(String id) throws CaptureException {
         return list(id, true, true).stream().findFirst();
     }
 
@@ -97,7 +97,8 @@ final class CameraDevices {
      * {@code id} is {@code null}, reading the modes of the listed devices only, and only when
      * {@code withModes} is set; without, a camera's name is its link and it has no modes.
      */
-    private static List<CaptureDevice.Camera> list(String id, boolean first, boolean withModes) {
+    private static List<CaptureDevice.Camera> list(String id, boolean first, boolean withModes)
+            throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var slot = arena.allocate(ADDRESS);
             var attributes = MediaFoundation.createAttributes(1, slot);
@@ -206,7 +207,7 @@ final class CameraDevices {
      * @return the supported types, in the reader's order
      * @throws CaptureException if reading a type fails
      */
-    static List<NativeType> nativeTypes(MemorySegment reader, Arena arena) {
+    static List<NativeType> nativeTypes(MemorySegment reader, Arena arena) throws CaptureException {
         var types = new ArrayList<NativeType>();
         var slot = arena.allocate(ADDRESS);
         for (var index = 0; index < MAX_TYPES; index++) {
@@ -342,7 +343,7 @@ final class CameraDevices {
      * @return the {@code IMFMediaSource}
      * @throws CaptureException if the camera does not exist or cannot be opened
      */
-    static MemorySegment openSource(String id, Arena arena) {
+    static MemorySegment openSource(String id, Arena arena) throws CaptureException {
         var slot = arena.allocate(ADDRESS);
         var attributes = MediaFoundation.createAttributes(2, slot);
         try {

@@ -161,7 +161,8 @@ public final class LosslessJpeg implements LosslessSamples {
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the stream is not a lossless JPEG this decoder handles
      */
-    public LosslessJpeg(byte[] data, int offset, int length) {
+    public LosslessJpeg(byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         this(data, offset, length, false);
     }
 
@@ -176,7 +177,8 @@ public final class LosslessJpeg implements LosslessSamples {
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the stream is not a lossless JPEG this decoder handles
      */
-    public LosslessJpeg(byte[] data, int offset, int length, boolean subsampled) {
+    public LosslessJpeg(byte[] data, int offset, int length, boolean subsampled) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         this(data, offset, length, subsampled ? 2 : 1, 0, MediaLimits.DEFAULT);
     }
 
@@ -194,7 +196,8 @@ public final class LosslessJpeg implements LosslessSamples {
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the stream is not a lossless JPEG this decoder handles
      */
-    LosslessJpeg(byte[] data, int offset, int length, int maxFactor, int lines, MediaLimits limits) {
+    LosslessJpeg(byte[] data, int offset, int length, int maxFactor, int lines, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (offset < 0 || length < 4 || offset > data.length - length) {
             throw new MediaException.Malformed("truncated lossless JPEG stream");
         }
@@ -413,7 +416,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * @return the index after the segment
      * @throws MediaException.Malformed if the segment is truncated
      */
-    private int segmentEnd(int at, int code) {
+    private int segmentEnd(int at, int code) throws MediaException.Malformed {
         if (at + 2 > end) {
             throw new MediaException.Malformed("truncated lossless JPEG segment 0x" + Integer.toHexString(code));
         }
@@ -434,7 +437,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * @param tables the tables to update
      * @throws MediaException.Malformed if the segment is invalid
      */
-    private void parseTables(int code, int body, int bodyEnd, Tables tables) {
+    private void parseTables(int code, int body, int bodyEnd, Tables tables) throws MediaException.Malformed {
         switch (code) {
             case 0xC4 -> {
                 var at = body;
@@ -501,7 +504,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * @return the scan
      * @throws MediaException.Malformed if the header is invalid
      */
-    private Scan parseScan(int body, int bodyEnd, Tables tables, boolean[] coded) {
+    private Scan parseScan(int body, int bodyEnd, Tables tables, boolean[] coded) throws MediaException.Malformed {
         if (bodyEnd <= body) {
             throw new MediaException.Malformed("empty lossless JPEG scan header");
         }
@@ -735,7 +738,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * or the scan uses another predictor, a point transform or restart intervals, none of which
      * Canon's convention defines
      */
-    public void decodeUnits(RowSink sink) {
+    public void decodeUnits(RowSink sink) throws MediaException.Unsupported.Feature {
         if (arithmetic || first.components().length != components) {
             throw new MediaException.Unsupported.Feature("jpeg lossless", "Canon's unit convention defines no "
                     + (arithmetic ? "arithmetic coding" : "multi-scan frame"));
@@ -798,7 +801,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * @throws MediaException.LimitExceeded if an arithmetic-coded scan needs a buffer beyond the
      * limits
      */
-    public void decodeComponents(ComponentSink sink) {
+    public void decodeComponents(ComponentSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         var tables = firstTables.copy();
         var coded = new boolean[components];
         for (var component : first.components()) {
@@ -851,7 +854,7 @@ public final class LosslessJpeg implements LosslessSamples {
          * @param scan the scan header, with the tables in force
          * @param sink receives the rows of its components
          */
-        void decode(Scan scan, ComponentSink sink) {
+        void decode(Scan scan, ComponentSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
             var order = scan.components();
             var count = order.length;
             var interleaved = count > 1;
@@ -1040,7 +1043,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * {@code false})
      * @throws MediaException.LimitExceeded if the components decoded first exceed the limits
      */
-    public void decode(RowSink sink) {
+    public void decode(RowSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (!fullResolution()) {
             throw new IllegalStateException("the frame has subsampled components");
         }

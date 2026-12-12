@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ogg;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.internal.Annotations;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
@@ -116,7 +117,8 @@ abstract sealed class OggMapping permits OpusMapping, VorbisMapping, FlacMapping
      * @param metadata receives comment tags, or {@code null} when they are not collected
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the header is invalid
      */
-    abstract void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata);
+    abstract void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded;
 
     /**
      * Describes the stream once its headers are consumed.

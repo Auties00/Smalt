@@ -63,7 +63,7 @@ public final class JpegEncoding {
      * beyond the precision's limit, or a lossless restart interval that is not a whole number of MCU rows
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      */
-    public static byte[] encode(Picture picture, JpegEncoderOptions options) {
+    public static byte[] encode(Picture picture, JpegEncoderOptions options) throws MediaException {
         return encode(picture, options, true);
     }
 
@@ -76,7 +76,8 @@ public final class JpegEncoding {
      * @param baselineWriter whether {@link JpegWriter} may write a baseline frame
      * @return the JPEG file
      */
-    static byte[] encode(Picture picture, JpegEncoderOptions options, boolean baselineWriter) {
+    static byte[] encode(Picture picture, JpegEncoderOptions options, boolean baselineWriter)
+            throws MediaException {
         var width = picture.width();
         var height = picture.height();
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
@@ -150,7 +151,7 @@ public final class JpegEncoding {
      * @throws IllegalArgumentException if the XMP packet is too large for one segment and does not parse
      * @throws MediaException.LimitExceeded if the XMP packet cannot be split to fit
      */
-    static List<byte[]> metadataPayloads(JpegEncoderOptions options) {
+    static List<byte[]> metadataPayloads(JpegEncoderOptions options) throws MediaException {
         var payloads = new ArrayList<byte[]>();
         options.exif().ifPresent(exif -> {
             var payload = Arrays.copyOf(EXIF_ID, EXIF_ID.length + exif.length);

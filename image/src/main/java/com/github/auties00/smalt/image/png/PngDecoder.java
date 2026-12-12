@@ -205,7 +205,7 @@ public final class PngDecoder {
      * @return the decoded image
      */
     private static DecodedImage decodeWhole(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             var limits = options.limits();
             var reader = new PngReader(source, limits, true);

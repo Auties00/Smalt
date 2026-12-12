@@ -36,7 +36,7 @@ final class Avq {
      * @param out receives the 8 components
      * @param offset the index of the first component
      */
-    void readUnary(AacBitReader reader, int[] out, int offset) {
+    void readUnary(AacBitReader reader, int[] out, int offset) throws MediaException.Malformed {
         var qn = 0;
         while (reader.readBit() == 1) {
             qn++;
@@ -70,7 +70,8 @@ final class Avq {
      * @param out receives the 8 components
      * @param offset the index of the first component
      */
-    void decode(int qn, int index, int[] voronoi, int voronoiOffset, int[] out, int offset) {
+    void decode(int qn, int index, int[] voronoi, int voronoiOffset, int[] out, int offset)
+            throws MediaException.Malformed {
         if (qn <= 4) {
             decodeBase(qn, index, out, offset);
             return;
@@ -107,7 +108,7 @@ final class Avq {
         return i - 1;
     }
 
-    private void decodeBase(int n, int index, int[] y, int offset) {
+    private void decodeBase(int n, int index, int[] y, int offset) throws MediaException.Malformed {
         if (n < 2) {
             for (var i = 0; i < 8; i++) {
                 y[offset + i] = 0;
@@ -135,7 +136,7 @@ final class Avq {
         permute(rank, y, offset);
     }
 
-    private void permute(int rank, int[] xs, int offset) {
+    private void permute(int rank, int[] xs, int offset) throws MediaException.Malformed {
         var j = 0;
         w[0] = 1;
         a[0] = xs[offset];

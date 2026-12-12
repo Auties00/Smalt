@@ -2,6 +2,7 @@
  * authors (COPYING); "Old MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -159,7 +160,7 @@ final class Syllabic {
      * @param position the position the dotted circle gets, -1 to keep 0
      */
     static void insertDottedCircles(ShapePlan plan, ShapeBuffer buffer, int brokenType, int category,
-                                    int rephaCategory, int position) {
+                                    int rephaCategory, int position) throws MediaException.Malformed {
         var broken = false;
         for (var index = 0; index < buffer.length && !broken; index++) {
             broken = (buffer.syllables[index] & 0x0F) == brokenType;

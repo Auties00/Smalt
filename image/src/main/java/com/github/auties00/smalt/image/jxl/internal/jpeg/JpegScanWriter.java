@@ -3,6 +3,7 @@
    BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -112,7 +113,7 @@ final class JpegScanWriter {
     /**
      * Writes the scan data.
      */
-    void write() {
+    void write() throws MediaException.Malformed, MediaException.LimitExceeded {
         var frameHeader = owner.frameHeader();
         var frame = owner.frame();
         var components = scan.componentIndex();
@@ -263,7 +264,7 @@ final class JpegScanWriter {
      * @param extraZeroRuns the extra zero runs before the end of block, or {@code null}
      */
     private void sequential(int component, HuffmanTable dcTable, HuffmanTable acTable, int dc, int[] ac, int length,
-                            Integer extraZeroRuns) {
+                            Integer extraZeroRuns) throws MediaException.Malformed {
         writeDc(component, dcTable, dc);
         var last = writeAcRuns(acTable, ac, length, false);
         var zeros = length - last;
@@ -291,7 +292,7 @@ final class JpegScanWriter {
      * @param extraZeroRuns the extra zero runs before the end of block, or {@code null}
      */
     private void progressiveFirst(int component, HuffmanTable dcTable, HuffmanTable acTable, boolean hasDc, int dc,
-                                  int[] ac, int length, Integer extraZeroRuns) {
+                                  int[] ac, int length, Integer extraZeroRuns) throws MediaException.Malformed {
         if (hasDc) {
             emitEobRun();
             writeDc(component, dcTable, dc);
@@ -326,7 +327,8 @@ final class JpegScanWriter {
      * @param length the number of AC values
      * @param extraZeroRuns the extra zero runs before the end of block, or {@code null}
      */
-    private void refinement(HuffmanTable acTable, boolean hasDc, int dc, int[] ac, int length, Integer extraZeroRuns) {
+    private void refinement(HuffmanTable acTable, boolean hasDc, int dc, int[] ac, int length, Integer extraZeroRuns)
+            throws MediaException.Malformed {
         if (hasDc) {
             emitEobRun();
             bits.write(dc, 1);
@@ -413,7 +415,7 @@ final class JpegScanWriter {
      * @param table the DC table
      * @param dc the DC value
      */
-    private void writeDc(int component, HuffmanTable table, int dc) {
+    private void writeDc(int component, HuffmanTable table, int dc) throws MediaException.Malformed {
         var diff = (short) (dc - dcPrediction[component]);
         dcPrediction[component] = dc;
         var magnitude = Math.abs(diff);
@@ -432,7 +434,8 @@ final class JpegScanWriter {
      * @param flushRuns whether each non-zero value first flushes the end-of-band run
      * @return the index after the last non-zero value
      */
-    private int writeAcRuns(HuffmanTable table, int[] ac, int length, boolean flushRuns) {
+    private int writeAcRuns(HuffmanTable table, int[] ac, int length, boolean flushRuns)
+            throws MediaException.Malformed {
         var start = 0;
         for (var k = 0; k < length; k++) {
             var value = ac[k];
@@ -463,14 +466,14 @@ final class JpegScanWriter {
      * @param table the Huffman table of the scan component
      * @param symbol the symbol to code
      */
-    private void writeSymbol(HuffmanTable table, int symbol) {
+    private void writeSymbol(HuffmanTable table, int symbol) throws MediaException.Malformed {
         bits.write(table.code(symbol), table.length(symbol));
     }
 
     /**
      * Writes the pending end-of-band run and its buffered correction bits.
      */
-    private void emitEobRun() {
+    private void emitEobRun() throws MediaException.Malformed {
         if (eobRun == 0) {
             return;
         }
@@ -490,7 +493,7 @@ final class JpegScanWriter {
     /**
      * Pads the entropy-coded segment to a byte and appends it to the output.
      */
-    private void flush() {
+    private void flush() throws MediaException.Malformed, MediaException.LimitExceeded {
         emitEobRun();
         var padding = bits.paddingBits();
         if (padding != 0) {
@@ -503,7 +506,7 @@ final class JpegScanWriter {
     /**
      * Ends a restart interval: flushes the segment and writes the next restart marker.
      */
-    private void restart() {
+    private void restart() throws MediaException.Malformed, MediaException.LimitExceeded {
         Arrays.fill(dcPrediction, 0);
         flush();
         owner.emitRestart(restartMarker);

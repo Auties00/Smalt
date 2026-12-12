@@ -129,7 +129,7 @@ final class RawFrameExchange {
      * @throws CaptureException if the producer stopped because of a failure
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    RawFrame take() throws InterruptedException {
+    RawFrame take() throws CaptureException, InterruptedException {
         lock.lockInterruptibly();
         try {
             while (!closed && !hasPending && !finished) {

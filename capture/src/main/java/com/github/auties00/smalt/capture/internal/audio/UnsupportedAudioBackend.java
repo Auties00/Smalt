@@ -44,7 +44,8 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) {
+    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
+            throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -54,7 +55,8 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) {
+    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -64,7 +66,8 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) {
+    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -74,7 +77,8 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) {
+    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options)
+            throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -84,7 +88,7 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public float volume(AudioDevice device) {
+    public float volume(AudioDevice device) throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -94,7 +98,7 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public void setVolume(AudioDevice device, float volume) {
+    public void setVolume(AudioDevice device, float volume) throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -104,7 +108,7 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public boolean muted(AudioDevice device) {
+    public boolean muted(AudioDevice device) throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -114,7 +118,7 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public void setMuted(AudioDevice device, boolean muted) {
+    public void setMuted(AudioDevice device, boolean muted) throws CaptureException.Unsupported {
         throw unsupported();
     }
 

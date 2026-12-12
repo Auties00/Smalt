@@ -106,7 +106,8 @@ public final class WebpAnimationReader implements AnimationReader {
      * @param limits the resource bounds
      * @throws MediaException.LimitExceeded if the canvas exceeds {@code limits}
      */
-    public WebpAnimationReader(MediaSource source, WebpParser.Layout layout, MediaLimits limits) {
+    public WebpAnimationReader(MediaSource source, WebpParser.Layout layout, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         this.in = new SourceReader(source, 16 * 1024);
         this.layout = layout;
         this.limits = limits;
@@ -165,7 +166,7 @@ public final class WebpAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws IOException, InterruptedException {
+    public AnimationFrame read() throws IOException, MediaException, InterruptedException {
         if (!advance()) {
             return null;
         }
@@ -180,7 +181,7 @@ public final class WebpAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
-    private boolean advance() throws IOException, InterruptedException {
+    private boolean advance() throws IOException, MediaException, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (failed) {
                 throw new IllegalStateException("the animation reader failed");
@@ -207,7 +208,7 @@ public final class WebpAnimationReader implements AnimationReader {
      *
      * @param frame the frame header
      */
-    private void render(WebpParser.Frame frame) throws IOException, InterruptedException {
+    private void render(WebpParser.Frame frame) throws IOException, MediaException, InterruptedException {
         var width = layout.canvasWidth;
         var height = layout.canvasHeight;
         var stride = width * 4;

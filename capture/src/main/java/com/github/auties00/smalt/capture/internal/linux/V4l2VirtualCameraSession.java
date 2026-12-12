@@ -108,7 +108,8 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
      * @throws CaptureException if the node is busy or fails
      * @throws CaptureException.Unsupported if the driver changes the size or the pixel format
      */
-    static OutputFormat negotiate(V4l2Device device, String path, int width, int height, Rational frameRate) {
+    static OutputFormat negotiate(V4l2Device device, String path, int width, int height, Rational frameRate)
+            throws CaptureException {
         var pixelFormat = V4l2PixelFormat.YUV420.fourcc();
         var tight = (long) width * height * 3 / 2;
         if (tight > Integer.MAX_VALUE) {
@@ -225,7 +226,7 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
     }
 
     @Override
-    public void write(YuvPicture picture) {
+    public void write(YuvPicture picture) throws CaptureException {
         VirtualFrames.check(picture, width, height);
         lock.lock();
         try {

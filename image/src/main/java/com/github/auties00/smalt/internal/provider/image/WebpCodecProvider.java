@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -51,12 +52,12 @@ public final class WebpCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
+    public ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return WebpDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return WebpDecoder.decode(source, options);
     }
@@ -68,7 +69,7 @@ public final class WebpCodecProvider implements ImageCodecProvider {
 
     @Override
     public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Optional.of(WebpDecoder.openAnimation(source, options));
     }
 
@@ -79,7 +80,7 @@ public final class WebpCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = prepared.picture();
         if (options.isLossless()) {
@@ -103,7 +104,7 @@ public final class WebpCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) {
+                                               MediaSink sink) throws MediaException {
         var settings = options.isLossless()
                 ? WebpAnimationEncoderOptions.lossless()
                 : WebpAnimationEncoderOptions.lossy(options.quality().orElse(DEFAULT_QUALITY));

@@ -53,14 +53,14 @@ public final class AvifPageWriter implements PageWriter {
     }
 
     @Override
-    public void write(Picture picture) {
+    public void write(Picture picture) throws MediaException {
         Objects.requireNonNull(picture, "picture");
         checkOpen();
         written.add(pages.apply(picture));
     }
 
     @Override
-    public void write(DecodedImage page) {
+    public void write(DecodedImage page) throws MediaException {
         Objects.requireNonNull(page, "page");
         checkOpen();
         var base = pages.apply(page.picture());
@@ -80,7 +80,8 @@ public final class AvifPageWriter implements PageWriter {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            MediaException.Unsupported, InterruptedException {
         checkOpen();
         if (written.isEmpty()) {
             throw new IllegalStateException("an image collection needs at least one page");

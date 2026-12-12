@@ -229,7 +229,7 @@ final class Floor1 extends Floor {
      * @throws MediaException.Malformed if the configuration is truncated, references a missing
      * codebook, declares more than 65 values or repeats an X
      */
-    static Floor1 read(BitReader reader, Codebook[] books) {
+    static Floor1 read(BitReader reader, Codebook[] books) throws MediaException.Malformed {
         var partitions = reader.read(5);
         var partitionClasses = new int[partitions];
         var maxClass = -1;
@@ -294,7 +294,7 @@ final class Floor1 extends Floor {
      * @return {@code book}
      * @throws MediaException.Malformed if the codebook does not exist
      */
-    private static int checkBook(int book, Codebook[] books) {
+    private static int checkBook(int book, Codebook[] books) throws MediaException.Malformed {
         if (book >= books.length) {
             throw new MediaException.Malformed("Vorbis floor 1 references missing codebook " + book);
         }

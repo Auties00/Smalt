@@ -60,7 +60,7 @@ public record Splines(List<QuantSpline> splines, int quantAdjust) {
      * @return the splines
      * @throws MediaException.Malformed if the splines are invalid or too many
      */
-    public static Splines read(JxlBitReader br, FrameHeader frame) {
+    public static Splines read(JxlBitReader br, FrameHeader frame) throws MediaException.Malformed {
         var decoder = EntropyDecoder.read(br, 6);
         decoder.begin(br);
         var numPixels = (long) frame.width * frame.height;

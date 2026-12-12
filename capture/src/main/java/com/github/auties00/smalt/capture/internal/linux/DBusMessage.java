@@ -129,14 +129,14 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      *
      * @return the count of {@code h} values in the body
      */
-    int descriptors() {
+    int descriptors() throws CaptureException.DeviceFailure {
         return countDescriptors(signature, body);
     }
 
     /**
      * Counts the descriptors among values.
      */
-    private static int countDescriptors(String signature, List<Object> values) {
+    private static int countDescriptors(String signature, List<Object> values) throws CaptureException.DeviceFailure {
         var count = 0;
         var position = 0;
         for (var value : values) {
@@ -150,7 +150,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
     /**
      * Counts the descriptors of one value.
      */
-    private static int countDescriptors(String type, Object value) {
+    private static int countDescriptors(String type, Object value) throws CaptureException.DeviceFailure {
         return switch (type.charAt(0)) {
             case 'h' -> 1;
             case 'v' -> countDescriptors(((Variant) value).signature(), ((Variant) value).value());
@@ -187,7 +187,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @return the wire bytes
      * @throws IllegalArgumentException if a value does not match the signature
      */
-    byte[] encode(long serial) {
+    byte[] encode(long serial) throws CaptureException.DeviceFailure {
         var writer = new Writer();
         writer.put((byte) 'l');
         writer.put((byte) type);
@@ -274,7 +274,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @throws CaptureException.DeviceFailure if the header is not a little-endian D-Bus 1 header or the
      * message is too long
      */
-    static int length(byte[] buffer, int offset, int available) {
+    static int length(byte[] buffer, int offset, int available) throws CaptureException.DeviceFailure {
         if (available < FIXED_HEADER) {
             return -1;
         }
@@ -300,7 +300,8 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @return the message, its {@code h} values replaced by the descriptors
      * @throws CaptureException.DeviceFailure if the message is malformed or names a missing descriptor
      */
-    static DBusMessage decode(byte[] buffer, int offset, int length, Descriptors fds) {
+    static DBusMessage decode(byte[] buffer, int offset, int length, Descriptors fds)
+            throws CaptureException {
         var reader = new Reader(buffer, offset, length);
         reader.skip(1);
         var type = Byte.toUnsignedInt(reader.get());
@@ -363,7 +364,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
     /**
      * Returns a value as a string.
      */
-    private static String string(Object value) {
+    private static String string(Object value) throws CaptureException.DeviceFailure {
         if (value instanceof String text) {
             return text;
         }
@@ -375,7 +376,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      *
      * @throws CaptureException.DeviceFailure if it is not
      */
-    static void validateSignature(String signature) {
+    static void validateSignature(String signature) throws CaptureException.DeviceFailure {
         var position = 0;
         while (position < signature.length()) {
             position = typeEnd(signature, position);
@@ -390,14 +391,14 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @return the index after the type
      * @throws CaptureException.DeviceFailure if no complete type starts there
      */
-    static int typeEnd(String signature, int start) {
+    static int typeEnd(String signature, int start) throws CaptureException.DeviceFailure {
         return typeEnd(signature, start, 0);
     }
 
     /**
      * Returns the end of a complete type, bounding the nesting.
      */
-    private static int typeEnd(String signature, int start, int depth) {
+    private static int typeEnd(String signature, int start, int depth) throws CaptureException.DeviceFailure {
         if (start >= signature.length() || depth > MAX_DEPTH) {
             throw malformed("the D-Bus signature " + signature + " is incomplete or too deep");
         }
@@ -534,7 +535,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             bytes[size++] = 0;
         }
 
-        void value(String type, Object value, int depth) {
+        void value(String type, Object value, int depth) throws CaptureException.DeviceFailure {
             if (depth > MAX_DEPTH) {
                 throw new IllegalArgumentException("a D-Bus value nested too deeply");
             }
@@ -627,35 +628,35 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             return position - start;
         }
 
-        private void need(long count) {
+        private void need(long count) throws CaptureException.DeviceFailure {
             if (count < 0 || position + count > end) {
                 throw malformed("a D-Bus message is truncated");
             }
         }
 
-        void skip(int count) {
+        void skip(int count) throws CaptureException.DeviceFailure {
             need(count);
             position += count;
         }
 
-        byte get() {
+        byte get() throws CaptureException.DeviceFailure {
             need(1);
             return buffer[position++];
         }
 
-        int getInt() {
+        int getInt() throws CaptureException.DeviceFailure {
             need(4);
             var value = DBusMessage.getInt(buffer, position);
             position += 4;
             return value;
         }
 
-        long getLong() {
+        long getLong() throws CaptureException.DeviceFailure {
             var low = Integer.toUnsignedLong(getInt());
             return low | (long) getInt() << 32;
         }
 
-        void align(int alignment) {
+        void align(int alignment) throws CaptureException.DeviceFailure {
             var aligned = (int) DBusMessage.align(position - start, alignment) + start;
             need(aligned - position);
             while (position < aligned) {
@@ -665,7 +666,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             }
         }
 
-        String getString(boolean shortLength) {
+        String getString(boolean shortLength) throws CaptureException.DeviceFailure {
             var length = shortLength ? Byte.toUnsignedInt(get()) : Integer.toUnsignedLong(getInt());
             need(length + 1);
             if (buffer[position + (int) length] != 0) {
@@ -676,7 +677,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             return text;
         }
 
-        Object value(String type, int depth) {
+        Object value(String type, int depth) throws CaptureException.DeviceFailure {
             if (depth > MAX_DEPTH) {
                 throw malformed("a D-Bus value is nested too deeply");
             }

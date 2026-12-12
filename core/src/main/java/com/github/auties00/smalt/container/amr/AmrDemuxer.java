@@ -245,7 +245,8 @@ public final class AmrDemuxer implements Demuxer {
         this(source, options.limits());
     }
 
-    private AmrDemuxer(MediaSource input, MediaLimits limits) throws IOException, InterruptedException {
+    private AmrDemuxer(MediaSource input, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         Objects.requireNonNull(input, "source");
         Objects.requireNonNull(limits, "limits");
         var inputSize = input.size();
@@ -381,7 +382,8 @@ public final class AmrDemuxer implements Demuxer {
      * @param budget the bytes of packets that may be kept, {@code 0} to keep none
      * @return the frame-block count, or {@code -1} when the source size is unknown
      */
-    private long countFrames(int headerSize, long budget) throws IOException, InterruptedException {
+    private long countFrames(int headerSize, long budget) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var resume = (long) headerSize;
         if (source.size() < 0 || !ForwardOnlySource.isCheapToReach(source, source.size())) {
             reader.seek(resume);
@@ -445,7 +447,7 @@ public final class AmrDemuxer implements Demuxer {
      * @param reader the reader, positioned at the first frame header of the block
      * @return the block size, or {@code -1} when the end of the source cuts the block short
      */
-    private int blockLength(SourceReader reader) throws IOException, InterruptedException {
+    private int blockLength(SourceReader reader) throws IOException, MediaException.Malformed, InterruptedException {
         var start = reader.position();
         if (!tailScanned && atTrailingTag(reader)) {
             return -1;
@@ -474,7 +476,8 @@ public final class AmrDemuxer implements Demuxer {
      * @param reader the reader, positioned at a frame boundary, where it is left
      * @return {@code true} when the bytes there are a tag signature
      */
-    private boolean atTrailingTag(SourceReader reader) throws IOException, InterruptedException {
+    private boolean atTrailingTag(SourceReader reader) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var start = reader.position();
         var available = (int) reader.remaining(TAG_PROBE);
         if (available < 3) {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -124,7 +125,7 @@ final class FieldMatcher implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException, MediaException,
             InterruptedException {
         if (origin == Long.MIN_VALUE) {
             origin = time;
@@ -147,7 +148,7 @@ final class FieldMatcher implements FrameSink {
     /**
      * Matches the current frame and adds it to the group.
      */
-    private void match() throws IOException, InterruptedException {
+    private void match() throws IOException, MediaException, InterruptedException {
         var bottomFirst = currentScan == FieldOrder.BOTTOM_FIRST;
         var kept = Plane.of(current)[0];
         var depth = depth(current);
@@ -228,7 +229,7 @@ final class FieldMatcher implements FrameSink {
      *
      * @param decimate whether one frame is dropped
      */
-    private void flushGroup(boolean decimate) throws IOException, InterruptedException {
+    private void flushGroup(boolean decimate) throws IOException, MediaException, InterruptedException {
         var dropped = -1;
         if (decimate) {
             var least = Long.MAX_VALUE;
@@ -256,7 +257,7 @@ final class FieldMatcher implements FrameSink {
     }
 
     @Override
-    public void finish(long end) throws IOException, InterruptedException {
+    public void finish(long end) throws IOException, MediaException, InterruptedException {
         if (following != null) {
             spare = previous;
             previous = current;

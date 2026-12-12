@@ -142,7 +142,7 @@ final class LatmParser extends FrameParser {
      *
      * @param parsed the configuration
      */
-    private void configure(Config parsed) {
+    private void configure(Config parsed) throws MediaException.Malformed, MediaException.LimitExceeded {
         LimitChecks.checkChannels(limits, parsed.declaredChannels());
         var described = AudioTrack.builder()
                 .id(trackId())

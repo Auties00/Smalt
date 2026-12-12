@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -449,7 +450,8 @@ public final class EncoderSettings {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the options'
      * limits
      */
-    public static EncoderSettings of(int width, int height, HevcEncoderOptions options) {
+    public static EncoderSettings of(int width, int height, HevcEncoderOptions options)
+            throws MediaException.LimitExceeded {
         return of(width, height, options, null, null);
     }
 
@@ -468,11 +470,11 @@ public final class EncoderSettings {
      * limits
      */
     public static EncoderSettings of(int width, int height, HevcEncoderOptions options, PassRecords passRecords,
-                                     PassRecords.Recorder passRecorder) {
+                                     PassRecords.Recorder passRecorder) throws MediaException.LimitExceeded {
         if (width <= 0 || height <= 0 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         var frameHeight = height;
         var interlaced = options.fieldOrder().isInterlaced();
         if (interlaced) {

@@ -141,7 +141,7 @@ final class MovieParser {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void parse(BoxCursor moov) throws IOException, InterruptedException {
+    void parse(BoxCursor moov) throws IOException, MediaException, InterruptedException {
         parse(moov, false);
     }
 
@@ -151,7 +151,7 @@ final class MovieParser {
      * @param moov the box payload
      * @param decompressed whether the box is the content of a {@code cmov}, which may not hold another
      */
-    private void parse(BoxCursor moov, boolean decompressed) throws IOException, InterruptedException {
+    private void parse(BoxCursor moov, boolean decompressed) throws IOException, MediaException, InterruptedException {
         var metadataReader = new MetadataReader(metadata);
         BoxCursor mvex = null;
         var sawHeader = false;
@@ -209,7 +209,7 @@ final class MovieParser {
      *
      * @param mvhd the box payload
      */
-    private void parseMovieHeader(BoxCursor mvhd) {
+    private void parseMovieHeader(BoxCursor mvhd) throws MediaException.Malformed {
         var version = mvhd.fullBoxHeader() >>> 24;
         long creation;
         if (version == 1) {
@@ -240,7 +240,7 @@ final class MovieParser {
      *
      * @param mvex the box payload
      */
-    private void parseMovieExtends(BoxCursor mvex) {
+    private void parseMovieExtends(BoxCursor mvex) throws MediaException.Malformed {
         while (mvex.hasBox()) {
             var box = mvex.nextBox();
             var body = box;
@@ -298,7 +298,7 @@ final class MovieParser {
      * @param tref the box payload
      * @param track receives the identifiers
      */
-    private static void parseChapterReferences(BoxCursor tref, Mp4Track track) {
+    private static void parseChapterReferences(BoxCursor tref, Mp4Track track) throws MediaException.Malformed {
         while (tref.hasBox()) {
             var reference = tref.nextBox();
             var chapters = reference.type() == FourCc.of("chap");
@@ -325,7 +325,7 @@ final class MovieParser {
      * @param trak the box payload
      * @return the track
      */
-    private Mp4Track parseTrack(BoxCursor trak) throws IOException, InterruptedException {
+    private Mp4Track parseTrack(BoxCursor trak) throws IOException, MediaException, InterruptedException {
         var track = new Mp4Track();
         BoxCursor mdia = null;
         while (trak.hasBox()) {
@@ -408,7 +408,7 @@ final class MovieParser {
      * @param dinf the payload of the {@code dinf} box
      * @return the entries, indexed from zero, or {@code null} when the box has no {@code dref}
      */
-    private static List<DataReferences.Entry> readDataReferences(BoxCursor dinf) {
+    private static List<DataReferences.Entry> readDataReferences(BoxCursor dinf) throws MediaException.Malformed {
         while (dinf.hasBox()) {
             var box = dinf.nextBox();
             if (box.type() == BoxTypes.DREF) {
@@ -424,7 +424,7 @@ final class MovieParser {
      * @param tkhd the box payload
      * @param track the track being built
      */
-    private static void parseTrackHeader(BoxCursor tkhd, Mp4Track track) {
+    private static void parseTrackHeader(BoxCursor tkhd, Mp4Track track) throws MediaException.Malformed {
         var header = tkhd.fullBoxHeader();
         var version = header >>> 24;
         track.enabled = (header & Mp4TrackMetadata.ENABLED) != 0;
@@ -454,7 +454,7 @@ final class MovieParser {
      * @param udta the box payload
      * @param track the track being built
      */
-    private static void parseTrackUserData(BoxCursor udta, Mp4Track track) {
+    private static void parseTrackUserData(BoxCursor udta, Mp4Track track) throws MediaException.Malformed {
         new MetadataReader(track.userTags).readUserData(udta.duplicate());
         while (udta.hasBox()) {
             try {
@@ -482,7 +482,7 @@ final class MovieParser {
      * @param edts the box payload
      * @param track the track being built
      */
-    private static void parseEdits(BoxCursor edts, Mp4Track track) {
+    private static void parseEdits(BoxCursor edts, Mp4Track track) throws MediaException.Malformed {
         while (edts.hasBox()) {
             var box = edts.nextBox();
             if (box.type() != BoxTypes.ELST) {
@@ -527,7 +527,7 @@ final class MovieParser {
      * @param mdhd the box payload
      * @param track the track being built
      */
-    private static void parseMediaHeader(BoxCursor mdhd, Mp4Track track) {
+    private static void parseMediaHeader(BoxCursor mdhd, Mp4Track track) throws MediaException.Malformed {
         var version = mdhd.fullBoxHeader() >>> 24;
         if (version == 1) {
             mdhd.skip(16);
@@ -588,7 +588,7 @@ final class MovieParser {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void parseSampleTable(BoxCursor stbl, Mp4Track track, List<DataReferences.Entry> references)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         BoxCursor stsd = null, stts = null, ctts = null, stss = null, stps = null, sdtp = null;
         BoxCursor stsz = null, stz2 = null, stsc = null, stco = null, co64 = null, randomAccess = null;
         BoxCursor saiz = null, saio = null, senc = null, seigGroups = null;
@@ -698,7 +698,7 @@ final class MovieParser {
      * @param groupingType the grouping type
      * @return {@code true} when the box groups by {@code groupingType}
      */
-    static boolean isGroup(BoxCursor box, int groupingType) {
+    static boolean isGroup(BoxCursor box, int groupingType) throws MediaException.Malformed {
         var cursor = box.duplicate();
         if (cursor.remaining() < 8) {
             return false;
@@ -764,7 +764,7 @@ final class MovieParser {
          * @param stsz the {@code stsz} payload, or {@code null}
          * @param stz2 the {@code stz2} payload, or {@code null}
          */
-        private SizeReader(BoxCursor stsz, BoxCursor stz2) {
+        private SizeReader(BoxCursor stsz, BoxCursor stz2) throws MediaException.Malformed {
             if (stsz != null) {
                 stsz.fullBoxHeader();
                 constant = stsz.u32();
@@ -804,7 +804,7 @@ final class MovieParser {
          * @param index the sample index, used for the four-bit layout
          * @return the size in bytes
          */
-        private int next(long index) {
+        private int next(long index) throws MediaException.Malformed {
             if (constant != 0) {
                 return (int) constant;
             }
@@ -837,7 +837,8 @@ final class MovieParser {
      * @param sampleCount the number of samples, which requires offsets when positive
      * @return the offsets
      */
-    private static long[] readChunkOffsets(BoxCursor stco, BoxCursor co64, long sampleCount) {
+    private static long[] readChunkOffsets(BoxCursor stco, BoxCursor co64, long sampleCount)
+            throws MediaException.Malformed {
         var cursor = stco != null ? stco : co64;
         if (cursor == null) {
             if (sampleCount > 0) {
@@ -869,7 +870,7 @@ final class MovieParser {
      * @param sampleCount the number of samples, which requires entries when positive
      * @return the entries, three longs each
      */
-    private static long[] readSampleToChunk(BoxCursor stsc, long sampleCount) {
+    private static long[] readSampleToChunk(BoxCursor stsc, long sampleCount) throws MediaException.Malformed {
         if (stsc == null) {
             if (sampleCount > 0) {
                 throw new MediaException.Malformed("sample table has samples but no stsc");
@@ -903,7 +904,7 @@ final class MovieParser {
      * @param name the box name, for diagnostics
      * @return the runs, two values each: the unsigned count and the signed 32-bit value
      */
-    private static long[] readRuns(BoxCursor box, String name) {
+    private static long[] readRuns(BoxCursor box, String name) throws MediaException.Malformed {
         if (box == null) {
             return new long[0];
         }
@@ -972,7 +973,7 @@ final class MovieParser {
      * @return the number of samples the chunks cover, at most {@code sampleCount}
      */
     private static int placeSamples(SampleTable table, SizeReader sizes, long[] chunkOffsets, long[] stsc, long sampleCount,
-                                    int descriptions) {
+                                    int descriptions) throws MediaException.Malformed {
         var entries = stsc.length / 3;
         var index = 0;
         for (var entry = 0; entry < entries && index < sampleCount; entry++) {
@@ -1065,7 +1066,8 @@ final class MovieParser {
      * @param sdtp the {@code sdtp} payload, or {@code null}
      * @param count the number of samples
      */
-    private static void applySync(SampleTable table, BoxCursor stss, BoxCursor stps, BoxCursor sdtp, int count) {
+    private static void applySync(SampleTable table, BoxCursor stss, BoxCursor stps, BoxCursor sdtp, int count)
+            throws MediaException.Malformed {
         if (stss == null) {
             var dependencies = sdtp != null && sdtp.remaining() >= 4 + count ? sdtp : null;
             if (dependencies != null) {
@@ -1102,7 +1104,7 @@ final class MovieParser {
      * @param sbgp a cursor over the box payload, not moved
      * @return {@code true} for a random access or sync sample grouping
      */
-    static boolean isRandomAccessGroup(BoxCursor sbgp) {
+    static boolean isRandomAccessGroup(BoxCursor sbgp) throws MediaException.Malformed {
         var cursor = sbgp.duplicate();
         if (cursor.remaining() < 8) {
             return false;
@@ -1121,7 +1123,8 @@ final class MovieParser {
      * @param first the index of the first sample the box describes
      * @param count the number of samples in the table
      */
-    static void markRandomAccess(SampleTable table, BoxCursor sbgp, int first, int count) {
+    static void markRandomAccess(SampleTable table, BoxCursor sbgp, int first, int count)
+            throws MediaException.Malformed {
         var version = sbgp.fullBoxHeader() >>> 24;
         sbgp.s32();
         if (version == 1) {
@@ -1152,7 +1155,7 @@ final class MovieParser {
      * @param box the box payload
      * @param count the number of samples
      */
-    private static void markListed(SampleTable table, BoxCursor box, int count) {
+    private static void markListed(SampleTable table, BoxCursor box, int count) throws MediaException.Malformed {
         box.fullBoxHeader();
         var entries = box.u32();
         if (entries == 0) {
@@ -1226,7 +1229,8 @@ final class MovieParser {
      * @param sampleCount the declared number of frames
      * @return the packet index
      */
-    private SampleTable expandPcm(Mp4Track track, SizeReader sizes, long[] chunkOffsets, long[] stsc, long sampleCount) {
+    private SampleTable expandPcm(Mp4Track track, SizeReader sizes, long[] chunkOffsets, long[] stsc, long sampleCount)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var entries = stsc.length / 3;
         var packets = 0L;
         var covered = 0L;

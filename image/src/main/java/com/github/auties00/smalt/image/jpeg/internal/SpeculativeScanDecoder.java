@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.MediaLimits;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -197,7 +198,7 @@ final class SpeculativeScanDecoder {
          *
          * @param limits the limits the new storage is checked against
          */
-        void growBlocks(MediaLimits limits) {
+        void growBlocks(MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
             var capacity = (long) positions.length * 2;
             LimitChecks.checkAllocation(limits, capacity * 17);
             positions = Arrays.copyOf(positions, (int) capacity);
@@ -211,7 +212,7 @@ final class SpeculativeScanDecoder {
          *
          * @param limits the limits the new storage is checked against
          */
-        void growValues(MediaLimits limits) {
+        void growValues(MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
             var capacity = Math.max((long) values.length * 2, (long) count + 65);
             LimitChecks.checkAllocation(limits, capacity * 2);
             values = Arrays.copyOf(values, (int) capacity);
@@ -254,7 +255,8 @@ final class SpeculativeScanDecoder {
      * @param maxBlocks the most blocks to decode
      * @return the decoded run
      */
-    Run decode(Run reuse, long startBit, int phase, long stopBit, boolean toEnd, long maxBlocks) {
+    Run decode(Run reuse, long startBit, int phase, long stopBit, boolean toEnd, long maxBlocks)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var span = Math.max(0, Math.min(stopBit, dataBits()) - startBit);
         var expected = (int) Math.min(maxBlocks, Math.max(16, span / 96));
         var expectedValues = (int) Math.min(Integer.MAX_VALUE - 16, span / 5 + 64);
@@ -446,7 +448,8 @@ final class SpeculativeScanDecoder {
      * @return the pieces of the true block sequence, in order, holding at most
      * {@code totalBlocks} blocks
      */
-    List<Piece> stitch(Run[] runs, long[] starts, int count, long totalBlocks, long stopBit, boolean toEnd) {
+    List<Piece> stitch(Run[] runs, long[] starts, int count, long totalBlocks, long stopBit, boolean toEnd)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var pieces = new ArrayList<Piece>();
         var current = runs[0];
         var from = 0;

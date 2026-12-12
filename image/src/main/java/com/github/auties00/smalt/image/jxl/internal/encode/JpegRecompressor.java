@@ -34,7 +34,7 @@ public final class JpegRecompressor {
      * @throws MediaException.Unsupported if the first table is unused or another unused table differs from the one
      * before it
      */
-    private static void checkQuantTables(JpegReader reader) {
+    private static void checkQuantTables(JpegReader reader) throws MediaException.Unsupported.Feature {
         var used = new boolean[reader.quant.size()];
         for (var component : reader.components) {
             used[component.quantIndex] = true;
@@ -58,7 +58,8 @@ public final class JpegRecompressor {
      * @throws MediaException.Unsupported if the JPEG file uses a process JPEG XL cannot hold
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
-    public static byte[] recompress(byte[] jpeg, int effort, com.github.auties00.smalt.MediaLimits limits) {
+    public static byte[] recompress(byte[] jpeg, int effort, com.github.auties00.smalt.MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var reader = JpegReader.read(jpeg, limits);
         checkQuantTables(reader);
         var jbrd = new JbrdWriter(reader);

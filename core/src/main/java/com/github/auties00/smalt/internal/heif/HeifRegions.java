@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -102,7 +103,7 @@ public final class HeifRegions {
      * @return the picture of the region
      */
     public static Picture crop(Picture window, int x, int y, HeifGeometry geometry, int width, int height,
-                               Region region) {
+                               Region region) throws MediaException.CapacityExceeded {
         var area = canvasArea(region, geometry, width, height);
         var left = area[0] - x;
         var top = area[1] - y;

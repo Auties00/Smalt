@@ -60,7 +60,8 @@ public interface HeifImageCodec {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, InterruptedException;
+    ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException, InterruptedException;
 
     /**
      * Decodes the image a file shows as its family's decoder does.
@@ -74,7 +75,8 @@ public interface HeifImageCodec {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, InterruptedException;
+    DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException;
 
     /**
      * Opens a file as an animation as its family's decoder does.
@@ -88,7 +90,7 @@ public interface HeifImageCodec {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
+    AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException;
 
     /**
@@ -103,7 +105,8 @@ public interface HeifImageCodec {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException, InterruptedException;
+    PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException;
 
     /**
      * Decodes the gain map of a file as its family's decoder does.
@@ -117,7 +120,7 @@ public interface HeifImageCodec {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
+    Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException;
 
     /**
@@ -131,7 +134,7 @@ public interface HeifImageCodec {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+    List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException, MediaException,
             InterruptedException;
 
     /**
@@ -149,7 +152,7 @@ public interface HeifImageCodec {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) throws IOException,
-            InterruptedException;
+            MediaException, InterruptedException;
 
     /**
      * Returns whether the decoder shows the image sequence of a file rather than its primary image.
@@ -172,7 +175,7 @@ public interface HeifImageCodec {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException;
+            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException, InterruptedException;
 
     /**
      * Summarizes an image item, as {@link #probe(MediaSource, MediaLimits)} summarizes the image a file shows.
@@ -189,7 +192,7 @@ public interface HeifImageCodec {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     ImageInfo probe(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException;
+            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException, InterruptedException;
 
     /**
      * Decodes an image item as {@link #decode(MediaSource, ImageDecoderOptions)} decodes the primary item: the
@@ -209,7 +212,7 @@ public interface HeifImageCodec {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     DecodedImage decode(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options)
-            throws IOException, InterruptedException;
+            throws IOException, MediaException.Unsupported, MediaException, InterruptedException;
 
     /**
      * Reconstructs a coded item of this family as the input of a derived image of the other family: its image
@@ -232,7 +235,8 @@ public interface HeifImageCodec {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     Picture reconstructInput(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits, boolean highBitDepth,
-                             int depth) throws IOException, InterruptedException;
+                             int depth) throws IOException, MediaException.Unsupported, MediaException.Malformed,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded, MediaException, InterruptedException;
 
     /**
      * Returns the family of a coded item type.
@@ -330,7 +334,7 @@ public interface HeifImageCodec {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static HeifItem foreignAlpha(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                 ImageFormat own) throws IOException, InterruptedException {
+                                 ImageFormat own) throws IOException, MediaException, InterruptedException {
         for (var candidate : file.auxiliariesOf(item.id())) {
             var type = candidate.property(HeifProperty.AuxiliaryType.class);
             var format = formatOf(candidate.type());
@@ -376,7 +380,7 @@ public interface HeifImageCodec {
      * @return the codec
      * @throws MediaException.Unsupported naming the artifact to add when no artifact provides it
      */
-    static HeifImageCodec require(ImageFormat format) {
+    static HeifImageCodec require(ImageFormat format) throws MediaException.Unsupported.MissingProvider {
         var codec = find(format);
         if (codec == null) {
             throw Artifacts.missingProvider(format, "decodable", Artifacts.imageDecoderOf(format));

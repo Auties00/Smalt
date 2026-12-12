@@ -2,6 +2,7 @@
    2022-2024, D. R. Commander; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
@@ -173,7 +174,7 @@ final class LosslessFrameEncoder {
                 for (var c : scan.components()) {
                     var slot = layout.tableSlots[c];
                     if (tables[slot] == null) {
-                        tables[slot] = new HuffmanEncodingTable(HuffmanEncodingTable.optimal(counts[slot]));
+                        tables[slot] = HuffmanEncodingTable.built(HuffmanEncodingTable.optimal(counts[slot]));
                         out.writeDht(slot, tables[slot].spec);
                     }
                 }

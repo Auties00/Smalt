@@ -98,7 +98,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static StillPlan of(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         requireSupported(item);
         HeifGrid grid = null;
         List<HeifItem> tiles;
@@ -177,7 +177,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * @param item the item to check
      * @throws MediaException.Unsupported if such a property is associated
      */
-    static void requireSupported(HeifItem item) {
+    static void requireSupported(HeifItem item) throws MediaException.Unsupported.Feature {
         var unsupported = item.unsupportedEssential(SUPPORTED_PROPERTIES);
         if (unsupported != null) {
             throw new MediaException.Unsupported.Feature("avif", "item " + item.id() + " has the essential property '"
@@ -206,7 +206,8 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * AV1 items with data
      * @throws MediaException.Unsupported if an input carries an unsupported essential property
      */
-    private static List<HeifItem> inputs(HeifFile file, HeifItem item, HeifGrid grid) {
+    private static List<HeifItem> inputs(HeifFile file, HeifItem item, HeifGrid grid) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var ids = item.references("dimg");
         if (ids.length != grid.tiles()) {
             throw new MediaException.Malformed("avif: grid item " + item.id() + " has " + ids.length + " inputs for "
@@ -234,7 +235,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * differ in profile, level, tier, bit depth or chroma
      * layout, which MIAF clause 7.3.11.4.1 forbids
      */
-    private static HeifProperty.Av1Configuration configOf(List<HeifItem> items) {
+    private static HeifProperty.Av1Configuration configOf(List<HeifItem> items) throws MediaException.Malformed {
         HeifProperty.Av1Configuration first = null;
         for (var item : items) {
             var config = item.property(HeifProperty.Av1Configuration.class);

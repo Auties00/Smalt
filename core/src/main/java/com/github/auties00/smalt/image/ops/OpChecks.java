@@ -35,7 +35,7 @@ final class OpChecks {
      * @throws MediaException.LimitExceeded if the result is larger than {@code source} and exceeds
      * {@link MediaLimits#DEFAULT}
      */
-    static void checkResult(Picture source, int width, int height) {
+    static void checkResult(Picture source, int width, int height) throws MediaException.LimitExceeded {
         checkResult(source.width(), source.height(), width, height);
     }
 
@@ -49,11 +49,12 @@ final class OpChecks {
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds
      * {@link MediaLimits#DEFAULT}
      */
-    static void checkResult(int sourceWidth, int sourceHeight, int width, int height) {
+    static void checkResult(int sourceWidth, int sourceHeight, int width, int height)
+            throws MediaException.LimitExceeded {
         var grows = (long) width * height > (long) sourceWidth * sourceHeight
                 || Math.max(width, height) > Math.max(sourceWidth, sourceHeight);
         if (grows) {
-            LimitChecks.checkPicture(MediaLimits.DEFAULT, width, height);
+            LimitChecks.checkPictureLimits(MediaLimits.DEFAULT, width, height);
         }
     }
 
@@ -63,7 +64,7 @@ final class OpChecks {
      * @param length the number of array elements, not negative
      * @throws MediaException.CapacityExceeded if {@code length} exceeds the largest Java array
      */
-    static void checkArray(long length) {
+    static void checkArray(long length) throws MediaException.CapacityExceeded {
         if (length > MAX_ARRAY_LENGTH) {
             throw new MediaException.CapacityExceeded("an array of " + length + " elements exceeds the largest Java array");
         }

@@ -84,7 +84,7 @@ public sealed interface HeifProperty {
          * @throws MediaException.Malformed if the marker or the version is wrong or the record is
          * shorter than its four fixed bytes
          */
-        static Av1Configuration parse(BoxCursor box) {
+        static Av1Configuration parse(BoxCursor box) throws MediaException.Malformed {
             if (box.remaining() < 4) {
                 throw box.truncated();
             }
@@ -303,7 +303,7 @@ public sealed interface HeifProperty {
          * parser does not know
          * @throws MediaException.Malformed if the box is truncated
          */
-        static HeifProperty parse(BoxCursor box) {
+        static HeifProperty parse(BoxCursor box) throws MediaException.Malformed {
             var version = box.fullBoxHeader() >>> 24;
             if (version > 1) {
                 return new Unknown("uncC");
@@ -366,7 +366,7 @@ public sealed interface HeifProperty {
          * @return the definition
          * @throws MediaException.Malformed if the box is truncated
          */
-        static ComponentDefinition parse(BoxCursor box) {
+        static ComponentDefinition parse(BoxCursor box) throws MediaException.Malformed {
             var count = box.u32();
             if (count > box.remaining() / 2) {
                 throw box.truncated();
@@ -424,7 +424,7 @@ public sealed interface HeifProperty {
          * @throws MediaException.Malformed if the box is truncated, of a version other than 0, or
          * uses a reserved code
          */
-        static CompressedUnits parse(BoxCursor box) {
+        static CompressedUnits parse(BoxCursor box) throws MediaException.Malformed {
             var version = box.fullBoxHeader() >>> 24;
             if (version != 0) {
                 throw new MediaException.Malformed("heif: icef box of version " + version);
@@ -486,7 +486,7 @@ public sealed interface HeifProperty {
          * @return the palette
          * @throws MediaException.Malformed if the box is truncated
          */
-        static ComponentPalette parse(BoxCursor box) {
+        static ComponentPalette parse(BoxCursor box) throws MediaException.Malformed {
             box.fullBoxHeader();
             var componentCount = box.u16();
             if (componentCount > box.remaining() / 4) {
@@ -534,7 +534,7 @@ public sealed interface HeifProperty {
          * @return the pattern
          * @throws MediaException.Malformed if the box is truncated or the pattern is empty
          */
-        static ComponentPattern parse(BoxCursor box) {
+        static ComponentPattern parse(BoxCursor box) throws MediaException.Malformed {
             box.fullBoxHeader();
             var width = box.u16();
             var height = box.u16();

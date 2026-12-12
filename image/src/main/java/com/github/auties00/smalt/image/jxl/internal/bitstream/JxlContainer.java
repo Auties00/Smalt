@@ -102,7 +102,7 @@ public final class JxlContainer {
          * @throws MediaException.Malformed if the Brotli stream is corrupt
          * @throws MediaException.LimitExceeded if the decompressed payload exceeds the byte limit
          */
-        public byte[] content(MediaLimits limits) {
+        public byte[] content(MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
             if (!compressed) {
                 LimitChecks.checkAllocation(limits, length);
                 return Arrays.copyOfRange(data, offset, offset + length);
@@ -174,7 +174,8 @@ public final class JxlContainer {
      * @throws MediaException.Malformed if the signature or the box structure is invalid
      * @throws MediaException.LimitExceeded if the codestream exceeds the limits
      */
-    public static JxlContainer parse(byte[] data, MediaLimits limits) {
+    public static JxlContainer parse(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (data.length >= 2 && (data[0] & 0xFF) == 0xFF && data[1] == 0x0A) {
             return new JxlContainer(data, 0, data.length, null, null, null, null, List.of(), null);
         }
@@ -320,7 +321,7 @@ public final class JxlContainer {
      * @param limits the resource bounds, whose byte limit caps the output
      * @return the payload, or {@code null} when its Brotli stream is corrupt
      */
-    private static byte[] metadataContent(Box box, MediaLimits limits) {
+    private static byte[] metadataContent(Box box, MediaLimits limits) throws MediaException.LimitExceeded {
         try {
             return box.content(limits);
         } catch (MediaException.Malformed exception) {

@@ -72,7 +72,10 @@ public interface VideoEncoder extends AutoCloseable {
      * Encodes one frame; {@link #poll()} then returns the packets that became complete.
      *
      * @param frame the next frame in presentation order
-     * @throws IllegalArgumentException if the picture size differs from the encoder's
+     * @throws IllegalArgumentException if the picture size differs from the encoder's, or the picture has no form
+     * the encoder codes (ink separations, or a Y'CbCr matrix without fixed-point coefficients; convert it first
+     * with {@link com.github.auties00.smalt.image.ops.ImageOps}, which reports it as
+     * {@link MediaException.Unsupported})
      * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
      */
     void encode(VideoFrame frame);

@@ -333,7 +333,7 @@ public final class Vp8lDecoder {
      * @throws MediaException.Malformed if the header is truncated, has a wrong signature or an
      * unknown version
      */
-    public static int[] readHeader(byte[] data, int offset, int length) {
+    public static int[] readHeader(byte[] data, int offset, int length) throws MediaException.Malformed {
         if (length < HEADER_SIZE) {
             throw new MediaException.Malformed("VP8L stream of " + length + " bytes is shorter than its header");
         }
@@ -362,7 +362,8 @@ public final class Vp8lDecoder {
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
      */
-    public static Result decodeRgba(byte[] data, int offset, int length, MediaLimits limits) {
+    public static Result decodeRgba(byte[] data, int offset, int length, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         return decodeRgba(data, offset, length, limits, Integer.MAX_VALUE);
     }
 
@@ -381,7 +382,8 @@ public final class Vp8lDecoder {
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
      */
-    public static Result decodeRgba(byte[] data, int offset, int length, MediaLimits limits, int rows) {
+    public static Result decodeRgba(byte[] data, int offset, int length, MediaLimits limits, int rows)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var header = readHeader(data, offset, length);
         var shown = Math.min(rows, header[1]);
         LimitChecks.checkPicture(limits, header[0], shown);
@@ -407,7 +409,8 @@ public final class Vp8lDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
      */
     public static int[] decodeRgbaInto(byte[] data, int offset, int length, MediaLimits limits,
-                                       byte[] dst, int dstOffset, int dstStride) {
+                                       byte[] dst, int dstOffset, int dstStride) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return decodeRgbaInto(data, offset, length, limits, dst, dstOffset, dstStride, Integer.MAX_VALUE);
     }
 
@@ -427,7 +430,8 @@ public final class Vp8lDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
      */
     private static int[] decodeRgbaInto(byte[] data, int offset, int length, MediaLimits limits,
-                                        byte[] dst, int dstOffset, int dstStride, int rows) {
+                                        byte[] dst, int dstOffset, int dstStride, int rows)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var header = readHeader(data, offset, length);
         var width = header[0];
         var height = header[1];
@@ -461,7 +465,8 @@ public final class Vp8lDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
      */
     public static void decodeAlpha(byte[] data, int offset, int length, int width, int height, int filter,
-                                   byte[] out, MediaLimits limits) {
+                                   byte[] out, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         decodeAlpha(data, offset, length, width, height, filter, out, limits, height);
     }
 
@@ -482,7 +487,8 @@ public final class Vp8lDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
      */
     public static void decodeAlpha(byte[] data, int offset, int length, int width, int height, int filter,
-                                   byte[] out, MediaLimits limits, int rows) {
+                                   byte[] out, MediaLimits limits, int rows) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var decoder = new Vp8lDecoder(data, offset, length, limits);
         decoder.rowLimit = rows;
         decoder.alphaOut = out;
@@ -496,7 +502,7 @@ public final class Vp8lDecoder {
      * @param width the image width
      * @param height the image height
      */
-    private void decodeMain(int width, int height) {
+    private void decodeMain(int width, int height) throws MediaException.Malformed, MediaException.LimitExceeded {
         var xsize = width;
         while (br.readBit() == 1) {
             xsize = readTransform(xsize, height);
@@ -519,7 +525,7 @@ public final class Vp8lDecoder {
      *
      * @return the color cache width in bits, or {@code 0} without a cache
      */
-    private int readColorCacheBits() {
+    private int readColorCacheBits() throws MediaException.Malformed {
         if (br.readBit() == 0) {
             return 0;
         }
@@ -538,7 +544,7 @@ public final class Vp8lDecoder {
      * @param ysize the sub-image height
      * @return the decoded pixels
      */
-    private int[] decodeSubImage(int xsize, int ysize) {
+    private int[] decodeSubImage(int xsize, int ysize) throws MediaException.Malformed, MediaException.LimitExceeded {
         var cacheBits = readColorCacheBits();
         var hdr = readHuffmanCodes(xsize, ysize, cacheBits, false);
         checkNotOverrun();
@@ -555,7 +561,7 @@ public final class Vp8lDecoder {
      * @param ysize the image height
      * @return the image width after this transform (narrower for bundled color indexing)
      */
-    private int readTransform(int xsize, int ysize) {
+    private int readTransform(int xsize, int ysize) throws MediaException.Malformed, MediaException.LimitExceeded {
         var type = br.read(2);
         if ((transformsSeen & (1 << type)) != 0) {
             throw new MediaException.Malformed("VP8L transform " + type + " appears twice");
@@ -612,7 +618,8 @@ public final class Vp8lDecoder {
      * @param allowRecursion whether meta prefix codes may be present (only in the main image)
      * @return the decoding metadata
      */
-    private Metadata readHuffmanCodes(int xsize, int ysize, int cacheBits, boolean allowRecursion) {
+    private Metadata readHuffmanCodes(int xsize, int ysize, int cacheBits, boolean allowRecursion)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var hdr = new Metadata();
         int[] huffmanImage = null;
         var numGroups = 1;
@@ -764,7 +771,8 @@ public final class Vp8lDecoder {
      * @param alphabetSize the number of symbols
      * @param hdr the metadata receiving the table, or {@code null} to only validate
      */
-    private void readHuffmanCode(int alphabetSize, Metadata hdr) {
+    private void readHuffmanCode(int alphabetSize, Metadata hdr) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         Arrays.fill(codeLengths, 0, alphabetSize, 0);
         if (br.readBit() == 1) {
             var numSymbols = br.readBit() + 1;
@@ -801,7 +809,7 @@ public final class Vp8lDecoder {
      * @param codeLengthCodeLengths the lengths of the 19 code-length codes
      * @param numSymbols the alphabet size
      */
-    private void readHuffmanCodeLengths(int[] codeLengthCodeLengths, int numSymbols) {
+    private void readHuffmanCodeLengths(int[] codeLengthCodeLengths, int numSymbols) throws MediaException.Malformed {
         var table = new int[1 << LENGTHS_TABLE_BITS];
         if (HuffmanTables.build(table, 0, LENGTHS_TABLE_BITS, codeLengthCodeLengths, NUM_CODE_LENGTH_CODES,
                 new int[NUM_CODE_LENGTH_CODES]) == 0) {
@@ -860,7 +868,8 @@ public final class Vp8lDecoder {
      * @param processRows whether rows are inverse-transformed and emitted while decoding (main
      * image only)
      */
-    private void decodeImageData(int[] data, int width, int height, Metadata hdr, boolean processRows) {
+    private void decodeImageData(int[] data, int width, int height, Metadata hdr, boolean processRows)
+            throws MediaException.Malformed {
         decodeImageData(data, width, height, hdr, processRows, height);
     }
 
@@ -876,7 +885,8 @@ public final class Vp8lDecoder {
      * image only)
      * @param rows the number of rows to decode, from 1 to {@code height}
      */
-    private void decodeImageData(int[] data, int width, int height, Metadata hdr, boolean processRows, int rows) {
+    private void decodeImageData(int[] data, int width, int height, Metadata hdr, boolean processRows, int rows)
+            throws MediaException.Malformed {
         var br = this.br;
         var tables = hdr.tables;
         var whole = (long) width * height;
@@ -1335,7 +1345,7 @@ public final class Vp8lDecoder {
     /**
      * Rejects the stream if a read ran past its end.
      */
-    private void checkNotOverrun() {
+    private void checkNotOverrun() throws MediaException.Malformed {
         if (br.eos()) {
             throw new MediaException.Malformed("VP8L stream truncated");
         }
@@ -1526,7 +1536,8 @@ public final class Vp8lDecoder {
          * @param more the number of entries about to be appended
          * @param limits the resource bounds
          */
-        void ensureCapacity(int more, MediaLimits limits) {
+        void ensureCapacity(int more, MediaLimits limits) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             var needed = (long) used + more;
             if (needed <= tables.length) {
                 return;

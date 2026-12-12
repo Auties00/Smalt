@@ -75,7 +75,7 @@ public record ExtraChannelInfo(int type, BitDepth bitDepth, int dimShift, String
      * @return the description
      * @throws MediaException.Malformed if the type is unknown or the name is not UTF-8
      */
-    public static ExtraChannelInfo read(JxlBitReader br) {
+    public static ExtraChannelInfo read(JxlBitReader br) throws MediaException.Malformed {
         if (br.readBool()) {
             return new ExtraChannelInfo(TYPE_ALPHA, BitDepth.DEFAULT, 0, "", false, null, 0);
         }
@@ -109,7 +109,7 @@ public record ExtraChannelInfo(int type, BitDepth bitDepth, int dimShift, String
      * @return the name
      * @throws MediaException.Malformed if the bytes are not valid UTF-8
      */
-    public static String readName(JxlBitReader br) {
+    public static String readName(JxlBitReader br) throws MediaException.Malformed {
         var length = br.readU32(0, 0, 0, 4, 16, 5, 48, 10);
         var bytes = new byte[length];
         for (var i = 0; i < length; i++) {

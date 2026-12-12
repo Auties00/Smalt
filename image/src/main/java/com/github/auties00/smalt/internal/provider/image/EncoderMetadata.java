@@ -29,7 +29,7 @@ final class EncoderMetadata {
      * @param tiff the block
      * @param thumbnail whether the thumbnail is kept
      */
-    static ExifData exif(byte[] tiff, boolean thumbnail) throws IOException, InterruptedException {
+    static ExifData exif(byte[] tiff, boolean thumbnail) throws IOException, MediaException, InterruptedException {
         try {
             var exif = ExifData.parse(tiff);
             return thumbnail ? exif : exif.withoutThumbnail();
@@ -43,7 +43,7 @@ final class EncoderMetadata {
      *
      * @param xmp the serialized packet
      */
-    static XmpPacket xmp(byte[] xmp) {
+    static XmpPacket xmp(byte[] xmp) throws MediaException {
         try {
             return XmpPacket.parse(xmp);
         } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
@@ -63,7 +63,8 @@ final class EncoderMetadata {
      * @return the page options
      */
     static TiffEncoderOptions tiff(TiffEncoderOptions base, ImageEncoderOptions options,
-                                   EncodeMetadata.Prepared prepared) throws IOException, InterruptedException {
+                                   EncodeMetadata.Prepared prepared) throws IOException, MediaException,
+            InterruptedException {
         var builder = base.toBuilder();
         if (prepared.profile() != null) {
             builder.colorProfile(prepared.profile());

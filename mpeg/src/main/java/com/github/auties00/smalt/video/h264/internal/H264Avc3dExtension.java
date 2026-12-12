@@ -149,7 +149,7 @@ public final class H264Avc3dExtension {
      * @return the extension
      * @throws MediaException.Malformed if a field is out of range or the extension is truncated
      */
-    static H264Avc3dExtension parse(H264BitReader reader, int views) {
+    static H264Avc3dExtension parse(H264BitReader reader, int views) throws MediaException.Malformed {
         var acquisitionIdc = reader.readBits(2);
         if (acquisitionIdc > 2) {
             throw new MediaException.Malformed("3dv_acquisition_idc " + acquisitionIdc + " out of range");
@@ -274,7 +274,8 @@ public final class H264Avc3dExtension {
          * @param forward the first reference parameters of a prediction
          * @param backward the second reference parameters of a prediction
          */
-        void parseRanges(H264BitReader reader, Acquisition sequence, Acquisition forward, Acquisition backward) {
+        void parseRanges(H264BitReader reader, Acquisition sequence, Acquisition forward, Acquisition backward)
+                throws MediaException.Malformed {
             var nearPresent = reader.readFlag();
             var farPresent = reader.readFlag();
             if (nearPresent) {
@@ -297,7 +298,8 @@ public final class H264Avc3dExtension {
          * @param forward the first reference parameters of a prediction
          * @param backward the second reference parameters of a prediction
          */
-        void parseDisparities(H264BitReader reader, Acquisition sequence, Acquisition forward, Acquisition backward) {
+        void parseDisparities(H264BitReader reader, Acquisition sequence, Acquisition forward, Acquisition backward)
+                throws MediaException.Malformed {
             if (!reader.readFlag()) {
                 for (var i = 0; i < views; i++) {
                     for (var j = 0; j < views; j++) {
@@ -317,7 +319,7 @@ public final class H264Avc3dExtension {
          * @param forward the first reference parameters of a prediction
          * @param backward the second reference parameters of a prediction
          */
-        void parseVsp(H264BitReader reader, Acquisition forward, Acquisition backward) {
+        void parseVsp(H264BitReader reader, Acquisition forward, Acquisition backward) throws MediaException.Malformed {
             var forwardWeight = predWeight0;
             var backwardWeight = 64 - forwardWeight;
             for (var i = 0; i < views; i++) {
@@ -432,7 +434,8 @@ public final class H264Avc3dExtension {
          * @param forward the element of the first reference parameters
          * @param backward the element of the second reference parameters
          */
-        void parse(H264BitReader reader, Acquisition owner, Element forward, Element backward) {
+        void parse(H264BitReader reader, Acquisition owner, Element forward, Element backward)
+                throws MediaException.Malformed {
             var views = sign.length;
             var sets = views;
             var equal = sets > 1 && reader.readFlag();
@@ -522,7 +525,8 @@ public final class H264Avc3dExtension {
          * @throws MediaException.Malformed if a field is out of range, a reference set is missing or the payload
          * is truncated
          */
-        static DepthParameterSet parse(H264BitReader reader, Acquisition sequence, DepthParameterSet[] sets) {
+        static DepthParameterSet parse(H264BitReader reader, Acquisition sequence, DepthParameterSet[] sets)
+                throws MediaException.Malformed {
             var id = reader.readUe(63, "depth_parameter_set_id");
             var direction = reader.readBits(2);
             if (direction > 2) {
@@ -578,7 +582,8 @@ public final class H264Avc3dExtension {
          * @param sets the depth parameter sets parsed so far
          * @throws MediaException.Malformed if the set is missing
          */
-        private static Acquisition reference(int id, Acquisition sequence, DepthParameterSet[] sets) {
+        private static Acquisition reference(int id, Acquisition sequence, DepthParameterSet[] sets)
+                throws MediaException.Malformed {
             if (id == 0) {
                 return sequence;
             }

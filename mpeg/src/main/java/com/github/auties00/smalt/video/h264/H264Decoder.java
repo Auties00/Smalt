@@ -729,7 +729,7 @@ public final class H264Decoder implements VideoDecoder {
      * @throws MediaException.Malformed if a length prefix is cut off or its unit runs past the end
      * of the packet
      */
-    private void feed(byte[] data) {
+    private void feed(byte[] data) throws MediaException {
         if (lengthSize == 0 || (NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
             NalUnits.forEachAnnexB(data, engine::decodeNal);
             return;
@@ -753,7 +753,8 @@ public final class H264Decoder implements VideoDecoder {
      * @param offset the index of the unit's header byte
      * @param length the unit length in bytes
      */
-    private void feedUnit(byte[] data, int offset, int length) {
+    private void feedUnit(byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (length > 4 && (data[offset] & 0x1F) == AGGREGATOR) {
             var position = offset + 4;
             var end = offset + length;

@@ -396,7 +396,8 @@ public final class FrameDecoder {
      * @throws MediaException.LimitExceeded if the configuration exceeds the limits
      */
     public FrameDecoder(AudioSpecificConfig config, MediaLimits limits, ChannelLayout fallbackLayout, SbrMode sbrMode,
-                        boolean parametricStereo, DynamicRangeControl dynamicRange) {
+                        boolean parametricStereo, DynamicRangeControl dynamicRange) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         this.dynamicRange = dynamicRange != null && dynamicRange.active() ? dynamicRange : null;
         this.frameLength = config.frameLength();
         this.tableIndex = config.tableIndex();
@@ -511,7 +512,7 @@ public final class FrameDecoder {
      * @param length the number of bytes
      * @throws MediaException.Malformed if the packet is empty
      */
-    public void submit(byte[] data, int offset, int length) {
+    public void submit(byte[] data, int offset, int length) throws MediaException.Malformed {
         if (length == 0) {
             throw new MediaException.Malformed("empty AAC packet");
         }
@@ -529,7 +530,7 @@ public final class FrameDecoder {
      * blocks
      * @throws MediaException.LimitExceeded if the block declares too many channels
      */
-    public AudioBuffer next() {
+    public AudioBuffer next() throws MediaException.Malformed, MediaException.LimitExceeded {
         var data = packetData;
         if (data == null) {
             return null;
@@ -574,7 +575,7 @@ public final class FrameDecoder {
      * @param reader the bit source
      * @return the decoded samples, valid until the next block
      */
-    private AudioBuffer decodeBlock(AacBitReader reader) {
+    private AudioBuffer decodeBlock(AacBitReader reader) throws MediaException.Malformed, MediaException.LimitExceeded {
         beginBlock();
         return finishBlock(readElements(reader));
     }
@@ -595,7 +596,8 @@ public final class FrameDecoder {
      * @param announced the mapping of the last program configuration element of the block, or {@code null}
      * @return the decoded samples, valid until the next block
      */
-    private AudioBuffer finishBlock(ChannelMapping announced) {
+    private AudioBuffer finishBlock(ChannelMapping announced) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (sbrMode == SbrMode.DETECT_DUAL_RATE || sbrMode == SbrMode.DETECT_DOWNSAMPLED) {
             decideSbr();
         }
@@ -686,7 +688,7 @@ public final class FrameDecoder {
      *
      * @return the concealed samples, valid until the next block
      */
-    public AudioBuffer conceal() {
+    public AudioBuffer conceal() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (!concealable) {
             return silence();
         }
@@ -748,7 +750,8 @@ public final class FrameDecoder {
      * @return the mapping of the last program configuration element, or {@code null} when the block
      * holds none
      */
-    private ChannelMapping readElements(AacBitReader reader) {
+    private ChannelMapping readElements(AacBitReader reader) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         ChannelMapping announced = null;
         while (true) {
             var id = reader.read(3);
@@ -777,7 +780,7 @@ public final class FrameDecoder {
     /**
      * Settles a detecting {@link SbrMode} after the first block was parsed.
      */
-    private void decideSbr() {
+    private void decideSbr() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (sbrInBlock) {
             sbrMode = sbrMode == SbrMode.DETECT_DUAL_RATE ? SbrMode.DUAL_RATE : SbrMode.DOWNSAMPLED;
         } else {
@@ -855,7 +858,7 @@ public final class FrameDecoder {
      *
      * @return the output buffer, zeroed
      */
-    private AudioBuffer silence() {
+    private AudioBuffer silence() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (output == null) {
             useMapping(ChannelMapping.infer(new int[]{
                     fallbackLayout.channels() == 1 ? ElementId.SCE : ElementId.CPE}, limits));
@@ -872,7 +875,7 @@ public final class FrameDecoder {
      *
      * @param next the new mapping
      */
-    private void useMapping(ChannelMapping next) {
+    private void useMapping(ChannelMapping next) throws MediaException.Malformed, MediaException.LimitExceeded {
         var channels = next.channels();
         if (mapping == null || mapping.channels() != channels || !mapping.layout().equals(next.layout())) {
             LimitChecks.checkAllocation(limits, (long) channels * (frameLength * 8L + outputLength * 4L));
@@ -918,7 +921,7 @@ public final class FrameDecoder {
      * @return the stream
      * @throws MediaException.LimitExceeded if the block holds more channels than the limits allow
      */
-    private ChannelStream nextStream() {
+    private ChannelStream nextStream() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (streamCount == streams.length) {
             LimitChecks.checkChannels(limits, streamCount + 1);
             streams = Arrays.copyOf(streams, streamCount + 2);
@@ -954,7 +957,8 @@ public final class FrameDecoder {
      * @param reader the bit source of the block
      * @param type the element type
      */
-    private void decodeSingle(AacBitReader reader, int type) {
+    private void decodeSingle(AacBitReader reader, int type) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var tag = reader.read(4);
         var first = streamCount;
         var stream = nextStream();
@@ -969,7 +973,7 @@ public final class FrameDecoder {
      * @param reader the bit source of the block
      * @throws MediaException.Malformed if the M/S mask mode is reserved
      */
-    private void decodePair(AacBitReader reader) {
+    private void decodePair(AacBitReader reader) throws MediaException.Malformed, MediaException.LimitExceeded {
         var tag = reader.read(4);
         var first = streamCount;
         var left = nextStream();
@@ -1145,7 +1149,7 @@ public final class FrameDecoder {
      * @param reader the bit source
      * @throws MediaException.Malformed if two coupling channel elements of a block share a tag
      */
-    private void decodeCoupling(AacBitReader reader) {
+    private void decodeCoupling(AacBitReader reader) throws MediaException.Malformed {
         var tag = reader.read(4);
         var coupling = couplings[tag];
         if (coupling == null) {

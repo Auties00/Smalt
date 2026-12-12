@@ -78,14 +78,14 @@ public abstract class NativeCameraControls implements CameraControls {
     }
 
     @Override
-    public final State get(CameraControl control) {
+    public final State get(CameraControl control) throws CaptureException {
         synchronized (lock) {
             return read(require(control));
         }
     }
 
     @Override
-    public final void set(CameraControl control, long value) {
+    public final void set(CameraControl control, long value) throws CaptureException {
         synchronized (lock) {
             var capability = require(control);
             var range = capability.range().orElseThrow(() -> new CaptureException.Unsupported("camera control",
@@ -98,7 +98,7 @@ public abstract class NativeCameraControls implements CameraControls {
     }
 
     @Override
-    public final void setAutomatic(CameraControl control, boolean automatic) {
+    public final void setAutomatic(CameraControl control, boolean automatic) throws CaptureException {
         synchronized (lock) {
             var capability = require(control);
             if (!capability.automatic()) {
@@ -127,7 +127,7 @@ public abstract class NativeCameraControls implements CameraControls {
      * @throws IllegalStateException if the controls are closed
      * @throws CaptureException.Unsupported if the camera does not offer the control
      */
-    private Capability require(CameraControl control) {
+    private Capability require(CameraControl control) throws CaptureException.Unsupported {
         Objects.requireNonNull(control, "control");
         if (closed) {
             throw new IllegalStateException("the camera session is closed");
@@ -144,21 +144,21 @@ public abstract class NativeCameraControls implements CameraControls {
      *
      * @throws CaptureException if the camera refuses the request
      */
-    protected abstract State read(Capability capability);
+    protected abstract State read(Capability capability) throws CaptureException;
 
     /**
      * Writes a manual value the capability's range accepts; called with the lock held.
      *
      * @throws CaptureException if the camera refuses the request
      */
-    protected abstract void write(Capability capability, long value);
+    protected abstract void write(Capability capability, long value) throws CaptureException;
 
     /**
      * Switches the automatic mode of a control that has one; called with the lock held.
      *
      * @throws CaptureException if the camera refuses the request
      */
-    protected abstract void writeAutomatic(Capability capability, boolean automatic);
+    protected abstract void writeAutomatic(Capability capability, boolean automatic) throws CaptureException;
 
     /**
      * Releases the platform's resources; called once, with the lock held.

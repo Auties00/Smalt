@@ -45,7 +45,8 @@ final class HdrScreenSession implements HdrCaptureSession {
      * leave out windows or ask for sound the system cannot honor
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static HdrScreenSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean gdi) throws InterruptedException {
+    static HdrScreenSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean gdi)
+            throws CaptureException, InterruptedException {
         CaptureTask<ScreenGrabber, RuntimeException> primary = gdi || !Dxgi.available() ? null : () -> new DuplicationGrabber(screen.id(), true);
         return new HdrScreenSession(screen, ScreenCapture.start(screen, MemorySegment.NULL, options,
                 primary, () -> new GdiGrabber(screen.id(), null), ScreenGrabber::grabHdr,
@@ -68,7 +69,7 @@ final class HdrScreenSession implements HdrCaptureSession {
     }
 
     @Override
-    public Frame read() throws InterruptedException {
+    public Frame read() throws CaptureException, InterruptedException {
         return capture.take();
     }
 

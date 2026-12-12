@@ -74,7 +74,7 @@ public final class WebVttText {
      * {@code null}
      * @return the regions and style sheet of the header, empty when it has none or is not a WebVTT header
      */
-    public static Layout layout(String header) {
+    public static Layout layout(String header) throws MediaException.Malformed {
         if (header == null) {
             return Layout.EMPTY;
         }
@@ -116,7 +116,7 @@ public final class WebVttText {
      * @return the document
      * @throws MediaException.Malformed if the text does not start with the WebVTT signature
      */
-    public static Document parse(String text) {
+    public static Document parse(String text) throws MediaException.Malformed {
         var input = preprocess(text);
         if (!input.startsWith(DEFAULT_HEADER) || input.length() > DEFAULT_HEADER.length()
                 && " \t\n".indexOf(input.charAt(DEFAULT_HEADER.length())) < 0) {

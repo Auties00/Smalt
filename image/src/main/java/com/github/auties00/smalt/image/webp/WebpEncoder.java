@@ -148,7 +148,8 @@ public final class WebpEncoder {
      * @param options the settings
      * @return the file
      */
-    private static byte[] encodeLossless(Picture picture, WebpEncoderOptions options, byte[] icc) {
+    private static byte[] encodeLossless(Picture picture, WebpEncoderOptions options, byte[] icc)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         int[] argb;
@@ -194,7 +195,8 @@ public final class WebpEncoder {
      * @param options the settings
      * @return the file
      */
-    private static byte[] encodeLossy(Picture picture, WebpEncoderOptions options, byte[] icc) {
+    private static byte[] encodeLossy(Picture picture, WebpEncoderOptions options, byte[] icc)
+            throws MediaException {
         var width = picture.width();
         var height = picture.height();
         var limits = MediaLimits.DEFAULT;
@@ -296,7 +298,7 @@ public final class WebpEncoder {
      * @return the file
      */
     private static byte[] lossyFile(YuvPicture yuv, byte[] alph, float quality, WebpEncoderOptions options,
-                                    byte[] icc) {
+                                    byte[] icc) throws MediaException.CapacityExceeded {
         var vp8 = FrameEncoder.encodeVp8(yuv, vp8Settings(options, quality));
         var image = new FrameEncoder.EncodedImage(vp8, false, alph, alph != null);
         return assemble(image, yuv.width(), yuv.height(), options, icc);
@@ -342,7 +344,8 @@ public final class WebpEncoder {
      * @param limits the bounds of the conversion's allocations
      * @return the prepared picture
      */
-    private static YuvPicture prepareLossyRgba(RgbaPicture rgba, WebpEncoderOptions options, MediaLimits limits) {
+    private static YuvPicture prepareLossyRgba(RgbaPicture rgba, WebpEncoderOptions options, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         return FrameEncoder.prepareLossy(rgba.pixels(), rgba.stride(), rgba.width(), rgba.height(), rgba.hasAlpha(),
                 options.exact(), options.sharpYuv(), ditheringAmplitude(options), limits);
     }
@@ -390,7 +393,7 @@ public final class WebpEncoder {
      * @return the file
      */
     private static byte[] assemble(FrameEncoder.EncodedImage image, int width, int height, WebpEncoderOptions options,
-                                   byte[] icc) {
+                                   byte[] icc) throws MediaException.CapacityExceeded {
         var exif = options.exif().orElse(null);
         var xmp = options.xmp().orElse(null);
         var chunks = new ArrayList<byte[]>();

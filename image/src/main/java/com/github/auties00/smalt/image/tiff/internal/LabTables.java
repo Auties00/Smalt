@@ -125,7 +125,7 @@ public final class LabTables {
      *                   defaults
      * @throws MediaException.Malformed if the white point's {@code y} is zero
      */
-    public LabTables(int encoding, double[] whitePoint, double[] decode) {
+    public LabTables(int encoding, double[] whitePoint, double[] decode) throws MediaException.Malformed {
         this.encoding = encoding;
         float wx;
         float wy;

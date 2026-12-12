@@ -2,6 +2,7 @@
  * Lundh and contributors, and Jeffrey A. Clark and contributors; MIT-CMU License. Modified for Smalt. */
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -39,7 +40,7 @@ final class RankFilter {
      * @param radius the window radius, positive
      * @return the filtered picture, at the input's depth
      */
-    static Picture median(Picture picture, int radius) {
+    static Picture median(Picture picture, int radius) throws MediaException.CapacityExceeded {
         var side = 2 * radius + 1;
         return filter(picture, radius, side * side / 2);
     }
@@ -52,7 +53,7 @@ final class RankFilter {
      * @param rank the zero-based rank, from 0 to {@code (2 * radius + 1)^2 - 1}
      * @return the filtered picture, at the input's depth
      */
-    static Picture filter(Picture picture, int radius, int rank) {
+    static Picture filter(Picture picture, int radius, int rank) throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var side = 2 * radius + 1;
@@ -89,7 +90,8 @@ final class RankFilter {
      * @param maximum whether to keep the maximum rather than the minimum
      * @return the filtered picture, at the input's depth
      */
-    private static Picture extreme(Picture picture, int radius, boolean maximum) {
+    private static Picture extreme(Picture picture, int radius, boolean maximum)
+            throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         OpChecks.checkArray(4L * width * height);

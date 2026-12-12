@@ -4,6 +4,7 @@
    software licence (use in products conforming to ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Arrays;
 
 /**
@@ -93,7 +94,7 @@ final class EsbrChannel {
     /**
      * Rebuilds the band tables after a header change ({@code resetSbrDec}).
      */
-    void resetBands() {
+    void resetBands() throws MediaException.Malformed {
         reset = true;
         bands.reset(frame.header, context.outputRate, context.rate);
         frame.scaleFactorBands[EsbrFrequencies.LOW] = bands.bands[EsbrFrequencies.LOW];
@@ -151,7 +152,7 @@ final class EsbrChannel {
      *                   {@link #outputImag} receive the frame
      */
     void process(float[] input, float[] output, boolean apply, int stereoConfigIndex, EsbrElement element,
-                 boolean pvcFrame, boolean synthesize) {
+                 boolean pvcFrame, boolean synthesize) throws MediaException.Malformed {
         var qmf = context.qmf;
         var analysisBands = qmf.bands;
         var columns = context.columns;
@@ -288,7 +289,7 @@ final class EsbrChannel {
      * @param real the real parts of the output channel's QMF slots, {@code [columns][64]}, replaced in place
      * @param imag the imaginary parts of the output channel's QMF slots, replaced in place
      */
-    void processFromMps(float[][] real, float[][] imag) {
+    void processFromMps(float[][] real, float[][] imag) throws MediaException.Malformed {
         if (mpsCodecReal == null) {
             mpsCodecReal = new float[ROWS][64];
             mpsCodecImag = new float[ROWS][64];

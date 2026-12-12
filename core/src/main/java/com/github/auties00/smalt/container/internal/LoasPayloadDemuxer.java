@@ -208,7 +208,8 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public LoasPayloadDemuxer(ContainerFormat format, MediaSource source, long dataStart, long dataEnd,
-                              MediaLimits limits) throws IOException, InterruptedException {
+                              MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.format = format;
         this.source = source;
         this.dataStart = dataStart;

@@ -93,7 +93,7 @@ public final class NalRecords {
      * @return the parsed record, or {@code null} when {@code config} is {@code null}, truncated or
      * not version 1
      */
-    public static Parsed parseAvc(byte[] config) {
+    public static Parsed parseAvc(byte[] config) throws MediaException.Malformed {
         if (config == null || config.length < AVC_HEADER || config[0] != 1) {
             return null;
         }
@@ -111,7 +111,7 @@ public final class NalRecords {
      * @throws MediaException.Malformed if the record is truncated, is not version 1 or declares a
      * length prefix size of 3
      */
-    public static Parsed parseAvcStrict(byte[] config) {
+    public static Parsed parseAvcStrict(byte[] config) throws MediaException.Malformed {
         if (config.length < AVC_HEADER || config[0] != 1) {
             throw new MediaException.Malformed("invalid AVCDecoderConfigurationRecord");
         }
@@ -242,7 +242,7 @@ public final class NalRecords {
      * @param config the record, or {@code null}
      * @return the parsed record, or {@code null} when {@code config} is {@code null} or truncated
      */
-    public static Parsed parseHevc(byte[] config) {
+    public static Parsed parseHevc(byte[] config) throws MediaException.Malformed {
         if (config == null || config.length < HEVC_HEADER) {
             return null;
         }
@@ -259,7 +259,7 @@ public final class NalRecords {
      * @throws MediaException.Malformed if the record is truncated or declares a length prefix size
      * of 3
      */
-    public static Parsed parseHevcStrict(byte[] config) {
+    public static Parsed parseHevcStrict(byte[] config) throws MediaException.Malformed {
         if (config.length < HEVC_HEADER) {
             throw new MediaException.Malformed("truncated HEVCDecoderConfigurationRecord");
         }
@@ -280,7 +280,7 @@ public final class NalRecords {
      * @throws MediaException.Malformed if the record is truncated or declares a length prefix size
      * of 3
      */
-    public static Parsed parseLayeredHevcStrict(byte[] config) {
+    public static Parsed parseLayeredHevcStrict(byte[] config) throws MediaException.Malformed {
         if (config.length < LHEVC_HEADER) {
             throw new MediaException.Malformed("truncated LHEVCDecoderConfigurationRecord");
         }
@@ -315,7 +315,7 @@ public final class NalRecords {
      * @param config the record, or {@code null}
      * @return the parsed record, or {@code null} when {@code config} is {@code null} or truncated
      */
-    public static Parsed parseVvc(byte[] config) {
+    public static Parsed parseVvc(byte[] config) throws MediaException.Malformed {
         if (config == null) {
             return null;
         }
@@ -332,7 +332,7 @@ public final class NalRecords {
      * @return the parsed record
      * @throws MediaException.Malformed if the record is truncated or declares a length prefix size of 3
      */
-    public static Parsed parseVvcStrict(byte[] config) {
+    public static Parsed parseVvcStrict(byte[] config) throws MediaException.Malformed {
         return walkVvc(withoutVvcBoxHeader(config), true);
     }
 
@@ -347,7 +347,7 @@ public final class NalRecords {
      * @param strict whether a truncation throws rather than returns {@code null}, and whether empty units are kept
      * @return the parsed record, or {@code null} when it is truncated and {@code strict} is {@code false}
      */
-    private static Parsed walkVvc(byte[] config, boolean strict) {
+    private static Parsed walkVvc(byte[] config, boolean strict) throws MediaException.Malformed {
         if (config.length < 2) {
             return fail(strict, "truncated VvcDecoderConfigurationRecord");
         }
@@ -425,7 +425,7 @@ public final class NalRecords {
      * @return the parsed record, or {@code null} when it is truncated and {@code strict} is
      * {@code false}
      */
-    private static Parsed walkAvc(byte[] config, boolean strict) {
+    private static Parsed walkAvc(byte[] config, boolean strict) throws MediaException.Malformed {
         var sets = new ArrayList<byte[]>();
         var position = 5;
         for (var group = 0; group < 2; group++) {
@@ -463,7 +463,7 @@ public final class NalRecords {
      * @return the parsed record, or {@code null} when it is truncated and {@code strict} is
      * {@code false}
      */
-    private static Parsed walkHevc(byte[] config, int header, boolean strict) {
+    private static Parsed walkHevc(byte[] config, int header, boolean strict) throws MediaException.Malformed {
         var sets = new ArrayList<byte[]>();
         var arrays = config[header - 1] & 0xFF;
         var position = header;
@@ -642,7 +642,7 @@ public final class NalRecords {
      * @return {@code null} when {@code strict} is {@code false}
      * @throws MediaException.Malformed if {@code strict} is {@code true}
      */
-    private static Parsed fail(boolean strict, String message) {
+    private static Parsed fail(boolean strict, String message) throws MediaException.Malformed {
         if (strict) {
             throw new MediaException.Malformed(message);
         }

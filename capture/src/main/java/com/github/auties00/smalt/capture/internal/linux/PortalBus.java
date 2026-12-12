@@ -29,7 +29,8 @@ interface PortalBus extends AutoCloseable {
      * @throws CaptureException if the bus closes the connection or the reply does not arrive in time
      * @throws InterruptedException if the thread is interrupted while it waits for the reply
      */
-    DBusMessage exchange(DBusMessage call, Duration timeout) throws InterruptedException;
+    DBusMessage exchange(DBusMessage call, Duration timeout) throws CaptureException.DeviceFailure, CaptureException,
+            InterruptedException;
 
     /**
      * Sends a method call and waits for its method return.
@@ -45,7 +46,7 @@ interface PortalBus extends AutoCloseable {
      * @throws CaptureException.AccessDenied if the reply is an error that refuses the caller
      * @throws InterruptedException if the thread is interrupted while it waits for the reply
      */
-    default DBusMessage call(DBusMessage call, Duration timeout) throws InterruptedException {
+    default DBusMessage call(DBusMessage call, Duration timeout) throws CaptureException, InterruptedException {
         var reply = exchange(call, timeout);
         if (reply.type() == DBusMessage.ERROR) {
             throw failure(call, reply);
@@ -79,7 +80,7 @@ interface PortalBus extends AutoCloseable {
      * @throws CaptureException if the bus refuses the rule, closes the connection or does not answer in time
      * @throws InterruptedException if the thread is interrupted while it waits for the bus
      */
-    void addMatch(String rule, Duration timeout) throws InterruptedException;
+    void addMatch(String rule, Duration timeout) throws CaptureException, InterruptedException;
 
     /**
      * Waits for a signal.
@@ -90,11 +91,12 @@ interface PortalBus extends AutoCloseable {
      * @throws CaptureException if the bus closes the connection
      * @throws InterruptedException if the thread is interrupted while it waits for the signal
      */
-    Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout) throws InterruptedException;
+    Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout)
+            throws CaptureException.DeviceFailure, CaptureException, InterruptedException;
 
     /**
      * Closes the connection.
      */
     @Override
-    void close();
+    void close() throws CaptureException.DeviceFailure;
 }

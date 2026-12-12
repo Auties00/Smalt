@@ -404,7 +404,7 @@ public final class H264SliceHeader {
      * @return {@code first_mb_in_slice}; {@link #sliceType} and {@link #ppsId} are also set
      * @throws MediaException.Malformed if a field is out of range
      */
-    public int parseStart(H264BitReader reader) {
+    public int parseStart(H264BitReader reader) throws MediaException.Malformed {
         firstMbInSlice = reader.readUe();
         var type = reader.readUe();
         if (type > 9) {
@@ -427,7 +427,8 @@ public final class H264SliceHeader {
      * @param nalRefIdc the {@code nal_ref_idc}
      * @throws MediaException.Malformed if a field is out of range or the header is truncated
      */
-    public void parseRest(H264BitReader reader, H264Pps pps, int nalUnitType, int nalRefIdc) {
+    public void parseRest(H264BitReader reader, H264Pps pps, int nalUnitType, int nalRefIdc)
+            throws MediaException.Malformed {
         parseRest(reader, pps, nalUnitType, nalRefIdc, nalUnitType == H264Nal.IDR_SLICE);
     }
 
@@ -442,7 +443,8 @@ public final class H264SliceHeader {
      * @param idr whether the slice belongs to an IDR picture ({@code IdrPicFlag})
      * @throws MediaException.Malformed if a field is out of range or the header is truncated
      */
-    public void parseRest(H264BitReader reader, H264Pps pps, int nalUnitType, int nalRefIdc, boolean idr) {
+    public void parseRest(H264BitReader reader, H264Pps pps, int nalUnitType, int nalRefIdc, boolean idr)
+            throws MediaException.Malformed {
         var sps = pps.sps;
         this.pps = pps;
         this.sps = sps;
@@ -633,7 +635,8 @@ public final class H264SliceHeader {
      * that was not decoded or the header is truncated
      */
     public void parseRest3d(H264BitReader reader, H264Pps pps, int nalUnitType, int nalRefIdc, boolean idr,
-                            boolean depth, int voIdx, H264Avc3dExtension tools, Avc3dSliceHistory history) {
+                            boolean depth, int voIdx, H264Avc3dExtension tools, Avc3dSliceHistory history)
+            throws MediaException.Malformed {
         var sps = pps.sps;
         var predicted = tools != null && tools.sliceHeaderPrediction && (voIdx != 0 || depth);
         if (!predicted) {
@@ -776,7 +779,8 @@ public final class H264SliceHeader {
      * @param depth whether the slice belongs to a depth view component
      * @param tools the 3D-AVC extension whose view synthesis flag applies, or {@code null}
      */
-    private void parse3dTrailer(H264BitReader reader, H264Pps pps, boolean depth, H264Avc3dExtension tools) {
+    private void parse3dTrailer(H264BitReader reader, H264Pps pps, boolean depth, H264Avc3dExtension tools)
+            throws MediaException.Malformed {
         dmvp = false;
         sliceVsp = false;
         depthRangeWeights = false;
@@ -817,7 +821,8 @@ public final class H264SliceHeader {
      * @return the slice, or {@code null} for 0
      * @throws MediaException.Malformed if the named view component was not decoded
      */
-    private static H264SliceHeader predictionSource(int src, int voIdx, boolean depth, Avc3dSliceHistory history) {
+    private static H264SliceHeader predictionSource(int src, int voIdx, boolean depth, Avc3dSliceHistory history)
+            throws MediaException.Malformed {
         if (src == 0) {
             return null;
         }
@@ -855,7 +860,7 @@ public final class H264SliceHeader {
      * @param reader the reader positioned at the list modification
      * @param list the list index, 0 or 1
      */
-    void parseModification(H264BitReader reader, int list) {
+    void parseModification(H264BitReader reader, int list) throws MediaException.Malformed {
         refPicListModification[list] = reader.readFlag();
         if (!refPicListModification[list]) {
             return;
@@ -886,7 +891,7 @@ public final class H264SliceHeader {
      * @param reader the reader positioned at the prediction weight table
      * @param chromaArrayType the {@code ChromaArrayType}
      */
-    void parseWeightTable(H264BitReader reader, int chromaArrayType) {
+    void parseWeightTable(H264BitReader reader, int chromaArrayType) throws MediaException.Malformed {
         lumaLog2WeightDenom = reader.readUe();
         if (lumaLog2WeightDenom > 7) {
             throw new MediaException.Malformed("luma_log2_weight_denom out of range");
@@ -941,7 +946,7 @@ public final class H264SliceHeader {
      *
      * @param reader the reader positioned at the reference picture marking
      */
-    void parseMarking(H264BitReader reader) {
+    void parseMarking(H264BitReader reader) throws MediaException.Malformed {
         var count = 0;
         while (true) {
             var op = reader.readUe();

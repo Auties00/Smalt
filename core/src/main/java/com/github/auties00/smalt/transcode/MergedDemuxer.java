@@ -143,7 +143,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
      * @param track the file's track
      * @param startMicros the start of the file
      */
-    private void forward(int input, int trackId, Track track, long startMicros) throws IOException,
+    private void forward(int input, int trackId, Track track, long startMicros) throws IOException, MediaException,
             InterruptedException {
         if (listener != null) {
             var id = mergedOf.get(input).get(trackId);
@@ -296,7 +296,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         while (true) {
             var best = -1;
             var bestMicros = Long.MAX_VALUE;
@@ -360,7 +360,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
     }
 
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an input of the transcode cannot seek");
         }

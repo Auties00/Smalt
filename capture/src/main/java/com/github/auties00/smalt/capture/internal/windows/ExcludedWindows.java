@@ -56,7 +56,8 @@ final class ExcludedWindows {
      * @throws CaptureException.Unsupported if a window belongs to another process, or the system cannot
      * leave windows out of captures
      */
-    static ExcludedWindows hide(List<CaptureDevice.Window> windows) {
+    static ExcludedWindows hide(List<CaptureDevice.Window> windows)
+            throws CaptureException.Unsupported, CaptureException.DeviceUnavailable {
         if (windows.isEmpty()) {
             return NONE;
         }

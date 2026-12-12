@@ -37,7 +37,8 @@ final class ExtendedXmp {
      * @param limits the resource bounds of the extended packet
      * @return the merged packet, or {@code null}
      */
-    static XmpPacket merge(byte[] main, List<byte[]> chunks, MediaLimits limits) {
+    static XmpPacket merge(byte[] main, List<byte[]> chunks, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return JpegXmp.merge(main, chunks, limits);
     }
 
@@ -49,7 +50,7 @@ final class ExtendedXmp {
      * @return the segments, the main one first
      * @throws MediaException.LimitExceeded if the packet cannot be split to fit
      */
-    static List<byte[]> segments(XmpPacket packet) {
+    static List<byte[]> segments(XmpPacket packet) throws MediaException.CapacityExceeded {
         var result = new ArrayList<byte[]>();
         for (var payload : JpegXmp.payloads(packet)) {
             result.add(JpegFile.segment(0xE1, new byte[0], payload, 0, payload.length));

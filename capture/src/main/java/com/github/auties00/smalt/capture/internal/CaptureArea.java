@@ -24,7 +24,8 @@ public record CaptureArea(int x, int y, int width, int height) {
      * @throws CaptureException.Unsupported if the region lies outside the source or the area is smaller than
      * 2x2 pixels
      */
-    public static CaptureArea of(ScreenCaptureOptions options, int sourceWidth, int sourceHeight, String what) {
+    public static CaptureArea of(ScreenCaptureOptions options, int sourceWidth, int sourceHeight, String what)
+            throws CaptureException.Unsupported {
         if (sourceWidth < 2 || sourceHeight < 2) {
             throw new CaptureException.Unsupported("capture size", what + " is " + sourceWidth + "x" + sourceHeight + " pixels");
         }

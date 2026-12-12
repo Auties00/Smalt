@@ -48,7 +48,7 @@ public final class FileEdits {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Outcome apply(Path file, boolean allowInPlace, IoFunction<MediaSource, EditPlan, MediaException> planner)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(planner, "planner");
         EditPlan plan;
@@ -127,7 +127,8 @@ public final class FileEdits {
      * @throws IOException if writing or moving fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static void rewrite(Path file, MediaSource source, EditPlan plan) throws IOException, InterruptedException {
+    private static void rewrite(Path file, MediaSource source, EditPlan plan) throws IOException,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var directory = file.toAbsolutePath().getParent();
         var temporary = Files.createTempFile(directory, ".smalt-edit-", ".tmp");
         var moved = false;
@@ -166,7 +167,8 @@ public final class FileEdits {
      * @throws MediaException.CapacityExceeded if the output does not fit an array
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] apply(byte[] original, EditPlan plan) throws IOException, InterruptedException {
+    public static byte[] apply(byte[] original, EditPlan plan) throws IOException, MediaException.CapacityExceeded,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (plan.length() > Integer.MAX_VALUE - 16) {
             throw new MediaException.CapacityExceeded("edited file of " + plan.length()
                     + " bytes does not fit an array");

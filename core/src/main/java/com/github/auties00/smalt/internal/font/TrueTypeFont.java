@@ -169,7 +169,8 @@ public final class TrueTypeFont {
      * @throws MediaException.Unsupported if the PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the collection holds too many fonts
      */
-    public static TrueTypeFont read(byte[] data, MediaLimits limits) {
+    public static TrueTypeFont read(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         return read(data, 0, limits);
     }
 
@@ -182,7 +183,8 @@ public final class TrueTypeFont {
      * @throws MediaException.Malformed if the collection header is damaged
      * @throws MediaException.LimitExceeded if the collection holds more than {@link MediaLimits#maxEntries()} fonts
      */
-    public static int count(byte[] data, MediaLimits limits) {
+    public static int count(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (u32(data, 0) != tag("ttcf")) {
             return 1;
         }
@@ -206,7 +208,8 @@ public final class TrueTypeFont {
      * @throws MediaException.Unsupported if the PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the collection holds too many fonts
      */
-    public static TrueTypeFont read(byte[] data, int face, MediaLimits limits) {
+    public static TrueTypeFont read(byte[] data, int face, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var start = 0;
         var tag = u32(data, 0);
         if (tag == tag("ttcf")) {
@@ -406,7 +409,7 @@ public final class TrueTypeFont {
      * @param length the table length
      * @return the names; a damaged table gives what was read before the damage
      */
-    private static Names names(byte[] data, int table, int length) {
+    private static Names names(byte[] data, int table, int length) throws MediaException.Malformed {
         var families = new ArrayList<String>();
         var fullNames = new ArrayList<String>();
         String postScript = null;
@@ -646,7 +649,7 @@ public final class TrueTypeFont {
      * @param codePoint the Unicode code point
      * @return the glyph index, or 0 (the missing glyph) when the font does not map it
      */
-    public int glyph(int codePoint) {
+    public int glyph(int codePoint) throws MediaException.Malformed {
         if (cmap < 0) {
             return 0;
         }
@@ -667,7 +670,7 @@ public final class TrueTypeFont {
      * @param selector the variation selector
      * @return the glyph index, or 0 when the font does not define the sequence
      */
-    public int variationGlyph(int codePoint, int selector) {
+    public int variationGlyph(int codePoint, int selector) throws MediaException.Malformed {
         if (variations < 0) {
             return 0;
         }
@@ -700,7 +703,7 @@ public final class TrueTypeFont {
     /**
      * {@return whether a default UVS table of a format 14 subtable lists a character}
      */
-    private boolean inDefaultRanges(long at, int codePoint) {
+    private boolean inDefaultRanges(long at, int codePoint) throws MediaException.Malformed {
         if (at + 4 > cmapEnd) {
             return false;
         }
@@ -728,7 +731,7 @@ public final class TrueTypeFont {
     /**
      * {@return the glyph a non-default UVS table of a format 14 subtable maps a character to, or 0}
      */
-    private int nonDefaultGlyph(long at, int codePoint) {
+    private int nonDefaultGlyph(long at, int codePoint) throws MediaException.Malformed {
         if (at + 4 > cmapEnd) {
             return 0;
         }
@@ -760,7 +763,7 @@ public final class TrueTypeFont {
      * @param codePoint the code point
      * @return the glyph index, or 0
      */
-    private int lookup(int codePoint) {
+    private int lookup(int codePoint) throws MediaException.Malformed {
         return switch (cmapFormat) {
             case 4 -> format4(codePoint);
             case 6 -> format6(codePoint);
@@ -775,7 +778,7 @@ public final class TrueTypeFont {
      * @param codePoint the code point
      * @return the glyph index, or 0
      */
-    private int format4(int codePoint) {
+    private int format4(int codePoint) throws MediaException.Malformed {
         if (codePoint > 0xFFFF || cmap + 14 > cmapEnd) {
             return 0;
         }
@@ -825,7 +828,7 @@ public final class TrueTypeFont {
      * @param codePoint the code point
      * @return the glyph index, or 0
      */
-    private int format6(int codePoint) {
+    private int format6(int codePoint) throws MediaException.Malformed {
         if (cmap + 10 > cmapEnd) {
             return 0;
         }
@@ -844,7 +847,7 @@ public final class TrueTypeFont {
      * @param codePoint the code point
      * @return the glyph index, or 0
      */
-    private int format12(int codePoint) {
+    private int format12(int codePoint) throws MediaException.Malformed {
         if (cmap + 16 > cmapEnd) {
             return 0;
         }
@@ -877,7 +880,7 @@ public final class TrueTypeFont {
      * @param glyph the glyph index, below {@link #glyphCount()}
      * @return the advance in design units
      */
-    public int advance(int glyph) {
+    public int advance(int glyph) throws MediaException.Malformed {
         var index = Math.min(glyph, numberOfHMetrics - 1);
         return u16(data, hmtx + 4 * index);
     }
@@ -891,7 +894,7 @@ public final class TrueTypeFont {
      * @param glyph the glyph index, below {@link #glyphCount()}
      * @return the advance in design units
      */
-    public int verticalAdvance(int glyph) {
+    public int verticalAdvance(int glyph) throws MediaException.Malformed {
         if (vertical[0] >= 0) {
             var index = Math.min(glyph, vertical[2] - 1);
             return u16(data, vertical[0] + 4 * index);
@@ -910,7 +913,7 @@ public final class TrueTypeFont {
      * @return the x bearing, the y bearing (the top), the width and the height (negative, downwards)
      * @throws MediaException.Malformed if the glyph data is damaged
      */
-    public int[] extents(int glyph) {
+    public int[] extents(int glyph) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (glyph < 0 || glyph >= numGlyphs) {
             throw new MediaException.Malformed("glyph " + glyph + " does not exist");
         }
@@ -988,7 +991,7 @@ public final class TrueTypeFont {
      * @throws IllegalStateException if the font has PostScript outlines; see {@link #path(int)}
      * @throws MediaException.Malformed if the glyph data is damaged
      */
-    public GlyphOutline outline(int glyph) {
+    public GlyphOutline outline(int glyph) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (cff != null) {
             throw new IllegalStateException("the font has PostScript outlines");
         }
@@ -1004,7 +1007,7 @@ public final class TrueTypeFont {
      * @return the outline in design units, y up; empty for a glyph without contours
      * @throws MediaException.Malformed if the glyph data is damaged
      */
-    public GlyphPath path(int glyph) {
+    public GlyphPath path(int glyph) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (glyph < 0 || glyph >= numGlyphs) {
             throw new MediaException.Malformed("glyph " + glyph + " does not exist");
         }
@@ -1028,7 +1031,7 @@ public final class TrueTypeFont {
      *
      * @param glyph the glyph index
      */
-    private int leftSideBearing(int glyph) {
+    private int leftSideBearing(int glyph) throws MediaException.Malformed {
         var at = glyph < numberOfHMetrics ? hmtx + 4 * glyph + 2
                 : hmtx + 4 * numberOfHMetrics + 2 * (glyph - numberOfHMetrics);
         return at + 2 <= hmtx + hmtxLength ? s16(data, at) : 0;
@@ -1053,7 +1056,7 @@ public final class TrueTypeFont {
      *
      * @param glyph the glyph index
      */
-    private int glyphXMin(int glyph) {
+    private int glyphXMin(int glyph) throws MediaException.Malformed {
         var start = locaOffset(glyph);
         return locaOffset(glyph + 1) - start >= 10 ? s16(data, glyf + start + 2) : 0;
     }
@@ -1072,7 +1075,7 @@ public final class TrueTypeFont {
      * @param depth the composite nesting depth
      */
     private void append(int glyph, OutlineBuilder builder, double a, double b, double c, double d, double dx, double dy,
-                        int depth) {
+                        int depth) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (glyph < 0 || glyph >= numGlyphs) {
             throw new MediaException.Malformed("glyph " + glyph + " does not exist");
         }
@@ -1110,7 +1113,7 @@ public final class TrueTypeFont {
      * @param dy the y offset
      */
     private void simple(int offset, int limit, int contours, OutlineBuilder builder, double a, double b, double c,
-                        double d, double dx, double dy) {
+                        double d, double dx, double dy) throws MediaException.Malformed {
         var position = offset + 10;
         check(position + 2L * contours + 2, limit);
         var ends = new int[contours];
@@ -1176,7 +1179,8 @@ public final class TrueTypeFont {
      * @param sameBit the flag bit of a repeated value or a positive one-byte delta
      * @return the position after the coordinates
      */
-    private int coordinates(byte[] flags, int[] values, int position, int limit, int shortBit, int sameBit) {
+    private int coordinates(byte[] flags, int[] values, int position, int limit, int shortBit, int sameBit)
+            throws MediaException.Malformed {
         var value = 0;
         for (var index = 0; index < flags.length; index++) {
             var flag = flags[index];
@@ -1209,7 +1213,8 @@ public final class TrueTypeFont {
      * @param depth the composite nesting depth
      */
     private void composite(int position, int limit, OutlineBuilder builder, double a, double b, double c, double d,
-                           double dx, double dy, int depth) {
+                           double dx, double dy, int depth)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var base = builder.points();
         while (true) {
             check(position + 4L, limit);
@@ -1280,7 +1285,7 @@ public final class TrueTypeFont {
      *
      * @param position its offset
      */
-    private double f2dot14(int position) {
+    private double f2dot14(int position) throws MediaException.Malformed {
         return s16(data, position) / 16384.0;
     }
 
@@ -1290,7 +1295,7 @@ public final class TrueTypeFont {
      * @param glyph the glyph index, up to the glyph count
      * @return the offset
      */
-    private int locaOffset(int glyph) {
+    private int locaOffset(int glyph) throws MediaException.Malformed {
         if (longLoca) {
             var value = u32(data, loca + 4 * glyph);
             if (value < 0) {
@@ -1308,7 +1313,7 @@ public final class TrueTypeFont {
      * @param limit the end of the glyph
      * @throws MediaException.Malformed if the read passes the end
      */
-    private static void check(long end, int limit) {
+    private static void check(long end, int limit) throws MediaException.Malformed {
         if (end > limit) {
             throw new MediaException.Malformed("glyph data is truncated");
         }
@@ -1320,7 +1325,7 @@ public final class TrueTypeFont {
      * @param data the font file
      * @param value the offset as read
      */
-    private static int offset(byte[] data, int value) {
+    private static int offset(byte[] data, int value) throws MediaException.Malformed {
         if (value < 0 || value > data.length) {
             throw new MediaException.Malformed("a font offset lies past the end of the file");
         }
@@ -1343,7 +1348,7 @@ public final class TrueTypeFont {
      * @param offset the index of the first byte
      * @throws MediaException.Malformed if the value lies past the end
      */
-    private static int u16(byte[] data, int offset) {
+    private static int u16(byte[] data, int offset) throws MediaException.Malformed {
         if (offset < 0 || offset + 2 > data.length) {
             throw new MediaException.Malformed("the font is truncated");
         }
@@ -1356,7 +1361,7 @@ public final class TrueTypeFont {
      * @param data the bytes
      * @param offset the index of the first byte
      */
-    private static int s16(byte[] data, int offset) {
+    private static int s16(byte[] data, int offset) throws MediaException.Malformed {
         return (short) u16(data, offset);
     }
 
@@ -1367,14 +1372,14 @@ public final class TrueTypeFont {
      * @param offset the index of the first byte
      * @throws MediaException.Malformed if the value lies past the end
      */
-    private static int u24(byte[] data, int offset) {
+    private static int u24(byte[] data, int offset) throws MediaException.Malformed {
         if (offset < 0 || offset + 3 > data.length) {
             throw new MediaException.Malformed("the font is truncated");
         }
         return (data[offset] & 0xFF) << 16 | (data[offset + 1] & 0xFF) << 8 | data[offset + 2] & 0xFF;
     }
 
-    private static int u32(byte[] data, int offset) {
+    private static int u32(byte[] data, int offset) throws MediaException.Malformed {
         if (offset < 0 || offset + 4 > data.length) {
             throw new MediaException.Malformed("the font is truncated");
         }
@@ -1419,7 +1424,7 @@ public final class TrueTypeFont {
             count++;
         }
 
-        void align(int anchor, int point, int from) {
+        void align(int anchor, int point, int from) throws MediaException.Malformed {
             if (anchor >= from || point >= count) {
                 throw new MediaException.Malformed("a composite glyph matches a point that does not exist");
             }

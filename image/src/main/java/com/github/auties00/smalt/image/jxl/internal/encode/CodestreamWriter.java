@@ -3,6 +3,7 @@
    License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.encode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.image.jxl.internal.header.ExtraChannelInfo;
 import com.github.auties00.smalt.image.jxl.internal.header.ImageHeader;
@@ -70,7 +71,7 @@ public final class CodestreamWriter {
      * @param iccSize the size of its ICC profile in bytes, or 0 for none
      * @return 5 or 10
      */
-    public static int level(byte[] codestream, int iccSize) {
+    public static int level(byte[] codestream, int iccSize) throws MediaException.Malformed {
         var header = ImageHeader.read(new JxlBitReader(codestream, 0, codestream.length));
         var width = header.width();
         var height = header.height();

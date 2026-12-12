@@ -715,7 +715,7 @@ public final class OggMuxer implements Muxer {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void start() throws IOException, InterruptedException {
+    private void start() throws IOException, MediaException.CapacityExceeded, InterruptedException {
         if (started) {
             return;
         }
@@ -1292,7 +1292,7 @@ public final class OggMuxer implements Muxer {
          * @throws MediaException.CapacityExceeded if the comment block exceeds the 16 MiB a block holds
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        private List<byte[]> flacHeaders() throws IOException, InterruptedException {
+        private List<byte[]> flacHeaders() throws IOException, MediaException.CapacityExceeded, InterruptedException {
             var body = flacComment;
             if (tags != null || body == null) {
                 var opusTags = tags();
@@ -1344,7 +1344,8 @@ public final class OggMuxer implements Muxer {
          * @param first whether the stream is the first of its kind in the link, whose role is {@code main}
          * @return the packet
          */
-        private byte[] fisbone(boolean first) throws IOException, InterruptedException {
+        private byte[] fisbone(boolean first) throws IOException, MediaException.CapacityExceeded,
+                InterruptedException {
             var codec = track.codec();
             var kind = track instanceof VideoTrack ? "video" : "audio";
             var fields = new StringBuilder();
@@ -1398,7 +1399,7 @@ public final class OggMuxer implements Muxer {
         /**
          * Writes the comment header, finishing its last page.
          */
-        private void writeTags() throws IOException, InterruptedException {
+        private void writeTags() throws IOException, MediaException.CapacityExceeded, InterruptedException {
             if (flacParameters != null) {
                 var packets = flacHeaders();
                 for (var index = 0; index < packets.size(); index++) {

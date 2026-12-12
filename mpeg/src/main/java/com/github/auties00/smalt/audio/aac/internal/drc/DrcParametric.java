@@ -133,7 +133,7 @@ final class DrcParametric {
      *
      * @throws MediaException.Malformed if the DRC sets use too many instances
      */
-    int addInstance() {
+    int addInstance() throws MediaException.Malformed {
         if (parametricDrcInstanceCount >= PARAM_DRC_INSTANCE_COUNT_MAX) {
             throw new MediaException.Malformed("MPEG-D DRC uses too many parametric DRC instances");
         }
@@ -147,7 +147,7 @@ final class DrcParametric {
      * @param loudnessInfoSet the loudness information, which provides the input loudness of the compressors
      * @throws MediaException.Malformed if an instance cannot be configured
      */
-    void initAfterConfig(UniDrcConfig config, LoudnessInfoSet loudnessInfoSet) {
+    void initAfterConfig(UniDrcConfig config, LoudnessInfoSet loudnessInfoSet) throws MediaException.Malformed {
         var coefficients = config.uniDrcConfigExt.drcCoefficientsParametricDrc;
         drcFrameSizeParametricDrc = coefficients.parametricDrcFrameSize;
         if (drcFrameSizeParametricDrc <= 0) {
@@ -201,7 +201,8 @@ final class DrcParametric {
         return value;
     }
 
-    private void initInstance(UniDrcConfig config, int instanceIndex, int channelCountFromDownmixId) {
+    private void initInstance(UniDrcConfig config, int instanceIndex, int channelCountFromDownmixId)
+            throws MediaException.Malformed {
         var instructions = config.uniDrcConfigExt.parametricDrcInstructions[parametricDrcIndex[instanceIndex]];
         var instance = instances[instanceIndex];
         instance.disableParamtricDrc = instructions.disableParamtricDrc;
@@ -232,7 +233,8 @@ final class DrcParametric {
         }
     }
 
-    private void initFeedForward(UniDrcConfig config, int instanceIndex, int channelCountFromDownmixId) {
+    private void initFeedForward(UniDrcConfig config, int instanceIndex, int channelCountFromDownmixId)
+            throws MediaException.Malformed {
         var coefficients = config.uniDrcConfigExt.drcCoefficientsParametricDrc;
         var bs = config.uniDrcConfigExt.parametricDrcInstructions[parametricDrcIndex[instanceIndex]]
                 .parametricDrcTypeFeedForward;
@@ -308,7 +310,8 @@ final class DrcParametric {
         }
     }
 
-    private void initLimiter(UniDrcConfig config, int instanceIndex, int channelCountFromDownmixId) {
+    private void initLimiter(UniDrcConfig config, int instanceIndex, int channelCountFromDownmixId)
+            throws MediaException.Malformed {
         var bs = config.uniDrcConfigExt.parametricDrcInstructions[parametricDrcIndex[instanceIndex]].parametricDrcTypeLim;
         var lim = new Limiter();
         instances[instanceIndex].limiter = lim;
@@ -341,7 +344,7 @@ final class DrcParametric {
      * @param base the index of the first sample of the frame in {@code audio}
      * @param instance the parametric DRC instance
      */
-    void processInstance(float[][] audio, int base, Instance instance) {
+    void processInstance(float[][] audio, int base, Instance instance) throws MediaException.Malformed {
         if (instance.disableParamtricDrc != 0) {
             for (var i = 0; i < nNodes; i++) {
                 var node = instance.splineNodes.node[i];
@@ -360,7 +363,7 @@ final class DrcParametric {
     }
 
     private static void processFeedForward(float[][] audio, int base, int nodeIdx, FeedForward ff,
-                                           SplineNodes splineNodes) {
+                                           SplineNodes splineNodes) throws MediaException.Malformed {
         var frameSize = ff.frameSize;
         var offset = nodeIdx * frameSize;
         var level = 0.0f;

@@ -41,7 +41,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      * libraries cannot be loaded.
      */
     @Override
-    public List<AudioDevice.Input> inputs() {
+    public List<AudioDevice.Input> inputs() throws CaptureException {
         return Wasapi.available() ? WasapiDevices.inputs() : List.of();
     }
 
@@ -52,7 +52,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      * libraries cannot be loaded.
      */
     @Override
-    public List<AudioDevice.Output> outputs() {
+    public List<AudioDevice.Output> outputs() throws CaptureException {
         return Wasapi.available() ? WasapiDevices.outputs() : List.of();
     }
 
@@ -62,7 +62,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      * @implNote This implementation probes the formats of the default endpoint only.
      */
     @Override
-    public Optional<AudioDevice.Input> defaultInput() {
+    public Optional<AudioDevice.Input> defaultInput() throws CaptureException {
         return Wasapi.available() ? WasapiDevices.input(null) : Optional.empty();
     }
 
@@ -72,7 +72,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      * @implNote This implementation probes the formats of the default endpoint only.
      */
     @Override
-    public Optional<AudioDevice.Output> defaultOutput() {
+    public Optional<AudioDevice.Output> defaultOutput() throws CaptureException {
         return Wasapi.available() ? WasapiDevices.output(null) : Optional.empty();
     }
 
@@ -82,7 +82,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      * @implNote This implementation probes the formats of the matching endpoint only.
      */
     @Override
-    public Optional<AudioDevice.Input> input(String id) {
+    public Optional<AudioDevice.Input> input(String id) throws CaptureException {
         return Wasapi.available() ? WasapiDevices.input(id) : Optional.empty();
     }
 
@@ -92,24 +92,27 @@ public final class WasapiAudioBackend implements AudioBackend {
      * @implNote This implementation probes the formats of the matching endpoint only.
      */
     @Override
-    public Optional<AudioDevice.Output> output(String id) {
+    public Optional<AudioDevice.Output> output(String id) throws CaptureException {
         return Wasapi.available() ? WasapiDevices.output(id) : Optional.empty();
     }
 
     @Override
-    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
+    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         checkAvailable();
         return WasapiStream.openCapture(device, options);
     }
 
     @Override
-    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         checkAvailable();
         return WasapiStream.openPlayback(device, options);
     }
 
     @Override
-    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         checkAvailable();
         return WasapiStream.openLoopback(device, options);
     }
@@ -122,37 +125,38 @@ public final class WasapiAudioBackend implements AudioBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException {
+    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         checkAvailable();
         return WasapiStream.openProcessLoopback(processId, mode == ProcessLoopbackMode.INCLUDE_TREE, options);
     }
 
     @Override
-    public float volume(AudioDevice device) {
+    public float volume(AudioDevice device) throws CaptureException {
         checkAvailable();
         return WasapiVolume.volume(device);
     }
 
     @Override
-    public void setVolume(AudioDevice device, float volume) {
+    public void setVolume(AudioDevice device, float volume) throws CaptureException {
         checkAvailable();
         WasapiVolume.setVolume(device, volume);
     }
 
     @Override
-    public boolean muted(AudioDevice device) {
+    public boolean muted(AudioDevice device) throws CaptureException {
         checkAvailable();
         return WasapiVolume.muted(device);
     }
 
     @Override
-    public void setMuted(AudioDevice device, boolean muted) {
+    public void setMuted(AudioDevice device, boolean muted) throws CaptureException {
         checkAvailable();
         WasapiVolume.setMuted(device, muted);
     }
 
     @Override
-    public DeviceWatch watch(Consumer<AudioDeviceEvent> sink) {
+    public DeviceWatch watch(Consumer<AudioDeviceEvent> sink) throws CaptureException {
         if (!Wasapi.available()) {
             return () -> {
             };
@@ -166,7 +170,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      * @throws CaptureException.Unsupported if the COM runtime or the system libraries cannot be
      * loaded
      */
-    private static void checkAvailable() {
+    private static void checkAvailable() throws CaptureException.Unsupported {
         if (!Wasapi.available()) {
             throw new CaptureException.Unsupported("wasapi", "WASAPI is not available on this system");
         }

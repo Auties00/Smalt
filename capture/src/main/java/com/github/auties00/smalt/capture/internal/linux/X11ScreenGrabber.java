@@ -177,7 +177,8 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
-    static X11ScreenGrabber open(X11 x11, CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    static X11ScreenGrabber open(X11 x11, CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException.DeviceFailure, CaptureException.DeviceUnavailable, CaptureException.Unsupported {
         return open(x11, null, screen, options);
     }
 
@@ -193,7 +194,8 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
-    static X11ScreenGrabber open(X11 x11, String name, CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    static X11ScreenGrabber open(X11 x11, String name, CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException.DeviceFailure, CaptureException.DeviceUnavailable, CaptureException.Unsupported {
         return open(x11, name, screen, options, true);
     }
 
@@ -210,7 +212,8 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
-    static X11ScreenGrabber open(X11 x11, String name, CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean shm) {
+    static X11ScreenGrabber open(X11 x11, String name, CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean shm)
+            throws CaptureException.DeviceFailure, CaptureException.DeviceUnavailable, CaptureException.Unsupported {
         var display = x11.openDisplay(name);
         if (display.equals(MemorySegment.NULL)) {
             throw new CaptureException.DeviceFailure("XOpenDisplay", "cannot connect to the X server "
@@ -307,7 +310,7 @@ final class X11ScreenGrabber implements ScreenGrabber {
     }
 
     @Override
-    public YuvPicture grab() {
+    public YuvPicture grab() throws CaptureException.DeviceFailure {
         if (closed || X11ErrorTrap.broken(display)) {
             return null;
         }
@@ -397,7 +400,7 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @return {@code null} when the screen no longer exists
      * @throws CaptureException when the screen still exists
      */
-    private YuvPicture failed(String request, int error) {
+    private YuvPicture failed(String request, int error) throws CaptureException.DeviceFailure {
         if (X11ErrorTrap.broken(display)) {
             return null;
         }

@@ -159,7 +159,8 @@ public final class VideoWriter implements AutoCloseable {
      * @param codec the codec to encode
      * @param options the settings
      */
-    private VideoWriter(Muxer muxer, Codec codec, VideoWriterOptions options) throws IOException, InterruptedException {
+    private VideoWriter(Muxer muxer, Codec codec, VideoWriterOptions options) throws IOException,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         this.muxer = muxer;
         this.codec = codec;
         this.options = options;
@@ -273,7 +274,8 @@ public final class VideoWriter implements AutoCloseable {
      * @param width the coded width
      * @param height the coded height
      */
-    private void start(int width, int height) throws IOException, InterruptedException {
+    private void start(int width, int height) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         var rate = options.frameRate();
         var bitrate = options.bitrate().orElseGet(() -> Math.clamp(
                 Math.round(DEFAULT_BITS_PER_PIXEL * width * height * rate.toDouble()),
@@ -492,7 +494,8 @@ public final class VideoWriter implements AutoCloseable {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void prepare(Picture picture) throws IOException, InterruptedException {
+    private void prepare(Picture picture) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         if (encoder == null) {
             start(picture.width(), picture.height());
         }
@@ -523,7 +526,8 @@ public final class VideoWriter implements AutoCloseable {
      * @param pts the presentation timestamp in track time base units
      * @param frameEnd the end of the frame in track time base units, after {@code pts}
      */
-    private void encode(Picture picture, long pts, long frameEnd) throws IOException, InterruptedException {
+    private void encode(Picture picture, long pts, long frameEnd) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         try {
             if (step == 0) {
                 encoder.encode(new VideoFrame(picture, pts, frameEnd - pts, false));
@@ -546,7 +550,8 @@ public final class VideoWriter implements AutoCloseable {
     /**
      * Writes the packets the encoder completed to the track.
      */
-    private void writePackets() throws IOException, InterruptedException {
+    private void writePackets() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             writePacket(packet);
         }
@@ -557,7 +562,8 @@ public final class VideoWriter implements AutoCloseable {
      *
      * @param packet a packet the encoder produced
      */
-    private void writePacket(Packet packet) throws IOException, InterruptedException {
+    private void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         if (step != 0) {
             var pts = restamp(packet.pts());
             var duration = packet.duration();

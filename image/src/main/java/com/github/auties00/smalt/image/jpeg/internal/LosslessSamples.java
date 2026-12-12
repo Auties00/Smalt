@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Supplies the decoded samples of a lossless JPEG frame, for {@link LosslessOutput}.
  *
@@ -35,7 +37,7 @@ public interface LosslessSamples {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the components decoded first exceed
      * the limits
      */
-    void decode(LosslessJpeg.RowSink sink);
+    void decode(LosslessJpeg.RowSink sink) throws MediaException.Malformed, MediaException.LimitExceeded;
 
     /**
      * Decodes every component, handing over its rows.
@@ -47,5 +49,6 @@ public interface LosslessSamples {
      * @param sink receives the rows
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if a buffer exceeds the limits
      */
-    void decodeComponents(LosslessJpeg.ComponentSink sink);
+    void decodeComponents(LosslessJpeg.ComponentSink sink) throws MediaException.Malformed,
+            MediaException.LimitExceeded;
 }

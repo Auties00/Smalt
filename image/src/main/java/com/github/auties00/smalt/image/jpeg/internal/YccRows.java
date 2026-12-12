@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
@@ -35,7 +36,7 @@ abstract sealed class YccRows permits YccRows.FromRgba, YccRows.FromYuv, YccRows
      * @param picture the picture to read
      * @return the rows
      */
-    static YccRows of(Picture picture) {
+    static YccRows of(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return switch (picture) {
             case RgbaPicture rgba -> new FromRgba(rgba, ColorKernel.INSTANCE);
             case YuvPicture yuv when isJpegYcc(yuv) -> new FromYuv(yuv);

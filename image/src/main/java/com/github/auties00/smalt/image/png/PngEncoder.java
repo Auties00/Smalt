@@ -183,7 +183,8 @@ public final class PngEncoder {
      * @return the complete PNG datastream
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    private static byte[] encode(PngLayout layout, int width, int height, PngEncoderOptions options) {
+    private static byte[] encode(PngLayout layout, int width, int height, PngEncoderOptions options)
+            throws MediaException.CapacityExceeded {
         var scan = new Scan(layout, width, height, options.isInterlaced());
         var out = new PngChunkWriter((int) Math.min(Integer.MAX_VALUE - 16, Math.max(1024, scan.totalBytes / 4)));
         out.header(width, height, layout.bitDepth(), layout.colorType(), options.isInterlaced());
@@ -215,7 +216,8 @@ public final class PngEncoder {
      * @param options the encoder options
      * @param out the datastream being written
      */
-    private static void writeImageData(PngLayout layout, Scan scan, PngEncoderOptions options, PngChunkWriter out) {
+    private static void writeImageData(PngLayout layout, Scan scan, PngEncoderOptions options, PngChunkWriter out)
+            throws MediaException.CapacityExceeded {
         var starts = scan.bands();
         var bands = starts.length - 1;
         var level = options.compressionLevel();
@@ -370,7 +372,8 @@ public final class PngEncoder {
          * @param interlaced whether the Adam7 order is used
          * @throws MediaException.CapacityExceeded if a scanline is too long to encode
          */
-        private Scan(PngLayout layout, int width, int height, boolean interlaced) {
+        private Scan(PngLayout layout, int width, int height, boolean interlaced)
+                throws MediaException.CapacityExceeded {
             this.layout = layout;
             var geometry = interlaced ? ADAM7 : new int[][]{{0, 0, 1, 1}};
             first = new int[geometry.length + 1];

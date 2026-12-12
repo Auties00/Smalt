@@ -1,7 +1,9 @@
 package com.github.auties00.smalt.video.h264.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.video.FrameSideData;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
@@ -612,7 +614,9 @@ public final class WideCore implements EncoderEngine {
                 ? new WideFrame[]{new WideFrame(), new WideFrame(), new WideFrame()} : null;
         this.nal = new NalWriter(settings.mbCount() * 128, config.packetFormat() == H264PacketFormat.ANNEX_B);
         this.rateControl = new RateController(config);
-        this.decoder = new H264DecoderEngine(config.limits(), 1);
+        // the decoder reconstructs the access units this encoder writes, of the size the configuration checked
+        // against its limits, so it allocates under no limit of its own
+        this.decoder = new H264DecoderEngine(LimitChecks.UNLIMITED, 1);
         decoder.setLowDelay(true);
         this.sps = NalWriter.unit(3, H264Nal.SPS, ParameterSets.sps(settings));
         this.pps = NalWriter.unit(3, H264Nal.PPS, ParameterSets.pps(settings));
@@ -2145,23 +2149,27 @@ public final class WideCore implements EncoderEngine {
      */
     private void decodePicture(int firstUnit, long pts, long duration, int structure, boolean first, boolean last,
                                boolean unreferenced, boolean idr) {
-        if (!parametersFed) {
-            decoder.decodeNal(sps, 0, sps.length);
-            decoder.decodeNal(pps, 0, pps.length);
-            parametersFed = true;
-        }
-        decoder.beginPacket(pts, duration);
-        var buffer = nal.buffer();
-        for (var i = firstUnit; i < nal.unitCount(); i++) {
-            var start = nal.unitStart(i);
-            var type = buffer[start] & 0x1F;
-            if (type != H264Nal.SPS && type != H264Nal.PPS) {
-                decoder.decodeNal(buffer, start, nal.unitLength(i));
+        try {
+            if (!parametersFed) {
+                decoder.decodeNal(sps, 0, sps.length);
+                decoder.decodeNal(pps, 0, pps.length);
+                parametersFed = true;
             }
-        }
-        decoder.endPacket();
-        while (decoder.next() != null) {
-            // the reconstruction is read from the picture finished last, not from the output
+            decoder.beginPacket(pts, duration);
+            var buffer = nal.buffer();
+            for (var i = firstUnit; i < nal.unitCount(); i++) {
+                var start = nal.unitStart(i);
+                var type = buffer[start] & 0x1F;
+                if (type != H264Nal.SPS && type != H264Nal.PPS) {
+                    decoder.decodeNal(buffer, start, nal.unitLength(i));
+                }
+            }
+            decoder.endPacket();
+            while (decoder.next() != null) {
+                // the reconstruction is read from the picture finished last, not from the output
+            }
+        } catch (MediaException exception) {
+            throw new AssertionError("the encoder decodes the access unit it wrote", exception);
         }
         var planes = decoder.lastFinishedPicture();
         if (first) {

@@ -133,7 +133,8 @@ final class MinimizedImageBox {
      * than its chunk sizes declare, or codes neither explicit codec types nor a known minor version
      * @throws MediaException.Unsupported if the EXIF and XMP data are compressed
      */
-    static Transformed toMeta(byte[] mini, long payloadOffset, String minorVersion) {
+    static Transformed toMeta(byte[] mini, long payloadOffset, String minorVersion)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var bits = new MsbBitReader(mini);
         if (bits.read(2) != 0) {
             throw new MediaException.Malformed("heif: unsupported mini box version");
@@ -480,7 +481,7 @@ final class MinimizedImageBox {
      * @param length the length of the range
      * @return a copy of the range
      */
-    private static byte[] slice(byte[] data, int offset, int length) {
+    private static byte[] slice(byte[] data, int offset, int length) throws MediaException.Malformed {
         if (length > data.length - offset) {
             throw new MediaException.Malformed("heif: truncated mini box");
         }

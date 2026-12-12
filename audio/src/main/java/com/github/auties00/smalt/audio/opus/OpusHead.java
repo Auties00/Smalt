@@ -64,7 +64,8 @@ record OpusHead(int version, int channels, int preSkip, long inputSampleRate, in
      * @throws MediaException.Unsupported if the major version is not 0
      * @throws MediaException.LimitExceeded if the channel count exceeds {@link MediaLimits#maxChannels()}
      */
-    static OpusHead parse(byte[] data, MediaLimits limits) {
+    static OpusHead parse(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var header = OpusHeader.parse(data, limits);
         var channels = header.channels();
         var family = header.family();

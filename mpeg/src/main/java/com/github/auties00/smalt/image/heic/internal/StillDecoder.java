@@ -190,7 +190,7 @@ public final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HeifStill decode(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                boolean highBitDepth) throws IOException, InterruptedException {
+                                boolean highBitDepth) throws IOException, MediaException, InterruptedException {
         return decode(source, file, item, limits, highBitDepth, null);
     }
 
@@ -216,7 +216,8 @@ public final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HeifStill decode(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                   boolean highBitDepth, Region region) throws IOException, InterruptedException {
+                                   boolean highBitDepth, Region region) throws IOException, MediaException,
+            InterruptedException {
         var reconstruction = new StillDecoder(source, file, limits);
         if (region != null && item.type().equals("grid")) {
             requireDecodable(item);
@@ -262,7 +263,8 @@ public final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Picture reconstructInput(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                           boolean highBitDepth, int depth) throws IOException, InterruptedException {
+                                           boolean highBitDepth, int depth) throws IOException, MediaException,
+            InterruptedException {
         var picture = new StillDecoder(source, file, limits).reconstruct(item, highBitDepth, depth);
         if (picture instanceof ChannelPicture channels) {
             return highBitDepth && channels.bitDepth() > 8 ? ImageOps.toRgba16(channels) : ImageOps.toRgba(channels);
@@ -297,7 +299,7 @@ public final class StillDecoder {
      * @throws MediaException.Unsupported if such a property is associated, or an {@code rref}
      * property requires references this decoder does not follow
      */
-    static void requireSupported(HeifItem item) {
+    static void requireSupported(HeifItem item) throws MediaException.Unsupported.Feature {
         var unsupported = unsupportedEssential(item);
         if (unsupported != null) {
             throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " has the essential property '"
@@ -322,7 +324,7 @@ public final class StillDecoder {
      * @param item the item to check
      * @throws MediaException.Unsupported if the item cannot be reconstructed
      */
-    static void requireDecodable(HeifItem item) {
+    static void requireDecodable(HeifItem item) throws MediaException.Unsupported.Feature {
         if (!CODED_TYPES.contains(item.type()) && !isDerived(item)) {
             throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " is coded as '" + item.type()
                     + "'");
@@ -385,7 +387,7 @@ public final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static HeifItem alphaOf(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         for (var candidate : file.auxiliariesOf(item.id())) {
             var type = candidate.property(HeifProperty.AuxiliaryType.class);
             if (type == null || !type.isAlpha() || unsupportedEssential(candidate) != null) {
@@ -434,7 +436,8 @@ public final class StillDecoder {
      * @param depth the number of derived images being reconstructed on the way to this one
      * @return the picture: planar, RGBA for an overlay and for premultiplied alpha, or a channel picture
      */
-    private Picture reconstruct(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture reconstruct(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         LimitChecks.checkDepth(limits, depth, "derived HEIC images");
         if (!inProgress.add(item.id())) {
             throw new MediaException.Malformed("heic: item " + item.id() + " is derived from itself");
@@ -467,7 +470,8 @@ public final class StillDecoder {
      * @param depth the nesting depth of the item
      * @return the picture
      */
-    private Picture output(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture output(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var picture = reconstruct(item, wide, depth);
         var geometry = HeifGeometry.resolve(item.properties(), picture.width(), picture.height());
         if (geometry.crops(picture.width(), picture.height())) {
@@ -484,7 +488,8 @@ public final class StillDecoder {
      * @param depth the nesting depth of the item
      * @return the picture
      */
-    private Picture coded(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture coded(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var alpha = alphaOf(source, file, item, limits);
         var frame = decodeCoded(decoders, item);
         var extent = extent(item, frame);
@@ -521,7 +526,7 @@ public final class StillDecoder {
      * {@link com.github.auties00.smalt.image.ChannelType#PREMULTIPLIED_ALPHA}
      */
     private ChannelPicture withAlpha(ChannelPicture picture, HeifItem alpha, boolean premultiplied, int depth)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var deep = picture.bitDepth() > 8;
         var plane = new HeifCanvas(FORMAT, limits, picture.width(), picture.height(), ChromaFormat.MONOCHROME,
                 deep ? 16 : 8, deep, true);
@@ -541,7 +546,7 @@ public final class StillDecoder {
      * @return the width and the height
      * @throws MediaException.Malformed if the picture is smaller than the declared size
      */
-    private static int[] extent(HeifItem item, CodedFrame frame) {
+    private static int[] extent(HeifItem item, CodedFrame frame) throws MediaException.Malformed {
         var extent = item.property(HeifProperty.SpatialExtent.class);
         if (extent == null || item.type().equals("lhv1") || item.property(HeifProperty.LayerSelector.class) != null) {
             return new int[]{frame.width(), frame.height()};
@@ -562,7 +567,8 @@ public final class StillDecoder {
      * @param item the coded item
      * @return the decoded picture, valid until the next call on {@code decoders}
      */
-    private CodedFrame decodeCoded(Decoders decoders, HeifItem item) throws IOException, InterruptedException {
+    private CodedFrame decodeCoded(Decoders decoders, HeifItem item) throws IOException, MediaException,
+            InterruptedException {
         if (!isNal(item)) {
             var frame = PictureItems.decode(source, file, item, limits);
             charge((long) frame.width() * frame.height());
@@ -624,7 +630,8 @@ public final class StillDecoder {
      * @return the decoded picture, valid until the next call on {@code decoders}
      */
     private CodedFrame decodeLayered(Decoders decoders, HeifItem item, List<byte[]> configurations,
-                                     List<byte[]> payloads, int pictures) throws IOException, InterruptedException {
+                                     List<byte[]> payloads, int pictures) throws IOException, MediaException,
+            InterruptedException {
         var target = item.property(HeifProperty.TargetOutputLayerSet.class);
         if (target == null) {
             throw new MediaException.Malformed("heic: item " + item.id() + " has no tols property");
@@ -705,7 +712,8 @@ public final class StillDecoder {
      * {@code item}
      * @throws MediaException.LimitExceeded if the chain is longer than {@link MediaLimits#maxDepth()}
      */
-    private void collectChain(HeifItem item, List<HeifItem> chain, Set<Integer> visited, int depth) {
+    private void collectChain(HeifItem item, List<HeifItem> chain, Set<Integer> visited, int depth)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth, "predicted HEIC items");
         if (!visited.add(item.id())) {
             throw new MediaException.Malformed("heic: item " + item.id() + " is predicted from itself");
@@ -729,7 +737,7 @@ public final class StillDecoder {
      * @param samples the samples decoded
      * @throws MediaException.LimitExceeded if the budget is exhausted
      */
-    private void charge(long samples) {
+    private void charge(long samples) throws MediaException.LimitExceeded {
         var left = budget.addAndGet(-Math.max(samples, MIN_CHARGE));
         if (left < 0) {
             var allowed = LimitChecks.pixelBudget(limits);
@@ -746,7 +754,8 @@ public final class StillDecoder {
      * @param alpha the alpha item
      * @param depth the nesting depth of the item
      */
-    private void attachAlpha(HeifCanvas canvas, HeifItem alpha, int depth) throws IOException, InterruptedException {
+    private void attachAlpha(HeifCanvas canvas, HeifItem alpha, int depth) throws IOException, MediaException,
+            InterruptedException {
         attachAlpha(canvas, alpha, depth, null, canvas.width(), canvas.height());
     }
 
@@ -765,7 +774,7 @@ public final class StillDecoder {
      * @param height the height of the item
      */
     private void attachAlpha(HeifCanvas canvas, HeifItem alpha, int depth, HeifRegions.Window window, int width,
-                             int height) throws IOException, InterruptedException {
+                             int height) throws IOException, MediaException, InterruptedException {
         if (window != null && (window.width() != width || window.height() != height)) {
             attachAlphaWindow(canvas, alpha, depth, window, width, height);
             return;
@@ -796,7 +805,8 @@ public final class StillDecoder {
      * @return the picture itself, or for a channel picture (an alpha image deeper than 16 bits) a full-range
      * 16-bit monochrome picture of its first channel, rescaled as {@link ImageOps#toChannel16(Picture)} rescales it
      */
-    private static Picture alphaPlane(Picture picture) {
+    private static Picture alphaPlane(Picture picture) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         if (!(picture instanceof ChannelPicture channels)) {
             return picture;
         }
@@ -826,7 +836,7 @@ public final class StillDecoder {
      * @param height the height of the item
      */
     private void attachAlphaWindow(HeifCanvas canvas, HeifItem alpha, int depth, HeifRegions.Window window,
-                                   int width, int height) throws IOException, InterruptedException {
+                                   int width, int height) throws IOException, MediaException, InterruptedException {
         var area = new int[]{window.x(), window.y(), window.x() + window.width(), window.y() + window.height()};
         if (alpha.type().equals("grid") && !transforms(alpha) && alpha.references("prem").length == 0
                 && inProgress.add(alpha.id())) {
@@ -882,7 +892,8 @@ public final class StillDecoder {
      * {@code null} for the whole grid
      * @return the picture and its position on the grid canvas
      */
-    private Placed grid(HeifItem item, boolean wide, int depth, int[] area) throws IOException, InterruptedException {
+    private Placed grid(HeifItem item, boolean wide, int depth, int[] area) throws IOException, MediaException,
+            InterruptedException {
         var grid = HeifStills.readGrid(FORMAT, source, file, item, limits);
         var ids = item.references("dimg");
         if (ids.length != grid.tiles()) {
@@ -946,7 +957,8 @@ public final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Placed codedGrid(HeifItem item, HeifGrid grid, List<HeifItem> tiles, HeifItem alpha, int width,
-                             int height, boolean wide, int depth, int[] area) throws IOException, InterruptedException, ChannelTiles {
+                             int height, boolean wide, int depth, int[] area) throws IOException, MediaException,
+            ChannelTiles, InterruptedException {
         for (var tile : tiles) {
             requireSupported(tile);
         }
@@ -1102,7 +1114,8 @@ public final class StillDecoder {
          * @return the canvas
          * @throws MediaException.Malformed if the tile differs from the others in layout or depth
          */
-        private HeifCanvas canvas(CodedFrame frame, int width, int height, boolean wide, boolean hasAlpha) {
+        private HeifCanvas canvas(CodedFrame frame, int width, int height, boolean wide, boolean hasAlpha)
+                throws MediaException.Malformed, MediaException.LimitExceeded {
             var current = canvas;
             if (current == null) {
                 synchronized (lock) {
@@ -1190,7 +1203,8 @@ public final class StillDecoder {
      * @return the picture
      */
     private Picture derivedGrid(HeifItem item, HeifGrid grid, List<HeifItem> tiles, HeifItem alpha, int width,
-                                int height, boolean wide, int depth) throws IOException, InterruptedException {
+                                int height, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var packedGrid = false;
         for (var tile : tiles) {
             packedGrid |= reconstructsPacked(tile, depth + 1);
@@ -1317,7 +1331,8 @@ public final class StillDecoder {
      * @return the converted canvas, as {@link ImageOps#toChannel16(Picture)} or
      * {@link ImageOps#toChannelFloat(Picture)} converts it
      */
-    private static ChannelPicture widen(ChannelPicture canvas, ChannelPicture input) {
+    private static ChannelPicture widen(ChannelPicture canvas, ChannelPicture input)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         return input instanceof ChannelFloatPicture ? ImageOps.toChannelFloat(canvas) : ImageOps.toChannel16(canvas);
     }
 
@@ -1335,7 +1350,8 @@ public final class StillDecoder {
      * @throws MediaException.Malformed if the input has another layout than the canvas
      */
     private static void place(HeifItem item, ChannelPicture canvas, ChannelPicture input, int x, int y, int w,
-                              int h) {
+                              int h) throws MediaException.Malformed, MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         if (!input.layout().equals(canvas.layout())) {
             throw new MediaException.Malformed("heic: the inputs of grid item " + item.id() + " differ in channels");
         }
@@ -1375,7 +1391,8 @@ public final class StillDecoder {
      * @return {@code true} for an item reconstructed as packed RGBA; {@code false} for a missing
      * item and beyond the nesting limit, where reconstruction fails anyway
      */
-    private boolean reconstructsPacked(HeifItem item, int depth) throws IOException, InterruptedException {
+    private boolean reconstructsPacked(HeifItem item, int depth) throws IOException, MediaException,
+            InterruptedException {
         if (item == null || depth > limits.maxDepth()) {
             return false;
         }
@@ -1415,7 +1432,7 @@ public final class StillDecoder {
      *
      * @param item the coded item or grid
      */
-    private boolean premultiplied(HeifItem item) throws IOException, InterruptedException {
+    private boolean premultiplied(HeifItem item) throws IOException, MediaException, InterruptedException {
         var alpha = alphaOf(source, file, item, limits);
         if (alpha != null) {
             return item.references("prem", alpha.id());
@@ -1436,7 +1453,8 @@ public final class StillDecoder {
      * @throws MediaException.Malformed if the item does not have exactly one input
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Picture identity(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture identity(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var ids = item.references("dimg");
         if (ids.length != 1) {
             throw new MediaException.Malformed("heic: identity item " + item.id() + " has " + ids.length + " inputs");
@@ -1456,7 +1474,8 @@ public final class StillDecoder {
      * @param depth the nesting depth of the item
      * @return the composed RGBA picture: 16-bit when {@code wide} and an input has more than 8 bits
      */
-    private Picture overlay(HeifItem item, boolean wide, int depth) throws IOException, InterruptedException {
+    private Picture overlay(HeifItem item, boolean wide, int depth) throws IOException, MediaException,
+            InterruptedException {
         var ids = item.references("dimg");
         if (ids.length == 0) {
             throw new MediaException.Malformed("heic: overlay item " + item.id() + " has no input");

@@ -1173,7 +1173,7 @@ public final class VvcSyntax {
      * @return the layout, or {@code null} when a count is out of range
      */
     private static Subpictures readSubpictures(MsbBitReader bits, int maxWidth, int maxHeight, int ctu,
-                                               int widthInCtus, int heightInCtus) {
+                                               int widthInCtus, int heightInCtus) throws MediaException.Malformed {
         var count = bits.readUe() + 1;
         if (count > MAX_SUBPICS) {
             return null;
@@ -1242,7 +1242,8 @@ public final class VvcSyntax {
      * @return the structure, or {@code null} when it has too many entries
      */
     private static RefList readRefPicList(MsbBitReader bits, boolean longTermRefs, boolean interLayer,
-                                          boolean weighted, int log2MaxPocLsb, boolean inSps) {
+                                          boolean weighted, int log2MaxPocLsb, boolean inSps)
+            throws MediaException.Malformed {
         var entries = bits.readUe();
         if (entries > MAX_REF_ENTRIES) {
             return null;
@@ -1288,7 +1289,7 @@ public final class VvcSyntax {
      * @return {@code {units, scale, constant}}: the picture period of the highest sublayer as {@code units / scale}
      * seconds and 1 when the rate is fixed, or {@code null} when a count is out of range
      */
-    private static long[] readTiming(MsbBitReader bits, int maxSubLayers) {
+    private static long[] readTiming(MsbBitReader bits, int maxSubLayers) throws MediaException.Malformed {
         var units = bits.readLong(32);
         var scale = bits.readLong(32);
         var nal = bits.readFlag();
@@ -1394,7 +1395,7 @@ public final class VvcSyntax {
      * when the rest does not parse
      */
     private static Pps ppsTail(MsbBitReader bits, int id, int spsId, boolean mixed, int width, int height,
-                               boolean outputFlagPresent) {
+                               boolean outputFlagPresent) throws MediaException.Malformed {
         var fallback = outputFlagPresent ? null : new Pps(id, spsId, mixed, false, false, null);
         var noPicPartition = bits.readFlag();
         int[] subpicIds = null;
@@ -1518,7 +1519,8 @@ public final class VvcSyntax {
      * @param heightInCtus the picture height in CTUs
      * @return the layout, or {@code null} when it is out of range
      */
-    private static Partition readPartition(MsbBitReader bits, int widthInCtus, int heightInCtus) {
+    private static Partition readPartition(MsbBitReader bits, int widthInCtus, int heightInCtus)
+            throws MediaException.Malformed {
         var expColumns = bits.readUe() + 1;
         var expRows = bits.readUe() + 1;
         if (expColumns > widthInCtus || expRows > heightInCtus) {
@@ -1816,7 +1818,7 @@ public final class VvcSyntax {
      * {@code null} when its first part does not
      */
     private static PictureHeader readHeader(MsbBitReader bits, Map<Integer, Sps> sequences,
-                                            Map<Integer, Pps> pictures) {
+                                            Map<Integer, Pps> pictures) throws MediaException.Malformed {
         var gdrOrIrap = bits.readFlag();
         var nonReference = bits.readFlag();
         var gdr = gdrOrIrap && bits.readFlag();
@@ -1901,7 +1903,7 @@ public final class VvcSyntax {
      * carry them, or {@code null} when a field is out of range
      */
     private static References finishHeader(MsbBitReader bits, Sps sps, PpsTools layout, boolean interAllowed,
-                                           boolean intraAllowed) {
+                                           boolean intraAllowed) throws MediaException.Malformed {
         var tools = sps.tools();
         var entries = new int[2];
         var references = References.NONE;
@@ -2041,7 +2043,8 @@ public final class VvcSyntax {
      * @param entries receives the number of entries of each list, or {@code null}
      * @return the lists, or {@code null} when an index is out of range
      */
-    private static References readLists(MsbBitReader bits, Sps sps, PpsTools layout, int[] entries) {
+    private static References readLists(MsbBitReader bits, Sps sps, PpsTools layout, int[] entries)
+            throws MediaException.Malformed {
         var tools = sps.tools();
         var spsFlag = new boolean[2];
         var rplIdx = new int[2];
@@ -2114,7 +2117,8 @@ public final class VvcSyntax {
      * @param entries the number of entries of each reference picture list
      * @return {@code false} when a count is out of range
      */
-    private static boolean skipPredWeights(MsbBitReader bits, boolean chroma, boolean bipred, int[] entries) {
+    private static boolean skipPredWeights(MsbBitReader bits, boolean chroma, boolean bipred, int[] entries)
+            throws MediaException.Malformed {
         bits.readUe();
         if (chroma) {
             bits.readSe();

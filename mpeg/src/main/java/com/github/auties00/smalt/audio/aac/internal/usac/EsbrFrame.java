@@ -201,7 +201,7 @@ final class EsbrFrame {
      * @param harmonic whether the element uses the harmonic transposer
      * @param interTes whether the element uses inter-subband temporal envelope shaping
      */
-    void readSingle(AacBitReader reader, boolean harmonic, boolean interTes) {
+    void readSingle(AacBitReader reader, boolean harmonic, boolean interTes) throws MediaException.Malformed {
         if (harmonic) {
             readPatching(reader);
         }
@@ -223,7 +223,8 @@ final class EsbrFrame {
      * @param pvc the predictive vector coding state of the element
      * @param previousOriginal whether the previous frame did not use predictive vector coding
      */
-    void readSinglePvc(AacBitReader reader, boolean harmonic, EsbrPvc pvc, boolean previousOriginal) {
+    void readSinglePvc(AacBitReader reader, boolean harmonic, EsbrPvc pvc, boolean previousOriginal)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (harmonic) {
             readPatching(reader);
         }
@@ -253,7 +254,8 @@ final class EsbrFrame {
      * @param harmonic whether the element uses the harmonic transposer
      * @param interTes whether the element uses inter-subband temporal envelope shaping
      */
-    static void readPair(EsbrFrame left, EsbrFrame right, AacBitReader reader, boolean harmonic, boolean interTes) {
+    static void readPair(EsbrFrame left, EsbrFrame right, AacBitReader reader, boolean harmonic, boolean interTes)
+            throws MediaException.Malformed {
         var coupled = reader.readFlag();
         if (coupled) {
             if (harmonic) {
@@ -431,7 +433,7 @@ final class EsbrFrame {
         }
     }
 
-    private void readGrid(AacBitReader reader) {
+    private void readGrid(AacBitReader reader) throws MediaException.Malformed {
         var envelopes = 0;
         var variable = 0;
         var variable0 = 0;
@@ -579,7 +581,7 @@ final class EsbrFrame {
         return 32 - Integer.numberOfLeadingZeros(envelopes);
     }
 
-    private void readPvcGrid(int noisePosition, boolean previousOriginal, int varlen) {
+    private void readPvcGrid(int noisePosition, boolean previousOriginal, int varlen) throws MediaException.Malformed {
         borders[0] = frameInfo[0] > 0 ? frameInfo[1 + frameInfo[0]] - 16 : 0;
         pvcBorders[0] = 0;
         resolutions[0] = 0;
@@ -712,7 +714,7 @@ final class EsbrFrame {
      *
      * @param pvc the predictive vector coding state of the element
      */
-    void concealPvc(EsbrPvc pvc) {
+    void concealPvc(EsbrPvc pvc) throws MediaException.Malformed {
         pvc.currentVarlen = pvc.nextVarlen;
         pvc.nextVarlen = 0;
         readPvcGrid(0, false, 0);

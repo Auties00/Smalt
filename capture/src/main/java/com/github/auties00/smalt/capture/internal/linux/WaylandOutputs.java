@@ -114,7 +114,8 @@ final class WaylandOutputs {
      * @throws CaptureException.DeviceFailure if the compositor does not answer in time, closes the connection or sends
      * a malformed message or an error
      */
-    static List<CaptureDevice.Screen> list(Path socket, Duration timeout) throws IOException {
+    static List<CaptureDevice.Screen> list(Path socket, Duration timeout) throws IOException,
+            CaptureException.DeviceFailure {
         try (var channel = SocketChannel.open(StandardProtocolFamily.UNIX);
              var selector = Selector.open()) {
             channel.connect(UnixDomainSocketAddress.of(socket));
@@ -138,7 +139,7 @@ final class WaylandOutputs {
      * @throws CaptureException.DeviceFailure if an event is malformed or is an error, or the events end before the
      * listing completes
      */
-    static List<CaptureDevice.Screen> replay(byte[] events) {
+    static List<CaptureDevice.Screen> replay(byte[] events) throws CaptureException.DeviceFailure {
         try {
             return new Client(ByteBuffer.wrap(events), Duration.ZERO).run();
         } catch (IOException exception) {
@@ -178,7 +179,7 @@ final class WaylandOutputs {
             this.input = events.order(ByteOrder.LITTLE_ENDIAN);
         }
 
-        List<CaptureDevice.Screen> run() throws IOException {
+        List<CaptureDevice.Screen> run() throws IOException, CaptureException.DeviceFailure {
             var registry = nextId++;
             send(1, 1, ints(registry));
             roundTrip();
@@ -238,7 +239,7 @@ final class WaylandOutputs {
         /**
          * Sends {@code wl_display.sync} and handles events until its callback is done.
          */
-        private void roundTrip() throws IOException {
+        private void roundTrip() throws IOException, CaptureException.DeviceFailure {
             doneCallback = nextId++;
             done = false;
             send(1, 0, ints(doneCallback));
@@ -255,7 +256,7 @@ final class WaylandOutputs {
          *
          * @return whether a complete event was buffered
          */
-        private boolean dispatch() {
+        private boolean dispatch() throws CaptureException.DeviceFailure {
             if (input.remaining() < 8) {
                 return false;
             }
@@ -279,7 +280,7 @@ final class WaylandOutputs {
         /**
          * Handles an event.
          */
-        private void handle(int object, int opcode, ByteBuffer message) {
+        private void handle(int object, int opcode, ByteBuffer message) throws CaptureException.DeviceFailure {
             if (object == 1) {
                 if (opcode == 0) {
                     integer(message);
@@ -359,7 +360,7 @@ final class WaylandOutputs {
         /**
          * Reads more bytes.
          */
-        private void receive(long deadline) throws IOException {
+        private void receive(long deadline) throws IOException, CaptureException.DeviceFailure {
             if (channel == null) {
                 throw malformed("the recorded events end before the listing completes");
             }
@@ -429,7 +430,7 @@ final class WaylandOutputs {
          *
          * @throws CaptureException.DeviceFailure if it leaves the message
          */
-        private static int integer(ByteBuffer message) {
+        private static int integer(ByteBuffer message) throws CaptureException.DeviceFailure {
             if (message.remaining() < 4) {
                 throw malformed("a truncated Wayland event");
             }
@@ -441,7 +442,7 @@ final class WaylandOutputs {
          *
          * @throws CaptureException.DeviceFailure if it leaves the message or is not terminated
          */
-        private static String string(ByteBuffer message) {
+        private static String string(ByteBuffer message) throws CaptureException.DeviceFailure {
             if (message.remaining() < 4) {
                 throw malformed("a truncated Wayland string");
             }

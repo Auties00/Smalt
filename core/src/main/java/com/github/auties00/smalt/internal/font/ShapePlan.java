@@ -162,7 +162,8 @@ final class ShapePlan {
      */
     final Object data;
 
-    private ShapePlan(Builder builder, Stage[][] stages, int globalMask, Map<String, int[]> features) {
+    private ShapePlan(Builder builder, Stage[][] stages, int globalMask, Map<String, int[]> features)
+            throws MediaException.Malformed {
         this.layout = builder.layout;
         this.script = builder.script;
         this.rightToLeft = builder.rightToLeft;
@@ -273,7 +274,8 @@ final class ShapePlan {
          * @param script the run's script
          * @param rightToLeft whether the run is right-to-left
          */
-        Builder(OpenTypeLayout layout, Character.UnicodeScript script, boolean rightToLeft) {
+        Builder(OpenTypeLayout layout, Character.UnicodeScript script, boolean rightToLeft)
+                throws MediaException.Malformed {
             this.layout = layout;
             this.script = script;
             this.rightToLeft = rightToLeft;
@@ -364,7 +366,7 @@ final class ShapePlan {
          *
          * @param tag the feature tag
          */
-        boolean has(String tag) {
+        boolean has(String tag) throws MediaException.Malformed {
             for (var table = 0; table < 2; table++) {
                 if (layout.featureMap(table, languageSystems[table]).containsKey(tag)) {
                     return true;
@@ -378,7 +380,7 @@ final class ShapePlan {
          *
          * @return the plan
          */
-        ShapePlan compile() {
+        ShapePlan compile() throws MediaException.Malformed {
             var required = new int[2];
             var requiredTags = new String[2];
             var requiredStages = new int[2];

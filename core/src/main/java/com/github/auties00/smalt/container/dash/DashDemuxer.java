@@ -194,7 +194,7 @@ public final class DashDemuxer implements Demuxer {
      * @param dashOptions the DASH options
      */
     private DashDemuxer(String text, String uri, DemuxerOptions options, DashDemuxerOptions dashOptions)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(dashOptions, "dashOptions");
         var resolver = options.dataReferences();
         var inner = options.toBuilder().noDataReferences().build();
@@ -354,7 +354,7 @@ public final class DashDemuxer implements Demuxer {
      * @return its text
      */
     static String fetch(String uri, DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             return text(SourceBytes.readAll(source, options.limits(), false));
         }
@@ -473,7 +473,8 @@ public final class DashDemuxer implements Demuxer {
      * @return the demuxer
      */
     static Opened open(String mime, List<SegmentSource.Part> parts, DataReferenceResolver resolver,
-                       DemuxerOptions options, DemuxerOptions inner) throws IOException, InterruptedException {
+                       DemuxerOptions options, DemuxerOptions inner) throws IOException, MediaException,
+            InterruptedException {
         if (mime.startsWith("text/vtt") && parts.size() > 1) {
             return new Opened(WebVttSegmentReader.open(parts, resolver, options, 0), List.of());
         }
@@ -734,7 +735,7 @@ public final class DashDemuxer implements Demuxer {
          * @param offsets receives their offsets
          */
         void start(List<StreamMerge.Stream> streams, List<List<ContentProtection>> descriptors, List<Long> offsets)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var since = now();
             while (true) {
                 var start = startMicros(manifest);
@@ -849,14 +850,14 @@ public final class DashDemuxer implements Demuxer {
         }
 
         @Override
-        public DashManifest.Manifest manifest() throws InterruptedException {
+        public DashManifest.Manifest manifest() throws MediaException, InterruptedException {
             manifest = DashManifest.parse(text, context.at(now()));
             addEvents(manifest);
             return manifest;
         }
 
         @Override
-        public boolean reloadIfDue() throws IOException, InterruptedException {
+        public boolean reloadIfDue() throws IOException, MediaException, InterruptedException {
             var update = manifest.minimumUpdateMicros();
             if (update < 0 && !expired) {
                 return false;
@@ -917,7 +918,7 @@ public final class DashDemuxer implements Demuxer {
 
         @Override
         public Opened open(DashManifest.Representation representation, List<DashManifest.Segment> segments)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             return DashDemuxer.open(representation.mimeType(), representation.parts(segments),
                     options.dataReferences(), options, inner);
         }

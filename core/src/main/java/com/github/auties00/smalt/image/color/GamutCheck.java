@@ -1,6 +1,7 @@
 /* Ports Little CMS 2.17 (cmsgmt.c). Copyright Marti Maria Saguer; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
@@ -89,7 +90,7 @@ final class GamutCheck {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a profile lacks the tags its role needs
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if a profile cannot be linked to L*a*b*
      */
-    static GamutCheck of(Linker.Node source, IccReader proof) {
+    static GamutCheck of(Linker.Node source, IccReader proof) throws MediaException {
         var lab = Linker.Node.lab(4, Linker.RELATIVE);
         var toLab = simplified(List.of(source, lab));
         var forward = simplified(List.of(lab, Linker.Node.of(proof, Linker.RELATIVE, false)));
@@ -166,7 +167,7 @@ final class GamutCheck {
      * @param chain the nodes
      * @return the pipeline
      */
-    private static Pipeline simplified(List<Linker.Node> chain) {
+    private static Pipeline simplified(List<Linker.Node> chain) throws MediaException {
         var pipeline = Linker.link(chain);
         pipeline.simplify();
         return pipeline;

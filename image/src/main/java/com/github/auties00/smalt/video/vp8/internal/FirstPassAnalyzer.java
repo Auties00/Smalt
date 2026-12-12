@@ -5,6 +5,7 @@
 package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -339,7 +340,7 @@ public final class FirstPassAnalyzer {
      * @param height the picture height
      * @param limits the allocation limits
      */
-    public FirstPassAnalyzer(int width, int height, MediaLimits limits) {
+    public FirstPassAnalyzer(int width, int height, MediaLimits limits) throws MediaException.LimitExceeded {
         this.width = width;
         this.height = height;
         this.mbCols = (width + 15) >> 4;

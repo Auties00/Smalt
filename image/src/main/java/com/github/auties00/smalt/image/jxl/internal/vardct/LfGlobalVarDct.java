@@ -40,7 +40,7 @@ public record LfGlobalVarDct(int globalScale, int quantLf, int[] qfThresholds, i
      * @return the globals
      * @throws MediaException.Malformed if a field is invalid
      */
-    public static LfGlobalVarDct read(JxlBitReader br) {
+    public static LfGlobalVarDct read(JxlBitReader br) throws MediaException.Malformed {
         var globalScale = br.readU32(1, 11, 2049, 11, 4097, 12, 8193, 16);
         var quantLf = br.readU32(16, 0, 1, 5, 1, 8, 1, 16);
         int[] qf;

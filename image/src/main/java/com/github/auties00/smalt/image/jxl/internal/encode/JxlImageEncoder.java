@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jxl.internal.encode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.frame.Splines;
 import com.github.auties00.smalt.image.jxl.internal.header.BitDepth;
 import com.github.auties00.smalt.image.jxl.internal.header.ColorEncoding;
@@ -130,7 +131,7 @@ public final class JxlImageEncoder {
      * @param effort the effort, from 1 to 10
      */
     public static void writeLosslessFrame(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                          int effort) {
+                                          int effort) throws MediaException.Malformed, MediaException.LimitExceeded {
         writeFrame(out, s, header, frame, Coding.plain(true, 1, effort));
     }
 
@@ -145,7 +146,8 @@ public final class JxlImageEncoder {
      * @param effort the effort, from 1 to 10
      */
     public static void writeLossyFrame(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                       float distance, int effort) {
+                                       float distance, int effort) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         writeFrame(out, s, header, frame, Coding.plain(false, distance, effort));
     }
 
@@ -159,7 +161,7 @@ public final class JxlImageEncoder {
      * @param coding how the samples are coded
      */
     public static void writeFrame(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                  Coding coding) {
+                                  Coding coding) throws MediaException.Malformed, MediaException.LimitExceeded {
         PatchDictionary patches = null;
         if (coding.patches() && frame.frameType == 0) {
             patches = PatchDictionary.find(s);
@@ -386,7 +388,8 @@ public final class JxlImageEncoder {
      * Codes a frame as a VarDCT frame in XYB; the extra channels are coded as modular channels of the same frame.
      */
     private static void writeVarDct(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                    Coding coding, PatchDictionary patches) {
+                                    Coding coding, PatchDictionary patches) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var width = s.width();
         var height = s.height();
         var distance = coding.distance();

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Arrays;
 
 /**
@@ -53,7 +54,7 @@ public final class H264ScalingLists {
      * @param out8 receives the six resolved 8x8 lists in raster order
      */
     public static void parse(H264BitReader reader, int count, int[][] fallback4, int[][] fallback8,
-                             int[][] out4, int[][] out8) {
+                             int[][] out4, int[][] out8) throws MediaException.Malformed {
         var zigzag = new int[64];
         for (var i = 0; i < 12; i++) {
             var is4x4 = i < 6;
@@ -104,7 +105,7 @@ public final class H264ScalingLists {
      * @param size the list size, 16 or 64
      * @return the {@code useDefaultScalingMatrixFlag}
      */
-    private static boolean readList(H264BitReader reader, int[] list, int size) {
+    private static boolean readList(H264BitReader reader, int[] list, int size) throws MediaException.Malformed {
         var lastScale = 8;
         var nextScale = 8;
         var useDefault = false;

@@ -166,7 +166,8 @@ final class SvcResampler {
      * @param mbAddr the macroblock address
      * @param constrainedResampling the {@code constrained_intra_resampling_flag} of the slice
      */
-    void resampleIntra(SvcRepresentation rep, SvcLayer ref, SvcLayer cur, int mbAddr, boolean constrainedResampling) {
+    void resampleIntra(SvcRepresentation rep, SvcLayer ref, SvcLayer cur, int mbAddr, boolean constrainedResampling)
+            throws MediaException.Malformed {
         var fieldMb = cur.fieldMb[mbAddr];
         var location = rep.macroblockLocation(mbAddr, fieldMb && rep.mbaff);
         var xM = location >>> 16;
@@ -215,7 +216,8 @@ final class SvcResampler {
      * @param constrainedResampling the {@code constrained_intra_resampling_flag}
      */
     private void intraComponent(SvcRepresentation rep, SvcLayer ref, int chroma, byte[] refPlane, int refStride,
-                                boolean fieldMb, int mbAddr, int xM, int yM, boolean constrainedResampling) {
+                                boolean fieldMb, int mbAddr, int xM, int yM, boolean constrainedResampling)
+            throws MediaException.Malformed {
         var size = chroma == 0 ? 16 : 8;
         var bottom = bottomField(rep, mbAddr, fieldMb);
         var frameBased = rep.refFrameMbsOnly && rep.frameMbsOnly;
@@ -323,7 +325,7 @@ final class SvcResampler {
      */
     private void constructIntra(SvcRepresentation rep, SvcLayer ref, int chroma, byte[] refPlane, int refStride,
                                 boolean fieldMb, int bottom, int xM, int yM, boolean constrainedResampling,
-                                int mbAddr, int firstRow, int lastRow) {
+                                int mbAddr, int firstRow, int lastRow) throws MediaException.Malformed {
         var size = chroma == 0 ? 16 : 8;
         var xRefMin16 = refX16(rep, chroma, xM, 0);
         var yRefMin16 = refY16(rep, chroma, yM, Math.min(0, firstRow), fieldMb, bottom);
@@ -603,7 +605,8 @@ final class SvcResampler {
      * @param cur the current layer arrays, whose residual samples receive the prediction
      * @param mbAddr the macroblock address
      */
-    void resampleResidual(SvcRepresentation rep, SvcLayer ref, SvcLayer cur, int mbAddr) {
+    void resampleResidual(SvcRepresentation rep, SvcLayer ref, SvcLayer cur, int mbAddr)
+            throws MediaException.Malformed {
         var fieldMb = cur.fieldMb[mbAddr];
         var location = rep.macroblockLocation(mbAddr, fieldMb && rep.mbaff);
         var xM = location >>> 16;
@@ -651,7 +654,7 @@ final class SvcResampler {
      * @param yM the vertical luma location of the macroblock
      */
     private void residualComponent(SvcRepresentation rep, SvcLayer ref, int chroma, short[] refPlane, int refStride,
-                                   boolean fieldMb, int mbAddr, int xM, int yM) {
+                                   boolean fieldMb, int mbAddr, int xM, int yM) throws MediaException.Malformed {
         var size = chroma == 0 ? 16 : 8;
         var bottom = bottomField(rep, mbAddr, fieldMb);
         var frameBased = rep.refFrameMbsOnly && rep.frameMbsOnly;
@@ -694,7 +697,8 @@ final class SvcResampler {
      * @param yM the vertical luma location of the macroblock
      */
     private void constructResidual(SvcRepresentation rep, SvcLayer ref, int chroma, short[] refPlane, int refStride,
-                                   boolean fieldMb, int bottom, int border, int xM, int yM) {
+                                   boolean fieldMb, int bottom, int border, int xM, int yM)
+            throws MediaException.Malformed {
         var size = chroma == 0 ? 16 : 8;
         var xRefMin16 = refX16(rep, chroma, xM, 0);
         var yRefMin16 = refY16(rep, chroma, yM, -border, fieldMb, bottom);

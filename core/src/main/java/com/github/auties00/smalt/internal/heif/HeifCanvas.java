@@ -99,7 +99,7 @@ public final class HeifCanvas {
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
     public HeifCanvas(String name, MediaLimits limits, int width, int height, ChromaFormat format, int bitDepth,
-                      boolean wide, boolean hasAlpha) {
+                      boolean wide, boolean hasAlpha) throws MediaException.Malformed, MediaException.LimitExceeded {
         this.name = Objects.requireNonNull(name, "name");
         LimitChecks.checkPicture(limits, width, height);
         var luma = (long) width * height;
@@ -178,7 +178,8 @@ public final class HeifCanvas {
      * @param h the region height, at most the visible tile height
      * @param parallel whether to split a large region of deep samples across the helper threads
      */
-    public void writeColor(DecodedTile tile, int x, int y, int w, int h, boolean parallel) {
+    public void writeColor(DecodedTile tile, int x, int y, int w, int h, boolean parallel)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         copy(tile, 0, x + y * width, width, w, h, parallel);
         if (format.hasChroma()) {
             var chromaWidth = format.chromaWidth(width);
@@ -204,7 +205,8 @@ public final class HeifCanvas {
      * @param h the region height
      * @param parallel whether to split a large narrowing across threads
      */
-    private void copy(DecodedTile tile, int plane, int dstOffset, int dstStride, int w, int h, boolean parallel) {
+    private void copy(DecodedTile tile, int plane, int dstOffset, int dstStride, int w, int h, boolean parallel)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var srcOffset = tile.offset(plane);
         var srcStride = tile.stride(plane);
         if (tile.eightBit()) {
@@ -267,7 +269,7 @@ public final class HeifCanvas {
      * @param h the region height, at most the picture height
      * @throws MediaException.Malformed if the picture does not match the canvas
      */
-    public void writeColor(Picture picture, int x, int y, int w, int h) {
+    public void writeColor(Picture picture, int x, int y, int w, int h) throws MediaException.Malformed {
         var cx = x >> format.shiftX();
         var cy = y >> format.shiftY();
         var cw = format.hasChroma() ? format.chromaWidth(x + w) - cx : 0;
@@ -302,7 +304,8 @@ public final class HeifCanvas {
      * @param h the region height, at most the visible tile height
      * @param limited whether the alpha samples are limited range
      */
-    public void writeAlpha(DecodedTile tile, int x, int y, int w, int h, boolean limited) {
+    public void writeAlpha(DecodedTile tile, int x, int y, int w, int h, boolean limited)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var offset = tile.offset(0);
         var stride = tile.stride(0);
         if (tile.eightBit()) {
@@ -347,7 +350,7 @@ public final class HeifCanvas {
      * @param limited whether the alpha samples are limited range
      * @throws MediaException.Malformed if the picture is not planar
      */
-    public void writeAlpha(Picture picture, boolean limited) {
+    public void writeAlpha(Picture picture, boolean limited) throws MediaException.Malformed {
         writeAlpha(picture, 0, 0, width, height, limited);
     }
 
@@ -364,7 +367,8 @@ public final class HeifCanvas {
      * @param limited whether the alpha samples are limited range
      * @throws MediaException.Malformed if the picture is not planar
      */
-    public void writeAlpha(Picture picture, int x, int y, int w, int h, boolean limited) {
+    public void writeAlpha(Picture picture, int x, int y, int w, int h, boolean limited)
+            throws MediaException.Malformed {
         switch (picture) {
             case YuvPicture yuv -> {
                 var samples = new short[w];

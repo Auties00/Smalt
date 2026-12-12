@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.aot.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 
 import java.io.IOException;
@@ -81,7 +82,8 @@ public final class SyntheticMedia {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] mp4(int width, int height, double seconds) throws IOException, InterruptedException {
+    public static byte[] mp4(int width, int height, double seconds) throws IOException, MediaException,
+            InterruptedException {
         return SyntheticFiles.mp4(width, height, seconds);
     }
 
@@ -94,7 +96,7 @@ public final class SyntheticMedia {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] m4a(double seconds) throws IOException, InterruptedException {
+    public static byte[] m4a(double seconds) throws IOException, MediaException, InterruptedException {
         return SyntheticFiles.m4a(seconds);
     }
 

@@ -80,7 +80,7 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      * @param data the document bytes
      * @param limits the bounds of the document
      */
-    private TtmlDemuxer(byte[] data, MediaLimits limits) {
+    private TtmlDemuxer(byte[] data, MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
         this(data, TtmlDocument.parse(data, limits));
     }
 

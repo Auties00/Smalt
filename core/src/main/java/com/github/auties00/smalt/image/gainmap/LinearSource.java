@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gainmap;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -87,7 +88,7 @@ final class LinearSource {
     private final float lumaBlue;
 
     private LinearSource(Picture picture, Primaries primaries, TransferCharacteristics transfer,
-                         double referenceWhite) {
+                         double referenceWhite) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         this.width = picture.width();
         this.height = picture.height();
         this.primaries = primaries;
@@ -123,7 +124,8 @@ final class LinearSource {
      * gray, or the picture holds ink separations
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the color profile is damaged
      */
-    static LinearSource of(DecodedImage image, double referenceWhite) {
+    static LinearSource of(DecodedImage image, double referenceWhite)
+            throws MediaException {
         var picture = image.picture();
         var color = cicp(picture);
         if (image.iccProfile().isEmpty() && color != null && Transfers.isAnalytic(color.transfer())) {
@@ -141,7 +143,8 @@ final class LinearSource {
      * @param referenceWhite the luminance of linear 1, in candelas per square meter
      * @return the source
      */
-    static LinearSource of(Picture picture, ColorProfile profile, double referenceWhite) {
+    static LinearSource of(Picture picture, ColorProfile profile, double referenceWhite)
+            throws MediaException {
         if (profile == null || profile.isSrgb()) {
             return new LinearSource(picture, Primaries.of(ColorPrimaries.BT709), TransferCharacteristics.SRGB,
                     referenceWhite);

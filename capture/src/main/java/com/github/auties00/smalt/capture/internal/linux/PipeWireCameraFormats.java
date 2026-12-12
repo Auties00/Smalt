@@ -164,7 +164,7 @@ final class PipeWireCameraFormats {
      * @throws CaptureException.DeviceFailure if a pod is malformed, or the parameters describe more than
      * {@value #MAX_OFFERS} offers
      */
-    static List<Offer> offers(List<byte[]> params) {
+    static List<Offer> offers(List<byte[]> params) throws CaptureException.DeviceFailure {
         var offers = new LinkedHashSet<Offer>();
         var combinations = 0;
         for (var param : params) {
@@ -243,7 +243,7 @@ final class PipeWireCameraFormats {
      * @throws CaptureException.Unsupported if the node cannot capture {@code mode}, or offers no format this
      * backend reads
      */
-    static Offer select(List<Offer> offers, CaptureMode mode, boolean compressed) {
+    static Offer select(List<Offer> offers, CaptureMode mode, boolean compressed) throws CaptureException.Unsupported {
         if (mode == null) {
             return offers.stream()
                     .filter(offer -> offer.offer().format().family().decodable())

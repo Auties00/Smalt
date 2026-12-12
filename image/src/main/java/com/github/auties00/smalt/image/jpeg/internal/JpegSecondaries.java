@@ -89,7 +89,8 @@ final class JpegSecondaries {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static JpegSecondaries transform(byte[] data, JpegTransformOptions options, IoFunction<byte[], byte[], MediaException> transform)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                   InterruptedException {
         if (options.wipe().isPresent() || options.dropImage().isPresent()) {
             return null;
         }
@@ -218,7 +219,7 @@ final class JpegSecondaries {
      * @return the file
      * @throws MediaException.LimitExceeded if the file exceeds the limits
      */
-    byte[] assemble(byte[] primary) {
+    byte[] assemble(byte[] primary) throws MediaException.Malformed, MediaException.LimitExceeded {
         var total = (long) primary.length + trailer.length;
         for (var image : images) {
             total += image.length;
@@ -243,7 +244,7 @@ final class JpegSecondaries {
      * @param output the file, modified in place
      * @param primaryLength the length of the primary image
      */
-    private void locate(byte[] output, int primaryLength) {
+    private void locate(byte[] output, int primaryLength) throws MediaException.Malformed {
         JpegContainer.MpEntries entries = null;
         for (var segment : JpegContainer.headers(output, 0, primaryLength)) {
             if (segment.marker() == 0xE2 && segment.startsWith(output, JpegContainer.MPF_ID)) {

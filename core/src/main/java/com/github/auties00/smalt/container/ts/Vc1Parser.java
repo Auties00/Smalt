@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.Vc1Configs;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -136,7 +137,7 @@ final class Vc1Parser extends ElementaryParser {
     }
 
     @Override
-    void accept(Pes pes, TsClock clock, UnitSink sink) {
+    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         var dts = pes.dts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.dts(), true);
         var pts = pes.pts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.pts(), dts == TsClock.NONE);
         if (dts == TsClock.NONE) {
@@ -278,7 +279,7 @@ final class Vc1Parser extends ElementaryParser {
      *
      * @param headers the sequence header and entry point
      */
-    private void configure(byte[] headers) {
+    private void configure(byte[] headers) throws MediaException.Malformed, MediaException.LimitExceeded {
         var builder = VideoTrack.builder()
                 .id(trackId())
                 .codec(Codec.VC1)
@@ -307,7 +308,8 @@ final class Vc1Parser extends ElementaryParser {
      * @param height the coded height
      * @param config the {@code STRUCT_C}
      */
-    private void configureSimpleMain(int width, int height, byte[] config) {
+    private void configureSimpleMain(int width, int height, byte[] config) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         LimitChecks.checkPicture(limits, width, height);
         track = VideoTrack.builder()
                 .id(trackId())

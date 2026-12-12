@@ -25,7 +25,7 @@ public final class Extensions {
      * @param br the bitstream
      * @throws MediaException.Malformed if the payload lengths exceed the bitstream
      */
-    public static void skip(JxlBitReader br) {
+    public static void skip(JxlBitReader br) throws MediaException.Malformed {
         var mask = br.readU64();
         var total = 0L;
         for (var i = 0; i < 64; i++) {

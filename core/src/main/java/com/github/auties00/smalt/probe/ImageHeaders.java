@@ -91,7 +91,8 @@ final class ImageHeaders {
      * @throws MediaException.Malformed if the headers are corrupt or declare no picture size
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Header read(MediaSource source, ImageFormat format) throws IOException, InterruptedException {
+    static Header read(MediaSource source, ImageFormat format) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var header = switch (format) {
             case PNG -> png(source);
             case JPEG -> jpeg(source);
@@ -162,7 +163,8 @@ final class ImageHeaders {
      * @param source the input
      * @return the header
      */
-    private static Header png(MediaSource source) throws IOException, InterruptedException {
+    private static Header png(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
         var result = new Header();
         var reader = new SourceReader(source, 8192);
         reader.seek(8);
@@ -222,7 +224,8 @@ final class ImageHeaders {
      * @param source the input
      * @return the header
      */
-    private static Header jpeg(MediaSource source) throws IOException, InterruptedException {
+    private static Header jpeg(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
         var result = new Header();
         var reader = new SourceReader(source, 8192);
         reader.seek(2);
@@ -268,7 +271,8 @@ final class ImageHeaders {
      * @param source the input
      * @return the header
      */
-    private static Header gif(MediaSource source) throws IOException, InterruptedException {
+    private static Header gif(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
         var reader = new SourceReader(source, 64 * 1024);
         reader.seek(6);
@@ -349,7 +353,8 @@ final class ImageHeaders {
      *
      * @param reader the reader, at the first sub-block size
      */
-    private static void skipSubBlocks(SourceReader reader) throws IOException, InterruptedException {
+    private static void skipSubBlocks(SourceReader reader) throws IOException, MediaException.Malformed,
+            InterruptedException {
         while (reader.remaining() > 0) {
             var size = reader.u8();
             if (size == 0) {
@@ -365,7 +370,8 @@ final class ImageHeaders {
      * @param source the input
      * @return the header
      */
-    private static Header webp(MediaSource source) throws IOException, InterruptedException {
+    private static Header webp(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
         var result = new Header();
         var reader = new SourceReader(source, 64 * 1024);
         reader.seek(12);
@@ -438,7 +444,7 @@ final class ImageHeaders {
      * @param source the input
      * @return the header, whose frame count is the number of bitmap entries of an array
      */
-    private static Header bmp(MediaSource source) throws IOException, InterruptedException {
+    private static Header bmp(MediaSource source) throws IOException, MediaException.Malformed, InterruptedException {
         var reader = new SourceReader(source, 256);
         if (reader.u16le() != ('A' << 8 | 'B')) {
             return bmpEntry(reader, 0);
@@ -476,7 +482,8 @@ final class ImageHeaders {
      * @param start the offset of the bitmap's file header
      * @return the header
      */
-    private static Header bmpEntry(SourceReader reader, long start) throws IOException, InterruptedException {
+    private static Header bmpEntry(SourceReader reader, long start) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var result = new Header();
         reader.seek(start + 14);
         var headerSize = reader.u32le();
@@ -510,7 +517,8 @@ final class ImageHeaders {
      * @param source the input
      * @return the header
      */
-    private static Header tiff(MediaSource source) throws IOException, InterruptedException {
+    private static Header tiff(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
         var size = source.size();
         var head = new byte[TiffHeader.BIG_SIZE];
@@ -551,7 +559,8 @@ final class ImageHeaders {
      * @param ifd the first directory
      * @param result the header to fill
      */
-    private static void describe(Ifd ifd, Header result) throws IOException, InterruptedException {
+    private static void describe(Ifd ifd, Header result) throws IOException, MediaException.Malformed,
+            InterruptedException {
         for (var index = 0; index < ifd.count(); index++) {
             var tag = ifd.tag(index);
             if (tag == 338) {
@@ -584,7 +593,7 @@ final class ImageHeaders {
      * @param source the input
      * @return the header, whose frame count is the number of entries
      */
-    private static Header ico(MediaSource source) throws IOException, InterruptedException {
+    private static Header ico(MediaSource source) throws IOException, MediaException.Malformed, InterruptedException {
         var result = new Header();
         var reader = new SourceReader(source, 4096);
         reader.seek(4);
@@ -623,7 +632,8 @@ final class ImageHeaders {
      * @param length the size of the chunk data present
      * @return the values
      */
-    private static long[] dwords(SourceReader reader, long length) throws IOException, InterruptedException {
+    private static long[] dwords(SourceReader reader, long length) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var values = new long[(int) Math.min(MAX_STEPS, Math.max(0, length) / 4)];
         for (var i = 0; i < values.length; i++) {
             values[i] = reader.u32le();
@@ -644,7 +654,8 @@ final class ImageHeaders {
      * @param source the input
      * @return the header
      */
-    private static Header heif(MediaSource source) throws IOException, InterruptedException {
+    private static Header heif(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var result = new Header();
         var limits = MediaLimits.builder().maxBytes(MAX_BODY).build();
         var file = HeifFile.parse(source, limits, false);
@@ -725,7 +736,7 @@ final class ImageHeaders {
      * @return {@code true} for such a sample transform item
      */
     private static boolean isShownTransform(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.LimitExceeded, InterruptedException {
         if (!item.type().equals("sato") || item.references("thmb").length > 0 || depthOf(item.properties()) == 0
                 || !item.isLocated() || item.size() == 0 || item.size() > HeifSampleTransform.MAX_PAYLOAD) {
             return false;

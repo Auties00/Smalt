@@ -108,7 +108,7 @@ public record Loudness(boolean album, int eqSetId, int downmixId, int drcSetId, 
      * @param ludt the payload
      * @return the entries
      */
-    static List<Loudness> parseAll(BoxCursor ludt) {
+    static List<Loudness> parseAll(BoxCursor ludt) throws MediaException.Malformed {
         var entries = new ArrayList<Loudness>();
         while (ludt.hasBox()) {
             var box = ludt.nextBox();
@@ -135,7 +135,8 @@ public record Loudness(boolean album, int eqSetId, int downmixId, int drcSetId, 
      * @param entries the list the entries are added to
      * @throws MediaException.Malformed if the box is truncated
      */
-    private static void parseBase(BoxCursor box, boolean album, List<Loudness> entries) {
+    private static void parseBase(BoxCursor box, boolean album, List<Loudness> entries)
+            throws MediaException.Malformed {
         var version = box.fullBoxHeader() >>> 24;
         var count = version >= 1 ? box.u8() & 0x3F : 1;
         for (var index = 0; index < count; index++) {

@@ -315,7 +315,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void fill(int needed) throws IOException, InterruptedException {
+    private void fill(int needed) throws IOException, MediaException.Malformed, InterruptedException {
         if (!tryFill(needed)) {
             throw new MediaException.Malformed("unexpected end of input at offset " + position());
         }
@@ -329,7 +329,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u8() throws IOException, InterruptedException {
+    public int u8() throws IOException, MediaException.Malformed, InterruptedException {
         if (index >= bufferLength) {
             fill(1);
         }
@@ -344,7 +344,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u16be() throws IOException, InterruptedException {
+    public int u16be() throws IOException, MediaException.Malformed, InterruptedException {
         fill(2);
         var at = base + index;
         var value = ((data[at] & 0xFF) << 8) | (data[at + 1] & 0xFF);
@@ -360,7 +360,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u16le() throws IOException, InterruptedException {
+    public int u16le() throws IOException, MediaException.Malformed, InterruptedException {
         fill(2);
         var at = base + index;
         var value = (data[at] & 0xFF) | ((data[at + 1] & 0xFF) << 8);
@@ -376,7 +376,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u24be() throws IOException, InterruptedException {
+    public int u24be() throws IOException, MediaException.Malformed, InterruptedException {
         fill(3);
         var at = base + index;
         var value = ((data[at] & 0xFF) << 16) | ((data[at + 1] & 0xFF) << 8) | (data[at + 2] & 0xFF);
@@ -392,7 +392,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u24le() throws IOException, InterruptedException {
+    public int u24le() throws IOException, MediaException.Malformed, InterruptedException {
         fill(3);
         var at = base + index;
         var value = (data[at] & 0xFF) | ((data[at + 1] & 0xFF) << 8) | ((data[at + 2] & 0xFF) << 16);
@@ -408,7 +408,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long u32be() throws IOException, InterruptedException {
+    public long u32be() throws IOException, MediaException.Malformed, InterruptedException {
         fill(4);
         var at = base + index;
         var value = ((long) (data[at] & 0xFF) << 24) | ((data[at + 1] & 0xFF) << 16)
@@ -425,7 +425,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long u32le() throws IOException, InterruptedException {
+    public long u32le() throws IOException, MediaException.Malformed, InterruptedException {
         fill(4);
         var at = base + index;
         var value = (data[at] & 0xFF) | ((data[at + 1] & 0xFF) << 8)
@@ -442,7 +442,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int s32le() throws IOException, InterruptedException {
+    public int s32le() throws IOException, MediaException.Malformed, InterruptedException {
         return (int) u32le();
     }
 
@@ -454,7 +454,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long u64be() throws IOException, InterruptedException {
+    public long u64be() throws IOException, MediaException.Malformed, InterruptedException {
         return (u32be() << 32) | u32be();
     }
 
@@ -466,7 +466,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long u64le() throws IOException, InterruptedException {
+    public long u64le() throws IOException, MediaException.Malformed, InterruptedException {
         var low = u32le();
         return (u32le() << 32) | low;
     }
@@ -479,7 +479,7 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int fourCc() throws IOException, InterruptedException {
+    public int fourCc() throws IOException, MediaException.Malformed, InterruptedException {
         return (int) u32be();
     }
 
@@ -494,7 +494,8 @@ public final class SourceReader {
      * @throws MediaException.Malformed if the source ends first
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void readFully(byte[] target, int offset, int length) throws IOException, InterruptedException {
+    public void readFully(byte[] target, int offset, int length) throws IOException, MediaException.Malformed,
+            InterruptedException {
         Objects.checkFromIndexSize(offset, length, target.length);
         if (segment != null) {
             var position = position();
@@ -530,7 +531,8 @@ public final class SourceReader {
      * @throws MediaException.LimitExceeded if {@code length} exceeds {@code maxBytes}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] bytes(long length, long maxBytes) throws IOException, InterruptedException {
+    public byte[] bytes(long length, long maxBytes) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         if (length < 0) {
             throw new MediaException.Malformed("negative length " + length);
         }

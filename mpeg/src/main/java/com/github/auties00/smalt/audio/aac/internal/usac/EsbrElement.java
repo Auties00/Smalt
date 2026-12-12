@@ -69,7 +69,8 @@ final class EsbrElement {
      * @param independent the frame's {@code usacIndependencyFlag}
      * @throws MediaException.Malformed if the data is invalid
      */
-    void read(AacBitReader reader, boolean independent) {
+    void read(AacBitReader reader, boolean independent) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         var header = channels[0].frame.header;
         savedHeader.copyFrom(header);
         var savedPvcFrame = pvcFrame;
@@ -104,7 +105,8 @@ final class EsbrElement {
         }
     }
 
-    private void readData(AacBitReader reader, boolean independent) {
+    private void readData(AacBitReader reader, boolean independent) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         var first = channels[0];
         var header = first.frame.header;
         var reset = header.read(reader, config.sbrHeader(), independent, pvc != null, first.active);
@@ -144,7 +146,7 @@ final class EsbrElement {
     /**
      * Replaces the frame data of a lost frame with the concealment of the last frame's, before {@link #process}.
      */
-    void conceal() {
+    void conceal() throws MediaException.Malformed {
         if (pvcFrame) {
             channels[0].frame.concealPvc(pvc);
             return;
@@ -162,7 +164,8 @@ final class EsbrElement {
      * @param stereoConfigIndex the element's {@code stereoConfigIndex}
      * @param synthesize whether to synthesize the outputs; otherwise only the channels' QMF slots receive the frame
      */
-    void process(float[][] inputs, float[][] outputs, int stereoConfigIndex, boolean synthesize) {
+    void process(float[][] inputs, float[][] outputs, int stereoConfigIndex, boolean synthesize)
+            throws MediaException.Malformed {
         var active = !lfe && channels[0].active;
         if (active) {
             if (pvcFrame) {

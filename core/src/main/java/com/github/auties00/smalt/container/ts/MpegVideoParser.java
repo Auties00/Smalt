@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.MpegVideoHeaders;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.nal.NalUnits;
@@ -94,7 +95,7 @@ final class MpegVideoParser extends ElementaryParser {
     }
 
     @Override
-    void accept(Pes pes, TsClock clock, UnitSink sink) {
+    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         var dts = pes.dts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.dts(), true);
         var pts = pes.pts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.pts(), dts == TsClock.NONE);
         if (dts == TsClock.NONE) {
@@ -198,7 +199,7 @@ final class MpegVideoParser extends ElementaryParser {
      *
      * @param headers the sequence header with its extensions
      */
-    private void configure(byte[] headers) {
+    private void configure(byte[] headers) throws MediaException.Malformed, MediaException.LimitExceeded {
         var sequence = MpegVideoHeaders.find(headers);
         var builder = VideoTrack.builder()
                 .id(trackId())

@@ -82,7 +82,8 @@ public final class GifLzwEncoder {
      * @param out the datastream
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    public void encode(byte[] indices, int offset, int length, int minCodeSize, GifOutput out) {
+    public void encode(byte[] indices, int offset, int length, int minCodeSize, GifOutput out)
+            throws MediaException.CapacityExceeded {
         out.write(minCodeSize);
         packedSize = 0;
         bits = 0;
@@ -154,7 +155,7 @@ public final class GifLzwEncoder {
      * @param code the code value, below {@code 1 << width}
      * @param width the code width in bits
      */
-    private void emit(int code, int width) {
+    private void emit(int code, int width) throws MediaException.CapacityExceeded {
         bits |= (long) code << bitCount;
         bitCount += width;
         while (bitCount >= 8) {
@@ -170,7 +171,7 @@ public final class GifLzwEncoder {
      * @param value the byte, in its low 8 bits
      * @throws MediaException.CapacityExceeded if the packed codes would exceed the largest Java array
      */
-    private void put(int value) {
+    private void put(int value) throws MediaException.CapacityExceeded {
         if (packedSize == packed.length) {
             if (packed.length >= Integer.MAX_VALUE / 2) {
                 throw new MediaException.CapacityExceeded("compressed GIF image exceeds the largest Java array");

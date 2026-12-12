@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.video.FieldOrder;
 import java.io.IOException;
@@ -19,12 +20,15 @@ interface FrameSink {
      * @param duration the display duration, positive
      * @param scan how the rows of the picture are scanned in time
      */
-    void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException, InterruptedException;
+    void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException, MediaException.CapacityExceeded,
+            InterruptedException;
 
     /**
      * Receives the end of the stream, after which no frame arrives.
      *
      * @param end the end of the output timeline, at or after the end of the last frame received
      */
-    void finish(long end) throws IOException, InterruptedException;
+    void finish(long end) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException, InterruptedException;
 }

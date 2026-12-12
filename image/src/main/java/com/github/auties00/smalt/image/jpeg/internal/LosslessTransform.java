@@ -195,7 +195,7 @@ final class LosslessTransform {
      */
     LosslessTransform(Orientation transform, int sourceWidth, int sourceHeight, int[] samplingX, int[] samplingY,
                       int components, int[] crop, boolean exactWidth, boolean exactHeight, JpegFill fill,
-                      boolean perfect, boolean trim) {
+                      boolean perfect, boolean trim) throws MediaException.Unsupported.Feature {
         this.transform = transform;
         this.fill = fill;
         this.sourceWidth = sourceWidth;
@@ -486,7 +486,8 @@ final class LosslessTransform {
      *         {@link #blocksWide(int)} by {@link #blocksHigh(int)} blocks
      * @throws MediaException.LimitExceeded if the output planes exceed the limits
      */
-    CoefficientPlane[] execute(CoefficientPlane[] source, MediaLimits limits) {
+    CoefficientPlane[] execute(CoefficientPlane[] source, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var output = new CoefficientPlane[components];
         if (!workspace) {
             System.arraycopy(source, 0, output, 0, components);

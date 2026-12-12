@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.ChromaSiting;
@@ -381,7 +382,8 @@ final class FrameEncoder implements FilterTarget {
      * @param level the sequence level as {@code major * 4 + minor - 8}, the {@code seq_level_idx}
      * @param limits the allocation limits
      */
-    FrameEncoder(int width, int height, ColorInfo color, int level, MediaLimits limits) {
+    FrameEncoder(int width, int height, ColorInfo color, int level, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         this(width, height, color, level, 1, limits);
     }
 
@@ -395,7 +397,8 @@ final class FrameEncoder implements FilterTarget {
      * @param temporalLayers the number of temporal layers, 1 to 3
      * @param limits the allocation limits
      */
-    FrameEncoder(int width, int height, ColorInfo color, int level, int temporalLayers, MediaLimits limits) {
+    FrameEncoder(int width, int height, ColorInfo color, int level, int temporalLayers, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         this(width, height, sequenceHeader(width, height, color, level, temporalLayers, SequenceHeader.LAYOUT_I420,
                 8), limits);
     }
@@ -409,7 +412,7 @@ final class FrameEncoder implements FilterTarget {
      * @param seq the sequence header
      * @param limits the allocation limits
      */
-    FrameEncoder(int width, int height, SequenceHeader seq, MediaLimits limits) {
+    FrameEncoder(int width, int height, SequenceHeader seq, MediaLimits limits) throws MediaException.LimitExceeded {
         this(width, height, 8, seq, limits);
     }
 
@@ -424,7 +427,8 @@ final class FrameEncoder implements FilterTarget {
      * @param seq the sequence header
      * @param limits the allocation limits
      */
-    FrameEncoder(int upscaledWidth, int height, int superresDenominator, SequenceHeader seq, MediaLimits limits) {
+    FrameEncoder(int upscaledWidth, int height, int superresDenominator, SequenceHeader seq, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var width = codedWidth(upscaledWidth, superresDenominator);
         this.upscaledWidth = upscaledWidth;
         this.superresDenominator = superresDenominator;
@@ -442,6 +446,9 @@ final class FrameEncoder implements FilterTarget {
         this.bdMax = (1 << bitDepth) - 1;
         this.dsp = EncDsp.select(bitDepth);
         this.source = pool.obtain(width, height, layout, bitDepth);
+        if (upscaledWidth != width) {
+            Av1PicturePool.checkLimits(limits, upscaledWidth, height, layout);
+        }
         this.sbCols = (width + 63) >> 6;
         this.sbRows = (height + 63) >> 6;
         this.sbCdef = new int[sbCols * sbRows];
@@ -759,7 +766,7 @@ final class FrameEncoder implements FilterTarget {
             if (resampledFrom[slot] == pic && resampledRef[slot] != null) {
                 continue;
             }
-            var resampled = pool.obtain(width, height, layout, bitDepth);
+            var resampled = picture(width);
             EncoderBridge.resample(filterTask, resampled, pic, i);
             if (resampledRef[slot] == null) {
                 resampledRef[slot] = new RefFrame();
@@ -1193,7 +1200,7 @@ final class FrameEncoder implements FilterTarget {
             }
         } else {
             if (lastSource == null) {
-                lastSource = pool.obtain(width, height, layout, bitDepth);
+                lastSource = picture(width);
             }
             var current = source;
             source = lastSource;
@@ -1299,6 +1306,21 @@ final class FrameEncoder implements FilterTarget {
     }
 
     /**
+     * Obtains a picture of this encoder's height and of its coded or upscaled width, the geometries the
+     * constructor checked against the same limits.
+     *
+     * @param w the coded or the upscaled width
+     * @return the picture
+     */
+    private Av1Picture picture(int w) {
+        try {
+            return pool.obtain(w, height, layout, bitDepth);
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("the constructor checked this geometry against the same limits", exception);
+        }
+    }
+
+    /**
      * Ends the frame without coding it: the loaded source becomes the previous source.
      */
     void skip() {
@@ -1311,7 +1333,7 @@ final class FrameEncoder implements FilterTarget {
     private void swapSources() {
         var old = lastSource;
         lastSource = source;
-        source = old != null ? old : pool.obtain(width, height, layout, bitDepth);
+        source = old != null ? old : picture(width);
     }
 
     /**
@@ -2113,13 +2135,13 @@ final class FrameEncoder implements FilterTarget {
             f.gmvWarpAllowed[i] = false;
             f.refpoc[i] = inter ? refOrderHint[hdr.refidx[i]] : 0;
         }
-        var cur = pool.obtain(width, height, layout, bitDepth);
+        var cur = picture(width);
         cur.frameHdr = hdr;
         cur.seqHdr = seq;
         f.cur = cur;
         f.srCur = cur;
         if (upscaledWidth != width) {
-            var sr = pool.obtain(upscaledWidth, height, layout, bitDepth);
+            var sr = picture(upscaledWidth);
             sr.frameHdr = hdr;
             sr.seqHdr = seq;
             f.srCur = sr;
@@ -2163,7 +2185,7 @@ final class FrameEncoder implements FilterTarget {
             outCdf = new char[Cdf.SIZE];
         }
         f.outCdf = hdr.refreshContext ? outCdf : null;
-        EncoderBridge.initFrame(f, limits);
+        EncoderBridge.initFrame(f);
         var keyOrIntra = hdr.isKeyOrIntra();
         for (var n = 0; n < f.sb128w * hdr.tilingRows; n++) {
             f.a[n].reset(keyOrIntra);

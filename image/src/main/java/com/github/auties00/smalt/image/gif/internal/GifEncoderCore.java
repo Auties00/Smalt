@@ -238,7 +238,8 @@ public final class GifEncoderCore {
      * @throws MediaException.Unsupported if lossless coding is requested and the frame has
      *                                    translucent pixels or too many colors
      */
-    public void add(byte[] pixels, int stride, boolean hasAlpha, int delay) {
+    public void add(byte[] pixels, int stride, boolean hasAlpha, int delay) throws MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         classify(pixels, stride, hasAlpha, incoming);
         if (!hasPending) {
             swapIncoming();
@@ -265,7 +266,7 @@ public final class GifEncoderCore {
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      *                                    cannot be coded exactly
      */
-    public byte[] finish() {
+    public byte[] finish() throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         if (!hasPending) {
             throw new IllegalStateException("no frame was added");
         }
@@ -280,7 +281,7 @@ public final class GifEncoderCore {
      *
      * @param delay the delay of the incoming frame
      */
-    private void advance(int delay) {
+    private void advance(int delay) throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         var next = incoming;
         var previous = pending;
         var noneLeft = width;
@@ -427,7 +428,8 @@ public final class GifEncoderCore {
      *                 transparent one
      * @throws MediaException.Unsupported if lossless coding is requested and a pixel is translucent
      */
-    private void classify(byte[] pixels, int stride, boolean hasAlpha, int[] target) {
+    private void classify(byte[] pixels, int stride, boolean hasAlpha, int[] target)
+            throws MediaException.Unsupported.Feature {
         var threshold = hasAlpha ? options.alphaThreshold() : 0;
         var strict = hasAlpha && options.isLossless();
         for (var y = 0; y < height; y++) {
@@ -461,7 +463,7 @@ public final class GifEncoderCore {
      * @param last    whether no frame follows
      */
     private void write(int[] frame, int[] under, int x0, int y0, int x1, int y1, int dispose, int delay,
-                       boolean last) {
+                       boolean last) throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         var first = !started;
         if (first) {
             animated = !last;
@@ -632,7 +634,7 @@ public final class GifEncoderCore {
      * @param palette the palette to write
      * @param bits    the table bits
      */
-    private void writeTable(Palette palette, int bits) {
+    private void writeTable(Palette palette, int bits) throws MediaException.CapacityExceeded {
         var entries = 1 << bits;
         for (var i = 0; i < entries; i++) {
             var color = i < palette.size() ? palette.color(i) : 0;
@@ -646,7 +648,7 @@ public final class GifEncoderCore {
      * Writes the signature, the logical screen descriptor with the global color table, the
      * looping extension of an animation, and the ICC profile extension.
      */
-    private void writeHeader() {
+    private void writeHeader() throws MediaException.CapacityExceeded {
         started = true;
         out.write('G');
         out.write('I');

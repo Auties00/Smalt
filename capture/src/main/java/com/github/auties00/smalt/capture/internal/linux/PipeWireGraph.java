@@ -127,7 +127,7 @@ final class PipeWireGraph implements AutoCloseable {
     /**
      * Creates the loop.
      */
-    private PipeWireGraph() {
+    private PipeWireGraph() throws CaptureException.DeviceFailure {
         this.loop = PipeWire.loopNew("smalt-pipewire-camera");
         if (loop.equals(MemorySegment.NULL)) {
             throw new CaptureException.DeviceFailure("pw_thread_loop_new", "cannot create a PipeWire loop");
@@ -143,7 +143,7 @@ final class PipeWireGraph implements AutoCloseable {
      * @throws CaptureException.Unsupported if {@code libpipewire-0.3.so.0} is missing
      * @throws CaptureException if the connection fails or does not answer
      */
-    static PipeWireGraph open(int fd) {
+    static PipeWireGraph open(int fd) throws CaptureException.Unsupported, CaptureException.DeviceFailure {
         if (!PipeWire.graphAvailable()) {
             if (fd >= 0) {
                 new Posix().close(fd);
@@ -169,7 +169,7 @@ final class PipeWireGraph implements AutoCloseable {
      *
      * @return whether a daemon answered
      */
-    private boolean connect(int fd) {
+    private boolean connect(int fd) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var lookup = MethodHandles.lookup();
         try {
             var linker = Native.LINKER;
@@ -229,7 +229,7 @@ final class PipeWireGraph implements AutoCloseable {
      *
      * @throws CaptureException if the core fails or the daemon does not answer in time
      */
-    private void roundTrip() {
+    private void roundTrip() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var pending = PipeWire.sync(core);
         var deadline = System.nanoTime() + ROUND_TRIP_SECONDS * 1_000_000_000L;
         while (done != pending && error == null) {
@@ -266,7 +266,7 @@ final class PipeWireGraph implements AutoCloseable {
      * @return the parameters' pods, in native byte order and the node's order
      * @throws CaptureException if the node cannot be bound or the daemon does not answer
      */
-    List<byte[]> enumFormats(int node) {
+    List<byte[]> enumFormats(int node) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         PipeWire.lock(loop);
         try {
             var proxy = PipeWire.bindNode(registry, node);

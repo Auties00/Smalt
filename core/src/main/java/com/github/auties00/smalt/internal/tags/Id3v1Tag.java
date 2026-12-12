@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 
@@ -51,7 +52,7 @@ public final class Id3v1Tag {
      * @param offset the index of the tag's first byte
      * @return the non-empty fields as entries
      */
-    public static List<MediaTags.Entry> parse(byte[] data, int offset) {
+    public static List<MediaTags.Entry> parse(byte[] data, int offset) throws MediaException.Malformed {
         return parse(data, offset, null);
     }
 
@@ -66,7 +67,8 @@ public final class Id3v1Tag {
      * @param enhanced the 227 bytes of the enhanced block, or {@code null} without one
      * @return the non-empty fields as entries
      */
-    public static List<MediaTags.Entry> parse(byte[] data, int offset, byte[] enhanced) {
+    public static List<MediaTags.Entry> parse(byte[] data, int offset, byte[] enhanced)
+            throws MediaException.Malformed {
         var result = new ArrayList<MediaTags.Entry>();
         var extended = enhanced != null && isEnhanced(enhanced, 0);
         add(result, StandardTag.TITLE, extended ? joined(data, offset + 3, enhanced, 4) : text(data, offset + 3, 30));
@@ -182,7 +184,7 @@ public final class Id3v1Tag {
      * @param offset the index of the tag's first byte
      * @return the non-empty fields in tag order
      */
-    public static Map<String, String> fields(byte[] data, int offset) {
+    public static Map<String, String> fields(byte[] data, int offset) throws MediaException.Malformed {
         var fields = new LinkedHashMap<String, String>();
         for (var entry : parse(data, offset)) {
             var key = switch (StandardTag.fromName(entry.key()).orElseThrow()) {
@@ -249,7 +251,8 @@ public final class Id3v1Tag {
      * @param tag the standard tag the field stores
      * @param value the field text, trimmed; a blank value is ignored
      */
-    private static void add(List<MediaTags.Entry> result, StandardTag tag, String value) {
+    private static void add(List<MediaTags.Entry> result, StandardTag tag, String value)
+            throws MediaException.Malformed {
         if (!value.isBlank()) {
             result.add(TagEntries.entry(tag.key(), value));
         }

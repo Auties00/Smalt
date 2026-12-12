@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.Codec;
 
@@ -462,7 +463,7 @@ public enum OutputContainer {
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the sink cannot hold the
      *                                                               file
      */
-    Muxer createMuxer(MediaSink sink) throws IOException {
+    Muxer createMuxer(MediaSink sink) throws IOException, MediaException.Unsupported {
         return Containers.openMuxer(this, sink);
     }
 }

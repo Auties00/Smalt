@@ -132,7 +132,7 @@ final class AvFoundationControls extends NativeCameraControls {
     }
 
     @Override
-    protected State read(Capability capability) {
+    protected State read(Capability capability) throws CaptureException {
         return PlatformThreads.call(() -> switch (capability.control()) {
             case FOCUS -> new State(OptionalLong.empty(), ObjC.integer(device, FOCUS_MODE) != MODE_LOCKED);
             case EXPOSURE -> new State(OptionalLong.empty(), ObjC.integer(device, EXPOSURE_MODE) != MODE_LOCKED);
@@ -143,12 +143,12 @@ final class AvFoundationControls extends NativeCameraControls {
     }
 
     @Override
-    protected void write(Capability capability, long value) {
+    protected void write(Capability capability, long value) throws CaptureException {
         configure(() -> ObjC.callWithDouble(device, SET_ZOOM_FACTOR, value / (double) ZOOM_UNIT));
     }
 
     @Override
-    protected void writeAutomatic(Capability capability, boolean automatic) {
+    protected void writeAutomatic(Capability capability, boolean automatic) throws CaptureException {
         var mode = automatic ? MODE_CONTINUOUS : MODE_LOCKED;
         var setter = switch (capability.control()) {
             case FOCUS -> SET_FOCUS_MODE;
@@ -164,7 +164,7 @@ final class AvFoundationControls extends NativeCameraControls {
      *
      * @throws CaptureException if the device cannot be locked
      */
-    private void configure(Runnable change) {
+    private void configure(Runnable change) throws CaptureException {
         PlatformThreads.call(() -> {
             try (var arena = Arena.ofConfined()) {
                 var error = arena.allocate(ADDRESS);

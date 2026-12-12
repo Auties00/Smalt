@@ -515,7 +515,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @return the NAL unit length prefix size of the packets, or 0 for Annex B packets
      * @throws MediaException.Malformed if the configuration record is corrupt
      */
-    private int loadConfiguration(byte[] config) {
+    private int loadConfiguration(byte[] config) throws MediaException {
         if (config == null || config.length == 0) {
             return 0;
         }
@@ -608,7 +608,8 @@ public final class HevcDecoder implements VideoDecoder {
      *
      * @return whether there was anything to convert
      */
-    private boolean convertNext() {
+    private boolean convertNext() throws MediaException.Unsupported, MediaException.Malformed,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var picture = engine.next();
         if (picture != null) {
             convert(picture);
@@ -676,7 +677,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @param data the packet payload
      * @throws MediaException.Malformed if a length prefix runs past the end of the packet
      */
-    private void feedLengthPrefixed(byte[] data) {
+    private void feedLengthPrefixed(byte[] data) throws MediaException {
         var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, engine::decodeNal);
         if (broken < data.length) {
             if (broken + lengthSize > data.length) {
@@ -715,7 +716,8 @@ public final class HevcDecoder implements VideoDecoder {
      *
      * @param frame the engine's picture
      */
-    private void convert(HevcFrame frame) {
+    private void convert(HevcFrame frame) throws MediaException.Unsupported, MediaException.Malformed,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var layer = layerOutput(frame.layerId);
         var sps = frame.sps;
         window(sps);
@@ -859,7 +861,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @param depth the bit depth of the output picture: 8, or the depth of a {@link Yuv16Picture}
      * @return whether the frame has an alpha plane
      */
-    private boolean prepareAlpha(LayerOutput layer, HevcFrame frame, int width, int height, int depth) {
+    private boolean prepareAlpha(LayerOutput layer, HevcFrame frame, int width, int height, int depth)
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                   MediaException.CapacityExceeded {
         var alpha = frame.alpha;
         if (alpha == null) {
             if (frame.newSequence) {
@@ -1165,7 +1169,8 @@ public final class HevcDecoder implements VideoDecoder {
      */
     private void convertField(LayerOutput layer, HevcFrame frame, Source source, boolean keyframe,
                               DisplaySei.FramePackingMessage packing, DisplaySei.OrientationMessage orientation,
-                              FrameSideData viewing, FrameSideData metadata, VideoLayer view, boolean hasAlpha) {
+                              FrameSideData viewing, FrameSideData metadata, VideoLayer view, boolean hasAlpha)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var sps = frame.sps;
         var picStruct = frame.picStruct;
         var parity = switch (picStruct) {
@@ -1234,7 +1239,8 @@ public final class HevcDecoder implements VideoDecoder {
      * @param picture the woven frame
      * @return the picture to output
      */
-    private static Picture finish(LayerOutput layer, Picture picture) {
+    private static Picture finish(LayerOutput layer, Picture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var alpha = switch (picture) {
             case YuvPicture yuv -> yuv.hasAlpha();
             case Yuv16Picture yuv -> yuv.alpha() != null;
@@ -1259,7 +1265,8 @@ public final class HevcDecoder implements VideoDecoder {
      *
      * @param layer the output state of the layer
      */
-    private void releaseHeldField(LayerOutput layer) {
+    private void releaseHeldField(LayerOutput layer) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var frame = layer.held;
         if (frame == null) {
             return;

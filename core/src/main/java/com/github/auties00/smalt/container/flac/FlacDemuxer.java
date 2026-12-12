@@ -292,7 +292,8 @@ public final class FlacDemuxer implements Demuxer {
         this(source, options.limits());
     }
 
-    private FlacDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private FlacDemuxer(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         this.current = new FlacFrameHeader();
@@ -427,7 +428,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private long readMetadata(long position, ByteArrayOutputStream blocks, Map<String, String> tags)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var first = true;
         var header = new byte[4];
         while (true) {
@@ -632,7 +633,8 @@ public final class FlacDemuxer implements Demuxer {
      * @param limit the offset the frame must start before
      * @return the frame offset, or {@code -1} when no frame starts in the range
      */
-    private long locateFrame(long from, long limit) throws IOException, InterruptedException {
+    private long locateFrame(long from, long limit) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         moveBuffer(from);
         var syncSecond = current.variableBlocking() ? (byte) 0xF9 : (byte) 0xF8;
         var bound = Math.min(limit, audioEnd);
@@ -669,7 +671,7 @@ public final class FlacDemuxer implements Demuxer {
      * @param blocks the marker followed by the kept blocks
      * @return the stream parameters
      */
-    private static FlacStreamInfo streamInfoOf(byte[] blocks) {
+    private static FlacStreamInfo streamInfoOf(byte[] blocks) throws MediaException.Malformed {
         return FlacStreamInfo.parse(blocks, 8);
     }
 
@@ -697,7 +699,7 @@ public final class FlacDemuxer implements Demuxer {
      * @param info the stream parameters
      * @throws MediaException.Malformed if the sample rate, channel count or sample size differs
      */
-    private void checkFirstFrame(FlacStreamInfo info) {
+    private void checkFirstFrame(FlacStreamInfo info) throws MediaException.Malformed {
         var rate = current.sampleRate() == 0 ? info.sampleRate() : current.sampleRate();
         var bits = current.bitsPerSample() == 0 ? info.bitsPerSample() : current.bitsPerSample();
         if (rate != info.sampleRate() || current.channels() != info.channels() || bits != info.bitsPerSample()) {
@@ -718,7 +720,8 @@ public final class FlacDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no frame is found within the search window
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long findFirstFrame(long position) throws IOException, InterruptedException {
+    private long findFirstFrame(long position) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var limit = Math.min(audioEnd, position + FIRST_FRAME_SEARCH);
         for (var p = position; p < limit; p++) {
             discardBefore(p);
@@ -744,7 +747,8 @@ public final class FlacDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the audio
      */
-    private Packet nextFrame() throws IOException, InterruptedException {
+    private Packet nextFrame() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         if (!hasFrame) {
             return null;
         }
@@ -809,7 +813,8 @@ public final class FlacDemuxer implements Demuxer {
      * continues past it
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long scanFrame(boolean strict) throws IOException, InterruptedException {
+    private long scanFrame(boolean strict) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var syncSecond = (byte) (current.variableBlocking() ? 0xF9 : 0xF8);
         var bound = maximumFrameSize();
         var limit = frameStart + bound;
@@ -981,7 +986,8 @@ public final class FlacDemuxer implements Demuxer {
      * @param target receives the header
      * @return {@code true} when a valid header starts there
      */
-    private boolean parseAt(long position, FlacFrameHeader target) throws IOException, InterruptedException {
+    private boolean parseAt(long position, FlacFrameHeader target) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var available = ensure(position, FlacFrameHeader.MAX_SIZE);
         if (available < 6) {
             return false;
@@ -1008,7 +1014,8 @@ public final class FlacDemuxer implements Demuxer {
      * @param length the number of bytes wanted
      * @return the number of bytes available from {@code position}, at most {@code length}
      */
-    private int ensure(long position, int length) throws IOException, InterruptedException {
+    private int ensure(long position, int length) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         while (bufferStart + bufferLength < position + length && fill()) {
             continue;
         }
@@ -1020,7 +1027,8 @@ public final class FlacDemuxer implements Demuxer {
      *
      * @return {@code false} when the audio has ended
      */
-    private boolean fill() throws IOException, InterruptedException {
+    private boolean fill() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var bufferEnd = bufferStart + bufferLength;
         if (bufferEnd >= audioEnd) {
             return false;

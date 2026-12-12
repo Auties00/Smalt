@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -388,7 +389,8 @@ final class PictureOps {
      * @param picture the picture, of the coded size the operations were planned for
      * @return the processed picture, which is {@code picture} itself when no operation changes it
      */
-    Picture apply(Picture picture) {
+    Picture apply(Picture picture) throws MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         var result = picture;
         if (crop != null) {
             result = ImageOps.crop(result, crop.x(), crop.y(), crop.width(), crop.height());

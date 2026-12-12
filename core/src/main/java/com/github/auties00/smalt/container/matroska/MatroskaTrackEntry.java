@@ -368,7 +368,8 @@ final class MatroskaTrackEntry {
      * @throws MediaException.Malformed if a child element is corrupt
      * @throws MediaException.Unsupported if the track is encrypted or uses an unsupported compression
      */
-    static MatroskaTrackEntry parse(EbmlCursor entry, MediaLimits limits) {
+    static MatroskaTrackEntry parse(EbmlCursor entry, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var track = new MatroskaTrackEntry();
         while (entry.hasMore()) {
             var element = entry.next();
@@ -418,7 +419,7 @@ final class MatroskaTrackEntry {
      *
      * @param mapping the element data
      */
-    private void parseMapping(EbmlCursor mapping) {
+    private void parseMapping(EbmlCursor mapping) throws MediaException.Malformed {
         var type = 0L;
         byte[] extra = null;
         while (mapping.hasMore()) {
@@ -440,7 +441,7 @@ final class MatroskaTrackEntry {
      *
      * @param video the element data
      */
-    private void parseVideo(EbmlCursor video) {
+    private void parseVideo(EbmlCursor video) throws MediaException.Malformed {
         while (video.hasMore()) {
             var element = video.next();
             var body = element.payload();
@@ -477,7 +478,7 @@ final class MatroskaTrackEntry {
      *
      * @param projection the element data
      */
-    private void parseProjection(EbmlCursor projection) {
+    private void parseProjection(EbmlCursor projection) throws MediaException.Malformed {
         var type = 0L;
         byte[] payload = null;
         var yaw = 0.0;
@@ -598,7 +599,7 @@ final class MatroskaTrackEntry {
      * @param color the element data
      * @return the color description
      */
-    private static ColorInfo parseColor(EbmlCursor color) {
+    private static ColorInfo parseColor(EbmlCursor color) throws MediaException.Malformed {
         var matrix = 2L;
         var range = 0L;
         var transfer = 2L;
@@ -666,7 +667,7 @@ final class MatroskaTrackEntry {
      * @param metadata the element data
      * @return the mastering display, or {@code null} when an element is missing, malformed or out of range
      */
-    private static MasteringDisplay parseMastering(EbmlCursor metadata) {
+    private static MasteringDisplay parseMastering(EbmlCursor metadata) throws MediaException.Malformed {
         var values = new double[10];
         Arrays.fill(values, Double.NaN);
         while (metadata.hasMore()) {
@@ -705,7 +706,7 @@ final class MatroskaTrackEntry {
      *
      * @param audio the element data
      */
-    private void parseAudio(EbmlCursor audio) {
+    private void parseAudio(EbmlCursor audio) throws MediaException.Malformed {
         while (audio.hasMore()) {
             var element = audio.next();
             var body = element.payload();
@@ -727,7 +728,7 @@ final class MatroskaTrackEntry {
      *
      * @param operation the element data
      */
-    private void parseOperation(EbmlCursor operation) {
+    private void parseOperation(EbmlCursor operation) throws MediaException.Malformed {
         while (operation.hasMore()) {
             var element = operation.next();
             var body = element.payload();
@@ -797,7 +798,8 @@ final class MatroskaTrackEntry {
      *
      * @param encodings the element data
      */
-    private void parseEncodings(EbmlCursor encodings) {
+    private void parseEncodings(EbmlCursor encodings)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var result = new ArrayList<ContentEncoding>();
         while (encodings.hasMore()) {
             var element = encodings.next();
@@ -830,7 +832,8 @@ final class MatroskaTrackEntry {
      * @param limits the limits bounding decoded sizes
      * @return the frame
      */
-    byte[] decodeFrame(byte[] data, int offset, int length, MediaLimits limits) {
+    byte[] decodeFrame(byte[] data, int offset, int length, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.MissingKey, MediaException.LimitExceeded {
         var result = Arrays.copyOfRange(data, offset, offset + length);
         for (var encoding : encodings) {
             if (encoding.encrypts()) {
@@ -877,7 +880,8 @@ final class MatroskaTrackEntry {
      * @throws MediaException.Malformed if the frame is truncated or its partitions are out of order
      * @throws MediaException.MissingKey if the keys do not know the frame's key
      */
-    private byte[] decrypt(byte[] frame, ContentEncoding encoding) {
+    private byte[] decrypt(byte[] frame, ContentEncoding encoding) throws MediaException.Malformed,
+            MediaException.MissingKey {
         if (frame.length == 0) {
             throw new MediaException.Malformed("an encrypted track holds an empty frame");
         }
@@ -930,7 +934,7 @@ final class MatroskaTrackEntry {
      * @throws IllegalStateException if the key the keys return is not 16 bytes long
      * @throws MediaException.MissingKey if the keys do not know the key
      */
-    private CencCipher cipher(ContentEncoding encoding) {
+    private CencCipher cipher(ContentEncoding encoding) throws MediaException.MissingKey {
         if (cipher == null) {
             var key = keys.find(encoding.keyId().clone()).orElseThrow(() -> new MediaException.MissingKey(
                     encoding.keyId(), "no decryption key for key ID " + HexFormat.of().formatHex(encoding.keyId())));
@@ -966,7 +970,8 @@ final class MatroskaTrackEntry {
      * @param limits the limits bounding dimensions and channel counts
      * @return the track
      */
-    Track toTrack(Rational segmentBase, double segmentDuration, MediaLimits limits) {
+    Track toTrack(Rational segmentBase, double segmentDuration, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var id = (int) number;
         var code = languageBcp47 != null ? Languages.bibliographicCode(languageBcp47) : language;
         var lang = code.isEmpty() || code.equals("und") ? Optional.<String>empty() : Optional.of(code);
@@ -1214,7 +1219,7 @@ final class MatroskaTrackEntry {
      * @param channels the channel count of the track entry
      * @return the layout
      */
-    private ChannelLayout audioLayout(Codec codec, byte[] config, int channels) {
+    private ChannelLayout audioLayout(Codec codec, byte[] config, int channels) throws MediaException.Malformed {
         if (codec == Codec.OPUS && config != null && config.length > OpusHeader.BASE_SIZE
                 && (config[9] & 0xFF) == channels) {
             var ambisonic = OpusHeader.ambisonicLayout(channels, config[18] & 0xFF);
@@ -1518,7 +1523,7 @@ final class MatroskaTrackEntry {
      *
      * @return the codec
      */
-    private Codec audioFromWaveFormat() {
+    private Codec audioFromWaveFormat() throws MediaException.Malformed {
         if (codecPrivate == null || codecPrivate.length < 16) {
             return Codec.UNKNOWN_AUDIO;
         }

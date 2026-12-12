@@ -197,7 +197,7 @@ final class JpegFile implements ImageFile {
      * segment is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    JpegFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    JpegFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -344,7 +344,7 @@ final class JpegFile implements ImageFile {
      * @param instance the box instance number
      * @return the segments, marker included
      */
-    private static List<byte[]> jumbfSegments(byte[] box, int instance) {
+    private static List<byte[]> jumbfSegments(byte[] box, int instance) throws MediaException.CapacityExceeded {
         var header = ByteArrays.u32be(box, 0) == 1 ? 16 : 8;
         var result = new ArrayList<byte[]>();
         var sequence = 1L;
@@ -434,7 +434,7 @@ final class JpegFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() {
+    public ImageMetadata metadata() throws MediaException {
         byte[] exif = null;
         byte[] xmpBytes = null;
         var extended = new ArrayList<byte[]>();
@@ -483,7 +483,8 @@ final class JpegFile implements ImageFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public EditPlan plan(Resolved target) throws IOException, InterruptedException {
+    public EditPlan plan(Resolved target) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded, InterruptedException {
         if (scanStart >= source.size()) {
             throw new MediaException.Malformed("JPEG file ends before its image data");
         }
@@ -593,7 +594,7 @@ final class JpegFile implements ImageFile {
      * @return the segments, empty when nothing remains
      * @throws MediaException.CapacityExceeded if the resources exceed one segment
      */
-    private List<byte[]> photoshopSegments(Resolved target) {
+    private List<byte[]> photoshopSegments(Resolved target) throws MediaException.CapacityExceeded {
         var resources = new ArrayList<PhotoshopResources.Resource>();
         for (var segment : segments) {
             if (segment.kind() == Kind.PHOTOSHOP) {
@@ -642,7 +643,8 @@ final class JpegFile implements ImageFile {
      * @return the segment, marker included
      * @throws MediaException.CapacityExceeded if the payload exceeds a segment
      */
-    static byte[] segment(int marker, byte[] prefix, byte[] data, int offset, int length) {
+    static byte[] segment(int marker, byte[] prefix, byte[] data, int offset, int length)
+            throws MediaException.CapacityExceeded {
         var payload = prefix.length + length;
         if (payload > MAX_PAYLOAD) {
             throw new MediaException.CapacityExceeded("JPEG segment payload of " + payload + " bytes exceeds " + MAX_PAYLOAD);
@@ -664,7 +666,8 @@ final class JpegFile implements ImageFile {
      * @param pieces the output pieces, the MPF segment being a copied range
      * @param index the index of the MPF piece
      */
-    private void patchMultiPicture(List<Piece> pieces, int index) throws IOException, InterruptedException {
+    private void patchMultiPicture(List<Piece> pieces, int index) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var range = (Copy) pieces.get(index);
         var after = 0L;
         for (var i = index + 1; i < pieces.size(); i++) {

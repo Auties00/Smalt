@@ -477,7 +477,8 @@ public final class HeifUncompressed {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
     public static HeifComponents decode(String name, byte[] payload, HeifItem item, int width, int height,
-                                        MediaLimits limits) {
+                                        MediaLimits limits) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded {
         var decoder = prepare(name, "uncompressed item " + item.id(), item.properties(), width, height, limits);
         try {
             return decoder.decodeFrame(payload, limits);
@@ -500,7 +501,8 @@ public final class HeifUncompressed {
      * @throws MediaException.Unsupported if the layout uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public static HeifUncompressed forTrack(String name, byte[] boxes, int width, int height, MediaLimits limits) {
+    public static HeifUncompressed forTrack(String name, byte[] boxes, int width, int height, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var properties = new ArrayList<HeifProperty>();
         var cursor = BoxCursor.of(boxes, FourCc.of("uncv"));
         while (cursor.hasBox()) {
@@ -522,7 +524,7 @@ public final class HeifUncompressed {
      * @param boxes the boxes of the sample entry, each whole with its header
      * @throws MediaException.Malformed if the configuration is not well formed
      */
-    public static void checkTrackConfig(String name, byte[] boxes) {
+    public static void checkTrackConfig(String name, byte[] boxes) throws MediaException.Malformed {
         var properties = new ArrayList<HeifProperty>();
         var cursor = BoxCursor.of(boxes, FourCc.of("uncv"));
         while (cursor.hasBox()) {
@@ -571,7 +573,8 @@ public final class HeifUncompressed {
      * @return the decoder
      */
     private static HeifUncompressed prepare(String name, String subject, List<HeifProperty> properties, int width,
-                                            int height, MediaLimits limits) {
+                                            int height, MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var config = find(properties, HeifProperty.UncompressedConfiguration.class);
         if (config == null) {
             for (var property : properties) {
@@ -686,7 +689,8 @@ public final class HeifUncompressed {
      * palette index has no entry
      * @throws MediaException.LimitExceeded if the decompressed data exceeds the limits
      */
-    public HeifComponents decodeFrame(byte[] payload, MediaLimits limits) {
+    public HeifComponents decodeFrame(byte[] payload, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         decompress(payload, limits);
         traverse();
         return components;
@@ -695,7 +699,7 @@ public final class HeifUncompressed {
     /**
      * {@return the bytes the layout reads from one frame, after decompression}
      */
-    public long frameBytes() {
+    public long frameBytes() throws MediaException.Malformed {
         if (frameBytes < 0) {
             measure();
         }
@@ -705,7 +709,7 @@ public final class HeifUncompressed {
     /**
      * Walks the layout without data, setting {@link #frameBytes}.
      */
-    private void measure() {
+    private void measure() throws MediaException.Malformed {
         measuring = true;
         data = null;
         limit = Long.MAX_VALUE;
@@ -739,7 +743,8 @@ public final class HeifUncompressed {
      * IEEE 754 defines
      * @throws MediaException.Unsupported if the format is reserved
      */
-    private static void checkFormat(String name, String what, int format, int depth) {
+    private static void checkFormat(String name, String what, int format, int depth)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         switch (format) {
             case UNSIGNED, SIGNED -> {
             }
@@ -770,7 +775,7 @@ public final class HeifUncompressed {
      * component the definition lacks
      */
     private static void checkPattern(String name, String subject, List<HeifProperty> properties,
-                                     HeifProperty.ComponentDefinition definition) {
+                                     HeifProperty.ComponentDefinition definition) throws MediaException.Malformed {
         var pattern = find(properties, HeifProperty.ComponentPattern.class);
         if (pattern == null) {
             throw new MediaException.Malformed(name + ": filter array " + subject + " has no cpat property");
@@ -795,7 +800,8 @@ public final class HeifUncompressed {
      * @param payload the frame data as stored
      * @param limits the bound of the decompressed size
      */
-    private void decompress(byte[] payload, MediaLimits limits) {
+    private void decompress(byte[] payload, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (compression == null) {
             data = payload;
             limit = payload.length;
@@ -841,7 +847,8 @@ public final class HeifUncompressed {
      * @param payload the frame data as stored
      * @param limits the bound of the decompressed size
      */
-    private void inflateFrame(String kind, byte[] payload, MediaLimits limits) {
+    private void inflateFrame(String kind, byte[] payload, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (inflater == null) {
             inflater = new Inflater(kind.equals("defl"));
         } else {
@@ -880,7 +887,8 @@ public final class HeifUncompressed {
      * @throws MediaException.LimitExceeded if the decompressed data exceeds {@link MediaLimits#maxBytes()}
      * @throws DataFormatException if the excess data is corrupt
      */
-    private void discardExcess(long size, MediaLimits limits) throws DataFormatException {
+    private void discardExcess(long size, MediaLimits limits) throws MediaException.LimitExceeded,
+            MediaException.Malformed, DataFormatException {
         var total = size;
         if (total > limits.maxBytes()) {
             throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, total, limits.maxBytes(), name + ": the compressed data of " + subject
@@ -912,7 +920,8 @@ public final class HeifUncompressed {
      * @param maxBytes the largest output accepted
      * @return the decompressed bytes
      */
-    private byte[] decompress(String kind, byte[] payload, int offset, int length, long maxBytes) {
+    private byte[] decompress(String kind, byte[] payload, int offset, int length, long maxBytes)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         if (kind.equals("brot")) {
             return BrotliDecoder.decompress(payload, offset, length, Math.max(0, maxBytes));
         }
@@ -957,7 +966,8 @@ public final class HeifUncompressed {
      * @param definition the component definition the palette refers to
      * @param limits the bound of the converted palette
      */
-    private void palette(List<HeifProperty> properties, HeifProperty.ComponentDefinition definition, MediaLimits limits) {
+    private void palette(List<HeifProperty> properties, HeifProperty.ComponentDefinition definition, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var indexed = false;
         for (var type : types) {
             indexed |= type == PALETTE;
@@ -1043,7 +1053,7 @@ public final class HeifUncompressed {
     /**
      * Checks that the tiles divide the image and that the interleaving suits the sampling.
      */
-    private void validate() {
+    private void validate() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var columns = config.tileColumns();
         var rows = config.tileRows();
         if (columns > width || rows > height || width % columns != 0 || height % rows != 0) {
@@ -1082,7 +1092,7 @@ public final class HeifUncompressed {
     /**
      * Reads every tile of the frame in {@link #data} into the planes.
      */
-    private void traverse() {
+    private void traverse() throws MediaException.Malformed {
         pos = 0;
         bit = 0;
         blockEnd = 0;
@@ -1128,7 +1138,7 @@ public final class HeifUncompressed {
      *
      * @param limits the bound of the allocation
      */
-    private void allocate(MediaLimits limits) {
+    private void allocate(MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
         for (var i = 0; i < types.length; i++) {
             var type = types[i];
             if (decoded(type) && fullResolution[type]) {
@@ -1199,7 +1209,7 @@ public final class HeifUncompressed {
      * @param tileWidth the tile width in luma samples
      * @param tileHeight the tile height in luma samples
      */
-    private void componentPlane(int c, int x0, int y0, int tileWidth, int tileHeight) {
+    private void componentPlane(int c, int x0, int y0, int tileWidth, int tileHeight) throws MediaException.Malformed {
         var chroma = isChroma(types[c]);
         var w = chroma ? ceil(tileWidth, sx) : tileWidth;
         var h = chroma ? ceil(tileHeight, sy) : tileHeight;
@@ -1224,7 +1234,7 @@ public final class HeifUncompressed {
      * @param tileWidth the tile width
      * @param tileHeight the tile height
      */
-    private void pixels(int x0, int y0, int tileWidth, int tileHeight) {
+    private void pixels(int x0, int y0, int tileWidth, int tileHeight) throws MediaException.Malformed {
         var count = types.length;
         var pixelSize = config.pixelSize();
         for (var row = 0; row < tileHeight; row++) {
@@ -1262,7 +1272,7 @@ public final class HeifUncompressed {
      * @param tileWidth the tile width
      * @param tileHeight the tile height
      */
-    private void mixed(int x0, int y0, int tileWidth, int tileHeight) {
+    private void mixed(int x0, int y0, int tileWidth, int tileHeight) throws MediaException.Malformed {
         var chromaDone = false;
         for (var c = 0; c < types.length; c++) {
             if (!isChroma(types[c])) {
@@ -1299,7 +1309,7 @@ public final class HeifUncompressed {
      * @param tileWidth the tile width
      * @param tileHeight the tile height
      */
-    private void rows(int x0, int y0, int tileWidth, int tileHeight) {
+    private void rows(int x0, int y0, int tileWidth, int tileHeight) throws MediaException.Malformed {
         for (var row = 0; row < tileHeight; row++) {
             for (var c = 0; c < types.length; c++) {
                 var chroma = isChroma(types[c]);
@@ -1330,7 +1340,7 @@ public final class HeifUncompressed {
      * @param tileWidth the tile width
      * @param tileHeight the tile height
      */
-    private void multiY(int x0, int y0, int tileWidth, int tileHeight) {
+    private void multiY(int x0, int y0, int tileWidth, int tileHeight) throws MediaException.Malformed {
         var lumaIndex = new int[types.length];
         var lumaCount = 0;
         for (var c = 0; c < types.length; c++) {
@@ -1391,7 +1401,7 @@ public final class HeifUncompressed {
      * @param x the column in the component's plane, or -1 to discard the value
      * @param y the row in the component's plane
      */
-    private void readStore(int c, int x, int y) {
+    private void readStore(int c, int x, int y) throws MediaException.Malformed {
         var type = types[c];
         readRaw(c);
         if (x < 0 || measuring) {
@@ -1477,7 +1487,7 @@ public final class HeifUncompressed {
      * @param size the region size
      * @param what the region, for messages
      */
-    private void padTo(long start, long size, String what) {
+    private void padTo(long start, long size, String what) throws MediaException.Malformed {
         if (pos - start > size) {
             throw new MediaException.Malformed(name + ": the components of a " + what + " take " + (pos - start)
                     + " bytes, more than its " + size);
@@ -1490,7 +1500,7 @@ public final class HeifUncompressed {
      *
      * @param c the component of the layout the value belongs to
      */
-    private void readRaw(int c) {
+    private void readRaw(int c) throws MediaException.Malformed {
         var depth = depths[c];
         if (config.blockSize() != 0) {
             readBlock(depth);
@@ -1519,7 +1529,7 @@ public final class HeifUncompressed {
      * @param littleEndian whether the least significant byte comes first
      * @return the 64 least significant bits of the integer
      */
-    private long readBytes(int count, boolean littleEndian) {
+    private long readBytes(int count, boolean littleEndian) throws MediaException.Malformed {
         require(count);
         if (measuring) {
             pos += count;
@@ -1555,7 +1565,7 @@ public final class HeifUncompressed {
      *
      * @param count the number of bits, from 1 to 256
      */
-    private void readBits(int count) {
+    private void readBits(int count) throws MediaException.Malformed {
         if (measuring) {
             var end = bit + count;
             pos += end >> 3;
@@ -1637,7 +1647,7 @@ public final class HeifUncompressed {
      *
      * @param depth the bits of the value
      */
-    private void readBlock(int depth) {
+    private void readBlock(int depth) throws MediaException.Malformed {
         if (segmentIndex >= blockEnd) {
             startBlock();
         }
@@ -1671,7 +1681,7 @@ public final class HeifUncompressed {
     /**
      * Reads the next block and determines which values of the segment it holds.
      */
-    private void startBlock() {
+    private void startBlock() throws MediaException.Malformed {
         if (bit != 0) {
             bit = 0;
             pos++;
@@ -1711,7 +1721,7 @@ public final class HeifUncompressed {
      * @param count the number of bytes needed at the position
      * @throws MediaException.Malformed if the data ends before them
      */
-    private void require(int count) {
+    private void require(int count) throws MediaException.Malformed {
         if (pos + count > limit) {
             throw new MediaException.Malformed(name + ": the uncompressed data is shorter than its layout ("
                     + limit + " bytes)");

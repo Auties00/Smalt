@@ -158,7 +158,8 @@ final class SvcMotion {
      * @param fieldMb the {@code fieldMbFlag} of the current macroblock
      */
     void predictInterLayer(SvcRepresentation rep, SvcLayer ref, int mbAddr, int sliceType, boolean tcoeffPrediction,
-                           boolean direct8x8Inference, SvcPicture[][] lists, boolean fieldMb) {
+                           boolean direct8x8Inference, SvcPicture[][] lists, boolean fieldMb)
+            throws MediaException.Malformed {
         var restricted = rep.restrictedSpatialResolutionChange;
         var allIntra = true;
         for (var y = 0; y < 4; y++) {
