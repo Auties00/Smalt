@@ -19,7 +19,7 @@ import java.util.OptionalInt;
  *
  * <p>This sealed type is closed: new subtypes come only in a major release.
  */
-public abstract sealed class CaptureException extends RuntimeException
+public abstract sealed class CaptureException extends Exception
         permits CaptureException.DeviceUnavailable, CaptureException.DeviceBusy, CaptureException.AccessDenied,
         CaptureException.Unsupported, CaptureException.DeviceFailure {
     /**

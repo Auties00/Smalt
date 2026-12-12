@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -139,6 +140,8 @@ class WaylandLiveTest {
                         return true;
                     } catch (InterruptedException exception) {
                         throw new IllegalStateException(exception);
+                    } catch (CaptureException exception) {
+                        throw new CompletionException(exception);
                     }
                 });
                 Thread.sleep(300);

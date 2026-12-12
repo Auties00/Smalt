@@ -163,6 +163,8 @@ class CoreAudioHogLiveTest {
                     }
                 } catch (InterruptedException exception) {
                     // stopped
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
                 }
             });
             try {

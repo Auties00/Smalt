@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -92,6 +93,8 @@ class SessionTest {
                         return exchange.take();
                     } catch (InterruptedException exception) {
                         throw new IllegalStateException(exception);
+                    } catch (CaptureException exception) {
+                        throw new CompletionException(exception);
                     }
                 });
                 waiting.await();
@@ -269,6 +272,8 @@ class SessionTest {
                         return session.read();
                     } catch (InterruptedException exception) {
                         throw new IllegalStateException(exception);
+                    } catch (CaptureException exception) {
+                        throw new CompletionException(exception);
                     }
                 });
                 Thread.sleep(50);
@@ -295,6 +300,8 @@ class SessionTest {
                         return session.read();
                     } catch (InterruptedException exception) {
                         throw new IllegalStateException(exception);
+                    } catch (CaptureException exception) {
+                        throw new CompletionException(exception);
                     }
                 });
                 while (grabber.grabs.get() == 0) {

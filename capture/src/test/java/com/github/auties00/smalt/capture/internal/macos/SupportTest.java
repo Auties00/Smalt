@@ -223,7 +223,13 @@ class SupportTest {
         @DisplayName("move work off a virtual thread and hand back its result")
         void offVirtual() throws InterruptedException {
             var ran = new AtomicReference<Thread>();
-            var virtual = Thread.ofVirtual().start(() -> ran.set(PlatformThreads.<Thread, RuntimeException>call(Thread::currentThread, Threads::<Thread, RuntimeException>direct)));
+            var virtual = Thread.ofVirtual().start(() -> {
+                try {
+                    ran.set(PlatformThreads.<Thread, RuntimeException>call(Thread::currentThread, Threads::<Thread, RuntimeException>direct));
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
+                }
+            });
             virtual.join();
             assertFalse(ran.get().isVirtual());
             assertEquals("smalt-capture-macos", ran.get().getName());
@@ -243,7 +249,11 @@ class SupportTest {
                     thrown.set(failure);
                 }
                 Thread.currentThread().interrupt();
-                PlatformThreads.<Integer, RuntimeException>call(() -> 1, Threads::<Integer, RuntimeException>direct);
+                try {
+                    PlatformThreads.<Integer, RuntimeException>call(() -> 1, Threads::<Integer, RuntimeException>direct);
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
+                }
                 interrupted.set(Thread.currentThread().isInterrupted());
             });
             virtual.join();
@@ -267,6 +277,8 @@ class SupportTest {
                 } catch (InterruptedException failure) {
                     thrown.set(failure);
                     flag.set(Thread.currentThread().isInterrupted());
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
                 }
             });
             working.await();

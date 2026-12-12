@@ -81,6 +81,8 @@ class CoreAudioTapLiveTest {
                 }
             } catch (InterruptedException exception) {
                 // stopped
+            } catch (CaptureException exception) {
+                throw new AssertionError(exception);
             }
         });
     }
@@ -111,6 +113,8 @@ class CoreAudioTapLiveTest {
                 }
             } catch (InterruptedException exception) {
                 // stopped
+            } catch (CaptureException exception) {
+                throw new AssertionError(exception);
             }
         });
     }
@@ -540,6 +544,8 @@ class CoreAudioTapLiveTest {
                 }
             } catch (InterruptedException exception) {
                 // stopped
+            } catch (CaptureException exception) {
+                throw new AssertionError(exception);
             }
         });
         Thread.sleep(200);

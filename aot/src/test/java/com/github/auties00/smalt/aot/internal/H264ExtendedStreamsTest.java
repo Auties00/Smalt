@@ -119,7 +119,11 @@ class H264ExtendedStreamsTest {
         // a decoded picture is valid only during the call, so each is checked as it arrives
         Consumer<VideoFrame> output = frame -> {
             presented.add(frame.pts());
-            check(frame, inputs.get((int) frame.pts()), expected);
+            try {
+                check(frame, inputs.get((int) frame.pts()), expected);
+            } catch (MediaException exception) {
+                throw new AssertionError(exception);
+            }
         };
         var decoder = MpegWorkloads.extendedDecoder(config);
         for (var packet : stream.packets()) {

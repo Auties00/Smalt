@@ -122,6 +122,7 @@ class ThreadCountInvarianceTest {
                         while (!stop.get()) {
                             ImageOps.resize(picture, 911, 517, com.github.auties00.smalt.image.ops.ResizeFilter.LANCZOS3);
                         }
+                        return null;
                     }));
                 }
                 var busy = ThreadDigest.digests();

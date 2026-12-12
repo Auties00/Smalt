@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -142,6 +143,8 @@ class WindowCaptureLiveTest {
                         return true;
                     } catch (InterruptedException exception) {
                         return false;
+                    } catch (CaptureException exception) {
+                        throw new CompletionException(exception);
                     }
                 });
                 assertTrue(ended.get(30, TimeUnit.SECONDS));

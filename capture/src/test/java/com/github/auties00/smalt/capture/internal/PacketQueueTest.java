@@ -97,6 +97,8 @@ class PacketQueueTest {
                 result.set(blocked.take());
             } catch (InterruptedException exception) {
                 result.set(exception);
+            } catch (CaptureException exception) {
+                throw new AssertionError(exception);
             }
         });
         Thread.sleep(50);

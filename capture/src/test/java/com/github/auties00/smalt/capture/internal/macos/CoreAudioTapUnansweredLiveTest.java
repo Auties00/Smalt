@@ -41,6 +41,8 @@ class CoreAudioTapUnansweredLiveTest {
                 }
             } catch (InterruptedException exception) {
                 // stopped
+            } catch (CaptureException exception) {
+                throw new AssertionError(exception);
             }
         });
     }
@@ -65,6 +67,8 @@ class CoreAudioTapUnansweredLiveTest {
                 }
             } catch (InterruptedException exception) {
                 // stopped
+            } catch (CaptureException exception) {
+                throw new AssertionError(exception);
             }
         });
         reader.join(5_000);
