@@ -119,7 +119,7 @@ class VideoEventHubTest {
         self.set(event -> {
             try {
                 hub.add(next);
-            } catch (InterruptedException exception) {
+            } catch (InterruptedException | CaptureException exception) {
                 throw new AssertionError(exception);
             }
             hub.remove(self.get());

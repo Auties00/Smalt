@@ -109,6 +109,8 @@ class AudioRingTest {
                     result.set(ring.read(new float[5], 0, 5));
                 } catch (InterruptedException exception) {
                     result.set(-100);
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
                 }
             });
             ring.append(ramp(0, 3, 1), 0, 3);
@@ -166,6 +168,8 @@ class AudioRingTest {
                     result.set(ring.read(new float[8], 0, 8));
                 } catch (InterruptedException exception) {
                     result.set(-100);
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
                 }
             });
             Thread.sleep(30);
@@ -200,6 +204,8 @@ class AudioRingTest {
                     written.set(ring.write(ramp(0, 10, 1), 0, 10));
                 } catch (InterruptedException exception) {
                     written.set(-100);
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
                 }
             });
             var out = new float[10];
@@ -223,6 +229,8 @@ class AudioRingTest {
                     written.set(ring.write(ramp(0, 10, 1), 0, 10));
                 } catch (InterruptedException exception) {
                     written.set(-100);
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
                 }
             });
             while (ring.size() < 4) {

@@ -32,7 +32,7 @@ import java.util.OptionalLong;
  *
  * <p>This sealed type is closed: new subtypes come only in a major release.
  */
-public abstract sealed class MediaException extends RuntimeException
+public abstract sealed class MediaException extends Exception
         permits MediaException.Malformed, MediaException.Unsupported, MediaException.MissingKey,
         MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.TargetUnreachable {
     /**

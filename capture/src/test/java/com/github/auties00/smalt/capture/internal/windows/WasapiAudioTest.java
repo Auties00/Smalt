@@ -54,6 +54,11 @@ class WasapiAudioTest {
                 || device.name().contains("(VB-Audio Virtual Cable)")).findFirst();
     }
 
+    private static Optional<AudioDevice.Output> cableOrDefaultOutput() throws CaptureException {
+        var cable = cableInput();
+        return cable.isPresent() ? cable : AudioDevices.defaultOutput();
+    }
+
     private static Optional<AudioDevice.Input> cableOutput() throws CaptureException {
         return AudioDevices.inputs().stream().filter(device -> device.name().startsWith("CABLE Output")
                 || device.name().contains("(VB-Audio Virtual Cable)")).findFirst();
@@ -217,6 +222,8 @@ class WasapiAudioTest {
                     result.set(session.read(new float[160_000], 0, 160_000));
                 } catch (InterruptedException exception) {
                     result.set(Integer.MAX_VALUE);
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
                 }
             });
             Thread.sleep(200);
@@ -367,7 +374,7 @@ class WasapiAudioTest {
         @Test
         @DisplayName("counts underruns once the writer stops, and reports a delay within the queue plus the device buffer")
         void underruns() throws CaptureException, InterruptedException {
-            var output = cableInput().or(AudioDevices::defaultOutput);
+            var output = cableOrDefaultOutput();
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             try (var session = AudioDevices.openPlayback(output.get(), AudioStreamOptions.forVoice())) {
                 var silence = new short[session.periodFrames()];
@@ -389,7 +396,7 @@ class WasapiAudioTest {
         @Test
         @DisplayName("blocks a write while the queue is full")
         void backpressure() throws CaptureException, InterruptedException {
-            var output = cableInput().or(AudioDevices::defaultOutput);
+            var output = cableOrDefaultOutput();
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             try (var session = AudioDevices.openPlayback(output.get(), AudioStreamOptions.forVoice())) {
                 var second = new short[16_000];
@@ -610,9 +617,9 @@ class WasapiAudioTest {
      *
      * @return the frames read before the timeout
      */
-    private static int timedRead(AudioCaptureSession session, float[] samples, Duration timeout) throws InterruptedException {
+    private static int timedRead(AudioCaptureSession session, float[] samples, Duration timeout) throws CaptureException, InterruptedException {
         var count = new AtomicInteger();
-        var failure = new AtomicReference<RuntimeException>();
+        var failure = new AtomicReference<Exception>();
         var reader = Thread.ofPlatform().daemon().start(() -> {
             try {
                 var frames = samples.length / session.channels();
@@ -625,7 +632,7 @@ class WasapiAudioTest {
                 }
             } catch (InterruptedException exception) {
                 // stopped
-            } catch (RuntimeException exception) {
+            } catch (RuntimeException | CaptureException exception) {
                 failure.set(exception);
             }
         });
@@ -634,8 +641,11 @@ class WasapiAudioTest {
             session.close();
             reader.join(Duration.ofSeconds(2));
         }
-        if (failure.get() != null) {
-            throw failure.get();
+        switch (failure.get()) {
+            case null -> { }
+            case CaptureException exception -> throw exception;
+            case RuntimeException exception -> throw exception;
+            default -> throw new AssertionError(failure.get());
         }
         return count.get();
     }

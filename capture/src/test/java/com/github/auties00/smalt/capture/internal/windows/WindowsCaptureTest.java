@@ -91,8 +91,12 @@ class WindowsCaptureTest {
     @DisplayName("keeps the multithreaded apartment after the last thread that joined it leaves")
     void apartmentOutlivesItsThreads() throws Throwable {
         var worker = Thread.ofPlatform().start(() -> {
-            if (Com.initialize()) {
-                Com.uninitialize();
+            try {
+                if (Com.initialize()) {
+                    Com.uninitialize();
+                }
+            } catch (CaptureException exception) {
+                throw new AssertionError(exception);
             }
         });
         worker.join();
@@ -359,6 +363,8 @@ class WindowsCaptureTest {
                     cost[1] = (System.nanoTime() - wall) / 1e6 / 60;
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
+                } catch (CaptureException exception) {
+                    throw new AssertionError(exception);
                 }
             });
             worker.join();

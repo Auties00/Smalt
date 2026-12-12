@@ -59,6 +59,8 @@ class MacVirtualCameraLiveTest {
                         }
                     } catch (InterruptedException | IllegalStateException stopped) {
                         // The test is done.
+                    } catch (CaptureException exception) {
+                        throw new AssertionError(exception);
                     }
                 });
                 try (var capture = VideoDevices.openCapture(source.get())) {

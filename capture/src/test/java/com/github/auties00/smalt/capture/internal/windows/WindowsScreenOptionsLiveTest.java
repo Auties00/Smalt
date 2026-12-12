@@ -345,11 +345,11 @@ class WindowsScreenOptionsLiveTest {
      * tone's frequency in it (Goertzel); a capture that delivers nothing within three seconds, as a loopback
      * of silence does, has none.
      */
-    private static double toneAmplitude(AudioCaptureSession audio, int rate) throws InterruptedException {
+    private static double toneAmplitude(AudioCaptureSession audio, int rate) throws CaptureException, InterruptedException {
         var captured = new float[rate / 2];
         var settle = new float[rate / 4];
         var count = new AtomicReference<Integer>(0);
-        var failure = new AtomicReference<RuntimeException>();
+        var failure = new AtomicReference<Exception>();
         var reader = Thread.ofPlatform().daemon().start(() -> {
             try {
                 audio.read(settle, 0, settle.length);
@@ -364,7 +364,7 @@ class WindowsScreenOptionsLiveTest {
                 count.set(read);
             } catch (InterruptedException exception) {
                 // stopped
-            } catch (RuntimeException exception) {
+            } catch (RuntimeException | CaptureException exception) {
                 failure.set(exception);
             }
         });
@@ -373,8 +373,11 @@ class WindowsScreenOptionsLiveTest {
             audio.close();
             reader.join(Duration.ofSeconds(2));
         }
-        if (failure.get() != null) {
-            throw failure.get();
+        switch (failure.get()) {
+            case null -> { }
+            case CaptureException exception -> throw exception;
+            case RuntimeException exception -> throw exception;
+            default -> throw new AssertionError(failure.get());
         }
         var frames = count.get();
         if (frames < captured.length) {

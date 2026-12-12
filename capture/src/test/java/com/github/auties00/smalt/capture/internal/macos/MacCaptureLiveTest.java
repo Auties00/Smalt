@@ -143,6 +143,8 @@ class MacCaptureLiveTest {
                         last.set(null);
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
+                    } catch (CaptureException exception) {
+                        throw new AssertionError(exception);
                     }
                 });
                 blocked.await();

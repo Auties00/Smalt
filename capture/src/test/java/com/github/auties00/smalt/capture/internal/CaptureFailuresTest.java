@@ -91,13 +91,17 @@ class CaptureFailuresTest {
         var flag = new AtomicBoolean();
         var working = new CountDownLatch(1);
         var caller = Thread.ofPlatform().start(() -> {
-            result.set(Native.<Integer, RuntimeException>callOnPlatformThread("smalt-test-work", () -> {
-                working.countDown();
-                while (!Thread.interrupted()) {
-                    Thread.onSpinWait();
-                }
-                return 7;
-            }));
+            try {
+                result.set(Native.<Integer, RuntimeException>callOnPlatformThread("smalt-test-work", () -> {
+                    working.countDown();
+                    while (!Thread.interrupted()) {
+                        Thread.onSpinWait();
+                    }
+                    return 7;
+                }));
+            } catch (CaptureException exception) {
+                throw new AssertionError(exception);
+            }
             flag.set(Thread.currentThread().isInterrupted());
         });
         working.await();

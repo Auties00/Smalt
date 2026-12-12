@@ -518,15 +518,17 @@ class ReferenceImageDecodeTest {
     @Nested
     @DisplayName("metadata edits")
     class MetadataEdits {
-        private static final ImageMetadataEdit EDIT = ImageMetadataEdit.builder()
-                .xmp(XmpPacket.parse("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf="
-                        + "\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" "
-                        + "xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:format>image</dc:format>"
-                        + "</rdf:Description></rdf:RDF></x:xmpmeta>"))
-                .build();
+        private static ImageMetadataEdit xmpEdit() throws MediaException {
+            return ImageMetadataEdit.builder()
+                    .xmp(XmpPacket.parse("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf="
+                            + "\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" "
+                            + "xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:format>image</dc:format>"
+                            + "</rdf:Description></rdf:RDF></x:xmpmeta>"))
+                    .build();
+        }
 
         private void check(String name, byte[] original, Throwing.Function<Path, byte[]> reference) throws Exception {
-            check(name, original, EDIT, reference);
+            check(name, original, xmpEdit(), reference);
         }
 
         private void check(String name, byte[] original, ImageMetadataEdit edit,

@@ -234,6 +234,8 @@ class FrameExchangeTest {
                         result.set(exchange.take());
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
+                    } catch (CaptureException exception) {
+                        throw new AssertionError(exception);
                     }
                 });
                 waiting.await();
