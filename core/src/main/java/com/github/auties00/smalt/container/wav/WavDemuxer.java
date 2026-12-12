@@ -1517,7 +1517,7 @@ public final class WavDemuxer implements Demuxer {
     }
 
     @Override
-    public long durationMicros() throws IOException, InterruptedException {
+    public long durationMicros() throws IOException, MediaException, InterruptedException {
         if (coded != null && coded.durationMicros() >= 0) {
             return coded.durationMicros();
         }

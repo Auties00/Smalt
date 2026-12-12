@@ -31,12 +31,12 @@ public final class GifEncoderOptions {
     /**
      * The options of {@link #defaults()}.
      */
-    private static final GifEncoderOptions DEFAULTS = new Builder().build();
+    private static final GifEncoderOptions DEFAULTS = constant(new Builder());
 
     /**
      * The options of {@link #lossless()}.
      */
-    private static final GifEncoderOptions LOSSLESS = new Builder().lossless(true).build();
+    private static final GifEncoderOptions LOSSLESS = constant(new Builder().lossless(true));
 
     private final QuantizeMethod method;
 
@@ -75,6 +75,21 @@ public final class GifEncoderOptions {
         this.colorProfile = builder.colorProfile;
         this.xmp = builder.xmp;
         this.density = builder.density;
+    }
+
+    /**
+     * Builds the options of a constant, which sets no color profile and so cannot fail the profile check of
+     * {@link Builder#build()}.
+     *
+     * @param builder the builder of the constant
+     * @return the options
+     */
+    private static GifEncoderOptions constant(Builder builder) {
+        try {
+            return builder.build();
+        } catch (MediaException.Unsupported exception) {
+            throw new AssertionError("options without a color profile build", exception);
+        }
     }
 
     /**

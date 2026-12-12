@@ -113,7 +113,8 @@ public final class UltraHdr {
      * @return the metadata, or {@code null}
      */
     private static GainMapMetadata metadata(byte[] data, JpegContainer.Image image, MediaLimits limits)
-            throws MediaException {
+            throws MediaException
+            {
         List<JpegContainer.Segment> headers;
         try {
             headers = JpegContainer.headers(data, image.offset(), image.offset() + image.length());

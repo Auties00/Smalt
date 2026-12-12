@@ -128,7 +128,7 @@ public final class SharpYuv {
         var h = (height + 1) & ~1;
         var uvW = w >> 1;
         var uvH = h >> 1;
-        LimitChecks.checkAllocation(limits, (long) width * height * (hasAlpha ? 2 : 1) + 2L * uvW * uvH
+        LimitChecks.checkAllocationLimits(limits, (long) width * height * (hasAlpha ? 2 : 1) + 2L * uvW * uvH
                 + 4L * w * h + 12L * uvW * uvH);
         var bestY = new short[w * h];
         var targetY = new short[w * h];

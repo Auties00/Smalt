@@ -71,8 +71,13 @@ public final class CodestreamWriter {
      * @param iccSize the size of its ICC profile in bytes, or 0 for none
      * @return 5 or 10
      */
-    public static int level(byte[] codestream, int iccSize) throws MediaException.Malformed {
-        var header = ImageHeader.read(new JxlBitReader(codestream, 0, codestream.length));
+    public static int level(byte[] codestream, int iccSize) {
+        ImageHeader header;
+        try {
+            header = ImageHeader.read(new JxlBitReader(codestream, 0, codestream.length));
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the encoder reads the image header it wrote", exception);
+        }
         var width = header.width();
         var height = header.height();
         var level10 = !header.modular16Bit() || width > 1 << 18 || height > 1 << 18

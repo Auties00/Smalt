@@ -566,7 +566,8 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      * @throws IOException if the wait is interrupted or reading fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean reload(boolean partsUsable) throws IOException, MediaException, InterruptedException {
+    private boolean reload(boolean partsUsable) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var target = playlist.targetMicros();
         if (target <= 0) {
             throw new MediaException.Malformed("the live HLS playlist " + plan.uri() + " has no EXT-X-TARGETDURATION");

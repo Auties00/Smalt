@@ -59,7 +59,8 @@ final class TiffPageWriter implements PageWriter {
     }
 
     @Override
-    public void write(DecodedImage page) throws IOException, MediaException, InterruptedException {
+    public void write(DecodedImage page) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(page, "page");
         var options = TiffEncoderOptions.defaults().toBuilder();
         // the decoded orientation is authoritative (an HEIF transform overrides the EXIF entry), so
@@ -74,7 +75,7 @@ final class TiffPageWriter implements PageWriter {
         if (exifBytes != null) {
             try {
                 options.exif(ExifData.parse(exifBytes).withoutThumbnail());
-            } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
+            } catch (MediaException | EOFException exception) {
                 // EXIF bytes that do not parse are left out
             }
         }

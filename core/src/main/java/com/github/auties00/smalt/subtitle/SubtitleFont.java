@@ -161,10 +161,15 @@ public final class SubtitleFont {
      * Returns whether the font has a glyph for a character.
      *
      * @param codePoint the Unicode code point
-     * @return {@code true} when the font maps the character to a glyph other than the missing glyph
+     * @return {@code true} when the font maps the character to a glyph other than the missing glyph; {@code false}
+     * also when the part of the font's character map that covers the character is damaged
      */
     public boolean canDisplay(int codePoint) {
-        return font.glyph(codePoint) != 0;
+        try {
+            return font.glyph(codePoint) != 0;
+        } catch (MediaException.Malformed exception) {
+            return false;
+        }
     }
 
     /**

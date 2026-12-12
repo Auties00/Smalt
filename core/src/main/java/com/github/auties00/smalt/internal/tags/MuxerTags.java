@@ -59,7 +59,7 @@ public final class MuxerTags {
      * atom, such as {@code tmpo}, is not an integer the atom holds, or a value of the {@code loci} key is not ISO 6709
      * coordinates
      */
-    public static byte[] mp4UserData(MediaTags tags, boolean quickTime) throws MediaException.Unsupported.Feature,
+    public static byte[] mp4UserData(MediaTags tags, boolean quickTime) throws MediaException.Unsupported,
             MediaException.CapacityExceeded {
         if (isGlobalEmpty(tags)) {
             return new byte[0];
@@ -83,7 +83,7 @@ public final class MuxerTags {
      * @param tags the tags, pictures and chapters to store
      * @return the tag, or an empty array for empty tags
      */
-    public static byte[] id3v2(MediaTags tags) throws MediaException {
+    public static byte[] id3v2(MediaTags tags) throws MediaException.CapacityExceeded {
         if (isId3Empty(tags)) {
             return new byte[0];
         }
@@ -120,6 +120,25 @@ public final class MuxerTags {
     }
 
     /**
+     * Checks that the {@code VORBIS_COMMENT} block of a FLAC header, whose vendor string
+     * {@link #flacMetadata(byte[], MediaTags)} keeps, is well formed.
+     *
+     * @param header the {@code fLaC} marker and well-formed metadata blocks
+     * @throws MediaException.Malformed if the comment block is damaged
+     */
+    public static void checkFlacComment(byte[] header) throws MediaException.Malformed {
+        var offset = 4;
+        while (offset + 4 <= header.length) {
+            var length = ByteArrays.u24be(header, offset + 1);
+            var end = Math.min(header.length, offset + 4 + length);
+            if ((header[offset] & 0x7F) == 4) {
+                VorbisComment.parse(header, offset + 4, end - offset - 4);
+            }
+            offset = end;
+        }
+    }
+
+    /**
      * Replaces the comment and picture blocks of a FLAC stream header.
      *
      * <p>The {@code STREAMINFO}, {@code SEEKTABLE} and {@code APPLICATION} blocks are kept in
@@ -137,8 +156,8 @@ public final class MuxerTags {
      * @throws com.github.auties00.smalt.exception.MediaException.CapacityExceeded if a block exceeds its 24-bit length
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] flacMetadata(byte[] header, MediaTags tags) throws IOException,
-            MediaException.CapacityExceeded, MediaException.Malformed, InterruptedException {
+    public static byte[] flacMetadata(byte[] header, MediaTags tags) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, InterruptedException {
         var blocks = new ArrayList<byte[]>();
         var padding = new ArrayList<byte[]>();
         var vendor = VorbisComment.DEFAULT_VENDOR;
@@ -276,7 +295,7 @@ public final class MuxerTags {
      * @throws IllegalArgumentException if a value of a key of a descriptive chunk is malformed
      */
     public static List<byte[]> riffChunks(MediaTags tags, boolean aiff, int sampleRate)
-            throws MediaException {
+            throws MediaException.CapacityExceeded {
         return riffChunks(tags, aiff, aiff, sampleRate);
     }
 
@@ -292,7 +311,7 @@ public final class MuxerTags {
      * @throws IllegalArgumentException if a value of a key of a descriptive chunk is malformed
      */
     public static List<byte[]> riffChunks(MediaTags tags, boolean aiff, boolean bigEndian, int sampleRate)
-            throws MediaException {
+            throws MediaException.CapacityExceeded {
         var result = new ArrayList<byte[]>();
         var plain = RiffMetadataChunks.withoutOwned(tags, aiff).toBuilder().noXmp().build();
         if (!plain.entries().isEmpty() || !plain.pictures().isEmpty()) {

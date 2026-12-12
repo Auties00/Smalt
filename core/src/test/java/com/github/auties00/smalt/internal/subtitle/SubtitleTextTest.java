@@ -318,7 +318,7 @@ class SubtitleTextTest {
         @DisplayName("joins the pieces of split cues and ends a cue of unknown duration at the next one")
         void merger() throws IOException, InterruptedException {
             var out = new ArrayList<SubtitleCue>();
-            var merger = new CueMerger(out::add);
+            var merger = new CueMerger<RuntimeException>(out::add);
             merger.offer(SubtitleCue.of(0, 1000, "a"));
             merger.offer(SubtitleCue.of(1000, 2000, "a"));
             merger.offer(SubtitleCue.of(2000, 3000, "b"));

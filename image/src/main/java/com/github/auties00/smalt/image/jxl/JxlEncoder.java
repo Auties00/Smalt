@@ -114,9 +114,14 @@ public final class JxlEncoder {
      * picture has no CMYK profile, the options have splines and the coding is lossless or the splines exceed
      * what the format allows for the image, the options set a bit depth for floating-point samples, or the
      * preview's channels do not match the picture's
+     * @throws MediaException.Unsupported if the color profile of the options cannot take the role of a source profile,
+     * such as a device link
+     * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
+     * parsed under
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
-    public static byte[] encode(Picture picture, JxlEncoderOptions options) throws MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture, JxlEncoderOptions options) throws MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         checkSize(picture.width(), picture.height());
@@ -159,10 +164,15 @@ public final class JxlEncoder {
      * @return the JPEG XL file
      * @throws IllegalArgumentException as {@link #encode(Picture, JxlEncoderOptions)} describes for either image,
      * or if the binary metadata exceeds 65535 bytes
+     * @throws MediaException.Unsupported if the color profile of the options cannot take the role of a source profile,
+     * such as a device link
+     * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
+     * parsed under
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JxlEncoderOptions options,
-                                JxlEncoderOptions gainMapOptions) throws MediaException.CapacityExceeded {
+                                JxlEncoderOptions gainMapOptions) throws MediaException.Unsupported,
+                                        MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -196,10 +206,14 @@ public final class JxlEncoder {
      * @throws IllegalArgumentException if the canvas size is invalid, there is no layer, the layers' channels
      * differ, a layer uses a blend mode that needs alpha in an image without it, or the options have splines or
      * a preview
+     * @throws MediaException.Unsupported if the color profile of the options cannot take the role of a source profile,
+     * such as a device link
+     * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
+     * parsed under
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encodeLayers(int width, int height, List<JxlLayer> layers, JxlEncoderOptions options)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(layers, "layers");
         Objects.requireNonNull(options, "options");
         if (width <= 0 || height <= 0) {
@@ -381,7 +395,7 @@ public final class JxlEncoder {
      * @return the codestream
      */
     static byte[] codestream(Picture picture, JxlEncoderOptions options)
-            throws MediaException {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var lossless = isLossless(picture, options);
         if (lossless && !options.splines().isEmpty()) {
             throw new IllegalArgumentException("splines need lossy coding");
@@ -550,7 +564,7 @@ public final class JxlEncoder {
      * @return the samples to code
      */
     static JxlImageEncoder.Source coded(JxlImageEncoder.Source source, JxlEncoderOptions options, boolean lossless)
-            throws MediaException {
+            throws MediaException.LimitExceeded, MediaException.Unsupported {
         if (lossless || source.icc() == null) {
             return source;
         }
@@ -565,7 +579,7 @@ public final class JxlEncoder {
      * @param jbrd the JPEG reconstruction box, or {@code null}
      * @return the file
      */
-    static byte[] wrap(byte[] codestream, JxlEncoderOptions options, byte[] jbrd) throws MediaException.Malformed {
+    static byte[] wrap(byte[] codestream, JxlEncoderOptions options, byte[] jbrd) {
         var exif = options.exif().orElse(null);
         var xmp = options.xmp().orElse(null);
         var level = CodestreamWriter.level(codestream, iccSize(options));

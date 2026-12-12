@@ -224,7 +224,8 @@ final class ImageTranscode {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private Encoded encodeWithinBudget(Picture picture, ImageFormat format, TranscodeMetadata metadata)
-            throws IOException, MediaException, InterruptedException {
+            throws IOException, MediaException.TargetUnreachable, MediaException.Unsupported,
+                   MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var encoderOptions = options.encoderOptions();
         var budget = options.maxBytes().orElse(Long.MAX_VALUE);
         var lossy = honorsQuality(format) && !encoderOptions.isLossless();
@@ -275,7 +276,8 @@ final class ImageTranscode {
      * @return the encoded image
      */
     private static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported,
+            InterruptedException {
         try {
             return Images.encode(picture, format, options);
         } catch (MediaException.Unsupported unsupported) {

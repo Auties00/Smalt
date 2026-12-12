@@ -196,7 +196,8 @@ public final class WebpEncoder {
      * @return the file
      */
     private static byte[] encodeLossy(Picture picture, WebpEncoderOptions options, byte[] icc)
-            throws MediaException {
+            throws MediaException
+            {
         var width = picture.width();
         var height = picture.height();
         var limits = MediaLimits.DEFAULT;

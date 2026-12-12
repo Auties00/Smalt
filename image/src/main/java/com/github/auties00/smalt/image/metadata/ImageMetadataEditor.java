@@ -258,7 +258,7 @@ public final class ImageMetadataEditor {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static Change<byte[]> resolveExif(ImageMetadata current, ImageMetadataEdit edit) throws IOException,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException, InterruptedException {
         var original = current.rawExif();
         ExifData base;
         switch (edit.exif()) {

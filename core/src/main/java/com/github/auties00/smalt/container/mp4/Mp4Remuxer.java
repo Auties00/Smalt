@@ -783,7 +783,8 @@ public final class Mp4Remuxer {
      * @throws MediaException.Unsupported if the track's codec cannot be stored in MP4
      */
     private static Copy adoptLate(Demuxer demuxer, Mp4Muxer muxer, List<Copy> copies, int trackId,
-                                  RemuxOptions options, ContainerFormat format) throws MediaException.Unsupported {
+                                  RemuxOptions options, ContainerFormat format) throws MediaException.Unsupported,
+            MediaException.Malformed {
         Track found = null;
         for (var track : demuxer.tracks()) {
             if (track.id() == trackId) {

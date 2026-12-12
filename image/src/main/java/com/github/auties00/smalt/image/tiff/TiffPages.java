@@ -525,7 +525,8 @@ public final class TiffPages implements PageReader {
      * to sRGB
      */
     private static DecodedImage inksToSrgb(DecodedImage image, int inks, boolean highBitDepth)
-            throws MediaException {
+            throws MediaException
+            {
         if (image.colorProfile().isEmpty()) {
             throw new MediaException.Unsupported.Feature("tiff ink set", "the TIFF separated image of " + inks
                     + " inks has no embedded ICC profile with " + inks + " channels to convert it through");

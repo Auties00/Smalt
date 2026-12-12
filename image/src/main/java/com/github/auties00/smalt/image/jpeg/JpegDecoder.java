@@ -594,7 +594,8 @@ public final class JpegDecoder {
      * @throws IllegalArgumentException if the region does not lie inside the image
      */
     private static DecodedImage decodeRegion(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
-                                             Region region) throws MediaException {
+                                             Region region)
+            throws MediaException {
         var whole = options.toBuilder().wholeImage().build();
         if (!reader.windowable() || frame.height() == 0) {
             // the size of a frame whose height a DNL segment gives is known once decoded
@@ -625,7 +626,8 @@ public final class JpegDecoder {
      * @return the decoded image, or the window, without its pixel density
      */
     private static DecodedImage decodeImage(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
-                                            Region rectangle) throws MediaException {
+                                            Region rectangle)
+            throws MediaException {
         var reversible = LosslessOutput.reversibleRgb(reader);
         var colorSpace = reversible ? JpegColorSpace.RGB : reader.colorSpace();
         if (colorSpace == JpegColorSpace.UNKNOWN) {
@@ -698,7 +700,8 @@ public final class JpegDecoder {
      * @return the decoded image
      */
     private static DecodedImage decodeChannels(JpegReader reader, ImageDecoderOptions options, Region rectangle)
-            throws MediaException {
+            throws MediaException
+            {
         var frame = reader.frame();
         var count = frame.components().size();
         var limits = options.limits();
@@ -880,7 +883,8 @@ public final class JpegDecoder {
      * @return the opaque sRGB picture, or {@code null} when there is no usable CMYK profile
      */
     private static RgbaPicture cmykToSrgb(JpegPlanes planes, JpegColorSpace colorSpace, boolean inverted, byte[] icc,
-                                          MediaLimits limits) throws MediaException {
+                                          MediaLimits limits)
+            throws MediaException {
         if (icc == null) {
             return null;
         }

@@ -318,7 +318,8 @@ final class DashManifest {
      * @throws MediaException.LimitExceeded if a representation lists too many segments
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Manifest parse(String text) throws MediaException, InterruptedException {
+    static Manifest parse(String text) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature, InterruptedException {
         return parse(text, new Context("", reference -> Optional.empty(), MediaLimits.DEFAULT, null, new HashMap<>()));
     }
 
@@ -335,7 +336,8 @@ final class DashManifest {
      * remote elements, or a document nests too deeply or holds too many elements
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Manifest parse(String text, Context context) throws MediaException, InterruptedException {
+    static Manifest parse(String text, Context context) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature, InterruptedException {
         try {
             var root = XmlReader.parse(text, context.limits());
             var resolved = link(root, context, 0, new int[1]);
@@ -365,7 +367,8 @@ final class DashManifest {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static List<XmlReader.Element> link(XmlReader.Element element, DashManifest.Context context, int depth,
-                                                int[] count) throws MediaException, InterruptedException {
+                                                int[] count) throws MediaException.LimitExceeded,
+            MediaException.Malformed, InterruptedException {
         var href = element.attribute(XLINK, "href");
         if (href != null) {
             href = href.strip();
@@ -415,7 +418,7 @@ final class DashManifest {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static List<XmlReader.Element> remote(String uri, String name, DashManifest.Context context)
-            throws MediaException, InterruptedException {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         String text;
         try (var source = context.resolver().resolve(new DataReference(DataReference.Kind.URL, uri, ""))
                 .orElse(null)) {

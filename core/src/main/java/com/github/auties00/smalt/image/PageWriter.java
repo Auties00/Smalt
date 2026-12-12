@@ -36,11 +36,13 @@ public interface PageWriter extends AutoCloseable {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the page cannot be written under the writer's options (a
      * lossless writer given more bits per sample than the format holds)
+     * @throws MediaException.LimitExceeded if the page exceeds the limits the format's encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void write(Picture picture)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException;
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   MediaException.LimitExceeded, InterruptedException;
 
     /**
      * Adds a decoded page, with the metadata the format can carry: its orientation, color profile,
@@ -54,11 +56,13 @@ public interface PageWriter extends AutoCloseable {
      * @throws IllegalStateException if the writer is finished
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the page cannot be written under the writer's options
+     * @throws MediaException.LimitExceeded if the page exceeds the limits the format's encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     default void write(DecodedImage page)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   MediaException.LimitExceeded, InterruptedException {
         write(page.picture());
     }
 
@@ -72,10 +76,14 @@ public interface PageWriter extends AutoCloseable {
      *
      * @throws IllegalStateException if no page was written or the writer is already finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the format codes the pages when it is finished and cannot code one of them
+     * @throws MediaException.LimitExceeded if the format codes the pages when it is finished and one exceeds the limits
+     * its encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void finish() throws IOException, MediaException.CapacityExceeded, InterruptedException;
+    void finish() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+            MediaException.LimitExceeded, InterruptedException;
 
     /**
      * Releases the writer's resources; the sink is not closed, and an unfinished file is left

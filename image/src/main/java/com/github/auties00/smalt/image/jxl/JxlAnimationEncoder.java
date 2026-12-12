@@ -96,7 +96,8 @@ public final class JxlAnimationEncoder {
             }
 
             @Override
-            public void write(RgbaPicture picture, long durationMicros) {
+            public void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
+                    MediaException.LimitExceeded {
                 if (done) {
                     throw new IllegalStateException("the animation is finished");
                 }
@@ -166,8 +167,13 @@ public final class JxlAnimationEncoder {
      * @throws IllegalArgumentException if the frame is not of the canvas size, its channels, sample depth or color
      * model differ from the first frame's, or the duration is negative or longer than 2^32 - 1 milliseconds
      * @throws IllegalStateException if the animation is finished
+     * @throws MediaException.Unsupported if the color profile of the options cannot take the role of a source profile,
+     * such as a device link
+     * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
+     * parsed under
      */
-    public void addFrame(Picture frame, Duration duration) {
+    public void addFrame(Picture frame, Duration duration)
+            throws MediaException.Unsupported, MediaException.LimitExceeded {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (finished) {
@@ -193,7 +199,8 @@ public final class JxlAnimationEncoder {
         return (micros * TICKS_PER_SECOND + 500_000) / 1_000_000;
     }
 
-    private void add(Picture frame, long ticks) throws MediaException {
+    private void add(Picture frame, long ticks) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded {
         var frameLossless = JxlEncoder.isLossless(frame, options);
         if (header == null) {
             lossless = frameLossless;
@@ -271,7 +278,7 @@ public final class JxlAnimationEncoder {
         return new int[]{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
     }
 
-    private void flush(boolean last) throws MediaException.Malformed, MediaException.LimitExceeded {
+    private void flush(boolean last) {
         if (pendingTicks > 0xFFFF_FFFFL) {
             throw new IllegalArgumentException("frame duration of " + pendingTicks
                     + " milliseconds exceeds what JPEG XL stores");

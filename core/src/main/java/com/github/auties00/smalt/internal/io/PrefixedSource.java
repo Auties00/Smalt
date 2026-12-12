@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.internal.io;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -80,8 +79,7 @@ public final class PrefixedSource implements MediaSource, LocalSource, ForwardOn
     }
 
     @Override
-    public int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, MediaException,
-            InterruptedException {
+    public int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position >= prefix.length) {
             return range.readOnce(position - prefix.length, buffer, offset, length);

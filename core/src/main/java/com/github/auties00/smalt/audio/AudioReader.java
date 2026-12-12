@@ -257,9 +257,11 @@ public final class AudioReader implements AutoCloseable {
      * {@return the duration of the audio this reader outputs as the container declares it, in
      * microseconds, or -1 when the container does not declare it}
      * @throws IOException if reading the source fails
+     * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
+     * above the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long durationMicros() throws IOException, InterruptedException {
+    public long durationMicros() throws IOException, MediaException, InterruptedException {
         return track.duration() >= 0 ? track.timeBase().toMicros(track.duration()) : demuxer.durationMicros();
     }
 

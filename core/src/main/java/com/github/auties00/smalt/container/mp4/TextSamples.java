@@ -51,12 +51,10 @@ final class TextSamples {
          * @param duration the sample duration in track time-base units, positive
          * @param subsamples the sizes of the sample's sub-samples, or {@code null} when it has none
          * @throws MediaException.Malformed if the data is corrupt
-         * @throws MediaException.Unsupported if the data uses a feature that is not supported
          * @throws MediaException.CapacityExceeded if the output cannot represent the result
          */
         void sample(int trackId, byte[] data, long time, long duration, int[] subsamples)
-                throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                       MediaException.CapacityExceeded, MediaException, InterruptedException;
+                throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException;
     }
 
     /**
@@ -149,7 +147,8 @@ final class TextSamples {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void offer(Packet packet) throws IOException, MediaException, InterruptedException {
+    void offer(Packet packet) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
+            InterruptedException {
         var start = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         if (start == Packet.NO_TIMESTAMP) {
             start = codec == Codec.TTML ? position : segmenter.position();
@@ -168,7 +167,7 @@ final class TextSamples {
     /**
      * Emits the remaining samples.
      */
-    void finish() throws IOException, MediaException, InterruptedException {
+    void finish() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         open = null;
         segmenter.finish();
     }
@@ -190,7 +189,8 @@ final class TextSamples {
      * @param start the cue start
      * @param end the cue end
      */
-    private void add(Packet packet, long start, long end) throws IOException, MediaException, InterruptedException {
+    private void add(Packet packet, long start, long end) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, InterruptedException {
         if (codec == Codec.TTML) {
             addDocument(packet, start, end);
         } else if (codec == Codec.MOV_TEXT) {
@@ -218,8 +218,8 @@ final class TextSamples {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void addDocument(Packet packet, long start, long end) throws IOException, MediaException,
-            InterruptedException {
+    private void addDocument(Packet packet, long start, long end) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, InterruptedException {
         if (start < 0) {
             throw new IllegalArgumentException("a TTML packet of track " + trackId + " starts at " + start
                     + ", before the start of the track");

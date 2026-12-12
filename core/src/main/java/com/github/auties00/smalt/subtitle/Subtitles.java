@@ -280,10 +280,15 @@ public final class Subtitles {
      * @throws IllegalArgumentException if {@code format} is not a text subtitle file format that core or a provider
      * writes
      * @throws IOException if writing fails
+     * @throws MediaException.Unsupported if the muxer of the format cannot carry the track
+     * @throws MediaException.LimitExceeded if the muxer parses what it writes, as the TTML muxer does, and the cues
+     * exceed its default limits
+     * @throws MediaException.CapacityExceeded if the file would exceed what the format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, ContainerFormat format, MediaSink sink)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(format, "format");
         var codec = switch (format) {
             case SUBRIP -> Codec.SUBRIP;
@@ -316,11 +321,15 @@ public final class Subtitles {
      * @throws IllegalArgumentException if the container is not a text subtitle file format that core or a provider
      * on the module or class path writes
      * @throws IOException if writing fails
-     * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
+     * @throws MediaException.Unsupported if the muxer of the container cannot carry the track
+     * @throws MediaException.LimitExceeded if the muxer parses what it writes, as the TTML muxer does, and the cues
+     * exceed its default limits
+     * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, String container, MediaSink sink)
-            throws IOException, MediaException.Unsupported, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(container, "container");
         var format = ContainerFormat.ofShortName(container);
         if (format.isPresent()) {
@@ -389,10 +398,15 @@ public final class Subtitles {
      * @param sink the output
      * @throws NullPointerException if a cue is {@code null}
      * @throws IOException if writing fails
+     * @throws MediaException.Unsupported if the muxer cannot carry the track
+     * @throws MediaException.LimitExceeded if the muxer parses what it writes and the cues exceed its default limits
+     * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private static void write(List<SubtitleCue> cues, SubtitleMarkup markup, Codec codec, IoSupplier<Muxer, MediaException> muxer,
-                              MediaSink sink) throws IOException, MediaException, InterruptedException {
+    private static void write(List<SubtitleCue> cues, SubtitleMarkup markup, Codec codec,
+                              IoSupplier<Muxer, MediaException.Unsupported> muxer, MediaSink sink)
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(cues, "cues");
         Objects.requireNonNull(markup, "markup");
         Objects.requireNonNull(sink, "sink");
@@ -401,6 +415,31 @@ public final class Subtitles {
             Objects.requireNonNull(cue, "cue");
         }
         sorted.sort(Comparator.comparingLong(SubtitleCue::startMicros));
+        try {
+            mux(sorted, markup, codec, muxer);
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("a muxer reads the packets of cues it is given as valid", exception);
+        }
+    }
+
+    /**
+     * Writes sorted cues as one track of the muxer a supplier creates.
+     *
+     * @param sorted the cues, in start order
+     * @param markup the markup of the cue texts
+     * @param codec the codec of the track
+     * @param muxer creates the muxer of the file
+     * @throws IOException if writing fails
+     * @throws MediaException.Malformed if the muxer finds a packet corrupt
+     * @throws MediaException.Unsupported if the muxer cannot carry the track
+     * @throws MediaException.LimitExceeded if the muxer parses what it writes and the cues exceed its default limits
+     * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     */
+    private static void mux(List<SubtitleCue> sorted, SubtitleMarkup markup, Codec codec,
+                            IoSupplier<Muxer, MediaException.Unsupported> muxer)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         if (codec == Codec.TTML) {
             var document = TtmlWriter.write(sorted, markup);
             var track = TtmlWriter.track(1);

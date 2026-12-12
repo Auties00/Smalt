@@ -277,13 +277,18 @@ public final class IcoEncoder {
      * @return the entry, with the hotspot moved into it
      */
     private static Entry scaled(RgbaPicture picture, int size, IcoEntry.Hotspot hotspot)
-            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var scale = Math.min((double) size / width, (double) size / height);
         var filter = scale < 1 ? ResizeFilter.AREA : ResizeFilter.BICUBIC;
-        var fitted = width == size && height == size ? picture
-                : (RgbaPicture) ImageOps.fitInto(picture, size, size, filter, 0);
+        RgbaPicture fitted;
+        try {
+            fitted = width == size && height == size ? picture
+                    : (RgbaPicture) ImageOps.fitInto(picture, size, size, filter, 0);
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("an icon of at most 256 pixels a side is within the default limits", exception);
+        }
         IcoEntry.Hotspot moved = null;
         if (hotspot != null) {
             var w = Math.max(1, (int) Math.round(width * scale));

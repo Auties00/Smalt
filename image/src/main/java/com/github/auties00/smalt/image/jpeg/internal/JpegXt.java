@@ -478,7 +478,8 @@ public final class JpegXt {
      * @return the samples
      */
     private static Layer layer(byte[] data, int offset, int length, boolean rgb, MediaLimits limits)
-            throws MediaException {
+            throws MediaException
+            {
         var reader = new JpegReader(data, offset, length, limits);
         var frame = reader.readHeaders();
         reader.checkSupported();
@@ -529,7 +530,8 @@ public final class JpegXt {
      * @return the image
      */
     private static Hdr decodeJpegHdr(byte[] data, byte[] residualImage, String header, MediaLimits limits)
-            throws MediaException {
+            throws MediaException
+            {
         var values = parseHeader(header);
         var lnMin = values[Field.LN0.ordinal()][0];
         var lnMax = values[Field.LN1.ordinal()][0];
@@ -850,7 +852,8 @@ public final class JpegXt {
      * @return the image
      */
     private static Hdr decodeProfileB(byte[] data, Map<Long, List<Part>> boxes, int scanData, MediaLimits limits)
-            throws MediaException {
+            throws MediaException
+            {
         var checksum = box(data, boxes, LCHK);
         if (checksum != null) {
             if (checksum.length < 4) {

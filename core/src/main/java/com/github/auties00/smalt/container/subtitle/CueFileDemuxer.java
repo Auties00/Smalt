@@ -180,8 +180,8 @@ abstract sealed class CueFileDemuxer implements Demuxer
      * @throws MediaException.Malformed if the source ends before its declared size
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static String readText(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
-            InterruptedException {
+    static String readText(MediaSource source, DemuxerOptions options) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         return TextFiles.decode(readBytes(source, options), options.charset().orElse(null));
     }
 
@@ -197,8 +197,8 @@ abstract sealed class CueFileDemuxer implements Demuxer
      * @throws MediaException.Malformed if the source ends before its declared size
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] readBytes(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
-            InterruptedException {
+    static byte[] readBytes(MediaSource source, DemuxerOptions options) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var size = source.size();

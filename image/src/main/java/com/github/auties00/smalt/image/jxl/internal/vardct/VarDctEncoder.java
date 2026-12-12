@@ -248,8 +248,7 @@ public final class VarDctEncoder {
      * @return the encoder
      */
     public static VarDctEncoder fromXyb(float[][] xyb, int width, int height, float distance, int effort,
-                                        boolean gaborish) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+                                        boolean gaborish) {
         var e = new VarDctEncoder(width, height, new int[3]);
         e.matrices = defaultMatrices();
         e.xQmScale = 3;
@@ -669,9 +668,13 @@ public final class VarDctEncoder {
      *
      * @return the matrices
      */
-    static DequantMatrices defaultMatrices() throws MediaException.Malformed, MediaException.LimitExceeded {
-        return DequantMatrices.read(new JxlBitReader(new byte[]{1, 0, 0, 0, 0, 0, 0, 0}, 0, 8), 8, 1, null,
-                MediaLimits.defaults());
+    static DequantMatrices defaultMatrices() {
+        try {
+            return DequantMatrices.read(new JxlBitReader(new byte[]{1, 0, 0, 0, 0, 0, 0, 0}, 0, 8), 8, 1, null,
+                    MediaLimits.defaults());
+        } catch (MediaException exception) {
+            throw new AssertionError("the encoding of the default matrices is valid", exception);
+        }
     }
 
     static float initialQuantDc(float distance) {

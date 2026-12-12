@@ -302,7 +302,8 @@ public final class WebpContainer {
      * @return the new file
      */
     static byte[] rebuild(byte[] file, boolean replaceExif, byte[] exifPayload, boolean replaceIcc, byte[] icc,
-                          boolean replaceXmp, byte[] xmpPayload) throws MediaException {
+                          boolean replaceXmp, byte[] xmpPayload)
+            throws MediaException {
         var chunks = parse(file);
         if (chunks.isEmpty()) {
             throw new MediaException.Malformed("WebP file holds no chunk");

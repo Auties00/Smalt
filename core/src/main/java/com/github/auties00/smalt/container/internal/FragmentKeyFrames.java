@@ -93,7 +93,8 @@ public final class FragmentKeyFrames implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Packet read() throws IOException, MediaException, InterruptedException {
+    public Packet read() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, InterruptedException {
         while (next < ranges.size()) {
             var range = ranges.get(next++);
             byte[] bytes;

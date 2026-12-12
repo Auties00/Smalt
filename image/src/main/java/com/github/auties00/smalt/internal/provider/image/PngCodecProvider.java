@@ -68,7 +68,8 @@ public final class PngCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, PngCodecProvider::records);
         var builder = PngEncoderOptions.builder();
         if (prepared.profile() != null) {
@@ -99,7 +100,7 @@ public final class PngCodecProvider implements ImageCodecProvider {
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
                                                MediaSink sink)
-            throws MediaException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = ApngEncoderOptions.builder().loopCount(options.loopCount());
         if (color.profile() != null) {

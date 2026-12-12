@@ -179,7 +179,8 @@ final class RiffTagFile implements TagFile {
      * @throws MediaException.Malformed if the header or the chunk list is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    RiffTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
+    RiffTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -336,7 +337,8 @@ final class RiffTagFile implements TagFile {
      *
      * @param chunk a chunk {@link #xmpCandidate(Chunk)} accepts
      */
-    private void readXmp(Chunk chunk) throws IOException, MediaException, InterruptedException {
+    private void readXmp(Chunk chunk) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var skip = aiff ? 4 : 0;
         var payload = TagIo.read(source, chunk.offset() + 8 + skip, chunk.payloadSize() - skip, limits);
         XmpPacket packet;
@@ -581,8 +583,8 @@ final class RiffTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, MediaException,
-            InterruptedException {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var textChunks = new ArrayList<byte[]>();
         var textKeys = new HashSet<String>();
         var plain = RiffMetadataChunks.withoutOwned(newTags, aiff);

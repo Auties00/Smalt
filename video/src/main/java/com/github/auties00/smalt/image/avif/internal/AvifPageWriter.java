@@ -80,8 +80,8 @@ public final class AvifPageWriter implements PageWriter {
     }
 
     @Override
-    public void finish() throws IOException, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            MediaException.Unsupported, InterruptedException {
+    public void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         checkOpen();
         if (written.isEmpty()) {
             throw new IllegalStateException("an image collection needs at least one page");

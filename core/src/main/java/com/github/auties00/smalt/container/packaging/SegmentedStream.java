@@ -240,6 +240,11 @@ final class SegmentedStream {
     private Listener partListener;
 
     /**
+     * The listeners of the segments and parts completed since {@link #deliver()} last ran, in completion order.
+     */
+    private final ArrayDeque<Listener> completed = new ArrayDeque<>();
+
+    /**
      * The sink of the media segment being written, which every part of the segment goes through, or {@code null}.
      */
     private CountingSink openSegment;
@@ -357,6 +362,26 @@ final class SegmentedStream {
     }
 
     /**
+     * Passes the stream to the listeners of the segments and parts completed since the last call, in completion
+     * order.
+     *
+     * <p>A segment or part completes when the muxer writing it finishes its sink; its listener runs only here, after
+     * the muxer returned, so that what the listener writes and throws reaches the packager, never the muxer.
+     *
+     * @return whether a listener ran
+     * @throws IOException if writing a file of the package fails
+     * @throws MediaException.Unsupported if a listener cannot describe the completed segment or part
+     * @throws InterruptedException if the thread is interrupted while it waits for the output
+     */
+    boolean deliver() throws IOException, MediaException.Unsupported, InterruptedException {
+        var ran = !completed.isEmpty();
+        while (!completed.isEmpty()) {
+            completed.pollFirst().accept(this);
+        }
+        return ran;
+    }
+
+    /**
      * Writes the media segments from now on in low-latency parts: each fragment the muxer opens with
      * {@link #openSegment(int, long, long, boolean)} becomes a part of the media segment being written, which
      * {@link #startSegment()} ends.
@@ -382,7 +407,7 @@ final class SegmentedStream {
      * Ends the media segment being written, if any, so that the next part opens a new one; the segment is recorded
      * and reported as a completed segment.
      */
-    void startSegment() throws IOException, MediaException.Unsupported, InterruptedException {
+    void startSegment() throws IOException, InterruptedException {
         if (openSegment != null) {
             var segment = openSegment;
             openSegment = null;
@@ -521,7 +546,7 @@ final class SegmentedStream {
                 keyFramesOf(scanner, written);
             }
             if (listener != null) {
-                listener.accept(this);
+                completed.addLast(listener);
             }
         });
     }
@@ -555,7 +580,7 @@ final class SegmentedStream {
             }
             openParts.add(new Written(uri, offset, size, startMicros, durationMicros, independent, ranged));
             if (partListener != null) {
-                partListener.accept(this);
+                completed.addLast(partListener);
             }
         });
     }
@@ -605,7 +630,7 @@ final class SegmentedStream {
                 keyFramesOf(scanner, written);
             }
             if (listener != null) {
-                listener.accept(this);
+                completed.addLast(listener);
             }
         });
     }
@@ -971,7 +996,7 @@ final class SegmentedStream {
          *
          * @param size the number of bytes written
          */
-        void completed(long size) throws IOException, MediaException.Unsupported, InterruptedException;
+        void completed(long size);
     }
 
     /**
@@ -1064,7 +1089,7 @@ final class SegmentedStream {
          * Finishes the target when this sink owns it, and reports the count.
          */
         @Override
-        public void finish() throws IOException, MediaException.Unsupported, InterruptedException {
+        public void finish() throws IOException, InterruptedException {
             if (finished || closed) {
                 return;
             }
@@ -1233,7 +1258,7 @@ final class SegmentedStream {
          * size of the part.
          */
         @Override
-        public void finish() throws IOException, MediaException.Unsupported, InterruptedException {
+        public void finish() throws IOException, InterruptedException {
             if (finished || closed) {
                 return;
             }

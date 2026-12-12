@@ -638,7 +638,7 @@ public final class Mp4Muxer implements Muxer {
      * samples are single frames
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -802,13 +802,15 @@ public final class Mp4Muxer implements Muxer {
      * the final {@code ALACSpecificConfig}; a header planned up front, and every other codec, keep
      * their configuration.
      *
-     * @throws IllegalArgumentException if the track was not declared, a FLAC configuration does not
-     * start with {@code STREAMINFO}, or an ALAC configuration holds no {@code ALACSpecificConfig} or
-     * describes another frame length, sample size, channel count or sampling rate than the track's
+     * @throws IllegalArgumentException if the track was not declared, or an ALAC configuration describes another
+     * frame length, sample size, channel count or sampling rate than the track's
      * @throws IllegalStateException if the muxer is finished
+     * @throws MediaException.Malformed if a FLAC configuration does not start with a valid {@code STREAMINFO}, or an
+     * ALAC configuration holds no valid {@code ALACSpecificConfig}
      */
     @Override
-    public void updateCodecConfig(int trackId, byte[] config) {
+    public void updateCodecConfig(int trackId, byte[] config)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         Objects.requireNonNull(config, "config");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -829,13 +831,14 @@ public final class Mp4Muxer implements Muxer {
         if (codec == Codec.FLAC) {
             AudioConfigs.parseFlac(config);
         } else {
-            AudioConfigs.AlacConfig replacement;
+            var replacement = AudioConfigs.parseAlac(AudioConfigs.alacConfig(config));
+            AudioConfigs.AlacConfig initial;
             try {
-                replacement = AudioConfigs.parseAlac(AudioConfigs.alacConfig(config));
+                initial = AudioConfigs.parseAlac(AudioConfigs.alacConfig(target.config));
             } catch (MediaException.Malformed exception) {
-                throw new IllegalArgumentException("invalid ALACSpecificConfig: " + exception.getMessage(), exception);
+                throw new AssertionError("addTrack validated the initial configuration", exception);
             }
-            if (!replacement.equals(AudioConfigs.parseAlac(AudioConfigs.alacConfig(target.config)))) {
+            if (!replacement.equals(initial)) {
                 throw new IllegalArgumentException("the final ALAC configuration of track " + trackId
                         + " describes another stream than the initial one");
             }
@@ -1487,8 +1490,8 @@ public final class Mp4Muxer implements Muxer {
      * @param plans the track layouts
      * @param movieTimescale the movie timescale
      */
-    private void finishFastStart(List<TrackPlan> plans, long movieTimescale) throws IOException, MediaException,
-            InterruptedException {
+    private void finishFastStart(List<TrackPlan> plans, long movieTimescale) throws IOException,
+            MediaException.CapacityExceeded, InterruptedException {
         write(0, ByteBuffer.wrap(fastStartHeader(plans, movieTimescale)));
         if (spool != null) {
             spool.transferTo(output);
@@ -1505,7 +1508,7 @@ public final class Mp4Muxer implements Muxer {
      * @param movieTimescale the movie timescale
      * @return the header bytes
      */
-    private byte[] fastStartHeader(List<TrackPlan> plans, long movieTimescale) throws MediaException {
+    private byte[] fastStartHeader(List<TrackPlan> plans, long movieTimescale) throws MediaException.CapacityExceeded {
         var fileType = new BoxWriter(64);
         writeFileType(fileType);
         var mdatHeader = largeOffsets || 8 + dataSize > U32_MAX ? 16 : 8;
@@ -1541,8 +1544,8 @@ public final class Mp4Muxer implements Muxer {
      * @param plans the track layouts
      * @param movieTimescale the movie timescale
      */
-    private void finishProgressive(List<TrackPlan> plans, long movieTimescale) throws IOException, MediaException,
-            InterruptedException {
+    private void finishProgressive(List<TrackPlan> plans, long movieTimescale) throws IOException,
+            MediaException.CapacityExceeded, InterruptedException {
         if (dataStart < 0) {
             writeProgressiveHeader();
         }
@@ -1644,7 +1647,7 @@ public final class Mp4Muxer implements Muxer {
      * @return the box bytes
      */
     private byte[] buildMovie(List<TrackPlan> plans, long movieTimescale, long dataStart, boolean co64,
-                              long movieStart) throws MediaException {
+                              long movieStart) throws MediaException.CapacityExceeded {
         var writer = new BoxWriter(4096);
         var duration = 0L;
         for (var plan : plans) {
@@ -1712,7 +1715,8 @@ public final class Mp4Muxer implements Muxer {
      */
     private void writeTrack(BoxWriter writer, TrackPlan plan, long dataStart, boolean co64, int chapterId,
                             int timecodeId, boolean enabled, TrackTags described, long movieStart)
-            throws MediaException {
+            throws MediaException.CapacityExceeded
+            {
         writer.begin(BoxTypes.TRAK);
         MovieHeaderWriter.writeTrackHeader(writer, plan.track, plan.trackDuration, enabled);
         if (timecodeId > 0) {
@@ -1758,9 +1762,13 @@ public final class Mp4Muxer implements Muxer {
      * @param described the tags of the track, or {@code null}
      * @param loudness the loudness entries of the track
      */
-    static void writeUserData(BoxWriter writer, TrackTags described, List<Loudness> loudness)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
-        var tags = described == null ? new byte[0] : Mp4TrackMetadata.userData(described);
+    static void writeUserData(BoxWriter writer, TrackTags described, List<Loudness> loudness) {
+        byte[] tags;
+        try {
+            tags = described == null ? new byte[0] : Mp4TrackMetadata.userData(described);
+        } catch (MediaException exception) {
+            throw new AssertionError("setTags checked the track tags", exception);
+        }
         if (loudness.isEmpty()) {
             writer.bytes(tags);
             return;
@@ -1784,8 +1792,7 @@ public final class Mp4Muxer implements Muxer {
      * @param movieStart the file offset of the {@code moov}
      */
     private void writeSampleTable(BoxWriter writer, TrackPlan plan, long dataStart, boolean co64,
-                                  TrackEncryptor encryptor, long movieStart) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature {
+                                  TrackEncryptor encryptor, long movieStart) {
         var track = plan.track;
         var count = track.count;
         writer.begin(BoxTypes.STBL);

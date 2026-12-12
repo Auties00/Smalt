@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.internal.io;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -82,8 +81,7 @@ public final class SlicedSource implements MediaSource, LocalSource, ForwardOnly
     }
 
     @Override
-    public int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, MediaException,
-            InterruptedException {
+    public int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         var count = this.length >= 0 ? (int) Math.max(0, Math.min(length, this.length - position)) : length;
         return ForwardOnlySource.readOnce(parent, start + position, buffer, offset, count);
     }

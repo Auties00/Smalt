@@ -77,7 +77,7 @@ public final class SourceBytes {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] readAll(MediaSource source, MediaLimits limits, boolean once) throws IOException,
-            MediaException, InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var size = source.size();
         if (size >= 0) {
             LimitChecks.checkAllocation(limits, size);

@@ -1374,9 +1374,10 @@ public final class Mp4Demuxer implements Demuxer {
      * @param trackId the identifier of the track
      * @return the sample count, or {@code -1} for an unknown track
      * @throws IOException if reading the source fails
+     * @throws MediaException if a movie fragment read to count the samples is damaged, unsupported or above the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long sampleCount(int trackId) throws IOException, InterruptedException {
+    public long sampleCount(int trackId) throws IOException, MediaException, InterruptedException {
         loadAllFragments();
         for (var track : allTracks) {
             if (track.id == trackId) {
@@ -1393,9 +1394,10 @@ public final class Mp4Demuxer implements Demuxer {
      * @param trackId the identifier of the track
      * @return the size in bytes, or {@code -1} for an unknown track
      * @throws IOException if reading the source fails
+     * @throws MediaException if a movie fragment read to sum the samples is damaged, unsupported or above the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long sampleBytes(int trackId) throws IOException, InterruptedException {
+    public long sampleBytes(int trackId) throws IOException, MediaException, InterruptedException {
         loadAllFragments();
         for (var track : allTracks) {
             if (track.id == trackId) {

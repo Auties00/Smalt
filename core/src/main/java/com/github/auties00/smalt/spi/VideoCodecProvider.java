@@ -178,8 +178,9 @@ public interface VideoCodecProvider {
      * @return the encoder, which the caller closes
      * @throws IllegalArgumentException if the codec cannot code the picture size or bitrate, or the options combine
      * a profile with a chroma format or alpha it cannot code
+     * @throws MediaException.LimitExceeded if the picture size exceeds the default limits
      */
-    default VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) {
+    default VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) throws MediaException.LimitExceeded {
         throw new UnsupportedOperationException(getClass().getName() + " encodes no codec");
     }
 }

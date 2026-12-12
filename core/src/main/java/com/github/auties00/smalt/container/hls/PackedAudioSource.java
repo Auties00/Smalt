@@ -184,8 +184,8 @@ final class PackedAudioSource implements MediaSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) throws IOException, MediaException,
-            InterruptedException {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("position " + position);

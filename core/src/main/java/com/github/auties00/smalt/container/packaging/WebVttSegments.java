@@ -68,9 +68,20 @@ final class WebVttSegments {
      * Adds the cues of a packet of the track.
      *
      * @param packet a packet of the subtitle track
+     * @throws MediaException.Malformed if the packet's subtitle data is corrupt
+     * @throws MediaException.LimitExceeded if the packet is a TTML document above the default limits
      */
-    void add(Packet packet) throws MediaException {
-        insert(decoder.decodeAll(packet, SubtitleMarkup.WEBVTT));
+    void add(Packet packet) throws MediaException.LimitExceeded, MediaException.Malformed {
+        List<SubtitleCue> decoded;
+        try {
+            decoded = decoder.decodeAll(packet, SubtitleMarkup.WEBVTT);
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+            throw exception;
+        } catch (MediaException exception) {
+            throw new AssertionError("a text subtitle packet fails to decode only when it is corrupt or too large",
+                    exception);
+        }
+        insert(decoded);
     }
 
     /**

@@ -244,8 +244,14 @@ public final class WebpAnimationEncoder {
             if (iccProfile == null && exif == null && xmp == null) {
                 return file;
             }
-            return WebpContainer.rebuild(file, exif != null, exif, iccProfile != null, iccProfile, xmp != null,
-                    xmp);
+            try {
+                return WebpContainer.rebuild(file, exif != null, exif, iccProfile != null, iccProfile, xmp != null,
+                        xmp);
+            } catch (MediaException.CapacityExceeded exception) {
+                throw exception;
+            } catch (MediaException exception) {
+                throw new AssertionError("the encoder parses the file it wrote", exception);
+            }
         }
     }
 

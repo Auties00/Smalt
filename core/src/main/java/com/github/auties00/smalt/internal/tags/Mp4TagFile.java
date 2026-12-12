@@ -386,7 +386,8 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Malformed if the box structure is corrupt or {@code moov} is missing
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Mp4TagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
+    Mp4TagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -487,7 +488,7 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.LimitExceeded if the box is larger than the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean readXmpBox(long[] box) throws IOException, MediaException, InterruptedException {
+    private boolean readXmpBox(long[] box) throws IOException, MediaException.LimitExceeded, InterruptedException {
         var start = box[0] + box[2] + 16;
         try {
             xmp = XmpPackets.parse(TagIo.read(source, start, box[0] + box[1] - start, limits), limits);
@@ -1168,7 +1169,8 @@ final class Mp4TagFile implements TagFile {
      * @param opaque receives the opaque items
      * @return the tags
      */
-    private MediaTags decode(List<byte[]> opaque) throws IOException, MediaException, InterruptedException {
+    private MediaTags decode(List<byte[]> opaque) throws IOException, MediaException.LimitExceeded,
+            MediaException.Malformed, InterruptedException {
         var builder = MediaTags.builder();
         var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
         var udta = Mp4Boxes.find(children, "udta");
@@ -1689,9 +1691,9 @@ final class Mp4TagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var rewrite = new Rewrite(newTags, options);
         var moovBox = topLevel.get(moovIndex);
         var slotStart = moovBox[0];

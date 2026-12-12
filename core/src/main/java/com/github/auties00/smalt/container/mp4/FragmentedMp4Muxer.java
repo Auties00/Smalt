@@ -453,7 +453,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * would get a second track
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (started || finished) {
             throw new IllegalStateException("tracks must be declared before the first packet");
@@ -707,10 +707,11 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @throws MediaException.Malformed if, under {@link FragmentedMp4MuxerOptions#encryption()},
      * a NAL unit length of an H.264 or HEVC packet runs past the packet
      * @throws MediaException.Unsupported if the packet changes the codec configuration, which the
-     * initialization segment fixes, a fragment it completes is too large for its per-fragment
-     * segment index reference, or, under {@link FragmentedMp4MuxerOptions#encryption()}, the
+     * initialization segment fixes, or, under {@link FragmentedMp4MuxerOptions#encryption()}, the
      * packet needs more subsamples than the 255 bytes of its auxiliary information describe (more
      * than about 40 slices, VP9 frames or AV1 tiles)
+     * @throws MediaException.CapacityExceeded if a fragment the packet completes is too large for its
+     * per-fragment segment index reference
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -745,8 +746,12 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param subsamples the sub-sample sizes of the sample, or {@code null} for none
      */
     private void acceptTextSample(int trackId, byte[] data, long time, long duration, int[] subsamples)
-            throws IOException, MediaException, InterruptedException {
-        accept(new Packet(trackId, data, time, time, duration, true), subsamples);
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+        try {
+            accept(new Packet(trackId, data, time, time, duration, true), subsamples);
+        } catch (MediaException.Unsupported exception) {
+            throw new AssertionError("a text sample changes no configuration and is never encrypted", exception);
+        }
     }
 
     /**
@@ -756,7 +761,9 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param packet the packet of a declared track
      * @param subsamples the sub-sample sizes of the packet's sample, or {@code null} for none
      */
-    private void accept(Packet packet, int[] subsamples) throws IOException, MediaException, InterruptedException {
+    private void accept(Packet packet, int[] subsamples)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         FragmentTrack track = null;
         for (var candidate : tracks) {
             if (candidate.media.track.id() == packet.trackId()) {
@@ -948,8 +955,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param nextPts the media presentation time of that sample, or {@link Packet#NO_TIMESTAMP}
      * @param last whether this is the final fragment, which takes every waiting sample
      */
-    private void flush(FragmentTrack trigger, long nextPts, boolean last) throws IOException, MediaException,
-            InterruptedException {
+    private void flush(FragmentTrack trigger, long nextPts, boolean last) throws IOException,
+            MediaException.CapacityExceeded, InterruptedException {
         var runs = new ArrayList<Run>();
         for (var track : tracks) {
             var run = track.takeRun(track == trigger ? nextPts : Packet.NO_TIMESTAMP, last);
@@ -1010,7 +1017,7 @@ public final class FragmentedMp4Muxer implements Muxer {
     /**
      * Writes the initialization segment.
      */
-    private void writeInit() throws IOException, MediaException, InterruptedException {
+    private void writeInit() throws IOException, MediaException.CapacityExceeded, InterruptedException {
         initialized = true;
         if (tracks.isEmpty()) {
             chapterTrack = null;
@@ -1144,7 +1151,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param described the tags of the track, or {@code null}
      */
     private void writeTrack(BoxWriter writer, FragmentTrack track, boolean patchable, int chapterId, int timecodeId,
-                            boolean enabled, TrackTags described) throws MediaException {
+                            boolean enabled, TrackTags described) throws MediaException.CapacityExceeded {
         var media = track.media;
         writer.begin(BoxTypes.TRAK);
         MovieHeaderWriter.writeTrackHeader(writer, media, 0, enabled);
@@ -1186,8 +1193,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param media the track
      * @param encryptor the encryptor of the track's samples, or {@code null} for a clear track
      */
-    private static void writeEmptySampleTable(BoxWriter writer, MuxTrack media, TrackEncryptor encryptor)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature {
+    private static void writeEmptySampleTable(BoxWriter writer, MuxTrack media, TrackEncryptor encryptor) {
         writer.begin(BoxTypes.STBL);
         writer.beginFull(BoxTypes.STSD, 0, 0);
         writer.u32(1);

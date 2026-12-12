@@ -290,7 +290,7 @@ public final class OggMuxer implements Muxer {
      * @throws IllegalStateException if a packet of the current link was already written or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         checkOpen();
         if (started) {
@@ -595,7 +595,8 @@ public final class OggMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
+    public void updateCodecConfig(int trackId, byte[] config)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(config, "config");
         checkOpen();
         var stream = allStreams.get(trackId);
@@ -653,9 +654,11 @@ public final class OggMuxer implements Muxer {
      *
      * @throws IllegalStateException if the current link has no track, or the muxer is finished or closed
      * @throws IOException if writing fails
+     * @throws MediaException.CapacityExceeded if the tags of a FLAC stream of the link exceed the 16 MiB a metadata
+     * block holds
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void startLink() throws IOException, InterruptedException {
+    public void startLink() throws IOException, MediaException.CapacityExceeded, InterruptedException {
         checkOpen();
         if (streams.isEmpty()) {
             throw new IllegalStateException("the current link has no track");

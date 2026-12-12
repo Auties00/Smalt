@@ -62,7 +62,9 @@ public final class TtmlImageStream implements BitmapStream {
     }
 
     @Override
-    public void decode(byte[] data, long micros, Sink sink) throws IOException, MediaException, InterruptedException {
+    public void decode(byte[] data, long micros, Sink sink) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var document = TtmlDocument.parse(data, limits);
         var images = document.images();
         if (images.isEmpty()) {
@@ -144,7 +146,8 @@ public final class TtmlImageStream implements BitmapStream {
      * @return the picture, 8-bit RGBA with alpha
      */
     private RgbaPicture picture(TtmlDocument.Image image, List<byte[]> resources, Map<String, RgbaPicture> cache)
-            throws IOException, MediaException, InterruptedException {
+            throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+                   MediaException.LimitExceeded, InterruptedException {
         if (image.data() != null) {
             return decodePicture(image.data());
         }

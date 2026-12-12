@@ -287,7 +287,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
      * <p>The longest duration of the inputs, or {@code -1} when none declares one.
      */
     @Override
-    public long durationMicros() throws IOException, InterruptedException {
+    public long durationMicros() throws IOException, MediaException, InterruptedException {
         var longest = -1L;
         for (var input : inputs) {
             longest = Math.max(longest, input.durationMicros());

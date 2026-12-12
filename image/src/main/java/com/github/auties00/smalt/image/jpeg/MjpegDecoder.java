@@ -390,7 +390,8 @@ public final class MjpegDecoder implements VideoDecoder {
      * @param end the index after the image
      * @return the picture
      */
-    private Picture decodeField(byte[] data, int start, int end) throws MediaException {
+    private Picture decodeField(byte[] data, int start, int end)
+            throws MediaException {
         var limits = options.limits();
         var complete = defaultTables == null ? null
                 : MotionJpegFields.withDefaultTables(data, start, end, defaultTables, limits);

@@ -39,7 +39,7 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     /**
      * The joiner of split cues.
      */
-    private final CueMerger merger;
+    private final CueMerger<RuntimeException> merger;
 
     /**
      * The declared track, or {@code null}.
@@ -70,7 +70,7 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     CueFileMuxer(Codec codec, MediaSink output) {
         this.codec = codec;
         this.output = Objects.requireNonNull(output, "output");
-        this.merger = new CueMerger(this::writeCue);
+        this.merger = new CueMerger<>(this::writeCue);
     }
 
     /**
@@ -96,7 +96,8 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     }
 
     @Override
-    public void writePacket(Packet packet) throws IOException, MediaException, InterruptedException {
+    public void writePacket(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -106,14 +107,22 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
         }
         ConfigChanges.reject(packet, track.codecConfig().orElse(null), "a subtitle file");
         start();
-        var cue = decoder.decode(packet);
+        SubtitleCue cue;
+        try {
+            cue = decoder.decode(packet);
+        } catch (MediaException.Malformed exception) {
+            throw exception;
+        } catch (MediaException exception) {
+            throw new AssertionError("a SubRip or WebVTT packet fails to decode only when it is corrupt", exception);
+        }
         if (cue != null) {
             merger.offer(cue, packet.duration() == Packet.UNKNOWN_DURATION);
         }
     }
 
     @Override
-    public void finish() throws IOException, MediaException, InterruptedException {
+    public void finish()
+            throws IOException, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

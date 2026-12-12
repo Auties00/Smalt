@@ -11,7 +11,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.color.ColorProfile;
-import com.github.auties00.smalt.image.color.ColorTransform;
+import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.image.jxl.internal.header.BitDepth;
 import com.github.auties00.smalt.image.jxl.internal.header.ColorEncoding;
@@ -350,12 +350,12 @@ public final class PictureSource {
      * @return a source of 16-bit linear BT.2020 planes described by an enumerated encoding
      */
     public static JxlImageEncoder.Source linearized(JxlImageEncoder.Source s, ColorProfile profile)
-            throws MediaException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded {
         var target = ColorProfile.rgb(new com.github.auties00.smalt.image.Chromaticity(0.708, 0.292),
                 new com.github.auties00.smalt.image.Chromaticity(0.170, 0.797),
                 new com.github.auties00.smalt.image.Chromaticity(0.131, 0.046),
                 new com.github.auties00.smalt.image.Chromaticity(0.3127, 0.329), 1.0);
-        var transform = ColorTransform.create(profile, target);
+        var transform = EncodeMetadata.encoderTransform(profile, target);
         var n = s.width() * s.height();
         var in = profile.channels();
         var src = new short[n * in];

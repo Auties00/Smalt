@@ -372,7 +372,8 @@ public final class JxlOutput {
      * @throws MediaException.Unsupported if the profile cannot be applied
      */
     private static float[][] cmykToSrgb(FrameImage canvas, ImageHeader header, byte[] icc)
-            throws MediaException {
+            throws MediaException
+            {
         var black = -1;
         for (var i = 0; i < header.extraChannels().size(); i++) {
             if (header.extraChannels().get(i).isBlack()) {

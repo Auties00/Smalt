@@ -658,7 +658,7 @@ public final class MatroskaMuxer implements Muxer {
      * live, or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) throws MediaException.Unsupported {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         var first = true;
         for (var existing : tracks) {
@@ -682,8 +682,10 @@ public final class MatroskaMuxer implements Muxer {
      * a Matroska codec identifier as its handler)
      * @throws IllegalStateException if a packet was already written and the sink is not seekable or the output is
      * live, or the muxer is finished
+     * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
+     * corrupt
      */
-    public void addTrack(Track track, Set<TrackDisposition> flags) {
+    public void addTrack(Track track, Set<TrackDisposition> flags) throws MediaException.Malformed {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(flags, "flags");
         if (finished) {
@@ -729,8 +731,11 @@ public final class MatroskaMuxer implements Muxer {
      * @throws IllegalArgumentException if {@link #addTrack(Track, Set)} rejects the track, or the output is WebM,
      * which has no {@code TrackOperation}
      * @throws IllegalStateException if a packet was already written, or the muxer is finished
+     * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
+     * corrupt
      */
-    public void addVirtualTrack(Track track, Set<TrackDisposition> flags, MatroskaTrackOperation operation) {
+    public void addVirtualTrack(Track track, Set<TrackDisposition> flags, MatroskaTrackOperation operation)
+            throws MediaException.Malformed {
         Objects.requireNonNull(operation, "operation");
         if (options.docType() == MatroskaDocType.WEBM) {
             throw new IllegalArgumentException("WebM has no TrackOperation");
@@ -841,7 +846,8 @@ public final class MatroskaMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
+    public void updateCodecConfig(int trackId, byte[] config)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(config, "config");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -1045,9 +1051,10 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @throws IllegalStateException if the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if a held packet, which the muxer reads to encrypt it, is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void startCluster() throws IOException, InterruptedException {
+    public void startCluster() throws IOException, MediaException.Malformed, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
         }

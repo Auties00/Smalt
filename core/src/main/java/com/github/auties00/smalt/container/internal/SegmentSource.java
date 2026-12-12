@@ -164,7 +164,7 @@ public final class SegmentSource implements MediaSource {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SegmentSource(List<Part> parts, DataReferenceResolver resolver, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         this.parts = List.copyOf(parts);
         this.resolver = Objects.requireNonNull(resolver, "resolver");
         this.limits = Objects.requireNonNull(limits, "limits");
@@ -186,7 +186,8 @@ public final class SegmentSource implements MediaSource {
      * @param index the index of the part to measure
      * @return the size, after decryption
      */
-    private long sizeOf(int index) throws IOException, MediaException, InterruptedException {
+    private long sizeOf(int index) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, InterruptedException {
         var part = parts.get(index);
         var file = file(index);
         var fileSize = file.size();
@@ -201,6 +202,7 @@ public final class SegmentSource implements MediaSource {
         if (length == 0 || length % 16 != 0) {
             throw new MediaException.Malformed("the AES-128 segment " + part.uri() + " is not whole blocks");
         }
+        LimitChecks.checkAllocation(limits, length);
         var tail = new byte[length >= 32 ? 32 : 16];
         file.readFully(part.offset() + length - tail.length, tail, 0, tail.length);
         var iv = tail.length == 32 ? Arrays.copyOfRange(tail, 0, 16) : part.iv();
@@ -208,6 +210,11 @@ public final class SegmentSource implements MediaSource {
         var pad = last[15] & 0xFF;
         if (pad < 1 || pad > 16) {
             throw new MediaException.Malformed("the AES-128 segment " + part.uri() + " has invalid padding");
+        }
+        for (var at = 16 - pad; at < 15; at++) {
+            if ((last[at] & 0xFF) != pad) {
+                throw new MediaException.Malformed("the AES-128 segment " + part.uri() + " has invalid padding");
+            }
         }
         return length - pad;
     }
@@ -222,7 +229,8 @@ public final class SegmentSource implements MediaSource {
      * @throws MediaException.LimitExceeded if a file of unknown length exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private synchronized MediaSource file(int index) throws IOException, MediaException, InterruptedException {
+    private synchronized MediaSource file(int index) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         if (locations[index] != null) {
             return file(locations[index]);
         }
@@ -260,7 +268,8 @@ public final class SegmentSource implements MediaSource {
      * @throws MediaException.LimitExceeded if a file of unknown length exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private synchronized MediaSource file(String uri) throws IOException, MediaException, InterruptedException {
+    private synchronized MediaSource file(String uri) throws IOException, MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (closed) {
             throw new IllegalStateException("the segment source is closed");
         }
@@ -295,9 +304,16 @@ public final class SegmentSource implements MediaSource {
         return starts[Objects.checkIndex(index, parts.size())];
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The constructor resolved and checked every part, so a part that now fails to resolve, ends before its byte
+     * range, exceeds the limits or fails to decrypt has changed since: that is an {@link IOException}, with the failure
+     * found as its cause.
+     */
     @Override
     public synchronized int read(long position, byte[] buffer, int offset, int length) throws IOException,
-            MediaException, InterruptedException {
+            InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("position " + position);
@@ -318,17 +334,22 @@ public final class SegmentSource implements MediaSource {
         var part = parts.get(index);
         var within = position - starts[index];
         var take = (int) Math.min(length, starts[index + 1] - position);
-        if (part.key() != null) {
-            var plain = decrypt(index);
-            System.arraycopy(plain, (int) within, buffer, offset, take);
-            return take;
+        try {
+            if (part.key() != null) {
+                var plain = decrypt(index);
+                System.arraycopy(plain, (int) within, buffer, offset, take);
+                return take;
+            }
+            var file = file(index);
+            var read = file.read(part.offset() + within, buffer, offset, take);
+            if (read < 0) {
+                throw new IOException("the segment file " + part.uri() + " ended before its byte range: it changed"
+                        + " since the source was built");
+            }
+            return read;
+        } catch (MediaException exception) {
+            throw new IOException("the segment file " + part.uri() + " changed since the source was built", exception);
         }
-        var file = file(index);
-        var read = file.read(part.offset() + within, buffer, offset, take);
-        if (read < 0) {
-            throw new MediaException.Malformed("the segment file " + part.uri() + " ended before its byte range");
-        }
-        return read;
     }
 
     /**
@@ -337,7 +358,8 @@ public final class SegmentSource implements MediaSource {
      * @param index the index of the part
      * @return the plaintext
      */
-    private byte[] decrypt(int index) throws IOException, MediaException, InterruptedException {
+    private byte[] decrypt(int index) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, InterruptedException {
         if (decryptedPart == index) {
             return decrypted;
         }
