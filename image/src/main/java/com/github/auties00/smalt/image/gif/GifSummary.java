@@ -2,8 +2,7 @@ package com.github.auties00.smalt.image.gif;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.io.MediaSource;
-import java.io.IOException;
+import com.github.auties00.smalt.internal.io.Input;
 
 /**
  * Summarizes a GIF datastream from one pass over its block structure, skipping the image data.
@@ -31,16 +30,18 @@ record GifSummary(int width, int height, int frames, int loopCount, boolean hasA
     /**
      * Scans a datastream.
      *
-     * @param source the input
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the input
      * @param limits the limits applied to the scan
      * @return the summary
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    static GifSummary scan(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
-        var reader = new GifReader(source, limits);
+    static <X extends Exception, Y extends Exception> GifSummary scan(Input<X, Y, ?> input, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+        var reader = new GifReader<>(input, limits);
         reader.readHeader();
         var frame = new GifFrame();
         var frames = 0;

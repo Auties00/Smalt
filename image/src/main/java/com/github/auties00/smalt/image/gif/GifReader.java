@@ -3,12 +3,11 @@ package com.github.auties00.smalt.image.gif;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
-import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -38,7 +37,7 @@ import java.util.List;
  *       {@code xpacket} wrapper; an extension the input ends inside of is left out.</li>
  * </ul>
  */
-final class GifReader {
+final class GifReader<X extends Exception, Y extends Exception> {
     /**
      * The GIF block introducer of an image descriptor.
      */
@@ -118,7 +117,7 @@ final class GifReader {
     /**
      * The buffered cursor over the input.
      */
-    private final SourceReader<IOException, InterruptedException> in;
+    private final SourceReader<X, Y> in;
 
     /**
      * The limits bounding the frame data buffer.
@@ -213,11 +212,11 @@ final class GifReader {
     /**
      * Constructs a reader positioned at the start of the datastream.
      *
-     * @param source the input
+     * @param input the input
      * @param limits the limits bounding frame data buffers
      */
-    GifReader(MediaSource source, MediaLimits limits) {
-        this.in = SourceReader.of(source);
+    GifReader(Input<X, Y, ?> input, MediaLimits limits) {
+        this.in = new SourceReader<>(input);
         this.limits = limits;
         this.scratch = new byte[768];
         this.globalColors = new int[256];
@@ -295,11 +294,11 @@ final class GifReader {
     /**
      * Reads the signature, the logical screen descriptor and the global color table.
      *
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the signature is wrong or the header is truncated
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    void readHeader() throws IOException, MediaException.Malformed, InterruptedException {
+    void readHeader() throws X, MediaException.Malformed, Y {
         if (!read(scratch, 13)) {
             throw new MediaException.Malformed("input is too short to be a GIF datastream");
         }
@@ -325,12 +324,12 @@ final class GifReader {
      * @param frame the frame to fill
      * @param withData whether the data sub-blocks are stored; when {@code false} they are skipped
      * @return {@code true} when an image was read, {@code false} at the end of the datastream
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.LimitExceeded if the image data exceeds the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    boolean nextFrame(GifFrame frame, boolean withData) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    boolean nextFrame(GifFrame frame, boolean withData)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         while (!ended) {
             var introducer = read();
             switch (introducer) {
@@ -358,8 +357,8 @@ final class GifReader {
      * @param withData whether the data sub-blocks are stored
      * @return {@code false} when the input ends before the image data starts
      */
-    private boolean readImage(GifFrame frame, boolean withData) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    private boolean readImage(GifFrame frame, boolean withData)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         imageRead = true;
         imageCount++;
         if (!read(scratch, 9)) {
@@ -439,8 +438,7 @@ final class GifReader {
      *
      * @return {@code false} when the input ends inside the extension
      */
-    private boolean readExtension() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private boolean readExtension() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var label = read();
         if (label < 0) {
             return false;
@@ -508,12 +506,11 @@ final class GifReader {
      * header block is not 12 bytes long is skipped.
      *
      * @return {@code false} when the input ends inside the extension, which is then not added
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.LimitExceeded if the text exceeds the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private boolean readPlainText() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private boolean readPlainText() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var size = read();
         if (size < 0 || !read(scratch, size)) {
             return false;
@@ -636,7 +633,7 @@ final class GifReader {
      *
      * @return {@code false} when the input ends first
      */
-    private boolean skipSubBlocks() throws IOException, MediaException.Malformed, InterruptedException {
+    private boolean skipSubBlocks() throws X, MediaException.Malformed, Y {
         while (true) {
             var size = read();
             if (size < 0) {
@@ -658,8 +655,7 @@ final class GifReader {
      * @param count the number of entries
      * @return {@code false} when the input ends first
      */
-    private boolean readColors(int[] colors, int count) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private boolean readColors(int[] colors, int count) throws X, MediaException.Malformed, Y {
         if (!read(scratch, count * 3)) {
             return false;
         }
@@ -675,7 +671,7 @@ final class GifReader {
      *
      * @return the byte, or {@code -1} at the end of the input
      */
-    private int read() throws IOException, MediaException.Malformed, InterruptedException {
+    private int read() throws X, MediaException.Malformed, Y {
         return in.atEnd() ? -1 : in.u8();
     }
 
@@ -686,7 +682,7 @@ final class GifReader {
      * @param length the number of bytes
      * @return {@code false} when the input ends first
      */
-    private boolean read(byte[] target, int length) throws IOException, MediaException.Malformed, InterruptedException {
+    private boolean read(byte[] target, int length) throws X, MediaException.Malformed, Y {
         return readUpTo(target, 0, length) == length;
     }
 
@@ -698,8 +694,7 @@ final class GifReader {
      * @param length the number of bytes wanted
      * @return the number of bytes read
      */
-    private int readUpTo(byte[] target, int offset, int length) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private int readUpTo(byte[] target, int offset, int length) throws X, MediaException.Malformed, Y {
         var available = in.remaining();
         if (available >= length && available != Long.MAX_VALUE) {
             in.readFully(target, offset, length);

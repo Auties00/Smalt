@@ -17,7 +17,9 @@ import com.github.auties00.smalt.image.heic.HeicEncoderOptions;
 import com.github.auties00.smalt.internal.check.LosslessDepth;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
 import java.io.IOException;
@@ -52,6 +54,27 @@ public final class HeicCodecProvider implements ImageCodecProvider {
     public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return HeicDecoder.decode(source, options);
+    }
+
+    // TODO: decode through internals generic over the input (the HEIF part of Exceptions S8), so that these two
+    // methods need no AssertionError for the failures a source in memory cannot have
+    @Override
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        try {
+            return HeicDecoder.probe(source);
+        } catch (IOException | InterruptedException exception) {
+            throw new AssertionError("a source in memory neither fails nor waits", exception);
+        }
+    }
+
+    @Override
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+        try {
+            // the files a data reference names are read only through MediaSource, never from memory
+            return HeicDecoder.decode(source, options.toBuilder().dataReferences(DataReferenceResolver.none()).build());
+        } catch (IOException | InterruptedException exception) {
+            throw new AssertionError("a source in memory neither fails nor waits", exception);
+        }
     }
 
     @Override

@@ -20,6 +20,7 @@ import com.github.auties00.smalt.image.png.PngEncoderOptions;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
 import java.io.IOException;
@@ -52,6 +53,16 @@ public final class PngCodecProvider implements ImageCodecProvider {
     @Override
     public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
+        return PngDecoder.decode(source, options);
+    }
+
+    @Override
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        return PngDecoder.probe(source);
+    }
+
+    @Override
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         return PngDecoder.decode(source, options);
     }
 

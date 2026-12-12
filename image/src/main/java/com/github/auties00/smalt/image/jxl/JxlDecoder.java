@@ -7,25 +7,22 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
-import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.ImageInfo;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.jxl.internal.JxlAnimationReader;
 import com.github.auties00.smalt.image.jxl.internal.JxlCodestream;
+import com.github.auties00.smalt.image.jxl.internal.JxlImages;
 import com.github.auties00.smalt.image.jxl.internal.JxlOutput;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.GainMapBundle;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlContainer;
 import com.github.auties00.smalt.image.jxl.internal.color.IccSynthesizer;
 import com.github.auties00.smalt.image.jxl.internal.header.ExtraChannelInfo;
 import com.github.auties00.smalt.image.jxl.internal.jpeg.JpegReconstructor;
-import com.github.auties00.smalt.image.jxl.internal.render.FrameImage;
-import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.io.SourceBytes;
-import com.github.auties00.smalt.internal.region.ImageRegions;
-import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -112,14 +109,22 @@ public final class JxlDecoder {
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
-        return run(() -> {
-            var data = SourceBytes.readAll(source, MediaLimits.DEFAULT, false);
-            var codestream = JxlCodestream.open(data, LimitChecks.UNLIMITED);
-            var header = codestream.header();
-            var frames = JxlAnimationReader.countKeyframes(codestream, LimitChecks.UNLIMITED);
-            return new ImageInfo(ImageFormat.JXL, header.width(), header.height(), header.alphaChannel() >= 0,
-                    header.animation() != null && frames > 1, Math.max(frames, 1), Orientation.ofExif(header.orientation()));
-        });
+        return run(() -> JxlImages.probe(SourceBytes.readAll(source, MediaLimits.DEFAULT, false)));
+    }
+
+    /**
+     * Summarizes a JPEG XL image in memory from its headers, as {@link #probe(MediaSource)} does.
+     *
+     * @param source the file
+     * @return the summary
+     * @throws MediaException.Malformed if the headers are invalid or truncated
+     * @throws MediaException.LimitExceeded if the file exceeds the default byte limit
+     */
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        try (var _ = ParallelBands.operation()) {
+            return JxlImages.probe(SourceBytes.readAll(source, MediaLimits.DEFAULT));
+        }
     }
 
     /**
@@ -171,23 +176,41 @@ public final class JxlDecoder {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        var region = options.region().orElse(null);
-        if (region == null) {
-            return run(() -> {
-                var limits = options.limits();
-                return decodeImage(JxlCodestream.open(SourceBytes.readAll(source, limits, true), limits), options);
-            });
+        return run(() -> JxlImages.decode(SourceBytes.readAll(source, options.limits(), true), options));
+    }
+
+    /**
+     * Decodes a JPEG XL image in memory under the {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the file
+     * @return the decoded image
+     * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
+     * @throws MediaException.Unsupported if a CMYK profile cannot be applied
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @see #decode(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+        return decode(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes a JPEG XL image in memory, as {@link #decode(MediaSource, ImageDecoderOptions)} does.
+     *
+     * @param source the file
+     * @param options the limits, the bit depth choice, the channel choice, the sRGB conversion, the reduced-size
+     * hint and the region
+     * @return the decoded image
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
+     * @throws MediaException.Unsupported if a CMYK profile cannot be applied
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return JxlImages.decode(SourceBytes.readAll(source, options.limits()), options);
         }
-        var image = run(() -> {
-            var limits = options.limits();
-            var codestream = JxlCodestream.open(SourceBytes.readAll(source, limits, true), limits);
-            var header = codestream.header();
-            ImageRegions.check(region, header.width(), header.height());
-            var whole = ImageRegions.scaledHint(options.toBuilder().wholeImage().build(), region, header.width(),
-                    header.height());
-            return decodeImage(codestream, whole);
-        });
-        return ImageRegions.crop(image, region);
     }
 
     /**
@@ -234,8 +257,8 @@ public final class JxlDecoder {
             if (!codestream.hasPreview()) {
                 return Optional.empty();
             }
-            codestream.setRenderSpotColors(!keepsChannels(options));
-            return Optional.of(image(codestream, codestream.decodePreview().canvas(), options));
+            codestream.setRenderSpotColors(!JxlImages.keepsChannels(options));
+            return Optional.of(JxlImages.image(codestream, codestream.decodePreview().canvas(), options));
         });
     }
 
@@ -290,7 +313,7 @@ public final class JxlDecoder {
             if (codestream.length < 2 || (codestream[0] & 0xFF) != 0xFF || codestream[1] != 0x0A) {
                 throw new MediaException.Malformed("the JPEG XL gain map is not a bare codestream");
             }
-            var image = decodeImage(JxlCodestream.open(codestream, limits), options);
+            var image = JxlImages.decodeImage(JxlCodestream.open(codestream, limits), options);
             return Optional.of(new JxlGainMap(bundle.version(), bundle.metadata(),
                     Optional.ofNullable(alternateIcc(bundle)), codestream, image));
         });
@@ -358,110 +381,6 @@ public final class JxlDecoder {
             }
             return List.copyOf(boxes);
         });
-    }
-
-    /**
-     * Decodes the first displayed frame of a codestream, or a smaller rendition under a reduced-size hint, as
-     * {@link #decode(MediaSource, ImageDecoderOptions)} describes.
-     *
-     * @param codestream the codestream, positioned at its first frame
-     * @param options the decoding options
-     * @return the decoded image
-     */
-    private static DecodedImage decodeImage(JxlCodestream codestream, ImageDecoderOptions options)
-            throws MediaException
-            {
-        codestream.setRenderSpotColors(!keepsChannels(options));
-        FrameImage canvas = null;
-        if (options.minWidth() > 0 || options.minHeight() > 0) {
-            canvas = reducedCanvas(codestream, options);
-        }
-        if (canvas == null) {
-            var keyframe = codestream.nextKeyframe();
-            if (keyframe == null) {
-                throw new MediaException.Malformed("JPEG XL file without a displayed frame");
-            }
-            canvas = keyframe.canvas();
-        }
-        return image(codestream, canvas, options);
-    }
-
-    /**
-     * Decodes the smallest rendition of the first displayed frame that satisfies a reduced-size hint.
-     *
-     * @param codestream the codestream, positioned at its first frame and left there
-     * @param options the decoding options, with a reduced-size hint
-     * @return the canvas of the preview, of a reduced frame or of the full frame, or {@code null} when no
-     * smaller rendition satisfies the hint
-     */
-    private static FrameImage reducedCanvas(JxlCodestream codestream, ImageDecoderOptions options)
-            throws MediaException
-            {
-        var header = codestream.header();
-        var minWidth = options.minWidth();
-        var minHeight = options.minHeight();
-        var best = (long) header.width() * header.height();
-        var preview = false;
-        if (codestream.hasPreview() && header.previewWidth() >= minWidth && header.previewHeight() >= minHeight
-                && (long) header.previewWidth() * header.previewHeight() < best) {
-            best = (long) header.previewWidth() * header.previewHeight();
-            preview = true;
-        }
-        var factor = 1;
-        for (var candidate : new int[]{2, 4, 8}) {
-            var width = (header.width() + candidate - 1) / candidate;
-            var height = (header.height() + candidate - 1) / candidate;
-            if (width >= minWidth && height >= minHeight && (long) width * height < best
-                    && codestream.reductionPasses(candidate) >= 0) {
-                best = (long) width * height;
-                factor = candidate;
-            }
-        }
-        if (factor > 1) {
-            var reduced = codestream.decodeReduced(factor);
-            if (reduced.factor() > 1 || !preview) {
-                return reduced.canvas();
-            }
-        }
-        return preview ? codestream.decodePreview().canvas() : null;
-    }
-
-    /**
-     * {@return whether decoding returns channel pictures for images a packed RGBA picture cannot hold}
-     *
-     * @param options the decoding options
-     */
-    private static boolean keepsChannels(ImageDecoderOptions options) {
-        return options.keepChannels() && !options.convertToSrgb();
-    }
-
-    /**
-     * Converts a displayed canvas to the decoded image the options ask for.
-     *
-     * @param codestream the codestream the canvas comes from
-     * @param canvas the canvas, in the output color space
-     * @param options the decoding options
-     * @return the decoded image
-     */
-    private static DecodedImage image(JxlCodestream codestream, FrameImage canvas, ImageDecoderOptions options)
-            throws MediaException
-            {
-        var header = codestream.header();
-        var container = codestream.container();
-        var orientation = Orientation.ofExif(header.orientation());
-        if (keepsChannels(options)) {
-            var channels = JxlOutput.toChannels(canvas, header, codestream.icc(), options.highBitDepth());
-            if (channels != null) {
-                return new DecodedImage(channels.picture(), ImageFormat.JXL, orientation, header.width(),
-                        header.height(), channels.icc(), Optional.ofNullable(container.exif()),
-                        Optional.ofNullable(container.xmp()), channels.profile());
-            }
-        }
-        var output = JxlOutput.toPicture(canvas, header, codestream.icc(), options.highBitDepth());
-        var image = new DecodedImage(output.picture(), ImageFormat.JXL, orientation, header.width(), header.height(),
-                output.icc(), Optional.ofNullable(container.exif()), Optional.ofNullable(container.xmp()),
-                output.profile());
-        return options.convertToSrgb() ? ImageOps.toSrgb(image) : image;
     }
 
     /**

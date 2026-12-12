@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import java.io.IOException;
@@ -312,7 +313,7 @@ class PngDecoderTest {
             var image = new ReferenceImage(61, 23, colorType, depth, interlaced, true, colorType * 100L + depth);
             var png = image.png(9);
             for (var kernel : List.of(new ScalarPngFilterKernel(), new VectorPngFilterKernel())) {
-                var reader = new PngReader(MediaSource.of(png), MediaLimits.DEFAULT, false);
+                var reader = new PngReader<>(Input.of(MediaSource.of(png)), MediaLimits.DEFAULT, false);
                 reader.readPrelude();
                 var header = reader.header();
                 var pixels = new byte[61 * 23 * 4];

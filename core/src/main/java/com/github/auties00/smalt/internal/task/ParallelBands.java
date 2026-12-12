@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.task;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -376,6 +378,43 @@ public final class ParallelBands {
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         void run() throws IOException, X, InterruptedException;
+    }
+
+    /**
+     * Computes without a result from an input of any kind.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     */
+    @FunctionalInterface
+    public interface InputAction<X extends Exception, Y extends Exception> {
+        /**
+         * Runs the computation.
+         *
+         * @throws X if reading the input fails
+         * @throws MediaException if the content is invalid, unsupported or over a limit
+         * @throws Y if the thread is interrupted while it waits for the input
+         */
+        void run() throws X, MediaException, Y;
+    }
+
+    /**
+     * Computes one band of an operation that reads an input of any kind.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     */
+    @FunctionalInterface
+    public interface InputBand<X extends Exception, Y extends Exception> {
+        /**
+         * Runs the band.
+         *
+         * @param index the band index, from zero
+         * @throws X if reading the input fails
+         * @throws MediaException if the content is invalid, unsupported or over a limit
+         * @throws Y if the thread is interrupted while it waits for the input
+         */
+        void run(int index) throws X, MediaException, Y;
     }
 
     /**
@@ -761,6 +800,28 @@ public final class ParallelBands {
     }
 
     /**
+     * Runs the bands of an operation that read an input of any kind, as {@link #run(int, Band)} does.
+     *
+     * @param bands the number of bands, positive
+     * @param band the computation of one band
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @throws X if reading the input fails, and it is the failure of the first failing band
+     * @throws MediaException if a band throws one, and it is the failure of the first failing band
+     * @throws RuntimeException the unchecked exception of the first failing band
+     * @throws Error the error of the first failing band
+     * @throws Y if a band is interrupted while it waits for the input, and that is the failure of the first
+     * failing band
+     */
+    public static <X extends Exception, Y extends Exception> void runInput(int bands, InputBand<X, Y> band)
+            throws X, MediaException, Y {
+        checkpoint();
+        Band<Exception> body = band::run;
+        var failure = bands <= 1 || HELPERS == 0 ? runInline(bands, body) : execute(new Batch(bands, body, BANDS));
+        ParallelBands.<X, Y>rethrowInput(failure);
+    }
+
+    /**
      * Runs the stages of a pipeline and returns when all have completed.
      *
      * <p>Stage {@code k} may wait for the progress of any stage before it, never for a later one.
@@ -878,6 +939,22 @@ public final class ParallelBands {
     }
 
     /**
+     * Starts a computation without a result that reads an input of any kind, as {@link #submit(Task)} does; its
+     * failures are rethrown by {@link InputPending#join()}.
+     *
+     * @param body the computation
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @return the handle to wait for the computation with
+     */
+    public static <X extends Exception, Y extends Exception> InputPending<X, Y> startInput(InputAction<X, Y> body) {
+        return new InputPending<>(ParallelBands.<Void, Exception>submit(() -> {
+            body.run();
+            return null;
+        }));
+    }
+
+    /**
      * Runs every task of a batch on the calling thread in index order.
      *
      * @param count the number of tasks
@@ -958,6 +1035,27 @@ public final class ParallelBands {
         switch (failure) {
             case IOException io -> throw io;
             case InterruptedException interrupted -> throw interrupted;
+            case null, default -> ParallelBands.<X>rethrow(failure);
+        }
+    }
+
+    /**
+     * Rethrows the failure of a computation that reads an input whose exceptions are {@code X} and {@code Y}, as
+     * {@link #rethrow(Throwable)} does.
+     *
+     * @param failure the failure, or {@code null} for none
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @throws X if {@code failure} is a checked exception other than a media exception (or {@code Y})
+     * @throws MediaException if {@code failure} is one
+     * @throws Y if {@code failure} is one
+     */
+    private static <X extends Exception, Y extends Exception> void rethrowInput(Throwable failure)
+            throws X, MediaException, Y {
+        switch (failure) {
+            case MediaException media -> throw media;
+            // Sound: the computation's InputAction declares only X, MediaException and Y among the checked
+            // exceptions, and this method declares all three, so a failure that is a Y thrown as X is still declared.
             case null, default -> ParallelBands.<X>rethrow(failure);
         }
     }
@@ -1849,6 +1947,48 @@ public final class ParallelBands {
          */
         public void join() throws IOException, X, InterruptedException {
             ParallelBands.<X>rethrowIo(pending.finish());
+        }
+
+        /**
+         * Prevents the computation from running if no thread has started it, and otherwise waits
+         * for it to finish, ignoring its failure.
+         */
+        public void cancel() {
+            pending.cancel();
+        }
+    }
+
+    /**
+     * The handle of a started computation that reads an input of any kind.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     */
+    public static final class InputPending<X extends Exception, Y extends Exception> {
+        /**
+         * The computation.
+         */
+        private final Pending<Void, Exception> pending;
+
+        /**
+         * Creates the handle of a started computation.
+         *
+         * @param pending the computation
+         */
+        private InputPending(Pending<Void, Exception> pending) {
+            this.pending = pending;
+        }
+
+        /**
+         * Waits for the computation, running it on the calling thread if no helper has started it.
+         *
+         * @throws IllegalStateException if the computation was canceled
+         * @throws X if the computation failed reading its input
+         * @throws MediaException if the computation threw one
+         * @throws Y if the computation was interrupted while it waited for its input
+         */
+        public void join() throws X, MediaException, Y {
+            ParallelBands.<X, Y>rethrowInput(pending.finish());
         }
 
         /**

@@ -561,10 +561,9 @@ class PngEncoderFormatsTest {
                             assertSamples(expected, decoded16(decoded), 23, true, c + " round " + round);
                         }
                     } catch (com.github.auties00.smalt.exception.MediaException.Malformed
-                             | com.github.auties00.smalt.exception.MediaException.Unsupported
-                             | java.io.EOFException expectedFailure) {
+                             | com.github.auties00.smalt.exception.MediaException.Unsupported expectedFailure) {
                         // a flipped chunk type can name an unknown critical chunk, which is unsupported; a cut
-                        // inside a chunk ends the source
+                        // inside a chunk ends the data
                     }
                 }
             }

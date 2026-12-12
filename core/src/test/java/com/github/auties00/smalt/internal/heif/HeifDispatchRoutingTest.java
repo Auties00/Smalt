@@ -48,7 +48,13 @@ class HeifDispatchRoutingTest {
     }
 
     private static ImageFormat detect(byte[] data) throws IOException, InterruptedException {
-        return Images.detect(MediaSource.of(data)).orElseThrow();
+        var format = Images.detect(MediaSource.of(data)).orElseThrow();
+        assertEquals(java.util.Optional.of(format), detectInMemory(data), "detect(byte[]) agrees");
+        return format;
+    }
+
+    private static java.util.Optional<ImageFormat> detectInMemory(byte[] data) {
+        return Images.detect(data);
     }
 
     private static HeifFile parse(byte[] data) throws IOException, MediaException.Malformed,

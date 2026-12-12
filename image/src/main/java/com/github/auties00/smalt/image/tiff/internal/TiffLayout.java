@@ -31,13 +31,13 @@ public record TiffLayout(int samples, int photometric, int colorChannels, int al
      *
      * @param directory the directory whose tags are read
      * @return the layout
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a tag it reads has an invalid type or
      * truncated values
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static TiffLayout of(TiffDirectory directory) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    public static <X extends Exception, Y extends Exception> TiffLayout of(TiffDirectory<X, Y> directory)
+            throws X, MediaException.Malformed, Y {
         var samples = (int) Math.clamp(directory.longValue(TiffTags.SAMPLES_PER_PIXEL, 1), 0, 0xFFFF);
         var extrasIndex = directory.find(TiffTags.EXTRA_SAMPLES);
         var extras = extrasIndex < 0 ? 0 : (int) Math.min(64, directory.valueCount(extrasIndex));

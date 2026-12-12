@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.PageReader;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.internal.provider.Artifacts;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.EOFException;
@@ -29,7 +30,7 @@ import java.util.ServiceLoader;
  * <p>The family of an image is that of its coding: {@link #formatOf(String)} maps the type of a coded item to
  * {@link ImageFormat#AVIF} or {@link ImageFormat#HEIC}, a derived image (a grid, an identity derivation, an overlay
  * or a tone map) takes the family of its first input, and the sample transform ({@code sato}), which only AVIF
- * defines, is AVIF. A file belongs to the family of the image it shows ({@link #formatOf(MediaSource, HeifFile,
+ * defines, is AVIF. A file belongs to the family of the image it shows ({@link #formatOf(Input, HeifFile,
  * MediaLimits)}).
  *
  * <p>Implementations are found with {@link ServiceLoader}: a module provides one with {@code provides}, a jar on
@@ -279,8 +280,7 @@ public interface HeifImageCodec {
     }
 
     /**
-     * Returns the family of the image a file shows: that of its primary item, or of the color track of its image
-     * sequence when it has no primary item, or for a file whose major brand is {@code avis}, AVIF.
+     * Returns the family of the image a file shows, as {@link #formatOf(Input, HeifFile, MediaLimits)} does.
      *
      * @param source the file
      * @param file the parsed file
@@ -291,6 +291,24 @@ public interface HeifImageCodec {
      */
     static ImageFormat formatOf(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
             InterruptedException {
+        return formatOf(Input.of(source), file, limits);
+    }
+
+    /**
+     * Returns the family of the image a file shows: that of its primary item, or of the color track of its image
+     * sequence when it has no primary item, or for a file whose major brand is {@code avis}, AVIF.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the file
+     * @param file the parsed file
+     * @param limits the bounds of the sequence structure
+     * @return the family, or {@code null} when it is unknown
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    static <X extends Exception, Y extends Exception> ImageFormat formatOf(Input<X, Y, ?> source, HeifFile file,
+                                                                           MediaLimits limits) throws X, Y {
         if (file.majorBrand().equals("avis")) {
             return ImageFormat.AVIF;
         }
@@ -308,7 +326,7 @@ public interface HeifImageCodec {
                 case "hvc1", "hev1", "avc1", "avc3" -> ImageFormat.HEIC;
                 default -> null;
             };
-        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             return null;
         }
     }

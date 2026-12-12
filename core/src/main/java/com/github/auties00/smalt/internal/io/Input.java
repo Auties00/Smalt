@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.io;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.MemoryMediaSource;
@@ -105,6 +106,34 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
     int readAvailable(long position, byte[] buffer, int offset, int length) throws X, Y;
 
     /**
+     * Reads the whole input into a new array.
+     *
+     * <p>The input of a source reads it as {@link SourceBytes#readAll(MediaSource, MediaLimits, boolean)} does; the
+     * input of memory copies its bytes and ignores {@code once}.
+     *
+     * @param limits the bound on the input size
+     * @param once whether this is the last read of a source that reads its input once
+     * @return the bytes, which the caller owns
+     * @throws X if reading fails
+     * @throws MediaException.Malformed if a source ends before its declared size
+     * @throws MediaException.LimitExceeded if the input is larger than {@link MediaLimits#maxBytes()}
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    byte[] readAll(MediaLimits limits, boolean once) throws X, MediaException.Malformed, MediaException.LimitExceeded,
+            Y;
+
+    /**
+     * Returns the input of a range of this input, which reads and fails as this input does.
+     *
+     * @param start the offset of the first byte of the range; non-negative, and at most the size when it is known
+     * @param length the number of bytes of the range, or {@code -1} for every byte after {@code start}; at most the
+     * bytes after {@code start} when the size is known
+     * @return the input of the range, whose offset zero is {@code start}
+     * @throws IllegalArgumentException if the range does not lie inside an input of known size
+     */
+    Input<X, Y, E> slice(long start, long length);
+
+    /**
      * Reads a {@link MediaSource}.
      *
      * @param source the source
@@ -148,6 +177,22 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
             }
             return done;
         }
+
+        @Override
+        public byte[] readAll(MediaLimits limits, boolean once) throws IOException, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException {
+            return SourceBytes.readAll(source, limits, once);
+        }
+
+        @Override
+        public Input<IOException, InterruptedException, EOFException> slice(long start, long length) {
+            var size = source.size();
+            if (start < 0 || length < -1 || size >= 0 && (start > size || length > size - start)) {
+                throw new IllegalArgumentException("range " + start + "+" + length + " outside a source of size "
+                        + size);
+            }
+            return new Source(new SlicedSource(source, start, length));
+        }
     }
 
     /**
@@ -184,6 +229,27 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
                 return 0;
             }
             return Math.max(0, source.read(position, buffer, offset, length));
+        }
+
+        @Override
+        public byte[] readAll(MediaLimits limits, boolean once) throws MediaException.LimitExceeded {
+            return SourceBytes.readAll(source, limits);
+        }
+
+        @Override
+        public Input<RuntimeException, RuntimeException, MediaException.Malformed> slice(long start, long length) {
+            var size = source.size();
+            if (start < 0 || length < -1 || start > size || length > size - start) {
+                throw new IllegalArgumentException("range " + start + "+" + length + " outside a source of size "
+                        + size);
+            }
+            var count = length < 0 ? size - start : length;
+            return switch (source) {
+                case ArrayBacked array -> new Memory(MediaSource.of(array.array(),
+                        array.arrayOffset() + (int) start, (int) count));
+                case SegmentBacked segment -> new Memory(MediaSource.of(segment.segment().asSlice(start, count)));
+                default -> throw new AssertionError("a source in memory is backed by an array or a segment");
+            };
         }
     }
 }

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -57,6 +58,47 @@ public final class SourceBytes {
             done += read;
         }
         return done;
+    }
+
+    /**
+     * Reads up to {@code length} bytes of an input at a position, stopping early only where the input ends, as
+     * {@link #readAvailable(MediaSource, long, byte[], int, int)} does.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the input
+     * @param position the absolute offset of the first byte
+     * @param target the destination
+     * @param offset the index in {@code target} of the first byte stored
+     * @param length the number of bytes wanted
+     * @return the number of bytes stored at {@code target[offset]}, from 0 to {@code length}
+     * @throws IndexOutOfBoundsException if the range of {@code target} is out of bounds
+     * @throws X if reading fails
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> int readAvailable(Input<X, Y, ?> input, long position,
+                                                                               byte[] target, int offset, int length)
+            throws X, Y {
+        return input.readAvailable(position, target, offset, length);
+    }
+
+    /**
+     * Copies the bytes of a source in memory into a new array.
+     *
+     * @param source the input
+     * @param limits the bound on the input size
+     * @return the bytes, a copy the caller owns
+     * @throws MediaException.LimitExceeded if the input is larger than {@link MediaLimits#maxBytes()}
+     */
+    public static byte[] readAll(MemoryMediaSource source, MediaLimits limits) throws MediaException.LimitExceeded {
+        var size = source.size();
+        LimitChecks.checkAllocationLimits(limits, size);
+        var data = new byte[(int) size];
+        var read = source.read(0, data, 0, data.length);
+        if (read != data.length && data.length != 0) {
+            throw new AssertionError("a source in memory stored " + read + " of its " + data.length + " bytes");
+        }
+        return data;
     }
 
     /**

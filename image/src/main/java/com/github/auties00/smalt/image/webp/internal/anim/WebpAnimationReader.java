@@ -248,6 +248,43 @@ public final class WebpAnimationReader implements AnimationReader {
     }
 
     /**
+     * Decodes the first frame of an animation, composited onto a transparent canvas as {@link #read()} composites
+     * it.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param in the reader of the file
+     * @param layout the parsed layout of an animated file
+     * @param limits the resource bounds
+     * @return the canvas of the first frame
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the animation holds no frame or the frame is invalid
+     * @throws MediaException.Unsupported if the frame uses a feature the decoder lacks
+     * @throws MediaException.LimitExceeded if the canvas exceeds the limits
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> RgbaPicture firstFrame(SourceReader<X, Y> in,
+                                                                                   WebpParser.Layout layout,
+                                                                                   MediaLimits limits)
+            throws X, MediaException, Y {
+        var width = layout.canvasWidth;
+        var height = layout.canvasHeight;
+        LimitChecks.checkPicture(limits, width, height);
+        LimitChecks.checkAllocation(limits, (long) width * height * 4);
+        var frame = new WebpParser.AnimationCursor(layout).next(in);
+        if (frame == null) {
+            throw new MediaException.Malformed("animation holds no frame");
+        }
+        LimitChecks.checkFrames(limits, 1);
+        var canvas = new byte[width * height * 4];
+        var stride = width * 4;
+        FrameDecoder.decodeInto(in, frame.image(), frame.lossless(), frame.alpha(), frame.width(), frame.height(),
+                limits, canvas, frame.yOffset() * stride + frame.xOffset() * 4, stride, true);
+        var hasAlpha = (layout.flags & WebpParser.FLAG_ALPHA) != 0 || !layout.framesCoverCanvas;
+        return RgbaPicture.of(width, height, stride, canvas, hasAlpha);
+    }
+
+    /**
      * Returns whether a frame can be composited on a cleared canvas.
      *
      * @param frame the frame header

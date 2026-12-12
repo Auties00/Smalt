@@ -45,7 +45,7 @@ final class GifAnimationReader implements AnimationReader {
     /**
      * The block reader, positioned after the header.
      */
-    private final GifReader reader;
+    private final GifReader<IOException, InterruptedException> reader;
 
     /**
      * The images of the current group, with their decompressed indices.
@@ -120,7 +120,7 @@ final class GifAnimationReader implements AnimationReader {
      * @param summary the summary produced by {@link GifSummary#scan}
      * @param limits the limits checked while reading
      */
-    GifAnimationReader(GifReader reader, GifSummary summary, MediaLimits limits) {
+    GifAnimationReader(GifReader<IOException, InterruptedException> reader, GifSummary summary, MediaLimits limits) {
         this.reader = reader;
         this.summary = summary;
         this.limits = limits;
@@ -241,8 +241,8 @@ final class GifAnimationReader implements AnimationReader {
      *
      * @return {@code false} when the animation has ended
      */
-    private boolean nextAlone() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private boolean nextAlone()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var frame = slots[0].frame;
         if (!reader.nextFrame(frame, true)) {
             ended = true;

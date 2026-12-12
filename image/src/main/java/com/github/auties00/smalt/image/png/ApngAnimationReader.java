@@ -62,7 +62,7 @@ final class ApngAnimationReader implements AnimationReader {
     /**
      * The chunk reader, positioned inside the datastream.
      */
-    private final PngReader reader;
+    private final PngReader<IOException, InterruptedException> reader;
 
     /**
      * The pixel decoder shared by every frame.
@@ -165,8 +165,8 @@ final class ApngAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if the APNG chunks before {@code IDAT} are invalid
      * @throws MediaException.LimitExceeded if the canvas or frame count exceeds the limits
      */
-    ApngAnimationReader(PngReader reader, MediaLimits limits, boolean highBitDepth) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+    ApngAnimationReader(PngReader<IOException, InterruptedException> reader, MediaLimits limits, boolean highBitDepth)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var header = reader.header();
         this.reader = reader;
         this.width = header.width();
@@ -357,8 +357,9 @@ final class ApngAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a chunk is misplaced, corrupt or out of sequence
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private ApngFrameControl nextFrameControl() throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+    private ApngFrameControl nextFrameControl()
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                   MediaException.LimitExceeded, InterruptedException {
         while (reader.nextChunk()) {
             switch (reader.chunkType()) {
                 case PngChunks.FCTL -> {

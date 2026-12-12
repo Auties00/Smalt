@@ -406,7 +406,7 @@ public final class GeoTiff {
      * @param directory the page directory
      * @return the georeferencing, or {@code null} when the page has none of the GeoTIFF tags
      */
-    static GeoTiff read(TiffDirectory directory) throws IOException, InterruptedException {
+    static <X extends Exception, Y extends Exception> GeoTiff read(TiffDirectory<X, Y> directory) throws X, Y {
         var scale = doubles(directory, MODEL_PIXEL_SCALE_TAG);
         var ties = doubles(directory, MODEL_TIEPOINT_TAG);
         var matrix = doubles(directory, MODEL_TRANSFORMATION_TAG);
@@ -510,10 +510,11 @@ public final class GeoTiff {
      * @param tag the tag number
      * @return the values, or {@code null} when absent or unreadable
      */
-    private static double[] doubles(TiffDirectory directory, int tag) throws IOException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> double[] doubles(TiffDirectory<X, Y> directory, int tag)
+            throws X, Y {
         try {
             return directory.doubles(tag);
-        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException ignored) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
             return null;
         }
     }
@@ -525,10 +526,11 @@ public final class GeoTiff {
      * @param tag the tag number
      * @return the values, or {@code null} when absent or unreadable
      */
-    private static long[] integers(TiffDirectory directory, int tag) throws IOException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> long[] integers(TiffDirectory<X, Y> directory, int tag)
+            throws X, Y {
         try {
             return directory.longs(tag);
-        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException ignored) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
             return null;
         }
     }
@@ -539,11 +541,11 @@ public final class GeoTiff {
      * @param directory the directory to read from
      * @return the text, ISO 8859-1 decoded so that indexes are byte offsets, or {@code null}
      */
-    private static String ascii(TiffDirectory directory) throws IOException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> String ascii(TiffDirectory<X, Y> directory) throws X, Y {
         try {
             var bytes = directory.bytes(GEO_ASCII_PARAMS_TAG);
             return bytes == null ? null : new String(bytes, StandardCharsets.ISO_8859_1);
-        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException ignored) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
             return null;
         }
     }

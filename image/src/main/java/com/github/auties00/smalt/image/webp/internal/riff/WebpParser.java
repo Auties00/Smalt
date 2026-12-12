@@ -5,6 +5,7 @@ package com.github.auties00.smalt.image.webp.internal.riff;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.webp.internal.lossless.Vp8lDecoder;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -115,9 +116,27 @@ public final class WebpParser {
      * {@code limits}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Layout parse(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
-        var in = SourceReader.of(source, READ_BUFFER);
+    public static Layout parse(MediaSource source, MediaLimits limits)
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+        return parse(Input.of(source), limits);
+    }
+
+    /**
+     * Parses the structure of a WebP file of any input, validating every frame of an animation.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the file
+     * @param limits the resource bounds checked against the canvas and the frame count
+     * @return the layout
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the structure is invalid or truncated
+     * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds {@code limits}
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> Layout parse(Input<X, Y, ?> source, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+        var in = new SourceReader<>(source, READ_BUFFER);
         var size = source.size();
         if (size >= 0 && size < 12) {
             throw new MediaException.Malformed("WebP file of " + size + " bytes is shorter than its RIFF header");
@@ -181,8 +200,8 @@ public final class WebpParser {
      * @param layout the layout being filled
      * @param riffSize the RIFF payload size
      */
-    private static void parseExtendedStill(SourceReader<IOException, InterruptedException> in, Layout layout,
-            long riffSize) throws IOException, MediaException.Malformed, InterruptedException {
+    private static <X extends Exception, Y extends Exception> void parseExtendedStill(SourceReader<X, Y> in,
+            Layout layout, long riffSize) throws X, MediaException.Malformed, Y {
         var pos = 12L + 8 + VP8X_SIZE;
         var totalSize = 4L + 8 + VP8X_SIZE;
         while (true) {
@@ -228,8 +247,8 @@ public final class WebpParser {
      * @param chunkSize the chunk payload size
      * @param riffSize the RIFF payload size
      */
-    private static void parseImageChunk(SourceReader<IOException, InterruptedException> in, Layout layout, long pos,
-            int tag, long chunkSize, long riffSize) throws IOException, MediaException.Malformed, InterruptedException {
+    private static <X extends Exception, Y extends Exception> void parseImageChunk(SourceReader<X, Y> in, Layout layout,
+            long pos, int tag, long chunkSize, long riffSize) throws X, MediaException.Malformed, Y {
         if (chunkSize > riffSize - 12) {
             throw new MediaException.Malformed(FourCc.toString(tag) + " chunk of " + chunkSize + " bytes exceeds the RIFF payload");
         }
@@ -254,8 +273,8 @@ public final class WebpParser {
      * @param lossless whether the payload is VP8L
      * @return {@code {width, height, alphaHint}}
      */
-    private static int[] readBitstreamHeader(SourceReader<IOException, InterruptedException> in, long payload,
-            long chunkSize, boolean lossless) throws IOException, MediaException.Malformed, InterruptedException {
+    private static <X extends Exception, Y extends Exception> int[] readBitstreamHeader(SourceReader<X, Y> in,
+            long payload, long chunkSize, boolean lossless) throws X, MediaException.Malformed, Y {
         in.seek(payload);
         if (lossless) {
             if (chunkSize < Vp8lDecoder.HEADER_SIZE) {
@@ -314,8 +333,8 @@ public final class WebpParser {
      * @param in the reader
      * @param layout the layout being filled
      */
-    private static void scanTrailingMetadata(SourceReader<IOException, InterruptedException> in, Layout layout)
-            throws IOException, MediaException.Malformed, InterruptedException {
+    private static <X extends Exception, Y extends Exception> void scanTrailingMetadata(SourceReader<X, Y> in,
+            Layout layout) throws X, MediaException.Malformed, Y {
         var pos = layout.nextChunk;
         while (pos + 8 <= layout.riffEnd && (layout.fileSize < 0 || pos + 8 <= layout.fileSize)) {
             in.seek(pos);
@@ -356,9 +375,8 @@ public final class WebpParser {
      * @param layout the layout being filled
      * @param limits the resource bounds checked against the frame count
      */
-    private static void parseAnimation(SourceReader<IOException, InterruptedException> in, Layout layout,
-            MediaLimits limits) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private static <X extends Exception, Y extends Exception> void parseAnimation(SourceReader<X, Y> in, Layout layout,
+            MediaLimits limits) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         if ((layout.flags & 0xFF & ~VALID_FLAGS) != 0) {
             throw new MediaException.Malformed("VP8X has reserved flag bits set: 0x" + Integer.toHexString(layout.flags & 0xFF));
         }
@@ -425,12 +443,12 @@ public final class WebpParser {
          *
          * @param in the reader
          * @return the next frame, or {@code null} at the end of the animation
-         * @throws IOException if reading the source fails
+         * @throws X if reading the input fails
          * @throws MediaException.Malformed if a chunk is invalid
-         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         * @throws Y if the thread is interrupted while it waits for the input
          */
-        public Frame next(SourceReader<IOException, InterruptedException> in) throws IOException,
-                MediaException.Malformed, InterruptedException {
+        public <X extends Exception, Y extends Exception> Frame next(SourceReader<X, Y> in)
+                throws X, MediaException.Malformed, Y {
             var riffEnd = layout.riffEnd;
             while (pos < riffEnd) {
                 if (riffEnd - pos < 8) {
@@ -487,8 +505,8 @@ public final class WebpParser {
          * @param padded the padded payload size
          * @return the frame, or {@code null} when the chunk holds no image data
          */
-        private Frame readFrame(SourceReader<IOException, InterruptedException> in, long chunkStart, long padded)
-                throws IOException, MediaException.Malformed, InterruptedException {
+        private <X extends Exception, Y extends Exception> Frame readFrame(SourceReader<X, Y> in, long chunkStart,
+                long padded) throws X, MediaException.Malformed, Y {
             if (padded < ANMF_HEADER_SIZE) {
                 throw new MediaException.Malformed("ANMF chunk of " + padded + " bytes is too short");
             }

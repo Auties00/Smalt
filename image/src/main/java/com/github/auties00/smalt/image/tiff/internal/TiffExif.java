@@ -46,10 +46,10 @@ public final class TiffExif {
      * @param page the page's directory
      * @return the block, starting with its byte-order mark, or {@code null} when the page has
      * neither an EXIF nor a GPS directory, or the block would be too large
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static byte[] extract(TiffDirectory page) throws IOException, InterruptedException {
+    public static <X extends Exception, Y extends Exception> byte[] extract(TiffDirectory<X, Y> page) throws X, Y {
         var file = page.file();
         var exifOffset = pointer(page, TiffTags.EXIF_IFD);
         var gpsOffset = pointer(page, TiffTags.GPS_IFD);
@@ -104,10 +104,11 @@ public final class TiffExif {
      * @param tag the pointer tag
      * @return the offset, or {@code 0} when absent or unreadable
      */
-    private static long pointer(TiffDirectory directory, int tag) throws IOException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> long pointer(TiffDirectory<X, Y> directory, int tag)
+            throws X, Y {
         try {
             return directory.longValue(tag, 0);
-        } catch (MediaException | EOFException exception) {
+        } catch (MediaException exception) {
             return 0;
         }
     }
@@ -121,15 +122,16 @@ public final class TiffExif {
      * @param nested whether the interoperability pointer is followed
      * @return the copy, or {@code null} when the directory cannot be read
      */
-    private static IfdBuilder copyDirectory(TiffFile file, long offset, Set<Long> seen, boolean nested)
-            throws IOException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> IfdBuilder copyDirectory(TiffFile<X, Y> file, long offset,
+            Set<Long> seen, boolean nested)
+            throws X, Y {
         if (!seen.add(offset)) {
             return null;
         }
-        TiffDirectory directory;
+        TiffDirectory<X, Y> directory;
         try {
             directory = file.readDirectory(offset);
-        } catch (MediaException | EOFException exception) {
+        } catch (MediaException exception) {
             return null;
         }
         var copy = new IfdBuilder(file.little(), false);
@@ -156,8 +158,9 @@ public final class TiffExif {
      * @param index the entry index, or {@code -1}
      * @param target the destination directory
      */
-    private static void copy(TiffDirectory directory, int index, IfdBuilder target) throws IOException,
-            InterruptedException {
+    private static <X extends Exception, Y extends Exception> void copy(TiffDirectory<X, Y> directory, int index,
+            IfdBuilder target)
+            throws X, Y {
         if (index < 0) {
             return;
         }
@@ -168,7 +171,7 @@ public final class TiffExif {
         }
         try {
             target.raw(directory.tag(index), type, directory.valueCount(index), directory.raw(index));
-        } catch (MediaException | EOFException exception) {
+        } catch (MediaException exception) {
             // an unreadable entry is dropped
         }
     }
