@@ -376,7 +376,7 @@ class OggFlacMuxerTest {
             var otherChannels = source.config().clone();
             otherChannels[20] ^= 0x02;
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), otherChannels));
-            assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), new byte[4]));
+            assertThrows(MediaException.Malformed.class, () -> muxer.updateCodecConfig(source.track().id(), new byte[4]));
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(42, source.config()));
             for (var element : source.packets()) {
                 muxer.writePacket(element);

@@ -21,7 +21,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.SplittableRandom;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -111,7 +110,7 @@ class ImageOpsGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("operations")
     @DisplayName("produce exactly the recorded pictures")
-    void unchanged(String name, Supplier<List<Picture>> run, String expected) throws Exception {
+    void unchanged(String name, Throwing.Supplier<List<Picture>> run, String expected) throws Exception {
         assertDigest(name, expected, () -> {
             var sha = sha256();
             for (var picture : run.get()) {

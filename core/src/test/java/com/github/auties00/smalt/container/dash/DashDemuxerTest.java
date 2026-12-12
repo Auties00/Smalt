@@ -382,6 +382,13 @@ class DashDemuxerTest {
             assertThrows(MediaException.Unsupported.class, () -> open("<MPD type=\"dynamic\"><Period>"
                     + "<AdaptationSet><Representation id=\"a\"><SegmentTemplate media=\"x\" duration=\"1\"/>"
                     + "</Representation></AdaptationSet></Period></MPD>", none));
+            // a SegmentURL byte range must be two decimal offsets, the first not after the second
+            for (var range : List.of("a-b", "-5", "4-", "9-3", "12", "0x10-0x20")) {
+                assertThrows(MediaException.Malformed.class, () -> open("<MPD mediaPresentationDuration=\"PT1S\">"
+                        + "<Period><AdaptationSet><Representation id=\"a\"><SegmentList duration=\"1\">"
+                        + "<SegmentURL media=\"x.m4s\" mediaRange=\"" + range + "\"/></SegmentList></Representation>"
+                        + "</AdaptationSet></Period></MPD>", none), range);
+            }
         }
 
         @Test

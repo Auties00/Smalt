@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -223,6 +224,22 @@ class Av1EncoderScreenContentTest {
         }
         assertEquals(Av1ScreenContent.DETECT, Av1EncoderOptions.defaults().screenContent());
         assertThrows(NullPointerException.class, () -> Av1EncoderOptions.builder().screenContent(null));
+    }
+
+    @Test
+    @DisplayName("checks the intra block copy index of the picture against the limits when it is built, not at the "
+            + "first key frame")
+    void intraBlockCopyIndexLimits() throws MediaException.LimitExceeded {
+        // the index holds every 8x8 position of a 640x480 picture, about 4.4 MB; the frames fit a 3 MiB budget
+        var limits = MediaLimits.builder().maxBytes(3 << 20).build();
+        var base = Av1EncoderOptions.ofQuality(60).toBuilder().speed(Av1EncoderSpeed.FAST).timeBase(TIME_BASE)
+                .limits(limits);
+        new Av1Encoder(640, 480, base.screenContent(Av1ScreenContent.NEVER).build()).close();
+        for (var mode : List.of(Av1ScreenContent.DETECT, Av1ScreenContent.ALWAYS)) {
+            var failure = assertThrows(MediaException.LimitExceeded.class,
+                    () -> new Av1Encoder(640, 480, base.screenContent(mode).build()), mode.toString());
+            assertEquals(MediaException.LimitExceeded.Limit.BYTES, failure.limit());
+        }
     }
 
     /**

@@ -300,7 +300,7 @@ class MatroskaFlacConfigTest {
         try (var muxer = new MatroskaMuxer(MediaSink.memory())) {
             muxer.addTrack(source.track());
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), otherRate));
-            assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), new byte[8]));
+            assertThrows(MediaException.Malformed.class, () -> muxer.updateCodecConfig(source.track().id(), new byte[8]));
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(99, source.finalConfig()));
             muxer.finish();
             assertThrows(IllegalStateException.class, () -> muxer.updateCodecConfig(source.track().id(), source.finalConfig()));

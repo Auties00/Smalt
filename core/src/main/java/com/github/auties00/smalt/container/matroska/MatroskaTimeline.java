@@ -909,8 +909,9 @@ final class MatroskaTimeline implements AutoCloseable {
      * segments, or {@link MediaLimits#maxBytes()} bytes when that is more, since the start or the last seek
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Packet read() throws IOException, MediaException.Malformed, MediaException.MissingKey, MediaException.LimitExceeded,
-            InterruptedException {
+    Packet read() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.MissingKey,
+            MediaException.LimitExceeded, InterruptedException {
         if (filter == null) {
             return next();
         }
@@ -937,8 +938,8 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @return the packet, or {@code null} after the last part
      */
-    private Packet next() throws IOException, MediaException.Malformed, MediaException.MissingKey,
-            MediaException.LimitExceeded, InterruptedException {
+    private Packet next() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.MissingKey, MediaException.LimitExceeded, InterruptedException {
         while (true) {
             var ready = out.poll();
             if (ready != null) {
@@ -979,8 +980,8 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @param micros the time on the timeline, in microseconds
      */
-    void seek(long micros) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    void seek(long micros) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         var target = micros <= Long.MIN_VALUE / 1000 ? Long.MIN_VALUE : micros >= Long.MAX_VALUE / 1000
                 ? Long.MAX_VALUE : micros * 1000;
         if (target < parts.getFirst().offsetNanos()) {
@@ -1047,8 +1048,8 @@ final class MatroskaTimeline implements AutoCloseable {
      * @param index the index of the part
      * @return {@code false} when there is no such part
      */
-    private boolean startPart(int index) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private boolean startPart(int index) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (index >= parts.size()) {
             return false;
         }

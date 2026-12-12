@@ -1918,8 +1918,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @param micros the time in microseconds
      */
-    void rawSeek(long micros) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    void rawSeek(long micros) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         rawSeek(micros, track -> 0);
     }
 
@@ -1934,9 +1934,13 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param leadMicros the lead of each track in microseconds, as {@link SeekFilter} takes it
      */
     void rawSeek(long micros, java.util.function.ToLongFunction<Track> leadMicros) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         var target = SeekTimes.floor(micros, segmentBase);
         var position = firstCluster < 0 ? -1 : locateCluster(target);
+        if (position >= 0) {
+            requireReachable(reader, position);
+        }
         var replacement = new SeekFilter(tracks, micros, leadMicros);
         queue.clear();
         queueIndex = 0;
@@ -1959,8 +1963,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param target the target in segment ticks
      * @return the absolute offset of the cluster
      */
-    private long locateCluster(long target) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private long locateCluster(long target) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         loadCues();
         if (cueTimes != null) {
             var low = 0;
@@ -1978,6 +1982,7 @@ public final class MatroskaDemuxer implements Demuxer {
             if (found < 0) {
                 return firstCluster;
             }
+            requireReachable(null, cuePositions[found]);
             if (isClusterAt(cuePositions[found])) {
                 var early = target - lookback();
                 if (cueTimes[found] <= early) {
@@ -2007,6 +2012,25 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     private boolean isReachable(long position) {
         return !ForwardOnlySource.isForwardOnly(source) || position >= releasedTo;
+    }
+
+    /**
+     * Refuses a seek that needs bytes a source read once no longer holds, before the demuxer moves, as the source
+     * would refuse their read with an {@code IOException}.
+     *
+     * @param via the reader the bytes are read through, whose buffer may still hold them, or {@code null} for a
+     * direct read of the source
+     * @param position the absolute offset the seek reads from
+     * @throws MediaException.Unsupported.Feature if neither the reader nor the source holds the byte at
+     * {@code position}
+     */
+    private void requireReachable(SourceReader via, long position) throws MediaException.Unsupported.Feature {
+        // only bytes below what this demuxer released can be gone; the source may still keep the chunk they lie in
+        if (!isReachable(position) && (via == null || !via.buffers(position, position + 1))
+                && !ForwardOnlySource.keeps(source, position, position + 1)) {
+            throw new MediaException.Unsupported.Feature("seek", "the seek needs the bytes at offset " + position
+                    + ", which a source read once no longer holds");
+        }
     }
 
     /**
@@ -2055,9 +2079,12 @@ public final class MatroskaDemuxer implements Demuxer {
      * Reads the {@code Cues} once, keeping the cue points of {@link #referenceTrack} (of every
      * track when it has none) in time order.
      */
-    private void loadCues() throws IOException, InterruptedException {
+    private void loadCues() throws IOException, MediaException.Unsupported.Feature, InterruptedException {
         if (cuesLoaded) {
             return;
+        }
+        if (cuesPosition >= 0 && (sourceSize < 0 || cuesPosition < sourceSize)) {
+            requireReachable(scanner(), cuesPosition);
         }
         cuesLoaded = true;
         if (cuesPosition < 0 || (sourceSize >= 0 && cuesPosition >= sourceSize)) {
@@ -2154,13 +2181,14 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the absolute offset of the cluster holding the last key frame of {@link #referenceTrack} at or before the
      * target, of the last cluster starting at or before it when there is no reference track, or of the first cluster
      */
-    private long scanClusters(long target) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private long scanClusters(long target) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (clusterIndex == null) {
             clusterIndex = new SeekIndex();
         }
         while (scanPosition >= 0 && (clusterIndex.size() == 0
                 || clusterIndex.timestamp(clusterIndex.size() - 1) <= target)) {
+            requireReachable(scanner(), scanPosition);
             scanPosition = scanCluster(scanPosition);
         }
         var index = clusterIndex.floor(target);

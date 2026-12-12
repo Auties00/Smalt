@@ -307,7 +307,8 @@ class MediaSourceKindsTest {
                         source.readFully(from, bytes, 0, 500);
                         assertTrue(Arrays.equals(data, from, from + 500, bytes, 0, 500));
                     } else {
-                        assertThrows(MediaException.Unsupported.class, () -> source.readFully(from, bytes, 0, 500));
+                        // released bytes are gone from the transport: a plain IOException, not a media failure
+                        assertThrows(IOException.class, () -> source.readFully(from, bytes, 0, 500));
                     }
                 }
             }
@@ -330,7 +331,7 @@ class MediaSourceKindsTest {
                     ForwardOnlySource.release(source, position + 1000);
                 }
                 assertFalse(local.isLocal(0, 10));
-                assertThrows(MediaException.Unsupported.class, () -> source.read(0, new byte[10], 0, 10));
+                assertThrows(IOException.class, () -> source.read(0, new byte[10], 0, 10));
             }
         }
 
