@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.jxl.internal.JxlCodestream;
 import com.github.auties00.smalt.image.jxl.internal.jpeg.JpegReconstructor;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.compress.BrotliDecoder;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -110,7 +111,7 @@ final class JxlFile implements ImageFile {
         XmpPacket xmp = null;
         if (container.xmp() != null) {
             try {
-                xmp = XmpPacket.parse(container.xmp(), limits);
+                xmp = XmpPackets.parse(container.xmp(), limits);
             } catch (MediaException.Malformed ignored) {
                 // a packet that does not parse is left out
             }

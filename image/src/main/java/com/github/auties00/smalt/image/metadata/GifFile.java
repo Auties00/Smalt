@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.gif.internal.GifIccExtension;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -226,7 +227,7 @@ final class GifFile implements ImageFile {
                 var end = text.lastIndexOf("<?xpacket end");
                 var close = end >= 0 ? text.indexOf("?>", end) : -1;
                 try {
-                    xmp = XmpPacket.parse(close >= 0 ? text.substring(0, close + 2) : text, limits);
+                    xmp = XmpPackets.parse(close >= 0 ? text.substring(0, close + 2) : text, limits);
                 } catch (MediaException.Malformed ignored) {
                     // a packet that does not parse is left out
                 }

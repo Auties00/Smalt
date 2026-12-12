@@ -120,7 +120,7 @@ public final class EncodeMetadata {
     public static byte[] withOrientation(byte[] xmp, Orientation orientation) {
         XmpPacket packet;
         try {
-            packet = XmpPacket.parse(xmp);
+            packet = XmpPackets.parse(xmp);
         } catch (MediaException exception) {
             return xmp;
         }

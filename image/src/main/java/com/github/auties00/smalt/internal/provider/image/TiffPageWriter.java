@@ -10,8 +10,8 @@ import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.tiff.TiffEncoder;
 import com.github.auties00.smalt.image.tiff.TiffEncoderOptions;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.io.MediaSink;
-import com.github.auties00.smalt.metadata.XmpPacket;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -80,7 +80,7 @@ final class TiffPageWriter implements PageWriter {
         }
         if (page.xmp().isPresent()) {
             try {
-                options.xmp(XmpPacket.parse(page.xmp().get()));
+                options.xmp(XmpPackets.parse(page.xmp().get()));
             } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
                 // an XMP packet that does not parse is left out
             }

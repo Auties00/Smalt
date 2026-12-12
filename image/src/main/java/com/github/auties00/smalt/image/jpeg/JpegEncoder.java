@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.image.jpeg.internal.JpegEncoding;
 import com.github.auties00.smalt.image.jpeg.internal.UltraHdr;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.XmpPacket;
@@ -237,7 +238,7 @@ public final class JpegEncoder {
             return null;
         }
         try {
-            return XmpPacket.parse(xmp.get());
+            return XmpPackets.parse(xmp.get());
         } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             throw new IllegalArgumentException("the XMP packet of an Ultra HDR image does not parse: "
                     + exception.getMessage(), exception);

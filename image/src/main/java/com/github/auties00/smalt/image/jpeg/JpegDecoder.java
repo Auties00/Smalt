@@ -39,6 +39,7 @@ import com.github.auties00.smalt.image.jpeg.internal.LosslessOutput;
 import com.github.auties00.smalt.image.jpeg.internal.UltraHdr;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.gainmap.AppleGainMaps;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.region.ImageRegions;
@@ -564,7 +565,7 @@ public final class JpegDecoder {
      */
     private static XmpPacket parseXmp(byte[] xmp, MediaLimits limits) {
         try {
-            return XmpPacket.parse(xmp, limits);
+            return XmpPackets.parse(xmp, limits);
         } catch (MediaException exception) {
             return null;
         }

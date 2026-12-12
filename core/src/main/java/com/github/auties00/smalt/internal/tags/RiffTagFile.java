@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.tags;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.edit.EditPlan;
@@ -340,7 +341,7 @@ final class RiffTagFile implements TagFile {
         var payload = TagIo.read(source, chunk.offset() + 8 + skip, chunk.payloadSize() - skip, limits);
         XmpPacket packet;
         try {
-            packet = XmpPacket.parse(payload, limits);
+            packet = XmpPackets.parse(payload, limits);
         } catch (MediaException.Malformed exception) {
             return;
         }

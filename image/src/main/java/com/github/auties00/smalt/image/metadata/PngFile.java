@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.internal.zlib.Zlib;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -197,7 +198,7 @@ final class PngFile implements ImageFile {
                     if (entry[0].equals(XMP_KEYWORD)) {
                         if (xmp == null) {
                             try {
-                                xmp = XmpPacket.parse(entry[1], limits);
+                                xmp = XmpPackets.parse(entry[1], limits);
                             } catch (MediaException.Malformed ignored) {
                                 // a packet that does not parse is left out
                             }
