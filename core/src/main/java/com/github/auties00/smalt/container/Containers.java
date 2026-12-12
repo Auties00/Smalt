@@ -639,7 +639,7 @@ public final class Containers {
          */
         @Override
         public void addTrack(Track track) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                InterruptedException {
+                MediaException.LimitExceeded, InterruptedException {
             Objects.requireNonNull(track, "track");
             if (!accepts.test(track.codec())) {
                 throw new IllegalArgumentException(name + " cannot carry " + track.codec().displayName());
@@ -675,7 +675,7 @@ public final class Containers {
 
         @Override
         public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.CapacityExceeded, InterruptedException {
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             raw.writePacket(packet);
         }
 

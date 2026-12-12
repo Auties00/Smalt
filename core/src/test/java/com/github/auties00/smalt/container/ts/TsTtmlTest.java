@@ -310,7 +310,8 @@ class TsTtmlTest {
     @Test
     @DisplayName("refuses a document that does not fit a PES packet even compressed, an image document and a"
             + " packet that is not TTML")
-    void refusesUncarriable() throws MediaException.Malformed, MediaException.Unsupported {
+    void refusesUncarriable() throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded {
         var random = new Random(303_560);
         var text = new StringBuilder("<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div><p begin=\"0s\" end=\"1s\">");
         for (var index = 0; index < 200_000; index++) {
@@ -324,12 +325,15 @@ class TsTtmlTest {
                 + "AfFcSJAAAAEElEQVR4AQEFAPr/ACBAYP8DBAHA/ZpMfwAAAABJRU5ErkJggg==</smpte:image></metadata><layout>"
                 + "<region xml:id=\"a\" tts:origin=\"0px 0px\" tts:extent=\"16px 16px\"/></layout></head><body>"
                 + "<div region=\"a\" begin=\"0s\" end=\"2s\" smpte:backgroundImage=\"#s\"/></body></tt>";
-        for (var document : List.of(text.toString(), image, "not a document")) {
+        var expected = List.<Class<? extends MediaException>>of(MediaException.CapacityExceeded.class,
+                MediaException.Unsupported.class, MediaException.Malformed.class);
+        var documents = List.of(text.toString(), image, "not a document");
+        for (var index = 0; index < documents.size(); index++) {
             var muxer = new TsMuxer(MediaSink.memory());
             muxer.addTrack(TtmlWriter.track(1));
-            var packet = new Packet(1, document.getBytes(StandardCharsets.UTF_8), 0, 0, 2_000, Set.of(PacketFlag.KEY),
-                    PacketSideData.NONE);
-            assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(packet));
+            var packet = new Packet(1, documents.get(index).getBytes(StandardCharsets.UTF_8), 0, 0, 2_000,
+                    Set.of(PacketFlag.KEY), PacketSideData.NONE);
+            assertThrows(expected.get(index), () -> muxer.writePacket(packet));
         }
     }
 

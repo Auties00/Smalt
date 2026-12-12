@@ -219,12 +219,14 @@ public final class Packager {
      * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries,
      * a variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
      * segment format
+     * @throws MediaException.LimitExceeded if a codec configuration or packet the muxers read exceeds the default
+     * limits
      * @throws MediaException.CapacityExceeded if the tags of a rendition exceed what its segment format can store
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static PackageWriter open(List<Rendition> renditions, PackageOutput output, PackagingOptions options)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
         var names = names(renditions);

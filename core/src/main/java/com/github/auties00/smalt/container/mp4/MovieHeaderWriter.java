@@ -54,7 +54,7 @@ final class MovieHeaderWriter {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an AAC, Opus, ALAC or FLAC
      * configuration is invalid
      */
-    static void validateConfig(Track track) throws MediaException.Malformed, MediaException.Unsupported.Feature {
+    static void validateConfig(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         var codec = track.codec();
         switch (codec) {
             case H264, HEVC, VVC, AAC, OPUS, ALAC, FLAC -> {
@@ -96,17 +96,15 @@ final class MovieHeaderWriter {
      * @return the entry of its frame layout
      * @throws IllegalArgumentException if the track has no raw video configuration, or no sample entry stores its
      * layout
+     * @throws MediaException.Malformed if the configuration is corrupt
+     * @throws MediaException.Unsupported if the configuration names a pixel format or layout version this release
+     * does not know
      */
-    static RawVideoTags.SampleEntryType rawSampleEntry(VideoTrack track) {
+    static RawVideoTags.SampleEntryType rawSampleEntry(VideoTrack track)
+            throws MediaException.Malformed, MediaException.Unsupported {
         var config = track.codecConfig().orElseThrow(
                 () -> new IllegalArgumentException("raw video track " + track.id() + " needs its codec configuration"));
-        RawVideoFormat format;
-        try {
-            format = RawVideoFormat.fromCodecConfig(config);
-        } catch (MediaException exception) {
-            throw new IllegalArgumentException("raw video track " + track.id() + " has an unusable configuration: "
-                    + exception.getMessage(), exception);
-        }
+        var format = RawVideoFormat.fromCodecConfig(config);
         var entry = RawVideoTags.sampleEntryOf(format, track.width());
         if (entry == null) {
             throw new IllegalArgumentException("no QuickTime sample entry stores raw video frames of the layout "

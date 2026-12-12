@@ -133,7 +133,7 @@ final class SampleEntryWriter {
      * @throws MediaException.Unsupported.Feature if the configuration uses a feature that is not supported
      */
     private static void writeEntry(BoxWriter writer, Mp4Muxer.TrackPlan plan, int index)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature {
+            throws MediaException.Malformed, MediaException.Unsupported {
         var track = plan.track;
         var config = index == 0 ? track.config : track.extraConfigs.get(index - 1);
         var switched = index == 0 ? null : track.extraTracks.get(index - 1);
@@ -413,7 +413,8 @@ final class SampleEntryWriter {
      * @param writer the destination
      * @param video the track description
      */
-    private static void writeRaw(BoxWriter writer, VideoTrack video) {
+    private static void writeRaw(BoxWriter writer, VideoTrack video) throws MediaException.Malformed,
+            MediaException.Unsupported {
         var entry = MovieHeaderWriter.rawSampleEntry(video);
         var table = entry.colorTable();
         writeVisualHeader(writer, FourCc.of(entry.type()), video, null, entry.depth(), table == null ? -1 : 0);

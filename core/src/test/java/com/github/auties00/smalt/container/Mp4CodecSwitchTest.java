@@ -97,7 +97,7 @@ class Mp4CodecSwitchTest {
     @Test
     @DisplayName("refuses a switch in a muxer that stores one codec per track")
     void refused() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var h264 = (VideoTrack) H264.tracks().getFirst();
         for (var muxer : List.of(new MatroskaMuxer(MediaSink.memory()), new FragmentedMp4Muxer(MediaSink.memory()))) {
             try (muxer) {

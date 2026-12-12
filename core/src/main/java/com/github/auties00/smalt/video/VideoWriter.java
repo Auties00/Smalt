@@ -555,7 +555,7 @@ public final class VideoWriter implements AutoCloseable {
      * @param frameEnd the end of the frame in track time base units, after {@code pts}
      */
     private void encode(Picture picture, long pts, long frameEnd) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         try {
             if (step == 0) {
                 encoder.encode(new VideoFrame(picture, pts, frameEnd - pts, false));
@@ -578,8 +578,8 @@ public final class VideoWriter implements AutoCloseable {
     /**
      * Writes the packets the encoder completed to the track.
      */
-    private void writePackets() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    private void writePackets() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             writePacket(packet);
         }
@@ -591,7 +591,7 @@ public final class VideoWriter implements AutoCloseable {
      * @param packet a packet the encoder produced
      */
     private void writePacket(Packet packet) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (step != 0) {
             var pts = restamp(packet.pts());
             var duration = packet.duration();
@@ -661,11 +661,12 @@ public final class VideoWriter implements AutoCloseable {
      * @throws IOException if writing the output fails
      * @throws MediaException.Unsupported if a last packet changes the codec configuration and the container cannot
      * store the change
+     * @throws MediaException.LimitExceeded if packet data the muxer reads exceeds the default limits
      * @throws MediaException.CapacityExceeded if the completed file exceeds what the container can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    public void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         requireOpen();
         if (encoder == null) {
             throw new IllegalStateException("no picture was written, so the coded size is unknown");

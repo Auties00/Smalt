@@ -630,12 +630,15 @@ public final class Mp4Muxer implements Muxer {
      * @throws IllegalArgumentException if the id is already used, the codec is not supported, the
      * configuration it needs is missing, a {@link Codec#DATA} track names no sample entry or one of a text codec, or
      * its {@code mett}, {@code stxt}, {@code sbtt}, {@code metx}, {@code urim} or {@code mebx} configuration is
-     * incomplete, a TTML or uncompressed video configuration is malformed, a PCM
-     * track has no sampling rate or channel layout, an AMR track has more than one channel, or the brand cannot
-     * carry the track
+     * incomplete, a TTML configuration is malformed, no QuickTime sample entry stores the frame layout of an
+     * uncompressed video track, a PCM track has no sampling rate or channel layout, an AMR track has more than one
+     * channel, or the brand cannot carry the track
      * @throws IllegalStateException if the muxer is finished
+     * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
+     * corrupt
      * @throws MediaException.Unsupported if the options encrypt the file and the track is a PCM track, whose
-     * samples are single frames
+     * samples are single frames, or an uncompressed video configuration names a pixel format or layout version this
+     * release does not know
      */
     @Override
     public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
@@ -1139,7 +1142,8 @@ public final class Mp4Muxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private void selectDescription(MuxTrack target, Track switched, byte[] config) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported,
+            InterruptedException {
         var codec = switched != null ? switched.codec() : target.codec();
         var index = codec == target.codec() && Arrays.equals(target.config, config) ? 0 : -1;
         for (var extra = 0; extra < target.extraConfigs.size() && index < 0; extra++) {

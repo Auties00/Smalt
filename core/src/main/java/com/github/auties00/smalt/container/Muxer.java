@@ -36,10 +36,11 @@ public interface Muxer extends AutoCloseable {
      * {@code AudioSpecificConfig}, a {@code WAVEFORMATEX} structure) and that configuration is corrupt
      * @throws MediaException.Unsupported if the muxer cannot carry the track under its options, such as an
      * encrypted PCM track of a progressive MP4 file
+     * @throws MediaException.LimitExceeded if the codec configuration the muxer reads exceeds the default limits
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void addTrack(Track track)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, InterruptedException;
+    void addTrack(Track track) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, InterruptedException;
 
     /**
      * Returns whether {@link #addTrack(Track)} takes a track after packets were written.
@@ -144,13 +145,13 @@ public interface Muxer extends AutoCloseable {
      * H.264 or HEVC packet it encrypts, a subtitle document it merges) and that data is corrupt
      * @throws MediaException.Unsupported if the packet changes its track's codec configuration and
      * the container cannot store the change
+     * @throws MediaException.LimitExceeded if the packet data the muxer reads exceeds the default limits
      * @throws MediaException.CapacityExceeded if the packet makes the output exceed what the container can
      * represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void writePacket(Packet packet)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException;
+    void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Replaces the codec configuration of a declared track with the final form its encoder

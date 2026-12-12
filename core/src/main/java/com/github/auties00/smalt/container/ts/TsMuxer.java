@@ -544,11 +544,14 @@ public final class TsMuxer implements Muxer {
      * {@link #addTrack(Track, int)} with that number does.
      *
      * @throws IllegalArgumentException if the id is already used, the codec is not supported, the
-     * configuration an H.264, HEVC, MPEG-4 Part 2, AAC or Opus track needs is missing or cannot be
-     * expressed in a transport stream, the configuration of an AV1 track is not an {@code av1C} record, a PCM
-     * track has a rate, channel count or layout no PCM carriage of a transport stream supports, or Blu-ray
-     * linear PCM and SCTE 35 would share the program
+     * configuration an H.264, HEVC, MPEG-4 Part 2, AAC or Opus track needs is missing, an AAC configuration cannot
+     * be expressed in ADTS or LATM, a PCM track has a rate, channel count or layout no PCM carriage of a transport
+     * stream supports, or Blu-ray linear PCM and SCTE 35 would share the program
      * @throws IllegalStateException if a packet was already written or the muxer is finished
+     * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
+     * corrupt, such as an AV1 configuration that is not an {@code av1C} record
+     * @throws MediaException.Unsupported if the {@code OpusHead} of an Opus track has a version the muxer does not
+     * read, or a channel mapping that has no transport stream code
      */
     @Override
     public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
@@ -573,9 +576,9 @@ public final class TsMuxer implements Muxer {
      * be {@code 0x11} while the tags name a service, which the DVB service description table takes
      * @throws IllegalStateException if a packet was already written or the muxer is finished
      * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
-     * corrupt
+     * corrupt, such as an AV1 configuration that is not an {@code av1C} record
      * @throws MediaException.Unsupported if the {@code OpusHead} of an Opus track has a version the muxer does not
-     * read
+     * read, or a channel mapping that has no transport stream code
      */
     public void addTrack(Track track, int programNumber) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
@@ -856,7 +859,7 @@ public final class TsMuxer implements Muxer {
         switch (track.codec()) {
             case AV1 -> {
                 if (config != null && (config.length < 4 || (config[0] & 0x80) == 0)) {
-                    throw new IllegalArgumentException("the configuration of an AV1 track must be an av1C record");
+                    throw new MediaException.Malformed("the configuration of an AV1 track must be an av1C record");
                 }
                 stream.streamType = 0x06;
                 stream.streamId = 0xBD;
@@ -897,10 +900,14 @@ public final class TsMuxer implements Muxer {
             case H264, HEVC, VVC -> {
                 var codec = track.codec();
                 var parsed = parseNalConfig(codec, config);
-                if (parsed == null) {
-                    throw new IllegalArgumentException("a " + codec.displayName() + " track needs its "
-                            + (codec == Codec.VVC ? "vvcC" : codec == Codec.HEVC ? "hvcC" : "avcC")
+                var record = codec == Codec.VVC ? "vvcC" : codec == Codec.HEVC ? "hvcC" : "avcC";
+                if (config == null) {
+                    throw new IllegalArgumentException("a " + codec.displayName() + " track needs its " + record
                             + " configuration");
+                }
+                if (parsed == null) {
+                    throw new MediaException.Malformed("the " + record + " configuration of " + codec.displayName()
+                            + " track " + track.id() + " cannot be parsed");
                 }
                 stream.lengthSize = parsed.lengthSize();
                 stream.parameterSets = NalUnits.annexBParameterSets(parsed.parameterSets());
@@ -1199,8 +1206,9 @@ public final class TsMuxer implements Muxer {
      *
      * @param stream the Opus stream
      * @param config the {@code OpusHead}
-     * @throws IllegalArgumentException if the configuration is missing or its channel mapping has
-     * no transport stream code
+     * @throws IllegalArgumentException if the configuration is missing for more than two channels
+     * @throws MediaException.Malformed if the {@code OpusHead} is corrupt
+     * @throws MediaException.Unsupported if its channel mapping has no transport stream code
      */
     private static void configureOpus(Stream stream, byte[] config) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -1221,8 +1229,8 @@ public final class TsMuxer implements Muxer {
             default -> false;
         };
         if (!standard) {
-            throw new IllegalArgumentException("Opus channel mapping family " + head.family() + " with " + channels
-                    + " channels has no transport stream channel configuration");
+            throw new MediaException.Unsupported.Feature("MPEG-TS Opus", "Opus channel mapping family " + head.family()
+                    + " with " + channels + " channels has no transport stream channel configuration");
         }
         stream.opusCode = channels;
         stream.opusPreSkip = head.preSkip();
@@ -1252,19 +1260,23 @@ public final class TsMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the packet's track was not declared, it has no timestamp,
-     * an H.264 or HEVC packet is not made of length-prefixed NAL units, a new codec
-     * configuration cannot be parsed
+     * @throws IllegalArgumentException if the packet's track was not declared, it has no timestamp, or an H.264 or
+     * HEVC packet is not made of length-prefixed NAL units
      * @throws IllegalStateException if no track was declared or the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if a new codec configuration cannot be parsed, or a packet of a TTML track
+     * is not a TTML document
      * @throws MediaException.Unsupported if the packet changes the codec configuration of a track
-     * that is not H.264, HEVC, VVC, AV1, MPEG-4 Part 2, MPEG-1 or MPEG-2 video or AAC
+     * that is not H.264, HEVC, VVC, AV1, MPEG-4 Part 2, MPEG-1 or MPEG-2 video or AAC, a new AAC configuration
+     * cannot be expressed in LATM, or a packet of a TTML track holds images
+     * @throws MediaException.LimitExceeded if a packet of a TTML track exceeds the default limits
+     * @throws MediaException.CapacityExceeded if a segment of a TTML packet does not fit a PES packet even
+     * compressed
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void writePacket(Packet packet)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   InterruptedException {
+    public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -1286,36 +1298,36 @@ public final class TsMuxer implements Muxer {
             switch (stream.track.codec()) {
                 case H264, HEVC, VVC -> {
                     if (parseNalConfig(stream.track.codec(), newConfig) == null) {
-                        throw new IllegalArgumentException("the new " + stream.track.codec().displayName()
+                        throw new MediaException.Malformed("the new " + stream.track.codec().displayName()
                                 + " configuration of track " + packet.trackId() + " cannot be parsed");
                     }
                 }
                 case AV1 -> {
                     if (newConfig.length < 4 || (newConfig[0] & 0x80) == 0) {
-                        throw new IllegalArgumentException("the new AV1 configuration of track " + packet.trackId()
+                        throw new MediaException.Malformed("the new AV1 configuration of track " + packet.trackId()
                                 + " is not an av1C record");
                     }
                 }
                 case MPEG4_PART2 -> {
                     if (newConfig.length == 0) {
-                        throw new IllegalArgumentException("the new MPEG-4 Part 2 configuration of track "
+                        throw new MediaException.Malformed("the new MPEG-4 Part 2 configuration of track "
                                 + packet.trackId() + " is empty");
                     }
                 }
                 case MPEG1_VIDEO, MPEG2_VIDEO -> {
                     if (MpegVideoHeaders.find(newConfig) == null) {
-                        throw new IllegalArgumentException("the new " + stream.track.codec().displayName()
+                        throw new MediaException.Malformed("the new " + stream.track.codec().displayName()
                                 + " configuration of track " + packet.trackId() + " holds no sequence header");
                     }
                 }
                 case AAC -> {
                     if (stream.latm != null) {
                         if (!LatmWriter.canCarry(newConfig)) {
-                            throw new IllegalArgumentException("the new AAC configuration of track "
+                            throw new MediaException.Unsupported.Feature("LATM", "the new AAC configuration of track "
                                     + packet.trackId() + " cannot be expressed in LATM");
                         }
                     } else if (newConfig.length < 2) {
-                        throw new IllegalArgumentException("the new AAC configuration of track " + packet.trackId()
+                        throw new MediaException.Malformed("the new AAC configuration of track " + packet.trackId()
                                 + " is truncated");
                     } else {
                         AdtsHeader.fromAudioSpecificConfig(newConfig);
@@ -1418,22 +1430,20 @@ public final class TsMuxer implements Muxer {
      * @param stream the TTML stream
      * @param packet the packet, one TTML document whose times are times of the track
      * @return the segments, in time order
-     * @throws IllegalArgumentException if the packet is not a TTML document, holds images, or a segment does not fit
-     * a PES packet even compressed
+     * @throws MediaException.Malformed if the packet is not a TTML document
+     * @throws MediaException.Unsupported if the packet holds images, which the text profiles of DVB TTML do not
+     * carry
+     * @throws MediaException.LimitExceeded if the document exceeds the default limits
+     * @throws MediaException.CapacityExceeded if a segment does not fit a PES packet even compressed
      */
-    private static List<Packet> ttmlSegments(Stream stream, Packet packet) {
+    private static List<Packet> ttmlSegments(Stream stream, Packet packet) throws MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var timeBase = stream.track.timeBase();
         var pts = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
-        TtmlDocument document;
-        try {
-            document = TtmlDocument.parse(packet.data(), MediaLimits.DEFAULT);
-        } catch (MediaException exception) {
-            throw new IllegalArgumentException("a packet of TTML track " + packet.trackId() + " is not a TTML document: "
-                    + exception.getMessage(), exception);
-        }
+        var document = TtmlDocument.parse(packet.data(), MediaLimits.DEFAULT);
         if (!document.images().isEmpty()) {
-            throw new IllegalArgumentException("a packet of TTML track " + packet.trackId() + " holds images, but DVB"
-                    + " TTML subtitles (ETSI EN 303 560) carry text profiles only");
+            throw new MediaException.Unsupported.Feature("DVB TTML", "a packet of TTML track " + packet.trackId()
+                    + " holds images, but DVB TTML subtitles (ETSI EN 303 560) carry text profiles only");
         }
         var duration = packet.duration() > 0 ? timeBase.toMicros(packet.duration()) : 0;
         if (duration <= TTML_MAX_ACTIVATION_MICROS) {
@@ -1473,16 +1483,17 @@ public final class TsMuxer implements Muxer {
      * @param time the activation time of the segment, in the track's time base, which is also its media time
      * @param document the TTML document
      * @return the PES data field
-     * @throws IllegalArgumentException if the document does not fit a PES packet even compressed
+     * @throws MediaException.CapacityExceeded if the document does not fit a PES packet even compressed
      */
-    private static byte[] ttmlDataField(Packet packet, Rational timeBase, long time, byte[] document) {
+    private static byte[] ttmlDataField(Packet packet, Rational timeBase, long time, byte[] document)
+            throws MediaException.CapacityExceeded {
         var type = 0x01;
         var segment = document;
         if (segment.length > MAX_TTML_SEGMENT) {
             type = 0x02;
             segment = gzip(document);
             if (segment.length > MAX_TTML_SEGMENT) {
-                throw new IllegalArgumentException("a TTML document of " + document.length + " bytes of track "
+                throw new MediaException.CapacityExceeded("a TTML document of " + document.length + " bytes of track "
                         + packet.trackId() + " does not fit a PES packet even gzip compressed");
             }
         }

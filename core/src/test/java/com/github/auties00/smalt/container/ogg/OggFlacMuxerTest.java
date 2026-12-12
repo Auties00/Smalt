@@ -362,16 +362,17 @@ class OggFlacMuxerTest {
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(source.track().toBuilder().codecConfig(null).build()));
             var badLength = source.config().clone();
             badLength[7] = 33;
-            assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(source.track().toBuilder().codecConfig(badLength).build()));
+            assertThrows(MediaException.Malformed.class,
+                    () -> muxer.addTrack(source.track().toBuilder().codecConfig(badLength).build()));
             var zeroRate = source.config().clone();
             zeroRate[18] = 0;
             zeroRate[19] = 0;
             zeroRate[20] &= 0x0F;
-            var noRate = assertThrows(IllegalArgumentException.class,
+            var noRate = assertThrows(MediaException.Unsupported.class,
                     () -> muxer.addTrack(source.track().toBuilder().codecConfig(zeroRate).build()));
             assertTrue(noRate.getMessage().contains("sample rate"), noRate.getMessage());
             muxer.addTrack(source.track());
-            assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), badLength));
+            assertThrows(MediaException.Malformed.class, () -> muxer.updateCodecConfig(source.track().id(), badLength));
             assertThrows(IllegalArgumentException.class,
                     () -> muxer.writePacket(new Packet(source.track().id(), new byte[]{1, 2, 3, 4, 5, 6}, 0, 0, 1, true)));
             var otherChannels = source.config().clone();
@@ -384,7 +385,7 @@ class OggFlacMuxerTest {
             }
             // after the header pages the STREAMINFO is copied into the identification page, so a block
             // of another length must still be refused
-            assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), badLength));
+            assertThrows(MediaException.Malformed.class, () -> muxer.updateCodecConfig(source.track().id(), badLength));
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), otherChannels));
             muxer.finish();
             assertThrows(IllegalStateException.class, () -> muxer.updateCodecConfig(source.track().id(), source.config()));
