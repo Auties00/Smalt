@@ -548,7 +548,6 @@ class WavMuxerCodedTest {
         @DisplayName("rejects tracks without what their codec needs and codecs WAV cannot carry")
         void tracks() {
             var cases = List.of(track(Codec.AAC, 48000, ChannelLayout.STEREO, null),
-                    track(Codec.AAC, 48000, ChannelLayout.STEREO, new byte[]{0x12}),
                     track(Codec.FLAC, 44100, ChannelLayout.STEREO, null),
                     track(Codec.OPUS, 48000, ChannelLayout.SURROUND_5_1, null),
                     track(Codec.AMR_NB, 16000, ChannelLayout.MONO, null),
@@ -559,6 +558,9 @@ class WavMuxerCodedTest {
                 assertThrows(IllegalArgumentException.class, () -> new WavMuxer(MediaSink.memory()).addTrack(track),
                         track.codec().displayName());
             }
+            // a configuration that does not parse is damaged data
+            assertThrows(MediaException.Malformed.class, () -> new WavMuxer(MediaSink.memory())
+                    .addTrack(track(Codec.AAC, 48000, ChannelLayout.STEREO, new byte[]{0x12})));
             assertFalse(WavMuxer.supports(Codec.VORBIS));
             assertTrue(WavMuxer.supports(Codec.PCM_S16BE));
             assertTrue(Containers.isMuxable(ContainerFormat.WAV, Codec.MP3));

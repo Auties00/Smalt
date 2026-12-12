@@ -118,7 +118,7 @@ final class WavCodedWriter {
      * @throws IllegalArgumentException if the track lacks the configuration its codec needs, or its rate or channel
      * count does not fit the codec
      */
-    WavCodedWriter(AudioTrack track) {
+    WavCodedWriter(AudioTrack track) throws MediaException.Malformed {
         this.codec = track.codec();
         var layout = track.layout().orElseThrow();
         var channels = layout.channels();
@@ -137,12 +137,7 @@ final class WavCodedWriter {
                 if (config == null) {
                     throw new IllegalArgumentException("a WAV AAC track needs its AudioSpecificConfig");
                 }
-                AudioConfigs.AacConfig aac;
-                try {
-                    aac = AudioConfigs.parseAac(config);
-                } catch (MediaException.Malformed exception) {
-                    throw new IllegalArgumentException("malformed AudioSpecificConfig", exception);
-                }
+                var aac = AudioConfigs.parseAac(config);
                 if (!AacRawBlocks.supports(aac.objectType())) {
                     throw new IllegalArgumentException("WAV carries AAC Main, LC, SSR and LTP, alone or under SBR and"
                             + " PS, in ADTS frames or raw data blocks, not object type " + aac.objectType());
@@ -170,11 +165,7 @@ final class WavCodedWriter {
                 if (config == null) {
                     throw new IllegalArgumentException("a WAV FLAC track needs its STREAMINFO configuration");
                 }
-                try {
-                    AudioConfigs.parseFlac(config);
-                } catch (MediaException.Malformed exception) {
-                    throw new IllegalArgumentException("malformed FLAC configuration", exception);
-                }
+                AudioConfigs.parseFlac(config);
                 extra = Arrays.copyOfRange(config, 8, 8 + FlacStreamInfo.SIZE);
                 bits = FlacStreamInfo.read(config, 8).bitsPerSample();
             }

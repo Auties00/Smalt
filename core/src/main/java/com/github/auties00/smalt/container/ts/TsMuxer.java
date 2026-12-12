@@ -574,8 +574,10 @@ public final class TsMuxer implements Muxer {
      * @throws IllegalStateException if a packet was already written or the muxer is finished
      * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
      * corrupt
+     * @throws MediaException.Unsupported if the {@code OpusHead} of an Opus track has a version the muxer does not
+     * read
      */
-    public void addTrack(Track track, int programNumber) throws MediaException.Malformed {
+    public void addTrack(Track track, int programNumber) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished || started) {
             throw new IllegalStateException("tracks must be declared before the first packet");
@@ -838,7 +840,7 @@ public final class TsMuxer implements Muxer {
      * @param stream the stream to configure from its track
      * @throws IllegalArgumentException if the track's configuration is missing or unusable
      */
-    private void configure(Stream stream) throws MediaException.Malformed {
+    private void configure(Stream stream) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var track = stream.track;
         var config = track.codecConfig().orElse(null);
         var video = 0;
@@ -1200,7 +1202,8 @@ public final class TsMuxer implements Muxer {
      * @throws IllegalArgumentException if the configuration is missing or its channel mapping has
      * no transport stream code
      */
-    private static void configureOpus(Stream stream, byte[] config) {
+    private static void configureOpus(Stream stream, byte[] config) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         AudioConfigs.OpusConfig head;
         if (config == null) {
             var channels = stream.track instanceof AudioTrack audio ? audio.layout().map(l -> l.channels()).orElse(2) : 2;
@@ -1210,11 +1213,7 @@ public final class TsMuxer implements Muxer {
             stream.opusCode = channels;
             return;
         }
-        try {
-            head = AudioConfigs.parseOpusHead(config);
-        } catch (MediaException exception) {
-            throw new IllegalArgumentException("invalid OpusHead", exception);
-        }
+        head = AudioConfigs.parseOpusHead(config);
         var channels = head.channels();
         var standard = switch (head.family()) {
             case 0 -> channels <= 2;

@@ -1606,7 +1606,7 @@ public final class Vp8FrameDecoder {
      * @param frame  the frame being decoded
      * @param extend whether the borders are extended for inter prediction
      */
-    private void decodePipelined(FrameBuffer frame, boolean extend) {
+    private void decodePipelined(FrameBuffer frame, boolean extend) throws MediaException.Malformed {
         prepareBlockStore();
         var workerCount = Math.max(1, Math.min(Math.min(ParallelBands.available(), MAX_WORKERS), mbRows / ROWS_PER_WORKER));
         if (threads > 1) {
@@ -1941,22 +1941,23 @@ public final class Vp8FrameDecoder {
         /**
          * Throws the earliest failure unchanged.
          *
+         * @throws MediaException.Malformed the failure, when the parse stage found the partitions corrupt
          * @throws RuntimeException the failure, when unchecked
          * @throws Error            the failure, when an error
          */
-        void rethrow() {
+        void rethrow() throws MediaException.Malformed {
             Throwable earliest;
             synchronized (lock) {
                 earliest = failure;
             }
-            if (earliest instanceof RuntimeException exception) {
-                throw exception;
-            }
-            if (earliest instanceof Error error) {
-                throw error;
-            }
-            if (earliest != null) {
-                throw new IllegalStateException("vp8 pipeline stage failed", earliest);
+            switch (earliest) {
+                case null -> {
+                }
+                case MediaException.Malformed malformed -> throw malformed;
+                case RuntimeException exception -> throw exception;
+                case Error error -> throw error;
+                // the stages run code whose only checked exception is the parse's Malformed
+                default -> throw new AssertionError("a vp8 pipeline stage failed with " + earliest, earliest);
             }
         }
     }

@@ -163,7 +163,7 @@ final class Iec61937Writer {
      * @param extensible whether the format is a {@code WAVEFORMATEXTENSIBLE_IEC61937} structure rather than PCM
      * @throws IllegalArgumentException if the track's configuration or sampling rate cannot be carried in bursts
      */
-    Iec61937Writer(AudioTrack track, boolean extensible) {
+    Iec61937Writer(AudioTrack track, boolean extensible) throws MediaException.Malformed {
         this.codec = track.codec();
         this.sampleRate = track.sampleRate();
         var layout = track.layout().orElseThrow();
@@ -181,12 +181,7 @@ final class Iec61937Writer {
             case AAC -> {
                 var config = track.codecConfig().orElseThrow(
                         () -> new IllegalArgumentException("an AAC track needs its AudioSpecificConfig"));
-                AudioConfigs.AacConfig aac;
-                try {
-                    aac = AudioConfigs.parseAac(config);
-                } catch (MediaException.Malformed exception) {
-                    throw new IllegalArgumentException("malformed AudioSpecificConfig", exception);
-                }
+                var aac = AudioConfigs.parseAac(config);
                 if (aac.frameLength() != 1024) {
                     throw new IllegalArgumentException("IEC 61937 carries AAC frames of 1024 samples, not "
                             + aac.frameLength());

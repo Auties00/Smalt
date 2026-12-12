@@ -2015,11 +2015,7 @@ public final class MatroskaMuxer implements Muxer {
                     if (codecPrivate.length < 42 || codecPrivate[0] != 'f' || codecPrivate[1] != 'L') {
                         throw new IllegalArgumentException("a FLAC track needs its fLaC marker and STREAMINFO block");
                     }
-                    try {
-                        codecPrivate = AudioConfigs.flacContainerConfig(codecPrivate);
-                    } catch (MediaException.Malformed exception) {
-                        throw new IllegalArgumentException("a FLAC track needs its fLaC marker and STREAMINFO block", exception);
-                    }
+                    codecPrivate = AudioConfigs.flacContainerConfig(codecPrivate);
                     if (sampleRate == 0) {
                         sampleRate = (codecPrivate[18] & 0xFF) << 12 | (codecPrivate[19] & 0xFF) << 4 | (codecPrivate[20] & 0xF0) >> 4;
                     }
@@ -2029,13 +2025,8 @@ public final class MatroskaMuxer implements Muxer {
                 }
                 case ALAC -> {
                     AudioConfigs.AlacConfig parsed;
-                    try {
-                        codecPrivate = AudioConfigs.alacConfig(require(config));
-                        parsed = AudioConfigs.parseAlac(codecPrivate);
-                    } catch (MediaException.Malformed exception) {
-                        throw new IllegalArgumentException("invalid ALACSpecificConfig: " + exception.getMessage(),
-                                exception);
-                    }
+                    codecPrivate = AudioConfigs.alacConfig(require(config));
+                    parsed = AudioConfigs.parseAlac(codecPrivate);
                     if (sampleRate == 0) {
                         sampleRate = parsed.sampleRate();
                     }
@@ -2226,13 +2217,8 @@ public final class MatroskaMuxer implements Muxer {
          * @throws IllegalArgumentException if the configuration is truncated or uses a reserved sampling frequency
          * index
          */
-        private void aacParameters(byte[] config) {
-            AudioConfigs.AacConfig parsed;
-            try {
-                parsed = AudioConfigs.parseAac(config);
-            } catch (MediaException.Malformed exception) {
-                throw new IllegalArgumentException("invalid AudioSpecificConfig: " + exception.getMessage(), exception);
-            }
+        private void aacParameters(byte[] config) throws MediaException.Malformed {
+            var parsed = AudioConfigs.parseAac(config);
             if (sampleRate == 0) {
                 sampleRate = parsed.sampleRate();
             }
