@@ -41,7 +41,7 @@ public final class WebpAnimationReader implements AnimationReader {
     /**
      * The file.
      */
-    private final SourceReader in;
+    private final SourceReader<IOException, InterruptedException> in;
 
     /**
      * The parsed structure of the file.
@@ -108,7 +108,7 @@ public final class WebpAnimationReader implements AnimationReader {
      */
     public WebpAnimationReader(MediaSource source, WebpParser.Layout layout, MediaLimits limits)
             throws MediaException.Malformed, MediaException.LimitExceeded {
-        this.in = new SourceReader(source, 16 * 1024);
+        this.in = SourceReader.of(source, 16 * 1024);
         this.layout = layout;
         this.limits = limits;
         this.cursor = new WebpParser.AnimationCursor(layout);

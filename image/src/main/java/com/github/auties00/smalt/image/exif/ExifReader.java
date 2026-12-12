@@ -4,10 +4,11 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.tiff.Ifd;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
-import com.github.auties00.smalt.internal.tiff.TiffInput;
+import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -105,12 +106,11 @@ public final class ExifReader {
      *
      * @param tiff the EXIF block, starting with its byte-order mark
      * @return the parsed directories
-     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the block has no valid TIFF header or its IFD0 offset
      * lies outside the block
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws MediaException if the block is otherwise unreadable
      */
-    public static ExifData parse(byte[] tiff) throws IOException, MediaException, InterruptedException {
+    public static ExifData parse(byte[] tiff) throws MediaException {
         Objects.requireNonNull(tiff, "tiff");
         var header = header(tiff);
         if (header == null) {
@@ -121,7 +121,7 @@ public final class ExifReader {
             throw new MediaException.Malformed("IFD0 offset " + ifd0Offset + " lies outside the "
                     + tiff.length + " byte EXIF block");
         }
-        var input = TiffInput.of(tiff);
+        var input = Input.of(MediaSource.of(tiff));
         var budget = new long[]{Math.max(MIN_VALUE_BUDGET, 4L * tiff.length)};
         var first = Ifd.read(input, 0, header, ifd0Offset, POLICY, MediaLimits.DEFAULT);
         var ifd0 = readDirectory(tiff, first, budget);
@@ -390,7 +390,8 @@ public final class ExifReader {
      * by every decoded value
      * @return the entries, keyed by tag
      */
-    private static Map<Integer, ExifValue> readDirectory(byte[] tiff, Ifd ifd, long[] budget) {
+    private static Map<Integer, ExifValue> readDirectory(byte[] tiff, Ifd<RuntimeException, RuntimeException> ifd,
+            long[] budget) {
         var little = ifd.header().little();
         var result = new LinkedHashMap<Integer, ExifValue>();
         for (var i = 0; i < ifd.count(); i++) {

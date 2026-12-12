@@ -537,7 +537,7 @@ class MediaSourceKindsTest {
 
         static List<String> replay(MediaSource source, long seed) throws IOException, InterruptedException {
             var random = new SplittableRandom(seed);
-            var reader = new SourceReader(source);
+            var reader = SourceReader.of(source);
             var cache = new ReadAheadCache(source, 8192, 1024);
             var log = new ArrayList<String>();
             for (var step = 0; step < 2000; step++) {

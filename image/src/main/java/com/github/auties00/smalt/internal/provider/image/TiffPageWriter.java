@@ -13,7 +13,6 @@ import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.io.MediaSink;
 
-import java.io.EOFException;
 import java.io.IOException;
 import java.util.Objects;
 
@@ -76,7 +75,7 @@ final class TiffPageWriter implements PageWriter {
         if (exifBytes != null) {
             try {
                 options.exif(ExifData.parse(exifBytes).withoutThumbnail());
-            } catch (MediaException | EOFException exception) {
+            } catch (MediaException exception) {
                 // EXIF bytes that do not parse are left out
             }
         }

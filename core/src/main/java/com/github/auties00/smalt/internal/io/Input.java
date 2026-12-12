@@ -1,0 +1,189 @@
+package com.github.auties00.smalt.internal.io;
+
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
+
+import java.io.EOFException;
+import java.io.IOException;
+import java.util.Objects;
+
+/**
+ * Reads a media input positionally, failing with the exceptions of the input it reads, so that a parser written once
+ * declares {@link IOException} and {@link InterruptedException} when it reads a {@link MediaSource} and neither when
+ * it reads a {@link MemoryMediaSource}.
+ *
+ * <p>A parser generic over the input takes an {@code Input<X, Y, ?>} and declares {@code throws X, Y} beside its
+ * media categories, or an {@code Input<X, Y, E>} and {@code throws X, Y, E} when it reads exact ranges with
+ * {@link #readFully}. The input of a source ({@link #of(MediaSource)}) fails as the source does: {@code X} is
+ * {@link IOException}, {@code Y} is {@link InterruptedException} and {@code E}, an exact read past the end, is
+ * {@link EOFException}. The input of memory ({@link #of(MemoryMediaSource)}) never fails a read: {@code X} and
+ * {@code Y} are {@link RuntimeException}, that is none, and {@code E} is {@link MediaException.Malformed}, since bytes
+ * the structure needs past the end of an input in memory make the input itself wrong.
+ *
+ * @param <X> the exception of a failed read, or {@link RuntimeException} for none
+ * @param <Y> the exception of an interrupted wait, or {@link RuntimeException} for none
+ * @param <E> the exception of an exact read past the end
+ */
+public sealed interface Input<X extends Exception, Y extends Exception, E extends Exception> {
+    /**
+     * Returns the input of a source.
+     *
+     * @param source the source
+     * @return the input, failing as the source fails
+     */
+    static Input<IOException, InterruptedException, EOFException> of(MediaSource source) {
+        return new Source(Objects.requireNonNull(source, "source"));
+    }
+
+    /**
+     * Returns the input of bytes in memory.
+     *
+     * @param source the source over the bytes
+     * @return the input, which fails only an exact read past the end, with {@link MediaException.Malformed}
+     */
+    static Input<RuntimeException, RuntimeException, MediaException.Malformed> of(MemoryMediaSource source) {
+        return new Memory(Objects.requireNonNull(source, "source"));
+    }
+
+    /**
+     * {@return the source this input reads}
+     */
+    MediaSource source();
+
+    /**
+     * {@return the number of bytes of the input, or {@code -1} when it is not known in advance}
+     */
+    default long size() {
+        return source().size();
+    }
+
+    /**
+     * Reads up to {@code length} bytes at an absolute offset, as {@link MediaSource#read} does.
+     *
+     * @param position the absolute offset of the first byte; non-negative
+     * @param buffer the destination
+     * @param offset the index in {@code buffer} of the first byte stored
+     * @param length the maximum number of bytes; non-negative
+     * @return the number of bytes stored, at least 1 when {@code length} is positive, or {@code -1} when
+     * {@code length} is positive and {@code position} is at or past the end
+     * @throws IndexOutOfBoundsException if the {@code buffer} range is invalid or {@code position} is negative
+     * @throws X if reading fails
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    int read(long position, byte[] buffer, int offset, int length) throws X, Y;
+
+    /**
+     * Reads exactly {@code length} bytes at an absolute offset.
+     *
+     * @param position the absolute offset of the first byte; non-negative
+     * @param buffer the destination
+     * @param offset the index in {@code buffer} of the first byte stored
+     * @param length the exact number of bytes; non-negative
+     * @throws IndexOutOfBoundsException if the {@code buffer} range is invalid or {@code position} is negative
+     * @throws X if reading fails
+     * @throws Y if the thread is interrupted while it waits for the input
+     * @throws E if the input ends first
+     */
+    void readFully(long position, byte[] buffer, int offset, int length) throws X, Y, E;
+
+    /**
+     * Reads up to {@code length} bytes at an absolute offset, stopping early only where the input ends.
+     *
+     * <p>A short input is not an error: the count tells how many bytes were stored. A negative position reads
+     * nothing.
+     *
+     * @param position the absolute offset of the first byte
+     * @param buffer the destination
+     * @param offset the index in {@code buffer} of the first byte stored
+     * @param length the number of bytes wanted; non-negative
+     * @return the number of bytes stored, from 0 to {@code length}
+     * @throws IndexOutOfBoundsException if the {@code buffer} range is invalid
+     * @throws X if reading fails
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    int readAvailable(long position, byte[] buffer, int offset, int length) throws X, Y;
+
+    /**
+     * Reads a {@link MediaSource}.
+     *
+     * @param source the source
+     */
+    record Source(MediaSource source) implements Input<IOException, InterruptedException, EOFException> {
+        @Override
+        public int read(long position, byte[] buffer, int offset, int length) throws IOException,
+                InterruptedException {
+            return source.read(position, buffer, offset, length);
+        }
+
+        @Override
+        public void readFully(long position, byte[] buffer, int offset, int length) throws IOException,
+                InterruptedException {
+            source.readFully(position, buffer, offset, length);
+        }
+
+        /**
+         * {@inheritDoc}
+         *
+         * @throws IOException if reading fails, or a read returns no byte before the end of the source
+         */
+        @Override
+        public int readAvailable(long position, byte[] buffer, int offset, int length) throws IOException,
+                InterruptedException {
+            Objects.checkFromIndexSize(offset, length, buffer.length);
+            if (position < 0) {
+                return 0;
+            }
+            var done = 0;
+            while (done < length) {
+                var read = source.read(position + done, buffer, offset + done, length - done);
+                if (read < 0) {
+                    break;
+                }
+                if (read == 0) {
+                    throw new IOException("the source returned no bytes at offset " + (position + done)
+                            + " before its end");
+                }
+                done += read;
+            }
+            return done;
+        }
+    }
+
+    /**
+     * Reads bytes in memory.
+     *
+     * @param source the source over the bytes
+     */
+    record Memory(MemoryMediaSource source)
+            implements Input<RuntimeException, RuntimeException, MediaException.Malformed> {
+        @Override
+        public int read(long position, byte[] buffer, int offset, int length) {
+            return source.read(position, buffer, offset, length);
+        }
+
+        /**
+         * {@inheritDoc}
+         *
+         * @throws MediaException.Malformed if the input ends first, at the offset of its end
+         */
+        @Override
+        public void readFully(long position, byte[] buffer, int offset, int length) throws MediaException.Malformed {
+            var read = source.read(position, buffer, offset, length);
+            if (read < length) {
+                var end = position + Math.max(read, 0);
+                throw new MediaException.Malformed("the data ends at offset " + end + ", inside a read of " + length
+                        + " bytes at offset " + position, end);
+            }
+        }
+
+        @Override
+        public int readAvailable(long position, byte[] buffer, int offset, int length) {
+            Objects.checkFromIndexSize(offset, length, buffer.length);
+            if (position < 0) {
+                return 0;
+            }
+            return Math.max(0, source.read(position, buffer, offset, length));
+        }
+    }
+}

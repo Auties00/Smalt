@@ -38,6 +38,7 @@ import com.github.auties00.smalt.container.wav.WavDemuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.provider.Providers;
 import com.github.auties00.smalt.internal.subtitle.AssFile;
@@ -127,7 +128,18 @@ public final class Containers {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<ContainerFormat> detect(MediaSource source) throws IOException, InterruptedException {
-        return Optional.ofNullable(recognize(source)).map(Detection::format);
+        return Optional.ofNullable(recognize(Input.of(source))).map(Detection::format);
+    }
+
+    /**
+     * Recognizes the container format of a media file in memory, by content only, as {@link #detect(MediaSource)}
+     * does.
+     *
+     * @param data the file
+     * @return the recognized format, or empty when the content matches no known container
+     */
+    public static Optional<ContainerFormat> detect(byte[] data) {
+        return Optional.ofNullable(recognize(Input.of(MediaSource.of(data)))).map(Detection::format);
     }
 
     /**
@@ -143,19 +155,32 @@ public final class Containers {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<String> detectName(MediaSource source) throws IOException, InterruptedException {
-        return Optional.ofNullable(recognize(source)).map(Detection::name);
+        return Optional.ofNullable(recognize(Input.of(source))).map(Detection::name);
+    }
+
+    /**
+     * Recognizes the container of a media file in memory, by content only, and returns its short name, as
+     * {@link #detectName(MediaSource)} does.
+     *
+     * @param data the file
+     * @return the name, for example {@code "mp4"}, or empty when the content matches no known container
+     */
+    public static Optional<String> detectName(byte[] data) {
+        return Optional.ofNullable(recognize(Input.of(MediaSource.of(data)))).map(Detection::name);
     }
 
     /**
      * Recognizes the container of a media file.
      *
+     * @param <X> the exception of a failed read of the input
+     * @param <Y> the exception of an interrupted read of the input
      * @param source the input
      * @return the recognized container, or {@code null}
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static Detection recognize(MediaSource source) throws IOException, InterruptedException {
-        Objects.requireNonNull(source, "source");
+    private static <X extends Exception, Y extends Exception> Detection recognize(Input<X, Y, ?> source)
+            throws X, Y {
         var header = read(source, 0, HEADER_LENGTH);
         var magic = detectMagic(header);
         if (magic != null) {
@@ -197,16 +222,18 @@ public final class Containers {
     /**
      * Asks the container providers whether they recognize the bytes at an offset.
      *
+     * @param <X> the exception of a failed read of the input
+     * @param <Y> the exception of an interrupted read of the input
      * @param providers the container providers, in the order the service loader found them
      * @param source the input
      * @param offset the offset of {@code header}: zero, or the size of a leading ID3v2 tag
      * @param header the {@value #HEADER_LENGTH} bytes at {@code offset}, or fewer at the end of the input
      * @return the container of the first provider that recognizes the bytes, or {@code null}
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static Detection detectProvided(List<ContainerProvider> providers, MediaSource source, long offset,
-                                            byte[] header) throws IOException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> Detection detectProvided(
+            List<ContainerProvider> providers, Input<X, Y, ?> source, long offset, byte[] header) throws X, Y {
         if (providers.isEmpty()) {
             return null;
         }
@@ -304,9 +331,10 @@ public final class Containers {
      */
     private static Demuxer open(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
-        var detection = recognize(source);
+        var input = Input.of(source);
+        var detection = recognize(input);
         if (detection == null) {
-            if (isTak(source)) {
+            if (isTak(input)) {
                 throw new MediaException.Unsupported.Feature("tak",
                         "TAK files are not supported: the format has no public"
                         + " specification");
@@ -331,12 +359,14 @@ public final class Containers {
     /**
      * Returns whether an input is a TAK file: the magic {@code "tBaK"} at its start or after a leading ID3v2 tag.
      *
+     * @param <X> the exception of a failed read of the input
+     * @param <Y> the exception of an interrupted read of the input
      * @param source the input
      * @return {@code true} for a TAK file
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static boolean isTak(MediaSource source) throws IOException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> boolean isTak(Input<X, Y, ?> source) throws X, Y {
         var header = read(source, 0, HEADER_LENGTH);
         var tagSize = Id3v2Tag.size(header, 0);
         if (tagSize > 0 && tagSize <= MAX_ID3_SKIP) {
@@ -893,29 +923,21 @@ public final class Containers {
     /**
      * Reads up to {@code length} bytes at an offset.
      *
+     * @param <X> the exception of a failed read of the input
+     * @param <Y> the exception of an interrupted read of the input
      * @param source the input
      * @param offset the absolute offset
      * @param length the maximum number of bytes
      * @return the bytes read, possibly fewer than requested at the end of the input
-     * @throws IOException if reading fails or, against its contract, the source returns no
-     * bytes before its end
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading fails or, against its contract, a source returns no bytes before its end
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static byte[] read(MediaSource source, long offset, int length) throws IOException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> byte[] read(Input<X, Y, ?> source, long offset,
+            int length) throws X, Y {
         var size = source.size();
         var available = size < 0 ? length : (int) Math.max(0, Math.min(length, size - offset));
         var buffer = new byte[available];
-        var done = 0;
-        while (done < available) {
-            var read = source.read(offset + done, buffer, done, available - done);
-            if (read < 0) {
-                break;
-            }
-            if (read == 0) {
-                throw new IOException("the source returned no bytes at offset " + (offset + done) + " before its end");
-            }
-            done += read;
-        }
+        var done = source.readAvailable(offset, buffer, 0, available);
         return done == buffer.length ? buffer : Arrays.copyOf(buffer, done);
     }
 }

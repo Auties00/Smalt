@@ -89,7 +89,7 @@ public final class WebpDecoder {
             var layout = WebpParser.parse(source, LimitChecks.UNLIMITED);
             var orientation = Orientation.NORMAL;
             if (layout.exif != null && layout.exif.size() <= 1 << 20) {
-                var exif = FrameDecoder.read(new SourceReader(source, 4096), layout.exif, MediaLimits.DEFAULT);
+                var exif = FrameDecoder.read(SourceReader.of(source, 4096), layout.exif, MediaLimits.DEFAULT);
                 orientation = ExifReader.orientation(TiffExif.stripExifPrefix(exif));
             }
             return new ImageInfo(ImageFormat.WEBP, layout.canvasWidth, layout.canvasHeight, layout.declaresAlpha(),
@@ -165,7 +165,7 @@ public final class WebpDecoder {
                 var grown = ImageRegions.expand(region, layout.canvasWidth, layout.canvasHeight);
                 rows = grown.y() + grown.height();
             }
-            var in = new SourceReader(source, 16 * 1024);
+            var in = SourceReader.of(source, 16 * 1024);
             var scaled = layout.animated ? null : scaledSize(layout.imageWidth, layout.imageHeight, options);
             Picture picture;
             if (layout.animated) {
@@ -281,8 +281,9 @@ public final class WebpDecoder {
      * @return the RGBA picture; a lossy image declares alpha when it has an {@code ALPH} chunk, a lossless one
      * when its header hints it or an output pixel is not opaque
      */
-    private static RgbaPicture decodeScaled(SourceReader in, WebpParser.Layout layout, MediaLimits limits, int width,
-                                            int height) throws IOException, MediaException, InterruptedException {
+    private static RgbaPicture decodeScaled(SourceReader<IOException, InterruptedException> in,
+            WebpParser.Layout layout, MediaLimits limits, int width, int height) throws IOException, MediaException,
+            InterruptedException {
         if (layout.lossless) {
             var payload = FrameDecoder.read(in, layout.image, limits);
             var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, Integer.MAX_VALUE);
@@ -306,8 +307,9 @@ public final class WebpDecoder {
      * @param limits the resource bounds
      * @return the RGBA picture, declaring alpha when the header hints it or a pixel is not opaque
      */
-    private static RgbaPicture decodeLossless(SourceReader in, WebpParser.Layout layout, MediaLimits limits)
-            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private static RgbaPicture decodeLossless(SourceReader<IOException, InterruptedException> in,
+            WebpParser.Layout layout, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         return decodeLossless(in, layout, limits, Integer.MAX_VALUE);
     }
 
@@ -321,8 +323,8 @@ public final class WebpDecoder {
      * @return the RGBA picture of the rows, declaring alpha when the header hints it or a pixel of the rows is not
      * opaque
      */
-    private static RgbaPicture decodeLossless(SourceReader in, WebpParser.Layout layout, MediaLimits limits,
-                                              int rows) throws IOException, MediaException.Malformed,
+    private static RgbaPicture decodeLossless(SourceReader<IOException, InterruptedException> in,
+            WebpParser.Layout layout, MediaLimits limits, int rows) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
         var payload = FrameDecoder.read(in, layout.image, limits);
         var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, rows);
@@ -341,7 +343,7 @@ public final class WebpDecoder {
      */
     private static RgbaPicture decodeStillRgba(MediaSource source, WebpParser.Layout layout, MediaLimits limits)
             throws IOException, MediaException, InterruptedException {
-        var in = new SourceReader(source, 16 * 1024);
+        var in = SourceReader.of(source, 16 * 1024);
         if (layout.lossless) {
             return decodeLossless(in, layout, limits);
         }

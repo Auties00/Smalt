@@ -90,7 +90,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
     /**
      * The buffered reader.
      */
-    private final SourceReader reader;
+    private final SourceReader<IOException, InterruptedException> reader;
 
     /**
      * The resource bounds.
@@ -185,7 +185,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
         this.source = audioEnd < inputSize ? new SlicedSource(input, 0, audioEnd) : input;
         this.metadata = Collections.unmodifiableMap(tags);
         this.pictures = annotations.pictures();
-        this.reader = new SourceReader(source, 16 * 1024);
+        this.reader = SourceReader.of(source, 16 * 1024);
         var first = findFrame(leading, MAX_LEADING);
         if (first < 0) {
             throw new MediaException.Malformed("no AC-3 sync frame found");

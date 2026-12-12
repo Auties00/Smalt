@@ -12,7 +12,7 @@ import java.util.Objects;
  * synchronization. The module's own parsers see the array through {@link ArrayBacked} and read
  * it in place.
  */
-final class ByteArrayMediaSource implements MediaSource, ArrayBacked, LocalSource {
+final class ByteArrayMediaSource implements MemoryMediaSource, ArrayBacked, LocalSource {
     /**
      * The backing array.
      */

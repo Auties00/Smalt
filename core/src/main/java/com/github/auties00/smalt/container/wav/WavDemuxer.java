@@ -393,7 +393,7 @@ public final class WavDemuxer implements Demuxer {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         var header = new Header();
-        parse(new SourceReader(source, 4096), header);
+        parse(SourceReader.of(source, 4096), header);
         if (header.payload == Payload.PCM && header.channels == 2
                 && (header.codec == Codec.PCM_S16LE || header.codec == Codec.PCM_S16BE)) {
             detectBursts(header);
@@ -652,8 +652,9 @@ public final class WavDemuxer implements Demuxer {
      * @param reader the reader positioned at offset zero
      * @param header receives the parsed values
      */
-    private void parse(SourceReader reader, Header header) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+    private void parse(SourceReader<IOException, InterruptedException> reader, Header header) throws IOException,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         switch (reader.fourCc()) {
             case 0x52494646 -> {
             }
@@ -791,8 +792,8 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the data size
      * @param chunkSize the chunk body size
      */
-    private static void parseDs64(SourceReader reader, Header header, long chunkSize) throws IOException,
-            MediaException.Malformed, InterruptedException {
+    private static void parseDs64(SourceReader<IOException, InterruptedException> reader, Header header, long chunkSize)
+            throws IOException, MediaException.Malformed, InterruptedException {
         if (chunkSize < 24) {
             throw new MediaException.Malformed("ds64 chunk of " + chunkSize + " bytes is too small");
         }
@@ -812,9 +813,9 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the format
      * @param chunkSize the chunk body size
      */
-    private void parseFormat(SourceReader reader, Header header, long chunkSize) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
-            InterruptedException {
+    private void parseFormat(SourceReader<IOException, InterruptedException> reader, Header header, long chunkSize)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         if (header.hasFormat) {
             return;
         }
@@ -1391,8 +1392,8 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the metadata
      * @param chunkSize the chunk body size
      */
-    private void parseList(SourceReader reader, Header header, long chunkSize) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private void parseList(SourceReader<IOException, InterruptedException> reader, Header header, long chunkSize)
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (chunkSize < 4 || chunkSize > MAX_LIST_SIZE || chunkSize > reader.remaining()) {
             return;
         }
@@ -1437,8 +1438,9 @@ public final class WavDemuxer implements Demuxer {
      * @param id the chunk identifier
      * @param chunkSize the chunk body size
      */
-    private void parseDescriptive(SourceReader reader, Header header, int id, long chunkSize) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private void parseDescriptive(SourceReader<IOException, InterruptedException> reader, Header header, int id,
+            long chunkSize) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         if (chunkSize > MAX_LIST_SIZE || chunkSize > reader.remaining()) {
             return;
         }

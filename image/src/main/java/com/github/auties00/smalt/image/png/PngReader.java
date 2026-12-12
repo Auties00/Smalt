@@ -102,7 +102,7 @@ final class PngReader {
     /**
      * The buffered cursor over the input.
      */
-    private final SourceReader in;
+    private final SourceReader<IOException, InterruptedException> in;
 
     /**
      * The limits bounding metadata allocations.
@@ -328,7 +328,7 @@ final class PngReader {
      * @param extractProfile whether the ICC profile is decompressed
      */
     PngReader(MediaSource source, MediaLimits limits, boolean extractProfile) {
-        this.in = new SourceReader(source);
+        this.in = SourceReader.of(source);
         this.limits = limits;
         this.extractProfile = extractProfile;
         this.crc = new CRC32();

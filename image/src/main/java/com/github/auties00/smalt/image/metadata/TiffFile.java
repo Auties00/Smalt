@@ -10,10 +10,10 @@ import com.github.auties00.smalt.image.exif.ExifWriter;
 import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.tiff.Ifd;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
-import com.github.auties00.smalt.internal.tiff.TiffInput;
 import com.github.auties00.smalt.internal.tiff.TiffTypes;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
@@ -144,7 +144,7 @@ final class TiffFile implements ImageFile {
     /**
      * The file, as the directory reader sees it.
      */
-    final TiffInput input;
+    final Input<IOException, InterruptedException, ?> input;
 
     /**
      * The header.
@@ -154,7 +154,7 @@ final class TiffFile implements ImageFile {
     /**
      * The first directory.
      */
-    final Ifd ifd0;
+    final Ifd<IOException, InterruptedException> ifd0;
 
     /**
      * Whether IFD0 holds every entry it declares and its next-directory pointer.
@@ -171,13 +171,13 @@ final class TiffFile implements ImageFile {
      * The directory that ends the main chain after IFD0 and holds the C2PA manifest store as its
      * only entry, or {@code null}.
      */
-    final Ifd c2paIfd;
+    final Ifd<IOException, InterruptedException> c2paIfd;
 
     /**
      * The last directory of the main chain other than {@link #c2paIfd}, which a new C2PA directory
      * follows.
      */
-    final Ifd lastIfd;
+    final Ifd<IOException, InterruptedException> lastIfd;
 
     /**
      * Whether {@link #lastIfd} holds every entry it declares and its next-directory pointer, where a directory can be
@@ -188,7 +188,7 @@ final class TiffFile implements ImageFile {
     /**
      * The directories of the main chain after IFD0, the other pages, without {@link #c2paIfd}.
      */
-    final List<Ifd> pages;
+    final List<Ifd<IOException, InterruptedException>> pages;
 
     /**
      * The superbox of the C2PA manifest store: the value of the tag 52545 entry of
@@ -210,7 +210,7 @@ final class TiffFile implements ImageFile {
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.limits = limits;
-        this.input = TiffInput.of(source);
+        this.input = Input.of(source);
         var header = TiffHeader.read(input, 0);
         if (header == null) {
             throw new MediaException.Malformed("not a TIFF file: missing byte order mark or version");
@@ -241,15 +241,15 @@ final class TiffFile implements ImageFile {
             result.put(ExifData.Directory.INTEROP, read(ExifData.Directory.INTEROP, interop, budget));
         }
         this.directories = Collections.unmodifiableMap(result);
-        Ifd store = null;
+        Ifd<IOException, InterruptedException> store = null;
         var last = ifd0;
-        var others = new ArrayList<Ifd>();
+        var others = new ArrayList<Ifd<IOException, InterruptedException>>();
         var chained = new HashSet<Long>();
         chained.add(first);
         var pages = Math.max(1024, limits.maxFrames());
         for (var next = ifd0.next(); next >= headerSize() && next < source.size() && chained.add(next)
                 && chained.size() <= pages; ) {
-            Ifd ifd;
+            Ifd<IOException, InterruptedException> ifd;
             try {
                 ifd = Ifd.read(input, 0, header, next, POLICY, limits);
             } catch (MediaException.Malformed | EOFException exception) {
@@ -279,7 +279,8 @@ final class TiffFile implements ImageFile {
      * @param tag the tag number looked up
      * @return the value bytes, or {@code null} when the directory has no readable entry of the tag
      */
-    private byte[] value(Ifd ifd, int tag) throws IOException, MediaException.LimitExceeded, InterruptedException {
+    private byte[] value(Ifd<IOException, InterruptedException> ifd, int tag) throws IOException,
+            MediaException.LimitExceeded, InterruptedException {
         var index = first(ifd, tag);
         if (index < 0 || ifd.byteLength(index) < 0) {
             return null;
@@ -503,7 +504,7 @@ final class TiffFile implements ImageFile {
      * @param ifd the directory
      * @return the end offset
      */
-    long endOf(Ifd ifd) {
+    long endOf(Ifd<IOException, InterruptedException> ifd) {
         return ifd.offset() + (header.big() ? 8 : 2) + (long) ifd.count() * header.entrySize() + header.fieldSize();
     }
 
@@ -514,7 +515,7 @@ final class TiffFile implements ImageFile {
      * @param tag the tag to look for
      * @return the entry index, or {@code -1}
      */
-    static int first(Ifd ifd, int tag) {
+    static int first(Ifd<IOException, InterruptedException> ifd, int tag) {
         for (var index = 0; index < ifd.count(); index++) {
             if (ifd.tag(index) == tag) {
                 return index;
@@ -549,8 +550,8 @@ final class TiffFile implements ImageFile {
      * @return the directory, or {@code null} when the pointer is absent, invalid, points at a
      * directory already read or at one that cannot be read
      */
-    private Ifd child(Ifd parent, int tag, Set<Long> visited) throws IOException, MediaException.LimitExceeded,
-            InterruptedException {
+    private Ifd child(Ifd<IOException, InterruptedException> parent, int tag, Set<Long> visited) throws IOException,
+            MediaException.LimitExceeded, InterruptedException {
         var offset = pointer(parent, tag);
         if (offset < headerSize() || offset >= source.size() || !visited.add(offset)) {
             return null;
@@ -569,7 +570,7 @@ final class TiffFile implements ImageFile {
      * @param tag the tag of the pointer
      * @return the offset, or {@code -1} when the entry is absent, not an integer or unreadable
      */
-    static long pointer(Ifd ifd, int tag) throws IOException, InterruptedException {
+    static long pointer(Ifd<IOException, InterruptedException> ifd, int tag) throws IOException, InterruptedException {
         var index = first(ifd, tag);
         if (index < 0 || !TiffTypes.isInteger(ifd.type(index)) || ifd.valueCount(index) < 1) {
             return -1;
@@ -596,8 +597,8 @@ final class TiffFile implements ImageFile {
      * @throws MediaException.LimitExceeded if the values read exceed the allocation limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Directory read(ExifData.Directory kind, Ifd ifd, long[] budget) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private Directory read(ExifData.Directory kind, Ifd<IOException, InterruptedException> ifd, long[] budget)
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var values = new LinkedHashMap<Integer, ExifValue>();
         var stored = new HashMap<Integer, byte[]>();
         var owned = new HashMap<Integer, byte[]>();
@@ -639,8 +640,8 @@ final class TiffFile implements ImageFile {
      * @param stored the stored bytes of each of those entries
      * @param owned the stored bytes of the {@link #isOwned(int)} entries of IFD0
      */
-    record Directory(Ifd ifd, Map<Integer, ExifValue> values, Map<Integer, byte[]> stored,
-                     Map<Integer, byte[]> owned) {
+    record Directory(Ifd<IOException, InterruptedException> ifd, Map<Integer, ExifValue> values, Map<Integer,
+            byte[]> stored, Map<Integer, byte[]> owned) {
         /**
          * An absent directory.
          */

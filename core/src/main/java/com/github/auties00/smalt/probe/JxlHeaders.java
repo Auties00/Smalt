@@ -105,7 +105,7 @@ final class JxlHeaders {
      */
     private static byte[] codestream(MediaSource source) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
-        var reader = new SourceReader(source, 4096);
+        var reader = SourceReader.of(source, 4096);
         var size = reader.size();
         if (reader.u8() == 0xFF) {
             reader.seek(0);

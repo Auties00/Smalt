@@ -16,7 +16,7 @@ import java.util.Objects;
  * of it with one bulk copy. The segment belongs to the caller: {@link #close()} leaves its arena
  * open.
  */
-final class SegmentMediaSource implements MediaSource, SegmentBacked, LocalSource {
+final class SegmentMediaSource implements MemoryMediaSource, SegmentBacked, LocalSource {
     /**
      * A thread that is never started, through which a segment confined to some thread is told
      * apart: such a segment is not accessible by it, while a global, automatic or shared one is.

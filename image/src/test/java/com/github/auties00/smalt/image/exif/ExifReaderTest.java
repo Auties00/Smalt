@@ -203,6 +203,17 @@ class ExifReaderTest {
     @Nested
     @DisplayName("parse")
     class Parse {
+        @Test
+        @DisplayName("parses a block in memory declaring only media failures, a cut-off block included")
+        void inMemory() throws MediaException {
+            var block = new Tiff(true).shortEntry(0, 0x0112, 6).build();
+            assertEquals(Orientation.ROTATE_90, ExifReader.parse(block).orientation());
+            assertEquals(Orientation.ROTATE_90, ExifData.parse(block).orientation());
+            assertThrows(MediaException.Malformed.class, () -> ExifData.parse(new byte[]{'I', 'I', 42, 0}));
+            assertThrows(MediaException.Malformed.class,
+                    () -> ExifReader.parse(java.util.Arrays.copyOf(block, 9)));
+        }
+
         @ParameterizedTest(name = "little={0}")
         @MethodSource("com.github.auties00.smalt.image.exif.ExifReaderTest#orders")
         @DisplayName("decodes every TIFF type in IFD0, the Exif IFD and the GPS IFD")

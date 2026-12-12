@@ -73,8 +73,8 @@ class InPlaceReadTest {
         return data;
     }
 
-    static List<String> replay(SourceReader reader, long seed, int operations, int size) throws IOException,
-            InterruptedException {
+    static List<String> replay(SourceReader<IOException, InterruptedException> reader, long seed, int operations,
+            int size) throws IOException, InterruptedException {
         var random = new SplittableRandom(seed);
         var log = new ArrayList<String>();
         for (var step = 0; step < operations; step++) {
@@ -121,8 +121,8 @@ class InPlaceReadTest {
                 var offset = random.nextInt(50);
                 var padded = new byte[offset + data.length + 7];
                 System.arraycopy(data, 0, padded, offset, data.length);
-                var direct = new SourceReader(MediaSource.of(padded, offset, data.length), bufferSize);
-                var copying = new SourceReader(new PlainSource(data, Integer.MAX_VALUE), bufferSize);
+                var direct = SourceReader.of(MediaSource.of(padded, offset, data.length), bufferSize);
+                var copying = SourceReader.of(new PlainSource(data, Integer.MAX_VALUE), bufferSize);
                 assertEquals(replay(copying, seed, 400, data.length), replay(direct, seed, 400, data.length), "seed " + seed);
             }
         }

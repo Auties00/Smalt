@@ -92,6 +92,29 @@ class ContainersApiTest {
             assertEquals(Optional.empty(), Containers.detect(MediaSource.of(new byte[300])));
             assertEquals(Optional.empty(), Containers.detect(MediaSource.of(new byte[0])));
         }
+
+        @Test
+        @DisplayName("recognizes a file in memory without declaring a failure, as it recognizes the same source")
+        void inMemory() throws Exception {
+            var wav = wav();
+            var frame = mp3Frame();
+            var id3 = new byte[10 + 300 + frame.length * 2];
+            System.arraycopy(new byte[]{'I', 'D', '3', 4, 0, 0, 0, 0, 2, 44}, 0, id3, 0, 10);
+            System.arraycopy(frame, 0, id3, 310, frame.length);
+            System.arraycopy(frame, 0, id3, 310 + frame.length, frame.length);
+            for (var file : List.of(wav, id3, new byte[300], new byte[0])) {
+                assertEquals(Containers.detect(MediaSource.of(file)), detected(file));
+                assertEquals(Containers.detectName(MediaSource.of(file)), Containers.detectName(file));
+            }
+            assertEquals(Optional.of(ContainerFormat.WAV), detected(wav));
+            assertEquals(Optional.of(ContainerFormat.MPEG_AUDIO), detected(id3));
+            assertEquals(Optional.empty(), detected(new byte[300]));
+        }
+
+        // declares nothing: the overload of a file in memory cannot fail
+        private static Optional<ContainerFormat> detected(byte[] file) {
+            return Containers.detect(file);
+        }
     }
 
     @Nested

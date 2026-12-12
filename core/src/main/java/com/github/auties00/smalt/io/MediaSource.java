@@ -113,7 +113,7 @@ public interface MediaSource extends AutoCloseable {
      * @param data the bytes to expose
      * @return a source over {@code data}
      */
-    static MediaSource of(byte[] data) {
+    static MemoryMediaSource of(byte[] data) {
         return new ByteArrayMediaSource(data, 0, data.length);
     }
 
@@ -129,7 +129,7 @@ public interface MediaSource extends AutoCloseable {
      * @return a source over the range
      * @throws IndexOutOfBoundsException if the range is invalid
      */
-    static MediaSource of(byte[] data, int offset, int length) {
+    static MemoryMediaSource of(byte[] data, int offset, int length) {
         Objects.checkFromIndexSize(offset, length, data.length);
         return new ByteArrayMediaSource(data, offset, length);
     }
@@ -151,7 +151,7 @@ public interface MediaSource extends AutoCloseable {
      * @throws IllegalStateException if {@code buffer} is a view of a memory segment whose arena
      * is already closed
      */
-    static MediaSource of(ByteBuffer buffer) {
+    static MemoryMediaSource of(ByteBuffer buffer) {
         Objects.requireNonNull(buffer, "buffer");
         if (buffer.hasArray()) {
             return new ByteArrayMediaSource(buffer.array(), buffer.arrayOffset() + buffer.position(), buffer.remaining());
@@ -177,7 +177,7 @@ public interface MediaSource extends AutoCloseable {
      * @throws IllegalArgumentException if {@code segment} is confined to one thread
      * @throws IllegalStateException if the arena of {@code segment} is already closed
      */
-    static MediaSource of(MemorySegment segment) {
+    static MemoryMediaSource of(MemorySegment segment) {
         SegmentMediaSource.requireShareable(segment);
         if (segment.heapBase().orElse(null) instanceof byte[] array) {
             return new ByteArrayMediaSource(array, (int) segment.address(), (int) segment.byteSize());
