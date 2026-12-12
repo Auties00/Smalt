@@ -574,7 +574,7 @@ class JpegTransformSecondaryTest {
                 output = JpegTransforms.rotate(MediaSource.of(source), 90);
             } catch (MediaException expected) {
                 var cause = expected.getCause();
-                if (cause instanceof RuntimeException && !(cause instanceof MediaException)) {
+                if (cause instanceof RuntimeException) {
                     throw new AssertionError("unexpected " + cause, cause);
                 }
                 continue;

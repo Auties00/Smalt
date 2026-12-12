@@ -162,8 +162,7 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("lets an MPEG audio file carry tags")
-        void rawTags() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
-                InterruptedException {
+        void rawTags() throws IOException, MediaException, InterruptedException {
             var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1).codec(Codec.MP3)
                     .timeBase(Rational.timeBaseOf(44_100)).sampleRate(44_100).layout(ChannelLayout.STEREO).build();
             var sink = MediaSink.memory();
@@ -183,7 +182,7 @@ class ContainersApiTest {
 
         @Test
         @DisplayName("applies the brand of the profile")
-        void brand() throws IOException, MediaException.Unsupported, MediaException.Malformed, InterruptedException {
+        void brand() throws IOException, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
             var video = VideoTrack.builder().id(1).codec(Codec.VP9).timeBase(Rational.MILLISECONDS).width(16).height(16).build();
             try (var m4a = Containers.openMuxer(OutputContainer.M4A, MediaSink.memory());
                  var mp4 = Containers.openMuxer(OutputContainer.MP4, MediaSink.memory())) {

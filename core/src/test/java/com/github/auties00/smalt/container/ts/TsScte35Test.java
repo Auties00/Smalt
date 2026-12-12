@@ -157,7 +157,7 @@ class TsScte35Test {
 
     @Test
     @DisplayName("writes splice sections that Smalt and ffprobe read back unchanged")
-    void roundTrip() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void roundTrip() throws IOException, MediaException, InterruptedException {
         var sections = List.of(spliceInsert(1, 180_000, 2_700_000, 0), spliceInsert(2, 900_000, 90_000, 30),
                 spliceInsert(3, 8_589_934_000L, 450_000, 400));
         var ts = muxed(sections);
@@ -195,8 +195,7 @@ class TsScte35Test {
 
     @Test
     @DisplayName("moves the splice times with the muxer's timeline offset")
-    void offset() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException, InterruptedException {
+    void offset() throws IOException, MediaException, InterruptedException {
         var section = spliceInsert(4, 90_000, 0, 0);
         var audio = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(48_000))
                 .codecConfig(new byte[]{0x11, (byte) 0x90}).sampleRate(48_000).layout(ChannelLayout.STEREO).build();

@@ -287,7 +287,7 @@ class MjpegDecoderTest {
     @EnumSource(value = JpegEncoderOptions.ColorSpace.class, names = {"RGB", "CMYK", "YCCK"})
     @DisplayName("decodes RGB, CMYK and YCCK frames to the RGBA the still decoder gives")
     void colorSpaces(JpegEncoderOptions.ColorSpace colorSpace) throws IOException, MediaException,
-            MediaException.Unsupported, InterruptedException {
+            InterruptedException {
         var jpeg = coded(colorSpace, colorSpace.ordinal());
         var still = assertInstanceOf(RgbaPicture.class, JpegDecoder.decode(MediaSource.of(jpeg)).picture());
         var frame = assertInstanceOf(RgbaPicture.class, new MjpegDecoder().decodeFrame(jpeg, 0, jpeg.length));

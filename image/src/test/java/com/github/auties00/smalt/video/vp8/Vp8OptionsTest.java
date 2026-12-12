@@ -254,7 +254,7 @@ class Vp8OptionsTest {
 
         @Test
         @DisplayName("encodeFrame(frame) codes a requested key frame and the stats count it")
-        void optionalEncode() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void optionalEncode() throws MediaException.Unsupported, MediaException.LimitExceeded {
             var frames = RtTestVideo.synthesize(64, 48, 6);
             try (var a = new Vp8Encoder(64, 48, Vp8EncoderOptions.forRealtime())) {
                 for (var i = 0; i < frames.size(); i++) {

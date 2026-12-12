@@ -78,7 +78,7 @@ class Apng16BitTest {
     @MethodSource("variants")
     @DisplayName("16-bit frames equal ffmpeg's 16-bit decode, frame by frame")
     void matchesFfmpeg(String name, String filter, String pred) throws IOException, MediaException,
-            MediaException.CapacityExceeded, InterruptedException {
+            InterruptedException {
         var file = Fixtures.ffmpeg("apng", List.of("-f", "lavfi", "-i", "testsrc2=size=68x46:rate=10:duration=1.5"),
                 List.of("-vf", "format=rgb24,crop=67:45:0:0," + filter, "-pred", pred, "-plays", "0", "-f", "apng"));
         var data = Fixtures.read(file);
@@ -187,8 +187,7 @@ class Apng16BitTest {
     @ParameterizedTest(name = "alpha={0}")
     @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
     @DisplayName("the encoder writes 16-bit frames that ffmpeg and the decoder read back exactly")
-    void encoderRoundTrip(boolean alpha) throws IOException, MediaException.CapacityExceeded,
-            MediaException.Unsupported, MediaException, InterruptedException {
+    void encoderRoundTrip(boolean alpha) throws IOException, MediaException, InterruptedException {
         var width = 37;
         var height = 23;
         var encoder = new ApngEncoder(width, height);
@@ -220,8 +219,7 @@ class Apng16BitTest {
 
     @Test
     @DisplayName("an animation writer keeps the 16 bits of Rgba16Picture frames")
-    void writerKeepsSixteenBits() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-            MediaException, InterruptedException {
+    void writerKeepsSixteenBits() throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = ApngEncoder.openAnimationWriter(16, 8, ApngEncoderOptions.defaults(), sink)) {
             writer.write(new AnimationFrame(gradient(16, 8, 0, true), 0, 100_000));
@@ -235,7 +233,7 @@ class Apng16BitTest {
 
     @Test
     @DisplayName("16-bit frames whose samples are all 8-bit samples widened are written at 8 bits")
-    void narrowSixteenBitFramesStayEightBit() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    void narrowSixteenBitFramesStayEightBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var encoder = new ApngEncoder(8, 8);
         for (var i = 0; i < 2; i++) {
             var narrow = RgbaPicture.allocate(8, 8, false);

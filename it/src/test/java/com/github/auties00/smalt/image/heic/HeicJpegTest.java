@@ -121,7 +121,7 @@ class HeicJpegTest {
     @Nested
     @DisplayName("JPEG items")
     class Jpeg {
-        private static byte[] jpeg(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        private static byte[] jpeg(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             return JpegEncoder.encode(picture);
         }
 
@@ -155,8 +155,7 @@ class HeicJpegTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"MONOCHROME", "YUV422", "YUV444", "YUV440"})
         @DisplayName("an item of another chroma format decodes to the planes of the JPEG decoder")
-        void chromaFormats(ChromaFormat format) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void chromaFormats(ChromaFormat format) throws IOException, MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(pattern(33, 21, 7, false), JpegEncoderOptions.builder().chromaFormat(format)
                     .build());
             var expected = JpegDecoder.decode(MediaSource.of(jpeg)).picture();

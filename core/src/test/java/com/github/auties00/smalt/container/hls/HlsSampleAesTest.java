@@ -59,7 +59,7 @@ class HlsSampleAesTest {
     private static final int SEGMENTS = 6;
 
     /** Muxes the clip into one clear transport stream. */
-    private static byte[] clip() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    private static byte[] clip() throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var source = MediaSource.of(INPUT); var demuxer = Containers.openDemuxer(source);
              var muxer = new TsMuxer(sink)) {

@@ -195,8 +195,8 @@ class TiffCodecsTest {
         @ParameterizedTest(name = "little-endian {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("written directories with sub-directories read back")
-        void roundTrip(boolean little) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature, InterruptedException {
+        void roundTrip(boolean little) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             for (var big : new boolean[]{false, true}) {
                 var child = new IfdBuilder(little, big);
                 child.ascii(0x9003, "2026:10:02 12:00:00");
@@ -233,7 +233,7 @@ class TiffCodecsTest {
 
         @Test
         @DisplayName("extracts the EXIF block of a camera TIFF in the form EXIF readers expect")
-        void exif() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void exif() throws IOException, MediaException, InterruptedException {
             var pics = com.github.auties00.smalt.image.tiff.LibTiff.pics();
             var file = pics.get("pc260001.tif");
             var parsed = TiffFile.open(MediaSource.of(file), MediaLimits.DEFAULT);

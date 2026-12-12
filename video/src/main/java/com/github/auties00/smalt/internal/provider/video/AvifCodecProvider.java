@@ -106,7 +106,7 @@ public final class AvifCodecProvider implements ImageCodecProvider {
      * @return the page that encodes the picture
      */
     private static AvifStillEncoder.Page page(Picture picture, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = prepared.picture();
         if (options.isLossless()) {

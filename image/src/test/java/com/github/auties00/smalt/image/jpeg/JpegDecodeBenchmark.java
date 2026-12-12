@@ -34,8 +34,7 @@ public class JpegDecodeBenchmark {
     private byte[] data;
 
     @Setup
-    public void setup() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException {
+    public void setup() throws IOException, MediaException {
         data = Files.readAllBytes(JpegBenchmarkInputs.ensure(input));
     }
 

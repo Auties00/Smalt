@@ -274,8 +274,7 @@ class OpusAmbisonicTest {
     @ParameterizedTest
     @EnumSource(value = OutputContainer.class, names = {"OGG", "MATROSKA", "MP4", "MOV"})
     @DisplayName("AudioWriter and AudioReader keep an ambisonic layout through Opus and FLAC files")
-    void writer(OutputContainer container) throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void writer(OutputContainer container) throws IOException, MediaException, InterruptedException {
         var codecs = (container == OutputContainer.MATROSKA || container == OutputContainer.OGG ? List.of(Codec.OPUS)
                 : List.of(Codec.OPUS, Codec.FLAC, Codec.PCM_S16LE)).stream().filter(container::supports).toList();
         assertTrue(codecs.contains(Codec.OPUS), container.toString());
@@ -309,8 +308,7 @@ class OpusAmbisonicTest {
     @ParameterizedTest
     @ValueSource(ints = {90, -90, 30})
     @DisplayName("AudioWriter codes Furse-Malham and N3D input as the same sound field in ACN order with SN3D")
-    void convertedInput(int degrees) throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void convertedInput(int degrees) throws IOException, MediaException, InterruptedException {
         var target = ChannelLayout.ofAmbisonics(1);
         var reference = planeWave(target, degrees);
         for (var input : List.of(ChannelLayout.ofAmbisonics(Ambisonics.ofFurseMalham(4)),

@@ -160,8 +160,7 @@ class JpegGainMapDifferentialTest {
         @ParameterizedTest(name = "multichannel {0}, scale {1}")
         @CsvSource({"0, 1", "1, 1", "0, 2", "1, 4"})
         @DisplayName("render alike, with the metadata libultrahdr reads")
-        void render(int multichannel, int scale) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void render(int multichannel, int scale) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.ULTRAHDR_APP);
             var width = 96;
             var height = 64;

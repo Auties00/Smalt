@@ -84,7 +84,7 @@ class MatroskaLateTracksTest {
 
     @Test
     @DisplayName("writes a track declared after the header and lists it in the Tracks element after the clusters")
-    void seekable() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void seekable() throws IOException, MediaException, InterruptedException {
         var first = packets(1, 400, 0, 1);
         var second = packets(2, 300, 400 * 960L, 2);
         var sink = MediaSink.memory();
@@ -110,8 +110,7 @@ class MatroskaLateTracksTest {
 
     @Test
     @DisplayName("puts a track declared after packets but before the header in the header")
-    void beforeHeader() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException, InterruptedException {
+    void beforeHeader() throws IOException, MediaException, InterruptedException {
         var first = packets(1, 3, 0, 3);
         var second = packets(2, 3, 0, 4);
         var third = packets(3, 3, 0, 7);
@@ -141,8 +140,7 @@ class MatroskaLateTracksTest {
     @ParameterizedTest(name = "configuration updated before the late track: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("keeps the final FLAC configuration of an earlier track in the Tracks element written after the clusters")
-    void finalConfig(boolean beforeLate) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, MediaException, InterruptedException {
+    void finalConfig(boolean beforeLate) throws IOException, MediaException, InterruptedException {
         var source = MatroskaFlacConfigTest.source();
         var flacId = source.track().id();
         var late = opus(flacId + 1, 1);

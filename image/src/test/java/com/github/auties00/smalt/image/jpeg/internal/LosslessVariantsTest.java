@@ -491,7 +491,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("decodes through JpegDecoder and streams no rows, decode() matching decodeComponents()")
-        void decoder() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void decoder() throws IOException, MediaException, InterruptedException {
             var factors = ones(3);
             var source = planes(33, 21, factors, 12, 77);
             var jpeg = Lj92Encoder.encodeFrame(source, 33, 21, factors, 12, true,
@@ -572,8 +572,7 @@ class LosslessVariantsTest {
         @MethodSource("settings")
         @DisplayName("decode exactly with their own predictor, point transform and restart interval per scan")
         void roundTrip(String name, List<int[]> groups, String layout, boolean arithmetic, int[][] factors)
-                throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                       MediaException.LimitExceeded, MediaException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var width = 29;
             var height = 23;
             var precision = arithmetic ? 12 : 16;
@@ -647,7 +646,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("take tables redefined between scans")
-        void redefinedTables() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void redefinedTables() throws IOException, MediaException, InterruptedException {
             var factors = ones(3);
             var source = planes(20, 12, factors, 8, 3);
             var huffman = Lj92Encoder.Tables.defaults(3);
@@ -696,7 +695,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("decode a component no scan codes, or one after a damaged scan header, as zeros")
-        void missingScans() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void missingScans() throws IOException, MediaException, InterruptedException {
             var factors = ones(3);
             var source = planes(17, 9, factors, 8, 5);
             var jpeg = Lj92Encoder.encodeFrame(source, 17, 9, factors, 8, false,
@@ -748,8 +747,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("take the frame height from the DNL segment after the first scan")
-        void dnl() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported.Feature,
-                InterruptedException {
+        void dnl() throws IOException, MediaException, InterruptedException {
             var factors = new int[][]{{2, 1}, {1, 1}, {1, 1}};
             var source = planes(26, 14, factors, 8, 11);
             var jpeg = Lj92Encoder.encodeFrame(source, 26, 14, factors, 8, true,
@@ -843,8 +841,7 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{0} components")
         @ValueSource(ints = {2, 5, 7})
         @DisplayName("lossless frames decode to raw channels, exactly at 8 bits and rescaled from 12 bits")
-        void lossless(int count) throws IOException, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void lossless(int count) throws IOException, MediaException, InterruptedException {
             var factors = ones(count);
             factors[count - 1] = new int[]{2, 2};
             for (var precision : new int[]{8, 12}) {
@@ -889,7 +886,7 @@ class LosslessVariantsTest {
         @ParameterizedTest(name = "{0} components")
         @ValueSource(ints = {2, 5, 6})
         @DisplayName("DCT frames decode to raw channels holding the decoded component planes")
-        void dct(int count) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void dct(int count) throws IOException, MediaException, InterruptedException {
             var ids = new int[count];
             var h = new int[count];
             var v = new int[count];
@@ -1047,7 +1044,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("a CMYK profile with an Adobe segment makes the leading four channels inverted inks")
-        void cmykProfile() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void cmykProfile() throws IOException, MediaException, InterruptedException {
             // the sRGB profile relabeled as an output profile of CMYK data: the layout reads only the header
             var cmyk = ColorProfile.srgb().toByteArray();
             System.arraycopy("prtrCMYK".getBytes(StandardCharsets.US_ASCII), 0, cmyk, 12, 8);
@@ -1193,7 +1190,7 @@ class LosslessVariantsTest {
         @MethodSource("cjpegSettings")
         @DisplayName("cjpeg -lossless files, with scan scripts, decode to the samples djpeg decodes")
         void cjpeg(int components, int precision, int predictor, int transform, int restart, String script)
-                throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJPEG);
             Oracle.assume(Oracle.Tool.DJPEG);
             var width = 45;
@@ -1245,8 +1242,7 @@ class LosslessVariantsTest {
         @MethodSource("encoderSettings")
         @DisplayName("subsampled and multi-scan streams of the test encoder decode as djpeg replicates them")
         void djpeg(String name, int[][] factors, List<int[]> grouping, int predictor, int transform, int precision,
-                   boolean restarts) throws IOException, MediaException.Malformed, MediaException,
-                InterruptedException {
+                   boolean restarts) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.DJPEG);
             var width = 37;
             var height = 26;
@@ -1344,7 +1340,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("decode to the samples they were written from")
-        void samples() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void samples() throws IOException, MediaException, InterruptedException {
             var subsampled = new int[][]{{2, 2}, {1, 1}, {1, 1}};
             var decoded = decodeComponents(vector("37x29-ycbcr420-p8-sof11-psv4-r19.jpg"));
             var source = planes(37, 29, subsampled, 8, 1);

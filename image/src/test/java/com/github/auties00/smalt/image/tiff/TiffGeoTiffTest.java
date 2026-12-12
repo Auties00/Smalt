@@ -106,8 +106,7 @@ class TiffGeoTiffTest {
 
     @Test
     @DisplayName("a page without GeoTIFF tags has no georeferencing")
-    void noGeoTiff() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-            InterruptedException {
+    void noGeoTiff() throws IOException, MediaException, InterruptedException {
         assertTrue(page(TiffEncoder.encode(TiffEncoderTest.picture(8, 8, false, false, 1))).geoTiff().isEmpty());
     }
 
@@ -146,8 +145,7 @@ class TiffGeoTiffTest {
     @ValueSource(strings = {"tiff-gdal-byte.tif", "tiff-gdal-epsg_27563_allgeokeys.tif", "tiff-gdal-geomatrix.tif",
             "tiff-gdal-byte_user_defined_geokeys.tif", "tiff-gdal-epsg32631_4979_geotiff1_1.tif"})
     @DisplayName("writes the GeoTIFF tags of a GDAL file back as GDAL wrote them, in both byte orders")
-    void rewritesLikeGdal(String name) throws IOException, MediaException.Unsupported, MediaException,
-            MediaException.CapacityExceeded, InterruptedException {
+    void rewritesLikeGdal(String name) throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffdump");
         var original = Files.readAllBytes(Conformance.vector(name));
         var geo = page(original).geoTiff().orElseThrow();
@@ -162,8 +160,7 @@ class TiffGeoTiffTest {
 
     @Test
     @DisplayName("writes keys of every kind in GeoTIFF 1.1's layout, readable back and by libtiff")
-    void writesBuiltKeys() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException, InterruptedException {
+    void writesBuiltKeys() throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffdump");
         var geo = GeoTiff.builder()
                 .pixelScale(0.25, 0.25, 0)
@@ -190,7 +187,7 @@ class TiffGeoTiffTest {
 
     @Test
     @DisplayName("writes extra entries of any type, refuses the encoder's own tags and BigTIFF types in classic files")
-    void extraTags() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void extraTags() throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffdump");
         var nodata = TiffTag.ofAscii(42113, "255");
         var signed = TiffTag.ofIntegers(65000, TiffTag.Type.SSHORT, -5, 7);

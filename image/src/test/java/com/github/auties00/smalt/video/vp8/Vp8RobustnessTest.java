@@ -192,7 +192,7 @@ class Vp8RobustnessTest {
 
         @Test
         @DisplayName("the largest frame size is rejected by the limits before allocation")
-        void hugeDimensions() throws MediaException.CapacityExceeded, MediaException.Malformed {
+        void hugeDimensions() throws MediaException.Malformed, MediaException.CapacityExceeded {
             var frame = Vp8.encodeKeyFrame(picture(16, 16, 10), Vp8KeyFrameSettings.quality(50));
             frame[6] = (byte) 0xFF;
             frame[7] = (byte) 0x3F;
@@ -372,8 +372,8 @@ class Vp8RobustnessTest {
 
     @Test
     @DisplayName("the encoder rejects pictures it cannot represent")
-    void encoderArguments() throws MediaException.CapacityExceeded, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+    void encoderArguments() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         assertThrows(IllegalArgumentException.class, () -> Vp8.encodeKeyFrame(
                 YuvPicture.allocate(16, 16, ChromaFormat.YUV444, false, ColorInfo.BT601_LIMITED), Vp8KeyFrameSettings.quality(75)));
         assertThrows(IllegalArgumentException.class, () -> Vp8.encodeKeyFrame(

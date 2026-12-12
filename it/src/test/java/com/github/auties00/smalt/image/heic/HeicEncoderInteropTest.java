@@ -191,7 +191,7 @@ class HeicEncoderInteropTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Sample.class)
         @DisplayName("heif-info describes the image and heif-dec decodes it to Smalt's pixels")
-        void still(Sample sample) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void still(Sample sample) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.HEIF_INFO);
             var path = sample.save();
             var info = Oracle.runMerged(Oracle.Tool.HEIF_INFO, Duration.ofMinutes(1), List.of(path.toString()));
@@ -201,8 +201,7 @@ class HeicEncoderInteropTest {
 
         @Test
         @DisplayName("heif-info reads an image sequence and heif-dec decodes its primary image")
-        void sequence() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void sequence() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.HEIF_INFO);
             var sink = MediaSink.memory();
             try (AnimationWriter writer = HeicEncoder.openAnimationWriter(64, 48, options().build(), sink)) {
@@ -221,8 +220,7 @@ class HeicEncoderInteropTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Sample.class, names = {"SINGLE", "ODD", "ALPHA", "ALPHA_GRID"})
         @DisplayName("heif-dec decodes a lossless 4:4:4 identity-matrix image to the source pixels exactly")
-        void lossless(Sample sample) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void lossless(Sample sample) throws IOException, MediaException, InterruptedException {
             var source = noisy(sample.width, sample.height, sample.alpha);
             var options = HeicEncoderOptions.forLossless().toBuilder().speed(HevcEncoderSpeed.FASTEST).threads(1);
             if (sample.tile > 0) {
@@ -260,7 +258,7 @@ class HeicEncoderInteropTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Sample.class)
         @DisplayName("sips converts the file to Smalt's pixels")
-        void sips(Sample sample) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void sips(Sample sample) throws IOException, MediaException, InterruptedException {
             var os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
             Skip.unless(os.startsWith("mac"), "platform:macos", "sips is part of macOS");
             var path = sample.save();

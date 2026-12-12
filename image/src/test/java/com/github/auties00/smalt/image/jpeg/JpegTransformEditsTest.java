@@ -381,7 +381,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("requantization keeps the source's tables and rounds the dropped coefficients")
-        void requantize() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void requantize() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV444, 0, 88);
             var image = JpegTransformsTest.encode(24, 24, ChromaFormat.YUV444, 0, 40);
             var output = transform(source, jpegtran().drop(image, 8, 16).requantizeDrop(true).build());
@@ -505,7 +505,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("the limits bound the size of the drop image")
-        void limits() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void limits() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0);
             var image = JpegTransformsTest.encode(32, 32, ChromaFormat.YUV420, 0, 60);
             // bytes after EOI are ignored by the decoder but still count as input
@@ -885,7 +885,7 @@ class JpegTransformEditsTest {
     class Robustness {
         @Test
         @DisplayName("mutated sources and drop images fail only with media or argument exceptions")
-        void mutations() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void mutations() throws IOException, MediaException, InterruptedException {
             var base = JpegTransformsTest.encode(48, 40, ChromaFormat.YUV420, 2);
             var image = JpegTransformsTest.encode(24, 24, ChromaFormat.YUV420, 0, 50);
             var random = new Random(41);
@@ -912,7 +912,7 @@ class JpegTransformEditsTest {
                 try {
                     coefficients(data);
                     coefficients(drop);
-                } catch (RuntimeException unreadable) {
+                } catch (MediaException | RuntimeException unreadable) {
                     // the reader's own robustness is tested with the decoder; this checks the transform code
                     continue;
                 }

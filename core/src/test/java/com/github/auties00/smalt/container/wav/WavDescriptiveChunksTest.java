@@ -59,9 +59,7 @@ class WavDescriptiveChunksTest {
         }
     }
 
-    private static byte[] mux(byte[] file, MediaTags tags) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported, MediaException, MediaException.CapacityExceeded, MediaException.LimitExceeded,
-            InterruptedException {
+    private static byte[] mux(byte[] file, MediaTags tags) throws IOException, MediaException, InterruptedException {
         ContainerProbe.Demuxed source = MuxSupport.demux(file);
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink)) {

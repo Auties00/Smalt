@@ -1151,7 +1151,7 @@ public final class TiffEncoder {
          * @return the samples
          */
         private static Samples ycbcr(Picture picture, ChromaFormat format, boolean planar)
-                throws MediaException.CapacityExceeded, MediaException.Unsupported {
+                throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var color = ColorInfo.JPEG;
             if (picture instanceof YuvPicture source && source.color().matrix().effective().kr().isPresent()) {
                 color = source.color().withMatrix(source.color().matrix().effective());

@@ -246,8 +246,6 @@ public final class DtsReader implements Demuxer {
             this.track = described.toBuilder().duration(duration).build();
             this.tracks = List.of(track);
             reader.seek(first);
-        } catch (MediaException exception) {
-            throw exception;
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("invalid DTS stream", exception);
         }
@@ -540,7 +538,7 @@ public final class DtsReader implements Demuxer {
      * @throws MediaException.Unsupported if the size of the source is unknown
      */
     @Override
-    public void seek(long micros) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (repacked != null) {
             repacked.seek(micros);
             return;
@@ -599,7 +597,7 @@ public final class DtsReader implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         if (repacked != null) {
             return repacked.read();
         }
@@ -624,8 +622,6 @@ public final class DtsReader implements Demuxer {
                 }
                 reader.seek(found);
             }
-        } catch (MediaException exception) {
-            throw exception;
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("invalid DTS stream", exception);
         }

@@ -919,7 +919,7 @@ final class RiffTagFile implements TagFile {
      * @return the plan
      */
     private EditPlan planRewrite(List<byte[]> newChunks, TagWriteOptions options) throws IOException,
-            MediaException.CapacityExceeded, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var audio = aiff ? "SSND" : "data";
         var padding = options.padding() >= 8 ? options.padding() & ~1 : 0;

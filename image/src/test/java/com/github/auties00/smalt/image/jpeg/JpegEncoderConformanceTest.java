@@ -76,7 +76,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("encodes libjpeg-turbo 3.2.1's testorig.png, its cjpeg source, as cjpeg -dct int does")
-    void testorigPng() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void testorigPng() throws IOException, MediaException, InterruptedException {
         // 3.2.1 replaced testorig.ppm with testorig.png (within one level of it); cjpeg reads its pixels from a PPM
         var png = com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(java.nio.file.Files.readAllBytes(
                 com.github.auties00.smalt.testkit.Conformance.vector("ljt-testorig.png"))), ImageDecoderOptions.defaults());
@@ -98,7 +98,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("embeds libjpeg-turbo's 28 kB test3.icc in APP2 segments as cjpeg -icc does")
-    void largeIcc() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void largeIcc() throws IOException, MediaException, InterruptedException {
         var icc = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector("ljt-test3.icc"));
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), JpegEncoderOptions.builder()
@@ -126,7 +126,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("grayscale q75 equals cjpeg -gray -dct int, and decodes to djpeg's reference")
-    void gray() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void gray() throws IOException, MediaException, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.MONOCHROME));
         assertEquals("72b51f894b8f4a10b3ee3066770aa38d", md5(jpeg));
@@ -136,7 +136,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("4:4:4 q75 decodes to djpeg's reference with rows 1..6 skipped")
-    void yuv444() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void yuv444() throws IOException, MediaException, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV444));
         var decoded = JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults()).picture();

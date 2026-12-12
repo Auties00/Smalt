@@ -82,8 +82,8 @@ class HeifDispatchTest {
 
     /** The AV1 payload and av1C record of the primary item of an AVIF file. */
     private record Av1Item(byte[] payload, byte[] config, int width, int height) {
-        static Av1Item of(byte[] avif) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        static Av1Item of(byte[] avif) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var source = MediaSource.of(avif);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             var primary = file.primaryItem();
@@ -108,8 +108,8 @@ class HeifDispatchTest {
         }
     }
 
-    private static int jpeg(HeifBuilder builder, int seed) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    private static int jpeg(HeifBuilder builder, int seed) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return builder.item("jpeg", JpegEncoder.encode(pattern(40, 24, seed)), plain(HeifBuilder.ispe(40, 24)));
     }
 
@@ -175,7 +175,7 @@ class HeifDispatchTest {
 
         @Test
         @DisplayName("the AVIF decoder reads a HEIC-family file as leniently as the HEIC decoder does")
-        void lenient() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void lenient() throws IOException, MediaException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             // a rotation not marked essential breaks a rule the AVIF container enforces
             builder.primary(builder.item("jpeg", JpegEncoder.encode(pattern(40, 24, 3)),
@@ -225,8 +225,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "AV1 input first: {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("an overlay reconstructs each input with the artifact of its coding, whichever decoder opens it")
-        void overlay(boolean av1First) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void overlay(boolean av1First) throws IOException, MediaException, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             var av1 = Av1Item.of(avif(6));
             int first;
@@ -289,8 +288,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "AV1 tile first: {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("a grid stitches each tile reconstructed with the artifact of its coding, whichever decoder opens it")
-        void grid(boolean av1First) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void grid(boolean av1First) throws IOException, MediaException, InterruptedException {
             var av1 = Av1Item.of(AvifEncoder.encode(pattern(64, 64, 8), AvifEncoderOptions.lossy(70)));
             var jpegPayload = JpegEncoder.encode(pattern(64, 64, 9),
                     JpegEncoderOptions.builder().chromaFormat(ChromaFormat.YUV420).build());
@@ -331,7 +329,7 @@ class HeifDispatchTest {
     class Cycles {
         @Test
         @DisplayName("reject a derivation cycle through both decoders as malformed, without looping")
-        void cycle() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void cycle() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             var jpeg = jpeg(builder, 1);
             builder.hidden(jpeg);
@@ -355,8 +353,8 @@ class HeifDispatchTest {
     @DisplayName("collections mixing AV1 and JPEG images")
     class Collections {
         private record Mixed(byte[] data, byte[] av1, int jpegSeed1, int jpegSeed2) {
-            static Mixed of(boolean av1Primary) throws IOException, MediaException.Unsupported,
-                    MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            static Mixed of(boolean av1Primary) throws IOException, MediaException.Malformed,
+                    MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                     InterruptedException {
                 var av1 = avif(3);
                 var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
@@ -433,8 +431,8 @@ class HeifDispatchTest {
 
         /** Adds a 64x64 image, the smallest an AV1 grid tile may be, coded with AV1 or JPEG. */
         private static int image(HeifBuilder builder, boolean av1, int seed, HeifBuilder.Property... extra)
-                throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                       MediaException.LimitExceeded, MediaException.Malformed, InterruptedException {
+                throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                       MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             if (av1) {
                 return Av1Item.of(AvifEncoder.encode(pattern(64, 64, seed), AvifEncoderOptions.lossy(70)))
                         .add(builder, extra);
@@ -463,8 +461,8 @@ class HeifDispatchTest {
          * tiles with an alpha image per tile.
          */
         private static byte[] file(boolean av1Color, boolean grid, boolean withAlpha) throws IOException,
-                MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded,
-                MediaException.Malformed, InterruptedException {
+                MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             var tiles = grid ? 2 : 1;
             var ids = new int[tiles];
@@ -491,8 +489,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "AV1 color: {0}, grid: {1}")
         @CsvSource({"false,false", "true,false", "false,true", "true,true"})
         @DisplayName("attach the alpha with the artifact of its coding, whichever decoder opens the file")
-        void attached(boolean av1Color, boolean grid) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void attached(boolean av1Color, boolean grid) throws IOException, MediaException, InterruptedException {
             var data = file(av1Color, grid, true);
             var opaque = ImageOps.toRgba(Images.decode(MediaSource.of(file(av1Color, grid, false))).picture());
             var width = grid ? 128 : 64;

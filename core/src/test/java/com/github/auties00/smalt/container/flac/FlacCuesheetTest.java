@@ -53,8 +53,7 @@ class FlacCuesheetTest {
         return samples * 1_000_000L / RATE;
     }
 
-    private static byte[] withTags(byte[] file, MediaTags tags) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported, MediaException, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+    private static byte[] withTags(byte[] file, MediaTags tags) throws IOException, MediaException,
             InterruptedException {
         var source = MuxSupport.demux(file);
         var sink = MediaSink.memory();

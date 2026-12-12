@@ -155,7 +155,7 @@ final class JbrdHeader {
      * @throws MediaException.Malformed if the header is invalid or truncated
      * @throws MediaException.LimitExceeded if it lists more than {@link MediaLimits#maxEntries()} markers
      */
-    JbrdHeader(JxlBitReader br, MediaLimits limits) throws MediaException.LimitExceeded, MediaException.Malformed {
+    JbrdHeader(JxlBitReader br, MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
         this.gray = br.readBool();
         var markerList = new ArrayList<Integer>();
         var apps = 0;

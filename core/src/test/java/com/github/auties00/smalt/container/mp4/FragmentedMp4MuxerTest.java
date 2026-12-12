@@ -119,7 +119,7 @@ class FragmentedMp4MuxerTest {
 
     @Test
     @DisplayName("starts every fragment with a video key frame")
-    void keyframeAligned() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void keyframeAligned() throws IOException, MediaException, InterruptedException {
         var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 4, List.of("-c:v", "libx264", "-g", "20", "-c:a", "aac")));
         var source = MuxSupport.demux(input);
         var segments = new ArrayList<Segment>();
@@ -151,8 +151,7 @@ class FragmentedMp4MuxerTest {
 
     @Test
     @DisplayName("writes CMAF track files with cmfc and cmfs brands, one track each")
-    void cmaf() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    void cmaf() throws IOException, MediaException, InterruptedException {
         var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 3, List.of("-c:v", "libx264", "-g", "30", "-an")));
         var source = MuxSupport.demux(input);
         var bodies = new ArrayList<byte[]>();
@@ -386,8 +385,7 @@ class FragmentedMp4MuxerTest {
 
         @Test
         @DisplayName("rejects unsupported codecs, undeclared tracks, decreasing and overflowing timestamps")
-        void rejections() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void rejections() throws IOException, MediaException, InterruptedException {
             try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {
                 assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(eightBitPcm(0)));
                 assertFalse(FragmentedMp4Muxer.supports(Codec.VORBIS));

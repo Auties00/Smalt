@@ -31,8 +31,8 @@ public final class TagIo {
      * @param limits the resource bounds
      * @return the bytes
      * @throws IOException if reading the source fails
-     * @throws MediaException.LimitExceeded if {@code length} exceeds the allocation limit
      * @throws MediaException.Malformed if the source ends before the range does
+     * @throws MediaException.LimitExceeded if {@code length} exceeds the allocation limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] read(MediaSource source, long position, long length, MediaLimits limits) throws IOException,

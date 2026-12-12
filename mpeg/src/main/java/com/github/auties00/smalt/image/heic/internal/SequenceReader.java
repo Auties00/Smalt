@@ -357,8 +357,8 @@ public final class SequenceReader implements AnimationReader {
          * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} pictures
          * would be held
          */
-        private void takeDecoded() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported {
+        private void takeDecoded() throws MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded {
             for (var frame = decoder.next(); frame != null; frame = decoder.next()) {
                 var picture = copier.copy(frame);
                 if (picture == null) {
@@ -595,7 +595,7 @@ public final class SequenceReader implements AnimationReader {
      * than HEVC or AVC
      */
     static HeifMovie.Track requireColorTrack(HeifMovie movie)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var color = colorTrack(movie);
         if (color != null) {
             return color;
@@ -653,8 +653,9 @@ public final class SequenceReader implements AnimationReader {
      * @param frame the decoded picture
      * @return the copy, or {@code null} for a picture the edit list hides
      */
-    private ColorPicture copyColor(CodedFrame frame) throws MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature {
+    private ColorPicture copyColor(CodedFrame frame) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var index = color.indexOf(frame.pts());
         if (hidden(frame)) {
             return null;
@@ -671,8 +672,9 @@ public final class SequenceReader implements AnimationReader {
      * @param frame the decoded picture
      * @return the copy
      */
-    private AlphaPicture copyAlpha(CodedFrame frame) throws MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature {
+    private AlphaPicture copyAlpha(CodedFrame frame) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var index = alpha.indexOf(frame.pts());
         var canvas = frame.canvas(limits, frame.width(), frame.height(), true, false);
         canvas.writeColor(frame, 0, 0, canvas.width(), canvas.height(), true);
@@ -755,8 +757,8 @@ public final class SequenceReader implements AnimationReader {
      * @param plane its alpha picture, or {@code null} without an alpha track
      * @return the frame
      */
-    private AnimationFrame frame(ColorPicture next, AlphaPicture plane) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.Malformed, MediaException.LimitExceeded {
+    private AnimationFrame frame(ColorPicture next, AlphaPicture plane) throws MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (colorBase == Packet.NO_TIMESTAMP) {
             colorBase = next.pts();
         }
@@ -951,7 +953,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the planar picture
      */
     private Picture combine(ColorPicture next, AlphaPicture plane) throws MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var canvas = next.canvas();
         if (plane != null) {
             canvas.writeAlpha(HeifPictures.resampleAlpha(plane.picture(), canvas.width(), canvas.height()),

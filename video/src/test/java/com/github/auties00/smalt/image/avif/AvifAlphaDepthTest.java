@@ -48,7 +48,7 @@ class AvifAlphaDepthTest {
 
     /** An alpha payload: luma made of a gradient, gray at 8 or 10 bits. */
     private static Coded alpha(int width, int height, String pixelFormat) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         return encode("scale=" + width + ":" + height + ",format=gray,geq=lum='X*5+Y*2'", width, height, pixelFormat);
     }
@@ -61,8 +61,8 @@ class AvifAlphaDepthTest {
     }
 
     /** The full-range alpha samples an alpha payload gives once resampled to a size, at its depth. */
-    private static int[] resampled(Coded coded, int width, int height) throws IOException, MediaException.Unsupported,
-            MediaException, MediaException.LimitExceeded, InterruptedException {
+    private static int[] resampled(Coded coded, int width, int height) throws IOException, MediaException,
+            InterruptedException {
         var picture = standalone(coded);
         var mono = switch (picture) {
             case YuvPicture yuv -> YuvPicture.builder().size(yuv.width(), yuv.height())
@@ -126,7 +126,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("rescale 8-bit alpha to 10-bit color, resampled, and reduce it back in the 8-bit decode")
-        void eightUnderTen() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void eightUnderTen() throws IOException, MediaException, InterruptedException {
             var color = tile(0, 0, "yuv420p10le");
             var alpha = alpha(40, 24, "gray");
             var builder = new HeifBuilder();
@@ -182,7 +182,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("resample an alpha grid whose output size differs from the color grid")
-        void alphaGrid() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void alphaGrid() throws IOException, MediaException, InterruptedException {
             var colors = List.of(tile(0, 0, "yuv420p"), tile(64, 0, "yuv420p"), tile(0, 64, "yuv420p"),
                     tile(64, 64, "yuv420p"));
             var alphas = List.of(alpha(64, 64, "gray"), encode("scale=64:64,format=gray,geq=lum='255-X*3'", 64, 64,
@@ -278,8 +278,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("play the 10-bit animations AvifEncoder writes as 16-bit RGBA under highBitDepth")
-        void encoded() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void encoded() throws IOException, MediaException, InterruptedException {
             var options = AvifEncoderOptions.builder().bitDepth(10).quality(80).speed(9).build();
             var sink = new java.io.ByteArrayOutputStream();
             var frames = new ArrayList<RgbaPicture>();
@@ -338,8 +337,8 @@ class AvifAlphaDepthTest {
     class Hostile {
         @Test
         @DisplayName("raise only MediaException for truncated and mutated files with resampled alpha")
-        void mutations() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void mutations() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var builder = new HeifBuilder();
             var ids = new int[2];
             for (var i = 0; i < 2; i++) {
@@ -380,7 +379,7 @@ class AvifAlphaDepthTest {
     class Xmp {
         @Test
         @DisplayName("round-trip the XMP packet AvifEncoder embeds, and report none without one")
-        void roundTrip() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void roundTrip() throws IOException, MediaException, InterruptedException {
             var packet = ("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
                     + "<rdf:Description rdf:about='' xmlns:dc='http://purl.org/dc/elements/1.1/'><dc:title>caf" + (char) 0xE9
                     + "</dc:title></rdf:Description></rdf:RDF></x:xmpmeta>").getBytes(StandardCharsets.UTF_8);

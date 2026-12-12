@@ -90,8 +90,7 @@ class PixelDensityFormatsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource
         @DisplayName("JPEG writes the JFIF density in its unit, whole values")
-        void jpeg(PixelDensity written, PixelDensity read) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void jpeg(PixelDensity written, PixelDensity read) throws IOException, MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder().density(written).build());
             assertEquals(read, JpegDecoder.decode(MediaSource.of(jpeg)).density().orElseThrow());
             assertEquals(Optional.of(read), decode(jpeg));
@@ -102,8 +101,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("JPEG writes a 1:1 aspect ratio by default")
-        void jpegDefault() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void jpegDefault() throws IOException, MediaException, InterruptedException {
             assertEquals(Optional.of(PixelDensity.ofAspectRatio(1, 1)), decode(JpegEncoder.encode(picture())));
         }
 
@@ -120,8 +118,7 @@ class PixelDensityFormatsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource
         @DisplayName("PNG writes pHYs in pixels per meter or as an aspect ratio")
-        void png(PixelDensity written, PixelDensity read) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void png(PixelDensity written, PixelDensity read) throws IOException, MediaException, InterruptedException {
             var png = PngEncoder.encode(picture(), PngEncoderOptions.builder().density(written).build());
             assertEquals(read, PngDecoder.decode(MediaSource.of(png)).density().orElseThrow());
             var interlaced = PngEncoder.encode(picture(), PngEncoderOptions.builder().interlaced(true)
@@ -142,8 +139,7 @@ class PixelDensityFormatsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource
         @DisplayName("TIFF writes the resolution as rationals with its unit, and 72 dots per inch by default")
-        void tiff(PixelDensity written, PixelDensity read) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void tiff(PixelDensity written, PixelDensity read) throws IOException, MediaException, InterruptedException {
             var tiff = TiffEncoder.encode(picture(), TiffEncoderOptions.builder().density(written).build());
             assertEquals(read, TiffDecoder.decode(MediaSource.of(tiff)).density().orElseThrow());
             try (var pages = TiffDecoder.openPages(MediaSource.of(tiff))) {
@@ -166,8 +162,8 @@ class PixelDensityFormatsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource
         @DisplayName("BMP writes pixels per meter and no aspect ratio")
-        void bmp(PixelDensity written, Optional<PixelDensity> read) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void bmp(PixelDensity written, Optional<PixelDensity> read) throws IOException, MediaException,
+                InterruptedException {
             for (var version : BmpEncoderOptions.HeaderVersion.values()) {
                 var bmp = BmpEncoder.encode(picture(), BmpEncoderOptions.builder().headerVersion(version)
                         .density(written).build());
@@ -179,8 +175,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("TIFF pages keep the density of a decoded page, except the aspect ratio of square pixels")
-        void pageWriter() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void pageWriter() throws IOException, MediaException, InterruptedException {
             var densities = List.of(Optional.of(PixelDensity.ofDotsPerCentimeter(40, 41)),
                     Optional.of(PixelDensity.ofAspectRatio(1, 2)), Optional.of(PixelDensity.ofAspectRatio(3, 3)),
                     Optional.<PixelDensity>empty());
@@ -200,8 +195,7 @@ class PixelDensityFormatsTest {
             }
         }
 
-        static Stream<Arguments> decoderOptions() throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        static Stream<Arguments> decoderOptions() throws IOException, MediaException, InterruptedException {
             var density = PixelDensity.ofDotsPerInch(300, 150);
             var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder().density(density).build());
             var png = PngEncoder.encode(picture(), PngEncoderOptions.builder().density(density).build());
@@ -232,7 +226,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("keeps the density of a CMYK JPEG converted to sRGB or kept as channels")
-        void jpegCmyk() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void jpegCmyk() throws IOException, MediaException, InterruptedException {
             var cmyk = JpegEncoder.encode(picture(), JpegEncoderOptions.builder()
                     .colorSpace(JpegEncoderOptions.ColorSpace.CMYK).build());
             var jpeg = new byte[cmyk.length + Jpeg.app1Exif(2).length];
@@ -250,7 +244,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("carries a decoded density into another format")
-        void convert() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void convert() throws IOException, MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(300, 600)).build());
             var decoded = JpegDecoder.decode(MediaSource.of(jpeg));
@@ -285,8 +279,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("JPEG accepts the extremes of the JFIF fields")
-        void jpegExtremes() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void jpegExtremes() throws IOException, MediaException, InterruptedException {
             for (var density : List.of(PixelDensity.ofDotsPerInch(65535.4), PixelDensity.ofDotsPerInch(0.5),
                     PixelDensity.ofAspectRatio(65535, 1), PixelDensity.ofAspectRatio(1, 65535))) {
                 var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder().density(density).build());
@@ -313,8 +306,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("BMP rejects a physical density outside the header range and ignores an aspect ratio")
-        void bmp() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void bmp() throws IOException, MediaException, InterruptedException {
             assertThrows(IllegalArgumentException.class,
                     () -> BmpEncoderOptions.builder().density(PixelDensity.ofDotsPerMeter(0.4, 1)).build());
             assertThrows(IllegalArgumentException.class,
@@ -327,8 +319,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("PNG and TIFF reset to their defaults")
-        void resets() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void resets() throws IOException, MediaException, InterruptedException {
             var png = PngEncoderOptions.builder().density(PixelDensity.ofDotsPerInch(300)).noDensity().build();
             assertEquals(PngEncoderOptions.builder().build(), png);
             var tiff = TiffEncoderOptions.builder().density(PixelDensity.ofDotsPerInch(300)).automaticDensity()
@@ -397,8 +388,7 @@ class PixelDensityFormatsTest {
     class OtherWriters {
         @Test
         @DisplayName("JPEG: the JFIF density exiftool writes")
-        void jpegJfif() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void jpegJfif() throws IOException, MediaException, InterruptedException {
             var jpeg = MetadataSupport.exiftoolWrite("jfif.jpg", JpegEncoder.encode(picture()),
                     List.of("-JFIF:XResolution=300", "-JFIF:YResolution=200", "-JFIF:ResolutionUnit#=1"));
             assertEquals(Optional.of(PixelDensity.ofDotsPerInch(300, 200)), decode(jpeg));
@@ -409,8 +399,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("JPEG: the EXIF resolution exiftool writes into a file without JFIF")
-        void jpegExif() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void jpegExif() throws IOException, MediaException, InterruptedException {
             var rgb = JpegEncoder.encode(picture(), JpegEncoderOptions.builder()
                     .colorSpace(JpegEncoderOptions.ColorSpace.RGB).build());
             assertTrue(decode(rgb).isEmpty());
@@ -425,8 +414,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("TIFF: the resolution exiftool rewrites")
-        void tiff() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void tiff() throws IOException, MediaException, InterruptedException {
             var tiff = MetadataSupport.exiftoolWrite("resolution.tif", TiffEncoder.encode(picture()),
                     List.of("-IFD0:XResolution=300", "-IFD0:YResolution=400", "-IFD0:ResolutionUnit#=3"));
             assertEquals(Optional.of(PixelDensity.ofDotsPerCentimeter(300, 400)), decode(tiff));
@@ -503,7 +491,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("reads every JFIF unit and keeps the first JFIF segment")
-        void units() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void units() throws IOException, MediaException, InterruptedException {
             assertEquals(Optional.of(PixelDensity.ofAspectRatio(2, 3)), decode(withSegments(app0(0, 2, 3))));
             assertEquals(Optional.of(PixelDensity.ofDotsPerInch(72, 96)), decode(withSegments(app0(1, 72, 96))));
             assertEquals(Optional.of(PixelDensity.ofDotsPerCentimeter(65535, 1)),
@@ -514,8 +502,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("ignores a JFIF density of zero or of an unknown unit, falling back to the EXIF resolution")
-        void invalid() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-                InterruptedException {
+        void invalid() throws IOException, MediaException, InterruptedException {
             assertTrue(decode(withSegments(app0(1, 0, 72))).isEmpty());
             assertTrue(decode(withSegments(app0(1, 72, 0))).isEmpty());
             assertTrue(decode(withSegments(app0(3, 72, 72))).isEmpty());
@@ -527,8 +514,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("prefers a physical EXIF resolution to a JFIF aspect ratio, and the JFIF aspect ratio to an EXIF one")
-        void precedence() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void precedence() throws IOException, MediaException, InterruptedException {
             assertEquals(Optional.of(PixelDensity.ofDotsPerInch(180, 90)),
                     decode(withSegments(app0(0, 1, 1), app1Exif(2))));
             assertEquals(Optional.of(PixelDensity.ofDotsPerCentimeter(180, 90)),
@@ -544,8 +530,7 @@ class PixelDensityFormatsTest {
         @ParameterizedTest(name = "unit {0}")
         @ValueSource(ints = {1, 2, 3, 4})
         @DisplayName("reads the EXIF IFD0 resolution of a file without JFIF")
-        void exif(int unit) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void exif(int unit) throws IOException, MediaException, InterruptedException {
             var expected = switch (unit) {
                 case 1 -> Optional.of(PixelDensity.ofAspectRatio(180, 90));
                 case 2 -> Optional.of(PixelDensity.ofDotsPerInch(180, 90));
@@ -605,7 +590,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("reads the first pHYs chunk before the image data")
-        void valid() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void valid() throws IOException, MediaException, InterruptedException {
             assertEquals(Optional.of(PixelDensity.ofDotsPerMeter(2835, 3000)),
                     decode(insertBefore("IDAT", chunk("pHYs", phys(2835, 3000, 1), false))));
             assertEquals(Optional.of(PixelDensity.ofAspectRatio(1, 2)),
@@ -619,7 +604,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("ignores a pHYs chunk that is invalid, corrupt, mis-sized or after the image data")
-        void invalid() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void invalid() throws IOException, MediaException, InterruptedException {
             for (var data : List.of(phys(0, 1, 1), phys(1, 0, 1), phys(2147483648L, 1, 1), phys(1, 1, 2),
                     new byte[8], new byte[10])) {
                 assertTrue(decode(insertBefore("IDAT", chunk("pHYs", data, false))).isEmpty());
@@ -669,8 +654,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("takes inches when ResolutionUnit is absent")
-        void missingUnit() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void missingUnit() throws IOException, MediaException, InterruptedException {
             var tiff = TiffEncoder.encode(picture(), TiffEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerCentimeter(40, 41)).build());
             // tag 298 is unassigned and keeps the directory in tag order
@@ -680,7 +664,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("gives none for an unknown unit or a zero resolution, and still decodes the page")
-        void invalid() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void invalid() throws IOException, MediaException, InterruptedException {
             var tiff = TiffEncoder.encode(picture());
             var little = tiff[0] == 'I';
             var unit = tiff.clone();
@@ -715,7 +699,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("reads two positive values and ignores zero or negative ones")
-        void values() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void values() throws IOException, MediaException, InterruptedException {
             assertEquals(Optional.of(PixelDensity.ofDotsPerMeter(1, Integer.MAX_VALUE)),
                     decode(withPixelsPerMeter(1, Integer.MAX_VALUE)));
             assertTrue(decode(withPixelsPerMeter(0, 2835)).isEmpty());
@@ -725,8 +709,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("prefers the header to the density of an embedded PNG and falls back to it")
-        void embedded() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void embedded() throws IOException, MediaException, InterruptedException {
             var png = PngEncoder.encode(picture(), PngEncoderOptions.builder()
                     .density(PixelDensity.ofAspectRatio(1, 2)).build());
             var header = BmpEncoder.encode(picture());

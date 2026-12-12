@@ -372,8 +372,8 @@ final class FlacTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException.CapacityExceeded,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var current = blockPictures();
         var vendor = VorbisComment.DEFAULT_VENDOR;
         var hadComment = false;

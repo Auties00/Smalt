@@ -236,8 +236,8 @@ final class ContainerWorkloads {
      * @param options the options of the WAVE muxer
      * @return the file
      */
-    private static byte[] wav(Tracks tracks, WavMuxerOptions options) throws IOException, MediaException.Unsupported,
-            MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+    private static byte[] wav(Tracks tracks, WavMuxerOptions options) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink, options)) {
@@ -327,8 +327,8 @@ final class ContainerWorkloads {
      * @param stream the tracks and packets
      * @return the file
      */
-    static byte[] write(ContainerFormat format, Tracks stream) throws IOException, MediaException.Unsupported,
-            MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+    static byte[] write(ContainerFormat format, Tracks stream) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(format, sink)) {

@@ -72,8 +72,8 @@ public final class GifCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                   MediaException.LimitExceeded, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = EncodeMetadata.upright(prepared.picture(), options);
         if (options.isLossless()) {
@@ -95,7 +95,7 @@ public final class GifCodecProvider implements ImageCodecProvider {
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
                                                MediaSink sink)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         EncodeMetadata.requireUpright(options, "gif");
         var color = EncodeMetadata.animationColor(options, true);
         var builder = settings(options).toBuilder().loopCount(options.loopCount());

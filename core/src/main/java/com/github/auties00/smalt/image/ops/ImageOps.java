@@ -1137,7 +1137,7 @@ public final class ImageOps {
      * @return the new picture
      */
     private static Picture warp(Picture picture, SourceMap map, int width, int height, Interpolation interpolation,
-                                int argbBackground) throws MediaException.LimitExceeded, MediaException.Unsupported,
+                                int argbBackground) throws MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
@@ -2148,7 +2148,7 @@ public final class ImageOps {
      * @return the RGBA picture
      */
     private static RgbaPicture yuvToRgba(YuvPicture yuv, ChromaUpsampling upsampling, PictureBuffers buffers)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         var width = yuv.width();
         var height = yuv.height();
         OpChecks.checkArray(4L * width * height);
@@ -2315,7 +2315,7 @@ public final class ImageOps {
      */
     private static YuvPicture yuvToYuv(YuvPicture yuv, ChromaFormat format, ColorInfo color,
                                        ChromaDownsampling downsampling, PictureBuffers buffers)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         if (yuv.chromaFormat() == format && yuv.color().equals(color)) {
             return yuv;
         }

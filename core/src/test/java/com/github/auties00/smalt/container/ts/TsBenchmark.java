@@ -66,7 +66,7 @@ public class TsBenchmark {
     }
 
     @Benchmark
-    public long mux() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    public long mux() throws IOException, MediaException, InterruptedException {
         var sink = new CountingSink();
         try (var input = MediaSource.of(mp4); var demuxer = Containers.openDemuxer(input); var muxer = new TsMuxer(sink)) {
             for (var element : demuxer.tracks()) {

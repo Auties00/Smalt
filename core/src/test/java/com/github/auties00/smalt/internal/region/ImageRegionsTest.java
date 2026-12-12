@@ -114,7 +114,7 @@ class ImageRegionsTest {
 
     @Test
     @DisplayName("the whole-image decode crops the region and keeps the metadata")
-    void decodeCrops() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
+    void decodeCrops() throws IOException, MediaException, InterruptedException {
         var image = image(picture(20, 12, 3), 20, 12);
         var region = new Region(3, 2, 9, 7);
         var options = ImageDecoderOptions.builder().region(region).build();
@@ -134,7 +134,7 @@ class ImageRegionsTest {
 
     @Test
     @DisplayName("the whole-image decode with a hint probes the size, scales the hint and maps the region")
-    void decodeScalesHint() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
+    void decodeScalesHint() throws IOException, MediaException, InterruptedException {
         var probes = new AtomicInteger();
         var hints = new ArrayList<Integer>();
         var reduced = image(picture(25, 15, 4), 100, 60);

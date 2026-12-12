@@ -88,7 +88,7 @@ class RtEncoderTest {
 
     @Test
     @DisplayName("a mostly static scene refreshes the golden frame about every 40 frames, only without error resilience")
-    void goldenRefresh() throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
+    void goldenRefresh() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         for (var errorResilient : new boolean[]{false, true}) {
             var encoder = encoder(176, 144, 300_000, 1, 6, errorResilient);
             var refreshes = new ArrayList<Integer>();

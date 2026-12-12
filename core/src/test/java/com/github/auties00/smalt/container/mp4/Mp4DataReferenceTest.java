@@ -164,7 +164,7 @@ class Mp4DataReferenceTest {
 
     @Test
     @DisplayName("a track in another file and one in the file demux like the original, in decoding order")
-    void mixed() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void mixed() throws IOException, MediaException, InterruptedException {
         var original = sample("mp4/moov-last.mp4");
         Files.write(work.resolve("video.mp4"), original);
         var movie = MovieBoxes.editReferences(MovieBoxes.movie(original), (track, payload) -> track == 0

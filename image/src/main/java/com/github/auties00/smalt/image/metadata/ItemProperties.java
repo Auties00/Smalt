@@ -51,8 +51,8 @@ final class ItemProperties {
      * @throws MediaException.LimitExceeded if the new property cannot be indexed
      */
     static void encode(ByteWriter out, byte[] iprp, Set<Long> removed, long primary, boolean replaceIcc, byte[] icc,
-                       MediaLimits limits) throws MediaException.Malformed, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
+                       MediaLimits limits) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (removed.isEmpty() && !replaceIcc) {
             out.bytes(iprp);
             return;
@@ -116,7 +116,7 @@ final class ItemProperties {
      * @throws MediaException.CapacityExceeded if the new property cannot be indexed
      */
     private static void changeIcc(List<byte[]> properties, List<Ipma> maps, long primary, byte[] icc)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         var entry = primaryEntry(maps, primary, icc != null);
         if (entry == null) {
             return;

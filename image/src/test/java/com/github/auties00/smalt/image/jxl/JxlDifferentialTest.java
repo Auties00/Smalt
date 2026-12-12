@@ -91,8 +91,7 @@ class JxlDifferentialTest {
         @ParameterizedTest(name = "cjxl {0}")
         @ValueSource(strings = {"-d 0 -e 1", "-d 0 -e 3", "-d 0 -e 7", "-d 0 -e 9", "-d 0 -e 7 --progressive"})
         @DisplayName("lossless files decode exactly like djxl")
-        void lossless(String flags) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void lossless(String flags) throws IOException, MediaException, InterruptedException {
             compare(flags, LOSSLESS);
         }
 
@@ -102,12 +101,11 @@ class JxlDifferentialTest {
                 "-d 1 --photon_noise_iso=6400", "-d 1 --faster_decoding=4", "-d 1.5 -e 7 --group_order=1",
                 "-d 1 -m 1", "-d 2 -m 1 -e 7"})
         @DisplayName("lossy VarDCT and modular files decode within one level of djxl")
-        void lossy(String flags) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void lossy(String flags) throws IOException, MediaException, InterruptedException {
             compare(flags, LOSSY);
         }
 
-        void compare(String flags, Tolerance tolerance) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void compare(String flags, Tolerance tolerance) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             Oracle.assume(Oracle.Tool.DJXL);
             for (var alpha : List.of(false, true)) {
@@ -161,8 +159,7 @@ class JxlDifferentialTest {
         @ValueSource(strings = {"-d 1 -p", "-d 2 --progressive_ac", "-d 1.5 --qprogressive_ac",
                 "-d 1 --progressive_dc=1 -p"})
         @DisplayName("reduced decodes of progressive files match djxl's progressive renders, box averaged")
-        void progressive(String flags) throws IOException, MediaException.Unsupported, MediaException.Malformed,
-                MediaException.LimitExceeded, MediaException, InterruptedException {
+        void progressive(String flags) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             Oracle.assume(Oracle.Tool.DJXL);
             var directory = Scratch.directory("jxl-features");

@@ -305,8 +305,8 @@ public final class TiffPageDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private TiffPageDecoder(TiffDirectory directory, int mode) throws IOException, MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private TiffPageDecoder(TiffDirectory directory, int mode) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.directory = directory;
         this.file = directory.file();
         this.limits = file.limits();
@@ -686,8 +686,8 @@ public final class TiffPageDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffPageDecoder of(TiffDirectory directory) throws IOException, MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    public static TiffPageDecoder of(TiffDirectory directory) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         return new TiffPageDecoder(directory, RGBA_MODE);
     }
 
@@ -707,7 +707,7 @@ public final class TiffPageDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static TiffPageDecoder ofChannels(TiffDirectory directory) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         return new TiffPageDecoder(directory, CHANNELS_MODE);
     }
@@ -737,7 +737,7 @@ public final class TiffPageDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static TiffPageDecoder ofRawCmyk(TiffDirectory directory) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         return new TiffPageDecoder(directory, RAW_CMYK_MODE);
     }
@@ -1537,7 +1537,7 @@ public final class TiffPageDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private byte[] rebuildOldJpeg(byte[] raw, int length, int rows) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var components = planar ? 1 : samples;
         var quantization = tables(TiffTags.JPEG_Q_TABLES, components, 64);
@@ -1566,8 +1566,8 @@ public final class TiffPageDecoder {
      * @throws MediaException.Malformed if the tag is missing or a table is truncated
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[][] tables(int tag, int components, int size) throws IOException, MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private byte[][] tables(int tag, int components, int size) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var pointers = directory.longs(tag);
         if (pointers == null || pointers.length == 0) {
             throw new MediaException.Unsupported.Feature("tiff old-style jpeg", "the old-style JPEG TIFF image lacks its tables");
@@ -1939,7 +1939,7 @@ public final class TiffPageDecoder {
      * @throws MediaException.Unsupported if the values differ
      */
     private static int uniform(long[] values, int fallback, String name)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (values == null || values.length == 0) {
             return fallback;
         }

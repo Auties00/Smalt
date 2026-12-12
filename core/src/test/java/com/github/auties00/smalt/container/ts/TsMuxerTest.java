@@ -216,7 +216,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("writes ID3 timed metadata ffprobe recognizes and the demuxer reads back")
-        void id3() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void id3() throws IOException, MediaException, InterruptedException {
             var bytes = id3Stream();
             var file = TsTesting.save("id3.ts", bytes);
             var probe = ContainerProbe.probe(file);
@@ -387,7 +387,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("cuts key-frame-aligned segments that each open with the program tables")
-        void segments() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void segments() throws IOException, MediaException, InterruptedException {
             var input = TsTesting.av("mp4", 7, List.of("-c:v", "libx264", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
                     "-c:a", "aac"));
             var segments = new ArrayList<Segment>();

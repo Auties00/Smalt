@@ -187,8 +187,7 @@ public class HeicGainMapTest {
         @ParameterizedTest(name = "maker33 {0}/{1}, maker48 {2}/{3}")
         @CsvSource({"1, 2, 3, 100", "1, 2, 1, 500", "3, 2, 1, 500", "3, 2, 1, 10"})
         @DisplayName("converts Apple's gain map with the headroom of the maker note")
-        void apple(int n33, int d33, int n48, int d48) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void apple(int n33, int d33, int n48, int d48) throws IOException, MediaException, InterruptedException {
             var file = portrait(128, 96, exif(n33, d33, n48, d48));
             var gainMap = HeicDecoder.decodeGainMap(MediaSource.of(file)).orElseThrow();
             var maker33 = (double) n33 / d33;
@@ -331,7 +330,7 @@ public class HeicGainMapTest {
 
     @Test
     @DisplayName("an iPhone HDR photo lists its gain map and converts it with the headroom of its maker note")
-    void iphone() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void iphone() throws IOException, MediaException, InterruptedException {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var bytes = HeicVectors.read(com.github.auties00.smalt.testkit.Conformance.vector(
                 "heic-apple-hdr-heic-hdr-sample.heic"));

@@ -118,7 +118,7 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("keeps a constant plane constant and the triangle filter inside the source range")
-        void bounded() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+        void bounded() throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                 MediaException.CapacityExceeded {
             var luma = new byte[16];
             Arrays.fill(luma, (byte) 200);

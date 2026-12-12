@@ -101,8 +101,7 @@ class ProbeConsistencyTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("images")
     @DisplayName("describes an image as it decodes")
-    void image(ImageFormat format) throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void image(ImageFormat format) throws IOException, MediaException, InterruptedException {
         var picture = ThreadDigest.picture(97, 61);
         var data = Images.encode(picture, format);
         var info = Media.probe(MediaSource.of(data));

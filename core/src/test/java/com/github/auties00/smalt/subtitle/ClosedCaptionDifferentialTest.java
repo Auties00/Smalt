@@ -76,8 +76,7 @@ class ClosedCaptionDifferentialTest {
      * Encodes ten seconds of video at 29.97 Hz, adds the captions of the script to every access unit in display
      * order, and writes it to Matroska.
      */
-    static Path captioned(int bFrames) throws IOException, MediaException, MediaException.Malformed,
-            InterruptedException {
+    static Path captioned(int bFrames) throws IOException, MediaException, InterruptedException {
         var raw = directory().resolve("raw-" + bFrames + ".mkv");
         Oracle.assumeEncoder("libx264");
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-hide_banner", "-loglevel", "error", "-y",
@@ -221,8 +220,7 @@ class ClosedCaptionDifferentialTest {
      * messages of its codec.
      */
     static byte[] withCaptions(Path video, byte[][] frames, com.github.auties00.smalt.track.Codec codec,
-                               boolean mp4) throws IOException, MediaException, MediaException.Malformed,
-            InterruptedException {
+                               boolean mp4) throws IOException, MediaException, InterruptedException {
         var output = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(video));
              var muxer = mp4 ? new com.github.auties00.smalt.container.mp4.Mp4Muxer(output)

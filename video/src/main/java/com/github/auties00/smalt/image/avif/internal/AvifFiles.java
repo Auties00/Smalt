@@ -82,7 +82,7 @@ public final class AvifFiles {
      * @return the parsed file
      */
     private static HeifFile parse(MediaSource source, MediaLimits limits) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         return parse(source, limits, DataReferenceResolver.none());
     }
@@ -100,7 +100,7 @@ public final class AvifFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static HeifFile parse(MediaSource source, MediaLimits limits, DataReferenceResolver resolver)
-            throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                    MediaException.LimitExceeded, InterruptedException {
         try {
             return HeifFile.parse(source, limits, true, resolver);
@@ -331,7 +331,7 @@ public final class AvifFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static HeifGeometry geometry(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    InterruptedException {
         var size = Reconstruction.declaredSize(source, file, item, limits);
         return HeifGeometry.resolve(item.properties(), size[0], size[1]);

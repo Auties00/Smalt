@@ -336,8 +336,8 @@ final class OggParser {
      *
      * @return {@code false} at the end of the input
      */
-    boolean pump() throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
-            MediaException.Unsupported.Feature, InterruptedException {
+    boolean pump() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         if (exhausted) {
             return false;
         }
@@ -697,8 +697,8 @@ final class OggParser {
         /**
          * Reassembles the packets of the current page.
          */
-        private void consume() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        private void consume() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var sequence = reader.sequence;
             var lost = seenPage && sequence != expectedSequence;
             expectedSequence = sequence + 1;

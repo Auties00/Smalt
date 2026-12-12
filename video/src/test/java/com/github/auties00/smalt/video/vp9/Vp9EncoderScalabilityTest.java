@@ -631,7 +631,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("forced and periodic key frames start superframes whose upper layers predict from the base")
-        void keyFrames() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void keyFrames() throws MediaException.Unsupported, MediaException.LimitExceeded {
             var pictures = Vp9TestVideo.synthesize(176, 144, 20);
             var options = layered(300_000, 2).keyframeInterval(8).build();
             var packets = new ArrayList<Packet>();
@@ -654,7 +654,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("the layer settings are checked")
-        void validation() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void validation() throws MediaException.Unsupported, MediaException.LimitExceeded {
             assertThrows(IllegalArgumentException.class, () -> realtime(300_000).spatialLayers(4).build());
             assertThrows(IllegalArgumentException.class, () -> realtime(300_000).spatialLayers(0).build());
             assertThrows(IllegalArgumentException.class, () -> realtime(300_000).spatialLayers(2).temporalLayers(2)

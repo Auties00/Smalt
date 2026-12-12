@@ -278,7 +278,7 @@ class Mp4EventMessageTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"segments", "file", "indexed"})
     @DisplayName("writes each event before the moof of the fragment its time falls in, read back as written")
-    void writes(String layout) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void writes(String layout) throws IOException, MediaException, InterruptedException {
         var input = encode();
         var segments = new ArrayList<byte[]>();
         var starts = new ArrayList<long[]>();
@@ -410,7 +410,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("starts a new fragment where asked, whatever the fragment duration")
-    void startFragment() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void startFragment() throws IOException, MediaException, InterruptedException {
         var input = encode();
         var starts = new ArrayList<Long>();
         try (var source = MediaSource.of(input); var demuxer = new Mp4Demuxer(source)) {

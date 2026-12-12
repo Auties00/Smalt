@@ -85,8 +85,7 @@ class TiffEncoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("options")
     @DisplayName("every option combination round-trips losslessly through the decoder")
-    void roundTrip(TiffEncoderOptions options) throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void roundTrip(TiffEncoderOptions options) throws IOException, MediaException, InterruptedException {
         for (var source : new RgbaPicture[]{picture(53, 37, true, false, 1), picture(53, 37, false, true, 2), picture(1, 1, false, false, 3)}) {
             var encoded = TiffEncoder.encode(source, options);
             var decoded = TiffDecoder.decode(MediaSource.of(encoded)).picture();
@@ -176,7 +175,7 @@ class TiffEncoderTest {
     class Structure {
         @Test
         @DisplayName("writes pages of different sizes and depths that both readers count and decode")
-        void multiPage() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void multiPage() throws IOException, MediaException, InterruptedException {
             var pages = List.<Picture>of(picture(40, 30, false, false, 1), picture16(17, 9, true, 2), picture(5, 70, true, true, 3));
             var sink = MediaSink.memory();
             var encoder = new TiffEncoder(TiffEncoderOptions.deflate(), sink);
@@ -209,7 +208,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("embeds the color profile's ICC bytes in every page")
-        void iccProfile() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void iccProfile() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3().toByteArray();
             var file = TiffEncoder.encode(List.of(picture(8, 8, false, false, 1), picture(4, 4, false, false, 2)),
                     TiffEncoderOptions.builder().colorProfile(ColorProfile.parse(profile)).build());
@@ -223,7 +222,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("describes its pages: tiles, strips, predictor, compression, byte order and BigTIFF")
-        void pageDescription() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void pageDescription() throws IOException, MediaException, InterruptedException {
             var file = TiffEncoder.encode(picture(70, 50, true, false, 1),
                     TiffEncoderOptions.deflate().toBuilder().tiles(32, 48).bigEndian(true).bigTiff(true).build());
             assertEquals('M', file[0]);
@@ -245,7 +244,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("the core prober reads BigTIFF and multi-page headers")
-        void prober() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void prober() throws IOException, MediaException, InterruptedException {
             var file = TiffEncoder.encode(List.of(picture(30, 20, true, false, 1), picture(5, 5, false, false, 2)),
                     TiffEncoderOptions.builder().bigTiff(true).bigEndian(true).build());
             var image = com.github.auties00.smalt.Media.probe(MediaSource.of(file)).image().orElseThrow();
@@ -270,7 +269,7 @@ class TiffEncoderTest {
 
         @Test
         @DisplayName("is reached through the registry")
-        void registry() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void registry() throws IOException, MediaException, InterruptedException {
             assertTrue(Images.isEncodable(ImageFormat.TIFF));
             assertTrue(Images.isDecodable(ImageFormat.TIFF));
             var source = picture(12, 7, true, false, 5);

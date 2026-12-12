@@ -247,8 +247,9 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @ValueSource(ints = {1024, 768})
     @DisplayName("with warps and the bass postfilter, decodes cleanly through the USAC decoder")
-    void warpedDecodesThroughUsacDecoder(int length) throws MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature {
+    void warpedDecodesThroughUsacDecoder(int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var plan = plan(length, true, true, true, 7);
         var core = decodeCore(plan);
         for (var v : core) {
@@ -320,8 +321,9 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @ValueSource(ints = {1024, 768})
     @DisplayName("a warped channel pair decodes cleanly through the USAC decoder")
-    void warpedPairDecodesThroughUsacDecoder(int length) throws MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature {
+    void warpedPairDecodesThroughUsacDecoder(int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var plan = new Plan(length, true, true, false, 25, List.of());
         var core = decodePairCore(plan);
         var decoder = new UsacDecoder(UsacConfig.parseAudioSpecificConfig(

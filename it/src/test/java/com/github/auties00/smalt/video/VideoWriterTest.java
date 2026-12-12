@@ -198,7 +198,7 @@ class VideoWriterTest {
 
     @Test
     @DisplayName("writes the orientation, color, language and a requested key frame")
-    void metadataAndKeyframes() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void metadataAndKeyframes() throws IOException, MediaException, InterruptedException {
         var options = VideoWriterOptions.of(WIDTH, HEIGHT, new Rational(24, 1)).toBuilder().codec(Codec.H264)
                 .noPeriodicKeyframes().orientation(Orientation.ROTATE_90).color(ColorInfo.BT709_LIMITED)
                 .language("deu").build();

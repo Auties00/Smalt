@@ -106,8 +106,7 @@ class PngSuiteTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("valid")
     @DisplayName("keeps 16-bit images at full depth on request, reducing to the default output")
-    void decodesHighBitDepth(String name) throws IOException, MediaException, MediaException.CapacityExceeded,
-            InterruptedException {
+    void decodesHighBitDepth(String name) throws IOException, MediaException, InterruptedException {
         var data = file(name);
         var options = ImageDecoderOptions.builder().highBitDepth(true).build();
         var narrow = (RgbaPicture) PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults()).picture();

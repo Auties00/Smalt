@@ -33,7 +33,7 @@ class WebpAnimationEncoderTest {
         return picture;
     }
 
-    static byte[] nativeFile(int... durations) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    static byte[] nativeFile(int... durations) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var encoder = new WebpAnimationEncoder(8, 8);
         var colors = new int[]{0xFF0000, 0x00FF00, 0x0000FF};
         for (var i = 0; i < durations.length; i++) {
@@ -87,7 +87,7 @@ class WebpAnimationEncoderTest {
     class DurationFrames {
         @Test
         @DisplayName("rounds the running end time to milliseconds, so 1.4, 1.4 and 1.4 ms become 1, 2 and 1")
-        void cumulativeRounding() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void cumulativeRounding() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var encoder = new WebpAnimationEncoder(8, 8);
             encoder.addFrame(solid(0xFF0000), Duration.ofNanos(1_400_000));
             encoder.addFrame(solid(0x00FF00), Duration.ofNanos(1_400_000));
@@ -97,8 +97,8 @@ class WebpAnimationEncoderTest {
 
         @Test
         @DisplayName("openAnimationWriter writes the file of the native calls on finish")
-        void writer() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException.LimitExceeded, InterruptedException {
+        void writer() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = WebpAnimationEncoder.openAnimationWriter(8, 8, WebpAnimationEncoderOptions.defaults(),
                     sink)) {

@@ -257,7 +257,7 @@ class PackagerTrickPlayTest {
     class TrickMode {
         @Test
         @DisplayName("hold every key frame, each lasting until the next, and name the video adaptation set")
-        void adaptationSet() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void adaptationSet() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("trick-dash");
             var result = pack(directory, PackagingOptions.cmaf());
             var manifest = directory.resolve(result.manifest().orElseThrow());
@@ -298,7 +298,7 @@ class PackagerTrickPlayTest {
 
     /** Reads the key frame of one I-frame byte range of a file behind an initialization section. */
     private static Packet keyFrame(byte[] init, byte[] file, int offset, int length) throws IOException, MediaException,
-            MediaException.Malformed, InterruptedException {
+            InterruptedException {
         var files = java.util.Map.of("init.mp4", init, "segment.m4s", file);
         DataReferenceResolver resolver = reference -> java.util.Optional.ofNullable(files.get(reference.location()))
                 .map(com.github.auties00.smalt.io.MediaSource::of);

@@ -120,7 +120,7 @@ class ReaderSeekTest {
 
         @Test
         @DisplayName("seeks a short Matroska track whose last timestamp alone shows the rounding")
-        void roundedShortMatroska() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void roundedShortMatroska() throws IOException, MediaException, InterruptedException {
             // three packets of 2041 samples: Matroska's milliseconds put the second one sample early and the third
             // two, so only the last packet, which a decoder holds until the track ends, shows the timestamps inexact
             var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(RATE))

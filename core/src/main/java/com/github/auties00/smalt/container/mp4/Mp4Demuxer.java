@@ -829,7 +829,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.MissingKey if a track is protected with a default key, the encryption is not kept and
      * the keys are {@link DecryptionKeys#none()}
      */
-    private void checkKeys(List<Mp4Track> tracks) throws MediaException.MissingKey, MediaException.Unsupported.Feature {
+    private void checkKeys(List<Mp4Track> tracks) throws MediaException.Unsupported.Feature, MediaException.MissingKey {
         for (var track : tracks) {
             var protection = track.protection();
             if (protection == null) {
@@ -1460,7 +1460,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void parseFragment(long[] box, byte[] payload, List<Mp4Track> tracks) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var position = box[0];
         var packed = (int) box[3] == BoxTypes.COMPRESSED_MOOF;
         var name = packed ? "!mof" : "moof";
@@ -1514,7 +1514,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param tracks every track of the movie
      */
     private void walkLater(long position, long[] box, List<Mp4Track> tracks) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var type = (int) box[2];
         var entry = new long[]{position, box[0], box[1], type, segmentStart};
         if (type == BoxTypes.STYP) {
@@ -2676,8 +2676,8 @@ public final class Mp4Demuxer implements Demuxer {
      * {@return the identifier of the track of the sample {@link #nextSample(SampleInfo)} returns next, or
      * {@code -1} when every sample was returned}
      */
-    int nextSampleTrack() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, InterruptedException {
+    int nextSampleTrack() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, InterruptedException {
         loadFragments();
         return heapSize == 0 ? -1 : active[heap[0]].id;
     }
@@ -2907,7 +2907,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void indexFragments(long from, List<Mp4Track> tracks) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var position = from;
         while (position >= 0) {
             var box = TopLevelScan.readHeader(source, position, sourceSize);
@@ -2928,8 +2928,8 @@ public final class Mp4Demuxer implements Demuxer {
      * before indexing the next one keeps the order of a demux that indexed every fragment at
      * construction.
      */
-    private void loadFragments() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, InterruptedException {
+    private void loadFragments() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, InterruptedException {
         while (heapSize == 0 && fragmentScan >= 0) {
             loadFragment();
         }
@@ -2938,8 +2938,8 @@ public final class Mp4Demuxer implements Demuxer {
     /**
      * Indexes every remaining fragment of a forward-only source.
      */
-    private void loadAllFragments() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, InterruptedException {
+    private void loadAllFragments() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, InterruptedException {
         while (fragmentScan >= 0) {
             loadFragment();
         }
@@ -2958,8 +2958,8 @@ public final class Mp4Demuxer implements Demuxer {
      * gzip stream
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void loadFragment() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, InterruptedException {
+    private void loadFragment() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, InterruptedException {
         while (fragmentScan >= 0) {
             var position = fragmentScan;
             var box = TopLevelScan.readHeader(source, position, sourceSize);

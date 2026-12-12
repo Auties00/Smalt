@@ -69,7 +69,7 @@ class AacAmbisonicLayoutTest {
     @ParameterizedTest(name = "order {0}")
     @ValueSource(ints = {1, 3})
     @DisplayName("ffmpeg's AAC remuxed by Smalt with an ambisonic layout decodes to the PCM's component order")
-    void remuxed(int order) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void remuxed(int order) throws IOException, MediaException, InterruptedException {
         var coded = encode(order);
         var layout = ChannelLayout.ofAmbisonics(order);
         var sink = MediaSink.memory();

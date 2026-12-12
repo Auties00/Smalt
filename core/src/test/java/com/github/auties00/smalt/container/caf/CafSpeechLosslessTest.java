@@ -153,7 +153,7 @@ class CafSpeechLosslessTest {
 
     @Test
     @DisplayName("reads the forms of a FLAC magic cookie and rejects a cookie without STREAMINFO")
-    void flacCookies() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void flacCookies() throws IOException, MediaException, InterruptedException {
         var source = Fixtures.tone("flac", 440, 48_000, 1, 0.2, List.of());
         byte[] config;
         try (var demuxer = Containers.openDemuxer(MediaSource.of(source))) {

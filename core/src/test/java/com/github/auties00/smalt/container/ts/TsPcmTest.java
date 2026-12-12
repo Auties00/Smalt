@@ -215,8 +215,7 @@ class TsPcmTest {
         @MethodSource("com.github.auties00.smalt.container.ts.TsPcmTest#written")
         @DisplayName("writes PCM that Smalt and ffmpeg read back unchanged")
         void roundTrip(String name, Codec codec, int rate, ChannelLayout layout, int bits, boolean m2ts, Codec read)
-                throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
-                       MediaException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var width = codec == Codec.PCM_S16LE || codec == Codec.PCM_S16BE ? 2 : 3;
             var little = codec == Codec.PCM_S16LE || codec == Codec.PCM_S24LE;
             var channels = layout.channels();

@@ -75,8 +75,7 @@ public final class PresentationSamples {
      * @param maxMicros the media time at which the input is cut, or {@link Long#MAX_VALUE} for all of it
      * @return the presentation
      */
-    public static Sample of(String name, long maxMicros) throws IOException, MediaException, MediaException.Malformed,
-            InterruptedException {
+    public static Sample of(String name, long maxMicros) throws IOException, MediaException, InterruptedException {
         if (name.endsWith("-discontinuity")) {
             return discontinuity(name.startsWith("hls-cmaf"), maxMicros);
         }
@@ -160,7 +159,7 @@ public final class PresentationSamples {
      * initialization section and of codec configuration). Only the files the joined playlist names are kept.
      */
     private static Sample discontinuity(boolean cmaf, long maxMicros) throws IOException, MediaException,
-            MediaException.Malformed, InterruptedException {
+            InterruptedException {
         var options = PackagingOptions.hls().toBuilder().segmentMicros(500_000).noTags();
         if (cmaf) {
             options.segmentFormat(PackagingOptions.SegmentFormat.CMAF);

@@ -314,8 +314,8 @@ class LosslessAudioTest {
         }
     }
 
-    static byte[] mux(OutputContainer container, Streams.Encoded stream) throws IOException, MediaException.Unsupported,
-            MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+    static byte[] mux(OutputContainer container, Streams.Encoded stream) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {

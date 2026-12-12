@@ -144,7 +144,7 @@ class WebpEdgeCaseTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"3x1", "1x3", "5x7", "129x2", "2x129"})
         @DisplayName("round-trip odd sizes")
-        void odd(String size) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void odd(String size) throws IOException, MediaException, InterruptedException {
             var parts = size.split("x");
             var width = Integer.parseInt(parts[0]);
             var height = Integer.parseInt(parts[1]);
@@ -180,7 +180,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("tolerate trailing bytes after the RIFF payload")
-        void trailing() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void trailing() throws IOException, MediaException, InterruptedException {
             var file = riff(vp8lChunk(6, 5, true, 5));
             var padded = Arrays.copyOf(file, file.length + 100);
             Arrays.fill(padded, file.length, padded.length, (byte) 0x55);

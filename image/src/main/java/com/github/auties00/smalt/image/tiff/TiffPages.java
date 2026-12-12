@@ -496,8 +496,8 @@ public final class TiffPages implements PageReader {
      * @param directory the image file directory to decode
      * @return the decoder
      */
-    private TiffPageDecoder pageDecoder(TiffDirectory directory) throws IOException, MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private TiffPageDecoder pageDecoder(TiffDirectory directory) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         return keepsChannels() || namedInks(directory) ? TiffPageDecoder.ofChannels(directory)
                 : TiffPageDecoder.of(directory);
     }

@@ -277,7 +277,7 @@ class GifColorProfileTest {
     class Encoding {
         @Test
         @DisplayName("the still encoder writes the profile right after the global color table")
-        void still() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void still() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3();
             var picture = gradient(20, 12, false);
             var gif = GifEncoder.encode(picture, GifEncoderOptions.builder().colorProfile(profile).build());
@@ -296,8 +296,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("the animation encoder writes the profile once, after the looping extension")
-        void animation() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void animation() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.adobeRgb();
             var encoder = new GifAnimationEncoder(16, 10, GifEncoderOptions.builder().colorProfile(profile).build());
             encoder.addFrame(gradient(16, 10, false), 5);
@@ -453,7 +452,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("ImageMagick extracts the profile Smalt's encoder embeds")
-        void imageMagickReads() throws IOException, MediaException, MediaException.Unsupported {
+        void imageMagickReads() throws IOException, MediaException {
             var magick = imageMagick();
             var profile = ColorProfile.parse(displayP3());
             var gif = Files.write(directory.resolve("smalt.gif"),
@@ -465,7 +464,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("exiftool reads the profile of encoded and edited files and sees none after removal")
-        void exiftool() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void exiftool() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var profile = ColorProfile.displayP3();
             var encoded = GifEncoder.encode(gradient(24, 16, false), GifEncoderOptions.builder().colorProfile(profile).build());
@@ -485,7 +484,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("ffmpeg decodes a GIF carrying the extension to the pixels Smalt decodes")
-        void ffmpeg() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void ffmpeg() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var picture = gradient(24, 16, false);
             var gif = GifEncoder.encode(picture, GifEncoderOptions.builder().colorProfile(ColorProfile.displayP3()).build());

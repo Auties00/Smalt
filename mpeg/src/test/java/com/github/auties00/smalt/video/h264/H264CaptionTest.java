@@ -88,7 +88,7 @@ class H264CaptionTest {
      * Encodes video with ffmpeg and rewrites it to Matroska with a caption SEI message in every access unit.
      */
     static Path captioned(String codec, int bFrames, Map<Integer, byte[]> data) throws IOException, MediaException,
-            MediaException.Malformed, InterruptedException {
+            InterruptedException {
         var raw = directory().resolve("raw-" + codec + "-" + bFrames + ".mkv");
         Oracle.assumeEncoder(codec);
         var arguments = new ArrayList<>(List.of("-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",

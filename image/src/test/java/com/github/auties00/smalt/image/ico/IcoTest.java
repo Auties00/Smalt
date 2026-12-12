@@ -232,7 +232,7 @@ class IcoTest {
 
         @Test
         @DisplayName("ffmpeg-written icons decode to their source pixels")
-        void ffmpeg() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void ffmpeg() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = picture(48, 48, true, 3);
             var png = RasterTesting.write("ico-source.png", PngEncoder.encode(source));
@@ -263,8 +263,7 @@ class IcoTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"AUTO", "BMP", "PNG"})
         @DisplayName("round-trips through the decoder and through ffmpeg")
-        void roundTrip(String encoding) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void roundTrip(String encoding) throws IOException, MediaException, InterruptedException {
             var options = IcoEncoderOptions.builder().encoding(IcoEncoderOptions.Encoding.valueOf(encoding)).build();
             for (var source : new RgbaPicture[]{picture(32, 32, true, 1), picture(17, 5, false, 2), picture(256, 256, true, 3), picture(1, 1, true, 4)}) {
                 var ico = IcoEncoder.encode(source, options);
@@ -293,7 +292,7 @@ class IcoTest {
 
         @Test
         @DisplayName("writes one square entry per size and decodes the best fit")
-        void sizes() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void sizes() throws IOException, MediaException, InterruptedException {
             var source = picture(300, 200, true, 5);
             var ico = IcoEncoder.encode(source, IcoEncoderOptions.windowsSizes());
             var entries = IcoDecoder.entries(MediaSource.of(ico));
@@ -313,7 +312,7 @@ class IcoTest {
 
         @Test
         @DisplayName("writes cursors whose hotspot scales with each entry")
-        void cursor() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void cursor() throws IOException, MediaException, InterruptedException {
             var source = picture(64, 64, true, 6);
             var cur = IcoEncoder.encode(source, IcoEncoderOptions.builder().sizes(32, 64).hotspot(10, 20).build());
             assertEquals(2, cur[2]);
@@ -373,8 +372,7 @@ class IcoTest {
         @org.junit.jupiter.params.provider.CsvSource({"2,false,1", "1,true,1", "16,false,4", "15,true,4",
                 "200,false,8", "255,true,8"})
         @DisplayName("writes color-mapped bitmap entries of the fewest bits, read alike by Smalt and ImageMagick")
-        void palette(int colors, boolean alpha, int depth) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void palette(int colors, boolean alpha, int depth) throws IOException, MediaException, InterruptedException {
             var source = fewColors(37, 21, colors, alpha, colors * 3L + (alpha ? 1 : 0));
             var ico = IcoEncoder.encode(source, IcoEncoderOptions.builder()
                     .encoding(IcoEncoderOptions.Encoding.BMP_PALETTE).build());
@@ -390,7 +388,7 @@ class IcoTest {
 
         @Test
         @DisplayName("quantizes a color-mapped entry of more than 256 colors")
-        void quantizedPalette() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void quantizedPalette() throws IOException, MediaException, InterruptedException {
             var source = picture(40, 40, false, 12);
             var ico = IcoEncoder.encode(source, IcoEncoderOptions.builder()
                     .encoding(IcoEncoderOptions.Encoding.BMP_PALETTE).build());
@@ -403,8 +401,7 @@ class IcoTest {
         @ParameterizedTest(name = "alpha {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("writes 24-bit bitmap entries whose mask carries the transparency, read alike by ImageMagick")
-        void twentyFourBit(boolean alpha) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void twentyFourBit(boolean alpha) throws IOException, MediaException, InterruptedException {
             var source = picture(19, 11, alpha, 13);
             var ico = IcoEncoder.encode(source, IcoEncoderOptions.builder()
                     .encoding(IcoEncoderOptions.Encoding.BMP_24).build());
@@ -417,7 +414,7 @@ class IcoTest {
 
         @Test
         @DisplayName("writes cursors whose entries have hotspots of their own")
-        void cursorEntries() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void cursorEntries() throws IOException, MediaException, InterruptedException {
             var pictures = List.of(fewColors(32, 32, 9, true, 1), fewColors(48, 40, 30, true, 2));
             var hotspots = List.of(new IcoEntry.Hotspot(3, 30), new IcoEntry.Hotspot(47, 0));
             var cur = IcoEncoder.encodeCursor(pictures, hotspots, IcoEncoderOptions.builder()
@@ -442,8 +439,7 @@ class IcoTest {
 
         @Test
         @DisplayName("writes icons and cursors page by page")
-        void pageWriter() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void pageWriter() throws IOException, MediaException, InterruptedException {
             var sink = com.github.auties00.smalt.io.MediaSink.memory();
             var first = picture(16, 16, true, 21);
             var second = picture(300, 150, false, 22);
@@ -476,7 +472,7 @@ class IcoTest {
 
         @Test
         @DisplayName("validates entries and options")
-        void validation() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void validation() throws IOException, MediaException, InterruptedException {
             assertThrows(IllegalArgumentException.class, () -> IcoEncoder.encode(picture(257, 10, false, 1)));
             assertThrows(IllegalArgumentException.class, () -> IcoEncoderOptions.builder().sizes(0).build());
             assertThrows(IllegalArgumentException.class, () -> IcoEncoderOptions.builder().sizes(16, 16).build());
@@ -490,7 +486,7 @@ class IcoTest {
 
         @Test
         @DisplayName("is reached through the registry, scaling pictures over 256 pixels")
-        void registry() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void registry() throws IOException, MediaException, InterruptedException {
             assertTrue(Images.isDecodable(ImageFormat.ICO));
             assertTrue(Images.isEncodable(ImageFormat.ICO));
             var big = Images.encode(picture(400, 100, false, 2), ImageFormat.ICO);
@@ -739,7 +735,7 @@ class IcoTest {
 
         @Test
         @DisplayName("Builder.hotspot(x, y) equals hotspot(new Hotspot(x, y)) and writes a cursor")
-        void hotspot() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void hotspot() throws IOException, MediaException, InterruptedException {
             var options = IcoEncoderOptions.builder().hotspot(3, 5).build();
             assertEquals(IcoEncoderOptions.builder().hotspot(new IcoEntry.Hotspot(3, 5)).build(), options);
             assertTrue(options.isCursor());

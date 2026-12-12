@@ -189,8 +189,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("every page of a page reader decodes the region")
-    void pages() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-            InterruptedException {
+    void pages() throws IOException, MediaException, InterruptedException {
         var first = picture(40, 30, false, 4);
         var second = picture(40, 30, true, 5);
         var data = TiffEncoder.encode(List.of(first, second), TiffEncoderOptions.builder().tiles(16, 16).build());
@@ -207,8 +206,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a tiled page reads only the tiles it intersects")
-    void readsIntersectingTiles() throws IOException, MediaException.Unsupported, MediaException,
-            MediaException.CapacityExceeded, InterruptedException {
+    void readsIntersectingTiles() throws IOException, MediaException, InterruptedException {
         var data = TiffEncoder.encode(picture(1024, 768, false, 6), TiffEncoderOptions.builder().tiles(64, 64)
                 .build());
         var source = new CountingSource(data);
@@ -224,8 +222,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a stripped page reads only the strips it intersects")
-    void readsIntersectingStrips() throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void readsIntersectingStrips() throws IOException, MediaException, InterruptedException {
         var data = TiffEncoder.encode(picture(256, 1024, false, 7), TiffEncoderOptions.builder().strips(16).build());
         var source = new CountingSource(data);
         TiffDecoder.decode(source, ImageDecoderOptions.builder().region(30, 600, 100, 20).build());
@@ -235,8 +232,7 @@ class TiffRegionTest {
 
     @Test
     @DisplayName("a region of a page larger than the limits decodes under limits that bound the region")
-    void regionBoundsTheLimits() throws IOException, MediaException.Unsupported, MediaException,
-            MediaException.CapacityExceeded, InterruptedException {
+    void regionBoundsTheLimits() throws IOException, MediaException, InterruptedException {
         var data = TiffEncoder.encode(picture(1200, 900, false, 8), TiffEncoderOptions.builder()
                 .compression(TiffCompression.DEFLATE).tiles(128, 128).build());
         var limits = MediaLimits.builder().maxPixels(512 * 512).build();

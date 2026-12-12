@@ -39,8 +39,8 @@ final class AllocationBudget {
      *
      * @param count        the number of elements; non-negative
      * @param elementBytes the size of one element in bytes; positive
-     * @throws MediaException.LimitExceeded if the running total exceeds the limits
      * @throws MediaException.Malformed     if {@code count} is negative
+     * @throws MediaException.LimitExceeded if the running total exceeds the limits
      */
     void charge(long count, int elementBytes) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (count < 0) {

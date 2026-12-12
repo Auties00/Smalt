@@ -309,8 +309,7 @@ class TagCarryTest {
 
         @Test
         @DisplayName("leaves out input values the container rejects")
-        void lenient() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed, MediaException,
-                InterruptedException {
+        void lenient() throws IOException, MediaException, InterruptedException {
             var picture = AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "", new byte[]{1, 2, 3});
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").set(StandardTag.BPM, "fast")
                     .set(StandardTag.ALBUM, "Album").addPicture(picture)
@@ -338,8 +337,7 @@ class TagCarryTest {
 
         @Test
         @DisplayName("leaves out an input timecode that is no time address, and fails on one the options give")
-        void invalidTimecode() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException, InterruptedException {
+        void invalidTimecode() throws IOException, MediaException, InterruptedException {
             // the address of a fuzz finding: a decimal fraction where the frame count belongs
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").add("timecode", "00:00:00.205000000")
                     .build();

@@ -98,10 +98,10 @@ public final class TranscodeJob {
      *                                      for a codec or a stream the container cannot carry
      * @throws IllegalStateException        if the job already ran, or has several outputs
      * @throws IOException            if reading the input or writing the output fails
+     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.Unsupported   if the input is not recognized, a stream must be copied
      *                                      but cannot be, or a needed decoder or encoder is
      *                                      missing (the exception names the artifact to add)
-     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
@@ -126,10 +126,10 @@ public final class TranscodeJob {
      *                                      differ in a setting of the input side
      * @throws IllegalStateException        if the job already ran
      * @throws IOException            if reading an input or writing an output fails
+     * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.Unsupported   if an input is not recognized, a stream must be copied
      *                                      but cannot be, or a needed decoder or encoder is
      *                                      missing (the exception names the artifact to add)
-     * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */

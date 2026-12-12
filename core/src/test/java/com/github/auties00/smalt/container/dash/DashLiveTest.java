@@ -90,8 +90,7 @@ class DashLiveTest {
     }
 
     /** The packets of a representation's hosted segments joined. */
-    private static List<Packet> joined(String representation) throws IOException, MediaException.Malformed,
-            MediaException, InterruptedException {
+    private static List<Packet> joined(String representation) throws IOException, MediaException, InterruptedException {
         var parts = new ArrayList<SegmentSource.Part>();
         parts.add(SegmentSource.Part.of(representation + "/init.mp4"));
         for (var number = FIRST; number <= LAST; number++) {
@@ -169,7 +168,7 @@ class DashLiveTest {
     @ParameterizedTest(name = "from the first segment: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("follows livesim2's two periods from near the live edge, or the time-shift buffer's start, to its end")
-    void periods(boolean fromFirst) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void periods(boolean fromFirst) throws IOException, MediaException, InterruptedException {
         var clock = new Clock(Instant.parse("2026-11-25T19:30:00.500Z"));
         var fetches = new ArrayList<String>();
         // three maximum segment durations behind the clock, or a time-shift buffer of six seconds: segment 497
@@ -196,7 +195,7 @@ class DashLiveTest {
 
     @Test
     @DisplayName("ends a manifest whose segments stop coming after the stall timeout")
-    void stall() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void stall() throws IOException, MediaException, InterruptedException {
         var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
         var files = new LinkedHashMap<String, byte[]>(sample.files());
         var manifest = """
@@ -245,7 +244,7 @@ class DashLiveTest {
 
     @Test
     @DisplayName("reloads a manifest that does not update by period when a segment carries an MPD validity event")
-    void mpdEvent() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void mpdEvent() throws IOException, MediaException, InterruptedException {
         var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
         var files = new LinkedHashMap<String, byte[]>(sample.files());
         assertTrue(files.containsKey("clip_video_00003.m4s"));

@@ -236,8 +236,7 @@ class JpegRegionTest {
 
     @Test
     @DisplayName("a region of an image larger than the limits decodes under limits that bound the region")
-    void regionBoundsTheLimits() throws IOException, MediaException.Unsupported, MediaException,
-            MediaException.CapacityExceeded, InterruptedException {
+    void regionBoundsTheLimits() throws IOException, MediaException, InterruptedException {
         var data = JpegEncoder.encode(picture(1000, 800, 3), JpegEncoderOptions.ofQuality(80));
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(300 * 300).build())
                 .build();

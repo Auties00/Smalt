@@ -32,8 +32,7 @@ interface ImageFile {
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    EditPlan plan(Resolved target) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-            MediaException.Malformed, MediaException, InterruptedException;
+    EditPlan plan(Resolved target) throws IOException, MediaException, InterruptedException;
 
     /**
      * Returns whether the format embeds a C2PA manifest store, so that an edit may add or replace one.

@@ -429,7 +429,7 @@ final class EncodedFiles {
         /**
          * Encodes the rest and completes the file.
          */
-        void finish() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported {
+        void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             try {
                 writer.finish();
             } catch (InterruptedException exception) {

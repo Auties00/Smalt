@@ -98,7 +98,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static StillPlan of(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         requireSupported(item);
         HeifGrid grid = null;
         List<HeifItem> tiles;

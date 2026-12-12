@@ -56,7 +56,7 @@ class WebpContainerTest {
         return out;
     }
 
-    static byte[] animation() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    static byte[] animation() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var encoder = new WebpAnimationEncoder(40, 30, WebpAnimationEncoderOptions.lossless());
         var random = new Random(4);
         for (var i = 0; i < 3; i++) {

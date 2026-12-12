@@ -125,7 +125,7 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("missing strips leave transparent pixels and report alpha")
-    void missingStrips() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void missingStrips() throws IOException, MediaException, InterruptedException {
         var file = TiffEncoder.encode(TiffEncoderTest.picture(8, 8, false, false, 6), TiffEncoderOptions.uncompressed()
                 .toBuilder().strips(4).build());
         // zero the second strip offset: StripOffsets is LONG[2], stored out of line

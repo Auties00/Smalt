@@ -53,8 +53,7 @@ public class HeicDecoderBenchmark {
     }
 
     @Benchmark
-    public int tiles() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported.Feature,
-            InterruptedException {
+    public int tiles() throws IOException, MediaException, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
         var decoder = new HevcItemDecoder(MediaLimits.DEFAULT, 1);

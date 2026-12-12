@@ -41,7 +41,7 @@ class AlacFinalConfigTest {
     record Source(AudioTrack track, List<Packet> packets, byte[] finalConfig) {
     }
 
-    static Source source() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    static Source source() throws IOException, MediaException, InterruptedException {
         var demuxed = MuxSupport.demux(Files.readAllBytes(Path.of("src", "test", "resources", "samples", "mp4",
                 "alac.m4a")));
         var track = (AudioTrack) demuxed.tracks().getFirst();
@@ -75,8 +75,7 @@ class AlacFinalConfigTest {
         return sink.toByteArray();
     }
 
-    static byte[] config(byte[] file) throws IOException, MediaException.Malformed, MediaException,
-            InterruptedException {
+    static byte[] config(byte[] file) throws IOException, MediaException, InterruptedException {
         var track = MuxSupport.demux(file).tracks().getFirst();
         return AudioConfigs.alacConfig(track.codecConfig().orElseThrow());
     }

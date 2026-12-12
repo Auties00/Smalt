@@ -328,7 +328,7 @@ class AacEncoderLayoutsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacEncoderLayoutsTest#cases")
         @DisplayName("signals the channel configuration, or a program config element the decoder maps back to the layout")
-        void signaling(Case test) throws MediaException.Malformed, MediaException {
+        void signaling(Case test) throws MediaException {
             var options = AacEncoderOptions.of(RATE, test.layout(), 64000 * test.layout().channels());
             assertEquals(test.configuration(), options.channelConfiguration());
             var config = AudioSpecificConfig.parse(new AacEncoder(options).codecConfig().orElseThrow());

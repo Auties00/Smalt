@@ -186,8 +186,7 @@ class TtmlProfilesTest {
 
     @Test
     @DisplayName("WebVTT voices become agents, and the muxer merges documents into its profile")
-    void voicesAndMuxer() throws IOException, MediaException, MediaException.Malformed, MediaException.Unsupported,
-            InterruptedException {
+    void voicesAndMuxer() throws IOException, MediaException, InterruptedException {
         var vtt = List.of(new SubtitleCue(0, 1_000_000, "<v Bob>Hi <b>there</b>", "", ""),
                 new SubtitleCue(1_000_000, 2_000_000, "<v Bob>Again", "", ""));
         var sink = MediaSink.memory();

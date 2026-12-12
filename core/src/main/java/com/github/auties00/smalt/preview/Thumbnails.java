@@ -120,7 +120,8 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Thumbnail at(MediaSource source, long micros) throws IOException, MediaException, InterruptedException {
+    public static Thumbnail at(MediaSource source, long micros) throws IOException, MediaException,
+            InterruptedException {
         return at(source, micros, ThumbnailOptions.defaults());
     }
 
@@ -144,7 +145,8 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Thumbnail at(MediaSource source, long micros, ThumbnailOptions options) throws IOException, MediaException, InterruptedException {
+    public static Thumbnail at(MediaSource source, long micros, ThumbnailOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         if (Images.detect(source).isPresent()) {
@@ -188,7 +190,8 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Thumbnail at(Path file, long micros, ThumbnailOptions options) throws IOException, MediaException, InterruptedException {
+    public static Thumbnail at(Path file, long micros, ThumbnailOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return at(source, micros, options);
@@ -211,7 +214,8 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Thumbnail> evenly(MediaSource source, int count) throws IOException, MediaException, InterruptedException {
+    public static List<Thumbnail> evenly(MediaSource source, int count) throws IOException, MediaException,
+            InterruptedException {
         return evenly(source, count, ThumbnailOptions.defaults());
     }
 
@@ -230,7 +234,8 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Thumbnail> evenly(Path file, int count) throws IOException, MediaException, InterruptedException {
+    public static List<Thumbnail> evenly(Path file, int count) throws IOException, MediaException,
+            InterruptedException {
         return evenly(file, count, ThumbnailOptions.defaults());
     }
 
@@ -251,7 +256,8 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<Thumbnail> evenly(Path file, int count, ThumbnailOptions options) throws IOException, MediaException, InterruptedException {
+    public static List<Thumbnail> evenly(Path file, int count, ThumbnailOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         if (count <= 0) {
             throw new IllegalArgumentException("thumbnail count must be positive: " + count);
@@ -726,8 +732,8 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the thumbnail of a stretched picture exceeds the options' limits
      */
     static RgbaPicture finish(Picture picture, Orientation orientation, Rational sampleAspect, ThumbnailOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                   MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         var applied = options.upright() ? orientation : Orientation.NORMAL;
         var source = picture;
         picture = switch (picture) {

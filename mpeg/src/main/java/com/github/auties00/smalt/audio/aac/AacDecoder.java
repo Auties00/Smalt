@@ -433,8 +433,8 @@ public final class AacDecoder implements AudioDecoder {
      *
      * @return the block, or {@code null} when none is left
      */
-    private AudioBuffer next() throws MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature {
+    private AudioBuffer next() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         while (true) {
             AudioBuffer block;
             if (replacement != null) {

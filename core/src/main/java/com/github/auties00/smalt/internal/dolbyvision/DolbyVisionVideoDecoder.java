@@ -461,8 +461,8 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @param frame the base layer frame
      * @return the reconstructed frame, or {@code null} for a frame before the first valid RPU
      */
-    private VideoFrame reconstruct(VideoFrame frame) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded {
+    private VideoFrame reconstruct(VideoFrame frame) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (!(frame.picture() instanceof Yuv16Picture base) || base.bitDepth() != DolbyVisionComposer.BASE_DEPTH
                 || base.chromaFormat() != ChromaFormat.YUV420) {
             throw new MediaException.Unsupported.Feature("dolby vision reconstruction",

@@ -561,7 +561,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("padding keeps 16 bits and widens the background as v * 257")
-        void pad() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+        void pad() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var random = new SplittableRandom(18);
             var picture = HighDepthResizeTest.randomRgba16(random, 5, 3, false);
             var padded = assertInstanceOf(Rgba16Picture.class, ImageOps.pad(picture, 9, 6, 2, 1, 0x80112233));

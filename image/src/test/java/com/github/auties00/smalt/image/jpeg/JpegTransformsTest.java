@@ -115,7 +115,7 @@ class JpegTransformsTest {
         }
     }
 
-    static final class ToolFailure extends RuntimeException {
+    static final class ToolFailure extends IOException {
         ToolFailure(String message) {
             super(message);
         }
@@ -661,8 +661,7 @@ class JpegTransformsTest {
     @Nested
     @DisplayName("sink-last transform and sequential")
     class SinkLastAndSequential {
-        private static byte[] progressiveJpeg() throws IOException, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        private static byte[] progressiveJpeg() throws IOException, MediaException, InterruptedException {
             var picture = RgbaPicture.allocate(40, 24, false);
             var pixels = picture.pixels();
             for (var i = 0; i < pixels.length; i += 4) {

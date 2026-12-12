@@ -117,8 +117,7 @@ class HevcDisplayWindowTest {
     @ParameterizedTest(name = "setsar {0}")
     @CsvSource({"64/45, 64, 45", "16/11, 16, 11", "7/5, 7, 5", "1/1, 1, 1"})
     @DisplayName("keeps the VUI sample aspect ratio, from the table or as Extended_SAR, as ffprobe reads it")
-    void sampleAspect(String sar, int width, int height) throws IOException, MediaException, MediaException.Malformed,
-            InterruptedException {
+    void sampleAspect(String sar, int width, int height) throws IOException, MediaException, InterruptedException {
         var file = stream(sar, null);
         var config = demux(file).track().codecConfig().orElseThrow();
         var parsed = sps(config);
@@ -132,7 +131,7 @@ class HevcDisplayWindowTest {
 
     @Test
     @DisplayName("keeps the default display window in luma samples")
-    void window() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void window() throws IOException, MediaException, InterruptedException {
         var parsed = sps(demux(stream("1/1", "8,4,16,2")).track().codecConfig().orElseThrow());
         assertEquals(16, parsed.displayLeft);
         assertEquals(8, parsed.displayTop);

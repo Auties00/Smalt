@@ -139,8 +139,7 @@ public final class ThreadDigest {
      * @param picture the standard-dynamic-range rendition
      * @param digests the digests by workload name
      */
-    static void gainMaps(Picture picture, Map<String, String> digests)
-            throws MediaException.Unsupported, MediaException {
+    static void gainMaps(Picture picture, Map<String, String> digests) throws MediaException {
         var width = picture.width();
         var height = picture.height();
         var rgba = ImageOps.toRgba(picture);

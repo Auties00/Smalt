@@ -254,15 +254,15 @@ class TiffJpeg12Test {
     @ParameterizedTest(name = "BitsPerSample {0}, JPEG file {1}")
     @CsvSource({"8, 227x149-yuv420-baseline.jpg", "12, 8"})
     @DisplayName("rejects a JPEG whose precision differs from BitsPerSample")
-    void precisionMismatch(int bits, String file) throws IOException, MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    void precisionMismatch(int bits, String file) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var jpeg = file.equals("8") ? eightBit() : resource(JPEG + "cjpeg12/" + file);
         var tiff = TiffFiles.of(227, 149, 3, bits).data(jpeg).tag(259, 7).photometric(6).tag(530, 2, 2).bytes();
         var thrown = assertThrows(MediaException.Malformed.class, () -> TiffDecoder.decode(MediaSource.of(tiff), WIDE));
         assertTrue(thrown.getMessage().contains("-bit samples, the image " + bits), thrown.getMessage());
     }
 
-    private static byte[] eightBit() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    private static byte[] eightBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = RgbaPicture.allocate(227, 149, false);
         Arrays.fill(picture.pixels(), (byte) 90);
         return com.github.auties00.smalt.image.jpeg.JpegEncoder.encode(picture);

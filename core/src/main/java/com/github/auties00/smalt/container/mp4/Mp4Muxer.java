@@ -362,7 +362,7 @@ public final class Mp4Muxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void planSample(int trackId, int size, long pts, long dts, long duration, boolean keyframe) throws IOException,
-            MediaException.CapacityExceeded, MediaException.Malformed, InterruptedException {
+            MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         planSample(trackId, size, pts, dts, duration, keyframe, null);
     }
 
@@ -384,7 +384,7 @@ public final class Mp4Muxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void planSample(int trackId, int size, long pts, long dts, long duration, boolean keyframe, int[] subsamples)
-            throws IOException, MediaException.CapacityExceeded, MediaException.Malformed, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         if (!planning) {
             throw new IllegalStateException("not a planning muxer");
         }
@@ -1020,8 +1020,8 @@ public final class Mp4Muxer implements Muxer {
      * description that could change
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void changeCodecConfig(int trackId, byte[] config) throws IOException, MediaException.Unsupported,
-            MediaException.Malformed, InterruptedException {
+    void changeCodecConfig(int trackId, byte[] config) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, InterruptedException {
         var target = declared(trackId);
         var current = target.entry == 0 ? target.config : target.extraConfigs.get(target.entry - 1);
         if (Arrays.equals(current, config)) {
@@ -1064,8 +1064,8 @@ public final class Mp4Muxer implements Muxer {
      * between the two codecs
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void changeTrack(int trackId, Track replacement) throws IOException, MediaException.Unsupported,
-            MediaException.Malformed, InterruptedException {
+    void changeTrack(int trackId, Track replacement) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, InterruptedException {
         var target = declared(trackId);
         if (replacement.kind() != target.kind()) {
             throw new IllegalArgumentException("track " + trackId + " cannot switch from " + target.kind() + " to "
@@ -1192,7 +1192,7 @@ public final class Mp4Muxer implements Muxer {
      * @param subsamples the sub-sample sizes of the sample, or {@code null} for none
      */
     private void writeTextSample(int trackId, byte[] data, long time, long duration, int[] subsamples)
-            throws IOException, MediaException.CapacityExceeded, MediaException.Malformed, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         accept(trackId, data, 0, data.length, time, time, duration, true, spooling(), null).addSubsamples(subsamples);
     }
 
@@ -1218,7 +1218,7 @@ public final class Mp4Muxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void writeSample(int trackId, byte[] data, int offset, int size, long pts, long dts, long duration, boolean keyframe)
-            throws IOException, MediaException.CapacityExceeded, MediaException.Malformed, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         if (planning) {
             throw new IllegalStateException("a planning muxer takes sample sizes, not packets");
         }
@@ -1262,7 +1262,7 @@ public final class Mp4Muxer implements Muxer {
      */
     private MuxTrack accept(int trackId, byte[] data, int offset, int size, long pts, long dts, long duration,
                             boolean keyframe, boolean hold, SampleEncryption encryption) throws IOException,
-            MediaException.CapacityExceeded, MediaException.Malformed, InterruptedException {
+            MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
         }
@@ -1291,8 +1291,8 @@ public final class Mp4Muxer implements Muxer {
      * @param encryption the encryption of an already encrypted sample, or {@code null}
      */
     private void record(MuxTrack track, byte[] data, int offset, int size, long pts, long dts, long duration, boolean keyframe,
-                        boolean hold, SampleEncryption encryption) throws IOException, MediaException.CapacityExceeded,
-            MediaException.Malformed, InterruptedException {
+                        boolean hold, SampleEncryption encryption) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, InterruptedException {
         started = true;
         if (keyframe) {
             track.deriveConfig(data, offset, size);

@@ -95,8 +95,7 @@ class JpegDifferentialTest {
     @ParameterizedTest(name = "{0}x{1} q{2}")
     @MethodSource("grayCases")
     @DisplayName("matches ffmpeg's decode of gray files")
-    void gray(int width, int height, int quality) throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void gray(int width, int height, int quality) throws IOException, MediaException, InterruptedException {
         var source = Fixtures.ffmpeg("raw", List.of("-f", "lavfi", "-i", "testsrc2=size=" + width + "x" + height + ":rate=1,format=rgb24"),
                 List.of("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24"));
         var rgb = Files.readAllBytes(source);

@@ -69,8 +69,8 @@ final class EsbrElement {
      * @param independent the frame's {@code usacIndependencyFlag}
      * @throws MediaException.Malformed if the data is invalid
      */
-    void read(AacBitReader reader, boolean independent) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed {
+    void read(AacBitReader reader, boolean independent) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var header = channels[0].frame.header;
         savedHeader.copyFrom(header);
         var savedPvcFrame = pvcFrame;
@@ -105,8 +105,8 @@ final class EsbrElement {
         }
     }
 
-    private void readData(AacBitReader reader, boolean independent) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed {
+    private void readData(AacBitReader reader, boolean independent) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var first = channels[0];
         var header = first.frame.header;
         var reset = header.read(reader, config.sbrHeader(), independent, pvc != null, first.active);

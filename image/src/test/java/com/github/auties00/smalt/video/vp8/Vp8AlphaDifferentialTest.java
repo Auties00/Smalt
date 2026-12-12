@@ -309,7 +309,7 @@ class Vp8AlphaDifferentialTest {
 
         @Test
         @DisplayName("a running encoder cannot change its alpha stream")
-        void reconfigure() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void reconfigure() throws MediaException.Unsupported, MediaException.LimitExceeded {
             try (var encoder = new Vp8Encoder(32, 32, Vp8EncoderOptions.forRealtime().toBuilder().alpha(true).build())) {
                 assertThrows(IllegalArgumentException.class, () -> encoder.reconfigure(
                         encoder.options().toBuilder().alpha(false).build()));

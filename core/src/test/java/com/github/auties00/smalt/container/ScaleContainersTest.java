@@ -224,7 +224,7 @@ class ScaleContainersTest {
 
         @Test
         @DisplayName("CAF: a 64-bit data chunk and a packet table of 4 400 ALAC packets of 1 MiB")
-        void caf() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void caf() throws IOException, MediaException, InterruptedException {
             var media = new SparseMedia();
             var config = ByteBuffer.allocate(24).putInt(4096).put((byte) 0).put((byte) 16).put((byte) 40)
                     .put((byte) 10).put((byte) 14).put((byte) 2).putShort((short) 255).putInt(0).putInt(0)

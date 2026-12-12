@@ -179,7 +179,7 @@ class CameraConverterTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ChromaFormat.class, names = {"YUV422", "YUV420", "YUV444"})
     @DisplayName("decodes Motion-JPEG frames exactly like the decoder followed by ImageOps")
-    void jpeg(ChromaFormat subsampling) throws MediaException.Unsupported, MediaException {
+    void jpeg(ChromaFormat subsampling) throws MediaException {
         var width = 66;
         var height = 38;
         var rgba = new byte[4 * width * height];

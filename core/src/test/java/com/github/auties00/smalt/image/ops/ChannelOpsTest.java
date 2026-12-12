@@ -362,8 +362,8 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("crops, flips and turns by quarter turns without changing samples")
-        void cropAndTurns() throws MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException.LimitExceeded {
+        void cropAndTurns() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(7);
             var picture = randomFloat(random, 20, 12, CMYK_DEPTH);
             var cropped = (ChannelFloatPicture) ImageOps.crop(picture, 3, 2, 9, 7);
@@ -427,8 +427,8 @@ class ChannelOpsTest {
         @ParameterizedTest
         @EnumSource(ResizeFilter.class)
         @DisplayName("matches the 16-bit RGBA resampler within one level")
-        void matchesRgba16(ResizeFilter filter) throws MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException.LimitExceeded {
+        void matchesRgba16(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(filter.ordinal() + 10);
             var wide = ImageOps.toSixteenBit(Pictures.randomRgba(random, 37, 23, true));
             var channels = ImageOps.toChannel16(wide);
@@ -545,7 +545,7 @@ class ChannelOpsTest {
     class ColorTransforms {
         @Test
         @DisplayName("convert the color channels as packed RGBA converts and copy the extra channels")
-        void rgbProfiles() throws MediaException, MediaException.Unsupported {
+        void rgbProfiles() throws MediaException {
             var random = new SplittableRandom(40);
             var transform = ColorTransform.create(ColorProfile.displayP3(), ColorProfile.srgb());
             var eight = random8(random, 21, 9, RGB_EXTRAS);
@@ -604,7 +604,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("converts premultiplied colors straight and multiplies them again")
-        void premultipliedColors() throws MediaException, MediaException.Unsupported {
+        void premultipliedColors() throws MediaException {
             var layout = PixelLayout.RGB.withChannel(Channel.of(ChannelType.PREMULTIPLIED_ALPHA));
             var random = new SplittableRandom(43);
             var picture = Channel8Picture.allocate(16, 16, layout);
@@ -667,7 +667,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("convert a decoded channel picture to packed sRGB, through its profile when it has one")
-        void decodedToSrgb() throws MediaException, MediaException.Unsupported {
+        void decodedToSrgb() throws MediaException {
             var random = new SplittableRandom(42);
             var picture = random8(random, 6, 6, PixelLayout.CMYK);
             var plain = new DecodedImage(picture, ImageFormat.TIFF, Orientation.NORMAL, 6, 6, Optional.empty(),

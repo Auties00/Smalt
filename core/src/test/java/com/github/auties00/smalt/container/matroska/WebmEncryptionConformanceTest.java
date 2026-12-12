@@ -88,8 +88,7 @@ class WebmEncryptionConformanceTest {
 
     @Test
     @DisplayName("decrypts partitioned VP9 frames that ffmpeg then decodes without an error")
-    void partitioned() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-            MediaException.LimitExceeded, InterruptedException {
+    void partitioned() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var actual = demux(Conformance.vector("chromium-bear-320x240-v-vp9_subsample_enc-v.webm"), KEYS);
         var track = actual.tracks().getFirst();

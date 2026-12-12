@@ -69,7 +69,7 @@ class ExifExtendedTypesOracleTest {
 
     @Test
     @DisplayName("exiftool's UTF-8 text survives an in-place rewrite and a fresh layout byte for byte")
-    void exiftoolText() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
+    void exiftoolText() throws IOException, MediaException, InterruptedException {
         var image = withUtf8Artist(MetadataSupport.jpeg());
         var read = ImageMetadata.read(com.github.auties00.smalt.io.MediaSource.of(image));
         var artist = (ExifValue.Ascii) read.exif().orElseThrow().ifd0().get(0x013B);

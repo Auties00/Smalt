@@ -204,7 +204,7 @@ class Mp4EdgeCaseTest {
     class Layouts {
         @Test
         @DisplayName("walks every stsc pattern")
-        void stscPatterns() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void stscPatterns() throws IOException, MediaException, InterruptedException {
             // chunks of 2, 2, 1, 3, 3 samples: runs starting at chunks 1, 3 and 4
             var sizes = new int[11];
             for (var index = 0; index < sizes.length; index++) {

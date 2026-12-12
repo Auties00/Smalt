@@ -44,7 +44,7 @@ public final class StreamMerge implements AutoCloseable {
          * @throws com.github.auties00.smalt.exception.MediaException if loading fails
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        boolean refill() throws IOException, MediaException.Malformed, MediaException, InterruptedException;
+        boolean refill() throws IOException, MediaException, InterruptedException;
 
         /**
          * {@return the time the media loaded so far reaches on the stream's timeline, before its offset is added,

@@ -241,7 +241,7 @@ final class GifAnimationReader implements AnimationReader {
      *
      * @return {@code false} when the animation has ended
      */
-    private boolean nextAlone() throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
+    private boolean nextAlone() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         var frame = slots[0].frame;
         if (!reader.nextFrame(frame, true)) {

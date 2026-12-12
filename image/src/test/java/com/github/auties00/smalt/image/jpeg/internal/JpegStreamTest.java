@@ -254,8 +254,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("uses the Annex K tables when a stream has no DHT segment (Motion-JPEG)")
-        void missingHuffmanTables() throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void missingHuffmanTables() throws IOException, MediaException, InterruptedException {
             var picture = RgbaPicture.allocate(64, 48, false);
             new Random(1).nextBytes(picture.pixels());
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.builder().quality(80)
@@ -335,8 +334,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("resynchronizes at the next restart marker after a corrupt interval")
-        void corruptInterval() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void corruptInterval() throws IOException, MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.builder().quality(90)
                     .chromaFormat(ChromaFormat.YUV420).optimizeHuffman(false).restartInterval(6).build());
             var clean = (YuvPicture) decode(jpeg);
@@ -352,8 +350,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("recovers from a missing, a duplicated and a misnumbered restart marker")
-        void markerDamage() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void markerDamage() throws IOException, MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.builder().quality(90)
                     .chromaFormat(ChromaFormat.YUV420).optimizeHuffman(false).restartInterval(6).build());
             var clean = (YuvPicture) decode(jpeg);
@@ -373,8 +370,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("decodes truncated files as gray below the cut, and rejects a file with no entropy data")
-        void truncation() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void truncation() throws IOException, MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.builder().quality(90)
                     .chromaFormat(ChromaFormat.YUV420).build());
             var sos = 0;
@@ -473,7 +469,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("checks sizes against the limits before allocating")
-        void limits() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.Malformed {
+        void limits() throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
             var jpeg = JpegEncoder.encode(RgbaPicture.allocate(300, 200, false), JpegEncoderOptions.ofQuality(90));
             var narrow = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxDimension(256)
                     .maxPixels(1 << 20).maxFrames(1).maxChannels(1).maxBytes(1 << 30).build()).build();

@@ -418,7 +418,7 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame header is invalid
      * @throws MediaException.LimitExceeded if more frames than the limits allow come before it
      */
-    public int reductionPasses(int factor) throws MediaException.LimitExceeded, MediaException.Malformed {
+    public int reductionPasses(int factor) throws MediaException.Malformed, MediaException.LimitExceeded {
         var frame = firstDisplayedFrame();
         if (frame == null) {
             return -1;
@@ -437,7 +437,7 @@ public final class JxlCodestream {
      * @return the header, or {@code null} when the frames before it or the frame itself do not qualify
      * @throws MediaException.LimitExceeded if more frames than the limits allow come before it
      */
-    private FrameHeader firstDisplayedFrame() throws MediaException.LimitExceeded, MediaException.Malformed {
+    private FrameHeader firstDisplayedFrame() throws MediaException.Malformed, MediaException.LimitExceeded {
         var saved = position();
         var savedFinished = finished;
         try {
@@ -825,7 +825,7 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame header is invalid
      * @throws MediaException.LimitExceeded if the codestream has more than {@code maxFrames} frames
      */
-    public List<FrameStart> scanFrames(long maxFrames) throws MediaException.LimitExceeded, MediaException.Malformed {
+    public List<FrameStart> scanFrames(long maxFrames) throws MediaException.Malformed, MediaException.LimitExceeded {
         rewind();
         var frames = new ArrayList<FrameStart>();
         while (!finished) {

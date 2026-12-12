@@ -249,7 +249,7 @@ class JpegEncodingTest {
         @MethodSource("frames")
         @DisplayName("decode to exactly the coded samples")
         void exact(String name, Picture picture, JpegEncoderOptions options) throws IOException,
-                MediaException.Unsupported, MediaException, InterruptedException {
+                MediaException, InterruptedException {
             var jpeg = JpegEncoding.encode(picture, options);
             assertEquals(options.arithmetic() ? 0xCB : 0xC3, sofMarker(jpeg), name);
             // each arithmetic scan states its DC conditioning; a Huffman scan carries a DHT instead
@@ -449,7 +449,7 @@ class JpegEncodingTest {
 
     @Test
     @DisplayName("encodes random combinations of settings and pictures into files the decoder reads back")
-    void randomSettings() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void randomSettings() throws IOException, MediaException, InterruptedException {
         var random = new Random(20261022);
         var spaces = ColorSpace.values();
         for (var round = 0; round < 400; round++) {

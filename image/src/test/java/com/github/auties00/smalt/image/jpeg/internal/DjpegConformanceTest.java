@@ -77,7 +77,7 @@ class DjpegConformanceTest {
     @MethodSource("cases")
     @DisplayName("the public decoder output upsampled like libjpeg matches djpeg at full size")
     void publicDecoder(String file, String layout, String mode, int restart, int scaleShift, String md5)
-            throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         if (scaleShift != 0) {
             return;
         }

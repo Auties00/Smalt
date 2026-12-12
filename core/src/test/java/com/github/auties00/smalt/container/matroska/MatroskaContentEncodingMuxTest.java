@@ -70,8 +70,7 @@ class MatroskaContentEncodingMuxTest {
         }
     }
 
-    private static Source read(Path file) throws IOException, MediaException.Malformed, MediaException,
-            InterruptedException {
+    private static Source read(Path file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = file.toString().endsWith(".ac3")
                 ? new com.github.auties00.smalt.container.internal.Ac3FramesDemuxer(MediaSource.of(file))
                 : Containers.openDemuxer(MediaSource.of(file))) {
@@ -149,8 +148,7 @@ class MatroskaContentEncodingMuxTest {
 
     @Test
     @DisplayName("rejects a frame without the stripped bytes, compression in WebM and invalid settings")
-    void rejects() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    void rejects() throws IOException, MediaException, InterruptedException {
         var source = read(Conformance.vector(AC3));
         var track = source.tracks().getFirst();
         var options = MatroskaMuxerOptions.builder()

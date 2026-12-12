@@ -110,7 +110,7 @@ final class SampleTable {
      * @param capacity the initial capacity; non-negative
      * @throws MediaException.LimitExceeded if {@code capacity} exceeds the limits
      */
-    SampleTable(MediaLimits limits, int capacity) throws MediaException.LimitExceeded, MediaException.Malformed {
+    SampleTable(MediaLimits limits, int capacity) throws MediaException.Malformed, MediaException.LimitExceeded {
         this(limits, capacity, true);
     }
 
@@ -124,8 +124,8 @@ final class SampleTable {
      * bound
      * @throws MediaException.LimitExceeded if {@code capacity} exceeds the limits
      */
-    SampleTable(MediaLimits limits, int capacity, boolean framesBounded) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    SampleTable(MediaLimits limits, int capacity, boolean framesBounded) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         this.limits = limits;
         this.framesBounded = framesBounded;
         checkCapacity(capacity);
@@ -143,7 +143,7 @@ final class SampleTable {
      * @param capacity the number of samples
      * @throws MediaException.LimitExceeded if the count or the memory it needs exceeds the limits
      */
-    private void checkCapacity(long capacity) throws MediaException.LimitExceeded, MediaException.Malformed {
+    private void checkCapacity(long capacity) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (framesBounded) {
             LimitChecks.checkFrames(limits, capacity);
         }
@@ -162,7 +162,7 @@ final class SampleTable {
      * @param extra the number of samples about to be appended
      * @throws MediaException.LimitExceeded if the resulting count exceeds the limits
      */
-    void ensureCapacity(long extra) throws MediaException.LimitExceeded, MediaException.Malformed {
+    void ensureCapacity(long extra) throws MediaException.Malformed, MediaException.LimitExceeded {
         var needed = count + extra;
         if (needed <= offsets.length) {
             return;
@@ -200,7 +200,7 @@ final class SampleTable {
      * @throws MediaException.LimitExceeded if the table is full
      */
     void add(long offset, int size, long dts, int duration, int ctsOffset, boolean keyframe)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (count == offsets.length) {
             ensureCapacity(1);
         }

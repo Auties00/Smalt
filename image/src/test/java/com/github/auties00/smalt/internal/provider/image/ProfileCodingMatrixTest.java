@@ -123,7 +123,7 @@ class ProfileCodingMatrixTest {
     }
 
     private static void check(ImageFormat format, Picture picture, ColorProfile profile, boolean lossless)
-            throws IOException, MediaException.LimitExceeded, MediaException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var builder = ImageEncoderOptions.builder().lossless(lossless);
         if (profile != null) {
             builder.colorProfile(profile);

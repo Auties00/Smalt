@@ -367,7 +367,7 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("4:4:4 and gray frames are reduced to 4:2:0")
-        void otherLayouts() throws MediaException.Unsupported, MediaException, CaptureException.Unsupported {
+        void otherLayouts() throws MediaException, CaptureException.Unsupported {
             var full = JpegEncoder.encode(MotionJpegTest.gradient(32, 32), JpegEncoderOptions.builder().quality(90).chromaFormat(ChromaFormat.YUV444).optimizeHuffman(false).build());
             var picture = convert(full, 32, 32);
             assertNotNull(picture);

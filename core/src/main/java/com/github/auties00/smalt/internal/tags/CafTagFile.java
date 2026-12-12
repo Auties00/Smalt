@@ -307,7 +307,7 @@ final class CafTagFile implements TagFile {
 
     @Override
     public EditPlan plan(MediaTags newTags, TagWriteOptions options)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (!newTags.pictures().isEmpty() || !newTags.attachments().isEmpty() || newTags.xmp().isPresent()
                 || !newTags.tracks().isEmpty()) {
             throw new MediaException.Unsupported.Feature("caf", "CAF files store no pictures, attachments, XMP or track"

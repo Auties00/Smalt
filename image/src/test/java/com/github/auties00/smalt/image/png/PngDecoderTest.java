@@ -307,8 +307,8 @@ class PngDecoderTest {
         @ParameterizedTest(name = "color type {0} depth {1} interlaced {2}")
         @MethodSource("com.github.auties00.smalt.image.png.PngDecoderTest#formats")
         @DisplayName("decodes identically through the scalar and the vector filter kernels")
-        void scalarKernel(int colorType, int depth, boolean interlaced) throws IOException, MediaException.Malformed,
-                MediaException, InterruptedException {
+        void scalarKernel(int colorType, int depth, boolean interlaced) throws IOException, MediaException,
+                InterruptedException {
             var image = new ReferenceImage(61, 23, colorType, depth, interlaced, true, colorType * 100L + depth);
             var png = image.png(9);
             for (var kernel : List.of(new ScalarPngFilterKernel(), new VectorPngFilterKernel())) {

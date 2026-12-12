@@ -460,7 +460,7 @@ class ResizeTest {
         @EnumSource(value = ResizeFilter.class, names = {"BILINEAR", "LANCZOS3", "AREA"})
         @DisplayName("huge premultiplied vertical reductions accumulate in chunks exactly like the row ring")
         void chunkedAccumulation(ResizeFilter filter)
-                throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded {
+                throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             // 2000 pixels per row make a ring of all 4000 taps exceed the 32 MB bound, so the
             // full-width picture takes the chunked path while a 24-pixel crop takes the ring
             var random = new SplittableRandom(10);

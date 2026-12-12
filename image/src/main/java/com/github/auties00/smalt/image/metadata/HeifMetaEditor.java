@@ -277,8 +277,8 @@ final class HeifMetaEditor {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     EditPlan plan(boolean replaceExif, byte[] exif, boolean replaceXmp, byte[] xmp, boolean replaceIcc, byte[] icc,
-                  boolean replaceC2pa, byte[] store) throws IOException, MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                  boolean replaceC2pa, byte[] store) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var iloc = Iloc.parse(child("iloc"), limits);
         var infos = parseInfos(child("iinf"), limits);
@@ -474,8 +474,8 @@ final class HeifMetaEditor {
      */
     private byte[] buildMeta(Iloc iloc, List<Info> infos, Set<Long> removed, List<Object[]> added, long primary, boolean wide,
                              LongUnaryOperator moved, long dataStart, List<long[]> idatZeros, IccChange colors)
-            throws MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
-                   MediaException.Unsupported.Feature {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         var body = new ByteWriter(meta.length + 256);
         var headerSize = u32(meta, 0) == 1 ? 16 : 8;
         body.begin(FourCc.of("meta"));

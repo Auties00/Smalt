@@ -148,8 +148,8 @@ final class CopyStage implements Stage {
     }
 
     @Override
-    public void accept(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public void accept(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (done) {
             return;
         }
@@ -173,8 +173,8 @@ final class CopyStage implements Stage {
      *
      * @param packet a video packet of the copied track
      */
-    private void acceptVideo(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void acceptVideo(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var decodeTime = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
         if (end >= 0 && decodeTime != Packet.NO_TIMESTAMP && decodeTime >= end) {
             done = true;
@@ -204,8 +204,8 @@ final class CopyStage implements Stage {
     /**
      * Writes the held group of pictures.
      */
-    private void flushGroup() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void flushGroup() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         for (var packet : group) {
             writeVideo(packet);
         }
@@ -217,8 +217,8 @@ final class CopyStage implements Stage {
      *
      * @param packet the video packet, already inside the kept range
      */
-    private void writeVideo(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void writeVideo(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var pts = shift(packet.pts());
         var dts = shift(packet.dts());
         if (pts != Packet.NO_TIMESTAMP) {
@@ -242,8 +242,8 @@ final class CopyStage implements Stage {
      *
      * @param packet an audio packet of the copied track
      */
-    private void processAudio(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void processAudio(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (priming == Long.MIN_VALUE) {
             priming = priming((AudioTrack) source, packet);
         }
@@ -288,7 +288,7 @@ final class CopyStage implements Stage {
      * @param presentationEnd its presentation end in the track's time base
      */
     private void processPcm(Packet packet, long presentationStart, long presentationEnd) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
         if (presentationEnd <= start && packet.duration() > 0) {
             return;
@@ -341,7 +341,7 @@ final class CopyStage implements Stage {
      * @param duration the duration to declare
      */
     private void writeAudio(Packet packet, long duration) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var pts = packet.pts();
         var dts = packet.dts();
@@ -384,8 +384,8 @@ final class CopyStage implements Stage {
     }
 
     @Override
-    public void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public void finish() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (video) {
             if (!started && !done) {
                 started = true;

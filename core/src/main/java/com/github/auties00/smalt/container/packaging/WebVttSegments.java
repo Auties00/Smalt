@@ -71,7 +71,7 @@ final class WebVttSegments {
      * @throws MediaException.Malformed if the packet's subtitle data is corrupt
      * @throws MediaException.LimitExceeded if the packet is a TTML document above the default limits
      */
-    void add(Packet packet) throws MediaException.LimitExceeded, MediaException.Malformed {
+    void add(Packet packet) throws MediaException.Malformed, MediaException.LimitExceeded {
         List<SubtitleCue> decoded;
         try {
             decoded = decoder.decodeAll(packet, SubtitleMarkup.WEBVTT);

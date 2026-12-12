@@ -219,7 +219,7 @@ class ContainerProviderTest {
 
         @Test
         @DisplayName("looks core's containers up by their short names")
-        void coreByName() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void coreByName() throws IOException, MediaException, InterruptedException {
             var wav = MediaSource.of(ContainerProviderScenarios.wavFile());
             assertEquals("wav", Containers.detectName(wav).orElseThrow());
             try (var demuxer = Containers.openDemuxer(wav)) {

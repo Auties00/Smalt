@@ -113,8 +113,7 @@ class PngEncoderTest {
         @ParameterizedTest(name = "{0} colors")
         @CsvSource({"1, 1", "2, 1", "3, 2", "4, 2", "5, 4", "16, 4", "17, 8", "255, 8", "256, 8"})
         @DisplayName("writes a palette of the smallest bit depth for up to 256 colors")
-        void palette(int colors, int depth) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void palette(int colors, int depth) throws IOException, MediaException, InterruptedException {
             var picture = indexed(40, 30, colors, false);
             var png = PngEncoder.encode(picture, PngEncoderOptions.defaults());
             assertEquals(3, colorType(png));
@@ -131,8 +130,7 @@ class PngEncoderTest {
 
         @Test
         @DisplayName("puts translucent palette entries first so tRNS stays short")
-        void translucentPalette() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void translucentPalette() throws IOException, MediaException, InterruptedException {
             var picture = indexed(20, 20, 6, false);
             var pixels = picture.pixels();
             var translucent = RgbaPicture.of(20, 20, 80, pixels.clone(), true);
@@ -157,8 +155,7 @@ class PngEncoderTest {
 
         @Test
         @DisplayName("ignores the alpha samples of a picture that declares no alpha")
-        void undeclaredAlpha() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void undeclaredAlpha() throws IOException, MediaException, InterruptedException {
             var picture = photo(16, 16, true);
             var opaque = RgbaPicture.of(16, 16, 64, picture.pixels(), false);
             var png = PngEncoder.encode(opaque, PngEncoderOptions.defaults());
@@ -193,8 +190,8 @@ class PngEncoderTest {
         @ParameterizedTest(name = "{0} level {1}")
         @MethodSource("com.github.auties00.smalt.image.png.PngEncoderTest#filtersAndLevels")
         @DisplayName("returns the source pixels through this decoder and ffmpeg for opaque, alpha and palette pictures")
-        void exact(PngEncoderOptions.Filter filter, int level) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void exact(PngEncoderOptions.Filter filter, int level) throws IOException, MediaException,
+                InterruptedException {
             var options = PngEncoderOptions.builder().compressionLevel(level).filter(filter).build();
             var pictures = List.of(photo(67, 45, false), photo(45, 67, true), indexed(71, 33, 200, true), indexed(33, 71, 12, false));
             for (var picture : pictures) {
@@ -209,8 +206,7 @@ class PngEncoderTest {
 
         @Test
         @DisplayName("handles 1x1 pictures, strided pictures and single rows and columns")
-        void edges() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void edges() throws IOException, MediaException, InterruptedException {
             for (var size : new int[][]{{1, 1}, {1, 300}, {300, 1}, {3, 3}}) {
                 for (var alpha : new boolean[]{false, true}) {
                     var picture = photo(size[0], size[1], alpha);
@@ -266,8 +262,7 @@ class PngEncoderTest {
 
     @Test
     @DisplayName("stays within 10% of ffmpeg's encoder with -pred mixed on a screenshot and a photo")
-    void sizeAgainstFfmpeg() throws IOException, MediaException.Unsupported, MediaException,
-            MediaException.LimitExceeded, InterruptedException {
+    void sizeAgainstFfmpeg() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         for (var source : List.of("testsrc2=size=640x360:rate=1", "mandelbrot=size=640x360:rate=1")) {
             var input = Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", source),

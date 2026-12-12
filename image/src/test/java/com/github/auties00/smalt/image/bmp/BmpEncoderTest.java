@@ -157,8 +157,8 @@ class BmpEncoderTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.bmp.BmpEncoderTest#layouts")
         @DisplayName("decodes every pixel format under every header, both row orders and odd sizes, to the picture")
-        void layouts(PixelFormat format, HeaderVersion version) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void layouts(PixelFormat format, HeaderVersion version) throws IOException, MediaException,
+                InterruptedException {
             for (var size : new int[][]{{1, 1}, {7, 3}, {33, 17}, {130, 5}}) {
                 for (var topDown : new boolean[]{false, true}) {
                     var alpha = format == PixelFormat.ARGB_8888;
@@ -191,8 +191,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("writes an ARGB pixel's stored color under alpha and declares the V5 alpha mask")
-        void alpha() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void alpha() throws IOException, MediaException, InterruptedException {
             var picture = picture(9, 4, 0, 5, true);
             var bmp = BmpEncoder.encode(picture);
             assertEquals(124, ByteArrays.i32le(bmp, 14));
@@ -206,8 +205,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("keeps the color of every pixel when a palette holds the picture's colors, in first appearance order")
-        void exactPalette() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void exactPalette() throws IOException, MediaException, InterruptedException {
             var picture = picture(40, 30, 200, 9, false);
             var bmp = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(PixelFormat.PALETTE_8).build());
             var used = ByteArrays.i32le(bmp, 46);
@@ -222,8 +220,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("writes the full color table of 1- and 4-bit palettes")
-        void smallTables() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void smallTables() throws IOException, MediaException, InterruptedException {
             var picture = picture(5, 5, 1, 2, false);
             for (var format : new PixelFormat[]{PixelFormat.PALETTE_1, PixelFormat.PALETTE_4}) {
                 var bmp = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(format).build());
@@ -237,8 +234,7 @@ class BmpEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = PixelFormat.class, names = {"PALETTE_1", "PALETTE_4", "PALETTE_8"})
         @DisplayName("quantizes a picture with more colors than its palette holds")
-        void quantizes(PixelFormat format) throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void quantizes(PixelFormat format) throws IOException, MediaException, InterruptedException {
             var picture = gradient(64, 48);
             for (var dithering : Dithering.values()) {
                 for (var method : QuantizeMethod.values()) {
@@ -266,8 +262,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("narrows 16-bit pictures and through Images.encode keeps lossless requests exact or rejects them")
-        void deepPictures() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void deepPictures() throws IOException, MediaException, InterruptedException {
             var narrow = picture(6, 4, 0, 4, true);
             var deep = new short[6 * 4 * 4];
             for (var i = 0; i < deep.length; i++) {
@@ -340,8 +335,7 @@ class BmpEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = PixelFormat.class, names = {"PALETTE_4", "PALETTE_8"})
         @DisplayName("codes every pixel of structured and random pictures and decodes them exactly")
-        void exact(PixelFormat format) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void exact(PixelFormat format) throws IOException, MediaException, InterruptedException {
             var four = format == PixelFormat.PALETTE_4;
             for (var size : new int[][]{{1, 1}, {2, 3}, {3, 1}, {255, 2}, {256, 2}, {517, 13}}) {
                 for (var seed = 0; seed < 4; seed++) {
@@ -420,7 +414,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("embeds the color profile after the pixel data under a V5 header with its rendering intent")
-        void profile() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void profile() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3();
             var picture = picture(11, 7, 0, 6, false);
             var bmp = BmpEncoder.encode(picture, BmpEncoderOptions.builder().colorProfile(profile).build());
@@ -445,7 +439,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("writes the resolution and the same bytes to a sink as to an array")
-        void fieldsAndSink() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void fieldsAndSink() throws IOException, MediaException, InterruptedException {
             var picture = picture(13, 9, 0, 8, false);
             var options = BmpEncoderOptions.builder().density(PixelDensity.ofDotsPerMeter(3780, 2835)).build();
             var bmp = BmpEncoder.encode(picture, options);
@@ -613,8 +607,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("the JDK's ImageIO reader reads every layout to the pixels BmpDecoder reads")
-        void imageIo() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void imageIo() throws IOException, MediaException, InterruptedException {
             Skip.unless(BmpOracles.hasImageIo(), "env:java-launcher", "no JDK launcher to run ImageIoBmpDump");
             var files = files();
             compare("ImageIO", files, BmpOracles.imageIo(files));
@@ -622,8 +615,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("Pillow reads every layout to the pixels BmpDecoder reads")
-        void pillow() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void pillow() throws IOException, MediaException, InterruptedException {
             var files = files();
             var decoded = BmpOracles.pillow(files);
             Skip.unless(decoded != null, "oracle:pillow", "Pillow is not installed");
@@ -632,8 +624,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("ffmpeg reads every layout to the pixels BmpDecoder reads")
-        void ffmpeg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void ffmpeg() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var files = files();
             var decoded = new ArrayList<byte[]>();

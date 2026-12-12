@@ -152,8 +152,7 @@ class ImageIoThumbnailTest {
     @ParameterizedTest(name = "big-endian {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("the JPEG thumbnail of an EXIF block is the image's thumbnail")
-    void jpegThumbnail(boolean bigEndian) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException, InterruptedException {
+    void jpegThumbnail(boolean bigEndian) throws IOException, MediaException, InterruptedException {
         var thumbnail = jpeg(pattern(16, 12));
         var exif = withDataAt(bigEndian, List.of(new Entry(0x0112, 3, new long[]{1})),
                 withResolution(List.of(new Entry(0x0103, 3, new long[]{6}), new Entry(0x0201, 4, new long[]{DATA}),
@@ -176,8 +175,7 @@ class ImageIoThumbnailTest {
     @ParameterizedTest(name = "big-endian {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("an uncompressed RGB thumbnail of an EXIF block reads with its samples")
-    void rgbThumbnail(boolean bigEndian) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException, InterruptedException {
+    void rgbThumbnail(boolean bigEndian) throws IOException, MediaException, InterruptedException {
         var width = 5;
         var height = 4;
         var samples = new byte[width * height * 3];
@@ -209,8 +207,7 @@ class ImageIoThumbnailTest {
 
     @Test
     @DisplayName("an image without an EXIF thumbnail and a frame of an animation have no thumbnail")
-    void none() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-            InterruptedException {
+    void none() throws IOException, MediaException, InterruptedException {
         var exif = exif(false, List.of(new Entry(0x0112, 3, new long[]{1})), List.of(), new byte[0]);
         ImageIoBandsTest.with(webpWithExif(exif), reader -> {
             assertEquals(0, reader.getNumThumbnails(0));
@@ -238,8 +235,7 @@ class ImageIoThumbnailTest {
 
     @Test
     @DisplayName("damaged EXIF blocks give no thumbnail or a valid one, and never fail")
-    void damaged() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-            InterruptedException {
+    void damaged() throws IOException, MediaException, InterruptedException {
         var thumbnail = jpeg(pattern(16, 12));
         var exif = withDataAt(false, List.of(new Entry(0x0112, 3, new long[]{1})),
                 List.of(new Entry(0x0201, 4, new long[]{DATA}), new Entry(0x0202, 4, new long[]{thumbnail.length})),
@@ -270,7 +266,7 @@ class ImageIoThumbnailTest {
     }
 
     /** Returns the av01 payload and configuration of the primary item of a Smalt-encoded AVIF. */
-    static Object[] av01(RgbaPicture picture) throws IOException, MediaException.Unsupported, MediaException.Malformed,
+    static Object[] av01(RgbaPicture picture) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var file = Images.encode(picture, ImageFormat.AVIF, ImageEncoderOptions.ofQuality(90));
         var source = MediaSource.of(file);
@@ -282,7 +278,7 @@ class ImageIoThumbnailTest {
 
     @Test
     @DisplayName("the thumbnail items of an AVIF still are its thumbnails, decoded as alone")
-    void avifItems() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void avifItems() throws IOException, MediaException, InterruptedException {
         var full = av01(BufferedImages.toPicture(pattern(128, 96)));
         var small = av01(BufferedImages.toPicture(pattern(32, 24)));
         var builder = new HeifBuilder().brands("avif", "mif1", "miaf");

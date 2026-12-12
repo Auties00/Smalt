@@ -653,7 +653,7 @@ public final class JpegReader {
      * a differential frame without a DHP segment
      * @throws MediaException.Unsupported if it does not
      */
-    public void checkSupported() throws MediaException.Unsupported.Feature, MediaException.Malformed {
+    public void checkSupported() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var marker = frame.marker;
         switch (marker) {
             case 0xC0, 0xC1, 0xC2, 0xC9, 0xCA -> {
@@ -681,7 +681,7 @@ public final class JpegReader {
      * @throws MediaException.Malformed if the precision is not a valid JPEG precision
      * @throws MediaException.Unsupported if the frame is unsupported or lossless
      */
-    private void checkDct() throws MediaException.Unsupported.Feature, MediaException.Malformed {
+    private void checkDct() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         checkSupported();
         if (lossless()) {
             throw new MediaException.Unsupported.Feature("jpeg lossless", "lossless JPEG frames are not DCT coded");

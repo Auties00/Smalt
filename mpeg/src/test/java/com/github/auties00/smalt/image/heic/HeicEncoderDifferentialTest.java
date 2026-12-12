@@ -146,8 +146,7 @@ class HeicEncoderDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Sample.class)
         @DisplayName("decodes every coded item, and the grid tiles stitched, to Smalt's samples")
-        void items(Sample sample) throws IOException, MediaException.Unsupported, MediaException.Malformed,
-                MediaException, InterruptedException {
+        void items(Sample sample) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var bytes = sample.encode();
             var source = MediaSource.of(bytes);
@@ -188,7 +187,7 @@ class HeicEncoderDifferentialTest {
 
         @Test
         @DisplayName("reads the primary image of a file to Smalt's samples")
-        void primary() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void primary() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = Sample.SINGLE.save();
             var actual = smalt(Sample.SINGLE.encode());
@@ -204,8 +203,7 @@ class HeicEncoderDifferentialTest {
         @ParameterizedTest(name = "inter frames {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("plays an image sequence frame by frame as Smalt does")
-        void sequence(boolean interFrames) throws IOException, MediaException.LimitExceeded, MediaException,
-                MediaException.Unsupported, InterruptedException {
+        void sequence(boolean interFrames) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var durations = HeicSequenceEncoderTest.constant(8, 40_000);
             var bytes = HeicSequenceEncoderTest.animation(64, 48, fast().interFrames(interFrames).build(), durations,
@@ -224,7 +222,7 @@ class HeicEncoderDifferentialTest {
 
     @Test
     @DisplayName("every sample is a file of the strict HEIF parse whose items carry their spatial extents")
-    void strict() throws IOException, MediaException.Unsupported, MediaException.Malformed,
+    void strict() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         for (var sample : Sample.values()) {
             HeifFile file = parse(sample.encode());

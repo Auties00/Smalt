@@ -246,8 +246,7 @@ class TiffYCbCrTest {
         @ParameterizedTest(name = "{0}-bit, {1}x{2}")
         @MethodSource("com.github.auties00.smalt.image.tiff.TiffYCbCrTest#depths")
         @DisplayName("convert with the TIFF 6.0 formulas and the default reference black and white")
-        void defaults(int bits, int sx, int sy) throws IOException, MediaException, MediaException.CapacityExceeded,
-                InterruptedException {
+        void defaults(int bits, int sx, int sy) throws IOException, MediaException, InterruptedException {
             var samples = Samples.random(21, 13, sx, sy, bits, false, bits * 31L + sx * 7L + sy);
             for (var little : new boolean[]{true, false}) {
                 var file = interleaved(samples, little).bytes();

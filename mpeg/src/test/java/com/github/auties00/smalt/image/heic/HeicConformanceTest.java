@@ -111,7 +111,7 @@ class HeicConformanceTest {
     }
 
     private static Planes reference(MediaSource source, HeifFile file, int item, DecodedImage decoded)
-            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    InterruptedException {
         var planes = Planes.of(decoded.picture());
         return HeicReference.item(source, file, file.item(item), planes.width(), planes.height(), planes.format(),
@@ -143,7 +143,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("a 10-bit Main 10 image matches at its depth, and its 8-bit decode is the reduced deep one")
-        void tenBit() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void tenBit() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia("MIAF002.heic"));
             var deep = HeicDecoder.decode(source, ImageDecoderOptions.builder().highBitDepth(true).build());
@@ -176,8 +176,7 @@ class HeicConformanceTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"C007.heic, 1009", "C022.heic, 1009", "C024.heic, 1003", "C025.heic, 1021"})
         @DisplayName("Nokia files")
-        void nokia(String name, int item) throws IOException, MediaException.Malformed, MediaException,
-                InterruptedException {
+        void nokia(String name, int item) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia(name));
             var file = parse(source);
@@ -346,9 +345,7 @@ class HeicConformanceTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"C015.heic", "C016.heic", "C017.heic", "C018.heic", "C019.heic", "C020.heic", "C021.heic"})
         @DisplayName("Nokia files")
-        void nokia(String name) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.Unsupported, MediaException, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void nokia(String name) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.nokia(name));
             var file = parse(source);
@@ -382,8 +379,7 @@ class HeicConformanceTest {
 
         @Test
         @DisplayName("an overlay whose input has an alpha plane blends it over the canvas")
-        void alphaInput() throws IOException, MediaException, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
+        void alphaInput() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow("tests/images/heif_other/nokia/alpha.heic"));
             var file = parse(source);
@@ -501,8 +497,7 @@ class HeicConformanceTest {
                 "C048.heic, 8, false", "MIAF005.heic, 8, false", "MIAF006.heic, 3, false"
         })
         @DisplayName("Nokia files")
-        void nokia(String name, int frames, boolean editList) throws IOException, MediaException,
-                MediaException.Unsupported, InterruptedException {
+        void nokia(String name, int frames, boolean editList) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = HeicVectors.nokia(name);
             var source = source(path);
@@ -554,7 +549,7 @@ class HeicConformanceTest {
     class Camera {
         @Test
         @DisplayName("a 10-bit 4:2:2 grid matches ffmpeg at its depth and in its chroma format")
-        void canon() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void canon() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(HeicVectors.pillow("tests/images/heif_other/cat.hif"));
             var decoded = HeicDecoder.decode(source, ImageDecoderOptions.builder().highBitDepth(true).build());
@@ -629,8 +624,7 @@ class HeicConformanceTest {
                 "mei-heic-Issue_487.heic", "mei-heif-Sony_ILCE-7M4_A7M4.HIF"
         })
         @DisplayName("the primary image matches ffmpeg's decode of its coded items")
-        void primary(String name) throws IOException, MediaException, MediaException.Malformed,
-                MediaException.Unsupported.Feature, InterruptedException {
+        void primary(String name) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = source(Conformance.vector(name));
             // the 200 megapixel grid exceeds the default pixel area limit, which the decoder must then be given

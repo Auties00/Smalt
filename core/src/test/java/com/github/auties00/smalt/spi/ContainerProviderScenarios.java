@@ -320,8 +320,7 @@ public final class ContainerProviderScenarios {
         assertTrue(failure.getMessage().contains("overcopy"), failure.getMessage());
     }
 
-    private static void mux() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
-            InterruptedException {
+    private static void mux() throws IOException, MediaException, InterruptedException {
         assertTrue(Containers.isMuxable("toy", Codec.PCM_S16LE));
         assertFalse(Containers.isMuxable("toy", Codec.OPUS));
         assertFalse(Containers.isMuxable(ContainerFormat.OTHER, Codec.PCM_S16LE));
@@ -522,8 +521,7 @@ public final class ContainerProviderScenarios {
                 ContainerFormat.OTHER, MediaSink.memory()));
     }
 
-    private static void namedFormat() throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    private static void namedFormat() throws IOException, MediaException, InterruptedException {
         var file = webVttFile();
         assertTrue(TagEditor.isSupported(ContainerFormat.WEBVTT));
         assertTrue(TagEditor.isSupported("webvtt"));

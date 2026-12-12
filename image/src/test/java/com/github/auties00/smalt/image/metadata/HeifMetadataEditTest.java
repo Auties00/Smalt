@@ -109,7 +109,7 @@ class HeifMetadataEditTest {
     }
 
     static byte[] primaryCodedData(byte[] file) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var heif = parse(file);
         return heif.readItem(MediaSource.of(file), heif.primaryItem(), MediaLimits.DEFAULT);

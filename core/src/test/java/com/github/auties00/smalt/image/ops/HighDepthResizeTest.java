@@ -220,8 +220,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ResizeFilter.class)
         @DisplayName("reducing the 16-bit result of a widened picture is within one level of the 8-bit result")
-        void widened(ResizeFilter filter) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void widened(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(filter.ordinal());
             for (var size : new int[][]{{57, 33, 20, 41}, {64, 48, 32, 24}, {20, 15, 47, 39}}) {
                 var rgba = Pictures.randomRgba(random, size[0], size[1], true);
@@ -403,8 +403,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("huge premultiplied vertical reductions accumulate in chunks exactly like the row ring")
-        void chunked() throws MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException.LimitExceeded {
+        void chunked() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(10);
             var wide = randomRgba16(random, 2000, 4000, true);
             var narrow = (Rgba16Picture) ImageOps.crop(wide, 0, 0, 24, 4000);
@@ -468,8 +468,8 @@ class HighDepthResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ResizeFilter.class, mode = EnumSource.Mode.EXCLUDE, names = "NEAREST")
         @DisplayName("a black and white checkerboard halves to sRGB 188 in linear light and 128 otherwise")
-        void checkerboard(ResizeFilter filter) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void checkerboard(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var board = checkerboard(64);
             var options = ResizeOptions.builder().filter(filter).linearLight(true).build();
             var linear = (RgbaPicture) ImageOps.resize(board, 32, 32, options);
@@ -497,7 +497,7 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("planar pictures resample in linear light and keep their layout and color")
-        void planar() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+        void planar() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var board = ImageOps.toYuv(checkerboard(64), ChromaFormat.YUV444, ColorInfo.JPEG);
             var linear = (YuvPicture) ImageOps.resize(board, 32, 32, LINEAR);
             assertEquals(ChromaFormat.YUV444, linear.chromaFormat());
@@ -518,8 +518,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("planar pictures with alpha keep the chroma of visible pixels next to transparent ones")
-        void planarAlpha() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void planarAlpha() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             // red is visible up to column 4; the box halving makes output column 2 half-covered red and column 3
             // transparent, and both share one 4:2:0 chroma sample
             var rgba = RgbaPicture.allocate(16, 4, true);
@@ -656,8 +656,8 @@ class HighDepthResizeTest {
 
         @Test
         @DisplayName("planar pictures whose matrix needs the transfer function resample directly and in linear light")
-        void transferMatrix() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void transferMatrix() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var color = new ColorInfo(com.github.auties00.smalt.image.MatrixCoefficients.ICTCP,
                     com.github.auties00.smalt.image.ColorRange.LIMITED, com.github.auties00.smalt.image.ColorPrimaries.BT2020,
                     com.github.auties00.smalt.image.TransferCharacteristics.PQ);
@@ -781,8 +781,8 @@ class HighDepthResizeTest {
     class Results {
         @Test
         @DisplayName("every resampling operation keeps 16 bits, and the size of the input returns it")
-        void depthKept() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void depthKept() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(5);
             var rgba = randomRgba16(random, 50, 40, true);
             var yuv = randomYuv16(random, 50, 40, ChromaFormat.YUV422, 12, false, ColorInfo.BT709_LIMITED);

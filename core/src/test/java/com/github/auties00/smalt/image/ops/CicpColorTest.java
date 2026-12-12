@@ -209,7 +209,7 @@ class CicpColorTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.ops.CicpColorTest#descriptions")
         @DisplayName("8-bit R'G'B' through 10 and 12-bit Y'CbCr returns within one code value")
-        void deep(ColorInfo color) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void deep(ColorInfo color) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = ImageOps.toEightBit(pattern(true, mixesLinearLight(color)));
             for (var depth : new int[]{10, 12}) {
                 var back = ImageOps.toRgba(ImageOps.toYuv16(rgba, ChromaFormat.YUV444, color, depth));
@@ -545,8 +545,8 @@ class CicpColorTest {
 
         @Test
         @DisplayName("flattening, linear-light resizing and alpha keep working")
-        void operations() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void operations() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var color = color(MatrixCoefficients.BT2020_CL, ColorRange.LIMITED);
             var yuv = ImageOps.toYuv(pattern8(true), ChromaFormat.YUV420, color);
             var flat = (YuvPicture) ImageOps.flatten(yuv, 0xFF0000);

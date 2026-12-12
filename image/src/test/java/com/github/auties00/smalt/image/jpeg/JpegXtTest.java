@@ -99,7 +99,7 @@ class JpegXtTest {
 
     @Test
     @DisplayName("decodes the base layer of a JPEG XT file as a plain JPEG")
-    void baseLayer() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void baseLayer() throws IOException, MediaException, InterruptedException {
         var file = vector("jpegxt-b-default.jpg");
         var image = ImageOps.toRgba(JpegDecoder.decode(MediaSource.of(file)).picture());
         var plain = ImageOps.toRgba(JpegDecoder.decode(MediaSource.of(stripApp11(file))).picture());
@@ -117,7 +117,7 @@ class JpegXtTest {
 
     @Test
     @DisplayName("converts the floating-point samples to packed RGBA without keepChannels")
-    void packed() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void packed() throws IOException, MediaException, InterruptedException {
         var file = vector("jpegxt-hdr-default.jpg");
         var image = JpegDecoder.decodeHdr(MediaSource.of(file)).orElseThrow();
         var picture = assertInstanceOf(RgbaPicture.class, image.picture());

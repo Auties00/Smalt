@@ -119,8 +119,8 @@ class ImageValueContractsTest {
 
         @Test
         @DisplayName("are written by the default AnimationWriter.write reduced to 8 bits")
-        void defaultWrite() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded, InterruptedException {
+        void defaultWrite() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var deep = Rgba16Picture.allocate(3, 2, true);
             for (var i = 0; i < deep.pixels().length; i++) {
                 deep.pixels()[i] = (short) (i * 4099 + 17);

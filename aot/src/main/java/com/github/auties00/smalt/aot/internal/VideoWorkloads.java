@@ -371,8 +371,8 @@ final class VideoWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload avifDecode() throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Malformed,
+    private static TrainingWorkload avifDecode() throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(384, 256, 1).getFirst(), true);
         var lossy = AvifEncoder.encode(picture, AvifEncoderOptions.lossy(60));

@@ -33,7 +33,7 @@ class JxlChannelsTest {
 
     @Test
     @DisplayName("keep the samples of a floating-point image unclamped, equal to the floating-point planes")
-    void floats() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void floats() throws IOException, MediaException, InterruptedException {
         var file = JxlDecoderTest.file("lossless_pfm");
         var planes = JxlDecoder.decodeFloat(MediaSource.of(file));
         var image = JxlDecoder.decode(MediaSource.of(file), KEEP);
@@ -61,8 +61,7 @@ class JxlChannelsTest {
 
     @Test
     @DisplayName("keep spot and alpha extra channels of an integer image in file order")
-    void spot() throws IOException, MediaException, MediaException.Malformed, MediaException.Unsupported,
-            InterruptedException {
+    void spot() throws IOException, MediaException, InterruptedException {
         var file = JxlDecoderTest.file("spot");
         var planes = JxlDecoder.decodeFloat(MediaSource.of(file));
         var picture = (ChannelPicture) JxlDecoder.decode(MediaSource.of(file), KEEP).picture();
@@ -118,7 +117,7 @@ class JxlChannelsTest {
 
     @Test
     @DisplayName("turn a black extra channel into CMYK inks and convert them through the profile")
-    void cmyk() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void cmyk() throws IOException, MediaException, InterruptedException {
         var file = JxlDecoderTest.file("cmyk_layers");
         var planes = JxlDecoder.decodeFloat(MediaSource.of(file));
         var image = JxlDecoder.decode(MediaSource.of(file), KEEP);

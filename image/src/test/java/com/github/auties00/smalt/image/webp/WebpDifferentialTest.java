@@ -115,7 +115,7 @@ class WebpDifferentialTest {
     class Metadata {
         @Test
         @DisplayName("exposes ICC, EXIF and XMP inserted by webpmux and reads the EXIF orientation")
-        void metadata() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void metadata() throws IOException, MediaException, InterruptedException {
             var rgba = new byte[W * H * 4];
             Arrays.fill(rgba, (byte) 0x7F);
             var still = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, rgba, false), WebpEncoderOptions.lossless());

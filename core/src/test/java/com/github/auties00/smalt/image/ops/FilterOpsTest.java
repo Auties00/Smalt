@@ -119,7 +119,7 @@ class FilterOpsTest {
 
         @Test
         @DisplayName("16-bit blurs agree with 8-bit ones")
-        void sixteenBit() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(50, 40, true);
             for (var method : new BlurMethod[]{BlurMethod.EXACT, BlurMethod.BOX}) {
                 var deep = ImageFilters.gaussianBlur(ImageOps.toSixteenBit(picture), 2, method);
@@ -246,7 +246,7 @@ class FilterOpsTest {
         @ParameterizedTest(name = "{0}x{1}")
         @org.junit.jupiter.params.provider.CsvSource({"1,1", "1,9", "9,1", "2,2", "3,700"})
         @DisplayName("every filter handles tiny and thin pictures with huge radii")
-        void tiny(int width, int height) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void tiny(int width, int height) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(width * 31 + height), width, height, true);
             var deep = ImageOps.toSixteenBit(picture);
             for (Picture input : new Picture[]{picture, deep}) {

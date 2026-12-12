@@ -57,7 +57,7 @@ final class DeepColor {
      * @return the packed picture, which reports alpha when the input does
      */
     static Rgba16Picture toRgba16(Yuv16Picture picture, ChromaUpsampling upsampling)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         OpChecks.checkArray(4L * picture.width() * picture.height());
         var out = Rgba16Picture.allocate(picture.width(), picture.height(), picture.hasAlpha());
         toPacked(picture, upsampling, out.pixels(), null, out.stride());
@@ -72,7 +72,7 @@ final class DeepColor {
      * @return the packed picture, which reports alpha when the input does
      */
     static RgbaPicture toRgba(Yuv16Picture picture, ChromaUpsampling upsampling)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         OpChecks.checkArray(4L * picture.width() * picture.height());
         var out = RgbaPicture.allocate(picture.width(), picture.height(), picture.hasAlpha());
         toPacked(picture, upsampling, null, out.pixels(), out.stride());
@@ -141,7 +141,7 @@ final class DeepColor {
      * @return the planar picture, with an alpha plane when the input reports alpha
      */
     static Yuv16Picture fromPacked(Picture packed, ChromaFormat format, ColorInfo color, int bitDepth, boolean weighted)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         var width = packed.width();
         var height = packed.height();
         OpChecks.checkArray((long) width * height);
@@ -205,8 +205,8 @@ final class DeepColor {
      * @return the converted picture, or the input when nothing changes
      */
     static Yuv16Picture convert(Yuv16Picture picture, ChromaFormat format, ColorInfo color, int bitDepth,
-                                boolean weighted) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported.Feature {
+                                boolean weighted) throws MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         var depthOnly = picture.chromaFormat() == format && picture.color().equals(color);
         if (depthOnly) {
             if (picture.bitDepth() == bitDepth) {

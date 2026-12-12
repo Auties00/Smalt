@@ -435,7 +435,7 @@ class FileFormatConformanceTest {
             check(path);
         } catch (TestAbortedException skip) {
             throw skip;
-        } catch (AssertionError | RuntimeException failure) {
+        } catch (AssertionError | MediaException | RuntimeException failure) {
             throw new AssertionError(path + ": " + failure.getMessage(), failure);
         }
     }

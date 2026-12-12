@@ -59,7 +59,7 @@ final class CodedBaseLayer implements HevcDecoderEngine.ExternalBaseLayer {
      */
     @Override
     public Picture next(HevcVps.RepFormat format, int pocLsb) throws MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (supplied) {
             return null;
         }
@@ -109,7 +109,7 @@ final class CodedBaseLayer implements HevcDecoderEngine.ExternalBaseLayer {
      * @param out16 the 16-bit destination, or {@code null}
      */
     private void copy(int plane, int width, int height, int originX, int originY, byte[] out8, short[] out16)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var format = base.format();
         var sourceWidth = plane == 0 ? base.width() : (base.width() + (1 << format.shiftX()) - 1) >> format.shiftX();
         var sourceHeight = plane == 0 ? base.height()

@@ -191,8 +191,7 @@ class CafChaptersTest {
 
     @Test
     @DisplayName("the muxer writes the chapters as regions the demuxer reads back")
-    void muxer() throws IOException, MediaException, MediaException.Malformed, MediaException.Unsupported,
-            InterruptedException {
+    void muxer() throws IOException, MediaException, InterruptedException {
         var chapters = List.of(Chapter.of(0, 1_000_000, "A"), Chapter.of(1_000_000, 2_000_000, "B"));
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(CafTagsTest.bare("pcm_s16le"))));

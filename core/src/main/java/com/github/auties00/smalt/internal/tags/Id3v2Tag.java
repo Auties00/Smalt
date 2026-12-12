@@ -409,7 +409,7 @@ public final class Id3v2Tag {
      */
     private static void readFrames(byte[] body, int offset, int end, int major, boolean forceUnsync,
                                    MediaLimits limits, Predicate<String> keep, List<Frame> frames)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var headerSize = major == 2 ? 6 : 10;
         while (end - offset >= headerSize) {
             String id;
@@ -1005,8 +1005,8 @@ public final class Id3v2Tag {
      * @param frames the {@code CHAP} and {@code CTOC} frames
      * @param chapters receives the chapters
      */
-    private void decodeChapters(List<Frame> frames, List<Chapter> chapters) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    private void decodeChapters(List<Frame> frames, List<Chapter> chapters) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var spans = spans(frames, major, limits);
         for (var k = 0; k < spans.size(); k++) {
             var span = spans.get(k);
@@ -1042,7 +1042,7 @@ public final class Id3v2Tag {
      * @return the chapters; unmodifiable
      */
     private static List<ChapterSpan> spans(List<Frame> frames, int major, MediaLimits limits)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var byId = new LinkedHashMap<String, ChapterSpan>();
         for (var frame : frames) {
             if (!frame.id().equals("CHAP")) {

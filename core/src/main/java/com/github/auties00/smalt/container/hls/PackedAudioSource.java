@@ -449,13 +449,13 @@ final class PackedAudioSource implements MediaSource {
      * @param data the first six bytes of its payload, or the whole payload when it is shorter
      * @return the framing
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the segment is MP3 or another codec {@code SAMPLE-AES} does not define
      * @throws MediaException.Malformed if the audio setup information is truncated or names a codec other than the
      * frames', or the segment starts with no frame
+     * @throws MediaException.Unsupported if the segment is MP3 or another codec {@code SAMPLE-AES} does not define
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Framing framing(int index, byte[] data) throws IOException, MediaException.Unsupported.Feature,
-            MediaException.Malformed, InterruptedException {
+    private Framing framing(int index, byte[] data) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         Framing found = null;
         if (data.length >= 2 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xF6) == 0xF0) {
             found = Framing.ADTS;

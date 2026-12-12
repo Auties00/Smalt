@@ -483,8 +483,8 @@ final class JpegFile implements ImageFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public EditPlan plan(Resolved target) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, InterruptedException {
+    public EditPlan plan(Resolved target) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         if (scanStart >= source.size()) {
             throw new MediaException.Malformed("JPEG file ends before its image data");
         }

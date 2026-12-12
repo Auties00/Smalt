@@ -838,12 +838,12 @@ final class HlsPlaylist {
      * @param attributes the attributes of the tag
      * @param base the location of the playlist
      * @return the key, or {@code null} for {@code METHOD=NONE}
+     * @throws MediaException.Malformed if the initialization vector is malformed
      * @throws MediaException.Unsupported if the method is not {@code AES-128}, {@code SAMPLE-AES} or
      * {@code SAMPLE-AES-CTR}
-     * @throws MediaException.Malformed if the initialization vector is malformed
      */
     private static Key key(Map<String, String> attributes, String base)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var method = attributes.getOrDefault("METHOD", "");
         if (method.equals("NONE")) {
             return null;

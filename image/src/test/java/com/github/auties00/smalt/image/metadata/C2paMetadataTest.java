@@ -228,8 +228,7 @@ class C2paMetadataTest {
         @ValueSource(strings = {"jpeg", "png", "webp", "webp-lossless", "gif", "tiff", "bigtiff", "jxl",
                 "jxl-codestream", "heic"})
         @DisplayName("embeds, replaces and removes a store in every format that holds one, the image kept")
-        void everyFormat(String kind) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void everyFormat(String kind) throws IOException, MediaException, InterruptedException {
             var image = switch (kind) {
                 case "jpeg" -> MetadataSupport.jpeg();
                 case "png" -> MetadataSupport.png();

@@ -48,8 +48,7 @@ class ImageIoBandsTest {
     }
 
     interface ReaderTask<T> {
-        T run(SmaltImageReader reader) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException;
+        T run(SmaltImageReader reader) throws IOException, MediaException, InterruptedException;
     }
 
     static <T> T with(byte[] file, ReaderTask<T> task) throws IOException, MediaException, InterruptedException {

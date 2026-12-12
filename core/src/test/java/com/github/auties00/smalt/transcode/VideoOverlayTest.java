@@ -89,7 +89,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("places a normally blended mark on 4:4:4 planes as compositing in RGB does")
-    void direct444() throws MediaException, MediaException.CapacityExceeded, MediaException.Unsupported {
+    void direct444() throws MediaException {
         var frame = frame(ChromaFormat.YUV444);
         var options = CompositeOptions.builder().opacity(0.8).build();
         var overlay = new VideoOverlay(mark(), 13, 7, options, frame, ColorTransformOptions.defaults());
@@ -114,7 +114,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("blends 4:2:0 chroma with the mean coverage of the pixels each sample covers")
-    void direct420() throws MediaException, MediaException.CapacityExceeded, MediaException.Unsupported {
+    void direct420() throws MediaException {
         var frame = frame(ChromaFormat.YUV420);
         var overlay = new VideoOverlay(mark(), 13, 7, CompositeOptions.defaults(), frame, ColorTransformOptions.defaults());
         var marked = (YuvPicture) PictureCopy.copy(frame, null);
@@ -135,7 +135,7 @@ class VideoOverlayTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = BlendMode.class, names = {"MULTIPLY", "SCREEN", "DIFFERENCE"})
     @DisplayName("composites other blend modes through RGB and leaves transparent pixels untouched")
-    void throughRgb(BlendMode mode) throws MediaException, MediaException.CapacityExceeded, MediaException.Unsupported {
+    void throughRgb(BlendMode mode) throws MediaException {
         var frame = frame(ChromaFormat.YUV444);
         var options = CompositeOptions.of(mode);
         var overlay = new VideoOverlay(mark(), 30, 20, options, frame, ColorTransformOptions.defaults());
@@ -154,7 +154,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("composites on RGB pictures as ImageCompositing.composite does")
-    void rgb() throws MediaException.Unsupported, MediaException, MediaException.CapacityExceeded {
+    void rgb() throws MediaException {
         var frame = ImageOps.toRgba(frame(ChromaFormat.YUV444));
         var overlay = new VideoOverlay(mark(), -5, 40, CompositeOptions.defaults(), frame,
                 ColorTransformOptions.defaults());
@@ -166,7 +166,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("composites marks of either depth on 8-bit and 16-bit RGB pictures, inside and across the edges")
-    void rgbDepths() throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException {
+    void rgbDepths() throws MediaException {
         var multiply = CompositeOptions.builder().mode(BlendMode.MULTIPLY).opacity(0.75).build();
         var deepMark = ImageOps.toSixteenBit(mark());
         for (var position : new int[][]{{10, 5}, {50, -3}, {-5, 40}}) {
@@ -187,7 +187,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("puts white marks at the reference white of PQ video")
-    void hdr() throws MediaException, MediaException.CapacityExceeded {
+    void hdr() throws MediaException {
         var color = VideoColorTest.HDR10;
         var frame = Yuv16Picture.allocate(32, 16, ChromaFormat.YUV420, 10, false, color);
         var white = RgbaPicture.allocate(8, 8, false);
@@ -251,7 +251,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("shows a cue on the frames from its start to its end, on the input timeline")
-    void cueTiming() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void cueTiming() throws IOException, MediaException, InterruptedException {
         var frame = frame(ChromaFormat.YUV420);
         var received = new ArrayList<Shown>();
         // the kept range starts at one second, so frame time t is input time 1000 + t milliseconds
@@ -263,7 +263,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("stacks cues shown together upward from the bottom, in the order they start")
-    void stacking() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void stacking() throws IOException, MediaException, InterruptedException {
         var frame = frame(ChromaFormat.YUV420);
         var alone = new ArrayList<Shown>();
         run(step(alone, List.of(SubtitleCue.of(1_000_000, 2_000_000, "##")), null), alone, frame, 10);
@@ -301,8 +301,7 @@ class VideoOverlayTest {
 
     @Test
     @DisplayName("places the watermark on every frame as ImageCompositing.watermark does")
-    void watermark() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, InterruptedException {
+    void watermark() throws IOException, MediaException, InterruptedException {
         var frame = frame(ChromaFormat.YUV444);
         var received = new ArrayList<Shown>();
         run(step(received, null, mark()), received, frame, 0, 10);

@@ -259,7 +259,7 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      */
     private static List<Restart> findRestarts(JxlCodestream codestream, MediaLimits limits)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var index = codestream.container().frameIndex();
         if (index == null || index.entries().size() < 2) {
             return List.of();

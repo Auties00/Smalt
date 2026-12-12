@@ -64,8 +64,7 @@ class HeAacContainersTest {
     /**
      * Writes the AAC track of a file as CAF, with its {@code ldsc} chunk or with that chunk renamed {@code free}.
      */
-    private static byte[] caf(byte[] file, boolean layers) throws IOException, MediaException, MediaException.Malformed,
-            InterruptedException {
+    private static byte[] caf(byte[] file, boolean layers) throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file)); var muxer = new CafMuxer(sink)) {
             var track = demuxer.tracks().getFirst();

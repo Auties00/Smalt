@@ -21,7 +21,7 @@ final class UnciReference {
 
     /** Decodes the primary unci item of a file. */
     static HeifComponents decode(byte[] file, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var source = MediaSource.of(file);
         var heif = HeifFile.parse(source, limits);

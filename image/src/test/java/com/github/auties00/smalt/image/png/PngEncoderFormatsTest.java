@@ -342,8 +342,7 @@ class PngEncoderFormatsTest {
     @ParameterizedTest(name = "{0}, interlaced {1}")
     @MethodSource("formats")
     @DisplayName("chooses the expected format and every reader returns the source samples")
-    void formats(Case c, boolean interlaced) throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException, InterruptedException {
+    void formats(Case c, boolean interlaced) throws IOException, MediaException, InterruptedException {
         var picture = c.picture().get();
         var png = PngEncoder.encode(picture, PngEncoderOptions.builder().interlaced(interlaced).build());
         assertEquals(c.colorType(), png[25], c + ": color type");
@@ -393,8 +392,7 @@ class PngEncoderFormatsTest {
     @ParameterizedTest(name = "{0}x{1}")
     @MethodSource("interlaceSizes")
     @DisplayName("interlaces tiny pictures whose Adam7 passes are partly empty")
-    void tinyInterlaced(int width, int height) throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException, InterruptedException {
+    void tinyInterlaced(int width, int height) throws IOException, MediaException, InterruptedException {
         for (var c : cases(width, height)) {
             var picture = c.picture().get();
             var png = PngEncoder.encode(picture, PngEncoderOptions.builder().interlaced(true).build());
@@ -472,7 +470,7 @@ class PngEncoderFormatsTest {
 
         @Test
         @DisplayName("round-trips random 16-bit pictures bit-exactly through a high-bit-depth decode")
-        void roundTrip() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void roundTrip() throws IOException, MediaException, InterruptedException {
             var random = new Random(42);
             for (var round = 0; round < 40; round++) {
                 var width = 1 + random.nextInt(90);
@@ -494,8 +492,7 @@ class PngEncoderFormatsTest {
 
         @Test
         @DisplayName("reduces to the 8-bit decode the decoder gives without high bit depth")
-        void narrowDecode() throws IOException, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void narrowDecode() throws IOException, MediaException, InterruptedException {
             var picture = wide(40, 20, true, (x, y) -> wideColor(x * 1500, y * 3000, 777 * x, 65535 - x * y * 50));
             var png = PngEncoder.encode(picture);
             var narrow = (RgbaPicture) PngDecoder.decode(MediaSource.of(png)).picture();
@@ -524,8 +521,7 @@ class PngEncoderFormatsTest {
 
     @Test
     @DisplayName("round-trips random pictures of every kind with random options through every reader")
-    void fuzz() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-            InterruptedException {
+    void fuzz() throws IOException, MediaException, InterruptedException {
         var random = new Random(7);
         for (var round = 0; round < 60; round++) {
             var width = 1 + random.nextInt(70);
@@ -543,7 +539,7 @@ class PngEncoderFormatsTest {
 
     @Test
     @DisplayName("a truncated datastream of every format decodes exactly or is malformed, a corrupted one fails cleanly")
-    void truncated() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void truncated() throws IOException, MediaException, InterruptedException {
         var random = new Random(11);
         for (var interlaced : new boolean[]{false, true}) {
             for (var c : cases(23, 17)) {
@@ -617,8 +613,7 @@ class PngEncoderFormatsTest {
 
     @Test
     @DisplayName("compresses bands of interlaced scanlines independently, matching a single-band decode")
-    void largeInterlaced() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-            InterruptedException {
+    void largeInterlaced() throws IOException, MediaException, InterruptedException {
         var picture = narrow(1300, 700, true, (x, y) -> photo(x, y) & 0x00FF_FFFF | ((x + y) & 0xFF) << 24);
         var png = PngEncoder.encode(picture, PngEncoderOptions.builder().interlaced(true).build());
         assertReadersAgree(png, picture, "large interlaced");
@@ -629,8 +624,7 @@ class PngEncoderFormatsTest {
 
     @Test
     @DisplayName("primes each band of packed scanlines with the rows before it, without interlacing")
-    void largePacked() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-            InterruptedException {
+    void largePacked() throws IOException, MediaException, InterruptedException {
         var wide = wide(500, 400, false, (x, y) -> wideColor(x * 131, y * 163, (x * y) & 0xFFFF, 0xFFFF));
         var png = PngEncoder.encode(wide);
         assertEquals(16, png[24]);
@@ -669,8 +663,7 @@ class PngEncoderFormatsTest {
     @MethodSource("deepPlanar")
     @DisplayName("writes a planar picture deeper than 8 bits with 16 bits per sample, every reader returning its RGBA16 conversion")
     void deepPlanar(ChromaFormat format, int bitDepth, boolean alpha, ColorInfo color, int colorType)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   MediaException.LimitExceeded, MediaException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var yuv = planar(37, 23, format, bitDepth, alpha, color, bitDepth * 31L + format.ordinal());
         var converted = ImageOps.toRgba16(yuv);
         for (var interlaced : new boolean[]{false, true}) {
@@ -695,7 +688,7 @@ class PngEncoderFormatsTest {
 
     @Test
     @DisplayName("applies the ICC profile constraints to a deep planar picture at 16 bits")
-    void deepPlanarProfiles() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void deepPlanarProfiles() throws IOException, MediaException, InterruptedException {
         var mono = planar(21, 13, ChromaFormat.MONOCHROME, 12, false, ColorInfo.JPEG, 12);
         var rgbProfile = PngEncoderOptions.builder().colorProfile(ColorProfile.srgb()).build();
         var png = PngEncoder.encode(mono, rgbProfile);
@@ -713,7 +706,7 @@ class PngEncoderFormatsTest {
 
     @Test
     @DisplayName("writes a 10-bit PQ picture with its profile as a 16-bit cICP PNG read back with the same samples")
-    void deepPlanarHdr() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void deepPlanarHdr() throws IOException, MediaException, InterruptedException {
         var signal = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ);
         var yuv = planar(33, 19, ChromaFormat.YUV420, 10, false, signal, 2020);

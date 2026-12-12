@@ -37,8 +37,8 @@ final class ImageFiles {
      * @param limits the resource bounds
      * @return the image file
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the format is not recognized
      * @throws MediaException.Malformed if the structure is corrupt
+     * @throws MediaException.Unsupported if the format is not recognized
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static ImageFile open(MediaSource source, MediaLimits limits) throws IOException, MediaException,
@@ -69,8 +69,8 @@ final class ImageFiles {
      * @param limits the resource bounds
      * @return the bytes
      * @throws IOException if reading the source fails
-     * @throws MediaException.LimitExceeded if the length exceeds the allocation limit
      * @throws MediaException.Malformed if the source ends before the range does
+     * @throws MediaException.LimitExceeded if the length exceeds the allocation limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static byte[] read(MediaSource source, long position, long length, MediaLimits limits) throws IOException,

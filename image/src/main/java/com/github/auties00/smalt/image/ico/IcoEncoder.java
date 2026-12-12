@@ -313,7 +313,7 @@ public final class IcoEncoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private static void write(List<Entry> entries, boolean cursor, IcoEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (entries.size() > 0xFFFF) {
             throw new IllegalArgumentException("an icon file holds at most 65535 entries");
         }

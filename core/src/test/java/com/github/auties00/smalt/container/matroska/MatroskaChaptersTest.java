@@ -89,8 +89,7 @@ class MatroskaChaptersTest {
                 .build();
     }
 
-    private static byte[] mux(MediaTags tags) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, MediaException, InterruptedException {
+    private static byte[] mux(MediaTags tags) throws IOException, MediaException, InterruptedException {
         var source = audio();
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
@@ -145,8 +144,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("writes ISO 639-2 codes as ChapLanguage and other tags as ChapLanguageBCP47")
-        void languages() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException.LimitExceeded, MediaException, InterruptedException {
+        void languages() throws IOException, MediaException, InterruptedException {
             var output = mux(tags());
             var text = new String(output, StandardCharsets.ISO_8859_1);
             assertTrue(text.contains("pt-BR"));
@@ -222,9 +220,7 @@ class MatroskaChaptersTest {
                     theatrical.names()), new ChapterEdition(director.chapters(), false, true, List.of()))).build();
         }
 
-        private static byte[] muxWebm(MediaTags tags) throws IOException, MediaException.Malformed,
-                MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded, InterruptedException {
+        private static byte[] muxWebm(MediaTags tags) throws IOException, MediaException, InterruptedException {
             var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("webm", 440, 48000, 1, 4,
                     List.of("-c:a", "libopus"))));
             var sink = MediaSink.memory();
@@ -274,7 +270,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("writes the default edition alone, without the elements WebM lacks, from the muxer")
-        void muxer() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void muxer() throws IOException, MediaException, InterruptedException {
             assertWebmChapters(muxWebm(theatricalDefault()));
         }
 
@@ -410,8 +406,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("writes no Attachments element to a live WebM file")
-        void liveMuxer() throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void liveMuxer() throws IOException, MediaException, InterruptedException {
             var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("webm", 440, 48000, 1, 4,
                     List.of("-c:a", "libopus"))));
             var sink = MediaSink.memory();
@@ -548,8 +543,7 @@ class MatroskaChaptersTest {
     class Oracles {
         @Test
         @DisplayName("ffprobe reports the chapters of a single edition and the attachments as attachment streams")
-        void ffprobe() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException.LimitExceeded, MediaException, InterruptedException {
+        void ffprobe() throws IOException, MediaException, InterruptedException {
             var output = mux(MediaTags.builder().chapters(List.of(Chapter.of(0, 1_500_000, "first"),
                     Chapter.of(1_500_000, 4_000_000, "second")))
                     .addAttachment(Attachment.of("DejaVuSans.ttf", "font/ttf", "", FONT)).build());
@@ -648,8 +642,7 @@ class MatroskaChaptersTest {
 
         @Test
         @DisplayName("writes editions that mkvextract exports as the same chapters, and attachments it extracts")
-        void mkvextract() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException.LimitExceeded, MediaException, InterruptedException {
+        void mkvextract() throws IOException, MediaException, InterruptedException {
             Oracle.assume("mkvextract");
             var file = save("editions.mka", mux(tags()));
             var exported = Files.createTempDirectory("mkvextract-chapters").resolve("chapters.xml");

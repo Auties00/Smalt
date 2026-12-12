@@ -157,7 +157,7 @@ class ProgressiveTest {
 
     @Test
     @DisplayName("reproduces IJG's testimgp.jpg (cjpeg -dct int -progressive -optimize) byte for byte")
-    void testimgp() throws IOException, MediaException.Unsupported, MediaException {
+    void testimgp() throws IOException, MediaException {
         var ppm = vector("ijg6b-testimg.ppm");
         var expected = vector("ijg6b-testimgp.jpg");
         var writer = TestJpegWriter.of(coefficients(ppmToJpeg(ppm, ChromaFormat.YUV420)));
@@ -168,7 +168,7 @@ class ProgressiveTest {
 
     @Test
     @DisplayName("decodes a progressive stream cut after each scan to the coefficients of its first scans")
-    void incompleteScans() throws IOException, MediaException.Unsupported, MediaException {
+    void incompleteScans() throws IOException, MediaException {
         var original = coefficients(ppmToJpeg(testorigPpm(), ChromaFormat.YUV420));
         var script = TestJpegWriter.simpleProgression(3, true);
         var full = TestJpegWriter.of(original).progressive(script);
@@ -190,7 +190,7 @@ class ProgressiveTest {
 
     @Test
     @DisplayName("decodes progressive streams truncated at any byte without failing once data is present")
-    void truncatedAnywhere() throws IOException, MediaException.Unsupported, MediaException {
+    void truncatedAnywhere() throws IOException, MediaException {
         var full = TestJpegWriter.of(coefficients(ppmToJpeg(testorigPpm(), ChromaFormat.YUV420)))
                 .progressive(TestJpegWriter.simpleProgression(3, true));
         var firstData = scanEnd(full, 2) + 16;

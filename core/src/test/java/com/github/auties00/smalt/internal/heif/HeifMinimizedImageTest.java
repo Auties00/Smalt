@@ -43,8 +43,8 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("libheif's tile with alpha: an image item, an alpha item and an ICC profile")
-    void alpha() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
+    void alpha() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var data = vector("heif-libheif-simple_osm_tile_alpha.avif");
         var file = parse(data);
         assertTrue(file.hasBrand("mif3") && file.hasBrand("avif"), file.brands().toString());
@@ -71,8 +71,8 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("libheif's tile with metadata: EXIF and XMP items that describe the image")
-    void metadata() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
+    void metadata() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var data = vector("heif-libheif-simple_osm_tile_meta.avif");
         var file = parse(data);
         var descriptions = file.descriptionsOf(file.primaryItem().id());
@@ -88,8 +88,8 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("a mini box whose size field is 0 extends to the end of the file")
-    void sizeZero() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
+    void sizeZero() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var sized = vector("heif-libheif-simple_osm_tile_alpha.avif");
         var unsized = vector("heif-libheif-mini_size_zero.avif");
         var expected = parse(sized);
@@ -117,8 +117,8 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("a gain map, HDR properties, explicit CICP, an orientation and EXIF")
-    void gainMap() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
+    void gainMap() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var gainMapMetadata = new byte[]{1, 2, 3, 4, 5};
         var exif = new byte[]{'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0, 0, 0};
         var bits = new MsbBitWriter(64);

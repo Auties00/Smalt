@@ -47,7 +47,7 @@ class HlsTagsTest {
     }
 
     private static HlsPlaylist.MediaPlaylist media(String text) throws MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         return HlsPlaylist.media(HlsPlaylist.define(lines(text), "", Map.of(), MediaLimits.DEFAULT).lines(), "", MediaLimits.DEFAULT);
     }
 
@@ -119,8 +119,8 @@ class HlsTagsTest {
     class Variables {
         @Test
         @DisplayName("substitute in URI lines and in quoted-string and hexadecimal attribute values only")
-        void substitution() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void substitution() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var defined = HlsPlaylist.define(lines("""
                     #EXTM3U
                     #EXT-X-DEFINE:NAME="dir",VALUE="media"
@@ -140,8 +140,8 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("import the variables of the master playlist and read query parameters of the playlist URI")
-        void importAndQuery() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void importAndQuery() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var master = HlsPlaylist.define(lines("""
                     #EXTM3U
                     #EXT-X-DEFINE:NAME="cdn",VALUE="https://cdn.example"
@@ -316,7 +316,7 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("parse a negative and a precise TIME-OFFSET, and reject a missing one")
-        void parse() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
+        void parse() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var playlist = media("#EXTM3U\n#EXT-X-START:TIME-OFFSET=-12.5,PRECISE=YES\n");
             assertEquals(new HlsPlaylist.Start(-12_500_000, true), playlist.start());
             assertThrows(MediaException.Malformed.class, () -> media("#EXTM3U\n#EXT-X-START:PRECISE=YES\n"));
@@ -328,7 +328,7 @@ class HlsTagsTest {
     class LowLatency {
         @Test
         @DisplayName("parse parts, their byte ranges and gaps, the preload hint, the server control and the part target")
-        void parts() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
+        void parts() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var playlist = media("""
                     #EXTM3U
                     #EXT-X-TARGETDURATION:4
@@ -373,8 +373,8 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("ignore a preload hint that a later part or segment overtakes")
-        void staleHint() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void staleHint() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             assertNull(media("""
                     #EXTM3U
                     #EXT-X-PRELOAD-HINT:TYPE=PART,URI="p0.mp4"
@@ -384,8 +384,8 @@ class HlsTagsTest {
 
         @Test
         @DisplayName("count the segments a delta update skips, and end a VOD playlist without EXT-X-ENDLIST")
-        void skipAndType() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void skipAndType() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var playlist = media("""
                     #EXTM3U
                     #EXT-X-PLAYLIST-TYPE:VOD
@@ -423,8 +423,8 @@ class HlsTagsTest {
     class DateRanges {
         @Test
         @DisplayName("place a date range on the playlist timeline by the dated segment before it")
-        void positions() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void positions() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var playlist = media("""
                     #EXTM3U
                     #EXT-X-DATERANGE:ID="a",START-DATE="2026-01-01T00:00:03Z"

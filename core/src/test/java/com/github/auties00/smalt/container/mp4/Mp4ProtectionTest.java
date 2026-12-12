@@ -226,7 +226,7 @@ class Mp4ProtectionTest {
     })
     @DisplayName("decrypts the samples of a progressive file")
     void progressiveLayouts(CencScheme scheme, int ivSize, boolean subsamples, String layout, boolean groups)
-            throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var constantIv = HexFormat.of().parseHex("0123456789abcdeffedcba9876543210");
         var crypt = scheme.usesPattern() ? 1 : 0;
         var skip = scheme.usesPattern() ? 9 : 0;
@@ -383,7 +383,7 @@ class Mp4ProtectionTest {
     })
     @DisplayName("decrypts multi-key samples, each subsample with the key it names")
     void multiKey(CencScheme scheme, int firstIv, int secondIv, boolean senc) throws IOException,
-            MediaException.Malformed, MediaException, InterruptedException {
+            MediaException, InterruptedException {
         var constantIv = HexFormat.of().parseHex("0123456789abcdeffedcba9876543210");
         var crypt = scheme.usesPattern() ? 1 : 0;
         var skip = scheme.usesPattern() ? 9 : 0;

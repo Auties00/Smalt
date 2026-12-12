@@ -389,8 +389,8 @@ final class PictureOps {
      * @param picture the picture, of the coded size the operations were planned for
      * @return the processed picture, which is {@code picture} itself when no operation changes it
      */
-    Picture apply(Picture picture) throws MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    Picture apply(Picture picture) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var result = picture;
         if (crop != null) {
             result = ImageOps.crop(result, crop.x(), crop.y(), crop.width(), crop.height());

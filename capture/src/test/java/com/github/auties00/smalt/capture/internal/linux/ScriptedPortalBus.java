@@ -86,8 +86,7 @@ final class ScriptedPortalBus implements PortalBus {
     }
 
     @Override
-    public DBusMessage exchange(DBusMessage call, Duration timeout)
-            throws CaptureException.DeviceFailure, CaptureException {
+    public DBusMessage exchange(DBusMessage call, Duration timeout) throws CaptureException {
         var bytes = call.encode(serial++);
         var decoded = DBusMessage.decode(bytes, 0, bytes.length, count -> new int[count]);
         calls.add(decoded);
@@ -121,8 +120,7 @@ final class ScriptedPortalBus implements PortalBus {
     }
 
     @Override
-    public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout)
-            throws CaptureException.DeviceFailure, CaptureException {
+    public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout) throws CaptureException {
         while (!signals.isEmpty()) {
             var signal = signals.poll();
             var bytes = signal.encode(signal.serial());

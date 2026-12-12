@@ -160,7 +160,7 @@ final class VideoOverlay {
      *
      * @param picture the picture, of the template's layout and size; modified in place
      */
-    void apply(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    void apply(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (isEmpty()) {
             return;
         }
@@ -222,8 +222,8 @@ final class VideoOverlay {
      * @param template a picture of the target layout
      * @param color the picture color
      */
-    private void prepareDirect(Picture template, ColorInfo color) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    private void prepareDirect(Picture template, ColorInfo color) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var format = template instanceof YuvPicture yuv ? yuv.chromaFormat() : ((Yuv16Picture) template).chromaFormat();
         var depth = template instanceof Yuv16Picture yuv ? yuv.bitDepth() : 8;
         var ycc = ImageOps.toYuv16(mark, ChromaFormat.YUV444, color, 16);
@@ -310,7 +310,7 @@ final class VideoOverlay {
      *
      * @param picture the picture the mark goes on
      */
-    private void blendDirect(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    private void blendDirect(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = right - left;
         var height = bottom - top;
         var chromaWidth = chromaRight - chromaLeft;
@@ -440,7 +440,7 @@ final class VideoOverlay {
      *
      * @param picture the picture the mark goes on
      */
-    private void blendThroughRgb(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    private void blendThroughRgb(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         switch (picture) {
             case RgbaPicture rgba -> {
                 var crop = ImageOps.crop(rgba, left, top, right - left, bottom - top);

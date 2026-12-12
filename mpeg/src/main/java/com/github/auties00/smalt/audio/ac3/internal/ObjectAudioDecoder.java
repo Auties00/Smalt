@@ -301,7 +301,7 @@ public final class ObjectAudioDecoder {
      * it
      * @throws MediaException.Unsupported if the program carries intermediate spatial format objects
      */
-    public AudioBuffer process(AudioBuffer bed) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    public AudioBuffer process(AudioBuffer bed) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
         var samples = bed.frames();
         var slots = samples / ComplexQmf.BANDS;
@@ -679,7 +679,7 @@ public final class ObjectAudioDecoder {
      *
      * @return the samples, valid until the next access unit, or {@code null} when there are none
      */
-    public AudioBuffer drain() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    public AudioBuffer drain() throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
         AudioBuffer held = null;
         if (lastBed != null && skip < ComplexQmf.DELAY) {

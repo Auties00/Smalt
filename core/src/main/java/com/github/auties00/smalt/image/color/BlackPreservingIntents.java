@@ -67,8 +67,8 @@ final class BlackPreservingIntents {
      *
      * @param nodes the nodes with their ICC intents and the black point compensation that applies to each
      * @return the pipeline
-     * @throws MediaException.Unsupported if consecutive color spaces do not match
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
+     * @throws MediaException.Unsupported if consecutive color spaces do not match
      */
     static Pipeline kOnly(Linker.Node[] nodes) throws MediaException {
         var last = lastPreserved(nodes);
@@ -107,8 +107,8 @@ final class BlackPreservingIntents {
      *
      * @param nodes the nodes with their ICC intents and the black point compensation that applies to each
      * @return the pipeline
-     * @throws MediaException.Unsupported if consecutive color spaces do not match
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
+     * @throws MediaException.Unsupported if consecutive color spaces do not match
      */
     static Pipeline kPlane(Linker.Node[] nodes) throws MediaException {
         var last = lastPreserved(nodes);

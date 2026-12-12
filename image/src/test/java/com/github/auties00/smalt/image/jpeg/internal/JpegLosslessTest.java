@@ -212,8 +212,7 @@ class JpegLosslessTest {
         @ParameterizedTest(name = "predictor {0}")
         @org.junit.jupiter.params.provider.ValueSource(ints = {1, 4, 7})
         @DisplayName("code libjpeg-turbo 3.2.1's 16-bit monkey16.png losslessly, as djpeg reads it back")
-        void monkey16(int predictor) throws java.io.IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void monkey16(int predictor) throws java.io.IOException, MediaException, InterruptedException {
             // monkey16.png replaced monkey16.ppm as libjpeg-turbo's 16-bit lossless source
             var png = com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(java.nio.file.Files
                     .readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector("ljt-monkey16.png"))), WIDE);

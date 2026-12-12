@@ -127,8 +127,7 @@ class JpegGainMapTest {
                 Optional.empty(), Optional.empty(), Optional.empty(), profile);
     }
 
-    static byte[] ultraHdr(RgbaPicture base, GainMapComputeOptions options)
-            throws MediaException, MediaException.Unsupported {
+    static byte[] ultraHdr(RgbaPicture base, GainMapComputeOptions options) throws MediaException {
         var gainMap = GainMaps.compute(image(base, Optional.empty()), hdr(base), options);
         return JpegEncoder.encode(base, gainMap, JpegEncoderOptions.builder().quality(95)
                 .chromaFormat(ChromaFormat.YUV444).build(), JpegEncoderOptions.ofQuality(95));
@@ -484,8 +483,7 @@ class JpegGainMapTest {
         @ParameterizedTest(name = "multichannel {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("writes a file whose gain map reads back")
-        void roundTrip(boolean multichannel) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void roundTrip(boolean multichannel) throws IOException, MediaException, InterruptedException {
             var base = sdr(96, 64);
             var gainMap = GainMaps.compute(image(base, Optional.empty()), hdr(base),
                     GainMapComputeOptions.builder().multichannel(multichannel).build());
@@ -524,7 +522,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("writes an HDR-base file whose gain map dims it to the SDR rendition and headrooms between")
-        void hdrBase() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void hdrBase() throws IOException, MediaException, InterruptedException {
             var sdr = sdr(96, 64);
             var hdr = hdr(sdr);
             // a 12-bit PQ primary image, so that the dimming is not lost to the coarse 8-bit PQ steps
@@ -599,8 +597,7 @@ class JpegGainMapTest {
         @ParameterizedTest(name = "HDR base {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("reads the drafts' backward direction flag in the ISO metadata, falling back to XMP when unsupported")
-        void backwardFlag(boolean hdrBase) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void backwardFlag(boolean hdrBase) throws IOException, MediaException, InterruptedException {
             var base = sdr(32, 24);
             var source = GainMaps.compute(image(base, Optional.empty()), hdr(base), GainMapComputeOptions.defaults());
             var computed = source.metadata();
@@ -631,7 +628,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("lays out the Multi-Picture Format index and the XMP container as libultrahdr does")
-        void structure() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void structure() throws IOException, MediaException, InterruptedException {
             var file = ultraHdr(sdr(64, 48), GainMapComputeOptions.defaults());
             var headers = JpegContainer.headers(file, 0, file.length);
             assertEquals(0xE0, headers.get(0).marker());
@@ -671,8 +668,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("leaves the XMP form out when the gain map applies in the alternate color space")
-        void alternateColorSpace() throws IOException, MediaException, MediaException.CapacityExceeded,
-                MediaException.Malformed, InterruptedException {
+        void alternateColorSpace() throws IOException, MediaException, InterruptedException {
             var base = sdr(32, 32);
             var alternate = ColorProfile.of(new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL,
                     ColorPrimaries.BT2020, TransferCharacteristics.PQ));
@@ -852,7 +848,7 @@ class JpegGainMapTest {
     class MultiPicture {
         @Test
         @DisplayName("lists thumbnails, stereo views, panorama frames and others by their type code")
-        void types() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void types() throws IOException, MediaException, InterruptedException {
             var file = mpo(new byte[][]{JpegEncoder.encode(sdr(64, 48)), JpegEncoder.encode(sdr(32, 24)),
                     JpegEncoder.encode(sdr(64, 48)), JpegEncoder.encode(sdr(40, 30)), grayJpeg(16, 8)},
                     // a representative primary image, a dependent thumbnail, then stereo, panorama and undefined
@@ -883,7 +879,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("converts an Apple gain map with the headroom of the primary image's maker note")
-        void apple() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void apple() throws IOException, MediaException, InterruptedException {
             var gainMapXmp = ("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF"
                     + " xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\""
                     + " xmlns:HDRGainMap=\"http://ns.apple.com/HDRGainMap/1.0/\" HDRGainMap:HDRGainMapVersion=\"65536\"/>"
@@ -927,7 +923,7 @@ class JpegGainMapTest {
     class Robustness {
         @Test
         @DisplayName("finds no gain map in a plain JPEG")
-        void plain() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void plain() throws IOException, MediaException, InterruptedException {
             var file = JpegEncoder.encode(sdr(16, 16));
             assertTrue(JpegDecoder.decodeGainMap(MediaSource.of(file)).isEmpty());
             assertTrue(JpegDecoder.auxiliaryImages(MediaSource.of(file)).isEmpty());

@@ -291,7 +291,7 @@ public final class BmpDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static List<Entry> entries(MediaSource source, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var head = new byte[2];
         if (SourceBytes.readAvailable(source, 0, head, 0, 2) < 2) {

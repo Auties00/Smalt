@@ -69,8 +69,8 @@ class Mp4TimecodeTest {
     }
 
     private static byte[] mux(ContainerProbe.Demuxed source, MediaTags tags, Mp4MuxerOptions options)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   MediaException.LimitExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, options)) {
             for (var element : source.tracks()) {
@@ -154,7 +154,7 @@ class Mp4TimecodeTest {
 
     @Test
     @DisplayName("writes a drop-frame timecode at 30000/1001 frames per second without a video track")
-    void audioOnly() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void audioOnly() throws IOException, MediaException, InterruptedException {
         var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("m4a", 440, 48000, 1, 1, List.of("-c:a", "aac"))));
         var output = mux(source, MediaTags.builder().add("timecode", "00:00:10;00").build(), Mp4MuxerOptions.mp4());
         assertEquals("00:00:10;00", timecodeOf(output).toString());
@@ -641,8 +641,8 @@ class Mp4TimecodeTest {
 
         private static byte[] muxFragmented(ContainerProbe.Demuxed source, MediaTags tags, Output output,
                                             FragmentedMp4MuxerOptions.Brand brand) throws IOException,
-                MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded, InterruptedException {
+                MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var options = (output == Output.SINGLE_INDEX ? FragmentedMp4MuxerOptions.dashOnDemand().toBuilder()
                     : FragmentedMp4MuxerOptions.builder()).brand(brand).fragmentMicros(250_000).build();
             if (output == Output.SEGMENTS) {
@@ -671,7 +671,7 @@ class Mp4TimecodeTest {
 
         private static void feed(FragmentedMp4Muxer muxer, ContainerProbe.Demuxed source, MediaTags tags)
                 throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                       MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+                       MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             try (muxer) {
                 for (var element : source.tracks()) {
                     muxer.addTrack(element);
@@ -783,8 +783,7 @@ class Mp4TimecodeTest {
 
         @Test
         @DisplayName("rejects an address that is invalid at the video's rate when the first packet arrives")
-        void invalid() throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void invalid() throws IOException, MediaException, InterruptedException {
             var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", "25", List.of()))));
             try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {
                 for (var element : source.tracks()) {

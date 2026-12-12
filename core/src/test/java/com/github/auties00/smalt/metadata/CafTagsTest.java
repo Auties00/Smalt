@@ -149,8 +149,7 @@ class CafTagsTest {
 
     @Test
     @DisplayName("the muxer and the editor store tags under the same keys")
-    void muxer() throws IOException, MediaException, MediaException.Malformed, MediaException.Unsupported,
-            InterruptedException {
+    void muxer() throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(bare("pcm_s16le"))));
              var muxer = new CafMuxer(sink)) {

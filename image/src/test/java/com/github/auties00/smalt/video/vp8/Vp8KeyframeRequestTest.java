@@ -28,7 +28,7 @@ class Vp8KeyframeRequestTest {
 
     @Test
     @DisplayName("every concurrent request yields a key frame")
-    void neverLost() throws MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+    void neverLost() throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var picture = YuvPicture.allocate(16, 16, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
         Arrays.fill(picture.y(), (byte) 90);
         var options = Vp8EncoderOptions.builder().noPeriodicKeyframes().speed(Vp8EncoderSpeed.SPEED_16).build();

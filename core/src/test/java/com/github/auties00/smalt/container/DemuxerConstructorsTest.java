@@ -98,7 +98,7 @@ class DemuxerConstructorsTest {
                 packets++;
             }
             return builder.append(";packets=").append(packets).toString();
-        } catch (RuntimeException exception) {
+        } catch (MediaException | RuntimeException exception) {
             return exception.getClass().getSimpleName();
         }
     }

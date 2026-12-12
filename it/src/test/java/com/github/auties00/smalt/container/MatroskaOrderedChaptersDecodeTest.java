@@ -73,7 +73,7 @@ class MatroskaOrderedChaptersDecodeTest {
     }
 
     private static byte[] remuxed(Path file, long timestampScaleNanos, Span... spans) throws IOException,
-            MediaException, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
+            MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var source = MediaSource.of(Fixtures.read(file)); var demuxer = Containers.openDemuxer(source);
              var muxer = new MatroskaMuxer(sink, MatroskaMuxerOptions.builder()

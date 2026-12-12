@@ -35,8 +35,8 @@ final class Rotation {
      * @return the rotated picture
      */
     static Picture rotate(Picture picture, double degrees, Interpolation interpolation, RotationCanvas canvas,
-                          int argbBackground) throws MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+                          int argbBackground) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var normalized = degrees % 360;
         if (normalized < 0) {
             normalized += 360;

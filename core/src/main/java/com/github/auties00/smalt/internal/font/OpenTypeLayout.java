@@ -141,7 +141,7 @@ public final class OpenTypeLayout {
      * @param rightToLeft whether the run is right-to-left
      */
     void substitute(ShapeBuffer buffer, int[] lookups, int[] masks, boolean rightToLeft)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (gsub == null) {
             return;
         }
@@ -384,7 +384,7 @@ public final class OpenTypeLayout {
      * @param buffer the glyphs, with their advances
      * @throws MediaException.Malformed if a layout table is damaged
      */
-    void position(ShapePlan plan, ShapeBuffer buffer) throws MediaException.LimitExceeded, MediaException.Malformed {
+    void position(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (gpos == null) {
             return;
         }
@@ -761,7 +761,7 @@ public final class OpenTypeLayout {
         /**
          * Applies a substitution lookup over the run.
          */
-        void applySubstitution(ShapePlan.LookupMap map) throws MediaException.LimitExceeded, MediaException.Malformed {
+        void applySubstitution(ShapePlan.LookupMap map) throws MediaException.Malformed, MediaException.LimitExceeded {
             var info = gsub.lookup(map.index());
             if (info == null) {
                 return;
@@ -792,7 +792,7 @@ public final class OpenTypeLayout {
         /**
          * Applies a positioning lookup over the run.
          */
-        void applyPositioning(ShapePlan.LookupMap map) throws MediaException.LimitExceeded, MediaException.Malformed {
+        void applyPositioning(ShapePlan.LookupMap map) throws MediaException.Malformed, MediaException.LimitExceeded {
             var info = gpos.lookup(map.index());
             if (info == null) {
                 return;
@@ -941,8 +941,8 @@ public final class OpenTypeLayout {
             return -1;
         }
 
-        private int substitute(int type, int at, int index) throws MediaException.LimitExceeded,
-                MediaException.Malformed {
+        private int substitute(int type, int at, int index) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             var glyph = buffer.glyphs[index];
             switch (type) {
                 case 1 -> {

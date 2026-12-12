@@ -390,8 +390,8 @@ public final class HeifFile {
      * @param limits the bound of the allocation
      * @return the payload
      * @throws IOException if reading the source fails
-     * @throws MediaException.LimitExceeded if {@code length} exceeds the allocation limit
      * @throws MediaException.Malformed if the source ends before the payload does
+     * @throws MediaException.LimitExceeded if {@code length} exceeds the allocation limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static byte[] readPayload(MediaSource source, long size, String box, long offset, long length,
@@ -1044,7 +1044,7 @@ public final class HeifFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         return readItem(source, item, limits, new Construction());
     }
 
@@ -1094,7 +1094,7 @@ public final class HeifFile {
      * @return the data
      */
     private byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits, Construction construction)
-            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    InterruptedException {
         if (!item.located) {
             throw new MediaException.Malformed("heif: item " + item.id() + " has no location");
@@ -1309,12 +1309,12 @@ public final class HeifFile {
      * @param encoding the {@code content_encoding}, the empty string for none
      * @param limits the bound of the decoded size
      * @return the decoded data
-     * @throws MediaException.Unsupported if the encoding is not none, {@code deflate} or {@code gzip}
      * @throws MediaException.Malformed if the compressed data is corrupt or truncated
+     * @throws MediaException.Unsupported if the encoding is not none, {@code deflate} or {@code gzip}
      * @throws MediaException.LimitExceeded if the decoded data exceeds the limits
      */
     static byte[] decodeContent(byte[] data, String encoding, MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         return switch (encoding.trim().toLowerCase(Locale.ROOT)) {
             case "", "identity" -> data;
             case "deflate" -> {
@@ -1374,7 +1374,7 @@ public final class HeifFile {
      * @return the inflated bytes
      */
     private static byte[] inflate(byte[] data, int offset, int end, boolean raw, MediaLimits limits)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var inflater = new Inflater(raw);
         try {
             inflater.setInput(data, offset, end - offset);

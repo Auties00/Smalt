@@ -28,7 +28,7 @@ public final class AacBlockGenerator {
     private int maxBands;
 
     public AacBlockGenerator(int objectType, int samplingIndex, int frameLength, long seed)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var blocks = new AacRawBlocks(objectType, samplingIndex, frameLength);
         this.objectType = objectType;
         this.longOffsets = blocks.longOffsets();

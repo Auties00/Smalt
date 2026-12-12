@@ -153,7 +153,7 @@ class MatroskaMuxerTest {
     @ParameterizedTest(name = "{0} samples")
     @org.junit.jupiter.params.provider.ValueSource(ints = {1, 1000, 69_999, 70_000, 70_001})
     @DisplayName("ends the segment Duration on the last sample, finer than a millisecond, so no sample is cut")
-    void exactDuration(int samples) throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void exactDuration(int samples) throws IOException, MediaException, InterruptedException {
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(new Rational(1, 44_100))
                 .sampleRate(44_100).layout(ChannelLayout.MONO).build();
         var sink = MediaSink.memory();
@@ -188,8 +188,7 @@ class MatroskaMuxerTest {
     class Description {
         @Test
         @DisplayName("writes language, flags, color and frame rate")
-        void metadata() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-                MediaException.LimitExceeded, InterruptedException {
+        void metadata() throws IOException, MediaException, InterruptedException {
             var input = Fixtures.read(Fixtures.testVideo("webm", 160, 120, 1, List.of("-c:v", "libvpx-vp9", "-deadline", "realtime",
                     "-cpu-used", "8", "-c:a", "libopus")));
             var source = MuxSupport.demux(input);
@@ -426,8 +425,7 @@ class MatroskaMuxerTest {
     @MethodSource("aacTrims")
     @DisplayName("declares the AAC frame as DefaultDuration and trims only a shortened last packet with DiscardPadding")
     void aacDiscardPadding(int coreRate, int outputRate, Rational timeBase, int frameSamples, int lastSamples)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var rate = outputRate == 0 ? coreRate : outputRate;
         var track = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(timeBase)
                 .codecConfig(com.github.auties00.smalt.internal.codec.AudioConfigs.audioSpecificConfig(2, coreRate, 2,

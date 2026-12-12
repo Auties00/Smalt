@@ -614,8 +614,8 @@ final class NalParser extends ElementaryParser {
      * @param end the stream position after the NAL unit
      * @param sink receives the completed packets
      */
-    private void completeUnit(long end, UnitSink sink) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded {
+    private void completeUnit(long end, UnitSink sink) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var base = buffer.position();
         var from = (int) (unitStart - base);
         var to = (int) (end - base);

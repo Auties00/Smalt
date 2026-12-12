@@ -70,7 +70,7 @@ class TiffInksTest {
 
     @Test
     @DisplayName("six 16-bit planar inks with alpha convert through a version 2 profile as Little CMS converts them")
-    void sixInks() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
+    void sixInks() throws IOException, MediaException, InterruptedException {
         var image = TiffDecoder.decode(MediaSource.of(vector("inks6-16a.tif")),
                 ImageDecoderOptions.builder().highBitDepth(true).build());
         var picture = assertInstanceOf(Rgba16Picture.class, image.picture());
@@ -95,7 +95,7 @@ class TiffInksTest {
 
     @Test
     @DisplayName("the conversion equals the channel picture converted through its profile")
-    void channels() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
+    void channels() throws IOException, MediaException, InterruptedException {
         for (var name : List.of("inks5-8.tif", "inks6-16a.tif")) {
             var kept = TiffDecoder.decode(MediaSource.of(vector(name)),
                     ImageDecoderOptions.builder().keepChannels(true).highBitDepth(true).build());

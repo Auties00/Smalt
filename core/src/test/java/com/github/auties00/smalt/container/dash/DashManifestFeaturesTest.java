@@ -63,7 +63,7 @@ class DashManifestFeaturesTest {
 
     /** Reads files joined as one fragmented MP4 file. */
     private static List<Packet> joined(DataReferenceResolver resolver, DemuxerOptions options, List<String> names)
-            throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var parts = names.stream().map(SegmentSource.Part::of).toList();
         try (var source = new SegmentSource(parts, resolver, MediaLimits.DEFAULT);
              var demuxer = new Mp4Demuxer(source, options)) {
@@ -140,7 +140,7 @@ class DashManifestFeaturesTest {
         }
 
         private List<Packet> representation(String name, Set<String> requested) throws IOException,
-                MediaException.Malformed, MediaException, InterruptedException {
+                MediaException, InterruptedException {
             var files = new ArrayList<String>();
             files.add(name + "_init.mp4");
             for (var number = 1; number <= 3; number++) {
@@ -357,7 +357,7 @@ class DashManifestFeaturesTest {
 
         @Test
         @DisplayName("resolves remote periods, adaptation sets and event streams, and removes links to nothing")
-        void xlink() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void xlink() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var files = new LinkedHashMap<String, byte[]>(sample.files());
             // a remote period entity of two periods, the second with a remote adaptation set and a link to nothing

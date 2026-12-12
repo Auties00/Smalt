@@ -29,12 +29,12 @@ public record HeifOverlay(int[] fill, long outputWidth, long outputHeight, long[
      * @param payload the item data
      * @param inputs the number of {@code dimg} references of the item
      * @return the overlay
-     * @throws MediaException.Unsupported if the version is not {@code 0}
      * @throws MediaException.Malformed if the payload is truncated, has trailing bytes or declares
      * an empty canvas
+     * @throws MediaException.Unsupported if the version is not {@code 0}
      */
     public static HeifOverlay parse(byte[] payload, int inputs)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var box = BoxCursor.strict(payload, FourCc.of("iovl"));
         var version = box.u8();
         if (version != 0) {

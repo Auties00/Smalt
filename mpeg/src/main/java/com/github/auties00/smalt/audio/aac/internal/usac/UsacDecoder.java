@@ -156,13 +156,13 @@ public final class UsacDecoder {
      *
      * @param config the USAC configuration
      * @param limits the resource limits
-     * @throws MediaException.Unsupported if the configuration uses a tool this decoder lacks
      * @throws MediaException.Malformed if the elements do not produce the configured channels or the DRC metadata is
      * invalid
+     * @throws MediaException.Unsupported if the configuration uses a tool this decoder lacks
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the limits allow
      */
-    public UsacDecoder(UsacConfig config, MediaLimits limits) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    public UsacDecoder(UsacConfig config, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         this(config, limits, DrcRequest.DEFAULT);
     }
 
@@ -172,13 +172,13 @@ public final class UsacDecoder {
      * @param config the USAC configuration
      * @param limits the resource limits
      * @param request the playback request of the MPEG-D DRC decoder
-     * @throws MediaException.Unsupported if the configuration uses a tool this decoder lacks
      * @throws MediaException.Malformed if the elements do not produce the configured channels or the DRC metadata is
      * invalid
+     * @throws MediaException.Unsupported if the configuration uses a tool this decoder lacks
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the limits allow
      */
     public UsacDecoder(UsacConfig config, MediaLimits limits, DrcRequest request)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         this.config = config;
         this.limits = limits;
         this.coreLength = config.coreFrameLength();
@@ -586,8 +586,8 @@ public final class UsacDecoder {
      *
      * @return whether the element decoded, which leaves the reader at the next element
      */
-    private boolean decodeElement(ElementState element, boolean independent) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed {
+    private boolean decodeElement(ElementState element, boolean independent) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var config = element.config;
         if (config.type() == UsacConfig.EXT) {
             try {
@@ -630,8 +630,8 @@ public final class UsacDecoder {
     /**
      * Conceals every channel of an element and the tools that follow its core coder.
      */
-    private void concealElement(ElementState element) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed {
+    private void concealElement(ElementState element) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         for (var channel : element.channels) {
             core.conceal(channel, element.config);
         }
@@ -647,7 +647,7 @@ public final class UsacDecoder {
      * @return whether the element's data decoded
      */
     private boolean finishElement(ElementState element, boolean independent, boolean ok)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var config = element.config;
         var mps = element.mps;
         if (mps != null && config.stereoConfigIndex() > 1 && config.mps().pseudoLr()) {

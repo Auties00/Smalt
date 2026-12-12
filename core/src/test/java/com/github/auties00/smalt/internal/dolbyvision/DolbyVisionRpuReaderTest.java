@@ -156,7 +156,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("reads dovi_tool's T.35 payloads of real AV1 streams as their regular RPUs")
-    void realAv1() throws IOException, MediaException.Malformed, MediaException {
+    void realAv1() throws IOException, MediaException {
         var payload = Files.readAllBytes(Conformance.vector("dovi-tool-av1-p5-01.bin"));
         var reference = Files.readAllBytes(Conformance.vector("dovi-tool-av1-p5-01-ref.bin"));
         var unescaped = NalUnits.unescape(reference, 4, reference.length - 4);

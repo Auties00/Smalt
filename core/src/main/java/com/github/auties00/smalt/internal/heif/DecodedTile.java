@@ -22,7 +22,7 @@ public interface DecodedTile {
      *
      * @param plane the plane, from 0 to 2
      */
-    byte[] plane8(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    byte[] plane8(int plane) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded;
 
     /**
@@ -30,7 +30,7 @@ public interface DecodedTile {
      *
      * @param plane the plane, from 0 to 2
      */
-    short[] plane16(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    short[] plane16(int plane) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded;
 
     /**
@@ -38,7 +38,7 @@ public interface DecodedTile {
      *
      * @param plane the plane, from 0 to 2
      */
-    int offset(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    int offset(int plane) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded;
 
     /**
@@ -46,7 +46,7 @@ public interface DecodedTile {
      *
      * @param plane the plane, from 0 to 2
      */
-    int stride(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    int stride(int plane) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded;
 
     /**

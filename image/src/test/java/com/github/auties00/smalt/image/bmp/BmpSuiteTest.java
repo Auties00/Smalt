@@ -66,8 +66,7 @@ class BmpSuiteTest {
         return assertInstanceOf(byte[].class, files().get(name), name);
     }
 
-    private static byte[] reference(String name) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    private static byte[] reference(String name) throws IOException, MediaException, InterruptedException {
         var data = file("html/" + name);
         var image = name.endsWith(".jpg") ? JpegDecoder.decode(MediaSource.of(data)) : PngDecoder.decode(MediaSource.of(data));
         return RasterTesting.tight(ImageOps.toRgba(image.picture()));

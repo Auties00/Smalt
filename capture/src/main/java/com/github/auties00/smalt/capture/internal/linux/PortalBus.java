@@ -29,8 +29,7 @@ interface PortalBus extends AutoCloseable {
      * @throws CaptureException if the bus closes the connection or the reply does not arrive in time
      * @throws InterruptedException if the thread is interrupted while it waits for the reply
      */
-    DBusMessage exchange(DBusMessage call, Duration timeout) throws CaptureException.DeviceFailure, CaptureException,
-            InterruptedException;
+    DBusMessage exchange(DBusMessage call, Duration timeout) throws CaptureException, InterruptedException;
 
     /**
      * Sends a method call and waits for its method return.
@@ -92,7 +91,7 @@ interface PortalBus extends AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the signal
      */
     Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout)
-            throws CaptureException.DeviceFailure, CaptureException, InterruptedException;
+            throws CaptureException, InterruptedException;
 
     /**
      * Closes the connection.

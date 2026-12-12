@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ImageIoHeicTest {
     @Test
     @DisplayName("finds the HEIC reader and reads the registry's pixels with alpha")
-    void read() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void read() throws IOException, MediaException, InterruptedException {
         for (var readers : List.of(ImageIO.getImageReadersByFormatName("heic"), ImageIO.getImageReadersBySuffix("heic"),
                 ImageIO.getImageReadersByMIMEType("image/heic"))) {
             assertInstanceOf(SmaltImageReader.class, readers.next());

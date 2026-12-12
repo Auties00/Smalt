@@ -354,7 +354,7 @@ public final class DashDemuxer implements Demuxer {
      * @return its text
      */
     static String fetch(String uri, DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
-            MediaException.Unsupported, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             return text(SourceBytes.readAll(source, options.limits(), false));
         }
@@ -852,8 +852,8 @@ public final class DashDemuxer implements Demuxer {
         }
 
         @Override
-        public DashManifest.Manifest manifest() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature, InterruptedException {
+        public DashManifest.Manifest manifest() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             manifest = DashManifest.parse(text, context.at(now()));
             addEvents(manifest);
             return manifest;

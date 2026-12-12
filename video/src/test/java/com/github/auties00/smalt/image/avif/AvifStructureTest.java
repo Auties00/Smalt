@@ -57,8 +57,8 @@ class AvifStructureTest {
 
     /** Encodes a still with libaom through ffmpeg and takes its item apart. */
     static Coded encode(String filter, int width, int height, String pixelFormat) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
-            MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         var path = Fixtures.ffmpeg("avif", List.of("-f", "lavfi", "-i", "testsrc2=size=128x128:rate=1"),
                 List.of("-frames:v", "1", "-vf", filter + ",format=" + pixelFormat, "-c:v", "libaom-av1",
                         "-still-picture", "1", "-cpu-used", "8", "-crf", "20"));
@@ -71,13 +71,13 @@ class AvifStructureTest {
     }
 
     static Coded tile(int x, int y, String pixelFormat) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         return encode("crop=64:64:" + x + ":" + y, 64, 64, pixelFormat);
     }
 
     static Coded alphaPlane(int width, int height) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         return encode("scale=" + width + ":" + height + ",format=gray,geq=lum='X*4+Y'", width, height, "gray");
     }
@@ -161,8 +161,8 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("reject wrong input counts, non-coded inputs, small tiles and oversized outputs")
-        void hostile() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void hostile() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var coded = tile(0, 0, "yuv420p");
             var wrongCount = new HeifBuilder();
             var t = still(wrongCount, coded);
@@ -236,7 +236,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("divide premultiplied color by its alpha into straight RGBA")
-        void premultiplied() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void premultiplied() throws IOException, MediaException, InterruptedException {
             var color = encode("scale=96:64", 96, 64, "yuv420p");
             var alpha = alphaPlane(96, 64);
             var builder = new HeifBuilder();
@@ -261,8 +261,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("divide premultiplied 10-bit color by its alpha at 16 bits when the depth is kept")
-        void premultipliedHighDepth() throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void premultipliedHighDepth() throws IOException, MediaException, InterruptedException {
             var wide = ImageDecoderOptions.builder().highBitDepth(true).build();
             var color = encode("scale=96:64", 96, 64, "yuv420p10le");
             var alpha = encode("scale=96:64,format=gray,geq=lum='X*2+Y*3'", 96, 64, "gray10le");
@@ -302,7 +301,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("resample an alpha item of another size and ignore one with an unknown URN")
-        void mismatched() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void mismatched() throws IOException, MediaException, InterruptedException {
             var color = encode("scale=96:64", 96, 64, "yuv420p");
             var alpha = alphaPlane(64, 64);
             var builder = new HeifBuilder();
@@ -328,7 +327,7 @@ class AvifStructureTest {
     class Transforms {
         @Test
         @DisplayName("crop on chroma boundaries exactly and outside them into 4:4:4")
-        void crop() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void crop() throws IOException, MediaException, InterruptedException {
             var coded = encode("scale=96:64", 96, 64, "yuv420p");
             var full = AvifReference.Planes.of(decode(coded));
             // A 40x30 aperture centered (offset + 2) samples right and 3 samples down of the image
@@ -383,8 +382,8 @@ class AvifStructureTest {
     class Hostile {
         @Test
         @DisplayName("reject missing primary items, other codecs and unknown essential properties")
-        void unsupported() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void unsupported() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var coded = encode("scale=96:64", 96, 64, "yuv420p");
             var none = new HeifBuilder();
             still(none, coded);
@@ -402,7 +401,7 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("ignore cyclic auxiliary references and thumbnails")
-        void cyclicReferences() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void cyclicReferences() throws IOException, MediaException, InterruptedException {
             var coded = encode("scale=96:64", 96, 64, "yuv420p");
             var builder = new HeifBuilder();
             var image = still(builder, coded);
@@ -414,8 +413,8 @@ class AvifStructureTest {
 
         @Test
         @DisplayName("raise only MediaException for truncated and mutated files, in bounded time")
-        void mutations() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void mutations() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var colors = List.of(tile(0, 0, "yuv420p"), tile(64, 0, "yuv420p"));
             var alpha = alphaPlane(64, 64);
             var builder = new HeifBuilder();

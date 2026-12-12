@@ -216,7 +216,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("decode an embedded PNG file as PngDecoder does, alpha included")
-        void png() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void png() throws IOException, MediaException, InterruptedException {
             var source = BmpEncoderTest.picture(23, 17, 0, 4, true);
             var png = PngEncoder.encode(source);
             var data = file(5, png, 23, 17);
@@ -235,7 +235,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("decode an embedded JPEG file to RGBA as JpegDecoder and the conversion to RGBA do")
-        void jpeg() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void jpeg() throws IOException, MediaException, InterruptedException {
             var source = BmpEncoderTest.picture(31, 9, 12, 5, false);
             var jpeg = JpegEncoder.encode(source, JpegEncoderOptions.ofQuality(90));
             var decoded = decode(file(4, jpeg, 31, 9));
@@ -252,7 +252,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("prefer the embedded file's own profile over the header's, and use the header's otherwise")
-        void profiles() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void profiles() throws IOException, MediaException, InterruptedException {
             var source = BmpEncoderTest.picture(4, 4, 0, 6, false);
             var plain = PngEncoder.encode(source);
             var tagged = PngEncoder.encode(source, PngEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build());
@@ -321,7 +321,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("keep 32-bit CMYK pixels as a CMYK channel picture, or convert them naively")
-        void pixels() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void pixels() throws IOException, MediaException, InterruptedException {
             var data = BmpFiles.of(3, 2, 32).compression(11).pixels(stored32()).bytes();
             var kept = assertInstanceOf(Channel8Picture.class, BmpDecoder.decode(MediaSource.of(data), KEEP).picture());
             assertEquals(PixelLayout.CMYK, kept.layout());
@@ -408,7 +408,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("decode the largest bitmap, or the smallest the size hint accepts, and open every bitmap as a page")
-        void choose() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void choose() throws IOException, MediaException, InterruptedException {
             var small = BmpEncoderTest.picture(8, 4, 0, 1, false);
             var large = BmpEncoderTest.picture(16, 8, 200, 2, false);
             var data = array(BmpEncoder.encode(small), ICON, BmpEncoder.encode(large));
@@ -439,8 +439,7 @@ class BmpVariantsTest {
 
         @Test
         @DisplayName("reject arrays without bitmaps, with chains that loop, or with more bitmaps than the limit")
-        void invalid() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void invalid() throws IOException, MediaException, InterruptedException {
             var icons = array(ICON, ICON);
             var unsupported = assertThrows(MediaException.Unsupported.Feature.class, () -> decode(icons));
             assertEquals("bmp os/2 icon", unsupported.feature());

@@ -49,7 +49,7 @@ class AdjustmentOpsTest {
 
         @Test
         @DisplayName("16-bit inversion and curves are exact")
-        void sixteenBit() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var deep = ImageOps.toSixteenBit(PICTURE);
             var twice = (Rgba16Picture) ImageAdjustments.invert(ImageAdjustments.invert(deep));
             assertArrayEquals(deep.pixels(), twice.pixels());

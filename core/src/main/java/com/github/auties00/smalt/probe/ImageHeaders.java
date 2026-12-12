@@ -92,7 +92,7 @@ final class ImageHeaders {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Header read(MediaSource source, ImageFormat format) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var header = switch (format) {
             case PNG -> png(source);
             case JPEG -> jpeg(source);
@@ -164,7 +164,7 @@ final class ImageHeaders {
      * @return the header
      */
     private static Header png(MediaSource source) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
         var reader = new SourceReader(source, 8192);
         reader.seek(8);
@@ -225,7 +225,7 @@ final class ImageHeaders {
      * @return the header
      */
     private static Header jpeg(MediaSource source) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
         var reader = new SourceReader(source, 8192);
         reader.seek(2);
@@ -371,7 +371,7 @@ final class ImageHeaders {
      * @return the header
      */
     private static Header webp(MediaSource source) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
         var reader = new SourceReader(source, 64 * 1024);
         reader.seek(12);
@@ -655,7 +655,7 @@ final class ImageHeaders {
      * @return the header
      */
     private static Header heif(MediaSource source) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
         var limits = MediaLimits.builder().maxBytes(MAX_BODY).build();
         var file = HeifFile.parse(source, limits, false);

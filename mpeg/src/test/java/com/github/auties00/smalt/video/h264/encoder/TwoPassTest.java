@@ -471,8 +471,8 @@ class TwoPassTest {
 
         @Test
         @DisplayName("convert other picture representations as the encoder does")
-        void rgbInput() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void rgbInput() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var options = base(200_000).build();
             var yuv = EncoderHarness.sequence(64, 48, 12, 4, 2.0);
             var rgb = new ArrayList<Picture>();

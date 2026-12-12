@@ -94,8 +94,7 @@ class AvifConformanceTest {
             "Netflix/avis/Chimera-AV1-10bit-480x270.avif, 480, 270, YUV420, 10, false, NORMAL",
     })
     void summary(String path, int width, int height, ChromaFormat format, int depth, boolean alpha,
-                 Orientation orientation) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+                 Orientation orientation) throws IOException, MediaException, InterruptedException {
         var data = AvifVectors.read(path);
         var info = Images.probe(MediaSource.of(data));
         assertEquals(width, info.width());
@@ -200,7 +199,7 @@ class AvifConformanceTest {
         }
 
         private void assertDisplays(String name, int width, int height, byte[] reference) throws IOException,
-                MediaException, MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
+                MediaException, InterruptedException {
             var image = AvifDecoder.decode(MediaSource.of(AvifVectors.read(LINK_U + name)));
             var shown = ImageOps.toRgba(ImageOps.orient(image.picture(), image.orientation()));
             assertEquals(width, shown.width());
@@ -240,8 +239,7 @@ class AvifConformanceTest {
             "fruits_2layer_thumbsize, fruits_2layer_thumbsize_layer1",
             "abandoned_filmgrain, abandoned_filmgrain_layer1",
     })
-    void layers(String name, String reference) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    void layers(String name, String reference) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var image = AvifDecoder.decode(MediaSource.of(AvifVectors.read("Xiph/" + name + ".avif")));
         var rgba = ImageOps.toRgba(image.picture());
@@ -252,7 +250,7 @@ class AvifConformanceTest {
 
     @Test
     @DisplayName("select the base layer with lsel or a1op exactly as decoding the base layer alone")
-    void layerSelection() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void layerSelection() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = AvifVectors.read("Apple/multilayer_examples/animals_00_multilayer_a1lx.avif");
         var source = MediaSource.of(data);
@@ -295,7 +293,7 @@ class AvifConformanceTest {
     class Sequences {
         @Test
         @DisplayName("play every frame of the color and alpha tracks with their timing")
-        void alphaVideo() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void alphaVideo() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = AvifVectors.path("Netflix/avis/alpha_video.avif");
             var data = AvifVectors.read("Netflix/avis/alpha_video.avif");
@@ -468,7 +466,7 @@ class AvifConformanceTest {
 
     @Test
     @DisplayName("decode a mini box whose size field is 0 (to the end of the file) like the same box with its size")
-    void miniBoxSizeZero() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void miniBoxSizeZero() throws IOException, MediaException, InterruptedException {
         // mini_size_zero.avif is simple_osm_tile_alpha.avif with the mini box's size field set to 0 (ISO/IEC 14496-12
         // 4.2: the box extends to the end of the file); every other byte is the same
         var sized = com.github.auties00.smalt.testkit.Fixtures.read(
@@ -524,8 +522,7 @@ class AvifConformanceTest {
             "abandoned_filmgrain, 0, abandoned_filmgrain_layer0",
     })
     @DisplayName("show every layer a layer selector picks as the Xiph reference of that layer")
-    void everyLayer(String name, int layer, String reference) throws IOException, MediaException.Malformed,
-            MediaException, MediaException.Unsupported, InterruptedException {
+    void everyLayer(String name, int layer, String reference) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = AvifVectors.read("Xiph/" + name + ".avif");
         var source = MediaSource.of(data);

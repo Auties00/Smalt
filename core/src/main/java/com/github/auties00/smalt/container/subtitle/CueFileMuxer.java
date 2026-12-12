@@ -97,7 +97,7 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
 
     @Override
     public void writePacket(Packet packet)
-            throws IOException, MediaException.Unsupported, MediaException.Malformed, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");

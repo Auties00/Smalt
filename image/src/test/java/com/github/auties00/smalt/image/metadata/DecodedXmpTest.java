@@ -239,7 +239,7 @@ class DecodedXmpTest {
 
         @Test
         @DisplayName("read the packet the metadata editor writes, and only before the frames of an animation")
-        void editorAndAnimation() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void editorAndAnimation() throws IOException, MediaException, InterruptedException {
             var edited = ImageMetadataEditor.apply(MetadataSupport.png(), ImageMetadataEdit.keepAll().toBuilder()
                     .xmp(packet("Png")).build());
             assertEquals(packet("Png"), XmpPacket.parse(PngDecoder.decode(MediaSource.of(edited)).xmp().orElseThrow()));

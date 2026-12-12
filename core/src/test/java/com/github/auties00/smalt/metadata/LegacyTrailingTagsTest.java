@@ -127,8 +127,7 @@ class LegacyTrailingTagsTest {
 
         @Test
         @DisplayName("writes a TAG+ block for long fields and a genre without a code, which exiftool reads")
-        void writes(@TempDir Path directory) throws IOException, MediaException, MediaException.Malformed,
-                InterruptedException {
+        void writes(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var file = write(directory, "write.mp3", bare);
             var title = TITLE_HEAD + TITLE_TAIL;

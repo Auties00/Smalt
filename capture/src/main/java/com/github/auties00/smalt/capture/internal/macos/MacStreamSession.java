@@ -423,7 +423,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * @param target the picture to fill
      * @return the filled picture, or {@code null} when the buffer could not be read
      */
-    abstract P readImage(MemorySegment image, P target) throws MediaException.LimitExceeded, MediaException.Unsupported,
+    abstract P readImage(MemorySegment image, P target) throws MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, CaptureException.DeviceFailure;
 
     /**
@@ -597,8 +597,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
     }
 
     @Override
-    public void sampleBuffer(MemorySegment sampleBuffer) throws MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.DeviceFailure {
+    public void sampleBuffer(MemorySegment sampleBuffer) throws MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, CaptureException.DeviceFailure {
         var mapping = clock;
         if (mapping == null || exchange.isClosed() || !carriesFrame(sampleBuffer)) {
             return;

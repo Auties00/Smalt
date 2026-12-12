@@ -61,7 +61,7 @@ class HeifMinimizedImageWriterTest {
      * Returns the content a {@code mif3} file describes, read back through its equivalent items.
      */
     private static MinimizedImageWriter.Content read(byte[] data) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var file = parse(data);
         var source = MediaSource.of(data);
@@ -100,8 +100,8 @@ class HeifMinimizedImageWriterTest {
     @ParameterizedTest
     @ValueSource(strings = {"heif-libheif-simple_osm_tile_alpha.avif", "heif-libheif-simple_osm_tile_meta.avif"})
     @DisplayName("rewrite libheif's mif3 files byte for byte from the items they describe")
-    void rewritesLibheif(String vector) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
+    void rewritesLibheif(String vector) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var data = Fixtures.read(Conformance.vector(vector));
         var written = MinimizedImageWriter.write(read(data)).orElseThrow();
         assertArrayEquals(data, written);
@@ -111,7 +111,7 @@ class HeifMinimizedImageWriterTest {
     @EnumSource(value = ChromaFormat.class, names = {"MONOCHROME", "YUV420", "YUV422", "YUV444"})
     @DisplayName("write the chroma format, bit depth, alpha, ICC profile, Exif and XMP data the reader expands")
     void roundTrip(ChromaFormat format) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var color = format == ChromaFormat.MONOCHROME
                 ? new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.LIMITED, ColorPrimaries.BT2020,

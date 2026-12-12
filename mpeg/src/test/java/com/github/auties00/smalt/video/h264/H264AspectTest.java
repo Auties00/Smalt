@@ -81,7 +81,7 @@ class H264AspectTest {
 
     @Test
     @DisplayName("reports the square samples the encoder's own streams signal")
-    void encoder() throws MediaException.LimitExceeded, MediaException {
+    void encoder() throws MediaException {
         var encoder = new com.github.auties00.smalt.video.h264.encoder.H264Encoder(32, 32,
                 com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions.forFile());
         try (encoder) {

@@ -167,8 +167,8 @@ public final class FileEdits {
      * @throws MediaException.CapacityExceeded if the output does not fit an array
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] apply(byte[] original, EditPlan plan) throws IOException, MediaException.CapacityExceeded,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    public static byte[] apply(byte[] original, EditPlan plan) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (plan.length() > Integer.MAX_VALUE - 16) {
             throw new MediaException.CapacityExceeded("edited file of " + plan.length()
                     + " bytes does not fit an array");

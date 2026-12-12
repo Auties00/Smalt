@@ -45,8 +45,7 @@ class AnamorphicThumbnailsTest {
     /**
      * Rewrites an MP4 without its {@code pasp}, so that only the sequence parameter set signals the ratio.
      */
-    static Path withoutPasp(Path input, Path output) throws IOException, MediaException, MediaException.Malformed,
-            InterruptedException {
+    static Path withoutPasp(Path input, Path output) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(input)));
              var sink = MediaSink.of(output);
              var muxer = new Mp4Muxer(sink)) {

@@ -369,8 +369,8 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("lets an appended ID3v2 tag replace the leading ID3v2 fields, then adds the missing APE and ID3v1 fields")
-        void metadataReplace() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.LimitExceeded, InterruptedException {
+        void metadataReplace() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var metadata = readMetadata(metadataFixture(), Id3v2.Merge.REPLACE, Map.of("TPE1", "Leading artist"));
             assertEquals("Appended title", metadata.get("TIT2"));
             assertEquals("Appended album", metadata.get("TALB"));
@@ -383,8 +383,8 @@ class TagHelpersTest {
 
         @Test
         @DisplayName("lets an appended ID3v2 tag only add missing fields when the main tags are in another format")
-        void metadataFill() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.LimitExceeded, InterruptedException {
+        void metadataFill() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var leading = new LinkedHashMap<String, String>();
             leading.put("TPE1", "Leading artist");
             leading.put("TIT2", "Vorbis");

@@ -51,8 +51,8 @@ public final class FrameDecoder {
      * @param limits the resource bounds checked before allocating
      * @return the payload bytes
      * @throws IOException if reading the source fails
-     * @throws MediaException.LimitExceeded if the payload exceeds {@code limits}
      * @throws MediaException.Malformed     if the input ends early
+     * @throws MediaException.LimitExceeded if the payload exceeds {@code limits}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] read(SourceReader in, WebpParser.ChunkRef ref, MediaLimits limits) throws IOException,

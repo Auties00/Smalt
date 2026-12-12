@@ -82,7 +82,7 @@ class CencPassthroughTest {
      * Copies every track of a protected file into a fragmented or a progressive file, keeping the encryption.
      */
     private static Path copy(Path input, boolean fragmented, String name) throws IOException, MediaException,
-            MediaException.Malformed, Exception, InterruptedException {
+            Exception, InterruptedException {
         var output = Scratch.directory("cenc-passthrough").resolve(name + (fragmented ? "-frag" : "-prog") + ".mp4");
         try (var source = MediaSource.of(input); var demuxer = new Mp4Demuxer(source, KEEP);
              var sink = MediaSink.of(output)) {
@@ -265,7 +265,7 @@ class CencPassthroughTest {
      * Encrypts a clip with the fragmented muxer, every sample protected.
      */
     private static Path encrypted(com.github.auties00.smalt.container.mp4.CommonEncryption.Scheme scheme)
-            throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var clear = com.github.auties00.smalt.testkit.Fixtures.testVideo("mp4", 320, 192, 2, List.of("-c:v", "libx264",
                 "-profile:v", "high", "-bf", "2", "-c:a", "aac", "-b:a", "96k"));
         var output = Scratch.directory("cenc-passthrough").resolve("source-" + scheme + ".mp4");
@@ -367,7 +367,7 @@ class CencPassthroughTest {
 
     @Test
     @DisplayName("rejects encryption set too late and a sample of another scheme")
-    void rejects() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void rejects() throws IOException, MediaException, InterruptedException {
         var input = read(Conformance.vector("chromium-bear-640x360-v_frag-cbcs.mp4"));
         var track = input.tracks().getFirst();
         var encryption = input.encryption().get(track.id());

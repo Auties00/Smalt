@@ -384,8 +384,8 @@ class SampleAspectContainersTest {
         @ParameterizedTest(name = "ProRes sar {0} scan {1}")
         @CsvSource({"16/11, BOTTOM_FIELD_FIRST", "8/9, TOP_FIELD_FIRST_SEPARATED", "1/1, PROGRESSIVE"})
         @DisplayName("write the declared ratio and scan into a QuickTime Motion-JPEG entry")
-        void quickTime(String sar, String scan, @TempDir Path directory) throws IOException, MediaException.Malformed,
-                MediaException.Unsupported, MediaException.LimitExceeded, MediaException, InterruptedException {
+        void quickTime(String sar, String scan, @TempDir Path directory) throws IOException, MediaException,
+                InterruptedException {
             var mjpeg = demux(Fixtures.ffmpeg("mov", List.of("-f", "lavfi", "-i",
                     "testsrc2=size=176x144:rate=25:duration=0.2"), List.of("-c:v", "mjpeg")));
             var builder = mjpeg.video().toBuilder().noSampleAspectRatio().noInterlacing();

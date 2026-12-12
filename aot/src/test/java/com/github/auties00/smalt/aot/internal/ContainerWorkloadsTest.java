@@ -24,8 +24,7 @@ class ContainerWorkloadsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ContainerFormat.class, names = {"AIFF", "CAF"})
     @DisplayName("a PCM file is detected as its format and demuxes to the samples it was written with")
-    void pcm(ContainerFormat format) throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void pcm(ContainerFormat format) throws IOException, MediaException, InterruptedException {
         var tracks = ContainerWorkloads.pcm(Codec.PCM_S16BE, true);
         var file = ContainerWorkloads.write(format, tracks);
         assertEquals(format, Containers.detect(MediaSource.of(file)).orElseThrow());

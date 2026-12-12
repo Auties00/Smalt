@@ -3065,8 +3065,8 @@ public final class H264DecoderEngine {
      * @param nalType the {@code nal_unit_type}
      * @param nalRefIdc the {@code nal_ref_idc}
      */
-    private void handleSlice(int size, int nalType, int nalRefIdc) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded {
+    private void handleSlice(int size, int nalType, int nalRefIdc) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var slice = header;

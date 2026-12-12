@@ -117,7 +117,7 @@ final class SmartCrop {
      * @return the region
      */
     static Region find(Picture picture, int aspectWidth, int aspectHeight, SmartCropStrategy strategy)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var scale = Math.min((double) width / aspectWidth, (double) height / aspectHeight);

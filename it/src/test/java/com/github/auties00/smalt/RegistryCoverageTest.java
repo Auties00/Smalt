@@ -111,8 +111,8 @@ class RegistryCoverageTest {
     class ImageEncoding {
         @Test
         @DisplayName("produces the bytes of each format's encoder, through byte arrays and sinks")
-        void bitIdentical() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded, InterruptedException {
+        void bitIdentical() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var picture = picture();
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(85));
             assertArrayEquals(jpeg, Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.ofQuality(85)));
@@ -136,7 +136,7 @@ class RegistryCoverageTest {
 
         @Test
         @DisplayName("codes lossless JPEG in RGB, which decodes to the same pixels")
-        void losslessJpeg() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void losslessJpeg() throws IOException, MediaException, InterruptedException {
             var picture = picture();
             var jpeg = Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.lossless());
             assertArrayEquals(JpegEncoder.encode(picture, JpegEncoderOptions.ofLossless()), jpeg);

@@ -136,7 +136,7 @@ class BmpMetadataTest {
 
     @Test
     @DisplayName("reads the embedded profile and nothing else")
-    void read() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void read() throws IOException, MediaException, InterruptedException {
         var profile = ColorProfile.adobeRgb();
         var bmp = BmpEncoder.encode(picture(5, 5, 0, 7), BmpEncoderOptions.builder().colorProfile(profile).build());
         var metadata = ImageMetadata.read(bmp);
@@ -153,7 +153,7 @@ class BmpMetadataTest {
 
     @Test
     @DisplayName("leaves out an old profile stored between the color table and the pixels")
-    void profileBeforePixels() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void profileBeforePixels() throws IOException, MediaException, InterruptedException {
         var picture = picture(9, 4, 0, 8);
         var bmp = BmpEncoder.encode(picture, BmpEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build());
         var icc = ColorProfile.adobeRgb().toByteArray();
@@ -176,7 +176,7 @@ class BmpMetadataTest {
 
     @Test
     @DisplayName("rejects metadata other than a profile, and profiles in bitmap arrays and OS/2 compressions")
-    void unsupported() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void unsupported() throws IOException, MediaException, InterruptedException {
         var bmp = BmpEncoder.encode(picture(4, 4, 0, 9));
         assertThrows(MediaException.Unsupported.class, () -> ImageMetadataEditor.apply(bmp,
                 ImageMetadataEdit.builder().exif(ExifData.EMPTY).orientation(Orientation.values()[1]).build()));

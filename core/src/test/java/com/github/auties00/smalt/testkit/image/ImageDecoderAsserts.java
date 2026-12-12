@@ -211,7 +211,7 @@ public final class ImageDecoderAsserts {
             String reference;
             try {
                 reference = flow(counting);
-            } catch (RuntimeException failure) {
+            } catch (IOException | MediaException | RuntimeException failure) {
                 throw new AssertionFailedError("the reference decode of " + name + " failed: " + failure, failure);
             }
             var reads = counting.reads();
@@ -343,7 +343,7 @@ public final class ImageDecoderAsserts {
                 body.run();
             } catch (AssertionFailedError | MultipleFailuresError failure) {
                 failures.add(failure);
-            } catch (IOException | RuntimeException | StackOverflowError failure) {
+            } catch (IOException | MediaException | RuntimeException | StackOverflowError failure) {
                 failures.add(new AssertionFailedError(behavior + ": " + failure, failure));
             }
         }

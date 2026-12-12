@@ -111,7 +111,7 @@ public final class IcoPageWriter implements PageWriter {
      * @param metadata the options holding its profile and orientation
      */
     private void add(Picture picture, ImageEncoderOptions metadata)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded
             {
         if (finished) {
             throw new IllegalStateException("the icon file is finished");

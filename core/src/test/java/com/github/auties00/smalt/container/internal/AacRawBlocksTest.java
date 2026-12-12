@@ -42,7 +42,7 @@ class AacRawBlocksTest {
     @MethodSource("configurations")
     @DisplayName("measures random blocks of every element and coding tool, with garbage after them")
     void randomBlocks(int objectType, int samplingIndex, int frameLength)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var generator = new AacBlockGenerator(objectType, samplingIndex, frameLength, 31L * objectType + samplingIndex + frameLength);
         var walker = new AacRawBlocks(objectType, samplingIndex, frameLength);
         var random = new SplittableRandom(samplingIndex);
@@ -58,7 +58,7 @@ class AacRawBlocksTest {
 
     @Test
     @DisplayName("measures a stream of concatenated blocks block by block")
-    void stream() throws MediaException.Unsupported.Feature, MediaException.Malformed {
+    void stream() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var generator = new AacBlockGenerator(AacRawBlocks.AOT_LC, 3, 1024, 7);
         var walker = new AacRawBlocks(AacRawBlocks.AOT_LC, 3, 1024);
         var lengths = new ArrayList<Integer>();
@@ -79,7 +79,7 @@ class AacRawBlocksTest {
     @ParameterizedTest(name = "codebook {0}")
     @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
     @DisplayName("walks every codeword of every spectrum codebook")
-    void codebooks(int codebook) throws MediaException.Unsupported.Feature, MediaException.Malformed {
+    void codebooks(int codebook) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         for (var samplingIndex : new int[]{3, 11}) {
             var block = new AacBlockGenerator(AacRawBlocks.AOT_LC, samplingIndex, 1024, codebook).sweep(codebook);
             assertEquals(block.length, new AacRawBlocks(AacRawBlocks.AOT_LC, samplingIndex, 1024)
@@ -89,7 +89,7 @@ class AacRawBlocksTest {
 
     @Test
     @DisplayName("reports every proper prefix of a block as truncated")
-    void prefixes() throws MediaException.Unsupported.Feature, MediaException.Malformed {
+    void prefixes() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var generator = new AacBlockGenerator(AacRawBlocks.AOT_MAIN, 4, 1024, 99);
         var walker = new AacRawBlocks(AacRawBlocks.AOT_MAIN, 4, 1024);
         for (var trial = 0; trial < 20; trial++) {
@@ -122,7 +122,7 @@ class AacRawBlocksTest {
 
     @Test
     @DisplayName("rejects invalid syntax")
-    void malformed() throws MediaException.Unsupported.Feature, MediaException.Malformed {
+    void malformed() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var lc = new AacRawBlocks(AacRawBlocks.AOT_LC, 3, 1024);
         var reserved = bits(writer -> {
             writer.write(0, 3);
@@ -195,7 +195,7 @@ class AacRawBlocksTest {
 
     @Test
     @DisplayName("measures the shortest blocks and reports zeros as no block")
-    void edges() throws MediaException.Unsupported.Feature, MediaException.Malformed {
+    void edges() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var walker = new AacRawBlocks(AacRawBlocks.AOT_LC, 3, 1024);
         assertEquals(1, walker.measure(new byte[]{(byte) 0xE0}, 0, 1));
         assertEquals(-1, walker.measure(new byte[0], 0, 0));

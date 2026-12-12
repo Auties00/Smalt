@@ -330,7 +330,7 @@ final class Mp4KeyedMetadata {
      * without items and other children
      */
     byte[] rebuild(byte[] data, Mp4Boxes.Box meta, Map<String, List<String>> values, boolean keepOpaque,
-            MediaLimits limits) throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
+            MediaLimits limits) throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var wanted = new LinkedHashMap<String, Map.Entry<String, List<String>>>();
         for (var entry : values.entrySet()) {
             wanted.put(entry.getKey().toLowerCase(Locale.ROOT), entry);

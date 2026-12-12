@@ -104,8 +104,7 @@ public interface AudioBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
-            throws CaptureException.Unsupported, CaptureException.DeviceUnavailable, CaptureException.DeviceFailure,
-                   CaptureException, InterruptedException;
+            throws CaptureException, InterruptedException;
 
     /**
      * Opens an output device.
@@ -117,8 +116,7 @@ public interface AudioBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
-            throws CaptureException.Unsupported, CaptureException.DeviceUnavailable, CaptureException.DeviceFailure,
-                   CaptureException, InterruptedException;
+            throws CaptureException, InterruptedException;
 
     /**
      * Opens the loopback of an output device.
@@ -130,8 +128,7 @@ public interface AudioBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options)
-            throws CaptureException.Unsupported, CaptureException.AccessDenied, CaptureException.DeviceUnavailable,
-                   CaptureException.DeviceFailure, CaptureException, InterruptedException;
+            throws CaptureException, InterruptedException;
 
     /**
      * Opens the loopback of a process tree, or of every process but that tree.
@@ -145,8 +142,7 @@ public interface AudioBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options)
-            throws CaptureException.Unsupported, CaptureException.DeviceUnavailable, CaptureException.AccessDenied,
-                   CaptureException.DeviceFailure, CaptureException, InterruptedException;
+            throws CaptureException, InterruptedException;
 
     /**
      * Reads the master volume of a device.
@@ -157,7 +153,7 @@ public interface AudioBackend {
      * @throws CaptureException if the device is gone or the request fails
      * @throws CaptureException.Unsupported if the device has no volume control
      */
-    float volume(AudioDevice device) throws CaptureException.Unsupported, CaptureException;
+    float volume(AudioDevice device) throws CaptureException;
 
     /**
      * Sets the master volume of a device, keeping the balance of its channels.
@@ -167,7 +163,7 @@ public interface AudioBackend {
      * @throws CaptureException if the device is gone or the request fails
      * @throws CaptureException.Unsupported if the device has no volume control
      */
-    void setVolume(AudioDevice device, float volume) throws CaptureException.Unsupported, CaptureException;
+    void setVolume(AudioDevice device, float volume) throws CaptureException;
 
     /**
      * Reads whether a device is muted.
@@ -177,7 +173,7 @@ public interface AudioBackend {
      * @throws CaptureException if the device is gone or the request fails
      * @throws CaptureException.Unsupported if the device has no mute control
      */
-    boolean muted(AudioDevice device) throws CaptureException.Unsupported, CaptureException;
+    boolean muted(AudioDevice device) throws CaptureException;
 
     /**
      * Mutes or unmutes a device.
@@ -187,7 +183,7 @@ public interface AudioBackend {
      * @throws CaptureException if the device is gone or the request fails
      * @throws CaptureException.Unsupported if the device has no mute control
      */
-    void setMuted(AudioDevice device, boolean muted) throws CaptureException.Unsupported, CaptureException;
+    void setMuted(AudioDevice device, boolean muted) throws CaptureException;
 
     /**
      * Starts reporting device changes.
@@ -196,7 +192,7 @@ public interface AudioBackend {
      * @return the watch, whose {@link DeviceWatch#close()} stops the reports
      * @throws CaptureException if the platform's notifications cannot be started
      */
-    DeviceWatch watch(Consumer<AudioDeviceEvent> sink) throws CaptureException.DeviceFailure, CaptureException;
+    DeviceWatch watch(Consumer<AudioDeviceEvent> sink) throws CaptureException;
 
     /**
      * Returns the backend of the running operating system, created on first use.

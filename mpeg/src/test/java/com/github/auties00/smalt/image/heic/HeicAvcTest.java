@@ -133,8 +133,7 @@ class HeicAvcTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuv420p", "yuv422p", "yuv444p", "gray", "yuv420p10le", "yuv422p10le", "yuv444p10le"})
         @DisplayName("an x264 item decodes to ffmpeg's picture at its depth and in its chroma format")
-        void x264(String pixelFormat) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void x264(String pixelFormat) throws IOException, MediaException, InterruptedException {
             var avc = HeicAvcTest.x264("crop=96:80:16:8", 96, 80, pixelFormat, 1, "");
             var builder = avci();
             builder.primary(still(builder, avc, 0));
@@ -221,8 +220,7 @@ class HeicAvcTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuv420p", "yuv420p10le"})
         @DisplayName("a grid of AVC tiles decoded in parallel")
-        void grid(String pixelFormat) throws IOException, MediaException.Malformed, MediaException,
-                InterruptedException {
+        void grid(String pixelFormat) throws IOException, MediaException, InterruptedException {
             var tiles = List.of(tile(0, 0, pixelFormat), tile(64, 0, pixelFormat), tile(0, 64, pixelFormat),
                     tile(64, 64, pixelFormat));
             var builder = avci();

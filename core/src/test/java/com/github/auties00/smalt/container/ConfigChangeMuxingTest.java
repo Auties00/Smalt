@@ -249,7 +249,7 @@ class ConfigChangeMuxingTest {
 
         @Test
         @DisplayName("announces the change again after a seek, even when the probe already met it")
-        void transportStreamSeek() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void transportStreamSeek() throws IOException, MediaException, InterruptedException {
             // the video's first key frame comes after the audio change, so the probe reads past it
             var sink = MediaSink.memory();
             try (var muxer = new TsMuxer(sink)) {

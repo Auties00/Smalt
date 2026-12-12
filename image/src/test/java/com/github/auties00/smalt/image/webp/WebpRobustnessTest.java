@@ -43,8 +43,7 @@ class WebpRobustnessTest {
 
     static final Map<String, LongAdder> OUTCOMES = new ConcurrentHashMap<>();
 
-    static byte[] input(String name) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-            MediaException {
+    static byte[] input(String name) throws IOException, MediaException {
         return switch (name) {
             case "animation" -> {
                 var encoder = new WebpAnimationEncoder(40, 30, WebpAnimationEncoderOptions.lossless());
@@ -170,8 +169,7 @@ class WebpRobustnessTest {
             "lossless_vec_2_13.webp", "alpha_color_cache.webp", "alpha_no_compression.webp", "one_color_no_palette.webp",
             "animation", "extended"})
     @DisplayName("mutants either decode or fail with a MediaException, promptly")
-    void mutants(String name) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-            MediaException {
+    void mutants(String name) throws IOException, MediaException {
         var source = input(name);
         exercise(source);
         var random = new Random(name.hashCode());
