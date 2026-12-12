@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.dash.DashDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxerOptions;
 import com.github.auties00.smalt.container.hls.HlsVariant;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.subtitle.ClosedCaptions;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -176,7 +177,7 @@ class PackagerSignallingTest {
 
     @Test
     @DisplayName("drop the date ranges a live window no longer reaches, and reject what date ranges cannot carry")
-    void liveDateRanges() throws IOException, InterruptedException {
+    void liveDateRanges() throws IOException, MediaException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 8);
         var directory = Presentations.directory("signalling-dateranges-live");
         var output = new Presentations.Recording(directory, (name, bytes) -> {
@@ -205,7 +206,7 @@ class PackagerSignallingTest {
 
     @Test
     @DisplayName("preload the segment key with EXT-X-SESSION-KEY and list the session data")
-    void sessionKeyAndData() throws IOException, InterruptedException {
+    void sessionKeyAndData() throws IOException, MediaException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 4);
         var directory = Presentations.directory("signalling-session");
         var encryption = PackagingEncryption.forAes128(KEY, "key.bin").toBuilder().keyFileName("key.bin").build();

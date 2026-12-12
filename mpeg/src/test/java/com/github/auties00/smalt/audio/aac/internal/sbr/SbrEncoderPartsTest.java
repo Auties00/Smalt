@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.aac.internal.sbr;
 
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -217,7 +218,7 @@ class SbrEncoderPartsTest {
         @ParameterizedTest(name = "{0} slots")
         @ValueSource(ints = {16, 15})
         @DisplayName("every grid the encoder builds parses back to the same borders, resolutions and noise borders")
-        void parsesBack(int timeSlots) {
+        void parsesBack(int timeSlots) throws MediaException.Malformed {
             var grid = new SbrGrid();
             var parsed = new SbrFrameData();
             for (var start = 0; start <= 3; start++) {

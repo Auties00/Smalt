@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -68,7 +69,7 @@ class DjpegConformanceTest {
     @MethodSource("cases")
     @DisplayName("matches djpeg -dct int bit for bit")
     void matchesDjpeg(String file, String layout, String mode, int restart, int scaleShift, String md5)
-            throws IOException {
+            throws IOException, MediaException {
         assertEquals(md5, md5(DjpegEmulator.decode(resource(file), scaleShift)));
     }
 
@@ -76,7 +77,7 @@ class DjpegConformanceTest {
     @MethodSource("cases")
     @DisplayName("the public decoder output upsampled like libjpeg matches djpeg at full size")
     void publicDecoder(String file, String layout, String mode, int restart, int scaleShift, String md5)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         if (scaleShift != 0) {
             return;
         }

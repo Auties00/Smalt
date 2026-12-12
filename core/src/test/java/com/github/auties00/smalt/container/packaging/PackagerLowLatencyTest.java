@@ -68,7 +68,7 @@ class PackagerLowLatencyTest {
     }
 
     private static PackagingResult pack(PackageOutput output, PackagingOptions options, Path input) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var source = MediaSource.of(input)) {
             return Packager.pack(List.of(Rendition.of("v", source)), output, options);
         }
@@ -114,7 +114,7 @@ class PackagerLowLatencyTest {
     @ParameterizedTest(name = "byte ranges: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("write Low-Latency HLS playlists after every part, whose hints name the next part")
-    void hls(boolean byteRanges) throws IOException, InterruptedException {
+    void hls(boolean byteRanges) throws IOException, MediaException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 4);
         var directory = Presentations.directory("ll-hls-" + byteRanges);
         var output = recording(directory);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -23,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FrameEncoderTest {
     static List<byte[]> encode(List<YuvPicture> pictures, int width, int height, int qindex, int lf, int cdef,
-                               int tilesLog2, List<byte[]> recons) {
+                               int tilesLog2, List<byte[]> recons) throws MediaException.LimitExceeded {
         var fe = new FrameEncoder(width, height, ColorInfo.BT601_LIMITED, 8, MediaLimits.DEFAULT);
         var units = new ArrayList<byte[]>();
         for (var i = 0; i < pictures.size(); i++) {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.simd.Simd;
@@ -59,47 +60,51 @@ public class ImageEffectsBenchmark {
     }
 
     @Benchmark
-    public Picture blurExact2() {
+    public Picture blurExact2() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageFilters.gaussianBlur(photo, 2, BlurMethod.EXACT);
     }
 
     @Benchmark
-    public Picture blurBox2() {
+    public Picture blurBox2() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageFilters.gaussianBlur(photo, 2, BlurMethod.BOX);
     }
 
     @Benchmark
-    public Picture blurBox10() {
+    public Picture blurBox10() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageFilters.gaussianBlur(photo, 10, BlurMethod.BOX);
     }
 
     @Benchmark
-    public Picture rotateBicubic12() {
+    public Picture rotateBicubic12() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageOps.rotate(photo, 12, Interpolation.BICUBIC, RotationCanvas.EXPAND, 0xFFFFFFFF);
     }
 
     @Benchmark
-    public Picture rotateBilinear12() {
+    public Picture rotateBilinear12() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageOps.rotate(photo, 12, Interpolation.BILINEAR, RotationCanvas.EXPAND, 0xFFFFFFFF);
     }
 
     @Benchmark
-    public Picture resizeSharpen() {
+    public Picture resizeSharpen() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageFilters.unsharpMask(ImageOps.resize(photo, 1600, 1200, ResizeFilter.LANCZOS3), 1, 0.8, 2, BlurMethod.BOX);
     }
 
     @Benchmark
-    public Picture watermark() {
+    public Picture watermark() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageCompositing.watermark(photo, mark, WatermarkOptions.defaults());
     }
 
     @Benchmark
-    public Picture sepia() {
+    public Picture sepia() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageAdjustments.sepia(photo);
     }
 
     @Benchmark
-    public Picture median3() {
+    public Picture median3() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageFilters.median(photo, 1);
     }
 }

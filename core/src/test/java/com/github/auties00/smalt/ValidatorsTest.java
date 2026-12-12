@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.mp4.FragmentedMp4MuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -66,7 +67,9 @@ class ValidatorsTest {
         return new byte[]{0x21, 0x00, 0x49, (byte) 0x90, 0x02, 0x19, 0x00, 0x23, (byte) 0x80};
     }
 
-    private static void write(Muxer muxer, int frames) throws IOException, InterruptedException {
+    private static void write(Muxer muxer, int frames) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         try (muxer) {
             muxer.addTrack(aac());
             for (var frame = 0; frame < frames; frame++) {
@@ -524,7 +527,9 @@ class ValidatorsTest {
 
     /** Writes the segments of a segmenting muxer into a directory and returns their descriptions in order. */
     private static List<Segment> segments(Path directory, Function<com.github.auties00.smalt.container.SegmentSink,
-            Muxer> factory, String mediaExtension) throws IOException, InterruptedException {
+            Muxer> factory, String mediaExtension) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         if (Files.isDirectory(directory)) {
             try (var files = Files.list(directory)) {
                 for (var file : files.toList()) {
@@ -556,7 +561,9 @@ class ValidatorsTest {
     @DisplayName("HLS presentations")
     class Hls {
         /** Writes a master and a media playlist over the segments and returns the master playlist. */
-        private Path presentation(Path directory, boolean fmp4) throws IOException, InterruptedException {
+        private Path presentation(Path directory, boolean fmp4) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                InterruptedException {
             var segments = fmp4
                     ? segments(directory, sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.cmaf()
                     .toBuilder().fragmentMicros(1_000_000).build()), ".m4s")
@@ -592,7 +599,8 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("accept playlists over Smalt's fMP4 and transport stream segments")
-        void accepts() throws IOException, InterruptedException {
+        void accepts() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             Validators.assertValidHls(presentation(OUTPUT.resolve("hls-fmp4"), true));
             Validators.assertValidHls(presentation(OUTPUT.resolve("hls-ts"), false));
         }
@@ -614,7 +622,8 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a low BANDWIDTH, a wrong CODECS, a long segment, a missing ENDLIST and an old version")
-        void rules() throws IOException, InterruptedException {
+        void rules() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var master = presentation(OUTPUT.resolve("hls-rules"), true);
             assertRejects(master, "master.m3u8", "(?<!-)BANDWIDTH=\\d+", "BANDWIDTH=1",
                     "is below the peak segment bit rate");
@@ -628,7 +637,8 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a segment whose fragment timeline does not continue the previous one")
-        void timeline() throws IOException, InterruptedException {
+        void timeline() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var master = presentation(OUTPUT.resolve("hls-timeline"), true);
             var segment = master.resolveSibling("seg-2.m4s");
             byte[] data;
@@ -647,7 +657,8 @@ class ValidatorsTest {
     class Dash {
         /** Writes an MPD over the fMP4 segments and returns it. */
         private Path presentation(Path directory, String bandwidthOverride, String codecs, long firstDurationDelta)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                       MediaException.CapacityExceeded, InterruptedException {
             var segments = segments(directory, sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.cmaf()
                     .toBuilder().fragmentMicros(1_000_000).build()), ".m4s");
             var timeline = new StringBuilder();
@@ -696,14 +707,16 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("accept a manifest over Smalt's CMAF segments")
-        void accepts() throws IOException, InterruptedException {
+        void accepts() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             Validators.assertValidDash(presentation(OUTPUT.resolve("dash"), null, "mp4a.40.2", 0));
         }
 
         @Test
         @DisplayName("reject a schema violation, a wrong codecs, a timeline that disagrees with the fragments, a missing"
                 + " segment and a bandwidth the segments cannot be delivered at")
-        void rules() throws IOException, InterruptedException {
+        void rules() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var schema = assertThrows(AssertionFailedError.class, () -> Validators.assertValidDash(
                     presentation(OUTPUT.resolve("dash-schema"), "fast", "mp4a.40.2", 0)));
             assertTrue(schema.getMessage().contains("(schema)"), schema.getMessage());
@@ -727,7 +740,8 @@ class ValidatorsTest {
     @DisplayName("subtitle, trick-play and live presentations")
     class Streaming {
         /** Writes one of the test kit's packaged presentations into a fresh directory and returns its manifest. */
-        private Path presentation(String name, String directory) throws IOException, InterruptedException {
+        private Path presentation(String name, String directory) throws IOException, MediaException,
+                InterruptedException {
             var target = OUTPUT.resolve(directory);
             if (Files.isDirectory(target)) {
                 try (var stale = Files.list(target)) {
@@ -758,7 +772,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("accept the packager's subtitle, I-frame, trick-play and live presentations")
-        void accepts() throws IOException, InterruptedException {
+        void accepts() throws IOException, MediaException, InterruptedException {
             for (var name : List.of("hls-ts", "hls-cmaf", "hls-iframes", "hls-cmaf-iframes", "dash-template",
                     "dash-live")) {
                 var manifest = presentation(name, "streaming-" + name);
@@ -772,7 +786,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject WebVTT segments on the wrong timeline, and a spanning cue that is not repeated")
-        void webVtt() throws IOException, InterruptedException {
+        void webVtt() throws IOException, MediaException, InterruptedException {
             var shifted = presentation("hls-ts", "streaming-vtt-map");
             try (var segments = Files.list(shifted.getParent())) {
                 for (var file : segments.filter(path -> path.toString().endsWith(".vtt")).toList()) {
@@ -788,7 +802,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject an I-frame range that does not start at a key frame")
-        void iFrames() throws IOException, InterruptedException {
+        void iFrames() throws IOException, MediaException, InterruptedException {
             var master = presentation("hls-ts", "streaming-iframes");
             var playlist = master.resolveSibling("clip_iframes.m3u8");
             var text = text(playlist);
@@ -803,7 +817,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject an event that removed segments, program dates that skip, and a live window too short")
-        void live() throws IOException, InterruptedException {
+        void live() throws IOException, MediaException, InterruptedException {
             var master = presentation("hls-ts", "streaming-event");
             var media = master.resolveSibling("clip.m3u8");
             replace(media, "#EXT-X-PLAYLIST-TYPE:VOD", "#EXT-X-PLAYLIST-TYPE:EVENT");
@@ -832,7 +846,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a dynamic manifest without its times, and a trick-play set that names no video set")
-        void dash() throws IOException, InterruptedException {
+        void dash() throws IOException, MediaException, InterruptedException {
             var live = presentation("dash-live", "streaming-dynamic");
             var text = text(live);
             writeText(live, text.replaceFirst(" availabilityStartTime=\"[^\"]+\"", ""));

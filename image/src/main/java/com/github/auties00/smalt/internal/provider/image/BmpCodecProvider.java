@@ -65,8 +65,8 @@ public final class BmpCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+                   MediaException.LimitExceeded, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = EncodeMetadata.upright(prepared.picture(), options);
         if (options.isLossless()) {

@@ -75,7 +75,7 @@ class JpegLosslessImagesTest {
 
     @Test
     @DisplayName("rejects a floating-point picture unless its samples are exactly 8-bit ones")
-    void floatingPoint() throws IOException, InterruptedException {
+    void floatingPoint() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var exact = ChannelFloatPicture.allocate(13, 7, PixelLayout.RGB);
         var random = new Random(5);
         for (var i = 0; i < exact.pixels().length; i++) {
@@ -105,7 +105,8 @@ class JpegLosslessImagesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("pictures")
     @DisplayName("decodes to every sample of the picture")
-    void exact(String name, Picture picture) throws IOException, InterruptedException {
+    void exact(String name, Picture picture) throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var jpeg = Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.lossless());
         var decoded = JpegDecoder.decode(MediaSource.of(jpeg), EXACT).picture();
         assertEquals(picture.width(), decoded.width(), name);

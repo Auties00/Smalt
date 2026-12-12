@@ -1,10 +1,12 @@
 package com.github.auties00.smalt.video.av1.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import org.junit.jupiter.api.DisplayName;
@@ -129,7 +131,7 @@ class Av1Dav1dDataTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("the MD5 of every output picture equals dav1d's")
-    void matchesDav1d(Stream5 stream) throws IOException, InterruptedException {
+    void matchesDav1d(Stream5 stream) throws IOException, MediaException, Exception, InterruptedException {
         var file = Conformance.vector(stream.vector());
         var context = new Av1Context(MediaLimits.DEFAULT);
         context.allLayers(true);
@@ -211,8 +213,8 @@ class Av1Dav1dDataTest {
      * configuration goes to the context), the length-delimited units of an Annex B stream, or the units of a
      * low-overhead OBU stream, each starting at a temporal delimiter.
      */
-    static List<byte[]> temporalUnits(Path file, boolean annexB, Av1Context context) throws IOException,
-            InterruptedException {
+    static List<byte[]> temporalUnits(Path file, boolean annexB, Av1Context context) throws IOException, MediaException,
+            Exception, InterruptedException {
         byte[] data;
         data = Files.readAllBytes(file);
         var units = new ArrayList<byte[]>();
@@ -261,7 +263,7 @@ class Av1Dav1dDataTest {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(data))) {
             var track = (VideoTrack) demuxer.tracks().stream().filter(VideoTrack.class::isInstance).findFirst()
                     .orElseThrow();
-            track.codecConfig().ifPresent(context::decodeConfig);
+            Throwing.ifPresent(track.codecConfig(), context::decodeConfig);
             for (Packet packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 if (packet.trackId() == track.id()) {
                     units.add(packet.data());

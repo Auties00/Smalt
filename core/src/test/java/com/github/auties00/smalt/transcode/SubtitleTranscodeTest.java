@@ -49,7 +49,8 @@ class SubtitleTranscodeTest {
             SubtitleCue.of(2_500_000, 4_000_000, "Three\nfour"),
             SubtitleCue.of(5_000_000, 6_000_000, "<b>Five</b>"));
 
-    private static byte[] srt(List<SubtitleCue> cues) throws IOException, InterruptedException {
+    private static byte[] srt(List<SubtitleCue> cues) throws IOException, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         Subtitles.write(cues, SubtitleMarkup.SUBRIP, ContainerFormat.SUBRIP, sink);
         return sink.toByteArray();
@@ -68,7 +69,8 @@ class SubtitleTranscodeTest {
                 "-map", "0:s:0", "-f", "srt", "-"));
     }
 
-    private static List<SubtitleCue> cues(byte[] file, int trackId) throws IOException, InterruptedException {
+    private static List<SubtitleCue> cues(byte[] file, int trackId) throws IOException, MediaException,
+            InterruptedException {
         var options = SubtitleReaderOptions.builder().markup(SubtitleMarkup.SUBRIP).build();
         return Subtitles.read(MediaSource.of(file), trackId < 0 ? options : options.toBuilder().trackId(trackId)
                 .build());

@@ -104,7 +104,7 @@ class AiffDemuxerTest {
 
     @Test
     @DisplayName("reads the sound data of a file source in blocks that never reach the frames past the COMM count")
-    void blockReads() throws IOException, InterruptedException {
+    void blockReads() throws IOException, MediaException, InterruptedException {
         var sound = new byte[1_000_000];
         new java.util.SplittableRandom(9).nextBytes(sound);
         var frames = 200_000;
@@ -131,7 +131,7 @@ class AiffDemuxerTest {
         @ParameterizedTest(name = "{0} Hz")
         @CsvSource({"8000, 8000", "44100, 44100", "48000, 48000", "192000, 192000", "22254.545454, 22255", "11025, 11025", "1, 1"})
         @DisplayName("reads 80-bit extended sample rates, rounding to the nearest hertz")
-        void sampleRates(double rate, int expected) throws IOException, InterruptedException {
+        void sampleRates(double rate, int expected) throws IOException, MediaException, InterruptedException {
             var bytes = aiff(false, null, 1, 1, 16, extended(rate), new byte[2], 10);
             try (var demuxer = new AiffDemuxer(MediaSource.of(bytes))) {
                 assertEquals(expected, ((AudioTrack) demuxer.tracks().getFirst()).sampleRate());
@@ -161,7 +161,7 @@ class AiffDemuxerTest {
 
         @Test
         @DisplayName("collects NAME, AUTH and ANNO text chunks")
-        void metadata() throws IOException, InterruptedException {
+        void metadata() throws IOException, MediaException, InterruptedException {
             var bytes = aiff(false, null, 1, 1, 16, extended(8000), new byte[2], 10,
                     chunk("NAME", "Name".getBytes(StandardCharsets.US_ASCII)),
                     chunk("AUTH", "Someone".getBytes(StandardCharsets.US_ASCII)),
@@ -177,7 +177,7 @@ class AiffDemuxerTest {
         @CsvSource({"twos, PCM_S16BE", "sowt, PCM_S16LE", "in24, PCM_S24BE", "in32, PCM_S32BE", "fl32, PCM_F32BE",
                 "FL64, PCM_F64BE", "ulaw, PCM_MULAW", "ALAW, PCM_ALAW", "'raw ', PCM_U8"})
         @DisplayName("maps AIFF-C compression types to PCM codecs")
-        void compression(String type, Codec codec) throws IOException, InterruptedException {
+        void compression(String type, Codec codec) throws IOException, MediaException, InterruptedException {
             var bytes = aiff(true, type, 1, 1, 16, extended(8000), new byte[8], 16);
             try (var demuxer = new AiffDemuxer(MediaSource.of(bytes))) {
                 assertEquals(codec, demuxer.tracks().getFirst().codec());
@@ -216,7 +216,7 @@ class AiffDemuxerTest {
                 "MAC6, MACE6, 2, 2, 6"})
         @DisplayName("reads compressed AIFF-C types as whole frames that the COMM count counts")
         void compressedFrames(String type, Codec codec, int channels, int frameBytes, int frameSamples)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var frames = 300;
             var sound = new byte[frames * frameBytes];
             for (var i = 0; i < sound.length; i++) {

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -172,7 +173,7 @@ class AmrContainersTest {
         return sink.toByteArray();
     }
 
-    private static List<Packet> readAll(byte[] file) throws IOException, InterruptedException {
+    private static List<Packet> readAll(byte[] file) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<Packet>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {

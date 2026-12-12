@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio;
 
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -37,7 +38,9 @@ class AudioGapDifferentialTest {
     private static final int RATE = 8000;
 
     /** Packets of 100 ms each, given as their start in milliseconds, every sample a function of its index. */
-    static byte[] matroska(int channels, long... starts) throws IOException, InterruptedException {
+    static byte[] matroska(int channels, long... starts) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var layout = ChannelLayout.defaultFor(channels);
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.MILLISECONDS)
                 .sampleRate(RATE).layout(layout).bitsPerSample(16).build();
@@ -61,7 +64,7 @@ class AudioGapDifferentialTest {
         return sink.toByteArray();
     }
 
-    static short[] smalt(byte[] data) throws IOException, InterruptedException {
+    static short[] smalt(byte[] data) throws IOException, MediaException, InterruptedException {
         var out = new ArrayList<Short>();
         try (var reader = AudioReader.open(MediaSource.of(data),
                 AudioReaderOptions.builder().sampleFormat(SampleFormat.INTEGER).build())) {
@@ -95,7 +98,7 @@ class AudioGapDifferentialTest {
     @ValueSource(strings = {"0,100,200,450,550,1550,1650", "0,100,1200", "0,100,200,300,700,800,1050,1150,1250",
             "0,100,200,300,400,500,600"})
     @DisplayName("fills gaps above 100 ms as ffmpeg does")
-    void matches(String starts) throws IOException, InterruptedException {
+    void matches(String starts) throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var values = java.util.Arrays.stream(starts.split(",")).mapToLong(Long::parseLong).toArray();
         for (var channels : new int[]{1, 2}) {

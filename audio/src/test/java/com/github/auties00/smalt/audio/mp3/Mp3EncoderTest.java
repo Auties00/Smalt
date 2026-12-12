@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -390,7 +391,7 @@ class Mp3EncoderTest {
             assertTrue(Math.abs(peak - length / 3) <= 2, "impulse at " + peak + " instead of " + length / 3);
         }
 
-        private float[] decodeMp4(byte[] file) throws IOException, InterruptedException {
+        private float[] decodeMp4(byte[] file) throws IOException, MediaException, InterruptedException {
             try (var reader = com.github.auties00.smalt.audio.AudioReader.open(MediaSource.of(file))) {
                 var out = new java.util.ArrayList<Float>();
                 AudioBuffer buffer;
@@ -513,7 +514,7 @@ class Mp3EncoderTest {
     class Registry {
         @Test
         @DisplayName("AudioEncoders creates an MP3 encoder at the nearest Layer III rate and bitrate")
-        void nearest() {
+        void nearest() throws MediaException.Unsupported {
             assertTrue(AudioEncoders.isSupported(Codec.MP3));
             var encoder = AudioEncoders.create(Codec.MP3, AudioEncoderOptions.of(96000, ChannelLayout.STEREO)
                     .toBuilder().bitrate(130_000).build());

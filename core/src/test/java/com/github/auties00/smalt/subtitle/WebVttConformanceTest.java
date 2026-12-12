@@ -41,7 +41,7 @@ class WebVttConformanceTest {
         return Files.readString(Conformance.vector(name), StandardCharsets.UTF_8);
     }
 
-    private static List<SubtitleCue> parse(String text) throws IOException, InterruptedException {
+    private static List<SubtitleCue> parse(String text) throws IOException, MediaException, InterruptedException {
         return Subtitles.read(MediaSource.of(text.getBytes(StandardCharsets.UTF_8)),
                 SubtitleReaderOptions.builder().sourceMarkup().build());
     }
@@ -53,7 +53,7 @@ class WebVttConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("builds the cues the test's assertions describe")
-    void file(String name) throws IOException, InterruptedException {
+    void file(String name) throws IOException, MediaException, InterruptedException {
         var test = read(name);
         var separator = test.indexOf("\n===\n");
         assertTrue(separator > 0, name);
@@ -181,7 +181,7 @@ class WebVttConformanceTest {
             "wpt-webvtt-cue-text-text.dat", "wpt-webvtt-cue-text-timestamps.dat",
             "wpt-webvtt-cue-text-tree-building.dat"})
     @DisplayName("parses cue text to the text nodes of the expected tree")
-    void cueText(String name) throws IOException, InterruptedException {
+    void cueText(String name) throws IOException, MediaException, InterruptedException {
         var tests = read(name).split("(?m)^#data\\n");
         var count = 0;
         for (var test : tests) {
@@ -223,7 +223,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("reads the cues of the region tests (header-regions.html, regions-edge-case.html)")
-    void regions() throws IOException, InterruptedException {
+    void regions() throws IOException, MediaException, InterruptedException {
         for (var test : List.of(new String[]{"wpt-webvtt-header-regions", "10"},
                 new String[]{"wpt-webvtt-regions-edge-case", "4"})) {
             var html = read(test[0] + ".html");
@@ -233,7 +233,7 @@ class WebVttConformanceTest {
     }
 
     /** Returns the region of each cue of a file, in cue order. */
-    private static List<WebVttRegion> cueRegions(String vtt) {
+    private static List<WebVttRegion> cueRegions(String vtt) throws MediaException.Malformed {
         var document = WebVttText.parse(vtt);
         var regions = new ArrayList<WebVttRegion>();
         for (var cue : document.cues()) {
@@ -287,7 +287,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("parses the regions of header-regions.html, whose cues give the expected region as JSON")
-    void headerRegions() throws IOException {
+    void headerRegions() throws IOException, MediaException.Malformed {
         var html = read("wpt-webvtt-header-regions.html");
         var defaults = new HashMap<String, String>();
         var entry = Pattern.compile("\\n\\s*(\\w+): ([0-9.]+|'')").matcher(html.substring(html.indexOf("regionDefaults"),
@@ -322,7 +322,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("parses the regions of regions-edge-case.html")
-    void regionsEdgeCase() throws IOException {
+    void regionsEdgeCase() throws IOException, MediaException.Malformed {
         var html = read("wpt-webvtt-regions-edge-case.html");
         var regions = cueRegions(read("wpt-webvtt-regions-edge-case.vtt"));
         var checked = 0;
@@ -342,7 +342,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("parses the region identifiers, lines and scroll of regions-id, regions-lines and regions-scroll")
-    void regionSettings() throws IOException {
+    void regionSettings() throws IOException, MediaException.Malformed {
         var id = test("wpt-webvtt-regions-id.test");
         var idRegions = cueRegions(id[1]);
         var lines = Pattern.compile("assert_equals\\(region(\\d)\\.lines, (\\d+)\\)").matcher(id[0]);
@@ -380,7 +380,7 @@ class WebVttConformanceTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"regionanchor", "viewportanchor"})
     @DisplayName("parses the anchors of regions-regionanchor and regions-viewportanchor")
-    void regionAnchors(String setting) throws IOException {
+    void regionAnchors(String setting) throws IOException, MediaException.Malformed {
         var region = setting.equals("regionanchor");
         var property = region ? "regionAnchor" : "viewportAnchor";
         var test = test("wpt-webvtt-regions-" + setting + ".test");
@@ -402,7 +402,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("assigns the regions of settings-region and regions-old to their cues")
-    void cueRegionSettings() throws IOException {
+    void cueRegionSettings() throws IOException, MediaException.Malformed {
         var test = test("wpt-webvtt-settings-region.test");
         var regions = cueRegions(test[1]);
         // valid_regions names the regions of the first two cues (and null); the loop after it expects no region

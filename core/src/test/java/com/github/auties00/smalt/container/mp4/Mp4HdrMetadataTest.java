@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -50,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MP4 HDR metadata")
 class Mp4HdrMetadataTest {
-    private static ContainerProbe.Demuxed hevc() throws IOException, InterruptedException {
+    private static ContainerProbe.Demuxed hevc() throws IOException, MediaException, InterruptedException {
         return MuxSupport.demux(Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 1, List.of("-c:v", "libx265",
                 "-x265-params", "log-level=none:keyint=10:bframes=3:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc",
                 "-pix_fmt", "yuv420p10le", "-c:a", "aac"))));

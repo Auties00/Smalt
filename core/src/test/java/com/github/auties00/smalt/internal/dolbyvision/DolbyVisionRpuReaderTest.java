@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.dolbyvision;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -91,7 +92,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("finds an HEVC RPU in Annex B and in length-prefixed access units")
-    void hevc() {
+    void hevc() throws MediaException {
         var nal = rpus().hevcNal();
         assertCurves(new DolbyVisionRpuReader(Codec.HEVC, null).read(annexB(nal)), 3);
         assertCurves(new DolbyVisionRpuReader(Codec.HEVC, null).read(DolbyVisionRpus.appendNal(new byte[0], nal)), 3);
@@ -136,7 +137,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("reads what dovi_tool's generator writes, in both framings: the identity curves and IPT-PQ-c2 matrices")
-    void generated() {
+    void generated() throws MediaException {
         var hevc = new DolbyVisionRpuReader(Codec.HEVC, null).read(annexB(HexFormat.of().parseHex(GENERATED_NAL)));
         assertNotNull(hevc);
         assertEquals(5, hevc.profile());
@@ -155,7 +156,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("reads dovi_tool's T.35 payloads of real AV1 streams as their regular RPUs")
-    void realAv1() throws IOException {
+    void realAv1() throws IOException, MediaException.Malformed, MediaException {
         var payload = Files.readAllBytes(Conformance.vector("dovi-tool-av1-p5-01.bin"));
         var reference = Files.readAllBytes(Conformance.vector("dovi-tool-av1-p5-01-ref.bin"));
         var unescaped = NalUnits.unescape(reference, 4, reference.length - 4);
@@ -169,7 +170,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("notes an enhancement layer NAL unit, and only that one")
-    void enhancementLayer() {
+    void enhancementLayer() throws MediaException {
         var reader = new DolbyVisionRpuReader(Codec.HEVC, null);
         reader.read(annexB(rpus().hevcNal()));
         assertFalse(reader.enhancementLayer());
@@ -179,7 +180,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("finds the last valid RPU of an access unit")
-    void last() {
+    void last() throws MediaException {
         var first = DolbyVisionRpus.of(Kind.PROFILE_8);
         var unit = join(annexB(first.hevcNal()), annexB(rpus().hevcNal()));
         assertEquals(5, new DolbyVisionRpuReader(Codec.HEVC, null).read(unit).profile());
@@ -187,7 +188,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("reads a video parameter set's layer count")
-    void layers() {
+    void layers() throws MediaException {
         var single = new DolbyVisionRpuReader(Codec.HEVC, null);
         single.read(annexB(new byte[]{0x40, 0x01, 0x0C, 0x01, (byte) 0xFF}));
         assertFalse(single.layered());
@@ -198,7 +199,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("finds an AV1 RPU in a metadata OBU, with its T.35 and EMDF wrapping removed")
-    void av1() {
+    void av1() throws MediaException {
         var obu = rpus().av1Obu();
         var delimiter = new byte[]{0x12, 0x00};
         var frame = new byte[]{0x32, 0x03, 1, 2, 3};
@@ -208,7 +209,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("reads an EMDF payload size of two groups")
-    void largePayload() {
+    void largePayload() throws MediaException {
         var large = DolbyVisionRpus.of(Kind.PROFILE_5).mapping(DolbyVisionReconstructionTest.reference(curves(9))).iptPqC2();
         assertTrue(large.rpu().length > 257);
         assertCurves(new DolbyVisionRpuReader(Codec.AV1, null).read(large.av1Obu()), 9);
@@ -216,7 +217,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("takes the OBU header extension and an OBU without a size field")
-    void obuForms() {
+    void obuForms() throws MediaException {
         var payload = rpus().av1Metadata();
         var sized = rpus().av1Obu();
         var extended = sized.clone();
@@ -234,7 +235,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("ignores other metadata: another type, country, provider or EMDF header")
-    void otherMetadata() {
+    void otherMetadata() throws MediaException {
         var sizeBytes = rpus().av1Obu().length - rpus().av1Metadata().length;
         for (var position : new int[]{0, 1, 2, 3, 5, 8, 9, 10, 11}) {
             var obu = rpus().av1Obu();
@@ -245,7 +246,7 @@ class DolbyVisionRpuReaderTest {
 
     @Test
     @DisplayName("reads every truncation and every damaged byte as no RPU or a parsed one, never failing")
-    void damage() {
+    void damage() throws MediaException {
         var obu = rpus().av1Obu();
         var nal = annexB(rpus().hevcNal());
         for (var length = 0; length < obu.length; length++) {

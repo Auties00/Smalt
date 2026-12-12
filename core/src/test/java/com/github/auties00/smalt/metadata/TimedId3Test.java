@@ -74,7 +74,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("decodes the ID3 track of a transport stream at the packet times ffprobe reads")
-    void transportStream() throws IOException, InterruptedException {
+    void transportStream() throws IOException, MediaException, InterruptedException {
         var file = Conformance.vector("fate-mpegts-id3.ts");
         var probed = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "packet=pts", "-of", "csv=p=0", file.toString())), StandardCharsets.UTF_8)
@@ -104,7 +104,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("decodes private frames by owner as ffprobe reads them")
-    void privateFrames() throws IOException {
+    void privateFrames() throws IOException, MediaException {
         var file = Conformance.vector("fate-id3v2-id3v2_priv.mp3");
         var expected = ffprobeTags(file);
         var sample = TimedId3.parse(leadingTag(Fixtures.read(file)));
@@ -124,7 +124,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("decodes the text and user-defined text frames ffmpeg writes in ID3v2.3 and ID3v2.4")
-    void textFrames() throws IOException {
+    void textFrames() throws IOException, MediaException {
         for (var version : List.of("3", "4")) {
             var file = Fixtures.tone("mp3", 440, 44_100, 1, 0.2, List.of("-c:a", "libmp3lame", "-id3v2_version",
                     version, "-metadata", "title=Live Ünïcode", "-metadata", "artist=Smalt",
@@ -140,7 +140,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("reads the HLS transport stream timestamp: the low 33 bits of the eight-byte private data")
-    void transportStreamTimestamp() {
+    void transportStreamTimestamp() throws MediaException {
         var tag = tag(privFrame(TimedId3.TRANSPORT_STREAM_TIMESTAMP_OWNER,
                 new byte[]{0, 0, 0, 1, 0x23, 0x45, 0x67, (byte) 0x89}));
         assertEquals(0x1_2345_6789L, TimedId3.parse(tag).transportStreamTimestamp().orElseThrow());
@@ -154,7 +154,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("decodes several tags of one sample back to back, ignoring the padding after them")
-    void severalTags() {
+    void severalTags() throws MediaException {
         var first = tag(textFrame("TIT2", "First"));
         var second = tag(privFrame("com.example.owner", new byte[]{9, 8}));
         var sample = new ByteArrayOutputStream();
@@ -169,7 +169,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("rejects a sample that does not start with an ID3v2 tag, and survives truncated ones")
-    void robustness() {
+    void robustness() throws MediaException {
         assertThrows(MediaException.Malformed.class, () -> TimedId3.parse(new byte[0]));
         assertThrows(MediaException.Malformed.class, () -> TimedId3.parse("not an ID3 tag".getBytes(
                 StandardCharsets.US_ASCII)));

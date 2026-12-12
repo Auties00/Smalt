@@ -313,8 +313,7 @@ public final class IcoEncoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private static void write(List<Entry> entries, boolean cursor, IcoEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
         if (entries.size() > 0xFFFF) {
             throw new IllegalArgumentException("an icon file holds at most 65535 entries");
         }
@@ -333,7 +332,7 @@ public final class IcoEncoder {
                     : options.encoding();
             depths[index] = 32;
             images.add(switch (encoding) {
-                case PNG -> PngEncoder.encode(picture, PngEncoderOptions.defaults());
+                case PNG -> png(picture);
                 case BMP_24 -> {
                     depths[index] = 24;
                     yield bitmap24(picture);
@@ -372,6 +371,20 @@ public final class IcoEncoder {
         sink.write(header);
         for (var image : images) {
             sink.write(image);
+        }
+    }
+
+    /**
+     * Encodes an entry as a PNG datastream.
+     *
+     * @param picture the pixels, at most 256 by 256
+     * @return the datastream
+     */
+    private static byte[] png(RgbaPicture picture) throws MediaException.CapacityExceeded {
+        try {
+            return PngEncoder.encode(picture, PngEncoderOptions.defaults());
+        } catch (MediaException.Unsupported | MediaException.LimitExceeded exception) {
+            throw new AssertionError("an RGBA picture without a color profile is written to PNG as it is", exception);
         }
     }
 

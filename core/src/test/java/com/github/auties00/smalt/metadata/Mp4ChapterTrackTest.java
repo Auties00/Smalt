@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4MuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -168,7 +169,8 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.metadata.Mp4ChapterTrackTest#files")
         @DisplayName("writes a chapter track that Smalt and ffprobe read without the chpl box")
-        void writesTrack(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+        void writesTrack(Case container, @TempDir Path directory) throws IOException, MediaException,
+                InterruptedException {
             var file = TagFixtures.copy(container.file(), directory);
             var before = TagFixtures.packetHash(file);
             TagEditor.write(file, tags(CHAPTERS));
@@ -204,7 +206,8 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.metadata.Mp4ChapterTrackTest#files")
         @DisplayName("replaces the chapter track in the space of the old one and removes it with the chapters")
-        void replacesTrack(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+        void replacesTrack(Case container, @TempDir Path directory) throws IOException, MediaException,
+                InterruptedException {
             var file = TagFixtures.copy(container.file(), directory);
             var before = TagFixtures.packetHash(file);
             var originalBoxes = Mp4Atoms.top(Fixtures.read(file)).size();
@@ -234,7 +237,8 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.metadata.Mp4ChapterTrackTest#files")
         @DisplayName("keeps the chapter track byte for byte while the chapters do not change")
-        void keepsTrack(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+        void keepsTrack(Case container, @TempDir Path directory) throws IOException, MediaException,
+                InterruptedException {
             var file = TagFixtures.copy(container.file(), directory);
             TagEditor.write(file, tags(CHAPTERS));
             var first = Fixtures.read(file);
@@ -250,7 +254,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("starts a late first chapter with an empty edit")
-        void lateFirstChapter(@TempDir Path directory) throws IOException, InterruptedException {
+        void lateFirstChapter(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             var chapters = List.of(Chapter.of(500_000, 1_200_000, "Late"), Chapter.of(1_200_000, 1_800_000, "Later"));
             TagEditor.write(file, tags(chapters));
@@ -267,7 +271,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("keeps chapter titles longer than chpl holds, untitled chapters and microsecond starts")
-        void titlesAndPrecision(@TempDir Path directory) throws IOException, InterruptedException {
+        void titlesAndPrecision(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             var longTitle = "\u00E9".repeat(400);
             var chapters = List.of(Chapter.of(0, 333_333, longTitle), Chapter.of(333_333, 1_000_001, null),
@@ -290,7 +294,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("reads more chapters than chpl holds from the chapter track and keeps them on rewrite")
-        void manyChapters(@TempDir Path directory) throws IOException, InterruptedException {
+        void manyChapters(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             var chapters = manyChapterList();
             TagEditor.write(file, tags(chapters));
@@ -308,7 +312,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("replaces an empty chap reference instead of adding a second one")
-        void emptyReference() throws IOException, InterruptedException {
+        void emptyReference() throws IOException, MediaException, InterruptedException {
             var data = TagEditor.write(Fixtures.read(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac"))),
                     tags(CHAPTERS), TagWriteOptions.defaults());
             var audio = Mp4Atoms.all(data, "moov/trak").stream()
@@ -331,7 +335,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("reads chpl when a full box disagrees with the chapter track")
-        void disagreeingTrack(@TempDir Path directory) throws IOException, InterruptedException {
+        void disagreeingTrack(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             var chapters = manyChapterList();
             TagEditor.write(file, tags(chapters));
@@ -353,7 +357,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("places the chapter samples before moov and gives them a 64-bit offset only when needed")
-        void layout(@TempDir Path directory) throws IOException, InterruptedException {
+        void layout(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             TagEditor.write(file, tags(CHAPTERS));
             var data = Fixtures.read(file);
@@ -374,7 +378,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("edits damaged files with chapter tracks without failing other than with MediaException")
-        void robustness() throws IOException, InterruptedException {
+        void robustness() throws IOException, MediaException, InterruptedException {
             var base = MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac"));
             var edited = TagEditor.write(Fixtures.read(base), tags(CHAPTERS), TagWriteOptions.defaults());
             var random = new Random(7);
@@ -577,7 +581,7 @@ class Mp4ChapterTrackTest {
             return durations;
         }
 
-        static long durationMicros(byte[] data) throws IOException, InterruptedException {
+        static long durationMicros(byte[] data) throws IOException, MediaException, InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(data))) {
                 return demuxer.durationMicros();
             }
@@ -816,7 +820,7 @@ class Mp4ChapterTrackTest {
 
     @Test
     @DisplayName("reads the chapter track of a 5-hour LibriVox audiobook as ffprobe does, cover art left out")
-    void audiobook() throws IOException, InterruptedException {
+    void audiobook() throws IOException, MediaException, InterruptedException {
         var file = com.github.auties00.smalt.testkit.Conformance.vector("librivox-MobyDickOrTheWhalePart1_librivox.m4b");
         var tags = TagEditor.read(file);
         var expected = TagFixtures.ffprobeChapters(file);

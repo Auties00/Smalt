@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -68,13 +69,14 @@ class HdrProfileEditTest {
         return types;
     }
 
-    static ColorProfile decoded(byte[] file) throws IOException, InterruptedException {
+    static ColorProfile decoded(byte[] file) throws IOException, MediaException, InterruptedException {
         return Images.decode(MediaSource.of(file), ImageDecoderOptions.defaults()).colorProfile().orElseThrow();
     }
 
     @Test
     @DisplayName("JPEG, WebP and TIFF files take the ICC form, which decodes back as high dynamic range")
-    void iccFormats() throws IOException, InterruptedException {
+    void iccFormats() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var hlg = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED,
                 ColorPrimaries.BT2020, TransferCharacteristics.HLG));
         var edit = ImageMetadataEdit.builder().colorProfile(hlg).build();
@@ -90,7 +92,7 @@ class HdrProfileEditTest {
 
     @Test
     @DisplayName("a PNG takes cICP, mDCV, cLLI and iCCP, keeping the mastering metadata")
-    void png() throws IOException, InterruptedException {
+    void png() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var hdr = ColorProfile.of(pqColor());
         var edited = ImageMetadataEditor.apply(PngEncoder.encode(picture(false)),
                 ImageMetadataEdit.builder().colorProfile(hdr).build());
@@ -104,7 +106,7 @@ class HdrProfileEditTest {
 
     @Test
     @DisplayName("a grayscale PNG takes the cICP chunks without the RGB iCCP")
-    void grayPng() throws IOException, InterruptedException {
+    void grayPng() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var original = PngEncoder.encode(picture(true));
         assertEquals(0, original[25]);
         var edited = ImageMetadataEditor.apply(original,
@@ -116,7 +118,7 @@ class HdrProfileEditTest {
 
     @Test
     @DisplayName("replacing the profile of an HDR PNG removes its cICP, mDCV and cLLI chunks")
-    void replacesCicp() throws IOException, InterruptedException {
+    void replacesCicp() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var hdr = PngEncoder.encode(picture(false), PngEncoderOptions.builder().colorProfile(ColorProfile.of(pqColor()))
                 .build());
         assertTrue(types(hdr).contains("cICP"));

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxerOptions;
@@ -284,7 +285,7 @@ class HrdTest {
 
     @Test
     @DisplayName("a constant bitrate stream with filler decodes in ffmpeg to exactly the encoder's reconstruction")
-    void bitExact() throws IOException {
+    void bitExact() throws IOException, MediaException.LimitExceeded {
         var options = cbr(200_000).packetFormat(H264PacketFormat.LENGTH_PREFIXED).build();
         var pictures = clip(WIDTH, HEIGHT);
         var packets = new ArrayList<Packet>();
@@ -490,7 +491,7 @@ class HrdTest {
 
         @Test
         @DisplayName("the bitrate is fixed")
-        void fixedBitrate() {
+        void fixedBitrate() throws MediaException.LimitExceeded {
             try (var encoder = new H264Encoder(WIDTH, HEIGHT, cbr(300_000).build())) {
                 assertThrows(IllegalStateException.class, () -> encoder.setTargetBitrate(200_000));
             }
@@ -498,7 +499,7 @@ class HrdTest {
 
         @Test
         @DisplayName("bitrates and buffers round down to what the syntax represents")
-        void rounding() {
+        void rounding() throws MediaException.LimitExceeded {
             var options = cbr(300_050).bufferSize(Duration.ofMillis(777)).build();
             var config = new H264Setup(WIDTH, HEIGHT, options).resolved();
             assertEquals(300_032, config.bitrate());

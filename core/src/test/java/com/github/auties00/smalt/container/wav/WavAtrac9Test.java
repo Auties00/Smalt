@@ -89,7 +89,7 @@ class WavAtrac9Test {
     record Read(AudioTrack track, List<Packet> packets) {
     }
 
-    static Read demux(byte[] file) throws IOException, InterruptedException {
+    static Read demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             return new Read(track, AudioPipeline.packets(demuxer, track.id()));
@@ -101,7 +101,7 @@ class WavAtrac9Test {
     class Wave {
         @Test
         @DisplayName("reads the configuration, encoder delay, sample count, layout and superframes")
-        void reads() throws IOException, InterruptedException {
+        void reads() throws IOException, MediaException, InterruptedException {
             var data = superframes(5, 1536, 1);
             var file = at9(CONFIG, 2, 48000, 3, 1536, 1024, 4000, 256, data);
             var read = demux(file);
@@ -123,7 +123,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("takes the superframe size from the configuration, not the block alignment")
-        void blockAlignment() throws IOException, InterruptedException {
+        void blockAlignment() throws IOException, MediaException, InterruptedException {
             var data = superframes(3, 1536, 2);
             var file = at9(CONFIG, 2, 48000, 3, 1536, 1024, 3000, 0, data);
             // a wrong nBlockAlign, which some files carry
@@ -134,7 +134,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("takes the sampling rate and channels from the configuration, not the format's fields")
-        void formatFields() throws IOException, InterruptedException {
+        void formatFields() throws IOException, MediaException, InterruptedException {
             var data = superframes(2, 1536, 8);
             var read = demux(at9(CONFIG, 1, 44100, 4, 1536, 1024, 2048, 0, data));
             assertEquals(48000, read.track().sampleRate());
@@ -144,7 +144,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("seeks to the superframe holding the target sample")
-        void seek() throws IOException, InterruptedException {
+        void seek() throws IOException, MediaException, InterruptedException {
             var data = superframes(5, 1536, 9);
             var file = at9(CONFIG, 2, 48000, 3, 1536, 1024, 5000, 0, data);
             try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
@@ -162,7 +162,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("keeps a truncated last superframe and counts the data without a fact chunk")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException, InterruptedException {
             var data = superframes(3, 1536, 3);
             var file = at9(config(2, 0, 100, 0), 1, 16000, 4, 100, 128, -1, 0, Arrays.copyOf(data, 250));
             var read = demux(file);

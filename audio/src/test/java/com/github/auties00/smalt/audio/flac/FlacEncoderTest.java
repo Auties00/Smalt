@@ -10,6 +10,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.FlacFrameHeader;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -481,7 +482,8 @@ class FlacEncoderTest {
         }
 
         private static void muxFinal(String container, MediaSink sink, FlacEncoding.Encoded encoded)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                       MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
             try (var muxer = container.equals("ogg") ? new com.github.auties00.smalt.container.ogg.OggMuxer(sink)
                     : new MatroskaMuxer(sink)) {
                 muxer.addTrack(FlacEncoding.track(encoded.initialConfig(), 48_000));
@@ -629,7 +631,7 @@ class FlacEncoderTest {
     class Api {
         @Test
         @DisplayName("the registry creates a FLAC encoder from the codec-independent options")
-        void registry() {
+        void registry() throws MediaException.Unsupported {
             assertTrue(AudioEncoders.isSupported(Codec.FLAC));
             try (var encoder = AudioEncoders.create(Codec.FLAC, AudioEncoderOptions.of(48_000, ChannelLayout.MONO))) {
                 assertInstanceOf(FlacEncoder.class, encoder);

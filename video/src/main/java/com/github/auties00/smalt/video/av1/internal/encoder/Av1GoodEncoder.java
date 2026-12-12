@@ -534,6 +534,10 @@ public final class Av1GoodEncoder implements Av1Engine {
         var seq = sequenceHeader(width, height, format);
         this.latestSeq = seq;
         this.frame = new FrameEncoder(width, height, format.superresDenominator(), seq, limits);
+        if (screenContent != Av1ScreenContent.NEVER) {
+            // the key frames may search intra block copy, which indexes the whole picture
+            IntraBcHash.checkLimits(width, height, limits);
+        }
         frame.timing(format.timing());
         this.limits = limits;
         Arrays.fill(slotDisplay, -1);
@@ -577,6 +581,9 @@ public final class Av1GoodEncoder implements Av1Engine {
      */
     public void resize(int width, int height) throws MediaException.LimitExceeded {
         Av1PicturePool.checkLimits(limits, width, height, latestSeq.layout);
+        if (screenContent != Av1ScreenContent.NEVER) {
+            IntraBcHash.checkLimits(width, height, limits);
+        }
         if (width > latestSeq.maxWidth || height > latestSeq.maxHeight) {
             latestSeq = sequenceHeader(Math.max(width, latestSeq.maxWidth), Math.max(height, latestSeq.maxHeight),
                     format);
@@ -641,8 +648,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param forceKey whether the frame must be a key frame
      * @param output the receiver of the coded temporal units
      */
-    public void encode(Picture picture, long pts, long duration, boolean forceKey, Consumer<Unit> output)
-            throws MediaException.LimitExceeded {
+    public void encode(Picture picture, long pts, long duration, boolean forceKey, Consumer<Unit> output) {
         encode(picture, pts, duration, forceKey, null, output);
     }
 
@@ -661,7 +667,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @throws IllegalArgumentException if the grain cannot be coded in the stream's chroma format
      */
     public void encode(Picture picture, long pts, long duration, boolean forceKey, Av1FilmGrain grain,
-                       Consumer<Unit> output) throws MediaException.LimitExceeded {
+                       Consumer<Unit> output) {
         var source = new Source(SourcePlanes.copy(picture), pts, duration, forceKey, nextDisplay++);
         var seq = latestSeq;
         source.seq = seq;
@@ -678,7 +684,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      *
      * @param output the receiver of the coded temporal units
      */
-    public void finish(Consumer<Unit> output) throws MediaException.LimitExceeded {
+    public void finish(Consumer<Unit> output) {
         while (!queue.isEmpty()) {
             codeGroup(true, output);
         }
@@ -813,7 +819,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param flushing whether the lookahead is being drained
      * @param output the receiver of the coded temporal units
      */
-    private void codeGroup(boolean flushing, Consumer<Unit> output) throws MediaException.LimitExceeded {
+    private void codeGroup(boolean flushing, Consumer<Unit> output) {
         var head = queue.peekFirst();
         if (head.seq != frame.sequenceHeader() || !head.sized(width, height)) {
             switchSize(head);
@@ -1297,7 +1303,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param step the coding step
      * @param output the receiver of the coded temporal units
      */
-    private void codeStep(Step step, Consumer<Unit> output) throws MediaException.LimitExceeded {
+    private void codeStep(Step step, Consumer<Unit> output) {
         var source = sourceOf(step.display);
         var startUnit = unit.size() == 0;
         var codedOverlay = step.type == OVERLAY && !showArf;
@@ -1433,11 +1439,17 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @return the temporal delimiter when starting a unit, the sequence header OBU and the frame
      * OBU
      */
-    private byte[] codeKey(Picture picture, int display, int q, boolean startUnit, FilmGrainData grain, long pts)
-            throws MediaException.LimitExceeded {
+    private byte[] codeKey(Picture picture, int display, int q, boolean startUnit, FilmGrainData grain, long pts) {
         var settings = StillSettings.of(q, keyStillSpeed()).tiles(tileColsLog2, tileRowsLog2).threads(threads).forGoodKey()
                 .screenContent(screenContent == Av1ScreenContent.ALWAYS);
-        try (var still = new StillFrameEncoder(width, height, frame.sequenceHeader(), settings, limits)) {
+        StillFrameEncoder encoder;
+        try {
+            encoder = new StillFrameEncoder(width, height, frame.sequenceHeader(), settings, limits);
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("the constructor or resize checked this size, and its intra block copy index"
+                    + " when the stream may use it, against the same limits", exception);
+        }
+        try (var still = encoder) {
             var seq = frame.sequenceHeader();
             if (seq.filmGrainPresent) {
                 var seed = frame.grainSeed(grain);

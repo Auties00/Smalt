@@ -83,7 +83,7 @@ class PackagerTest {
         return options.toBuilder().segmentMicros(2_000_000).build();
     }
 
-    private static PackagingResult pack(String mode, Path directory, Path... inputs) throws IOException,
+    private static PackagingResult pack(String mode, Path directory, Path... inputs) throws IOException, MediaException,
             InterruptedException {
         deleteAll(directory);
         var sources = new ArrayList<MediaSource>();
@@ -184,7 +184,7 @@ class PackagerTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"hls", "hls-byte-ranges", "hls-cmaf", "cmaf", "cmaf-byte-ranges"})
         @DisplayName("writes HLS that ffmpeg plays through without a warning, every frame of every variant")
-        void hls(String mode) throws IOException, InterruptedException {
+        void hls(String mode) throws IOException, MediaException, InterruptedException {
             var directory = OUTPUT.resolve(mode);
             var result = pack(mode, directory, high(), low());
             var master = directory.resolve(result.masterPlaylist().orElseThrow());
@@ -211,7 +211,7 @@ class PackagerTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"dash", "cmaf"})
         @DisplayName("writes DASH manifests that ffmpeg plays through without a warning")
-        void dash(String mode) throws IOException, InterruptedException {
+        void dash(String mode) throws IOException, MediaException, InterruptedException {
             var directory = OUTPUT.resolve(mode + "-mpd");
             var result = pack(mode, directory, high(), low());
             var manifest = directory.resolve(result.manifest().orElseThrow());
@@ -234,7 +234,7 @@ class PackagerTest {
 
         @Test
         @DisplayName("packages an audio-only rendition")
-        void audioOnly() throws IOException, InterruptedException {
+        void audioOnly() throws IOException, MediaException, InterruptedException {
             var directory = OUTPUT.resolve("audio-only");
             var input = Fixtures.tone("m4a", 440, 44_100, 2, 5, List.of("-c:a", "aac"));
             var result = pack("hls", directory, input);
@@ -248,7 +248,7 @@ class PackagerTest {
 
         @Test
         @DisplayName("names the ipcm sample entry of a PCM rendition in both manifests")
-        void pcmCodecs() throws IOException, InterruptedException {
+        void pcmCodecs() throws IOException, MediaException, InterruptedException {
             var directory = OUTPUT.resolve("cmaf-pcm");
             var input = Fixtures.tone("wav", 440, 48_000, 2, 5, List.of("-c:a", "pcm_s16le"));
             var result = pack("cmaf", directory, input);
@@ -266,7 +266,7 @@ class PackagerTest {
     class Segments {
         @Test
         @DisplayName("start every transport stream segment with a key frame")
-        void keyFrames() throws IOException, InterruptedException {
+        void keyFrames() throws IOException, MediaException, InterruptedException {
             var directory = OUTPUT.resolve("hls-keys");
             var result = pack("hls", directory, high());
             Validators.assertValidHls(directory.resolve(result.masterPlaylist().orElseThrow()));
@@ -290,7 +290,7 @@ class PackagerTest {
 
         @Test
         @DisplayName("addresses byte ranges on box boundaries in single-file CMAF")
-        void ranges() throws IOException, InterruptedException {
+        void ranges() throws IOException, MediaException, InterruptedException {
             var directory = OUTPUT.resolve("cmaf-ranges");
             pack("cmaf-byte-ranges", directory, high());
             Validators.assertValidDash(directory.resolve("manifest.mpd"));
@@ -320,7 +320,7 @@ class PackagerTest {
 
         @Test
         @DisplayName("addresses an indexed file with a SegmentBase whose ranges hold the moov and the sidx")
-        void onDemand() throws IOException, InterruptedException {
+        void onDemand() throws IOException, MediaException, InterruptedException {
             var directory = OUTPUT.resolve("dash-on-demand");
             var result = pack("dash-on-demand", directory, high(), low());
             var manifest = directory.resolve(result.manifest().orElseThrow());
@@ -353,7 +353,7 @@ class PackagerTest {
 
         @Test
         @DisplayName("keeps HLS byte ranges over the indexed files, past the sidx")
-        void indexedHls() throws IOException, InterruptedException {
+        void indexedHls() throws IOException, MediaException, InterruptedException {
             var directory = OUTPUT.resolve("cmaf-indexed");
             pack("cmaf-indexed", directory, high());
             var file = bytes(directory.resolve("r0_video.mp4"));
@@ -378,7 +378,7 @@ class PackagerTest {
 
         @Test
         @DisplayName("writes through any output, not only a directory")
-        void customOutput() throws IOException, InterruptedException {
+        void customOutput() throws IOException, MediaException, InterruptedException {
             var files = new LinkedHashMap<String, byte[]>();
             PackageOutput output = name -> new MediaSink() {
                 private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();

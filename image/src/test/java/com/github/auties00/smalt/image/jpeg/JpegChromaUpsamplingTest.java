@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -35,7 +36,8 @@ class JpegChromaUpsamplingTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ChromaFormat.class, names = {"YUV420", "YUV422", "YUV440"})
     @DisplayName("ImageOps.toRgba of the decoded planes equals djpeg's RGB at every small size")
-    void smallSizes(ChromaFormat format) throws IOException, InterruptedException {
+    void smallSizes(ChromaFormat format) throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         Oracle.assume(Oracle.Tool.DJPEG);
         var random = new SplittableRandom(format.ordinal());
         var directory = Scratch.directory("jpeg-chroma-upsampling");

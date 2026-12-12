@@ -118,8 +118,7 @@ public final class SharpYuv {
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                      MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+                                      MediaLimits limits) throws MediaException.LimitExceeded {
         if (width < MIN_DIMENSION || height < MIN_DIMENSION) {
             return YuvConverter.fromRgba(rgba, stride, width, height, considerAlpha, limits);
         }

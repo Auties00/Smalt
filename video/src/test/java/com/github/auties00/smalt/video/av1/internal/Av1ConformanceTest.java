@@ -2,8 +2,10 @@ package com.github.auties00.smalt.video.av1.internal;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.VideoTrack;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -297,30 +299,31 @@ class Av1ConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every frame matches the reference MD5 on the calling thread")
-    void vector(Vector vector) throws IOException, InterruptedException {
+    void vector(Vector vector) throws IOException, MediaException, Exception, InterruptedException {
         check(vector, Av1Context.Threading.OFF);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every frame matches the reference MD5 through the threaded pipeline")
-    void threaded(Vector vector) throws IOException, InterruptedException {
+    void threaded(Vector vector) throws IOException, MediaException, Exception, InterruptedException {
         check(vector, Av1Context.Threading.FORCED);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every frame matches the reference MD5 with frames decoded concurrently")
-    void frameThreaded(Vector vector) throws IOException, InterruptedException {
+    void frameThreaded(Vector vector) throws IOException, MediaException, Exception, InterruptedException {
         check(vector, Av1Context.Threading.AUTO, 4);
     }
 
-    private static void check(Vector vector, Av1Context.Threading threading) throws IOException, InterruptedException {
+    private static void check(Vector vector, Av1Context.Threading threading) throws IOException, MediaException,
+            Exception, InterruptedException {
         check(vector, threading, 1);
     }
 
     private static void check(Vector vector, Av1Context.Threading threading, int frameDelay) throws IOException,
-            InterruptedException {
+            MediaException, Exception, InterruptedException {
         var file = Conformance.vector("av1-" + vector.name());
         var md5File = Conformance.vector("av1-" + vector.name() + ".md5");
         var expected = new ArrayList<String>();
@@ -338,7 +341,7 @@ class Av1ConformanceTest {
     }
 
     private static List<String> decodeIvf(Path file, Av1Context.Threading threading, int frameDelay)
-            throws IOException {
+            throws IOException, MediaException {
         var data = Files.readAllBytes(file);
         var context = new Av1Context(MediaLimits.DEFAULT);
         context.threading(threading);
@@ -368,7 +371,7 @@ class Av1ConformanceTest {
     }
 
     private static List<String> decodeMatroska(Path file, Av1Context.Threading threading, int frameDelay)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, Exception, InterruptedException {
         var hashes = new ArrayList<String>();
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = new MatroskaDemuxer(source)) {
@@ -376,7 +379,7 @@ class Av1ConformanceTest {
             var context = new Av1Context(MediaLimits.DEFAULT);
             context.threading(threading);
             context.frameDelay(frameDelay);
-            track.codecConfig().ifPresent(context::decodeConfig);
+            Throwing.ifPresent(track.codecConfig(), context::decodeConfig);
             var out = new ArrayList<Av1Picture>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 out.clear();

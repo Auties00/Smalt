@@ -4,6 +4,7 @@ import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -70,7 +71,7 @@ class JavaSoundCaptureTest {
     class Provider {
         @Test
         @DisplayName("lists a mixer per input device and per output loopback, as the same objects every time")
-        void listing() {
+        void listing() throws CaptureException {
             var provider = new SmaltMixerProvider();
             var first = provider.getMixerInfo();
             var second = provider.getMixerInfo();
@@ -113,7 +114,7 @@ class JavaSoundCaptureTest {
 
         @Test
         @DisplayName("the null info names the mixer of the default input device")
-        void defaultMixer() {
+        void defaultMixer() throws CaptureException {
             var input = AudioDevices.defaultInput();
             Skip.unlessDevice(input.isPresent(), "audio-input", "no input device");
             var mixer = new SmaltMixerProvider().getMixer(null);
@@ -243,7 +244,7 @@ class JavaSoundCaptureTest {
         private record Pair(AudioDevice.Output output, AudioDevice.Input input) {
         }
 
-        private static Pair pair() {
+        private static Pair pair() throws CaptureException {
             var spec = Skip.setting("smalt.test.audioLoopback", "SMALT_TEST_AUDIO_LOOPBACK");
             var parts = spec.split("\\|", -1);
             Optional<AudioDevice.Output> output = Optional.empty();

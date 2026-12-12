@@ -26,7 +26,7 @@ public final class LinuxParsers {
      * @return the number of messages decoded
      * @throws CaptureException.DeviceFailure if a message is malformed
      */
-    public static int dbus(byte[] data) {
+    public static int dbus(byte[] data) throws CaptureException.DeviceFailure, CaptureException {
         var offset = 0;
         var count = 0;
         while (offset < data.length) {
@@ -52,7 +52,7 @@ public final class LinuxParsers {
      * @return the format, or empty when the pod is not a raw video format
      * @throws CaptureException.DeviceFailure if the pod is malformed
      */
-    public static Optional<String> spa(byte[] data) {
+    public static Optional<String> spa(byte[] data) throws CaptureException.DeviceFailure {
         return Optional.ofNullable(SpaPod.readVideoFormat(data)).map(Object::toString);
     }
 
@@ -63,7 +63,7 @@ public final class LinuxParsers {
      * @return the modes, or empty when the pod offers none this backend reads
      * @throws CaptureException.DeviceFailure if the pod is malformed
      */
-    public static Optional<String> cameraFormats(byte[] data) {
+    public static Optional<String> cameraFormats(byte[] data) throws CaptureException.DeviceFailure {
         var modes = PipeWireCameraFormats.modes(PipeWireCameraFormats.offers(List.of(data)));
         return modes.isEmpty() ? Optional.empty() : Optional.of(modes.toString());
     }
@@ -99,7 +99,7 @@ public final class LinuxParsers {
      * @return the screens
      * @throws CaptureException.DeviceFailure if an event is malformed or the events end before the listing completes
      */
-    public static List<CaptureDevice.Screen> wayland(byte[] data) {
+    public static List<CaptureDevice.Screen> wayland(byte[] data) throws CaptureException.DeviceFailure {
         return WaylandOutputs.replay(data);
     }
 }

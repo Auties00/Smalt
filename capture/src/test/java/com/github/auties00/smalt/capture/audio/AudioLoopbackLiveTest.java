@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.audio;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ class AudioLoopbackLiveTest {
     private record Pair(AudioDevice.Output output, AudioDevice.Input input) {
     }
 
-    private static Pair pair() {
+    private static Pair pair() throws CaptureException {
         var spec = Skip.setting("smalt.test.audioLoopback", "SMALT_TEST_AUDIO_LOOPBACK");
         var parts = spec.split("\\|", -1);
         Optional<AudioDevice.Output> output = Optional.empty();
@@ -110,7 +111,7 @@ class AudioLoopbackLiveTest {
 
     @Test
     @DisplayName("captures a 1 kHz tone played on the loopback output at 16 kHz mono")
-    void tone() throws InterruptedException {
+    void tone() throws CaptureException, InterruptedException {
         var pair = pair();
         var failure = new AtomicReference<Throwable>();
         var options = AudioStreamOptions.forVoice().toBuilder().bufferDuration(Duration.ofSeconds(1)).build();
@@ -156,7 +157,7 @@ class AudioLoopbackLiveTest {
      */
     @Test
     @DisplayName("captures silence played on the loopback output")
-    void silence() throws InterruptedException {
+    void silence() throws CaptureException, InterruptedException {
         var pair = pair();
         var failure = new AtomicReference<Throwable>();
         var options = AudioStreamOptions.forVoice().toBuilder().bufferDuration(Duration.ofSeconds(1)).build();

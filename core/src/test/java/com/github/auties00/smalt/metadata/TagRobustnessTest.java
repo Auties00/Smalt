@@ -43,7 +43,7 @@ class TagRobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("mutated metadata raises nothing but MediaException")
-    void mutations(String name, Path fixture) throws IOException, InterruptedException {
+    void mutations(String name, Path fixture) throws IOException, MediaException, InterruptedException {
         var tagged = TagEditor.write(Fixtures.read(fixture), TagFixtures.sample(), TagWriteOptions.defaults());
         var random = new Random(name.hashCode());
         var limits = MediaLimits.builder().maxBytes(16 << 20).build();
@@ -68,7 +68,7 @@ class TagRobustnessTest {
         }
     }
 
-    static Stream<Arguments> phoneFiles() throws IOException, InterruptedException {
+    static Stream<Arguments> phoneFiles() throws IOException, MediaException, InterruptedException {
         var xmp = XmpPacket.empty().with(XmpPacket.DC, "title", "Robust").with(XmpPacket.EXIF, "GPSLatitude", "1,2N");
         var withXmp = TagFixtures.sample().toBuilder().xmp(xmp).build();
         return Stream.of(
@@ -119,7 +119,7 @@ class TagRobustnessTest {
         try {
             operation.run();
         } catch (MediaException expected) {
-            if (expected.getCause() instanceof RuntimeException cause && !(cause instanceof MediaException)) {
+            if (expected.getCause() instanceof RuntimeException cause) {
                 throw new AssertionError("an unexpected runtime exception reached the entry point", cause);
             }
         }

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -39,7 +40,8 @@ class JpegChannelsTest {
 
     private static final int HEIGHT = 29;
 
-    static DecodedImage decode(byte[] jpeg, ImageDecoderOptions options) throws IOException, InterruptedException {
+    static DecodedImage decode(byte[] jpeg, ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         return JpegDecoder.decode(MediaSource.of(jpeg), options);
     }
 
@@ -61,7 +63,8 @@ class JpegChannelsTest {
         @ParameterizedTest(name = "Adobe transform {0}")
         @ValueSource(ints = {-1, 0})
         @DisplayName("hold the decoded planes, inverted when an Adobe segment marks them inverted")
-        void samples(int transform) throws IOException, InterruptedException {
+        void samples(int transform) throws IOException, MediaException.Unsupported, MediaException,
+                MediaException.CapacityExceeded, InterruptedException {
             var writer = JpegStreamTest.fourComponents(new int[]{'C', 'M', 'Y', 'K'});
             writer.jfif = false;
             writer.adobeTransform = transform;
@@ -94,7 +97,8 @@ class JpegChannelsTest {
 
         @Test
         @DisplayName("convert YCCK to CMYK as libjpeg-turbo does and to RGBA as the default decode does")
-        void ycck() throws IOException, InterruptedException {
+        void ycck() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
+                InterruptedException {
             var writer = JpegStreamTest.fourComponents(new int[]{1, 2, 3, 4});
             writer.jfif = false;
             writer.adobeTransform = 2;
@@ -119,7 +123,8 @@ class JpegChannelsTest {
         @ParameterizedTest(name = "1/{0}")
         @ValueSource(ints = {1, 2, 4, 8})
         @DisplayName("decode subsampled components at reduced sizes like the default output")
-        void subsampledReduced(int scale) throws IOException, InterruptedException {
+        void subsampledReduced(int scale) throws IOException, MediaException.Unsupported, MediaException,
+                MediaException.CapacityExceeded, InterruptedException {
             var planes = new byte[4][];
             int[] h = {2, 1, 1, 2};
             int[] v = {2, 1, 1, 2};
@@ -142,7 +147,7 @@ class JpegChannelsTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {8, 12, 16})
         @DisplayName("decode lossless CMYK at 16 bits with high bit depth, and reduced otherwise")
-        void lossless(int precision) throws IOException, InterruptedException {
+        void lossless(int precision) throws IOException, MediaException, InterruptedException {
             var width = 19;
             var height = 7;
             var samples = LosslessJpegTest.noise(width * height * 4, precision, precision);
@@ -168,7 +173,8 @@ class JpegChannelsTest {
         @EnumSource(Orientation.class)
         @DisplayName("lossless transforms of an unsubsampled stream keep the coefficients: mirrors exactly, quarter"
                 + " turns within the IDCT's rounding")
-        void transforms(Orientation orientation) throws IOException, InterruptedException {
+        void transforms(Orientation orientation) throws IOException, MediaException, MediaException.CapacityExceeded,
+                InterruptedException {
             var planes = new byte[4][];
             for (var c = 0; c < 4; c++) {
                 planes[c] = JpegStreamTest.plane(48, 32, c + 20);
@@ -193,7 +199,7 @@ class JpegChannelsTest {
 
         @Test
         @DisplayName("mutated and truncated CMYK streams decode to valid channel pictures or raise MediaException")
-        void robustness() throws IOException, InterruptedException {
+        void robustness() throws IOException, MediaException.Malformed, InterruptedException {
             var cmyk = JpegStreamTest.fourComponents(new int[]{'C', 'M', 'Y', 'K'});
             cmyk.jfif = false;
             cmyk.adobeTransform = 0;
@@ -229,7 +235,7 @@ class JpegChannelsTest {
 
         @Test
         @DisplayName("leave gray, YCbCr and RGB images in their usual pictures")
-        void otherColorSpaces() throws IOException, InterruptedException {
+        void otherColorSpaces() throws IOException, MediaException, InterruptedException {
             var gray = TestJpegWriter.fromPlanes(16, 16, new int[]{1}, new int[]{1}, new int[]{1},
                     new byte[][]{JpegStreamTest.plane(16, 16, 3)}, 90).sequential(new int[]{0});
             assertFalse(decode(gray, KEEP).picture() instanceof Channel8Picture);
@@ -242,7 +248,8 @@ class JpegChannelsTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"mandrill", "cmyk"})
         @DisplayName("convert to exactly the default naive and color-managed outputs")
-        void conversions(String name) throws IOException, InterruptedException {
+        void conversions(String name) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var jpeg = name.equals("mandrill") ? mandrill() : cmyk();
             var plain = decode(jpeg, ImageDecoderOptions.defaults());
             var kept = decode(jpeg, KEEP);
@@ -265,7 +272,8 @@ class JpegChannelsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("lossless transforms of a subsampled file keep the ink samples within the upsampling rounding")
-        void transforms(Orientation orientation) throws IOException, InterruptedException {
+        void transforms(Orientation orientation) throws IOException, MediaException, MediaException.CapacityExceeded,
+                InterruptedException {
             var jpeg = mandrill();
             var original = (Channel8Picture) decode(jpeg, KEEP).picture();
             var transformed = JpegTransforms.transform(MediaSource.of(jpeg), JpegTransformOptions.of(orientation));

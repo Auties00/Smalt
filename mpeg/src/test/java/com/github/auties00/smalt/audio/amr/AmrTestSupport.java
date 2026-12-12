@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.amr.AmrDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -153,7 +154,7 @@ final class AmrTestSupport {
     /**
      * Reads the packets of an {@code .amr} storage file.
      */
-    static List<Packet> frames(byte[] file) throws IOException, InterruptedException {
+    static List<Packet> frames(byte[] file) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<Packet>();
         try (Demuxer demuxer = new AmrDemuxer(MediaSource.of(file))) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {

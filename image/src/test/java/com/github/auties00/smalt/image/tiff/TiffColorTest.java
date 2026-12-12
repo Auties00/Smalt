@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -49,11 +50,12 @@ class TiffColorTest {
             List.of("-r", "7"),
             List.of("-B", "-t", "-w", "32", "-l", "32"));
 
-    static DecodedImage decode(byte[] data) throws IOException, InterruptedException {
+    static DecodedImage decode(byte[] data) throws IOException, MediaException, InterruptedException {
         return TiffDecoder.decode(MediaSource.of(data));
     }
 
-    static DecodedImage decode(byte[] data, ImageDecoderOptions options) throws IOException, InterruptedException {
+    static DecodedImage decode(byte[] data, ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         return TiffDecoder.decode(MediaSource.of(data), options);
     }
 
@@ -62,7 +64,8 @@ class TiffColorTest {
                 .data(TiffFiles.pack(values, WIDTH, HEIGHT, 3, bits, true)).bytes();
     }
 
-    static void assertLikeLibtiff(String name, byte[] file, int tolerance) throws IOException, InterruptedException {
+    static void assertLikeLibtiff(String name, byte[] file, int tolerance) throws IOException, MediaException,
+            InterruptedException {
         var expected = LibTiff.rgba(file);
         assertNotNull(expected, name + ": libtiff could not read the file");
         var picture = decode(file).picture();
@@ -100,7 +103,8 @@ class TiffColorTest {
         @ParameterizedTest(name = "{0}-bit, white point {1}, tiffcp {2}")
         @MethodSource("cases")
         @DisplayName("CIE L*a*b* renders exactly as libtiff renders it")
-        void cieLab(int bits, boolean whitePoint, List<String> variant) throws IOException, InterruptedException {
+        void cieLab(int bits, boolean whitePoint, List<String> variant) throws IOException, MediaException,
+                InterruptedException {
             LibTiff.assume("tiffcp", "tiff2rgba");
             var values = TiffFiles.pattern(WIDTH, HEIGHT, 3, (1L << bits) - 1, bits * 13L + (whitePoint ? 1 : 0));
             var file = TiffFiles.of(WIDTH, HEIGHT, 3, bits).photometric(8)
@@ -115,7 +119,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("16-bit L*a*b* decodes to 8 bits even when high bit depth is asked for")
-        void eightBitOutput() throws IOException, InterruptedException {
+        void eightBitOutput() throws IOException, MediaException, InterruptedException {
             var values = TiffFiles.pattern(WIDTH, HEIGHT, 3, 65535, 5);
             var file = lab(8, 16, values);
             var wide = decode(file, ImageDecoderOptions.builder().highBitDepth(true).build());
@@ -126,7 +130,7 @@ class TiffColorTest {
         @ParameterizedTest(name = "{0}-bit")
         @MethodSource("com.github.auties00.smalt.image.tiff.TiffColorTest#depths")
         @DisplayName("ICC L*a*b* decodes like the CIE L*a*b* it encodes")
-        void iccLab(int bits) throws IOException, InterruptedException {
+        void iccLab(int bits) throws IOException, MediaException, InterruptedException {
             var values = TiffFiles.pattern(WIDTH, HEIGHT, 3, (1L << bits) - 1, 77);
             var cie = new long[values.length];
             var icc = new long[values.length];
@@ -156,7 +160,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("ITU L*a*b* maps its codes through the Decode ranges")
-        void ituLabDecode() throws IOException, InterruptedException {
+        void ituLabDecode() throws IOException, MediaException, InterruptedException {
             var values = TiffFiles.pattern(WIDTH, HEIGHT, 3, 255, 91);
             var cie = new long[values.length];
             for (var i = 0; i < values.length; i += 3) {
@@ -174,7 +178,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("ITU L*a*b* without Decode takes the T.42 default ranges")
-        void ituLabDefault() throws IOException, InterruptedException {
+        void ituLabDefault() throws IOException, MediaException, InterruptedException {
             // L* 100, a* -85 + 128 * 170 / 255 = 0.33, b* -75 + 96 * 200 / 255 = 0.29: the reference white
             var itu = new long[WIDTH * HEIGHT * 3];
             var cie = new long[WIDTH * HEIGHT * 3];
@@ -191,7 +195,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("L*a*b* of other depths renders as the equivalent 16-bit codes")
-        void otherDepths() throws IOException, InterruptedException {
+        void otherDepths() throws IOException, MediaException, InterruptedException {
             var values = TiffFiles.pattern(WIDTH, HEIGHT, 3, 15, 1);
             var codes = new long[values.length];
             for (var i = 0; i < values.length; i++) {
@@ -230,7 +234,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("a CMYK page reports its profile only through its bytes, since the pixels are naive RGB")
-        void cmykProfileNotReported() throws IOException, InterruptedException {
+        void cmykProfileNotReported() throws IOException, MediaException, InterruptedException {
             var icc = cmykProfile();
             var image = decode(cmyk(4, icc));
             assertTrue(image.colorProfile().isEmpty());
@@ -239,7 +243,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("with sRGB conversion a CMYK page converts through its CMYK profile")
-        void cmykConverted() throws IOException, InterruptedException {
+        void cmykConverted() throws IOException, MediaException, InterruptedException {
             var icc = cmykProfile();
             var file = cmyk(4, icc);
             var converted = decode(file, ImageDecoderOptions.builder().convertToSrgb(true).build());
@@ -257,7 +261,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("a CMYK page with alpha or without a profile stays naive under sRGB conversion")
-        void cmykNaive() throws IOException, InterruptedException {
+        void cmykNaive() throws IOException, MediaException, InterruptedException {
             var options = ImageDecoderOptions.builder().convertToSrgb(true).build();
             for (var file : List.of(cmyk(5, cmykProfile()), cmyk(4, null))) {
                 var plain = decode(file);
@@ -269,7 +273,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("an RGB page with a profile converts as ImageOps.toSrgb converts it")
-        void rgbConverted() throws IOException, InterruptedException {
+        void rgbConverted() throws IOException, MediaException, InterruptedException {
             var icc = Files.readAllBytes(Conformance.vector("skia-icc-AdobeRGB1998.icc"));
             var values = TiffFiles.pattern(WIDTH, HEIGHT, 3, 255, 23);
             var file = TiffFiles.of(WIDTH, HEIGHT, 3, 8).undefined(34675, icc)
@@ -382,7 +386,7 @@ class TiffColorTest {
             return Stream.of(Arguments.of(true), Arguments.of(false));
         }
 
-        static DecodedImage decodeAt(byte[] file, int minWidth, int minHeight) throws IOException,
+        static DecodedImage decodeAt(byte[] file, int minWidth, int minHeight) throws IOException, MediaException,
                 InterruptedException {
             return decode(file, ImageDecoderOptions.builder().minSize(minWidth, minHeight).build());
         }
@@ -390,7 +394,7 @@ class TiffColorTest {
         @ParameterizedTest(name = "SubIFDs {0}")
         @MethodSource("layouts")
         @DisplayName("the size hint picks the smallest level that covers it")
-        void picksLevel(boolean subIfds) throws IOException, InterruptedException {
+        void picksLevel(boolean subIfds) throws IOException, MediaException, InterruptedException {
             var file = pyramid(levels(), subIfds);
             var expectations = new int[][]{{0, 0, 400}, {1, 1, 50}, {50, 38, 50}, {51, 38, 100}, {100, 70, 100},
                     {150, 0, 200}, {200, 150, 200}, {201, 150, 400}, {800, 600, 400}};
@@ -405,7 +409,7 @@ class TiffColorTest {
         @ParameterizedTest(name = "SubIFDs {0}")
         @MethodSource("layouts")
         @DisplayName("a level decodes to its own pixels")
-        void levelPixels(boolean subIfds) throws IOException, InterruptedException {
+        void levelPixels(boolean subIfds) throws IOException, MediaException, InterruptedException {
             var file = pyramid(levels(), subIfds);
             var image = decodeAt(file, 100, 75);
             var expected = rgb(100, 75, 2);
@@ -419,7 +423,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("an undecodable level gives way to the next larger one")
-        void undecodableLevel() throws IOException, InterruptedException {
+        void undecodableLevel() throws IOException, MediaException, InterruptedException {
             var file = pyramid(List.of(new Level(400, 300, 0, 1), new Level(200, 150, 1, 1), new Level(100, 75, 1, 32908)),
                     true);
             assertEquals(200, decodeAt(file, 60, 40).picture().width());
@@ -427,7 +431,7 @@ class TiffColorTest {
 
         @Test
         @DisplayName("directories that are not reduced-resolution or have another shape are not levels")
-        void notLevels() throws IOException, InterruptedException {
+        void notLevels() throws IOException, MediaException, InterruptedException {
             var file = pyramid(List.of(new Level(400, 300, 0, 1), new Level(200, 150, 0, 1), new Level(100, 100, 1, 1),
                     new Level(100, 75, 5, 1)), true);
             assertEquals(400, decodeAt(file, 10, 10).picture().width());

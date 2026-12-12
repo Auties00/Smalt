@@ -146,9 +146,7 @@ final class PacedCaptureSession implements VideoCaptureSession {
     }
 
     @Override
-    public Frame read() throws MediaException.LimitExceeded, MediaException.Unsupported,
-            MediaException.CapacityExceeded, CaptureException.DeviceFailure, CaptureException.Unsupported,
-            InterruptedException {
+    public Frame read() throws CaptureException.Unsupported, CaptureException.DeviceFailure, InterruptedException {
         lock.lockInterruptibly();
         try {
             if (started) {

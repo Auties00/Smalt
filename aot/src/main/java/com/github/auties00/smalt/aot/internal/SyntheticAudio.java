@@ -134,8 +134,8 @@ final class SyntheticAudio {
      * @param block the buffer, refilled for every block
      * @param consumer receives each filled block
      */
-    static void feed(float[][] planes, AudioBuffer block, CheckedConsumer<AudioBuffer, MediaException> consumer)
-            throws MediaException {
+    static <X extends Exception> void feed(float[][] planes, AudioBuffer block,
+                                           CheckedConsumer<AudioBuffer, X> consumer) throws X {
         var total = planes[0].length;
         for (var position = 0; position < total; position += block.capacity()) {
             var count = Math.min(block.capacity(), total - position);

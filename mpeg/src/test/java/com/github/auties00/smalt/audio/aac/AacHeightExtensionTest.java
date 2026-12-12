@@ -97,7 +97,8 @@ class AacHeightExtensionTest {
     /** The 5.1 side fixture up to the comment, whose elements are a center, two front pairs, a side pair and an LFE. */
     private static final String HEAD = "118004cc41000108c800";
 
-    private static List<Speaker> codedSpeakers(byte[] config) {
+    private static List<Speaker> codedSpeakers(byte[] config) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         return AacEncoderLayoutsTest.codingOrder(config);
     }
 
@@ -111,13 +112,14 @@ class AacHeightExtensionTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacHeightExtensionTest#fixtures")
         @DisplayName("places every coded channel on the loudspeaker of its height layer")
-        void fixture(Fixture fixture) {
+        void fixture(Fixture fixture) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             assertEquals(fixture.coded(), codedSpeakers(fixture.bytes()));
         }
 
         @Test
         @DisplayName("gives each element the height of its field, in front, side, back order")
-        void elementHeights() {
+        void elementHeights() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var program = AudioSpecificConfig.parse(HexFormat.of().parseHex("118004cc49000108ca740004ac0410bd"))
                     .programConfig();
             assertEquals(List.of(new Element(false, 0), new Element(true, 0), new Element(true, 1, Height.TOP)),
@@ -141,28 +143,31 @@ class AacHeightExtensionTest {
                 "a reserved height with a valid CRC, 03ac0c17",
         })
         @DisplayName("keeps every element at normal height unless the comment holds a valid extension")
-        void plainComments(String name, String comment) {
+        void plainComments(String name, String comment) throws MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             assertEquals(List.of(FRONT_CENTER, FRONT_LEFT_OF_CENTER, FRONT_RIGHT_OF_CENTER, FRONT_LEFT, FRONT_RIGHT,
                     SIDE_LEFT, SIDE_RIGHT, LOW_FREQUENCY), codedSpeakers(HexFormat.of().parseHex(HEAD + comment)));
         }
 
         @Test
         @DisplayName("reads an extension followed by more comment bytes")
-        void trailingBytes() {
+        void trailingBytes() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             assertEquals(List.of(FRONT_CENTER, FRONT_LEFT, FRONT_RIGHT, TOP_FRONT_LEFT, TOP_FRONT_RIGHT, SIDE_LEFT,
                     SIDE_RIGHT, LOW_FREQUENCY), codedSpeakers(HexFormat.of().parseHex(HEAD + "05ac042f7878")));
         }
 
         @Test
         @DisplayName("takes the heights of each element, even with a top element ahead of a normal one")
-        void anyOrder() {
+        void anyOrder() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             assertEquals(List.of(FRONT_CENTER, TOP_FRONT_LEFT, TOP_FRONT_RIGHT, FRONT_LEFT, FRONT_RIGHT, SIDE_LEFT,
                     SIDE_RIGHT, LOW_FREQUENCY), codedSpeakers(HexFormat.of().parseHex(HEAD + "03ac1043")));
         }
 
         @Test
         @DisplayName("feeds positions a layer does not have to unknown loudspeakers, after the positioned channels")
-        void surplus() {
+        void surplus() throws MediaException.Malformed, MediaException.LimitExceeded {
             // Three top front pairs, a bottom side pair and a bottom back pair.
             var program = new ProgramConfig(0, 1, 3,
                     List.of(new Element(true, 0, Height.TOP), new Element(true, 1, Height.TOP), new Element(true, 2, Height.TOP)),
@@ -182,7 +187,8 @@ class AacHeightExtensionTest {
 
         @Test
         @DisplayName("reads random comments as comments or heights, always with the channels of the element lists")
-        void randomComments() {
+        void randomComments() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var random = new Random(0x48454947L);
             var head = HexFormat.of().parseHex(HEAD);
             for (var round = 0; round < 20_000; round++) {
@@ -212,7 +218,7 @@ class AacHeightExtensionTest {
 
         @Test
         @DisplayName("keeps the extension of an in-band element in the configuration an ADTS demuxer builds")
-        void adts() throws IOException, InterruptedException {
+        void adts() throws IOException, MediaException, InterruptedException {
             var block = blockWithExtension();
             var data = AacTestSupport.writeAdts(HexFormat.of().parseHex(HEAD + "00"), List.of(block, block));
             try (var demuxer = new AdtsDemuxer(MediaSource.of(data))) {
@@ -223,7 +229,8 @@ class AacHeightExtensionTest {
 
         @Test
         @DisplayName("reads an extension of a program with no front, side or back element")
-        void noElements() {
+        void noElements() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var program = AudioSpecificConfig.parse(HexFormat.of().parseHex("118004c001000002acbe")).programConfig();
             assertEquals(1, program.channels());
             assertEquals(List.of(LOW_FREQUENCY), ChannelMapping.ofProgram(program, MediaLimits.DEFAULT).layout().speakers());
@@ -231,7 +238,7 @@ class AacHeightExtensionTest {
 
         @Test
         @DisplayName("lets a top side pair leave the side speakers to a back pair, and ends each top list with its center")
-        void layers() {
+        void layers() throws MediaException.Malformed, MediaException.LimitExceeded {
             var program = new ProgramConfig(0, 1, 3, List.of(new Element(true, 0)),
                     List.of(new Element(true, 1, Height.TOP), new Element(false, 0, Height.TOP)),
                     List.of(new Element(true, 2), new Element(true, 3), new Element(true, 4, Height.TOP),
@@ -323,7 +330,7 @@ class AacHeightExtensionTest {
 
         @Test
         @DisplayName("reads back any element lists and heights it writes")
-        void roundTrip() {
+        void roundTrip() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var random = new Random(0x50434548L);
             for (var round = 0; round < 5_000; round++) {
                 var tag = new int[1];

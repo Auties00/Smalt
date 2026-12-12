@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jxl.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.image.jxl.internal.frame.FrameDecoder;
 import com.github.auties00.smalt.image.jxl.internal.frame.Sections;
@@ -31,7 +32,7 @@ class JxlCodestreamTest {
     }
 
     /** Renders the first frame of a single-frame file from its first passes, at full size. */
-    static FrameImage render(byte[] data, int passes) {
+    static FrameImage render(byte[] data, int passes) throws MediaException.Malformed, MediaException {
         var codestream = JxlCodestream.open(data, MediaLimits.DEFAULT);
         var header = codestream.header();
         var container = codestream.container();
@@ -55,13 +56,14 @@ class JxlCodestreamTest {
             "progressive-lossless.jxl, 2, 1", "progressive-lossless.jxl, 8, 0", "preview-modular.jxl, 2, -1",
             "preview-modular.jxl, 4, -1", "preview-modular.jxl, 8, 0", "gainmap.jxl, 2, -1", "gainmap.jxl, 8, 0"})
     @DisplayName("reductionPasses follows the progressive passes the frame header describes")
-    void reductionPasses(String name, int factor, int passes) throws IOException {
+    void reductionPasses(String name, int factor, int passes) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded {
         assertEquals(passes, JxlCodestream.open(resource(name), MediaLimits.DEFAULT).reductionPasses(factor));
     }
 
     @Test
     @DisplayName("a reduction by 2 is the box average of the frame rendered from its first pass")
-    void firstPass() throws IOException {
+    void firstPass() throws IOException, MediaException.Malformed, MediaException {
         var data = resource("progressive.jxl");
         var reduced = JxlCodestream.open(data, MediaLimits.DEFAULT).decodeReduced(2);
         assertEquals(2, reduced.factor());
@@ -73,7 +75,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("the LF image is close to the box average of the frame rendered without its passes")
-    void lfImage() throws IOException {
+    void lfImage() throws IOException, MediaException.Malformed, MediaException {
         var data = resource("progressive.jxl");
         var reduced = JxlCodestream.open(data, MediaLimits.DEFAULT).decodeReduced(8);
         assertEquals(8, reduced.factor());
@@ -93,7 +95,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("a frame whose unsqueezed alpha channel arrives in its last pass is not reduced")
-    void incomplete() throws IOException {
+    void incomplete() throws IOException, MediaException.Malformed, MediaException {
         var codestream = JxlCodestream.open(resource("alpha-unsqueezed.jxl"), MediaLimits.DEFAULT);
         var reduced = codestream.decodeReduced(8);
         assertEquals(1, reduced.factor());
@@ -103,7 +105,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("a modular frame stored whole in its LF global section reduces to the box average of its decode")
-    void global() throws IOException {
+    void global() throws IOException, MediaException.Malformed, MediaException {
         var data = resource("preview-modular.jxl");
         var reduced = JxlCodestream.open(data, MediaLimits.DEFAULT).decodeReduced(8);
         assertEquals(8, reduced.factor());
@@ -116,7 +118,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("decoding the preview or a reduction leaves the frame sequence where it was")
-    void sequenceKept() throws IOException {
+    void sequenceKept() throws IOException, MediaException.Malformed, MediaException {
         var data = resource("preview-vardct.jxl");
         var codestream = JxlCodestream.open(data, MediaLimits.DEFAULT);
         assertTrue(codestream.hasPreview());
@@ -134,7 +136,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("scanFrames reports where every frame starts and the counts before it, and rewinds")
-    void scan() throws IOException {
+    void scan() throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException {
         var codestream = JxlCodestream.open(resource("indexed.jxl"), MediaLimits.DEFAULT);
         var frames = codestream.scanFrames(100);
         assertEquals(8, frames.size());

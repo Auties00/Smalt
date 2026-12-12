@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.support;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -30,7 +31,7 @@ public final class RawVideo {
     public record Stream(VideoTrack track, List<Packet> packets) {
     }
 
-    public static Stream demux(Path file) throws IOException, InterruptedException {
+    public static Stream demux(Path file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var track = (VideoTrack) demuxer.tracks().stream().filter(VideoTrack.class::isInstance).findFirst().orElseThrow();
             var packets = new ArrayList<Packet>();

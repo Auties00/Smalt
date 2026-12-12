@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -54,7 +55,7 @@ public class Av1EncoderBenchmark {
     private long pts;
 
     @Setup(Level.Trial)
-    public void prepare() throws IOException {
+    public void prepare() throws IOException, MediaException.LimitExceeded {
         var width = size == 720 ? 1280 : size == 480 ? 640 : 352;
         var height = size == 720 ? 720 : size == 480 ? 480 : 288;
         var name = size == 720 ? "johnny720.yuv" : size == 480 ? "johnny480.yuv" : "foreman.yuv";

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ogg;
 
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
@@ -50,7 +51,7 @@ class OggFlacMuxerTest {
         }
     }
 
-    static Source source(int channels, String sampleFormat) throws IOException, InterruptedException {
+    static Source source(int channels, String sampleFormat) throws IOException, MediaException, InterruptedException {
         var expressions = channels == 1 ? "0.6*sin(2*PI*330*t)" : "0.5*sin(2*PI*440*t)|0.3*sin(2*PI*660*t)";
         var file = Fixtures.ffmpeg("flac", List.of("-f", "lavfi", "-i", "aevalsrc=exprs=" + expressions + ":s=44100:d=2.3"),
                 List.of("-c:a", "flac", "-sample_fmt", sampleFormat));
@@ -60,7 +61,7 @@ class OggFlacMuxerTest {
         return new Source(track, demuxed.packetsOf(track));
     }
 
-    static Source source() throws IOException, InterruptedException {
+    static Source source() throws IOException, MediaException, InterruptedException {
         return source(2, "s16");
     }
 
@@ -352,7 +353,8 @@ class OggFlacMuxerTest {
 
     @Test
     @DisplayName("rejects invalid frames and configurations, and a final configuration of another stream")
-    void rejections() throws IOException, InterruptedException {
+    void rejections() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
         var source = source();
         try (var muxer = new OggMuxer(MediaSink.memory())) {
             assertThrows(IllegalArgumentException.class,

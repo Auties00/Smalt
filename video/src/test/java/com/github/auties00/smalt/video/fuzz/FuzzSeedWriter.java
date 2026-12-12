@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.fuzz;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
@@ -60,7 +61,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the video decoder targets")
-    void seeds() throws IOException, InterruptedException {
+    void seeds() throws IOException, MediaException, InterruptedException {
         seed("vp9", "valid-profile0.bin", Codec.VP9, 0, ffmpeg("ivf", video(32, 32, 3), "-c:v", "libvpx-vp9",
                 "-deadline", "realtime", "-b:v", "50k"));
         seed("vp9", "valid-profile2-10bit.bin", Codec.VP9, 1, ffmpeg("ivf", video(32, 32, 2), "-c:v", "libvpx-vp9",
@@ -88,7 +89,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the AVIF seed of a sequence whose alpha track is timed unlike its color track")
-    void avifSequenceAlpha() throws IOException, InterruptedException {
+    void avifSequenceAlpha() throws IOException, MediaException, InterruptedException {
         var color = ffmpeg("avif", video(16, 16, 5), "-c:v", "libaom-av1", "-cpu-used", "8", "-g", "2",
                 "-keyint_min", "2");
         var alpha = ffmpeg("avif", java.util.List.of("-f", "lavfi", "-i",
@@ -105,7 +106,7 @@ class FuzzSeedWriter {
 
     /** Adds the AV1 track of an AVIF sequence to a sequence, with its sync samples and a duration of its own per sample. */
     private static int sequenceTrack(com.github.auties00.smalt.testkit.HeifSequenceBuilder builder, Path file, int delta,
-                                     byte[]... entryChildren) throws IOException, InterruptedException {
+                                     byte[]... entryChildren) throws IOException, MediaException, InterruptedException {
         try (var source = com.github.auties00.smalt.io.MediaSource.of(file);
              var demuxer = new com.github.auties00.smalt.container.mp4.Mp4Demuxer(source)) {
             var track = (com.github.auties00.smalt.track.VideoTrack) demuxer.tracks().getFirst();
@@ -284,13 +285,13 @@ class FuzzSeedWriter {
     }
 
     private static void seed(String method, String name, Codec codec, int options, Path file) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         write(VideoFuzzTest.class, method, name, FuzzSeeds.packets(file, codec, options, 4));
     }
 
     @Test
     @DisplayName("writes the seeds of the AVIF gain map target: AVIF files with a tmap item that Smalt writes")
-    void gainMaps() throws IOException {
+    void gainMaps() throws IOException, MediaException, MediaException.Unsupported {
         var base = com.github.auties00.smalt.image.RgbaPicture.allocate(24, 16, false);
         var bright = com.github.auties00.smalt.image.Rgba16Picture.allocate(24, 16, false);
         for (var i = 0; i < 24 * 16; i++) {

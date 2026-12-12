@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.Dithering;
 import com.github.auties00.smalt.image.ops.QuantizeMethod;
@@ -74,19 +75,19 @@ public class GifEncoderBenchmark {
     }
 
     @Setup(Level.Trial)
-    public void setup() throws java.io.IOException {
+    public void setup() throws java.io.IOException, MediaException.Unsupported {
         frames = frames();
         options = GifEncoderOptions.builder().method(QuantizeMethod.valueOf(quantizer))
                 .dithering(Dithering.valueOf(dithering)).build();
     }
 
     @Benchmark
-    public byte[] encodeStill() {
+    public byte[] encodeStill() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return GifEncoder.encode(frames.getFirst(), options);
     }
 
     @Benchmark
-    public byte[] encodeAnimation() {
+    public byte[] encodeAnimation() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var encoder = new GifAnimationEncoder(WIDTH, HEIGHT, options);
         for (var frame : frames) {
             encoder.addFrame(frame, 7);
@@ -95,7 +96,7 @@ public class GifEncoderBenchmark {
     }
 
     @Benchmark
-    public byte[] encodeApng() {
+    public byte[] encodeApng() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var encoder = new ApngEncoder(WIDTH, HEIGHT);
         for (var frame : frames) {
             encoder.addFrame(frame, 1, 15);

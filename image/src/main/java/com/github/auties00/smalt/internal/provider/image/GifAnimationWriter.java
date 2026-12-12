@@ -49,7 +49,8 @@ public final class GifAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    public void finish() throws IOException, MediaException.Unsupported, InterruptedException {
+    public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         encoder.finish(sink);
     }
 

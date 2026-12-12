@@ -338,7 +338,7 @@ class TsLatmTest {
 
     @Test
     @DisplayName("reads payloads of a fixed frame length")
-    void fixedLength() throws IOException, InterruptedException {
+    void fixedLength() throws IOException, MediaException, InterruptedException {
         var random = new Random(9);
         var config = List.of(List.of(new Layer(new byte[]{0x11, (byte) 0x90}, 16, 1, 120)));
         var expected = new ArrayList<byte[]>();
@@ -359,7 +359,7 @@ class TsLatmTest {
 
     @Test
     @DisplayName("exposes a CELP stream with the payload lengths of its frame length table")
-    void celpTrack() throws IOException, InterruptedException {
+    void celpTrack() throws IOException, MediaException, InterruptedException {
         var random = new java.util.Random(8);
         var elements = new ArrayList<byte[]>();
         var expected = new ArrayList<byte[]>();
@@ -397,7 +397,7 @@ class TsLatmTest {
 
     @Test
     @DisplayName("exposes a variable rate HVXC stream with the payload lengths of its frame length table")
-    void hvxcTrack() throws IOException, InterruptedException {
+    void hvxcTrack() throws IOException, MediaException, InterruptedException {
         var random = new java.util.Random(9);
         var elements = new ArrayList<byte[]>();
         var expected = new ArrayList<byte[]>();

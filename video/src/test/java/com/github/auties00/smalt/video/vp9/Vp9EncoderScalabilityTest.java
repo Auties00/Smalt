@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp9;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -264,7 +265,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("temporal layers follow the real-time layer pattern")
-        void temporalLayers() {
+        void temporalLayers() throws MediaException.LimitExceeded {
             var frames = Vp9TestVideo.synthesize(176, 144, 12);
             try (var encoder = new Vp9Encoder(176, 144, goodCbr(300_000, Vp9EncoderSpeed.SPEED_4).temporalLayers(3)
                     .build())) {
@@ -297,7 +298,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("the alpha stream comes with every packet")
-        void alpha() {
+        void alpha() throws MediaException.LimitExceeded {
             var pictures = Vp9TestVideo.synthesize(64, 64, 6);
             try (var encoder = new Vp9Encoder(64, 64, goodCbr(150_000, Vp9EncoderSpeed.SPEED_4).alpha(true).build())) {
                 for (var i = 0; i < pictures.size(); i++) {
@@ -322,7 +323,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("the settings of the lookahead loop and of real time are told apart")
-        void validation() {
+        void validation() throws MediaException.LimitExceeded {
             var stats = Vp9GoodQualityTest.firstPass(Vp9EncoderOptions.ofBitrate(300_000),
                     Vp9GoodQualityTest.clip(3));
             assertThrows(IllegalArgumentException.class, () -> goodCbr(300_000, Vp9EncoderSpeed.SPEED_2)
@@ -630,7 +631,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("forced and periodic key frames start superframes whose upper layers predict from the base")
-        void keyFrames() {
+        void keyFrames() throws MediaException.LimitExceeded, MediaException.Unsupported {
             var pictures = Vp9TestVideo.synthesize(176, 144, 20);
             var options = layered(300_000, 2).keyframeInterval(8).build();
             var packets = new ArrayList<Packet>();
@@ -653,7 +654,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("the layer settings are checked")
-        void validation() {
+        void validation() throws MediaException.LimitExceeded, MediaException.Unsupported {
             assertThrows(IllegalArgumentException.class, () -> realtime(300_000).spatialLayers(4).build());
             assertThrows(IllegalArgumentException.class, () -> realtime(300_000).spatialLayers(0).build());
             assertThrows(IllegalArgumentException.class, () -> realtime(300_000).spatialLayers(2).temporalLayers(2)

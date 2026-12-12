@@ -127,7 +127,8 @@ class JpegGainMapTest {
                 Optional.empty(), Optional.empty(), Optional.empty(), profile);
     }
 
-    static byte[] ultraHdr(RgbaPicture base, GainMapComputeOptions options) {
+    static byte[] ultraHdr(RgbaPicture base, GainMapComputeOptions options)
+            throws MediaException, MediaException.Unsupported {
         var gainMap = GainMaps.compute(image(base, Optional.empty()), hdr(base), options);
         return JpegEncoder.encode(base, gainMap, JpegEncoderOptions.builder().quality(95)
                 .chromaFormat(ChromaFormat.YUV444).build(), JpegEncoderOptions.ofQuality(95));
@@ -140,7 +141,7 @@ class JpegGainMapTest {
         @ValueSource(strings = {"libavif-paris_exif_xmp_gainmap_bigendian.jpg",
                 "libavif-paris_exif_xmp_gainmap_littleendian.jpg", "libavif-paris_exif_xmp_icc_gainmap_bigendian.jpg"})
         @DisplayName("reads the Photoshop gain map of either index byte order")
-        void paris(String name) throws IOException, InterruptedException {
+        void paris(String name) throws IOException, MediaException, InterruptedException {
             var data = vector(name);
             var gainMap = JpegDecoder.decodeGainMap(MediaSource.of(data)).orElseThrow();
             var metadata = gainMap.metadata();
@@ -171,7 +172,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("reads the Camera Raw gain map as libavif converts it to AVIF")
-        void seine() throws IOException, InterruptedException {
+        void seine() throws IOException, MediaException, InterruptedException {
             var data = vector("libavif-seine_sdr_gainmap_srgb.jpg");
             var metadata = JpegDecoder.decodeGainMap(MediaSource.of(data)).orElseThrow().metadata();
             assertTrue(metadata.isMultichannel());
@@ -329,7 +330,8 @@ class JpegGainMapTest {
         }
 
         /** Checks that the gain map applies to the base at the base's size. */
-        static void assertApplies(byte[] data, GainMap gainMap) throws IOException, InterruptedException {
+        static void assertApplies(byte[] data, GainMap gainMap) throws IOException, MediaException,
+                InterruptedException {
             var base = JpegDecoder.decode(MediaSource.of(data));
             var rendered = GainMaps.apply(base, gainMap);
             assertEquals(base.picture().width(), rendered.picture().width());
@@ -345,7 +347,7 @@ class JpegGainMapTest {
                 "base_rec2100hlg-altr_none-use_base,true,true,false"})
         @DisplayName("reads the ISO 21496-1 files of the Web Platform Tests")
         void wpt(String variant, boolean hdrBase, boolean useBase, boolean alternateProfile) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             // the file names give the base color space, the alternate color space and where the map applies
             var data = vector("jpeg-wpt-iso21496-1-" + variant + ".jpg");
             var gainMap = JpegDecoder.decodeGainMap(MediaSource.of(data)).orElseThrow();
@@ -359,7 +361,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("reads the Ultra HDR gain map of a Google Pixel 9 photo from its hdrgm properties")
-        void pixel9() throws IOException, InterruptedException {
+        void pixel9() throws IOException, MediaException, InterruptedException {
             var data = vector("jpeg-commons-pixel9-ultrahdr-heysong-1.jpg");
             var gainMap = JpegDecoder.decodeGainMap(MediaSource.of(data)).orElseThrow();
             assertTrue(iso(data).isEmpty(), "the file has no ISO 21496-1 payload");
@@ -370,7 +372,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("reads Adobe Camera Raw's gain map, whose ISO 21496-1 payload agrees with its hdrgm properties")
-        void cameraRaw() throws IOException, InterruptedException {
+        void cameraRaw() throws IOException, MediaException, InterruptedException {
             var data = vector("jpeg-commons-adobe-camera-raw-gainmap-sony-ilce6400.jpg");
             var gainMap = JpegDecoder.decodeGainMap(MediaSource.of(data)).orElseThrow();
             var iso = iso(data).orElseThrow();
@@ -384,7 +386,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("reads a gain map whose chroma sampling differs from the base's")
-        void differentGainMap() throws IOException, InterruptedException {
+        void differentGainMap() throws IOException, MediaException, InterruptedException {
             var data = vector("libavif-seine_sdr_different_gainmap_srgb.jpg");
             var gainMap = JpegDecoder.decodeGainMap(MediaSource.of(data)).orElseThrow();
             assertClose(fromHdrgm(data), gainMap.metadata(), 1e-6);
@@ -401,7 +403,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("keeps the Pixel 9 gain map and its Multi-Picture Format index through stripLocation")
-        void stripLocationKeepsGainMap() throws IOException, InterruptedException {
+        void stripLocationKeepsGainMap() throws IOException, MediaException, InterruptedException {
             var data = vector("jpeg-commons-pixel9-ultrahdr-heysong-1.jpg");
             var before = JpegDecoder.decodeGainMap(MediaSource.of(data)).orElseThrow();
             var stripped = com.github.auties00.smalt.image.metadata.ImageMetadataEditor.stripLocation(data);
@@ -415,7 +417,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("keeps the gain map aligned with the base through a lossless rotation")
-        void rotationKeepsGainMapConsistent() throws IOException, InterruptedException {
+        void rotationKeepsGainMapConsistent() throws IOException, MediaException, InterruptedException {
             // the conformance of every image against jpegtran is in JpegTransformSecondaryTest
             var data = vector("jpeg-commons-pixel9-ultrahdr-heysong-1.jpg");
             var before = JpegDecoder.decodeGainMap(MediaSource.of(data)).orElseThrow();
@@ -445,7 +447,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("reads the headroom of an older iPhone gain map from the maker note, as Apple's formula gives it")
-        void appleOld() throws IOException, InterruptedException {
+        void appleOld() throws IOException, MediaException, InterruptedException {
             var data = vector("libavif-apple_gainmap_old.jpg");
             com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.EXIFTOOL);
             var path = com.github.auties00.smalt.testkit.image.RasterTesting.write("apple-old.jpg", data);
@@ -462,7 +464,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("reads the headroom of a newer iPhone gain map from its HDRGainMapHeadroom property")
-        void appleNew() throws IOException, InterruptedException {
+        void appleNew() throws IOException, MediaException, InterruptedException {
             var data = vector("libavif-apple_gainmap_new.jpg");
             var text = new String(data, StandardCharsets.ISO_8859_1);
             var matcher = java.util.regex.Pattern.compile("HDRGainMapHeadroom\\s*(?:=\\s*\"|>)\\s*([0-9.]+)")
@@ -482,7 +484,8 @@ class JpegGainMapTest {
         @ParameterizedTest(name = "multichannel {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("writes a file whose gain map reads back")
-        void roundTrip(boolean multichannel) throws IOException, InterruptedException {
+        void roundTrip(boolean multichannel) throws IOException, MediaException, MediaException.Unsupported,
+                InterruptedException {
             var base = sdr(96, 64);
             var gainMap = GainMaps.compute(image(base, Optional.empty()), hdr(base),
                     GainMapComputeOptions.builder().multichannel(multichannel).build());
@@ -521,7 +524,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("writes an HDR-base file whose gain map dims it to the SDR rendition and headrooms between")
-        void hdrBase() throws IOException, InterruptedException {
+        void hdrBase() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             var sdr = sdr(96, 64);
             var hdr = hdr(sdr);
             // a 12-bit PQ primary image, so that the dimming is not lost to the coarse 8-bit PQ steps
@@ -596,7 +599,8 @@ class JpegGainMapTest {
         @ParameterizedTest(name = "HDR base {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("reads the drafts' backward direction flag in the ISO metadata, falling back to XMP when unsupported")
-        void backwardFlag(boolean hdrBase) throws IOException, InterruptedException {
+        void backwardFlag(boolean hdrBase) throws IOException, MediaException, MediaException.Unsupported,
+                InterruptedException {
             var base = sdr(32, 24);
             var source = GainMaps.compute(image(base, Optional.empty()), hdr(base), GainMapComputeOptions.defaults());
             var computed = source.metadata();
@@ -627,7 +631,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("lays out the Multi-Picture Format index and the XMP container as libultrahdr does")
-        void structure() throws IOException, InterruptedException {
+        void structure() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var file = ultraHdr(sdr(64, 48), GainMapComputeOptions.defaults());
             var headers = JpegContainer.headers(file, 0, file.length);
             assertEquals(0xE0, headers.get(0).marker());
@@ -667,7 +671,8 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("leaves the XMP form out when the gain map applies in the alternate color space")
-        void alternateColorSpace() throws IOException, InterruptedException {
+        void alternateColorSpace() throws IOException, MediaException, MediaException.CapacityExceeded,
+                MediaException.Malformed, InterruptedException {
             var base = sdr(32, 32);
             var alternate = ColorProfile.of(new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL,
                     ColorPrimaries.BT2020, TransferCharacteristics.PQ));
@@ -786,7 +791,7 @@ class JpegGainMapTest {
     }
 
     /** A gray JPEG file whose samples rise from 0 to 255 left to right. */
-    static byte[] grayJpeg(int width, int height) {
+    static byte[] grayJpeg(int width, int height) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var luma = new byte[width * height];
         for (var i = 0; i < luma.length; i++) {
             luma[i] = (byte) (i % width * 255 / (width - 1));
@@ -847,7 +852,7 @@ class JpegGainMapTest {
     class MultiPicture {
         @Test
         @DisplayName("lists thumbnails, stereo views, panorama frames and others by their type code")
-        void types() throws IOException, InterruptedException {
+        void types() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var file = mpo(new byte[][]{JpegEncoder.encode(sdr(64, 48)), JpegEncoder.encode(sdr(32, 24)),
                     JpegEncoder.encode(sdr(64, 48)), JpegEncoder.encode(sdr(40, 30)), grayJpeg(16, 8)},
                     // a representative primary image, a dependent thumbnail, then stereo, panorama and undefined
@@ -878,7 +883,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("converts an Apple gain map with the headroom of the primary image's maker note")
-        void apple() throws IOException, InterruptedException {
+        void apple() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var gainMapXmp = ("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF"
                     + " xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\""
                     + " xmlns:HDRGainMap=\"http://ns.apple.com/HDRGainMap/1.0/\" HDRGainMap:HDRGainMapVersion=\"65536\"/>"
@@ -922,7 +927,7 @@ class JpegGainMapTest {
     class Robustness {
         @Test
         @DisplayName("finds no gain map in a plain JPEG")
-        void plain() throws IOException, InterruptedException {
+        void plain() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var file = JpegEncoder.encode(sdr(16, 16));
             assertTrue(JpegDecoder.decodeGainMap(MediaSource.of(file)).isEmpty());
             assertTrue(JpegDecoder.auxiliaryImages(MediaSource.of(file)).isEmpty());
@@ -932,7 +937,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("ignores index entries that point outside the file")
-        void badIndex() throws IOException, InterruptedException {
+        void badIndex() throws IOException, MediaException, InterruptedException {
             var file = ultraHdr(sdr(32, 24), GainMapComputeOptions.defaults());
             var cut = Arrays.copyOf(file, file.length - 100);
             var listed = JpegDecoder.auxiliaryImages(MediaSource.of(cut));
@@ -941,7 +946,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("never fails with an unchecked exception on damaged files")
-        void damaged() throws IOException, InterruptedException {
+        void damaged() throws IOException, MediaException, InterruptedException {
             var file = ultraHdr(sdr(32, 24), GainMapComputeOptions.defaults());
             var random = new Random(9);
             for (var i = 0; i < 300; i++) {

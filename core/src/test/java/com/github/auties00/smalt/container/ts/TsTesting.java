@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -110,14 +111,14 @@ final class TsTesting {
     }
 
     /** Demuxes a transport stream held in memory. */
-    static ContainerProbe.Demuxed demux(byte[] data) throws IOException, InterruptedException {
+    static ContainerProbe.Demuxed demux(byte[] data) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(data); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
             return ContainerProbe.demuxAll(demuxer);
         }
     }
 
     /** Demuxes any container held in memory. */
-    static ContainerProbe.Demuxed demuxAny(byte[] data) throws IOException, InterruptedException {
+    static ContainerProbe.Demuxed demuxAny(byte[] data) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(data); var demuxer = Containers.openDemuxer(source)) {
             return ContainerProbe.demuxAll(demuxer);
         }

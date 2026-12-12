@@ -196,8 +196,7 @@ public final class WebpEncoder {
      * @return the file
      */
     private static byte[] encodeLossy(Picture picture, WebpEncoderOptions options, byte[] icc)
-            throws MediaException
-            {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var limits = MediaLimits.DEFAULT;
@@ -215,10 +214,11 @@ public final class WebpEncoder {
                         : prepareLossyRgba(ImageOps.toRgba(eight), options, limits);
             }
         };
-        var first = ParallelBands.<byte[], MediaException>invokeAll(List.<ParallelBands.Task<byte[], MediaException>>of(
-                () -> FrameEncoder.encodeAlpha(yuv, options.alphaQuality(), alphaFilterMode(options.alphaFilter()),
-                        options.method()),
-                () -> FrameEncoder.encodeVp8(yuv, vp8Settings(options, options.quality()))));
+        var first = ParallelBands.<byte[], MediaException.CapacityExceeded>invokeAll(
+                List.<ParallelBands.Task<byte[], MediaException.CapacityExceeded>>of(
+                        () -> FrameEncoder.encodeAlpha(yuv, options.alphaQuality(),
+                                alphaFilterMode(options.alphaFilter()), options.method()),
+                        () -> FrameEncoder.encodeVp8(yuv, vp8Settings(options, options.quality()))));
         var alph = first.get(0);
         var file = assemble(new FrameEncoder.EncodedImage(first.get(1), false, alph, alph != null), width, height,
                 options, icc);
@@ -236,7 +236,7 @@ public final class WebpEncoder {
             var lows = new float[nodes + 1];
             var highs = new float[nodes + 1];
             var mids = new float[nodes + 1];
-            var tasks = new ArrayList<ParallelBands.Task<byte[], MediaException>>(nodes);
+            var tasks = new ArrayList<ParallelBands.Task<byte[], MediaException.CapacityExceeded>>(nodes);
             lows[1] = low;
             highs[1] = high;
             for (var node = 1; node <= nodes; node++) {
@@ -345,10 +345,14 @@ public final class WebpEncoder {
      * @param limits the bounds of the conversion's allocations
      * @return the prepared picture
      */
-    private static YuvPicture prepareLossyRgba(RgbaPicture rgba, WebpEncoderOptions options, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
-        return FrameEncoder.prepareLossy(rgba.pixels(), rgba.stride(), rgba.width(), rgba.height(), rgba.hasAlpha(),
-                options.exact(), options.sharpYuv(), ditheringAmplitude(options), limits);
+    private static YuvPicture prepareLossyRgba(RgbaPicture rgba, WebpEncoderOptions options, MediaLimits limits) {
+        try {
+            return FrameEncoder.prepareLossy(rgba.pixels(), rgba.stride(), rgba.width(), rgba.height(),
+                    rgba.hasAlpha(), options.exact(), options.sharpYuv(), ditheringAmplitude(options), limits);
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("the planes of a picture of at most 16383 pixels a side are within the default"
+                    + " limits", exception);
+        }
     }
 
     /**

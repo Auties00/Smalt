@@ -62,7 +62,8 @@ class Mp4CodecSwitchTest {
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("writes a description per codec and reads each run of samples with its codec")
-    void roundTrip(boolean fastStart) throws IOException, InterruptedException {
+    void roundTrip(boolean fastStart) throws IOException, MediaException.Malformed, MediaException,
+            InterruptedException {
         var output = switched(Mp4MuxerOptions.builder().fastStart(fastStart).build());
         MuxSupport.save("codec-switch-" + (fastStart ? "fast-start" : "plain") + ".mp4", output);
         assertEquals(2, descriptions(output));
@@ -71,7 +72,7 @@ class Mp4CodecSwitchTest {
 
     @Test
     @DisplayName("remuxes a switching track with its descriptions")
-    void remux() throws IOException, InterruptedException {
+    void remux() throws IOException, MediaException, InterruptedException {
         var input = switched(Mp4MuxerOptions.mp4());
         var sink = MediaSink.memory();
         Mp4Remuxer.remux(MediaSource.of(input), sink);
@@ -82,7 +83,7 @@ class Mp4CodecSwitchTest {
 
     @Test
     @DisplayName("passes the switch on to the first packet after a seek")
-    void seek() throws IOException, InterruptedException {
+    void seek() throws IOException, MediaException, InterruptedException {
         var output = switched(Mp4MuxerOptions.mp4());
         try (var demuxer = Containers.openDemuxer(MediaSource.of(output))) {
             demuxer.seek(500_000);
@@ -96,7 +97,8 @@ class Mp4CodecSwitchTest {
 
     @Test
     @DisplayName("refuses a switch in a muxer that stores one codec per track")
-    void refused() throws IOException, InterruptedException {
+    void refused() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         var h264 = (VideoTrack) H264.tracks().getFirst();
         for (var muxer : List.of(new MatroskaMuxer(MediaSink.memory()), new FragmentedMp4Muxer(MediaSink.memory()))) {
             try (muxer) {
@@ -110,7 +112,8 @@ class Mp4CodecSwitchTest {
 
     @Test
     @DisplayName("refuses a switch to a codec the brand cannot store")
-    void refusedByBrand() throws IOException, InterruptedException {
+    void refusedByBrand() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         var h264 = (VideoTrack) H264.tracks().getFirst();
         var vp8 = h264.toBuilder().codec(Codec.VP8).codecConfig(new byte[]{1, 0, 0, 0, 0, 0, 0, 0}).build();
         try (var muxer = new Mp4Muxer(MediaSink.memory(), Mp4MuxerOptions.threeGpp())) {
@@ -122,7 +125,9 @@ class Mp4CodecSwitchTest {
     }
 
     /** Writes the H.264 clip, then the HEVC clip after it, then the H.264 clip again, in one track. */
-    private static byte[] switched(Mp4MuxerOptions options) throws IOException, InterruptedException {
+    private static byte[] switched(Mp4MuxerOptions options) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var h264 = (VideoTrack) H264.tracks().getFirst();
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, options)) {

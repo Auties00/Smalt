@@ -65,7 +65,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("delivers the newest picture to a slow reader and skips the older ones")
-        void newest() throws InterruptedException {
+        void newest() throws CaptureException, InterruptedException {
             var exchange = exchange();
             write(exchange, 1, 10);
             write(exchange, 2, 20);
@@ -78,7 +78,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("never hands the producer the published picture or the one the reader holds")
-        void rotation() throws InterruptedException {
+        void rotation() throws CaptureException, InterruptedException {
             var exchange = exchange();
             var used = new IdentityHashMap<Object, Boolean>();
             for (var i = 0; i < 20; i++) {
@@ -102,7 +102,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("keeps a delivered picture intact while the producer keeps writing")
-        void ownership() throws InterruptedException {
+        void ownership() throws CaptureException, InterruptedException {
             var exchange = exchange();
             for (var round = 0; round < 50; round++) {
                 write(exchange, round, round);
@@ -118,7 +118,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("keeps delivered timestamps non-negative and strictly increasing")
-        void monotonic() throws InterruptedException {
+        void monotonic() throws CaptureException, InterruptedException {
             var exchange = exchange();
             var stamps = new ArrayList<Long>();
             for (var timestamp : new long[]{-5, 100, 50, 50, 400, 399}) {
@@ -130,7 +130,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("accepts a relabeled picture sharing the acquired planes")
-        void relabel() throws InterruptedException {
+        void relabel() throws CaptureException, InterruptedException {
             var exchange = repeating(0);
             var target = exchange.acquire();
             var relabeled = YuvPicture.builder().size(4, 4).chromaFormat(ChromaFormat.YUV420).color(ColorInfo.BT601_LIMITED)
@@ -154,7 +154,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("returns nothing when the timeout elapses without a picture")
-        void timeout() throws InterruptedException {
+        void timeout() throws CaptureException, InterruptedException {
             var exchange = exchange();
             var start = System.nanoTime();
             assertNull(exchange.poll(TimeUnit.MILLISECONDS.toNanos(30)));
@@ -168,7 +168,7 @@ class FrameExchangeTest {
     class Repeats {
         @Test
         @DisplayName("the producer republishes the previous picture with a later timestamp")
-        void republish() throws InterruptedException {
+        void republish() throws CaptureException, InterruptedException {
             var exchange = exchange();
             assertFalse(exchange.republish(5));
             var picture = exchange.acquire();
@@ -184,7 +184,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("the reader receives the last picture again after one interval")
-        void repeats() throws InterruptedException {
+        void repeats() throws CaptureException, InterruptedException {
             var interval = TimeUnit.MILLISECONDS.toNanos(40);
             var exchange = repeating(interval);
             write(exchange, 9, 1);
@@ -200,14 +200,14 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("nothing repeats before a first picture exists")
-        void noFirstPicture() throws InterruptedException {
+        void noFirstPicture() throws CaptureException, InterruptedException {
             var exchange = repeating(TimeUnit.MILLISECONDS.toNanos(5));
             assertNull(exchange.poll(TimeUnit.MILLISECONDS.toNanos(40)));
         }
 
         @Test
         @DisplayName("a new picture wins over a repeat")
-        void newWins() throws InterruptedException {
+        void newWins() throws CaptureException, InterruptedException {
             var exchange = repeating(TimeUnit.MILLISECONDS.toNanos(5));
             write(exchange, 1, 1);
             exchange.poll(SECOND);
@@ -252,7 +252,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("ignores pictures published after the end")
-        void publishAfterClose() throws InterruptedException {
+        void publishAfterClose() throws CaptureException, InterruptedException {
             var exchange = exchange();
             exchange.close();
             write(exchange, 1, 1);
@@ -261,7 +261,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("delivers a pending picture before reporting that the source finished")
-        void finish() throws InterruptedException {
+        void finish() throws CaptureException, InterruptedException {
             var exchange = exchange();
             write(exchange, 5, 5);
             exchange.finish();
@@ -274,7 +274,7 @@ class FrameExchangeTest {
 
         @Test
         @DisplayName("reports the first failure once, after the pictures published before it, then null")
-        void failure() throws InterruptedException {
+        void failure() throws CaptureException, InterruptedException {
             var exchange = repeating(TimeUnit.MILLISECONDS.toNanos(5));
             var error = new CaptureException.DeviceUnavailable("gone");
             write(exchange, 1, 1);

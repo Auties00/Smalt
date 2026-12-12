@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -37,7 +38,7 @@ public class TsBenchmark {
     private MediaSource source;
 
     @Setup(Level.Trial)
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         mp4 = Fixtures.ffmpeg("mp4", List.of(
                         "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30:duration=120",
                         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=120"),
@@ -54,7 +55,7 @@ public class TsBenchmark {
     }
 
     @Benchmark
-    public long demux() throws IOException, InterruptedException {
+    public long demux() throws IOException, MediaException, InterruptedException {
         try (var input = MediaSource.of(ts); var demuxer = new TsDemuxer(input, TsDemuxerOptions.defaults())) {
             var total = 0L;
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -65,7 +66,7 @@ public class TsBenchmark {
     }
 
     @Benchmark
-    public long mux() throws IOException, InterruptedException {
+    public long mux() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var sink = new CountingSink();
         try (var input = MediaSource.of(mp4); var demuxer = Containers.openDemuxer(input); var muxer = new TsMuxer(sink)) {
             for (var element : demuxer.tracks()) {

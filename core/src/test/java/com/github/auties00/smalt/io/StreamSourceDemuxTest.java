@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.io;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
@@ -108,7 +109,7 @@ class StreamSourceDemuxTest {
         }
     }
 
-    static List<String> packets(MediaSource source) throws IOException, InterruptedException {
+    static List<String> packets(MediaSource source) throws IOException, MediaException, InterruptedException {
         var lines = new ArrayList<String>();
         try (var demuxer = Containers.openDemuxer(source)) {
             for (Packet packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -126,7 +127,7 @@ class StreamSourceDemuxTest {
     @MethodSource("containers")
     @DisplayName("strict, spilling stream source: same packets, stream read once, nothing left on disk")
     void strict(String name, List<String> options, String extension, double seconds, int boundKiB) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var data = Files.readAllBytes(fixture(extension, options, seconds));
         var expected = packets(MediaSource.of(data));
         for (var known : new boolean[]{true, false}) {
@@ -152,7 +153,7 @@ class StreamSourceDemuxTest {
     @MethodSource("boundedContainers")
     @DisplayName("memory-only stream source far smaller than the file: same packets for formats read front to back")
     void bounded(String name, List<String> options, String extension, double seconds, int boundKiB) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var data = Files.readAllBytes(fixture(extension, options, seconds));
         assertTrue(data.length > 2L * boundKiB * 1024, "fixture of " + data.length + " bytes is too small");
         var expected = packets(MediaSource.of(data));
@@ -164,7 +165,7 @@ class StreamSourceDemuxTest {
 
     @Test
     @DisplayName("reads an MP4 whose moov follows its mdat through the stream exactly once")
-    void moovAfterMdat() throws IOException, InterruptedException {
+    void moovAfterMdat() throws IOException, MediaException, InterruptedException {
         var data = Files.readAllBytes(video("mp4", 6.0, List.of("-c:v", "libx264", "-preset", "ultrafast", "-b:v",
                 "1500k", "-g", "25", "-bf", "2", "-c:a", "aac")));
         var expected = packets(MediaSource.of(data));

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -218,7 +219,7 @@ public final class ContainerProbe {
     }
 
     /** Reads every packet of an open demuxer. */
-    public static Demuxed demuxAll(Demuxer demuxer) throws IOException, InterruptedException {
+    public static Demuxed demuxAll(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
         var packets = new LinkedHashMap<Integer, List<Packet>>();
         var order = new ArrayList<Packet>();
         for (var track : demuxer.tracks()) {

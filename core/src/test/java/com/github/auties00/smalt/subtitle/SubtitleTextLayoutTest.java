@@ -30,11 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Subtitle text layout")
 class SubtitleTextLayoutTest {
-    static SubtitleFont vector(String name) throws IOException {
+    static SubtitleFont vector(String name) throws IOException, MediaException {
         return SubtitleFont.of(Files.readAllBytes(Conformance.vector(name)));
     }
 
-    static SubtitleBitmap draw(String text, SubtitleMarkup markup, SubtitleStyle style) {
+    static SubtitleBitmap draw(String text, SubtitleMarkup markup, SubtitleStyle style) throws MediaException {
         return SubtitleRenderer.render(new SubtitleCue(0, 1_000_000, text, "", ""), markup, style, 480, 200)
                 .orElseThrow();
     }
@@ -49,7 +49,7 @@ class SubtitleTextLayoutTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = SubtitleMarkup.class, names = {"SUBRIP", "ASS"})
     @DisplayName("orders right-to-left runs visually by the bidirectional algorithm")
-    void bidirectional(SubtitleMarkup markup) throws IOException {
+    void bidirectional(SubtitleMarkup markup) throws IOException, MediaException {
         var style = SubtitleStyle.builder(vector("dejavu-DejaVuSans.ttf")).size(0.1).build();
         var logical = draw("abc אבג def", markup, style);
         var visual = draw("‭abc גבא def‬", markup, style);
@@ -60,7 +60,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("shapes Arabic into its joining forms")
-    void arabic() throws IOException {
+    void arabic() throws IOException, MediaException {
         var style = SubtitleStyle.builder(vector("dejavu-DejaVuSans.ttf")).size(0.1).build();
         // beh beh beh: initial, medial and final forms, which DejaVu Sans also maps from U+FE91, U+FE92, U+FE90
         var shaped = draw("ببب", SubtitleMarkup.SUBRIP, style);
@@ -72,7 +72,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("draws characters the font lacks with the fallback fonts")
-    void fallback() throws IOException {
+    void fallback() throws IOException, MediaException {
         var primary = vector("smalt-render-regular.ttf");
         var fallback = vector("dejavu-DejaVuSans.ttf");
         assertFalse(primary.canDisplay(0x05D0));
@@ -88,7 +88,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("chooses a bold face by weight and draws CFF fonts")
-    void faces() throws IOException {
+    void faces() throws IOException, MediaException {
         var regular = vector("smalt-render-regular.ttf");
         var bold = vector("smalt-render-bold.ttf");
         assertEquals("Smalt Render", regular.familyName());
@@ -110,7 +110,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("reads every font of a collection")
-    void collection() throws IOException {
+    void collection() throws IOException, MediaException {
         var first = Files.readAllBytes(Conformance.vector("smalt-render-regular.ttf"));
         var second = Files.readAllBytes(Conformance.vector("smalt-render-bold.ttf"));
         var header = 12 + 8;
@@ -141,7 +141,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("paints markup colors and backgrounds")
-    void colors() throws IOException {
+    void colors() throws IOException, MediaException {
         var style = SubtitleStyle.builder(SubtitleRendererTest.font()).size(0.1).outline(0).build();
         var red = draw("<font color=\"#FF0000\">#</font>", SubtitleMarkup.SUBRIP, style).picture();
         var center = (red.height() / 2) * red.stride() + 4 * (red.width() / 2);
@@ -154,7 +154,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("places WebVTT cue boxes by position, size, align and line")
-    void webVttBoxes() throws IOException {
+    void webVttBoxes() throws IOException, MediaException {
         var style = SubtitleRendererTest.plain();
         // a 400x200 picture: 20-pixel squares
         var left = textBounds("position:10%,line-left size:50% align:start");
@@ -173,11 +173,11 @@ class SubtitleTextLayoutTest {
         assertTrue(style.size() > 0);
     }
 
-    static int[] textBounds(String settings) throws IOException {
+    static int[] textBounds(String settings) throws IOException, MediaException {
         return textBounds(settings, "###");
     }
 
-    static int[] textBounds(String settings, String text) throws IOException {
+    static int[] textBounds(String settings, String text) throws IOException, MediaException {
         var cue = new SubtitleCue(0, 1000, text, "", settings);
         var bitmap = SubtitleRenderer.render(cue, SubtitleMarkup.WEBVTT, SubtitleRendererTest.plain(), 400, 200)
                 .orElseThrow();
@@ -186,7 +186,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("stacks the WebVTT and SubRip cues of a track shown together")
-    void trackStacking() throws IOException {
+    void trackStacking() throws IOException, MediaException {
         var renderer = SubtitleRenderer.create(SubtitleRendererTest.plain(), SubtitleMarkup.SUBRIP);
         var first = SubtitleCue.of(0, 2_000_000, "##");
         var second = SubtitleCue.of(500_000, 2_000_000, "#");
@@ -208,7 +208,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("styles the WebVTT text before and after the playback time with the :past and :future rules")
-    void pastAndFuture() throws IOException {
+    void pastAndFuture() throws IOException, MediaException {
         var header = "WEBVTT\n\nSTYLE\n::cue(:past) { color: lime }\n::cue(:future) { color: red }\n"
                 + "::cue(c:past) { background-color: blue }\n\n";
         var renderer = SubtitleRenderer.create(SubtitleRendererTest.plain(), SubtitleMarkup.WEBVTT,
@@ -235,7 +235,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("scales the colors of WebVTT text by its opacity and keeps hidden text's place without drawing it")
-    void opacityAndVisibility() throws IOException {
+    void opacityAndVisibility() throws IOException, MediaException {
         var header = "WEBVTT\n\nSTYLE\n::cue(.ghost) { opacity: 50% }\n::cue(.ghost b) { color: red }\n"
                 + "::cue(.gone) { visibility: hidden }\n::cue(.gone .back) { visibility: visible }\n\n";
         var renderer = SubtitleRenderer.create(SubtitleRendererTest.plain(), SubtitleMarkup.WEBVTT,
@@ -302,7 +302,7 @@ class SubtitleTextLayoutTest {
 
     @Test
     @DisplayName("stacks the cues of a WebVTT region in a column at its bottom and hides the lines above it")
-    void regionStacking() throws IOException {
+    void regionStacking() throws IOException, MediaException {
         // a region of two lines of 6% of 400 pixels (48 pixels high) whose bottom is at 90% of the height
         var header = "WEBVTT\n\nREGION\nid:roll\nwidth:80%\nlines:2\nregionanchor:0%,100%\nviewportanchor:10%,90%\n"
                 + "scroll:up\n\n";

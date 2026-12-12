@@ -65,7 +65,7 @@ class VideoEncoderCapabilitiesTest {
 
     @Test
     @DisplayName("a codec whose provider declares no capability rejects each request as unsupported")
-    void rejections() {
+    void rejections() throws MediaException.Unsupported, MediaException.LimitExceeded {
         assertTrue(VideoEncoders.isSupported(Codec.RAW_VIDEO));
         assertEquals(Set.of(), VideoEncoders.chromaFormats(Codec.RAW_VIDEO));
         assertFalse(VideoEncoders.encodesQuality(Codec.RAW_VIDEO));

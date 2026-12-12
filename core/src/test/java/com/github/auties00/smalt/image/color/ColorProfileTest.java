@@ -53,7 +53,7 @@ class ColorProfileTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.color.ColorProfileTest#profiles")
         @DisplayName("reads the header and links to sRGB")
-        void reads(String name) throws IOException {
+        void reads(String name) throws IOException, MediaException {
             var profile = TestProfiles.profile(name);
             assertTrue(profile.channels() == 1 || profile.channels() == 3 || profile.channels() == 4);
             assertTrue(profile.version().startsWith("2.") || profile.version().startsWith("4."), profile.version());
@@ -67,7 +67,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("recognizes sRGB profiles of every encoding")
-        void detectsSrgb() throws IOException {
+        void detectsSrgb() throws IOException, MediaException {
             for (var name : List.of("compact-icc-sRGB-v4.icc", "compact-icc-sRGB-v2-micro.icc", "compact-icc-sRGB-v2-magic.icc")) {
                 assertTrue(TestProfiles.profile(name).isSrgb(), name);
             }
@@ -79,7 +79,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("rejects an iccMAX profile when a transform needs its tags")
-        void iccMax() throws IOException {
+        void iccMax() throws IOException, MediaException {
             var profile = TestProfiles.profile("skia-icc-color.org-sRGB_D65_MAT.icc");
             assertThrows(MediaException.class, () -> ColorTransform.create(profile, ColorProfile.srgb()));
         }
@@ -94,7 +94,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("copies its input and its output")
-        void defensiveCopies() {
+        void defensiveCopies() throws MediaException {
             var bytes = ColorProfile.srgb().toByteArray();
             var profile = ColorProfile.parse(bytes);
             bytes[200] ^= 1;
@@ -109,7 +109,7 @@ class ColorProfileTest {
     class BuiltIn {
         @Test
         @DisplayName("are version 4 matrix/TRC profiles that round-trip through their bytes")
-        void roundTrip() {
+        void roundTrip() throws MediaException {
             for (var supplier : builtIns()) {
                 var profile = supplier.get();
                 assertSame(profile, supplier.get());
@@ -133,7 +133,7 @@ class ColorProfileTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"sRGB-v4", "DisplayP3-v4", "AdobeCompat-v4", "ProPhoto-v4", "Rec2020-v4"})
         @DisplayName("convert like the compact ICC profiles of the same space within two code values")
-        void matchesCompactProfiles(String compact) throws IOException {
+        void matchesCompactProfiles(String compact) throws IOException, MediaException {
             var builtIn = switch (compact) {
                 case "sRGB-v4" -> ColorProfile.srgb();
                 case "DisplayP3-v4" -> ColorProfile.displayP3();
@@ -172,7 +172,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("maps PQ and HLG to high-dynamic-range profiles with a cicp-tagged ICC form")
-        void hdr() {
+        void hdr() throws MediaException {
             for (var transfer : List.of(TransferCharacteristics.PQ, TransferCharacteristics.HLG)) {
                 var profile = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED,
                         ColorPrimaries.BT2020, transfer));
@@ -218,7 +218,7 @@ class ColorProfileTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(TransferCharacteristics.class)
         @DisplayName("maps every transfer to a profile")
-        void everyTransfer(TransferCharacteristics transfer) {
+        void everyTransfer(TransferCharacteristics transfer) throws MediaException {
             var color = new ColorInfo(MatrixCoefficients.BT709, ColorRange.LIMITED, ColorPrimaries.BT709, transfer);
             var profile = ColorProfile.of(color);
             assertEquals(ProfileColorSpace.RGB, profile.colorSpace());
@@ -228,7 +228,7 @@ class ColorProfileTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"LOG100, 2", "LOG316, 2.5"})
         @DisplayName("decodes the logarithmic transfers with the inverse of their function")
-        void logarithmic(TransferCharacteristics transfer, double decades) {
+        void logarithmic(TransferCharacteristics transfer, double decades) throws MediaException {
             var source = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT709, ColorRange.FULL, ColorPrimaries.BT709,
                     transfer));
             var linear = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT709, ColorRange.FULL, ColorPrimaries.BT709,
@@ -244,7 +244,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("decodes SMPTE ST 428-1 with 52.37 / 48 * V^2.6, clipping above the reference white")
-        void dci() {
+        void dci() throws MediaException {
             var source = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT709, ColorRange.FULL, ColorPrimaries.BT709,
                     TransferCharacteristics.SMPTE428));
             var linear = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT709, ColorRange.FULL, ColorPrimaries.BT709,
@@ -259,7 +259,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("renders BT.1361 like BT.709 inside the nominal range")
-        void bt1361() {
+        void bt1361() throws MediaException {
             var bt709 = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT709, ColorRange.LIMITED,
                     ColorPrimaries.BT709, TransferCharacteristics.BT709));
             var bt1361 = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT709, ColorRange.LIMITED,
@@ -270,7 +270,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("maps the CIE XYZ primaries with their equal-energy white, so equal X, Y and Z is neutral")
-        void xyzPrimaries() {
+        void xyzPrimaries() throws MediaException {
             var xyz = ColorProfile.of(new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL,
                     ColorPrimaries.SMPTE428, TransferCharacteristics.LINEAR));
             var linear709 = ColorProfile.of(new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL,
@@ -298,7 +298,7 @@ class ColorProfileTest {
             assertEquals(ColorPrimaries.SMPTE428, hdr.colorInfo().orElseThrow().primaries());
         }
 
-        private static int[] grays(ColorProfile source, ColorProfile target, int[] levels) {
+        private static int[] grays(ColorProfile source, ColorProfile target, int[] levels) throws MediaException {
             var picture = RgbaPicture.allocate(levels.length, 1, false);
             for (var i = 0; i < levels.length; i++) {
                 picture.pixels()[4 * i] = (byte) levels[i];
@@ -317,7 +317,7 @@ class ColorProfileTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ColorPrimaries.class)
         @DisplayName("maps every set of primaries")
-        void primaries(ColorPrimaries primaries) {
+        void primaries(ColorPrimaries primaries) throws MediaException {
             var profile = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT709, ColorRange.LIMITED, primaries,
                     TransferCharacteristics.BT709));
             assertEquals(ProfileColorSpace.RGB, profile.colorSpace());
@@ -347,7 +347,7 @@ class ColorProfileTest {
         private static final Chromaticity BLUE = new Chromaticity(0.15, 0.06);
         private static final Chromaticity WHITE = new Chromaticity(0.3127, 0.3290);
 
-        private static int[] toSrgb(ColorProfile profile, int value) {
+        private static int[] toSrgb(ColorProfile profile, int value) throws MediaException {
             var out = new byte[3];
             ColorTransform.create(profile, ColorProfile.srgb()).transform(new byte[]{(byte) value, (byte) value,
                     (byte) value}, 0, 3, out, 0, 3, 1);
@@ -356,7 +356,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("decode each channel with its own exponent")
-        void curves() {
+        void curves() throws MediaException {
             var profile = ColorProfile.rgb(RED, GREEN, BLUE, WHITE, 1.0, 2.2, 1.8);
             var gray = toSrgb(profile, 128);
             // with the sRGB primaries, linear 128/255 is sRGB 188; gamma 2.2 is close to the sRGB curve
@@ -373,7 +373,7 @@ class ColorProfileTest {
 
         @Test
         @DisplayName("store one tone curve for three equal exponents, giving the single-gamma profile's conversion")
-        void shared() {
+        void shared() throws MediaException {
             var three = ColorProfile.rgb(RED, GREEN, BLUE, WHITE, 2.2, 2.2, 2.2);
             var one = ColorProfile.rgb(RED, GREEN, BLUE, WHITE, 2.2);
             assertNotEquals(one, three, "the descriptions differ");

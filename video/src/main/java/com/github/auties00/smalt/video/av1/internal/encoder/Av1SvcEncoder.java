@@ -149,6 +149,23 @@ public final class Av1SvcEncoder implements Av1Engine {
     }
 
     /**
+     * Scales a picture down to the size of a lower spatial layer.
+     *
+     * @param picture the picture of the top layer's size
+     * @param layer the index of the layer, below the top one
+     * @return the picture of the layer
+     */
+    private Picture layerSource(Picture picture, int layer) {
+        try {
+            return ImageOps.resize(picture, layerWidth(layer), layerHeight(layer), ResizeFilter.LANCZOS3);
+        } catch (MediaException.Unsupported | MediaException.LimitExceeded
+                 | MediaException.CapacityExceeded exception) {
+            throw new AssertionError("a smaller copy of a YUV picture is resampled plane by plane, without a"
+                    + " conversion or a limit", exception);
+        }
+    }
+
+    /**
      * Encodes one picture into a temporal unit holding a frame of each spatial layer.
      *
      * @param picture the picture of the top layer's size, chroma format and bit depth, a
@@ -159,16 +176,14 @@ public final class Av1SvcEncoder implements Av1Engine {
      * @param pts the timestamp of the picture, in time base units
      * @return the temporal unit, or {@code null} when the rate control dropped the whole unit
      */
-    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts)
-            throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded {
+    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) {
         var out = new ByteArrayOutputStream();
         var base = layers[0];
         var interLayerSlot = -1;
         var restart = false;
         for (var s = 0; s < layers.length; s++) {
             var layer = layers[s];
-            var source = s == layers.length - 1 ? picture
-                    : ImageOps.resize(picture, layerWidth(s), layerHeight(s), ResizeFilter.LANCZOS3);
+            var source = s == layers.length - 1 ? picture : layerSource(picture, s);
             if (s > 0 && out.size() == 0) {
                 layer.skip(source, restart);
                 continue;

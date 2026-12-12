@@ -150,7 +150,7 @@ class SubtitleTextTest {
     class WebVtt {
         @Test
         @DisplayName("parses the header blocks, identifiers, settings and payloads")
-        void parse() {
+        void parse() throws MediaException.Malformed {
             var document = WebVttText.parse(TextFiles.decode("""
                     WEBVTT - a title
                     Kind: captions
@@ -301,7 +301,8 @@ class SubtitleTextTest {
 
         @Test
         @DisplayName("cuts overlapping cues into gapless segments starting at zero")
-        void segments() throws IOException, InterruptedException {
+        void segments() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
+                InterruptedException {
             var segments = new ArrayList<String>();
             var segmenter = new CueSegmenter<String>((start, end, cues) -> segments.add(start + "-" + end + cues));
             segmenter.offer(1000, 5000, "a");

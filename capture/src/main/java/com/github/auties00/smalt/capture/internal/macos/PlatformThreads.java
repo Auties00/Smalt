@@ -89,12 +89,17 @@ final class PlatformThreads {
     /**
      * Runs work that returns nothing, like {@link #call(CaptureTask)}.
      */
-    static void run(Runnable work) throws CaptureException {
+    static void run(Runnable work) {
         Objects.requireNonNull(work, "work");
-        call(() -> {
-            work.run();
-            return null;
-        });
+        try {
+            call(() -> {
+                work.run();
+                return null;
+            });
+        } catch (CaptureException exception) {
+            throw new AssertionError("only the work throws a capture exception, and a runnable throws none",
+                    exception);
+        }
     }
 
     /**

@@ -49,7 +49,7 @@ class TiffInksTest {
 
     @Test
     @DisplayName("five 8-bit inks convert through a version 4 profile as Little CMS converts them")
-    void fiveInks() throws IOException, InterruptedException {
+    void fiveInks() throws IOException, MediaException, InterruptedException {
         var image = TiffDecoder.decode(MediaSource.of(vector("inks5-8.tif")));
         var picture = assertInstanceOf(RgbaPicture.class, image.picture());
         assertFalse(picture.hasAlpha());
@@ -70,7 +70,7 @@ class TiffInksTest {
 
     @Test
     @DisplayName("six 16-bit planar inks with alpha convert through a version 2 profile as Little CMS converts them")
-    void sixInks() throws IOException, InterruptedException {
+    void sixInks() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
         var image = TiffDecoder.decode(MediaSource.of(vector("inks6-16a.tif")),
                 ImageDecoderOptions.builder().highBitDepth(true).build());
         var picture = assertInstanceOf(Rgba16Picture.class, image.picture());
@@ -95,7 +95,7 @@ class TiffInksTest {
 
     @Test
     @DisplayName("the conversion equals the channel picture converted through its profile")
-    void channels() throws IOException, InterruptedException {
+    void channels() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
         for (var name : List.of("inks5-8.tif", "inks6-16a.tif")) {
             var kept = TiffDecoder.decode(MediaSource.of(vector(name)),
                     ImageDecoderOptions.builder().keepChannels(true).highBitDepth(true).build());
@@ -115,7 +115,7 @@ class TiffInksTest {
 
     @Test
     @DisplayName("named inks without a profile of as many channels are unsupported")
-    void withoutProfile() throws IOException, InterruptedException {
+    void withoutProfile() throws IOException, MediaException, InterruptedException {
         var values = TiffFiles.pattern(6, 4, 5, 255, 3);
         var bare = TiffFiles.of(6, 4, 5, 8).photometric(5).tag(332, 2).tag(334, 5)
                 .data(TiffFiles.pack(values, 6, 4, 5, 8, true));
@@ -184,7 +184,7 @@ class TiffInksTest {
         assertArrayEquals(inOrder.pixels(), ((RgbaPicture) ImageOps.toSrgb(kept).picture()).pixels());
     }
 
-    private static RgbaPicture page(long[] values, byte[] icc, String... names) throws IOException,
+    private static RgbaPicture page(long[] values, byte[] icc, String... names) throws IOException, MediaException,
             InterruptedException {
         var bytes = TiffFiles.of(9, 7, 2, 8).photometric(5).tag(332, 2).tag(334, 2).ascii(333, names)
                 .data(TiffFiles.pack(values, 9, 7, 2, 8, true)).undefined(34675, icc).bytes();

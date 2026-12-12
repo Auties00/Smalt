@@ -4,6 +4,7 @@ import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.Skip;
@@ -36,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Wayland screen capture (live)")
 @EnabledOnOs(value = OS.LINUX, disabledReason = "[platform:linux] the Linux backend runs only on Linux")
 class WaylandLiveTest {
-    private static CaptureDevice.Screen output() {
+    private static CaptureDevice.Screen output() throws CaptureException.DeviceFailure {
         var socket = Skip.setting("smalt.test.waylandDisplay", "SMALT_TEST_WAYLAND_DISPLAY");
         Skip.unlessDevice(!socket.isEmpty(), "wayland-screen", "set SMALT_TEST_WAYLAND_DISPLAY to a compositor's socket");
         var screens = new LinuxCaptureBackend().screens(Path.of(socket));
@@ -47,7 +48,8 @@ class WaylandLiveTest {
         return screens.getFirst();
     }
 
-    private static void assertColor(VideoCaptureSession.Frame frame, int x, int y) {
+    private static void assertColor(VideoCaptureSession.Frame frame, int x, int y) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var color = Integer.parseInt(Skip.setting("smalt.test.waylandColor", "SMALT_TEST_WAYLAND_COLOR"), 16);
         var rgba = ImageOps.toRgba(frame.picture());
         var offset = y * rgba.stride() + x * 4;
@@ -61,7 +63,7 @@ class WaylandLiveTest {
 
     @Test
     @DisplayName("the compositor's output is listed with its logical size")
-    void listed() {
+    void listed() throws CaptureException.DeviceFailure {
         var screen = output();
         assertEquals(1280, screen.width());
         assertEquals(720, screen.height());
@@ -71,7 +73,7 @@ class WaylandLiveTest {
 
     @Test
     @DisplayName("the output is captured at its size with the background color, repeating while nothing changes")
-    void capture() {
+    void capture() throws CaptureException.DeviceFailure {
         var screen = output();
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             var backend = new LinuxCaptureBackend();
@@ -100,7 +102,7 @@ class WaylandLiveTest {
 
     @Test
     @DisplayName("a remembered share is asked of the version 4 portal, and a picked window is refused by a portal of monitors only")
-    void rememberedShareAndPickedWindow() {
+    void rememberedShareAndPickedWindow() throws CaptureException.DeviceFailure {
         var screen = output();
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             var backend = new LinuxCaptureBackend();
@@ -118,7 +120,7 @@ class WaylandLiveTest {
 
     @Test
     @DisplayName("a region is cropped from the shared output, and a close from another thread ends a read")
-    void regionAndClose() {
+    void regionAndClose() throws CaptureException.DeviceFailure {
         var screen = output();
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             var options = ScreenCaptureOptions.builder().frameRate(5).region(101, 50, 301, 121).cursor(false).build();

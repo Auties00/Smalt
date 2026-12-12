@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -256,7 +257,7 @@ class Av1EncoderTimingTest {
 
     @Test
     @DisplayName("rejects timing outside the predicted usages and changes of a running encoder")
-    void rejects() {
+    void rejects() throws MediaException.LimitExceeded {
         assertThrows(IllegalArgumentException.class, () -> Av1EncoderOptions.forIntraOnly(50).toBuilder()
                 .timingInfo(Av1TimingInfo.CONSTANT_FRAME_RATE).build());
         assertThrows(NullPointerException.class, () -> Av1EncoderOptions.builder().timingInfo(null));

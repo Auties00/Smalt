@@ -565,7 +565,7 @@ final class DBusConnection implements PortalBus {
     }
 
     @Override
-    public void close() throws CaptureException.DeviceFailure {
+    public void close() {
         if (closed) {
             return;
         }
@@ -574,7 +574,11 @@ final class DBusConnection implements PortalBus {
             posix.close(pendingFds.poll());
         }
         for (var signal : signals) {
-            closeDescriptors(signal);
+            try {
+                closeDescriptors(signal);
+            } catch (CaptureException.DeviceFailure exception) {
+                throw new AssertionError("the signature of a decoded message is complete", exception);
+            }
         }
         signals.clear();
         posix.close(fd);

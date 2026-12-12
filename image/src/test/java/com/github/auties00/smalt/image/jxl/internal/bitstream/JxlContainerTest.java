@@ -73,7 +73,7 @@ class JxlContainerTest {
 
         @Test
         @DisplayName("cjxl's index points at the starts of the frames it lists")
-        void cjxl() throws IOException {
+        void cjxl() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
             var data = resource("indexed.jxl");
             var container = JxlContainer.parse(data, MediaLimits.DEFAULT);
             var index = container.frameIndex();
@@ -86,7 +86,7 @@ class JxlContainerTest {
 
         @Test
         @DisplayName("an invalid index is left out without failing the file")
-        void ignored() throws IOException {
+        void ignored() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
             var codestream = resource("progressive.jxl");
             var bad = new byte[]{2, 0, 0, 0, 0, 0, 0, 3};
             var file = new ByteArrayOutputStream();
@@ -133,7 +133,7 @@ class JxlContainerTest {
 
         @Test
         @DisplayName("parses libjxl's golden bundle with a linear sRGB color encoding")
-        void colorEncoding() {
+        void colorEncoding() throws MediaException.Malformed, MediaException.LimitExceeded {
             assertEquals(88, METADATA.length());
             var bundle = GainMapBundle.parse(golden(true), MediaLimits.DEFAULT);
             assertEquals(0, bundle.version());
@@ -151,7 +151,7 @@ class JxlContainerTest {
 
         @Test
         @DisplayName("parses libjxl's golden bundle without a color encoding")
-        void noColorEncoding() {
+        void noColorEncoding() throws MediaException.Malformed, MediaException.LimitExceeded {
             var bundle = GainMapBundle.parse(golden(false), MediaLimits.DEFAULT);
             assertNull(bundle.colorEncoding());
             assertEquals(GAIN_MAP, new String(bundle.codestream(), StandardCharsets.US_ASCII));

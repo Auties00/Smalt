@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
 import com.github.auties00.smalt.internal.nal.NalUnits;
@@ -50,7 +51,7 @@ class HevcDisplayWindowTest {
     record Demuxed(VideoTrack track, List<Packet> packets) {
     }
 
-    static Demuxed demux(Path file) throws IOException, InterruptedException {
+    static Demuxed demux(Path file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var packets = new ArrayList<Packet>();
@@ -64,7 +65,7 @@ class HevcDisplayWindowTest {
     /**
      * Parses the first sequence parameter set of an {@code hvcC} record with the decoder's parser.
      */
-    static HevcSps sps(byte[] hvcC) {
+    static HevcSps sps(byte[] hvcC) throws MediaException.Malformed {
         var position = 23;
         for (var array = 0; array < (hvcC[22] & 0xFF); array++) {
             var type = hvcC[position] & 0x3F;
@@ -116,7 +117,8 @@ class HevcDisplayWindowTest {
     @ParameterizedTest(name = "setsar {0}")
     @CsvSource({"64/45, 64, 45", "16/11, 16, 11", "7/5, 7, 5", "1/1, 1, 1"})
     @DisplayName("keeps the VUI sample aspect ratio, from the table or as Extended_SAR, as ffprobe reads it")
-    void sampleAspect(String sar, int width, int height) throws IOException, InterruptedException {
+    void sampleAspect(String sar, int width, int height) throws IOException, MediaException, MediaException.Malformed,
+            InterruptedException {
         var file = stream(sar, null);
         var config = demux(file).track().codecConfig().orElseThrow();
         var parsed = sps(config);
@@ -130,7 +132,7 @@ class HevcDisplayWindowTest {
 
     @Test
     @DisplayName("keeps the default display window in luma samples")
-    void window() throws IOException, InterruptedException {
+    void window() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var parsed = sps(demux(stream("1/1", "8,4,16,2")).track().codecConfig().orElseThrow());
         assertEquals(16, parsed.displayLeft);
         assertEquals(8, parsed.displayTop);

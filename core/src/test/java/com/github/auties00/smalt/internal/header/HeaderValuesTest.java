@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class HeaderValuesTest {
     @Test
     @DisplayName("FLAC STREAMINFO compares every field, the MD5 by content")
-    void flacStreamInfo() {
+    void flacStreamInfo() throws Exception {
         var md5 = new byte[16];
         var other = new byte[16];
         other[3] = 1;
@@ -36,7 +36,7 @@ class HeaderValuesTest {
 
     @Test
     @DisplayName("Opus headers compare every field, the mapping table by content")
-    void opusHeader() {
+    void opusHeader() throws Exception {
         var mapping = new byte[]{0, 1};
         ValueContract.check(() -> new OpusHeader(1, 2, 312, 48000, 0, 1, 1, 1, mapping), List.of(
                 new OpusHeader(2, 2, 312, 48000, 0, 1, 1, 1, mapping),

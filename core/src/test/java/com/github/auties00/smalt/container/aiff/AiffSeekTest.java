@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.aiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AiffSeekTest {
     @Test
     @DisplayName("restarts at the sample frame displayed at the requested time and ends past the end")
-    void seeks() throws IOException, InterruptedException {
+    void seeks() throws IOException, MediaException, InterruptedException {
         var frames = 16_000;
         var sound = ByteBuffer.allocate(frames * 2);
         for (var i = 0; i < frames; i++) {

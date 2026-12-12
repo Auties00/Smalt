@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -53,7 +54,7 @@ class YcgcoRgbaTest {
     @MethodSource("cases")
     @DisplayName("matches ImageOps.toRgba")
     void matchesImageOps(ChromaFormat format, MatrixCoefficients matrix, ColorRange range, int depth, int width,
-                         int height) {
+                         int height) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var seed = ((long) format.ordinal() << 40) ^ ((long) matrix.ordinal() << 32) ^ (range.ordinal() << 24)
                 ^ (depth << 16) ^ (width << 8) ^ height;
         check(new YcgcoRgba(), format, matrix, range, depth, width, height, new SplittableRandom(seed));
@@ -61,7 +62,7 @@ class YcgcoRgbaTest {
 
     @Test
     @DisplayName("matches ImageOps.toRgba on frames split into bands")
-    void large() {
+    void large() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var converter = new YcgcoRgba();
         var random = new SplittableRandom(7);
         for (var format : new ChromaFormat[]{ChromaFormat.YUV444, ChromaFormat.YUV420, ChromaFormat.YUV422}) {
@@ -71,7 +72,7 @@ class YcgcoRgbaTest {
 
     @Test
     @DisplayName("one converter gives the same result as fresh ones across shapes, ranges and depths")
-    void reused() {
+    void reused() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var converter = new YcgcoRgba();
         var random = new SplittableRandom(11);
         for (var i = 0; i < 40; i++) {
@@ -87,7 +88,8 @@ class YcgcoRgbaTest {
     }
 
     private static void check(YcgcoRgba converter, ChromaFormat format, MatrixCoefficients matrix, ColorRange range,
-                              int depth, int width, int height, SplittableRandom random) {
+                              int depth, int width, int height, SplittableRandom random)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = Av1Picture.allocate(width, height, SequenceHeader.layoutOf(format), depth);
         var color = new ColorInfo(matrix, range, ColorPrimaries.BT709, TransferCharacteristics.SRGB);
         var reference = Yuv16Picture.allocate(width, height, format, depth, false, color);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.matroska;
 
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MatroskaTag;
@@ -52,7 +53,7 @@ class MatroskaTagBinaryTest {
      */
     private static final byte[] TRACK_BLOB = "smalt".getBytes(StandardCharsets.US_ASCII);
 
-    private static void assertBinary(byte[] file) throws IOException, InterruptedException {
+    private static void assertBinary(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
             var global = demuxer.binaryMetadata();
             assertEquals(List.of("SMALT_BLOB"), List.copyOf(global.keySet()));
@@ -68,7 +69,7 @@ class MatroskaTagBinaryTest {
 
     @Test
     @DisplayName("reads the global and track TagBinary values mkvmerge wrote")
-    void reads() throws IOException, InterruptedException {
+    void reads() throws IOException, MediaException, InterruptedException {
         var file = Files.readAllBytes(Conformance.vector(FILE));
         assertBinary(file);
         try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
@@ -82,7 +83,7 @@ class MatroskaTagBinaryTest {
 
     @Test
     @DisplayName("keeps the TagBinary values when the tag editor rewrites the global and the track tags")
-    void keptByEdits() throws IOException, InterruptedException {
+    void keptByEdits() throws IOException, MediaException, InterruptedException {
         var original = Files.readAllBytes(Conformance.vector(FILE));
         var tags = TagEditor.read(MediaSource.of(original));
         var track = tags.tracks().getFirst();
@@ -109,7 +110,7 @@ class MatroskaTagBinaryTest {
 
     @Test
     @DisplayName("keeps a TagBinary nested under a text tag out of the text tags, as a Matroska tag the editor keeps")
-    void nested() throws IOException, InterruptedException {
+    void nested() throws IOException, MediaException, InterruptedException {
         var nested = master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "COVER"),
                 string(EbmlIds.TAG_STRING, "described"),
                 master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "THUMB"), binary(EbmlIds.TAG_BINARY, BLOB)));

@@ -252,27 +252,23 @@ public final class ExifReader {
         Objects.requireNonNull(tiff, "tiff");
         Objects.requireNonNull(orientation, "orientation");
         var code = orientation.exifCode();
-        try {
-            var order = byteOrder(tiff);
-            if (order == 0) {
-                return minimalBlock(code);
-            }
-            var little = order == 1;
-            var ifd = u32(tiff, 4, little);
-            if (ifd < HEADER_SIZE || ifd + 2 > tiff.length) {
-                return minimalBlock(code);
-            }
-            var entries = availableEntries(tiff, (int) ifd, little);
-            for (var i = 0; i < entries; i++) {
-                var entry = (int) ifd + 2 + i * ENTRY_SIZE;
-                if (u16(tiff, entry, little) == ExifData.ORIENTATION) {
-                    return rewriteEntry(tiff, entry, little, code);
-                }
-            }
-            return appendDirectory(tiff, (int) ifd, entries, little, code);
-        } catch (MediaException exception) {
+        var order = byteOrder(tiff);
+        if (order == 0) {
             return minimalBlock(code);
         }
+        var little = order == 1;
+        var ifd = u32(tiff, 4, little);
+        if (ifd < HEADER_SIZE || ifd + 2 > tiff.length) {
+            return minimalBlock(code);
+        }
+        var entries = availableEntries(tiff, (int) ifd, little);
+        for (var i = 0; i < entries; i++) {
+            var entry = (int) ifd + 2 + i * ENTRY_SIZE;
+            if (u16(tiff, entry, little) == ExifData.ORIENTATION) {
+                return rewriteEntry(tiff, entry, little, code);
+            }
+        }
+        return appendDirectory(tiff, (int) ifd, entries, little, code);
     }
 
     /**

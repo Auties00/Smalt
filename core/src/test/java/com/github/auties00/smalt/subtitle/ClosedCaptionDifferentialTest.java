@@ -2,6 +2,7 @@ package com.github.auties00.smalt.subtitle;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -75,7 +76,8 @@ class ClosedCaptionDifferentialTest {
      * Encodes ten seconds of video at 29.97 Hz, adds the captions of the script to every access unit in display
      * order, and writes it to Matroska.
      */
-    static Path captioned(int bFrames) throws IOException, InterruptedException {
+    static Path captioned(int bFrames) throws IOException, MediaException, MediaException.Malformed,
+            InterruptedException {
         var raw = directory().resolve("raw-" + bFrames + ".mkv");
         Oracle.assumeEncoder("libx264");
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-hide_banner", "-loglevel", "error", "-y",
@@ -137,7 +139,7 @@ class ClosedCaptionDifferentialTest {
                 + Long.parseLong(matcher.group(group + 2))) * 1000 + Long.parseLong(matcher.group(group + 3));
     }
 
-    static List<Cue> smalt(Path video) throws IOException, InterruptedException {
+    static List<Cue> smalt(Path video) throws IOException, MediaException, InterruptedException {
         var cues = new ArrayList<Cue>();
         var options = SubtitleReaderOptions.builder().embeddedCaptions(true).build();
         try (var reader = SubtitleReader.open(MediaSource.of(video), options)) {
@@ -153,7 +155,7 @@ class ClosedCaptionDifferentialTest {
     @ParameterizedTest(name = "{0} B pictures")
     @ValueSource(ints = {0, 2})
     @DisplayName("read the same captions as ffmpeg from H.264 caption SEI messages")
-    void h264(int bFrames) throws IOException, InterruptedException {
+    void h264(int bFrames) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var video = captioned(bFrames);
         var actual = smalt(video);
@@ -188,7 +190,7 @@ class ClosedCaptionDifferentialTest {
      */
     @org.junit.jupiter.api.Test
     @DisplayName("read the captions of VVC caption SEI messages as ffmpeg reads the same captions from HEVC")
-    void vvc() throws IOException, InterruptedException {
+    void vvc() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         Oracle.assumeEncoder("libx265");
         var frames = new CaptionScript()
@@ -219,7 +221,8 @@ class ClosedCaptionDifferentialTest {
      * messages of its codec.
      */
     static byte[] withCaptions(Path video, byte[][] frames, com.github.auties00.smalt.track.Codec codec,
-                               boolean mp4) throws IOException, InterruptedException {
+                               boolean mp4) throws IOException, MediaException, MediaException.Malformed,
+            InterruptedException {
         var output = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(video));
              var muxer = mp4 ? new com.github.auties00.smalt.container.mp4.Mp4Muxer(output)
@@ -321,7 +324,7 @@ class ClosedCaptionDifferentialTest {
         }
 
         /** Decodes the packets of a caption track for one caption service. */
-        static List<Cue> decode(Captions captions, CaptionService service) {
+        static List<Cue> decode(Captions captions, CaptionService service) throws MediaException {
             var decoder = new SubtitleDecoder(captions.track(), service);
             var cues = new ArrayList<SubtitleCue>();
             for (var packet : captions.packets()) {
@@ -333,7 +336,7 @@ class ClosedCaptionDifferentialTest {
         }
 
         private static Captions captions(com.github.auties00.smalt.container.Demuxer demuxer) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             try (demuxer) {
                 var packets = new ArrayList<com.github.auties00.smalt.track.Packet>();
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -344,7 +347,8 @@ class ClosedCaptionDifferentialTest {
         }
 
         /** Returns the captions of a video for one service, read from the video's caption data. */
-        static List<Cue> video(Path file, CaptionService service) throws IOException, InterruptedException {
+        static List<Cue> video(Path file, CaptionService service) throws IOException, MediaException,
+                InterruptedException {
             var cues = new ArrayList<Cue>();
             var options = SubtitleReaderOptions.builder().embeddedCaptions(true).captionService(service).build();
             try (var reader = SubtitleReader.open(MediaSource.of(file), options)) {
@@ -372,7 +376,7 @@ class ClosedCaptionDifferentialTest {
                 "BigBuckBunny_256x144-24fps-S4.708, S4", "BigBuckBunny_256x144-24fps-S5.708, S5",
                 "BigBuckBunny_256x144-24fps-S6.708, S6"})
         @DisplayName("decode every caption channel and service of the transport stream as logged")
-        void bigBuckBunny(String log, String service) throws IOException, InterruptedException {
+        void bigBuckBunny(String log, String service) throws IOException, MediaException, InterruptedException {
             var selected = service.startsWith("CC") ? CaptionService.cea608(service.charAt(2) - '0')
                     : CaptionService.cea708(service.charAt(1) - '0');
             var expected = corrected(log, vector(log));
@@ -431,7 +435,7 @@ class ClosedCaptionDifferentialTest {
          */
         @org.junit.jupiter.api.Test
         @DisplayName("decode CC3 of the transport stream and of its MCC file as ffmpeg decodes field 2")
-        void bigBuckBunnyThirdChannel() throws IOException, InterruptedException {
+        void bigBuckBunnyThirdChannel() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var file = vector("BigBuckBunny_256x144-24fps.ts");
             var expected = ffmpeg(file, List.of("-data_field", "second")).stream()
@@ -443,7 +447,7 @@ class ClosedCaptionDifferentialTest {
 
         @org.junit.jupiter.api.Test
         @DisplayName("extracts from the transport stream's H.264 every cc_data construct of the CCD dump, in order")
-        void ccData() throws IOException, InterruptedException {
+        void ccData() throws IOException, MediaException, InterruptedException {
             var expected = new ArrayList<String>();
             var token = Pattern.compile("\\b(F1|F2|PS|PD):([0-9A-F]{4})\\b");
             for (var line : Files.readAllLines(vector("BigBuckBunny_256x144-24fps.ccd"), StandardCharsets.ISO_8859_1)) {
@@ -511,7 +515,7 @@ class ClosedCaptionDifferentialTest {
 
         @org.junit.jupiter.api.Test
         @DisplayName("finds the caption channels and services the MediaInfo report of the transport stream lists")
-        void services() throws IOException, InterruptedException {
+        void services() throws IOException, MediaException, InterruptedException {
             var report = Files.readString(vector("BigBuckBunny_256x144-24fps.inf"), StandardCharsets.ISO_8859_1);
             var formats = Pattern.compile("Text_Format_List\\s*:\\s*(.*)").matcher(report);
             assertTrue(formats.find());
@@ -533,7 +537,7 @@ class ClosedCaptionDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"fate-sub-scte20.ts", "fate-sub-Closedcaption_rollup.m2v"})
     @DisplayName("read the same CEA-608 captions as ffmpeg from FATE's SCTE 20 and MPEG-2 roll-up samples")
-    void fate(String name) throws IOException, InterruptedException {
+    void fate(String name) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
         var expected = ffmpeg(file);

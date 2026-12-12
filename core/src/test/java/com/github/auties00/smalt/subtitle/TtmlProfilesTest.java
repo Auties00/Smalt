@@ -2,6 +2,7 @@ package com.github.auties00.smalt.subtitle;
 
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.subtitle.TtmlMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -161,7 +162,7 @@ class TtmlProfilesTest {
     @ParameterizedTest
     @EnumSource(TtmlProfile.class)
     @DisplayName("Smalt reads the speaker, styles and placement back")
-    void readBack(TtmlProfile profile) throws IOException, InterruptedException {
+    void readBack(TtmlProfile profile) throws IOException, MediaException, InterruptedException {
         var cues = Subtitles.read(MediaSource.of(write(profile)), SubtitleReaderOptions.builder()
                 .markup(SubtitleMarkup.ASS).build());
         assertEquals(0, cues.getFirst().startMicros());
@@ -185,7 +186,8 @@ class TtmlProfilesTest {
 
     @Test
     @DisplayName("WebVTT voices become agents, and the muxer merges documents into its profile")
-    void voicesAndMuxer() throws IOException, InterruptedException {
+    void voicesAndMuxer() throws IOException, MediaException, MediaException.Malformed, MediaException.Unsupported,
+            InterruptedException {
         var vtt = List.of(new SubtitleCue(0, 1_000_000, "<v Bob>Hi <b>there</b>", "", ""),
                 new SubtitleCue(1_000_000, 2_000_000, "<v Bob>Again", "", ""));
         var sink = MediaSink.memory();

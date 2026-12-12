@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
 import com.github.auties00.smalt.internal.simd.Simd;
 import com.github.auties00.smalt.testkit.Skip;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -40,7 +41,7 @@ class OpusDnnAllocationTest {
         }
     }
 
-    private static long measure(Runnable work) throws Throwable {
+    private static long measure(Throwing.Runnable work) throws Throwable {
         var overhead = Long.MAX_VALUE;
         for (var i = 0; i < 10; i++) {
             var before = (long) allocated.invokeExact(threads);
@@ -79,7 +80,7 @@ class OpusDnnAllocationTest {
         var packet = new byte[1276 * 6];
         var position = new int[1];
         var carried = new int[1];
-        Runnable eight = () -> {
+        Throwing.Runnable eight = () -> {
             for (var k = 0; k < 8; k++) {
                 var length = encoder.encodeFloat(pcm, (position[0]++ % frames) * frame, frame, packet, 0,
                         packet.length);
@@ -96,7 +97,7 @@ class OpusDnnAllocationTest {
         }
         // hasDred allocates its parse scratch; count DRED packets outside the measured span.
         carried[0] = 0;
-        Runnable measured = () -> {
+        Throwing.Runnable measured = () -> {
             for (var k = 0; k < 8; k++) {
                 if (encoder.encodeFloat(pcm, (position[0]++ % frames) * frame, frame, packet, 0, packet.length) <= 0) {
                     throw new AssertionError("encode failed");
@@ -121,13 +122,13 @@ class OpusDnnAllocationTest {
         var concealing = operation.equals("conceal");
         var recovering = operation.equals("recover");
         var parsing = operation.equals("parse");
-        Runnable prepare = () -> {
+        Throwing.Runnable prepare = () -> {
             var packet = packets.get(100 + position[0] % (packets.size() - 100));
             if (recovering) {
                 dred.parse(packet, 0, packet.length, 1920, 48000);
             }
         };
-        Runnable work = () -> {
+        Throwing.Runnable work = () -> {
             for (var k = 0; k < 12; k++) {
                 var packet = packets.get(100 + position[0]++ % (packets.size() - 100));
                 if (k % 3 == 1) {

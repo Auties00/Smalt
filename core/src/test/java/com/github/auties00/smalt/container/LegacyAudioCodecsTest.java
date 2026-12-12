@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -35,7 +36,7 @@ class LegacyAudioCodecsTest {
     private record Demuxed(AudioTrack track, List<Packet> packets) {
     }
 
-    private static Demuxed demux(byte[] file) throws IOException, InterruptedException {
+    private static Demuxed demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().stream().filter(candidate -> candidate instanceof AudioTrack)
                     .findFirst().orElseThrow();
@@ -98,7 +99,8 @@ class LegacyAudioCodecsTest {
             "fate-qdmc-rumcoke.mov, QDMC, 44100, 2"
     })
     @DisplayName("QuickTime: reads QDesign Music with its wave atom and ffprobe's packets")
-    void quickTimeQDesign(String name, Codec codec, int rate, int channels) throws IOException, InterruptedException {
+    void quickTimeQDesign(String name, Codec codec, int rate, int channels) throws IOException, MediaException,
+            InterruptedException {
         var file = Conformance.vector(name);
         var demuxed = demux(read(file));
         var track = demuxed.track();

@@ -18,7 +18,7 @@ class VorbisDecoderLimitsTest {
 
     @Test
     @DisplayName("checks the channel count against the limits")
-    void limits() {
+    void limits() throws MediaException {
         var stereo = VorbisStreamBuilder.minimal(2).track();
         assertEquals(2, new VorbisDecoder(stereo, AudioDecoderOptions.defaults()).layout().channels());
         assertThrows(MediaException.LimitExceeded.class,

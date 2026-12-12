@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -30,7 +31,7 @@ public class JpegEncodeBenchmark {
     private YuvPicture yuv;
 
     @Setup
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         var rgb = Files.readAllBytes(JpegBenchmarkInputs.ensure("photo.rgb"));
         rgba = JpegTestSupport.rgba(JpegBenchmarkInputs.WIDTH, JpegBenchmarkInputs.HEIGHT, rgb);
         var jpeg = Files.readAllBytes(JpegBenchmarkInputs.ensure("photo_q92_420.jpg"));
@@ -38,18 +39,18 @@ public class JpegEncodeBenchmark {
     }
 
     @Benchmark
-    public byte[] rgbaOptimized() {
+    public byte[] rgbaOptimized() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return JpegEncoder.encode(rgba, JpegEncoderOptions.ofQuality(92));
     }
 
     @Benchmark
-    public byte[] rgbaStandard() {
+    public byte[] rgbaStandard() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return JpegEncoder.encode(rgba, JpegEncoderOptions.builder().quality(92).chromaFormat(ChromaFormat.YUV420)
                 .optimizeHuffman(false).build());
     }
 
     @Benchmark
-    public byte[] yuvOptimized() {
+    public byte[] yuvOptimized() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return JpegEncoder.encode(yuv, JpegEncoderOptions.ofQuality(92));
     }
 }

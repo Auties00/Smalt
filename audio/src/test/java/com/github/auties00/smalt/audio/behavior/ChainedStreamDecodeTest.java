@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioStreamDecoder;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.ogg.OggDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -54,7 +55,8 @@ class ChainedStreamDecodeTest {
     }
 
     /** Decodes every track, creating its decoder when its first packet arrives, and returns its samples. */
-    static Map<Integer, float[][]> decodeAll(Supplier<MediaSource> source) throws IOException, InterruptedException {
+    static Map<Integer, float[][]> decodeAll(Supplier<MediaSource> source) throws IOException, MediaException,
+            InterruptedException {
         var decoders = new LinkedHashMap<Integer, AudioStreamDecoder>();
         var samples = new LinkedHashMap<Integer, float[][]>();
         try (var input = source.get(); var demuxer = new OggDemuxer(input)) {
@@ -96,7 +98,7 @@ class ChainedStreamDecodeTest {
 
     @Test
     @DisplayName("decodes every link of the stream exactly as from memory")
-    void everyLink() throws IOException, InterruptedException {
+    void everyLink() throws IOException, MediaException, InterruptedException {
         var file = chain();
         var expected = decodeAll(() -> MediaSource.of(file));
         var actual = decodeAll(() -> MediaSource.of(new ByteArrayInputStream(file), -1));
@@ -117,7 +119,7 @@ class ChainedStreamDecodeTest {
 
     @Test
     @DisplayName("reads the first link with AudioReader as from memory")
-    void reader() throws IOException, InterruptedException {
+    void reader() throws IOException, MediaException, InterruptedException {
         var file = chain();
         assertArrayEquals(read(MediaSource.of(file)), read(MediaSource.of(new ByteArrayInputStream(file), -1)));
     }
@@ -158,7 +160,7 @@ class ChainedStreamDecodeTest {
     }
 
     /** The packets of every track of a file, in track order. */
-    static List<List<Packet>> packets(byte[] file) throws IOException, InterruptedException {
+    static List<List<Packet>> packets(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var result = new ArrayList<List<Packet>>();
             var ids = new ArrayList<Integer>();
@@ -174,7 +176,7 @@ class ChainedStreamDecodeTest {
         }
     }
 
-    static float[] read(MediaSource source) throws IOException, InterruptedException {
+    static float[] read(MediaSource source) throws IOException, MediaException, InterruptedException {
         var samples = new ArrayList<Float>();
         try (source; var reader = AudioReader.open(source)) {
             for (var block = reader.read(); block != null; block = reader.read()) {

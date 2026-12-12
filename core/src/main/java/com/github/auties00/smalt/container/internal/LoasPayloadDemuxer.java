@@ -345,25 +345,21 @@ public final class LoasPayloadDemuxer implements Demuxer {
     private void parse(int length) {
         var bits = reader;
         bits.reset(frame, 3, length - 3);
-        try {
-            if (!bits.readFlag()) {
-                var parsed = Latm.readStreamMuxConfig(bits);
-                if (parsed == null || (config != null && parsed.codec() != config.codec())) {
-                    return;
-                }
-                if (reported != null && !Arrays.equals(parsed.audioSpecificConfig(), reported)) {
-                    pending = parsed;
-                }
-                config = parsed;
-            } else if (config == null) {
+        if (!bits.readFlag()) {
+            var parsed = Latm.readStreamMuxConfig(bits);
+            if (parsed == null || (config != null && parsed.codec() != config.codec())) {
                 return;
             }
-            var read = Latm.readPayloads(bits, config, length);
-            if (read != null) {
-                payloads = read;
+            if (reported != null && !Arrays.equals(parsed.audioSpecificConfig(), reported)) {
+                pending = parsed;
             }
-        } catch (MediaException exception) {
-            payloads = NO_PAYLOADS;
+            config = parsed;
+        } else if (config == null) {
+            return;
+        }
+        var read = Latm.readPayloads(bits, config, length);
+        if (read != null) {
+            payloads = read;
         }
     }
 

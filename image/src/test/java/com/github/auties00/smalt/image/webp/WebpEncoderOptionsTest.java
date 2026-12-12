@@ -272,7 +272,7 @@ class WebpEncoderOptionsTest {
 
         @Test
         @DisplayName("an encoder without options uses the defaults")
-        void defaultEncoder() {
+        void defaultEncoder() throws MediaException.CapacityExceeded, MediaException.Unsupported {
             var expected = new WebpAnimationEncoder(24, 16, WebpAnimationEncoderOptions.defaults());
             var implicit = new WebpAnimationEncoder(24, 16);
             for (var i = 0; i < 3; i++) {
@@ -286,7 +286,8 @@ class WebpEncoderOptionsTest {
     @Nested
     @DisplayName("Images.openAnimationWriter")
     class Writer {
-        private byte[] direct(WebpAnimationEncoderOptions options, int... durations) {
+        private byte[] direct(WebpAnimationEncoderOptions options, int... durations)
+                throws MediaException.CapacityExceeded, MediaException.Unsupported {
             var encoder = new WebpAnimationEncoder(24, 16, options);
             for (var i = 0; i < durations.length; i++) {
                 encoder.addFrame(frame(i), durations[i]);
@@ -322,7 +323,7 @@ class WebpEncoderOptionsTest {
 
         @Test
         @DisplayName("rounds the running end time, so durations never drift")
-        void rounding() throws IOException, InterruptedException {
+        void rounding() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = Images.openAnimationWriter(ImageFormat.WEBP, 24, 16, ImageEncoderOptions.lossless(), sink)) {
                 for (var i = 0; i < 4; i++) {
@@ -342,7 +343,8 @@ class WebpEncoderOptionsTest {
 
         @Test
         @DisplayName("rejects formats without an animation encoder, bad sizes and misuse")
-        void rejects() throws IOException, InterruptedException {
+        void rejects() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             assertFalse(Images.isAnimationEncodable(ImageFormat.JPEG));
             var unsupported = assertThrows(MediaException.Unsupported.MissingProvider.class,
                     () -> Images.openAnimationWriter(ImageFormat.JPEG, 24, 16, MediaSink.memory()));

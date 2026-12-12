@@ -10,6 +10,7 @@ import com.github.auties00.smalt.audio.aac.AacEncoderOptions;
 import com.github.auties00.smalt.audio.opus.OpusEncoder;
 import com.github.auties00.smalt.audio.opus.OpusApplication;
 import com.github.auties00.smalt.audio.opus.OpusEncoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -110,7 +111,8 @@ class RegistryCoverageTest {
     class ImageEncoding {
         @Test
         @DisplayName("produces the bytes of each format's encoder, through byte arrays and sinks")
-        void bitIdentical() throws IOException, InterruptedException {
+        void bitIdentical() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded, InterruptedException {
             var picture = picture();
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(85));
             assertArrayEquals(jpeg, Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.ofQuality(85)));
@@ -134,7 +136,7 @@ class RegistryCoverageTest {
 
         @Test
         @DisplayName("codes lossless JPEG in RGB, which decodes to the same pixels")
-        void losslessJpeg() throws IOException, InterruptedException {
+        void losslessJpeg() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var picture = picture();
             var jpeg = Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.lossless());
             assertArrayEquals(JpegEncoder.encode(picture, JpegEncoderOptions.ofLossless()), jpeg);
@@ -148,7 +150,7 @@ class RegistryCoverageTest {
     class AudioEncoding {
         @Test
         @DisplayName("maps the options onto Opus and AAC configurations")
-        void configurations() {
+        void configurations() throws MediaException.Unsupported {
             try (var opus = AudioEncoders.create(Codec.OPUS, AudioEncoderOptions.of(48_000, ChannelLayout.STEREO))) {
                 var config = assertInstanceOf(OpusEncoder.class, opus).options();
                 assertEquals(OpusEncoderOptions.builder().bitrate(64_000).build(), config);
@@ -191,7 +193,7 @@ class RegistryCoverageTest {
     class VideoEncoding {
         @Test
         @DisplayName("maps the options onto H.264, VP8, VP9 and AV1 options")
-        void configurations() {
+        void configurations() throws MediaException.Unsupported, MediaException.LimitExceeded {
             var rate = new Rational(25, 1);
             try (var h264 = VideoEncoders.create(Codec.H264, VideoEncoderOptions.of(320, 240, rate, 500_000))) {
                 var expected = H264EncoderOptions.forFile().toBuilder()
@@ -246,7 +248,7 @@ class RegistryCoverageTest {
 
         @Test
         @DisplayName("maps the key frame settings onto H.264, VP8, VP9 and AV1 options")
-        void keyframeSettings() {
+        void keyframeSettings() throws MediaException.Unsupported, MediaException.LimitExceeded {
             var rate = new Rational(25, 1);
             var interval = VideoEncoderOptions.of(320, 240, rate, 500_000).toBuilder().keyframeInterval(12).build();
             var none = VideoEncoderOptions.of(320, 240, rate, 500_000).toBuilder().noPeriodicKeyframes().build();

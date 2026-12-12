@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -85,7 +86,8 @@ final class ScriptedPortalBus implements PortalBus {
     }
 
     @Override
-    public DBusMessage exchange(DBusMessage call, Duration timeout) {
+    public DBusMessage exchange(DBusMessage call, Duration timeout)
+            throws CaptureException.DeviceFailure, CaptureException {
         var bytes = call.encode(serial++);
         var decoded = DBusMessage.decode(bytes, 0, bytes.length, count -> new int[count]);
         calls.add(decoded);
@@ -119,7 +121,8 @@ final class ScriptedPortalBus implements PortalBus {
     }
 
     @Override
-    public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout) {
+    public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout)
+            throws CaptureException.DeviceFailure, CaptureException {
         while (!signals.isEmpty()) {
             var signal = signals.poll();
             var bytes = signal.encode(signal.serial());

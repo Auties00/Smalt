@@ -32,7 +32,7 @@ class BlackPreservationTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("kTones")
     @DisplayName("the black curve equals Little CMS's _cmsBuildKToneCurve sample for sample")
-    void kTone(String name, String profiles, String intent, String bpc) throws IOException {
+    void kTone(String name, String profiles, String intent, String bpc) throws IOException, MediaException {
         var list = ProofingFixtures.profiles(profiles);
         var code = ProofingFixtures.intent(intent.charAt(0)).code();
         var nodes = new Linker.Node[list.size()];
@@ -56,12 +56,13 @@ class BlackPreservationTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("coverages")
     @DisplayName("the total area coverage equals Little CMS's cmsDetectTAC")
-    void totalAreaCoverage(String name, double expected) throws IOException {
+    void totalAreaCoverage(String name, double expected) throws IOException, MediaException {
         var actual = BlackPreservingIntents.detectTotalAreaCoverage(ProofingFixtures.profile(name).icc());
         assertEquals(expected, actual, 1e-4, name);
     }
 
-    static ColorTransform transform(BlackPreservation preservation, RenderingIntent intent) throws IOException {
+    static ColorTransform transform(BlackPreservation preservation, RenderingIntent intent) throws IOException,
+            MediaException {
         return ColorTransform.create(List.of(ProofingFixtures.profile("swop"), ProofingFixtures.profile("fogra")),
                 ColorTransformOptions.builder().intent(intent).blackPreservation(preservation).build());
     }
@@ -72,7 +73,7 @@ class BlackPreservationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = RenderingIntent.class, names = {"PERCEPTUAL", "RELATIVE_COLORIMETRIC", "SATURATION"})
         @DisplayName("keeps black-only colors on the black channel at every depth")
-        void blackOnly(RenderingIntent intent) throws IOException {
+        void blackOnly(RenderingIntent intent) throws IOException, MediaException {
             var transform = transform(BlackPreservation.K_ONLY, intent);
             var in8 = new byte[256 * 4];
             var in16 = new short[256 * 4];
@@ -104,7 +105,7 @@ class BlackPreservationTest {
 
         @Test
         @DisplayName("converts colors with other inks as the plain intent does")
-        void otherColors() throws IOException {
+        void otherColors() throws IOException, MediaException {
             var preserving = transform(BlackPreservation.K_ONLY, RenderingIntent.PERCEPTUAL);
             var plain = transform(BlackPreservation.NONE, RenderingIntent.PERCEPTUAL);
             var in = new short[]{(short) 0xFFFF, 0, 0, 0, (short) 0x8000, 0x4000, 0x2000, 0x1000};
@@ -123,7 +124,7 @@ class BlackPreservationTest {
     class KPlane {
         @Test
         @DisplayName("keeps black on the curve and the ink within the coverage of the target")
-        void blackPlane() throws IOException {
+        void blackPlane() throws IOException, MediaException {
             var transform = transform(BlackPreservation.K_PLANE, RenderingIntent.RELATIVE_COLORIMETRIC);
             var nodes = new Linker.Node[]{Linker.Node.of(ProofingFixtures.profile("swop").icc(), Linker.RELATIVE, false),
                     Linker.Node.of(ProofingFixtures.profile("fogra").icc(), Linker.RELATIVE, false)};
@@ -147,7 +148,7 @@ class BlackPreservationTest {
 
         @Test
         @DisplayName("differs from black-only preservation on mixed colors")
-        void differsFromKOnly() throws IOException {
+        void differsFromKOnly() throws IOException, MediaException {
             var plane = transform(BlackPreservation.K_PLANE, RenderingIntent.PERCEPTUAL);
             var only = transform(BlackPreservation.K_ONLY, RenderingIntent.PERCEPTUAL);
             var in = new short[]{0x4000, 0x4000, 0x4000, (short) 0xC000};
@@ -161,7 +162,7 @@ class BlackPreservationTest {
 
     @Test
     @DisplayName("converts with the rendering intent alone when the chain does not end with a CMYK output profile")
-    void fallsBack() throws IOException {
+    void fallsBack() throws IOException, MediaException {
         var srgb = ProofingFixtures.profile("srgb");
         var swop = ProofingFixtures.profile("swop");
         var link = ColorProfile.inkLimiting(300);

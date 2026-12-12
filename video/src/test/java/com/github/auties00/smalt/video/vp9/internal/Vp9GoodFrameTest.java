@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.DisplayName;
@@ -87,7 +88,7 @@ class Vp9GoodFrameTest {
     }
 
     static Coded code(int width, int height, int ssX, int ssY, int bitDepth, int speed, int qindex, int threads,
-                      boolean optimize) {
+                      boolean optimize) throws MediaException.LimitExceeded, MediaException {
         var enc = new Vp9RtEncoder(width, height, ssX, ssY, bitDepth, 1, 0, threads, MediaLimits.DEFAULT);
         enc.good = true;
         enc.optimizeCoefficients = optimize;
@@ -142,7 +143,7 @@ class Vp9GoodFrameTest {
         return new Coded(packets, recon.toByteArray(), psnrSum / shown, sub8x8[0], sub8x8[1]);
     }
 
-    static void decodeStep(Vp9FrameDecoder decoder, byte[] data, int step) {
+    static void decodeStep(Vp9FrameDecoder decoder, byte[] data, int step) throws MediaException {
         try {
             decoder.decodePacket(data, 0, data.length);
         } catch (RuntimeException e) {

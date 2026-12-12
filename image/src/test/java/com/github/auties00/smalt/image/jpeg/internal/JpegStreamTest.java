@@ -54,11 +54,11 @@ class JpegStreamTest {
         return plane;
     }
 
-    static Picture decode(byte[] jpeg) throws IOException, InterruptedException {
+    static Picture decode(byte[] jpeg) throws IOException, MediaException, InterruptedException {
         return JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults()).picture();
     }
 
-    static JpegPlanes planes(byte[] jpeg) {
+    static JpegPlanes planes(byte[] jpeg) throws MediaException {
         return new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT).decodePlanes(0);
     }
 
@@ -85,7 +85,7 @@ class JpegStreamTest {
         @ParameterizedTest(name = "Adobe transform {0}")
         @ValueSource(ints = {-1, 0})
         @DisplayName("CMYK decodes to inverted-CMYK RGB, R = C * K / 255")
-        void cmyk(int transform) throws IOException, InterruptedException {
+        void cmyk(int transform) throws IOException, MediaException, InterruptedException {
             var writer = fourComponents(new int[]{'C', 'M', 'Y', 'K'});
             writer.jfif = false;
             writer.adobeTransform = transform;
@@ -106,7 +106,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("YCCK decodes through libjpeg's YCCK to CMYK conversion")
-        void ycck() throws IOException, InterruptedException {
+        void ycck() throws IOException, MediaException, InterruptedException {
             var writer = fourComponents(new int[]{1, 2, 3, 4});
             writer.jfif = false;
             writer.adobeTransform = 2;
@@ -129,7 +129,8 @@ class JpegStreamTest {
         @ParameterizedTest(name = "jfif={0} adobe={1} ids={2}")
         @CsvSource({"false, 0, 1", "false, -1, 82", "true, -1, 82", "false, 1, 82", "false, -1, 1"})
         @DisplayName("infers RGB or YCbCr from JFIF, Adobe and component identifiers as libjpeg does")
-        void rgbInference(boolean jfif, int adobe, int firstId) throws IOException, InterruptedException {
+        void rgbInference(boolean jfif, int adobe, int firstId) throws IOException, MediaException,
+                InterruptedException {
             var ids = firstId == 82 ? new int[]{'R', 'G', 'B'} : new int[]{1, 2, 3};
             var planes = new byte[][]{plane(WIDTH, HEIGHT, 1), plane(WIDTH, HEIGHT, 2), plane(WIDTH, HEIGHT, 3)};
             var writer = TestJpegWriter.fromPlanes(WIDTH, HEIGHT, ids, new int[]{1, 1, 1}, new int[]{1, 1, 1}, planes, 95);
@@ -154,7 +155,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("subsampled CMYK components are upsampled before conversion")
-        void subsampledCmyk() throws IOException, InterruptedException {
+        void subsampledCmyk() throws IOException, MediaException, InterruptedException {
             var planes = new byte[4][];
             int[] h = {2, 1, 1, 2};
             int[] v = {2, 1, 1, 2};
@@ -175,7 +176,7 @@ class JpegStreamTest {
         @ParameterizedTest(name = "luma {0}x{1}, chroma {2}x{3}")
         @CsvSource({"4, 1, 1, 1", "1, 2, 1, 1", "3, 1, 1, 1", "2, 2, 1, 2", "1, 1, 2, 2", "2, 2, 2, 1", "2, 1, 2, 1"})
         @DisplayName("sampling layouts without a matching chroma format decode to 4:4:4 of the right size, others map directly")
-        void unusualSampling(int lh, int lv, int ch, int cv) throws IOException, InterruptedException {
+        void unusualSampling(int lh, int lv, int ch, int cv) throws IOException, MediaException, InterruptedException {
             int[] h = {lh, ch, ch};
             int[] v = {lv, cv, cv};
             var hMax = Math.max(lh, ch);
@@ -206,13 +207,13 @@ class JpegStreamTest {
             return TestJpegWriter.fromPlanes(WIDTH, HEIGHT, ids, new int[]{2, 1, 1}, new int[]{2, 1, 1}, planes, 85);
         }
 
-        private byte[] reference() throws IOException, InterruptedException {
+        private byte[] reference() throws IOException, MediaException, InterruptedException {
             return JpegTestSupportInternal.planar((YuvPicture) decode(writer(1, 2, 3).sequential(new int[]{0, 1, 2})));
         }
 
         @Test
         @DisplayName("decodes arbitrary component identifiers and non-interleaved scans in any order")
-        void idsAndScanOrder() throws IOException, InterruptedException {
+        void idsAndScanOrder() throws IOException, MediaException, InterruptedException {
             var expected = reference();
             for (var order : new int[][][]{{{2}, {0}, {1}}, {{1}, {2}, {0}}, {{0, 2}, {1}}, {{2, 1}, {0}}}) {
                 var jpeg = writer(200, 7, 0).sequential(order);
@@ -222,14 +223,14 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("decodes frames whose components repeat one identifier")
-        void duplicateIds() throws IOException, InterruptedException {
+        void duplicateIds() throws IOException, MediaException, InterruptedException {
             var jpeg = writer(5, 5, 5).sequential(new int[]{0, 1, 2});
             assertArrayEquals(reference(), JpegTestSupportInternal.planar((YuvPicture) decode(jpeg)));
         }
 
         @Test
         @DisplayName("decodes 16-bit quantization tables in SOF1 frames")
-        void sixteenBitTables() throws IOException, InterruptedException {
+        void sixteenBitTables() throws IOException, MediaException, InterruptedException {
             var writer = writer(1, 2, 3);
             writer.sixteenBitQuant = true;
             writer.sofMarker = 0xC1;
@@ -253,7 +254,8 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("uses the Annex K tables when a stream has no DHT segment (Motion-JPEG)")
-        void missingHuffmanTables() throws IOException, InterruptedException {
+        void missingHuffmanTables() throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var picture = RgbaPicture.allocate(64, 48, false);
             new Random(1).nextBytes(picture.pixels());
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.builder().quality(80)
@@ -270,7 +272,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("ignores junk between segments, fill bytes, a missing EOI, and data after EOI")
-        void junk() throws IOException, InterruptedException {
+        void junk() throws IOException, MediaException, InterruptedException {
             var jpeg = writer(1, 2, 3).sequential(new int[]{0, 1, 2});
             var expected = reference();
             var withJunk = insertBefore(jpeg, 0xDB, new byte[]{1, 2, 3, (byte) 0xFF, 0, 7, (byte) 0xFF, (byte) 0xFF});
@@ -333,7 +335,8 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("resynchronizes at the next restart marker after a corrupt interval")
-        void corruptInterval() throws IOException, InterruptedException {
+        void corruptInterval() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.builder().quality(90)
                     .chromaFormat(ChromaFormat.YUV420).optimizeHuffman(false).restartInterval(6).build());
             var clean = (YuvPicture) decode(jpeg);
@@ -349,7 +352,8 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("recovers from a missing, a duplicated and a misnumbered restart marker")
-        void markerDamage() throws IOException, InterruptedException {
+        void markerDamage() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.builder().quality(90)
                     .chromaFormat(ChromaFormat.YUV420).optimizeHuffman(false).restartInterval(6).build());
             var clean = (YuvPicture) decode(jpeg);
@@ -369,7 +373,8 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("decodes truncated files as gray below the cut, and rejects a file with no entropy data")
-        void truncation() throws IOException, InterruptedException {
+        void truncation() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException, InterruptedException {
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.builder().quality(90)
                     .chromaFormat(ChromaFormat.YUV420).build());
             var sos = 0;
@@ -396,7 +401,7 @@ class JpegStreamTest {
         @ParameterizedTest(name = "SOF 0x{0}")
         @ValueSource(strings = {"C5", "C6", "C7", "CD", "CE", "CF"})
         @DisplayName("rejects a differential frame without a DHP segment as malformed, and still probes it")
-        void codingProcess(String marker) throws IOException, InterruptedException {
+        void codingProcess(String marker) throws IOException, MediaException, InterruptedException {
             var writer = TestJpegWriter.fromPlanes(8, 8, new int[]{1}, new int[]{1}, new int[]{1}, new byte[][]{plane(8, 8, 0)}, 90);
             writer.sofMarker = Integer.parseInt(marker, 16);
             var jpeg = writer.sequential(new int[]{0});
@@ -428,7 +433,7 @@ class JpegStreamTest {
         @ParameterizedTest(name = "SOF 0x{0}")
         @ValueSource(strings = {"C0", "C1"})
         @DisplayName("decodes a 12-bit Huffman sequential frame, baseline or extended, its transform centered at 2048")
-        void twelveBit(String marker) throws IOException, InterruptedException {
+        void twelveBit(String marker) throws IOException, MediaException, InterruptedException {
             var writer = TestJpegWriter.fromPlanes(8, 8, new int[]{1}, new int[]{1}, new int[]{1}, new byte[][]{plane(8, 8, 0)}, 90);
             writer.precision = 12;
             writer.sofMarker = Integer.parseInt(marker, 16);
@@ -453,7 +458,7 @@ class JpegStreamTest {
         @Test
         @DisplayName("names a hierarchical image and the JPG extension marker as unsupported, rejects a 3-byte restart"
                 + " interval and non-JPEG input")
-        void markers() {
+        void markers() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var jpeg = JpegEncoder.encode(RgbaPicture.allocate(8, 8, false), JpegEncoderOptions.ofQuality(90));
             var dhp = insertBefore(jpeg, 0xDB, new byte[]{(byte) 0xFF, (byte) 0xDE, 0, 2});
             assertEquals("jpeg hierarchical", assertThrows(MediaException.Unsupported.Feature.class, () -> decode(dhp)).feature());
@@ -468,7 +473,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("checks sizes against the limits before allocating")
-        void limits() {
+        void limits() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.Malformed {
             var jpeg = JpegEncoder.encode(RgbaPicture.allocate(300, 200, false), JpegEncoderOptions.ofQuality(90));
             var narrow = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxDimension(256)
                     .maxPixels(1 << 20).maxFrames(1).maxChannels(1).maxBytes(1 << 30).build()).build();
@@ -518,7 +523,7 @@ class JpegStreamTest {
 
     @Test
     @DisplayName("PSNR of CMYK decoding against the source stays high")
-    void cmykFidelity() {
+    void cmykFidelity() throws MediaException {
         var writer = fourComponents(new int[]{1, 2, 3, 4});
         writer.jfif = false;
         writer.adobeTransform = 0;

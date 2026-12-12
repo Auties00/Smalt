@@ -72,7 +72,7 @@ class Vp8RobustnessTest {
         return picture;
     }
 
-    static Stream<byte[]> keyFrames() {
+    static Stream<byte[]> keyFrames() throws MediaException.CapacityExceeded {
         var frames = new ArrayList<byte[]>();
         frames.add(Vp8.encodeKeyFrame(picture(1, 1, 1), Vp8KeyFrameSettings.quality(75)));
         frames.add(Vp8.encodeKeyFrame(picture(17, 31, 2), Vp8KeyFrameSettings.quality(90)));
@@ -180,7 +180,7 @@ class Vp8RobustnessTest {
 
         @Test
         @DisplayName("every truncation of a key frame")
-        void truncations() {
+        void truncations() throws MediaException.CapacityExceeded {
             var frame = Vp8.encodeKeyFrame(picture(48, 32, 9), new Vp8KeyFrameSettings(80, 4, 4, 40, 0, 2, 50));
             assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
                 for (var length = 0; length < frame.length; length++) {
@@ -192,7 +192,7 @@ class Vp8RobustnessTest {
 
         @Test
         @DisplayName("the largest frame size is rejected by the limits before allocation")
-        void hugeDimensions() {
+        void hugeDimensions() throws MediaException.CapacityExceeded, MediaException.Malformed {
             var frame = Vp8.encodeKeyFrame(picture(16, 16, 10), Vp8KeyFrameSettings.quality(50));
             frame[6] = (byte) 0xFF;
             frame[7] = (byte) 0x3F;
@@ -372,7 +372,8 @@ class Vp8RobustnessTest {
 
     @Test
     @DisplayName("the encoder rejects pictures it cannot represent")
-    void encoderArguments() {
+    void encoderArguments() throws MediaException.CapacityExceeded, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         assertThrows(IllegalArgumentException.class, () -> Vp8.encodeKeyFrame(
                 YuvPicture.allocate(16, 16, ChromaFormat.YUV444, false, ColorInfo.BT601_LIMITED), Vp8KeyFrameSettings.quality(75)));
         assertThrows(IllegalArgumentException.class, () -> Vp8.encodeKeyFrame(

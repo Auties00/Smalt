@@ -71,7 +71,7 @@ class C2paMetadataTest {
                 "c2pa-c2patool-signed.avif", "c2pa-c2patool-signed.jxl", "c2pa-c2patool-signed-large.jpg",
                 "c2pa-c2patool-signed-large.png", "c2pa-rs-CA.jpg", "c2pa-rs-CACA.jpg"})
         @DisplayName("decodes the manifests c2patool reports")
-        void againstC2patool(String name) throws IOException, InterruptedException {
+        void againstC2patool(String name) throws IOException, MediaException, InterruptedException {
             var store = ImageMetadata.read(vector(name)).c2pa().orElseThrow(() -> new AssertionError(name + ": no store"));
             var report = report(name);
             assertEquals(report.get("active_manifest"), store.activeManifest().orElseThrow().label(), name);
@@ -116,7 +116,7 @@ class C2paMetadataTest {
 
         @Test
         @DisplayName("records the title and instance identifier of the claim")
-        void claimFields() throws IOException, InterruptedException {
+        void claimFields() throws IOException, MediaException, InterruptedException {
             var manifest = ImageMetadata.read(vector("c2pa-c2patool-signed.png")).c2pa().orElseThrow().activeManifest()
                     .orElseThrow();
             assertEquals(2, manifest.claimVersion());
@@ -132,7 +132,7 @@ class C2paMetadataTest {
                 "c2pa-c2patool-signed.gif", "c2pa-c2patool-signed.tiff", "c2pa-c2patool-signed.heic",
                 "c2pa-c2patool-signed.jxl", "c2pa-c2patool-signed-large.jpg", "c2pa-rs-CACA.jpg"})
         @DisplayName("parses the JUMBF tree exiftool reads")
-        void againstExiftool(String name) throws IOException, InterruptedException {
+        void againstExiftool(String name) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var path = Conformance.vector(name);
             var metadata = ImageMetadata.read(path);
@@ -141,7 +141,7 @@ class C2paMetadataTest {
 
         @Test
         @DisplayName("leaves out a store whose superbox is cut short")
-        void truncatedStore() throws IOException, InterruptedException {
+        void truncatedStore() throws IOException, MediaException, InterruptedException {
             var png = vector("c2pa-c2patool-signed.png");
             // the caBX chunk follows IHDR; shrink the length of its superbox by one byte
             var lbox = 33 + 8;
@@ -158,7 +158,7 @@ class C2paMetadataTest {
 
         @Test
         @DisplayName("parses a sidecar store and rejects other boxes")
-        void sidecar() throws IOException, InterruptedException {
+        void sidecar() throws IOException, MediaException, InterruptedException {
             var store = ImageMetadata.read(vector("c2pa-rs-CACA.jpg")).c2pa().orElseThrow();
             var copy = C2paManifestStore.parse(store.toByteArray());
             assertEquals(store, copy);
@@ -178,7 +178,7 @@ class C2paMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"jpg", "png", "webp", "gif", "jxl"})
         @DisplayName("removing the store gives back c2patool's input, embedding it gives back the signed file")
-        void referenceLayout(String extension) throws IOException, InterruptedException {
+        void referenceLayout(String extension) throws IOException, MediaException, InterruptedException {
             var input = vector("c2pa-c2patool-input." + extension);
             for (var signedName : signedNames(extension)) {
                 var signed = vector(signedName);
@@ -194,7 +194,7 @@ class C2paMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"heic", "avif", "tiff"})
         @DisplayName("removes and embeds the store with the image unchanged")
-        void relocatingFormats(String extension) throws IOException, InterruptedException {
+        void relocatingFormats(String extension) throws IOException, MediaException, InterruptedException {
             var input = vector("c2pa-c2patool-input." + extension);
             var signed = vector("c2pa-c2patool-signed." + extension);
             var store = ImageMetadata.read(signed).c2pa().orElseThrow();
@@ -228,7 +228,8 @@ class C2paMetadataTest {
         @ValueSource(strings = {"jpeg", "png", "webp", "webp-lossless", "gif", "tiff", "bigtiff", "jxl",
                 "jxl-codestream", "heic"})
         @DisplayName("embeds, replaces and removes a store in every format that holds one, the image kept")
-        void everyFormat(String kind) throws IOException, InterruptedException {
+        void everyFormat(String kind) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var image = switch (kind) {
                 case "jpeg" -> MetadataSupport.jpeg();
                 case "png" -> MetadataSupport.png();
@@ -266,7 +267,7 @@ class C2paMetadataTest {
 
         @Test
         @DisplayName("decodes a store built by hand")
-        void handMade() {
+        void handMade() throws MediaException {
             var store = C2paManifestStore.parse(MetadataSeeds.c2paStore("built"));
             var manifest = store.activeManifest().orElseThrow();
             assertEquals("urn:c2pa:00000000-0000-0000-0000-000000000000", manifest.label());
@@ -284,7 +285,7 @@ class C2paMetadataTest {
 
         @Test
         @DisplayName("the hard binding of a store re-embedded in its JPEG still matches")
-        void dataHash() throws IOException, NoSuchAlgorithmException, InterruptedException {
+        void dataHash() throws IOException, MediaException, NoSuchAlgorithmException, InterruptedException {
             var input = vector("c2pa-c2patool-input.jpg");
             var store = ImageMetadata.read(vector("c2pa-c2patool-signed-large.jpg")).c2pa().orElseThrow();
             var embedded = ImageMetadataEditor.apply(input, ImageMetadataEdit.builder().c2pa(store).build());
@@ -305,7 +306,7 @@ class C2paMetadataTest {
 
         @Test
         @DisplayName("strips the store with the other metadata and keeps it when only other metadata goes")
-        void stripping() throws IOException, InterruptedException {
+        void stripping() throws IOException, MediaException, InterruptedException {
             var signed = vector("c2pa-c2patool-signed.png");
             assertTrue(ImageMetadata.read(ImageMetadataEditor.stripAll(signed)).c2pa().isEmpty());
             var other = ImageMetadataEditor.apply(signed, ImageMetadataEdit.builder().removeOtherMetadata(true).build());
@@ -317,7 +318,7 @@ class C2paMetadataTest {
 
         @Test
         @DisplayName("refuses a store in a format that cannot hold one")
-        void unsupportedFormat() throws IOException, InterruptedException {
+        void unsupportedFormat() throws IOException, MediaException, InterruptedException {
             var store = ImageMetadata.read(vector("c2pa-c2patool-signed.png")).c2pa().orElseThrow();
             var bmp = Fixtures.read(Fixtures.testImage("bmp", 16, 16, List.of()));
             assertThrows(MediaException.Unsupported.class,
@@ -329,7 +330,7 @@ class C2paMetadataTest {
          * {@return the decoded picture of an image, or for HEIC and AVIF, whose decoders live in other modules, the
          * payloads of its top-level mdat boxes, which hold the coded image}
          */
-        private static String image(byte[] image) throws IOException, InterruptedException {
+        private static String image(byte[] image) throws IOException, MediaException, InterruptedException {
             var format = Images.detect(MediaSource.of(image)).orElseThrow();
             if (format != ImageFormat.HEIC && format != ImageFormat.AVIF) {
                 return PictureDump.picture(Images.decode(MediaSource.of(image)).picture());
@@ -352,7 +353,7 @@ class C2paMetadataTest {
                     : List.of("c2pa-c2patool-signed." + extension);
         }
 
-        private static C2paManifestStore otherStore() throws IOException, InterruptedException {
+        private static C2paManifestStore otherStore() throws IOException, MediaException, InterruptedException {
             return ImageMetadata.read(vector("c2pa-rs-CA.jpg")).c2pa().orElseThrow();
         }
     }

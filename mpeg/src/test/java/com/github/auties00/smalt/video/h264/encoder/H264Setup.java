@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.h264.encoder.internal.EncoderConfig;
@@ -156,22 +157,22 @@ public record H264Setup(int width, int height, H264EncoderOptions options) {
     /**
      * Returns the settings the engine derives from the size and options.
      */
-    public EncoderConfig resolved() {
+    public EncoderConfig resolved() throws MediaException.LimitExceeded {
         return EncoderConfig.of(width, height, options);
     }
 
-    public int effectiveMaxBitrate() {
+    public int effectiveMaxBitrate() throws MediaException.LimitExceeded {
         return resolved().effectiveMaxBitrate();
     }
 
-    public int effectiveBufferSize() {
+    public int effectiveBufferSize() throws MediaException.LimitExceeded {
         return resolved().effectiveBufferSize();
     }
 
     /**
      * Creates an encoder with these settings.
      */
-    public H264Encoder encoder() {
+    public H264Encoder encoder() throws MediaException.LimitExceeded {
         return new H264Encoder(width, height, options);
     }
 }

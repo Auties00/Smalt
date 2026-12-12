@@ -58,7 +58,7 @@ class PcmTranscodeTest {
     /**
      * Decodes every sample of the first audio track, interleaved.
      */
-    static float[][] samples(byte[] file) throws IOException, InterruptedException {
+    static float[][] samples(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             var channels = reader.layout().channels();
             var planes = new ArrayList<float[]>();

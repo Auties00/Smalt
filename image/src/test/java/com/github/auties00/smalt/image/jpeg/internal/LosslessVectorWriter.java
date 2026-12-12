@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Oracle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ import java.util.Map;
 class LosslessVectorWriter {
     @Test
     @DisplayName("writes the lossless JPEG variant vectors")
-    void write() throws IOException, NoSuchAlgorithmException {
+    void write() throws IOException, MediaException.Malformed, NoSuchAlgorithmException {
         var directory = Path.of(System.getProperty("smalt.jpeg.writeLosslessVectors"));
         Files.createDirectories(directory);
         var files = new LinkedHashMap<String, byte[]>();

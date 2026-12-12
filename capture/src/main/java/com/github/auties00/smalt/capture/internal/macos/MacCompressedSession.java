@@ -55,7 +55,7 @@ final class MacCompressedSession implements CompressedCaptureSession {
     }
 
     @Override
-    public void close() throws CaptureException {
+    public void close() {
         session.packets().close();
         session.close();
     }

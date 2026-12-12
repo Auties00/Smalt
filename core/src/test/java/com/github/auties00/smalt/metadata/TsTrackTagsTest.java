@@ -256,7 +256,7 @@ class TsTrackTagsTest {
     }
 
     /** Returns the PID of the program map table of the first program. */
-    static int pmtPid(byte[] data) throws IOException, InterruptedException {
+    static int pmtPid(byte[] data) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new TsDemuxer(MediaSource.of(data))) {
             return demuxer.program().pmtPid();
         }

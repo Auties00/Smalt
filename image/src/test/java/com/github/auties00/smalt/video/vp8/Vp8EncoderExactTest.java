@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -40,7 +41,7 @@ class Vp8EncoderExactTest {
     }
 
     static void assertSameAsCwebp(String source, int width, int height, Vp8KeyFrameSettings options)
-            throws IOException {
+            throws IOException, MediaException.CapacityExceeded {
         var yuv = WebpTools.yuv(source, width, height);
         var args = new ArrayList<>(List.of("-q", Float.toString(options.quality()), "-m", Integer.toString(options.method()),
                 "-segments", Integer.toString(options.segments()), "-f", Integer.toString(options.filterStrength()),
@@ -99,21 +100,21 @@ class Vp8EncoderExactTest {
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("modes")
     @DisplayName("testsrc2 320x240 with automatic and simple filtering, passes and PSNR targets")
-    void modes(String name, Vp8KeyFrameSettings settings) throws IOException {
+    void modes(String name, Vp8KeyFrameSettings settings) throws IOException, MediaException.CapacityExceeded {
         assertSameAsCwebp("testsrc2=size=320x240:rate=1", 320, 240, settings);
     }
 
     @ParameterizedTest(name = "{0}: {1}")
     @MethodSource("modes")
     @DisplayName("odd-sized mandelbrot 201x133 with the same modes")
-    void oddModes(String name, Vp8KeyFrameSettings settings) throws IOException {
+    void oddModes(String name, Vp8KeyFrameSettings settings) throws IOException, MediaException.CapacityExceeded {
         assertSameAsCwebp("mandelbrot=size=201x133:rate=1", 201, 133, settings);
     }
 
     @ParameterizedTest(name = "q{0} m{1}")
     @MethodSource("qualityMethod")
     @DisplayName("testsrc2 320x240 at every method")
-    void testsrc(int quality, int method) throws IOException {
+    void testsrc(int quality, int method) throws IOException, MediaException.CapacityExceeded {
         assertSameAsCwebp("testsrc2=size=320x240:rate=1", 320, 240,
                 new Vp8KeyFrameSettings(quality, method, 4, 60, 0, 1, 50));
     }

@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.PixelLayout;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.SplittableRandom;
-import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,7 +42,7 @@ class PillowParityOpsTest {
     // one generator per test instance, so every test sees the same pictures whatever the order
     private final SplittableRandom random = new SplittableRandom(0x5EED);
 
-    private static Rgba16Picture wide(RgbaPicture picture) {
+    private static Rgba16Picture wide(RgbaPicture picture) throws MediaException.CapacityExceeded {
         return ImageOps.toSixteenBit(picture);
     }
 
@@ -190,7 +190,7 @@ class PillowParityOpsTest {
         @ParameterizedTest(name = "radius {0}")
         @ValueSource(ints = {1, 2, 3, 5})
         @DisplayName("every rank equals sorting the edge-replicated window, at 8 and 16 bits")
-        void ranks(int radius) {
+        void ranks(int radius) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var side = 2 * radius + 1;
             for (var alpha : new boolean[]{false, true}) {
                 var picture = Pictures.randomRgba(random, 23, 17, alpha);
@@ -208,7 +208,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("minimum, median and maximum are the extreme and middle ranks")
-        void namedRanks() {
+        void namedRanks() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 31, 9, true);
             assertArrayEquals(samples(ImageFilters.rank(picture, 2, 0)), samples(ImageFilters.minimum(picture, 2)));
             assertArrayEquals(samples(ImageFilters.rank(picture, 2, 24)), samples(ImageFilters.maximum(picture, 2)));
@@ -219,7 +219,7 @@ class PillowParityOpsTest {
         @ParameterizedTest(name = "radius {0}")
         @ValueSource(ints = {1, 2, 4})
         @DisplayName("the mode follows Pillow's rule on windows cut at the edges, at 8 and 16 bits")
-        void modes(int radius) {
+        void modes(int radius) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             for (var alpha : new boolean[]{false, true}) {
                 var picture = posterized(random, 27, 19, alpha);
                 var expected = bruteMode(picture, radius);
@@ -233,7 +233,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("pictures large enough to split into bands equal the brute-force filters")
-        void bands() {
+        void bands() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             // 192x160 is several bands of work for every filter, so band edges and per-band rings are exercised
             var picture = posterized(random, 192, 160, true);
             var deep = wide(picture);
@@ -251,7 +251,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("windows larger than the picture and single pixels")
-        void tiny() {
+        void tiny() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             for (var size : new int[][]{{1, 1}, {1, 5}, {6, 1}, {3, 2}}) {
                 var picture = Pictures.randomRgba(random, size[0], size[1], true);
                 assertArrayEquals(bruteRank(picture, 32, 0), samples(ImageFilters.minimum(picture, 32)));
@@ -279,7 +279,7 @@ class PillowParityOpsTest {
     class Tones {
         @Test
         @DisplayName("16-bit posterize and solarize equal the 8-bit results")
-        void sixteenBit() {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 29, 13, true);
             var deep = wide(picture);
             for (var bits = 1; bits <= 8; bits++) {
@@ -299,7 +299,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("posterize keeps alpha and the top bits; 8-bit pictures reject more than 8 bits")
-        void posterizeRules() {
+        void posterizeRules() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 7, 5, true);
             var out = samples(ImageAdjustments.posterize(picture, 3));
             var in = samples(picture);
@@ -314,7 +314,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("16-bit equalization follows its exact-step formula and spreads the levels")
-        void equalize16() {
+        void equalize16() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(64, 48, false);
             var deep = wide(picture);
             var histogram = ImageOps.histogram(deep);
@@ -362,7 +362,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("equalization leaves a single-valued channel and an empty mask unchanged")
-        void equalizeDegenerate() {
+        void equalizeDegenerate() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = RgbaPicture.allocate(20, 20, false);
             Arrays.fill(picture.pixels(), (byte) 77);
             assertArrayEquals(samples(picture), samples(ImageAdjustments.equalize(picture)));
@@ -375,7 +375,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("hue rotation keeps gray, turns primaries exactly and composes full turns to the identity")
-        void hue() {
+        void hue() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 33, 21, true);
             assertArrayEquals(samples(picture), samples(ImageAdjustments.rotateHue(picture, 0)));
             assertArrayEquals(samples(picture), samples(ImageAdjustments.rotateHue(picture, 360)));
@@ -407,7 +407,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("vignette: no change inside the radius, darker corners, 16-bit agreeing with 8-bit")
-        void vignette() {
+        void vignette() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(40, 30, true);
             assertArrayEquals(samples(picture), samples(ImageAdjustments.vignette(picture, 0, 0.5)));
             var dark = samples(ImageAdjustments.vignette(picture, 1, 0.4));
@@ -428,7 +428,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("white balance: the reference is the identity, warm lights turn the picture bluer")
-        void whiteBalance() {
+        void whiteBalance() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(40, 30, true);
             assertArrayEquals(samples(picture), samples(ImageAdjustments.whiteBalance(picture, 6504, 0)));
             var gray = RgbaPicture.allocate(8, 8, false);
@@ -462,7 +462,8 @@ class PillowParityOpsTest {
     class Warps {
         @Test
         @DisplayName("16-bit perspective and quad warps equal the 8-bit ones")
-        void sixteenBit() {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 41, 37, true);
             var transform = PerspectiveTransform.mapping(Quad.of(0, 0, 41, 37), new Quad(3, 1, 38, 4, 40, 36, 1, 30));
             var nearest = ImageOps.perspective(picture, transform, 44, 40, Interpolation.NEAREST, 0x80102030);
@@ -480,7 +481,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("an affine perspective transform equals the affine warp")
-        void affine() {
+        void affine() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 30, 24, false);
             var affine = AffineTransform.rotation(12, 15, 12).then(AffineTransform.scaling(1.25, 0.75));
             for (var interpolation : Interpolation.values()) {
@@ -498,7 +499,8 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("the identity quad and a full-canvas mesh cell copy the picture")
-        void identity() {
+        void identity() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 17, 11, false);
             var whole = Quad.of(0, 0, 17, 11);
             assertArrayEquals(samples(picture), samples(ImageOps.quad(picture, whole, 17, 11, Interpolation.NEAREST, 0)));
@@ -511,7 +513,8 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("mesh pixels outside every cell, and pixels behind the horizon, take the background")
-        void background() {
+        void background() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 10, 10, false);
             var empty = samples(ImageOps.mesh(picture, List.of(), 6, 4, Interpolation.BILINEAR, 0xFF336699));
             for (var i = 0; i < empty.length; i += 4) {
@@ -558,7 +561,7 @@ class PillowParityOpsTest {
     class Histograms {
         @Test
         @DisplayName("a 16-bit histogram holds the 8-bit counts at v * 257, with scaled statistics")
-        void sixteenBit() {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 37, 29, true);
             var eight = ImageOps.histogram(picture);
             var deep = ImageOps.histogram(wide(picture));
@@ -583,7 +586,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("masks select pixels by their color channels, of any picture type")
-        void masks() {
+        void masks() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(random, 8, 6, false);
             var mask = Channel16Picture.allocate(8, 6, PixelLayout.GRAY_ALPHA);
             mask.pixels()[2 * 9] = 1;
@@ -604,7 +607,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("the counts array is a copy")
-        void copies() {
+        void copies() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var histogram = ImageOps.histogram(Pictures.randomRgba(random, 4, 4, false));
             var counts = histogram.counts(0);
             counts[0] += 1000;
@@ -617,7 +620,7 @@ class PillowParityOpsTest {
     class Channels {
         @Test
         @DisplayName("split and merge round trip every sample type and layout")
-        void roundTrip() {
+        void roundTrip() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = Pictures.randomRgba(random, 9, 7, true);
             for (var picture : List.<Picture>of(rgba, wide(rgba), ImageOps.toChannel8(rgba), ImageOps.toChannelFloat(rgba),
                     cmyk())) {
@@ -637,7 +640,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("merge validates its channels")
-        void mergeValidation() {
+        void mergeValidation() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var planes = ImageOps.split(Pictures.randomRgba(random, 4, 3, false));
             assertThrows(IllegalArgumentException.class, () -> ImageOps.merge(PixelLayout.RGBA, planes));
             assertThrows(IllegalArgumentException.class, () -> ImageOps.merge(PixelLayout.RGB,
@@ -651,7 +654,7 @@ class PillowParityOpsTest {
 
         @Test
         @DisplayName("putAlpha replaces or appends straight alpha, rescaling across depths")
-        void putAlpha() {
+        void putAlpha() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgb = Pictures.randomRgba(random, 6, 4, false);
             var alpha = Channel16Picture.allocate(6, 4, PixelLayout.GRAY);
             for (var i = 0; i < 24; i++) {
@@ -727,8 +730,8 @@ class PillowParityOpsTest {
 
     @Test
     @DisplayName("every operation keeps the input unchanged and handles a single pixel")
-    void singlePixel() {
-        List<UnaryOperator<Picture>> operations = List.of(
+    void singlePixel() throws Exception {
+        List<Throwing.UnaryOperator<Picture>> operations = List.of(
                 p -> ImageAdjustments.equalize(p), p -> ImageAdjustments.posterize(p, 2),
                 p -> ImageAdjustments.solarize(p, 100), p -> ImageAdjustments.rotateHue(p, 90),
                 p -> ImageAdjustments.vignette(p, 0.7, 0.2), p -> ImageAdjustments.whiteBalance(p, 2500, 0.01),

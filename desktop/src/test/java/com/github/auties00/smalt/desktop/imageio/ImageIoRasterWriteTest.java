@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -62,7 +63,8 @@ class ImageIoRasterWriteTest {
         return raster;
     }
 
-    static Rgba16Picture deep(byte[] file) throws IOException, InterruptedException {
+    static Rgba16Picture deep(byte[] file) throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         return ImageOps.toRgba16(Images.decode(MediaSource.of(file), ImageDecoderOptions.builder().highBitDepth(true)
                 .build()).picture());
     }
@@ -89,7 +91,7 @@ class ImageIoRasterWriteTest {
     @ParameterizedTest(name = "{0} bands, 16-bit {1}")
     @CsvSource({"1, false", "2, false", "3, false", "4, false", "1, true", "2, true", "3, true", "4, true"})
     @DisplayName("a raster of gray, gray and alpha, RGB or RGBA samples is written exactly")
-    void rasters(int bands, boolean sixteen) throws IOException, InterruptedException {
+    void rasters(int bands, boolean sixteen) throws IOException, MediaException, InterruptedException {
         var dataType = sixteen ? DataBuffer.TYPE_USHORT : DataBuffer.TYPE_BYTE;
         var raster = raster(dataType, bands, 23, 17);
         var file = write(new IIOImage(raster, null, null), null);
@@ -135,7 +137,7 @@ class ImageIoRasterWriteTest {
 
     @Test
     @DisplayName("12-bit samples are rescaled to 16 bits and float samples read as 0 to 1")
-    void rescaled() throws IOException, InterruptedException {
+    void rescaled() throws IOException, MediaException, InterruptedException {
         var model = new SinglePixelPackedSampleModel(DataBuffer.TYPE_USHORT, 4, 3, new int[]{0xFFF});
         var packed = Raster.createWritableRaster(model, null);
         for (var i = 0; i < 12; i++) {
@@ -157,7 +159,7 @@ class ImageIoRasterWriteTest {
 
     @Test
     @DisplayName("a source region and subsampling select raster samples")
-    void region() throws IOException, InterruptedException {
+    void region() throws IOException, MediaException, InterruptedException {
         var raster = raster(DataBuffer.TYPE_BYTE, 3, 20, 10);
         var writer = ImageIO.getImageWritersByFormatName("smalt-tiff").next();
         var param = writer.getDefaultWriteParam();

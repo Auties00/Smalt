@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.MpegVideoHeaders;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -42,7 +43,8 @@ class MpegVideoMuxingTest {
     }
 
     static byte[] mux(OutputContainer container, Track track, List<Packet> packets) throws IOException,
-            InterruptedException {
+            MediaException.Unsupported, MediaException.Malformed, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
             muxer.addTrack(track);

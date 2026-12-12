@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
+import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
@@ -62,16 +63,14 @@ public final class Pictures {
      * size its options ask for. The scaling is bilinear ({@link ResizeFilter#BILINEAR}).
      *
      * @param source the picture to rescale
-     * @param target the picture receiving the rescaled samples
+     * @param target the picture receiving the rescaled samples, of a size {@link CaptureLimits} accepted
      */
-    public static void fit(YuvPicture source, YuvPicture target) throws MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static void fit(YuvPicture source, YuvPicture target) {
         if (source.width() == target.width() && source.height() == target.height()) {
             copy(source, target);
             return;
         }
-        var scaled = (YuvPicture) ImageOps.resize(source, target.width(), target.height(), ResizeFilter.BILINEAR);
-        copy(scaled, target);
+        copy((YuvPicture) resized(source, target), target);
     }
 
     /**
@@ -115,15 +114,31 @@ public final class Pictures {
      * {@link #fit(YuvPicture, YuvPicture)} does, and copies the result into it.
      *
      * @param source the picture to rescale
-     * @param target the picture receiving the rescaled samples, of the same depth
+     * @param target the picture receiving the rescaled samples, of the same depth and of a size
+     * {@link CaptureLimits} accepted
      */
-    public static void fit(Yuv16Picture source, Yuv16Picture target) throws MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static void fit(Yuv16Picture source, Yuv16Picture target) {
         if (source.width() == target.width() && source.height() == target.height()) {
             copy(source, target);
             return;
         }
-        var scaled = (Yuv16Picture) ImageOps.resize(source, target.width(), target.height(), ResizeFilter.BILINEAR);
-        copy(scaled, target);
+        copy((Yuv16Picture) resized(source, target), target);
+    }
+
+    /**
+     * Rescales a planar picture to the size of another.
+     *
+     * @param source the picture to rescale
+     * @param target the picture whose size the result takes, of a size {@link CaptureLimits} accepted
+     * @return the rescaled picture
+     */
+    private static Picture resized(Picture source, Picture target) {
+        try {
+            return ImageOps.resize(source, target.width(), target.height(), ResizeFilter.BILINEAR);
+        } catch (MediaException.Unsupported | MediaException.LimitExceeded
+                 | MediaException.CapacityExceeded exception) {
+            throw new AssertionError("a planar picture is resampled plane by plane into a size within the default"
+                    + " limits, which the target already holds", exception);
+        }
     }
 }

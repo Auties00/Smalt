@@ -47,7 +47,7 @@ class RasterOutputInksTest {
 
     @Test
     @DisplayName("8-bit separations convert through their multi-ink profile by default and with convertToSrgb")
-    void eightBit() throws IOException {
+    void eightBit() throws IOException, MediaException {
         var icc = icc();
         var profile = ColorProfile.parse(icc);
         var data = new byte[WIDTH * HEIGHT * 2];
@@ -71,7 +71,7 @@ class RasterOutputInksTest {
 
     @Test
     @DisplayName("16-bit separations keep 16 bits with highBitDepth")
-    void sixteenBit() throws IOException {
+    void sixteenBit() throws IOException, MediaException {
         var icc = icc();
         var profile = ColorProfile.parse(icc);
         var random = new SplittableRandom(11);
@@ -96,7 +96,7 @@ class RasterOutputInksTest {
 
     @Test
     @DisplayName("kept separations carry their profile, and separations without a fitting one are unsupported")
-    void keptAndUnfit() throws IOException {
+    void keptAndUnfit() throws IOException, MediaException {
         var icc = icc();
         var profile = ColorProfile.parse(icc);
         var picture = Channel8Picture.allocate(WIDTH, HEIGHT, UNNAMED);

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SubtitleReaderOptionsTest {
     @Test
     @DisplayName("sourceMarkup keeps the markup of the track")
-    void sourceMarkup() throws IOException, InterruptedException {
+    void sourceMarkup() throws IOException, MediaException, InterruptedException {
         var options = SubtitleReaderOptions.builder().markup(SubtitleMarkup.WEBVTT).sourceMarkup().build();
         assertEquals(Optional.empty(), options.markup());
         assertEquals(SubtitleReaderOptions.defaults(), options);

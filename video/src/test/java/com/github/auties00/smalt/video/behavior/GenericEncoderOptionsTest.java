@@ -147,7 +147,9 @@ class GenericEncoderOptionsTest {
     }
 
     /** Writes a stream to a Matroska file. */
-    private static Path write(String name, Encoded stream) throws IOException, InterruptedException {
+    private static Path write(String name, Encoded stream) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
             muxer.addTrack(stream.track());
@@ -261,7 +263,8 @@ class GenericEncoderOptionsTest {
 
     /** Writes the transparent synthetic clip with {@link VideoWriter}, alpha coded by the codec. */
     private static Path writeAlpha(String name, Codec codec, OutputContainer container, boolean alpha)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var file = Scratch.directory("video-generic-options").resolve(name + "." + container.extension());
         try (var sink = MediaSink.of(file);
              var writer = VideoWriter.open(sink, container, VideoWriterOptions.builder().codec(codec).alpha(alpha)

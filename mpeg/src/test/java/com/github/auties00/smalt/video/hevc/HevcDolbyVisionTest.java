@@ -65,7 +65,7 @@ class HevcDolbyVisionTest {
     private record Stream(VideoTrack track, List<Packet> packets) {
     }
 
-    private static Stream read(String name) throws IOException, InterruptedException {
+    private static Stream read(String name) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Files.readAllBytes(SAMPLES.resolve(name))))) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var packets = new ArrayList<Packet>();
@@ -77,11 +77,15 @@ class HevcDolbyVisionTest {
     }
 
     /** Returns the access units without their NAL units of type 62. */
-    private static List<Packet> withoutRpus(List<Packet> packets) {
-        return packets.stream().map(packet -> packet.withData(filter(packet.data()))).toList();
+    private static List<Packet> withoutRpus(List<Packet> packets) throws MediaException {
+        var filtered = new java.util.ArrayList<Packet>();
+        for (var packet : packets) {
+            filtered.add(packet.withData(filter(packet.data())));
+        }
+        return filtered;
     }
 
-    private static byte[] filter(byte[] accessUnit) {
+    private static byte[] filter(byte[] accessUnit) throws MediaException {
         var out = new ByteArrayOutputStream();
         NalUnits.forEachLengthPrefixed(accessUnit, 4, (data, offset, length) -> {
             if (length > 0 && NalUnits.type(data[offset], true) != 62) {
@@ -267,7 +271,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("is refused by the decoder itself at its first RPU when only the bitstream declares it")
-        void inBand() throws IOException, InterruptedException {
+        void inBand() throws IOException, MediaException, InterruptedException {
             var stream = read("mp4/dolby-vision-p5.mp4");
             var plain = stream.track().toBuilder().noDolbyVision().build();
             try (var decoder = new HevcDecoder(plain)) {

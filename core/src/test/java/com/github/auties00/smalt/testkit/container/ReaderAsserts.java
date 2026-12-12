@@ -409,7 +409,7 @@ public final class ReaderAsserts {
          * reference must stay below a quarter of the reference's energy, which a misplaced restart exceeds.
          */
         private final class AudioSeeks {
-            String run() throws IOException, InterruptedException {
+            String run() throws IOException, MediaException, InterruptedException {
                 float[][] reference;
                 int rate;
                 long duration;
@@ -480,7 +480,8 @@ public final class ReaderAsserts {
                 return text.toString();
             }
 
-            private static float[][] readAll(AudioReader reader) throws IOException, InterruptedException {
+            private static float[][] readAll(AudioReader reader) throws IOException, MediaException,
+                    InterruptedException {
                 var channels = reader.layout().speakers().size();
                 var planes = new float[channels][1 << 12];
                 var count = 0;
@@ -617,7 +618,7 @@ public final class ReaderAsserts {
             return new Decoded(header, lines, lines, null);
         }
 
-        private Decoded decodeAudio(MediaSource source) throws IOException, InterruptedException {
+        private Decoded decodeAudio(MediaSource source) throws IOException, MediaException, InterruptedException {
             var exact = new ArrayList<String>();
             var golden = new ArrayList<String>();
             var header = "";

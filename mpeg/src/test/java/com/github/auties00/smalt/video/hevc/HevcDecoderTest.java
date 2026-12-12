@@ -84,7 +84,7 @@ class HevcDecoderTest {
     class Registration {
         @Test
         @DisplayName("is found by the video decoder registry")
-        void registry() {
+        void registry() throws MediaException {
             assertTrue(VideoDecoders.isSupported(Codec.HEVC));
             // without the option, the registry decodes through the check of a stream's Dolby Vision RPUs
             var options = VideoDecoderOptions.builder().dolbyVisionBaseLayer(true).build();
@@ -369,7 +369,7 @@ class HevcDecoderTest {
 
         @Test
         @DisplayName("refuses calls after close")
-        void closed() {
+        void closed() throws MediaException {
             var decoder = new HevcDecoder(HevcTestStreams.track());
             decoder.close();
             assertThrows(IllegalStateException.class, () -> Codecs.decode(decoder, HevcTestStreams.packet(new byte[0]),

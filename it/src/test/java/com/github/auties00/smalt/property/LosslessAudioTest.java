@@ -12,6 +12,7 @@ import com.github.auties00.smalt.audio.alac.AlacEncoderOptions;
 import com.github.auties00.smalt.audio.flac.FlacEncoder;
 import com.github.auties00.smalt.audio.flac.FlacEncoderOptions;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -313,7 +314,9 @@ class LosslessAudioTest {
         }
     }
 
-    static byte[] mux(OutputContainer container, Streams.Encoded stream) throws IOException, InterruptedException {
+    static byte[] mux(OutputContainer container, Streams.Encoded stream) throws IOException, MediaException.Unsupported,
+            MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
             muxer.addTrack(stream.track());
@@ -338,7 +341,7 @@ class LosslessAudioTest {
         return join(collected);
     }
 
-    static float[][] read(byte[] file) throws IOException, InterruptedException {
+    static float[][] read(byte[] file) throws IOException, MediaException, InterruptedException {
         var collected = new ArrayList<float[][]>();
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             for (var buffer = reader.read(); buffer != null; buffer = reader.read()) {

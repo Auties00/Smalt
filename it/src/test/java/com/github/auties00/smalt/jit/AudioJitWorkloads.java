@@ -28,6 +28,7 @@ import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
 import com.github.auties00.smalt.audio.process.Resampler;
 import com.github.auties00.smalt.audio.voice.VoiceProcessor;
 import com.github.auties00.smalt.audio.voice.VoiceProcessorOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -287,7 +288,7 @@ final class AudioJitWorkloads {
      * Encodes synthetic speech as AMR and decodes the frames back, one encoder and decoder across
      * rounds, the mode changing every round through the codec's modes.
      */
-    static JitWorkload.Workload amr(String name, Codec codec, double seconds) {
+    static JitWorkload.Workload amr(String name, Codec codec, double seconds) throws MediaException.Unsupported {
         var wide = codec == Codec.AMR_WB;
         var rate = wide ? 16000 : 8000;
         var speech = new float[][]{speech(rate, seconds)};

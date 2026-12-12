@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
 import com.github.auties00.smalt.image.ChannelType;
@@ -43,7 +44,7 @@ class FloatTransformTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"srgb,p3", "fogra,srgb", "srgb,swop", "sgrey,srgb", "mpe-rgb,srgb", "swop,fogra"})
     @DisplayName("floating-point outputs are the linked pipeline's values, which the 16-bit transform approximates")
-    void agreesWithSixteenBits(String names) throws IOException {
+    void agreesWithSixteenBits(String names) throws IOException, MediaException {
         var transform = ColorTransform.create(ProofingFixtures.profiles(names));
         var inputs = transform.inputChannels();
         var outputs = transform.outputChannels();
@@ -75,7 +76,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("matrix/TRC transforms keep values outside 0..1 and invert exactly enough")
-    void extendedRange() {
+    void extendedRange() throws MediaException {
         var forward = ColorTransform.create(ColorProfile.srgb(), ColorProfile.rec2020());
         var back = ColorTransform.create(ColorProfile.rec2020(), ColorProfile.srgb());
         float[] in = {1.5f, 0.5f, -0.25f, 2f, 2f, 2f, -0.1f, 0f, 0f};
@@ -91,7 +92,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("L*a*b* and XYZ samples are in natural units")
-    void naturalUnits() {
+    void naturalUnits() throws MediaException {
         var toLab = ColorTransform.create(List.of(ColorProfile.srgb(), ColorProfile.lab()));
         var toXyz = ColorTransform.create(List.of(ColorProfile.srgb(), ColorProfile.xyz()));
         var white = new float[]{1, 1, 1};
@@ -113,7 +114,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("ink values are fractions, 1.0 being full ink")
-    void inkFractions() throws IOException {
+    void inkFractions() throws IOException, MediaException {
         var transform = ColorTransform.create(ProofingFixtures.profile("swop"), ColorProfile.srgb());
         var in16 = new short[]{0, 0, 0, 0, (short) 0xFFFF, 0, 0, 0};
         var out16 = new short[6];
@@ -127,7 +128,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("named color indexes are the color numbers, rounded")
-    void namedIndexes() throws IOException {
+    void namedIndexes() throws IOException, MediaException {
         var transform = ColorTransform.create(List.of(ProofingFixtures.profile("named-cmyk"), ColorProfile.srgb()));
         var colors = transform.source().namedColors().size();
         var outputs = transform.outputChannels();
@@ -165,7 +166,7 @@ class FloatTransformTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"pq-srgb", "hlg-srgb", "srgb-pq", "srgb-hlg", "pq-hlg", "hlg-pq"})
         @DisplayName("agree with the 16-bit engines")
-        void agree(String pair) {
+        void agree(String pair) throws MediaException {
             var parts = pair.split("-");
             var source = switch (parts[0]) {
                 case "pq" -> pq();
@@ -205,7 +206,7 @@ class FloatTransformTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"pq-pq", "hlg-hlg", "pq-hlg", "srgb-pq"})
         @DisplayName("write high-dynamic-range signals within 0..1, an identity included")
-        void signalRange(String pair) {
+        void signalRange(String pair) throws MediaException {
             var parts = pair.split("-");
             var source = switch (parts[0]) {
                 case "pq" -> pq();
@@ -227,7 +228,7 @@ class FloatTransformTest {
 
         @Test
         @DisplayName("keep highlights above the standard-dynamic-range white without tone mapping")
-        void unclipped() {
+        void unclipped() throws MediaException {
             var options = ColorTransformOptions.builder().toneMapping(ToneMapping.CLIP).build();
             var transform = ColorTransform.create(pq(), ColorProfile.srgb(), options);
             var out = new float[3];
@@ -238,7 +239,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("converts in place and checks its layout")
-    void layout() {
+    void layout() throws MediaException {
         var transform = ColorTransform.create(ColorProfile.srgb(), ColorProfile.displayP3());
         var in = ProofingFixtures.inputsFloat(ProfileColorSpace.RGB, 3);
         var pixels = in.length / 3;
@@ -269,7 +270,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("floating-point pictures convert in floating point and keep their extra channels")
-    void pictures() throws IOException {
+    void pictures() throws IOException, MediaException, MediaException.Unsupported {
         var picture = ChannelFloatPicture.allocate(4, 2, PixelLayout.RGBA);
         var pixels = picture.pixels();
         for (var i = 0; i < 8; i++) {
@@ -296,7 +297,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("premultiplied floating-point pictures convert their straight colors and multiply them again")
-    void premultipliedPictures() {
+    void premultipliedPictures() throws MediaException, MediaException.Unsupported {
         var layout = PixelLayout.RGB.withChannel(Channel.of(ChannelType.PREMULTIPLIED_ALPHA));
         var picture = ChannelFloatPicture.allocate(4, 1, layout);
         var pixels = picture.pixels();

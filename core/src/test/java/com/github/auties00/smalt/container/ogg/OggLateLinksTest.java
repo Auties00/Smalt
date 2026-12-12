@@ -71,7 +71,7 @@ class OggLateLinksTest {
     /**
      * Reads every packet, checking after each one that its track is listed and that the list only grew by appending.
      */
-    static Read read(Supplier<MediaSource> source) throws IOException, InterruptedException {
+    static Read read(Supplier<MediaSource> source) throws IOException, MediaException, InterruptedException {
         try (var input = source.get(); var demuxer = new OggDemuxer(input)) {
             var opening = demuxer.tracks();
             var listed = opening;
@@ -103,7 +103,7 @@ class OggLateLinksTest {
      * Checks that a read of a stream whose later links are found while reading matches the read from memory, in which
      * construction describes every link.
      */
-    static void assertMatchesMemory(byte[] file, Read late) throws IOException, InterruptedException {
+    static void assertMatchesMemory(byte[] file, Read late) throws IOException, MediaException, InterruptedException {
         var reference = read(() -> MediaSource.of(file));
         assertTrue(reference.links().size() > 1, "the reference is not chained");
         assertEquals(reference.links().getFirst().trackIds().size(), late.opening().size(),
@@ -135,7 +135,8 @@ class OggLateLinksTest {
     }
 
     /** Three Opus links of two, one and two channels, the last grouping two streams. */
-    static byte[] opusChain() throws IOException, InterruptedException {
+    static byte[] opusChain() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
         var first = firstLink();
         var second = mux(51, opusTrack(1), opusPackets(80, 0xF8, 70, 2), tags("two"));
         var third = groupedLink(61);
@@ -143,13 +144,15 @@ class OggLateLinksTest {
     }
 
     /** The first link of {@link #opusChain()}: two-channel Opus with two chapters. */
-    static byte[] firstLink() throws IOException, InterruptedException {
+    static byte[] firstLink() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
         return mux(41, opusTrack(2), opusPackets(120, 0xFC, 90, 1), tags("one").toBuilder()
                 .chapters(List.of(Chapter.of(0, 1_000_000, "a"), Chapter.of(1_000_000, 2_400_000, "b"))).build());
     }
 
     /** A link of two Opus streams of different packet durations, interleaved in one group. */
-    static byte[] groupedLink(int serial) throws IOException, InterruptedException {
+    static byte[] groupedLink(int serial) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
         var output = new ByteArrayOutputStream();
         try (var muxer = new OggMuxer(MediaSink.of(output), OggMuxerOptions.builder().serial(serial).build())) {
             var left = opusTrack(1);
@@ -179,7 +182,7 @@ class OggLateLinksTest {
     class Unsized {
         @Test
         @DisplayName("describes every later link while reading, as a read from memory describes it")
-        void opus() throws IOException, InterruptedException {
+        void opus() throws IOException, MediaException, InterruptedException {
             var file = opusChain();
             var late = read(() -> unsized(file));
             assertEquals(1, late.opening().size());
@@ -193,7 +196,7 @@ class OggLateLinksTest {
 
         @Test
         @DisplayName("continues a link's timeline where the previous link ends")
-        void timeline() throws IOException, InterruptedException {
+        void timeline() throws IOException, MediaException, InterruptedException {
             var file = opusChain();
             var late = read(() -> unsized(file));
             var ends = new HashMap<Integer, Long>();
@@ -223,7 +226,7 @@ class OggLateLinksTest {
 
         @Test
         @DisplayName("describes the later links of a stream whose length is known but exceeds its memory budget")
-        void overBudgetChain() throws IOException, InterruptedException {
+        void overBudgetChain() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var parts = new ArrayList<byte[]>();
             for (var link = 0; link < 3; link++) {
                 parts.add(mux(70 + link, opusTrack(1), opusPackets(400, 0xF8, 900, 10 + link), tags("x" + link)));
@@ -249,7 +252,8 @@ class OggLateLinksTest {
 
         @Test
         @DisplayName("reads a chain cut anywhere in its later links as the memory read of the same bytes")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
             var file = opusChain();
             var second = firstLink().length;
             var checked = 0;
@@ -268,7 +272,8 @@ class OggLateLinksTest {
 
         @Test
         @DisplayName("keeps the track list growing only by appending when later links are corrupted")
-        void corrupted() throws IOException, InterruptedException {
+        void corrupted() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
             var file = opusChain();
             var random = new SplittableRandom(17);
             for (var round = 0; round < 60; round++) {
@@ -289,7 +294,7 @@ class OggLateLinksTest {
     class Seeking {
         /** The packets of every track after a seek, as the memory read gives them. */
         static Map<Integer, List<String>> afterSeek(Supplier<MediaSource> source, long[] targets) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             try (var input = source.get(); var demuxer = new OggDemuxer(input)) {
                 for (var index = 0; index < targets.length - 1; index++) {
                     demuxer.seek(targets[index]);
@@ -310,7 +315,7 @@ class OggLateLinksTest {
         @ValueSource(longs = {-1, 0, 500_000, 2_399_999, 2_400_000, 2_410_000, 3_000_000, 3_999_999, 4_000_000,
                 4_500_000, 5_150_000, 60_000_000})
         @DisplayName("lands in a later link as a seek of the memory read does")
-        void intoLaterLinks(long target) throws IOException, InterruptedException {
+        void intoLaterLinks(long target) throws IOException, MediaException, InterruptedException {
             var file = opusChain();
             var expected = afterSeek(() -> MediaSource.of(file), new long[]{target});
             assertEquals(expected, afterSeek(() -> unsized(file), new long[]{target}));
@@ -319,7 +324,7 @@ class OggLateLinksTest {
 
         @Test
         @DisplayName("seeks forward several times across links found while reading")
-        void forwardSequence() throws IOException, InterruptedException {
+        void forwardSequence() throws IOException, MediaException, InterruptedException {
             var file = opusChain();
             var targets = new long[]{1_000_000, 2_500_000, 4_300_000};
             var expected = afterSeek(() -> MediaSource.of(file), targets);
@@ -329,7 +334,7 @@ class OggLateLinksTest {
 
         @Test
         @DisplayName("drops every track of the links before the target link")
-        void dropsEarlierLinks() throws IOException, InterruptedException {
+        void dropsEarlierLinks() throws IOException, MediaException, InterruptedException {
             var file = opusChain();
             var packets = afterSeek(() -> unsized(file), new long[]{4_300_000});
             assertEquals(new HashSet<>(List.of(2, 3)), packets.keySet());
@@ -366,7 +371,7 @@ class OggLateLinksTest {
 
         @Test
         @DisplayName("reads the same chain remuxed by the Ogg muxer exactly as from memory")
-        void smaltChain() throws IOException, InterruptedException {
+        void smaltChain() throws IOException, MediaException, InterruptedException {
             var parts = links();
             var bytes = new ArrayList<byte[]>();
             for (var index = 0; index < parts.size(); index++) {

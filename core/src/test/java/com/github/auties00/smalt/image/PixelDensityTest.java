@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import org.junit.jupiter.api.DisplayName;
@@ -85,7 +86,7 @@ class PixelDensityTest {
 
     @Test
     @DisplayName("is kept by the sRGB conversion of a decoded image")
-    void keptByToSrgb() {
+    void keptByToSrgb() throws MediaException {
         var picture = RgbaPicture.allocate(2, 2, false);
         var density = Optional.of(PixelDensity.ofDotsPerCentimeter(40, 41));
         var image = new DecodedImage(picture, ImageFormat.PNG, Orientation.NORMAL, 2, 2, Optional.empty(),

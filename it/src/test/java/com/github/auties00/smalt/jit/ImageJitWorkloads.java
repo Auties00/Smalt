@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.jit;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -66,7 +67,7 @@ final class ImageJitWorkloads {
      * Runs the send path of a camera photo: a 2560x1440 JPEG decoded at half size through the
      * size hint, fitted within 1200 pixels with Lanczos and re-encoded at quality 80.
      */
-    static JitWorkload.Workload jpegSend(int count) {
+    static JitWorkload.Workload jpegSend(int count) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var photo = JpegEncoder.encode(JitWorkload.synthesize(2560, 1440, 1).getFirst(), JpegEncoderOptions.ofQuality(92));
         var hint = ImageDecoderOptions.builder().minSize(1200, 1200 * 1440 / 2560).build();
         var output = JpegEncoderOptions.ofQuality(80);
@@ -86,7 +87,8 @@ final class ImageJitWorkloads {
      * the module's encoder writes it (adaptive filtering, which chooses Paeth for nearly every row
      * of this smooth content).
      */
-    static JitWorkload.Workload pngDecode(int count) {
+    static JitWorkload.Workload pngDecode(int count) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var photoPicture = rgba(JitWorkload.synthesize(1024, 768, 1).getFirst(), false);
         var photo = cycledFilterPng(photoPicture);
         var sticker = cycledFilterPng(rgba(JitWorkload.synthesize(512, 512, 1).getFirst(), true));

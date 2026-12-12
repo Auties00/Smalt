@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp.internal.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
@@ -117,7 +118,7 @@ class YuvConverterTest {
 
     @Test
     @DisplayName("treats RGBA without meaningful alpha as opaque")
-    void ignoresAlpha() {
+    void ignoresAlpha() throws MediaException.LimitExceeded {
         var rgba = harnessInput(20, 10, 9);
         var picture = YuvConverter.fromRgba(rgba, 80, 20, 10, false, MediaLimits.DEFAULT);
         assertNull(picture.alpha());
@@ -129,7 +130,7 @@ class YuvConverterTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"61x37", "64x48", "1x1", "2x2", "3x1", "1x5", "17x2"})
         @DisplayName("reproduces dwebp's RGBA from dwebp's own Y'CbCrA")
-        void matchesDwebp(String size) throws IOException {
+        void matchesDwebp(String size) throws IOException, MediaException.Unsupported.Feature {
             Oracle.assume(Oracle.Tool.CWEBP);
             Oracle.assume(Oracle.Tool.DWEBP);
             var dims = size.split("x");

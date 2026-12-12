@@ -49,7 +49,7 @@ class ChannelEncodingTest {
 
     @Test
     @DisplayName("PNG codes deep channel pictures at 16 bits and 8-bit ones at 8 bits")
-    void deepFormats() throws IOException, InterruptedException {
+    void deepFormats() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         for (var picture : pictures()) {
             var deep = picture.bitDepth() > 8;
             Picture rgba = deep ? ImageOps.toRgba16(picture) : ImageOps.toRgba(picture);
@@ -65,7 +65,7 @@ class ChannelEncodingTest {
 
     @Test
     @DisplayName("JPEG, WebP and GIF code the 8-bit RGBA conversion")
-    void eightBitFormats() {
+    void eightBitFormats() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         for (var picture : pictures()) {
             var rgba = ImageOps.toRgba(picture);
             assertArrayEquals(JpegEncoder.encode(rgba), JpegEncoder.encode(picture));

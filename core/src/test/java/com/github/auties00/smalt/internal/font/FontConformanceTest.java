@@ -40,7 +40,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 class FontConformanceTest {
     private static final Map<String, TrueTypeFont> FONTS = new HashMap<>();
 
-    static synchronized TrueTypeFont font(String name) throws IOException {
+    static synchronized TrueTypeFont font(String name) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var font = FONTS.get(name);
         if (font == null) {
             font = TrueTypeFont.read(Files.readAllBytes(Conformance.vector(name)), MediaLimits.DEFAULT);
@@ -114,7 +115,8 @@ class FontConformanceTest {
 
     @Test
     @DisplayName("draws every glyph as fontTools does: CFF, CFF2 and TrueType, synthetic and real")
-    void outlines() throws IOException, NoSuchAlgorithmException {
+    void outlines() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature, NoSuchAlgorithmException {
         var checked = new HashMap<String, Integer>();
         var failures = new ArrayList<String>();
         for (var row : rows("smalt-font-outlines.tsv")) {
@@ -139,7 +141,8 @@ class FontConformanceTest {
 
     @Test
     @DisplayName("runs the arithmetic and storage operators as the Type 2 specification defines them")
-    void arithmetic() throws IOException {
+    void arithmetic() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var font = font("smalt-cff.otf");
         assertTrue(font.isPostScript());
         assertEquals("M 300 100 L 600 200 L 1300 200 L 1500 400 L 1600 0 Z", canonical(font.path(font.glyph('G'))));
@@ -147,7 +150,8 @@ class FontConformanceTest {
 
     @Test
     @DisplayName("reads the names, weights and metrics of the fonts")
-    void names() throws IOException {
+    void names() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var regular = font("smalt-render-regular.ttf");
         assertEquals(List.of("Smalt Render"), regular.familyNames());
         assertEquals(List.of("Smalt Render Regular"), regular.fullNames());
@@ -167,7 +171,8 @@ class FontConformanceTest {
     @Test
     @DisplayName("shapes text as HarfBuzz does: ligatures, contexts, kerning, marks, cursive, Arabic joining and the"
             + " syllables of the Indic, Khmer, Myanmar and Universal Shaping Engine scripts")
-    void shaping() throws IOException {
+    void shaping() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var rows = rows("smalt-font-shapings.tsv");
         assertTrue(rows.size() >= 85);
         assertShapings(rows);
@@ -176,7 +181,8 @@ class FontConformanceTest {
     @Test
     @DisplayName("shapes text with HarfBuzz's fallbacks for fonts without the layout tables a script needs, the"
             + " Hangul jamo features and automatic fractions")
-    void fallbackShaping() throws IOException {
+    void fallbackShaping() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var rows = rows("smalt-font-fallback-shapings.tsv");
         assertEquals(29, rows.size());
         assertShapings(rows);
@@ -184,7 +190,8 @@ class FontConformanceTest {
 
     @Test
     @DisplayName("reads the glyphs of variation sequences from cmap format 14 and HarfBuzz's ink extents")
-    void variationsAndExtents() throws IOException {
+    void variationsAndExtents() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var font = font("smalt-fallback.ttf");
         // A+VS1 is a default sequence, B+VS2 and a+VS17 map to other glyphs, the rest are not defined
         assertEquals(font.glyph('A'), font.variationGlyph('A', 0xFE00));
@@ -204,7 +211,8 @@ class FontConformanceTest {
         assertEquals(Math.round((float) box[3]), cffExtents[1]);
     }
 
-    private static void assertShapings(List<String[]> rows) throws IOException {
+    private static void assertShapings(List<String[]> rows) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
         var failures = new ArrayList<String>();
         for (var row : rows) {
             var font = font(row[0]);

@@ -183,7 +183,8 @@ class SubtitleMuxerContractTest {
 
     @Test
     @DisplayName("TTML joins the cues of several documents within each document's window")
-    void ttmlDocuments() throws IOException, InterruptedException {
+    void ttmlDocuments() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new TtmlMuxer(sink)) {
             muxer.addTrack(track(1, Codec.TTML));
@@ -201,7 +202,8 @@ class SubtitleMuxerContractTest {
 
     @Test
     @DisplayName("TTML writes one document repeated by every packet as it is")
-    void ttmlSameDocument() throws IOException, InterruptedException {
+    void ttmlSameDocument() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         var document = ttml("0s", "1s", "same");
         try (var muxer = new TtmlMuxer(sink)) {
@@ -215,7 +217,7 @@ class SubtitleMuxerContractTest {
 
     @Test
     @DisplayName("TTML refuses a malformed document among several")
-    void ttmlMalformed() {
+    void ttmlMalformed() throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var muxer = new TtmlMuxer(MediaSink.memory())) {
             muxer.addTrack(track(1, Codec.TTML));
             muxer.writePacket(new Packet(1, ttml("0s", "1s", "a"), 0, 0, 1000, true));

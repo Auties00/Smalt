@@ -280,7 +280,7 @@ class H264HighBitDepthTest {
         @ParameterizedTest(name = "luma {0}, chroma {1}")
         @CsvSource({"0, 0, 8, 8", "2, 0, 10, 8", "0, 6, 8, 14", "6, 6, 14, 14"})
         @DisplayName("reports every bit depth from 8 to 14 as supported")
-        void inRange(long lumaMinus8, long chromaMinus8, int luma, int chroma) {
+        void inRange(long lumaMinus8, long chromaMinus8, int luma, int chroma) throws MediaException {
             var info = H264StreamInfo.probe(high10Sps(lumaMinus8, chromaMinus8));
             assertEquals(luma, info.bitDepthLuma());
             assertEquals(chroma, info.bitDepthChroma());

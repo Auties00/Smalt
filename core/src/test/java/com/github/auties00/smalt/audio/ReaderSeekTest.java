@@ -62,7 +62,7 @@ class ReaderSeekTest {
     class Wav {
         @Test
         @DisplayName("restarts at the sample frame displayed at the requested time")
-        void seeks() throws IOException, InterruptedException {
+        void seeks() throws IOException, MediaException, InterruptedException {
             try (var demuxer = new WavDemuxer(MediaSource.of(wav()))) {
                 assertTrue(demuxer.isSeekable());
                 demuxer.seek(250_000);
@@ -85,7 +85,7 @@ class ReaderSeekTest {
         @ParameterizedTest(name = "at {0} us")
         @ValueSource(longs = {0, 125, 312_500, 500_000, 999_875})
         @DisplayName("returns exactly the samples from the requested time on")
-        void sampleAccurate(long micros) throws IOException, InterruptedException {
+        void sampleAccurate(long micros) throws IOException, MediaException, InterruptedException {
             var whole = readAll(wav(), -1);
             var tail = readAll(wav(), micros);
             var start = (int) (micros * RATE / 1_000_000);
@@ -94,7 +94,7 @@ class ReaderSeekTest {
 
         @Test
         @DisplayName("ends after a seek past the end")
-        void pastEnd() throws IOException, InterruptedException {
+        void pastEnd() throws IOException, MediaException, InterruptedException {
             try (var reader = AudioReader.open(MediaSource.of(wav()))) {
                 assertTrue(reader.isSeekable());
                 reader.seek(5_000_000);
@@ -104,7 +104,7 @@ class ReaderSeekTest {
 
         @Test
         @DisplayName("seeks uncompressed audio in Matroska sample-accurately")
-        void matroska() throws IOException, InterruptedException {
+        void matroska() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.tone("mkv", 440, RATE, 1, 0.5, List.of("-c:a", "pcm_s16le"));
             var bytes = Fixtures.read(file);
             float[] whole;
@@ -120,7 +120,7 @@ class ReaderSeekTest {
 
         @Test
         @DisplayName("seeks a short Matroska track whose last timestamp alone shows the rounding")
-        void roundedShortMatroska() throws IOException, InterruptedException {
+        void roundedShortMatroska() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             // three packets of 2041 samples: Matroska's milliseconds put the second one sample early and the third
             // two, so only the last packet, which a decoder holds until the track ends, shows the timestamps inexact
             var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(RATE))
@@ -158,7 +158,7 @@ class ReaderSeekTest {
 
         @Test
         @DisplayName("rejects seeking a container that cannot seek")
-        void unsupported() throws IOException, InterruptedException {
+        void unsupported() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.tone("aac", 440, 48_000, 1, 0.2, List.of("-c:a", "aac", "-f", "adts"));
             try (var demuxer = Containers.openDemuxer(new UnsizedSource(Fixtures.read(file), 4096))) {
                 assertFalse(demuxer.isSeekable());
@@ -169,7 +169,7 @@ class ReaderSeekTest {
 
         @Test
         @DisplayName("refuses to read after a failed seek until a seek succeeds")
-        void failedSeek() throws IOException, InterruptedException {
+        void failedSeek() throws IOException, MediaException, InterruptedException {
             // 50 s of 16-bit samples equal to their index, so the demuxer's read-ahead no longer
             // holds the start of the data once the reader is past 30 s
             var frames = RATE * 50;
@@ -198,7 +198,7 @@ class ReaderSeekTest {
             }
         }
 
-        private static float[] drain(AudioReader reader) throws IOException, InterruptedException {
+        private static float[] drain(AudioReader reader) throws IOException, MediaException, InterruptedException {
             var samples = new float[RATE];
             var count = 0;
             for (var block = reader.read(); block != null; block = reader.read()) {
@@ -208,7 +208,8 @@ class ReaderSeekTest {
             return Arrays.copyOf(samples, count);
         }
 
-        private static float[] readAll(byte[] data, long seek) throws IOException, InterruptedException {
+        private static float[] readAll(byte[] data, long seek) throws IOException, MediaException,
+                InterruptedException {
             try (var reader = AudioReader.open(MediaSource.of(data),
                     AudioReaderOptions.builder().blockFrames(333).build())) {
                 if (seek >= 0) {
@@ -262,7 +263,7 @@ class ReaderSeekTest {
     class StreamTiming {
         @Test
         @DisplayName("is exact for WAV and restarts a decoder at the requested sample")
-        void restarts() throws IOException, InterruptedException {
+        void restarts() throws IOException, MediaException, InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(wav()))) {
                 var track = (AudioTrack) demuxer.tracks().getFirst();
                 var timing = AudioStreamDecoder.measure(demuxer, track, AudioStreamDecoderOptions.defaults());
@@ -286,7 +287,7 @@ class ReaderSeekTest {
 
         @Test
         @DisplayName("rejects a track of another demuxer, a decoder of another track and a decoder that started")
-        void misuse() throws IOException, InterruptedException {
+        void misuse() throws IOException, MediaException, InterruptedException {
             var other = Fixtures.tone("mkv", 440, RATE, 1, 0.5, List.of("-c:a", "pcm_s16le"));
             try (var demuxer = Containers.openDemuxer(MediaSource.of(wav()));
                  var otherDemuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(other)))) {

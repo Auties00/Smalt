@@ -155,7 +155,8 @@ class DeepNestingTest {
         return builder.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    static byte[] pngXmp(int depth) throws IOException, InterruptedException {
+    static byte[] pngXmp(int depth) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var png = ImageBombTest.encode(ImageFormat.PNG, false);
         var payload = new ByteArrayOutputStream();
         payload.writeBytes("XML:com.adobe.xmp".getBytes(StandardCharsets.ISO_8859_1));
@@ -177,11 +178,13 @@ class DeepNestingTest {
         return out.toByteArray();
     }
 
-    static byte[] jpegXmp(int depth) throws IOException, InterruptedException {
+    static byte[] jpegXmp(int depth) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         return jpegWithXmp(xml(depth));
     }
 
-    static byte[] jpegXmpStructure() throws IOException, InterruptedException {
+    static byte[] jpegXmpStructure() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var builder = new StringBuilder("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF "
                 + "xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" "
                 + "xmlns:d=\"http://purl.org/dc/elements/1.1/\"><d:subject>");
@@ -190,7 +193,8 @@ class DeepNestingTest {
         return jpegWithXmp(builder.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    private static byte[] jpegWithXmp(byte[] xml) throws IOException, InterruptedException {
+    private static byte[] jpegWithXmp(byte[] xml) throws IOException, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var jpeg = ImageBombTest.encode(ImageFormat.JPEG, false);
         var header = "http://ns.adobe.com/xap/1.0/\0".getBytes(StandardCharsets.ISO_8859_1);
         var length = 2 + header.length + xml.length;

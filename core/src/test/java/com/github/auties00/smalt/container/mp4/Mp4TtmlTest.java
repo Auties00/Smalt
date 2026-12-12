@@ -212,7 +212,7 @@ class Mp4TtmlTest {
     class FfmpegFiles {
         @Test
         @DisplayName("demux as TTML tracks whose configuration and documents ffprobe reports alike")
-        void demux() throws IOException, InterruptedException {
+        void demux() throws IOException, MediaException, InterruptedException {
             var file = ffmpegTtml(List.of(), List.of());
             var bytes = Fixtures.read(file);
             var demuxed = MuxSupport.demux(bytes);
@@ -488,7 +488,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("reject a configuration change, which the sample entry fixes")
-        void configChange() throws IOException {
+        void configChange() throws IOException, MediaException.Malformed, MediaException.Unsupported {
             try (var muxer = new Mp4Muxer(MediaSink.memory())) {
                 muxer.addTrack(ttmlTrack(1, null));
                 var changed = packet(1, document("x", 0, 10), 0, 10).withSideData(PacketSideData.builder()
@@ -1099,7 +1099,7 @@ class Mp4TtmlTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("remuxSources")
         @DisplayName("let Mp4Remuxer plan the subs box of a TTML track from its samples")
-        void remux(String name, byte[] source) throws IOException, InterruptedException {
+        void remux(String name, byte[] source) throws IOException, MediaException, InterruptedException {
             var input = Files.createDirectories(Path.of("target", "media-fixtures"))
                     .resolve("imsc-images-" + name.replace(' ', '-') + ".mp4");
             Files.write(input, source);

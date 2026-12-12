@@ -179,8 +179,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * @throws IOException if reading fails
      * @throws UnsupportedAudioFileException if the file is not one this reader handles
      */
-    private static AudioFileFormat describe(MediaSource source) throws IOException, MediaException,
-            UnsupportedAudioFileException {
+    private static AudioFileFormat describe(MediaSource source) throws IOException, UnsupportedAudioFileException {
         try (var reader = openReader(source)) {
             return fileFormat(source, reader);
         }
@@ -194,8 +193,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * @throws IOException if reading fails
      * @throws UnsupportedAudioFileException if the file is not one this reader handles
      */
-    private static AudioInputStream stream(MediaSource source) throws IOException, MediaException,
-            UnsupportedAudioFileException {
+    private static AudioInputStream stream(MediaSource source) throws IOException, UnsupportedAudioFileException {
         AudioReader reader = null;
         try {
             reader = openReader(source);
@@ -239,9 +237,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
                 }
                 return AudioReader.open(source);
             } catch (MediaException exception) {
-                var failure = new UnsupportedAudioFileException(exception.getMessage());
-                failure.initCause(exception);
-                throw failure;
+                throw unsupported(exception);
             }
         } catch (InterruptedException exception) {
             throw Interruptions.restore(exception);
@@ -265,9 +261,11 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      * @param reader the open reader, positioned at the start
      * @return the file format, whose audio format is the codec's encoding at the decoded rate and
      * channel count, or the PCM format of a PCM track
+     * @throws IOException if reading fails
+     * @throws UnsupportedAudioFileException if the file is corrupt where the reader reads it to find the duration
      */
     private static AudioFileFormat fileFormat(MediaSource source, AudioReader reader) throws IOException,
-            MediaException {
+            UnsupportedAudioFileException {
         try {
             var codec = reader.track().codec();
             var rate = reader.sampleRate();
@@ -293,9 +291,24 @@ public final class SmaltAudioFileReader extends AudioFileReader {
             var duration = reader.durationMicros();
             var properties = duration > 0 ? Map.<String, Object>of("duration", duration) : Map.<String, Object>of();
             return new AudioFileFormat(type, format, AudioSystem.NOT_SPECIFIED, properties);
+        } catch (MediaException exception) {
+            throw unsupported(exception);
         } catch (InterruptedException exception) {
             throw Interruptions.restore(exception);
         }
+    }
+
+    /**
+     * Returns the exception the Java Sound contract gives for a file whose audio is missing, not decodable or
+     * corrupt.
+     *
+     * @param exception the failure of the file
+     * @return the exception to throw, with the failure as its cause
+     */
+    private static UnsupportedAudioFileException unsupported(MediaException exception) {
+        var failure = new UnsupportedAudioFileException(exception.getMessage());
+        failure.initCause(exception);
+        return failure;
     }
 
     /**
@@ -338,7 +351,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
                 var leading = MediaSource.of(header);
                 var container = Containers.detect(leading).filter(SmaltAudioFileReader::handles);
                 handled = container.isPresent() && !JdkSampledFiles.readsNatively(leading, container.get());
-            } catch (MediaException | EOFException exception) {
+            } catch (EOFException exception) {
                 handled = false;
             }
             if (!handled) {

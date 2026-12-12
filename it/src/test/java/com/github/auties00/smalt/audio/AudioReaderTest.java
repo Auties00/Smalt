@@ -52,7 +52,7 @@ class AudioReaderTest {
     @MethodSource("formats")
     @DisplayName("recognizes the container and reads a 16 kHz mono tone of the declared length")
     void readsEveryFormat(String extension, ContainerFormat format, List<String> codec, boolean exactLength)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var file = Fixtures.tone(extension, 440, 44_100, 2, SECONDS, codec);
         var source = MediaSource.of(Fixtures.read(file));
         assertEquals(Optional.of(format), Containers.detect(source));
@@ -75,7 +75,7 @@ class AudioReaderTest {
 
     @Test
     @DisplayName("reads the audio track of a video file and keeps the source rate and layout when asked")
-    void videoSourceFormat() throws IOException, InterruptedException {
+    void videoSourceFormat() throws IOException, MediaException, InterruptedException {
         var file = Fixtures.testVideo("mp4", 160, 120, SECONDS, List.of("-c:v", "libx264", "-c:a", "aac", "-shortest"));
         try (var reader = AudioReader.open(MediaSource.of(Fixtures.read(file)))) {
             assertEquals(ContainerFormat.MP4, reader.format());
@@ -97,7 +97,7 @@ class AudioReaderTest {
         assertThrows(MediaException.Unsupported.class, () -> AudioReader.open(text, AudioReaderOptions.defaults()));
     }
 
-    private static float[] readAll(AudioReader reader) throws IOException, InterruptedException {
+    private static float[] readAll(AudioReader reader) throws IOException, MediaException, InterruptedException {
         var chunks = new ArrayList<float[]>();
         var total = 0;
         AudioBuffer buffer;

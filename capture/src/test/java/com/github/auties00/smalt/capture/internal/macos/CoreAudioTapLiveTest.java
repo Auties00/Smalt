@@ -52,7 +52,7 @@ class CoreAudioTapLiveTest {
         Skip.unlessDevice(CoreAudio.tapPermission() == 0, "audio-tap", "the process lacks the System Audio Recording permission");
     }
 
-    private static AudioDevice.Output output() {
+    private static AudioDevice.Output output() throws CaptureException {
         var part = Skip.setting("smalt.test.audioLoopback", "SMALT_TEST_AUDIO_LOOPBACK").split("\\|", -1)[0];
         Optional<AudioDevice.Output> output = part.isEmpty() ? Optional.empty() : AudioDevices.outputs().stream()
                 .filter(device -> device.name().toLowerCase(Locale.ROOT).contains(part.toLowerCase(Locale.ROOT)))
@@ -186,7 +186,8 @@ class CoreAudioTapLiveTest {
      * no time from the threads that play, and checks the tap's reports. A scheduling hiccup of the runner may break a
      * window; a broken tap fails them all.
      */
-    private static void assertCaptures(AudioCaptureSession tap, String label) throws InterruptedException {
+    private static void assertCaptures(AudioCaptureSession tap, String label) throws CaptureException,
+            InterruptedException {
         var window = tap.sampleRate() / 4;
         var captured = new float[window * tap.channels()];
         var settle = new float[tap.sampleRate() * tap.channels()];
@@ -216,7 +217,8 @@ class CoreAudioTapLiveTest {
     }
 
     /** The stamps come from the callback's host time, so they advance with the frames read unless frames were dropped. */
-    private static void assertAdvances(AudioCaptureSession tap, float[] captured, int window) throws InterruptedException {
+    private static void assertAdvances(AudioCaptureSession tap, float[] captured, int window) throws CaptureException,
+            InterruptedException {
         var overruns = tap.overruns();
         assertEquals(window, tap.read(captured, 0, window));
         var first = tap.timestampMicros();
@@ -236,7 +238,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("captures the played signal with correlation of at least 0.999, each channel its own")
-    void correlation() throws InterruptedException {
+    void correlation() throws CaptureException, InterruptedException {
         var device = output();
         var playOptions = AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(1)).build();
         var tapOptions = AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(4)).build();
@@ -269,7 +271,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("delivers the signal at 16 kHz mono through the rate and channel conversion")
-    void converted() throws InterruptedException {
+    void converted() throws CaptureException, InterruptedException {
         var device = output();
         var tapOptions = AudioStreamOptions.forVoice().toBuilder().bufferDuration(Duration.ofSeconds(4)).build();
         try (var player = AudioDevices.openPlayback(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(1)).build());
@@ -308,7 +310,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("the process loopback of this process captures what it plays on the default output; without it, not")
-    void processLoopback() throws InterruptedException {
+    void processLoopback() throws CaptureException, InterruptedException {
         var device = AudioDevices.defaultOutput();
         Skip.unlessDevice(device.isPresent(), "audio-output", "no default output");
         var self = ProcessHandle.current();
@@ -338,7 +340,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("the volume and mute of the loopback output are read back as set, and restored")
-    void volumeAndMute() {
+    void volumeAndMute() throws CaptureException {
         var device = output();
         float volume;
         try {
@@ -359,7 +361,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("opened on an idle device, captures what starts playing afterwards")
-    void startsIdle() throws InterruptedException {
+    void startsIdle() throws CaptureException, InterruptedException {
         var device = output();
         try (var tap = AudioDevices.openLoopback(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(4)).build())) {
             Thread.sleep(500);
@@ -378,7 +380,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("delivers silence while a client keeps the device running without playing anything")
-    void silence() throws InterruptedException {
+    void silence() throws CaptureException, InterruptedException {
         var device = output();
         try (var player = AudioDevices.openPlayback(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(1)).build());
              var tap = AudioDevices.openLoopback(device, AudioStreamOptions.forVoice())) {
@@ -401,7 +403,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("is reported as denied access, naming the permission, once the user has refused it")
-    void refused() throws IOException, InterruptedException {
+    void refused() throws IOException, CaptureException, InterruptedException {
         var script = Skip.setting("smalt.test.tapPermissionScript", "SMALT_TEST_TAP_PERMISSION_SCRIPT");
         Skip.unless(!script.isEmpty(), "opt-in:capture-tap-refused",
                 "set smalt.test.tapPermissionScript to a script that writes the permission decision");
@@ -419,7 +421,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("keeps the session's rate and signal across a change of the device's rate")
-    void rateChange() throws InterruptedException {
+    void rateChange() throws CaptureException, InterruptedException {
         var device = output();
         var object = CoreAudioDevices.resolve(device.id());
         var previous = (int) Math.round(CoreAudio.doubleProperty(object, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, 0));
@@ -445,7 +447,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("hears what this process plays to the device exclusively")
-    void beside() throws InterruptedException {
+    void beside() throws CaptureException, InterruptedException {
         var device = output();
         var exclusive = AudioStreamOptions.builder().shareMode(AudioShareMode.EXCLUSIVE).bufferDuration(Duration.ofSeconds(1)).build();
         try (var player = AudioDevices.openPlayback(device, exclusive);
@@ -463,7 +465,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("two taps of one device capture side by side")
-    void twoTaps() throws InterruptedException {
+    void twoTaps() throws CaptureException, InterruptedException {
         var device = output();
         var options = AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(4)).build();
         try (var player = AudioDevices.openPlayback(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(1)).build());
@@ -498,7 +500,7 @@ class CoreAudioTapLiveTest {
 
     @Test
     @DisplayName("leaves no device behind, reopens repeatedly, and ends a blocked read on close")
-    void lifecycle() throws InterruptedException {
+    void lifecycle() throws CaptureException, InterruptedException {
         var device = output();
         var before = AudioDevices.inputs().size() + AudioDevices.outputs().size();
         var events = new CopyOnWriteArrayList<AudioDeviceEvent>();

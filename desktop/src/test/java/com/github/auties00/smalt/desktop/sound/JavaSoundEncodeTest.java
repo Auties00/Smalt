@@ -3,6 +3,7 @@ package com.github.auties00.smalt.desktop.sound;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
@@ -100,7 +101,7 @@ class JavaSoundEncodeTest {
         return planes;
     }
 
-    static float[][] decode(Path file, Kind kind) throws IOException, InterruptedException {
+    static float[][] decode(Path file, Kind kind) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
             assertEquals(kind.container, reader.format(), "container");
             assertEquals(kind.codec, reader.track().codec(), "codec");

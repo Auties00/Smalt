@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
@@ -47,7 +48,8 @@ class WebpEncoderThreadingTest {
 
     @Test
     @DisplayName("writes cwebp's bytes for the soak picture")
-    void cwebp() throws IOException {
+    void cwebp() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var picture = picture();
         WebpEncoderModesTest.assertSameAsCwebp("soak", WebpEncoderModesTest.png("threading-soak", picture), picture,
                 "-q 75", OPTIONS);

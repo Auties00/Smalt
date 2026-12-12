@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.adts.AdtsMuxer;
 import com.github.auties00.smalt.container.aiff.AiffMuxer;
 import com.github.auties00.smalt.container.raw.RawMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -90,7 +91,7 @@ class XmpTagsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("writes a packet that TagEditor and ExifTool read back, rewrites it unchanged and replaces it")
-    void writes(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+    void writes(Case container, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         var packets = TagFixtures.packetHash(file);
         var tags = TagEditor.read(file).toBuilder().xmp(packet("First \u00E8")).build();
@@ -115,7 +116,7 @@ class XmpTagsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("strips the place from the packet, keeps the rest, and removes the packet")
-    void strips(Case container, @TempDir Path directory) throws IOException, InterruptedException {
+    void strips(Case container, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         TagEditor.write(file, TagEditor.read(file).toBuilder().xmp(packet("Kept")).build());
         assertTrue(TagEditor.read(file).hasLocation());
@@ -194,7 +195,7 @@ class XmpTagsTest {
 
     @Test
     @DisplayName("reads a WAV packet kept only in a PRIV frame of the ID3v2 chunk and writes it back there")
-    void wavId3(@TempDir Path directory) throws IOException, InterruptedException {
+    void wavId3(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var priv = new java.io.ByteArrayOutputStream();
         priv.writeBytes("XMP\0".getBytes(StandardCharsets.US_ASCII));
         priv.writeBytes(packet("Id3").toBytes());
@@ -226,7 +227,7 @@ class XmpTagsTest {
 
     @Test
     @DisplayName("keeps a chunk that holds no XMP packet as an unknown chunk")
-    void malformedChunk(@TempDir Path directory) throws IOException, InterruptedException {
+    void malformedChunk(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = appendChunk(Fixtures.read(TagFixtures.audio("wav", List.of("-c:a", "pcm_s16le"))), "_PMX",
                 "not xml".getBytes(StandardCharsets.US_ASCII));
         var read = TagEditor.read(MediaSource.of(file));

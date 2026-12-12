@@ -472,8 +472,7 @@ final class CameraSession implements CameraCaptureSession {
          *
          * @param arena the arena of the capture thread
          */
-        private void capture(Arena arena) throws MediaException.LimitExceeded, MediaException.Unsupported,
-                MediaException.CapacityExceeded, CaptureException {
+        private void capture(Arena arena) throws CaptureException {
             var stream = arena.allocate(JAVA_INT);
             var flags = arena.allocate(JAVA_INT);
             var time = arena.allocate(JAVA_LONG);
@@ -530,8 +529,7 @@ final class CameraSession implements CameraCaptureSession {
          * @throws CaptureException if too many consecutive frames failed to convert
          */
         private void deliver(MemorySegment sample, long sampleTime, Buffers buffers)
-                throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
-                       CaptureException {
+                throws CaptureException {
             var out = exchange.acquire();
             var sameSize = converter.width() == out.width() && converter.height() == out.height();
             YuvPicture target;

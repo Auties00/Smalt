@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.aac;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
@@ -66,7 +67,7 @@ class AacApiAdditionsTest {
             "sync extension with SBR and PS, 2 5 6 4 1 4 0 3 695 11 5 5 1 1 3 4 1352 11 1 1, true, true"
     })
     @DisplayName("the signaling accessors report the extensions the configuration signals")
-    void signaling(String what, String fields, boolean sbr, boolean ps) {
+    void signaling(String what, String fields, boolean sbr, boolean ps) throws MediaException {
         var values = Arrays.stream(fields.split(" ")).mapToInt(Integer::parseInt).toArray();
         var decoder = new AacDecoder(HeAacSignalingTest.track(HeAacSignalingTest.bits(values), 0));
         assertEquals(sbr, decoder.spectralBandReplicationSignaled(), what);
@@ -75,7 +76,7 @@ class AacApiAdditionsTest {
 
     @Test
     @DisplayName("decodesSpectralBandReplication() is false when the options turn the extension off")
-    void extensionOff() {
+    void extensionOff() throws MediaException {
         var config = HeAacSignalingTest.bits(5, 5, 6, 4, 2, 4, 3, 4, 2, 5, 0, 3);
         var on = new AacDecoder(HeAacSignalingTest.track(config, 0));
         var off = new AacDecoder(HeAacSignalingTest.track(config, 0),

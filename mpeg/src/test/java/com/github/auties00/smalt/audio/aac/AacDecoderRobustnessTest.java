@@ -137,7 +137,7 @@ class AacDecoderRobustnessTest {
 
         @Test
         @DisplayName("reports a truncated block as malformed")
-        void truncated() throws IOException {
+        void truncated() throws IOException, MediaException {
             var stream = corpus().get(1);
             var frame = stream.frames().get(5);
             var decoder = new AacDecoder(stream.track());
@@ -206,7 +206,7 @@ class AacDecoderRobustnessTest {
 
         @Test
         @DisplayName("enforces the channel limit on program configurations")
-        void channelLimit() throws IOException {
+        void channelLimit() throws IOException, MediaException {
             var stream = corpus().get(3);
             var limits = MediaLimits.builder().maxDimension(16384).maxPixels(1L << 27).maxFrames(1000).maxChannels(2)
                     .maxBytes(1L << 30).build();

@@ -83,29 +83,25 @@ public final class AacExtensions {
         if (config.length < 2) {
             return false;
         }
-        try {
-            var reader = new MsbBitReader(config);
-            var objectType = reader.read(5);
-            if (objectType == 31) {
-                objectType = 32 + reader.read(6);
-            }
-            var index = reader.read(4);
-            var coreRate = index == 15 ? reader.read(24) : index < SAMPLE_RATES.length ? SAMPLE_RATES[index] : 0;
-            if (coreRate <= 0) {
-                return false;
-            }
-            if (objectType == AOT_LC && signalsBackwardCompatible(reader)) {
-                return true;
-            }
-            var declared = track.sampleRate();
-            if (declared != 0 && declared != coreRate) {
-                return false;
-            }
-            return objectType == AOT_SBR || objectType == AOT_PS
-                    || (objectType == AOT_LC && coreRate <= MAX_IMPLICIT_CORE_RATE);
-        } catch (MediaException exception) {
+        var reader = new MsbBitReader(config);
+        var objectType = reader.read(5);
+        if (objectType == 31) {
+            objectType = 32 + reader.read(6);
+        }
+        var index = reader.read(4);
+        var coreRate = index == 15 ? reader.read(24) : index < SAMPLE_RATES.length ? SAMPLE_RATES[index] : 0;
+        if (coreRate <= 0) {
             return false;
         }
+        if (objectType == AOT_LC && signalsBackwardCompatible(reader)) {
+            return true;
+        }
+        var declared = track.sampleRate();
+        if (declared != 0 && declared != coreRate) {
+            return false;
+        }
+        return objectType == AOT_SBR || objectType == AOT_PS
+                || (objectType == AOT_LC && coreRate <= MAX_IMPLICIT_CORE_RATE);
     }
 
     /**

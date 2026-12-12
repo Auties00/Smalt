@@ -136,7 +136,7 @@ record DirectoryDataReferences(Path root) implements DataReferenceResolver {
                         ? wanted.equals(identifiers.segmentUuid())
                         : wanted.equals(identifiers.prevUuid()) && !wanted.equals(identifiers.segmentUuid());
             }
-        } catch (IOException | SecurityException | MediaException exception) {
+        } catch (IOException | SecurityException exception) {
             return false;
         }
     }

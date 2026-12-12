@@ -637,7 +637,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("unsupported streams still raise Unsupported")
-        void unsupported() throws IOException {
+        void unsupported() throws IOException, MediaException {
             var file = Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=64x64:rate=30:duration=0.1"),
                     List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "h264"));
             var units = H264TestStreams.accessUnits(H264TestStreams.nalUnits(Fixtures.read(file)));

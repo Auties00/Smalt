@@ -109,7 +109,7 @@ class LegacyTrailingTagsTest {
     class Enhanced {
         @Test
         @DisplayName("continues the title, artist and album and replaces the genre, as exiftool reads them")
-        void reads(@TempDir Path directory) throws IOException, InterruptedException {
+        void reads(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = write(directory, "plus.mp3", concat(bareMp3(), enhanced(TITLE_TAIL, "", " Album Tail", 2,
                     "Chiptune Folk", "001:02", "003:04"), v1(TITLE_HEAD, "Short Artist", "An Album Thirty Characters Lng",
                     17)));
@@ -127,7 +127,8 @@ class LegacyTrailingTagsTest {
 
         @Test
         @DisplayName("writes a TAG+ block for long fields and a genre without a code, which exiftool reads")
-        void writes(@TempDir Path directory) throws IOException, InterruptedException {
+        void writes(@TempDir Path directory) throws IOException, MediaException, MediaException.Malformed,
+                InterruptedException {
             var bare = bareMp3();
             var file = write(directory, "write.mp3", bare);
             var title = TITLE_HEAD + TITLE_TAIL;
@@ -151,7 +152,7 @@ class LegacyTrailingTagsTest {
 
         @Test
         @DisplayName("keeps the speed and times of an existing block and writes none when no field needs one")
-        void keepsAndOmits(@TempDir Path directory) throws IOException, InterruptedException {
+        void keepsAndOmits(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var file = write(directory, "keep.mp3", concat(bare, enhanced("", "", "", 3, "", "000:10", "002:20"),
                     v1("Old", "Old Artist", "Old Album", 17)));
@@ -174,7 +175,7 @@ class LegacyTrailingTagsTest {
     class Lyrics3 {
         @Test
         @DisplayName("reads the fields of a v2.00 block after APE and before ID3v1, as exiftool reads them")
-        void readsV2(@TempDir Path directory) throws IOException, InterruptedException {
+        void readsV2(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var file = write(directory, "lyrics.mp3", concat(bareMp3(), sampleLyrics(), v1("Truncated Title", "", "",
                     255)));
             var tags = TagEditor.read(file);
@@ -191,7 +192,7 @@ class LegacyTrailingTagsTest {
 
         @Test
         @DisplayName("rewrites a v2.00 block with the new values, keeping its image links and the audio bytes")
-        void rewritesV2(@TempDir Path directory) throws IOException, InterruptedException {
+        void rewritesV2(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var file = write(directory, "rewrite.mp3", concat(bare, sampleLyrics(), v1("Old", "", "", 255)));
             var tags = MediaTags.builder().set(StandardTag.TITLE, "New Title").set(StandardTag.ARTIST, "New Artist")
@@ -218,7 +219,7 @@ class LegacyTrailingTagsTest {
 
         @Test
         @DisplayName("reads and rewrites a v1 block, which exiftool reads back")
-        void v1Block(@TempDir Path directory) throws IOException, InterruptedException {
+        void v1Block(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var file = write(directory, "v1.mp3", concat(bare, "LYRICSBEGIN[00:01]la la la LYRICSEND"
                     .getBytes(StandardCharsets.US_ASCII), v1("V1", "", "", 255)));
@@ -234,7 +235,7 @@ class LegacyTrailingTagsTest {
 
         @Test
         @DisplayName("malformed v2.00 fields end the parse and raise nothing")
-        void malformed() throws IOException, InterruptedException {
+        void malformed() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var block = lyrics200(field("ETT", "Good Title"), "LYR9999x".getBytes(StandardCharsets.US_ASCII));
             var tags = TagEditor.read(MediaSource.of(concat(bare, block, v1("V1", "", "", 255))));
@@ -263,7 +264,7 @@ class LegacyTrailingTagsTest {
     class Id3InFlac {
         @Test
         @DisplayName("reads a leading ID3v2 tag for the keys and picture the Vorbis comments lack, as the demuxer does")
-        void readsLeading() throws IOException, InterruptedException {
+        void readsLeading() throws IOException, MediaException, InterruptedException {
             var bare = bareFlac();
             var file = concat(id3v24(false, false, textFrame("TIT2", "Id3 Title"), textFrame("TPE1", "Id3 Artist"),
                     textFrame("TALB", "Id3 Album")), bare);
@@ -283,7 +284,7 @@ class LegacyTrailingTagsTest {
 
         @Test
         @DisplayName("moves leading and appended ID3v2 tags into the Vorbis comments, which ffprobe reads")
-        void migrates(@TempDir Path directory) throws IOException, InterruptedException {
+        void migrates(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var bare = bareFlac();
             var file = write(directory, "id3.flac", concat(id3v24(false, false, textFrame("TIT2", "Id3 Title")), bare,
                     id3v24(true, false, textFrame("TCOM", "Appended Composer"))));
@@ -303,7 +304,7 @@ class LegacyTrailingTagsTest {
 
         @Test
         @DisplayName("reads Lyrics3 and TAG+ after the frames of a FLAC file")
-        void trailingBlocks() throws IOException, InterruptedException {
+        void trailingBlocks() throws IOException, MediaException, InterruptedException {
             var file = concat(bareFlac(), sampleLyrics(), enhanced(TITLE_TAIL, "", "", 0, "", "", ""),
                     v1(TITLE_HEAD, "", "", 255));
             var tags = TagEditor.read(MediaSource.of(file));

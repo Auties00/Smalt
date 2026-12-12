@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.VideoDevices;
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -82,7 +83,7 @@ class V4l2VirtualCameraLiveTest {
     /**
      * Returns the configured loopback node as a listed virtual camera.
      */
-    private static VirtualCamera camera() {
+    private static VirtualCamera camera() throws CaptureException {
         var path = Skip.setting("smalt.test.virtualCamera", "SMALT_TEST_VIRTUAL_CAMERA");
         Skip.unlessDevice(!path.isEmpty(), "virtual-camera", "set SMALT_TEST_VIRTUAL_CAMERA to an unfed v4l2loopback node");
         var camera = VideoDevices.virtualCameras().stream()
@@ -121,7 +122,7 @@ class V4l2VirtualCameraLiveTest {
 
     @Test
     @DisplayName("ffmpeg's v4l2 input reads the written pictures byte for byte")
-    void ffmpegReadsWrittenFrames() {
+    void ffmpegReadsWrittenFrames() throws CaptureException {
         var camera = camera();
         var picture = picture();
         var expected = i420(picture);
@@ -152,7 +153,7 @@ class V4l2VirtualCameraLiveTest {
 
     @Test
     @DisplayName("the fed node is a camera this library captures the pictures from")
-    void captureReadsWrittenFrames() {
+    void captureReadsWrittenFrames() throws CaptureException {
         var camera = camera();
         var picture = picture();
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -184,7 +185,7 @@ class V4l2VirtualCameraLiveTest {
 
     @Test
     @DisplayName("a closed session refuses writes, and a picture of another size is refused")
-    void refusals() {
+    void refusals() throws CaptureException {
         var camera = camera();
         var session = VideoDevices.openVirtualCamera(camera, WIDTH, HEIGHT, new Rational(30, 1));
         assertThrows(IllegalArgumentException.class, () -> session.write(

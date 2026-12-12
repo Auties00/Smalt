@@ -2,6 +2,7 @@ package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.aot.TrainingFamily;
 import com.github.auties00.smalt.aot.TrainingMode;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -57,7 +58,7 @@ class WorkloadsTest {
 
     @Test
     @DisplayName("the synthetic TIFF variants decode, the masked page with alpha")
-    void tiffVariants() throws IOException, InterruptedException {
+    void tiffVariants() throws IOException, MediaException, InterruptedException {
         var files = SyntheticImages.tiffVariants(SyntheticImages.rgba(SyntheticVideo.natural(32, 16, 1).getFirst(),
                 true));
         assertEquals(7, files.size());
@@ -73,7 +74,7 @@ class WorkloadsTest {
 
     @Test
     @DisplayName("the synthetic multi-scan and arithmetic-coded lossless JPEG files decode to their samples")
-    void losslessScans() throws IOException, InterruptedException {
+    void losslessScans() throws IOException, MediaException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(48, 20, 1).getFirst(), false);
         var wide = ImageDecoderOptions.builder().highBitDepth(true).build();
         for (var precision : new int[]{8, 12, 16}) {

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
@@ -31,8 +32,10 @@ import java.util.Objects;
  * syncframe a key decrypts must pass its CRC check, so that a wrong key or initialization vector fails instead of
  * giving noise.
  *
- * <p>A clear segment is read through; an encrypted one is read and decrypted whole, within the limits, when it is
- * first read, and kept until another encrypted segment is read. Instances are not thread-safe.
+ * <p>The source checks what it can report as content when it is built: the ID3 tag of every segment, the codec of
+ * every encrypted segment, the allocation of each encrypted segment within the limits and the CRC check of the
+ * first syncframe of each key. A clear segment is read through; an encrypted one is read and decrypted whole when
+ * it is first read, and kept until another encrypted segment is read. Instances are not thread-safe.
  */
 final class PackedAudioSource implements MediaSource {
     /**
@@ -81,11 +84,6 @@ final class PackedAudioSource implements MediaSource {
     private final SegmentSource joined;
 
     /**
-     * The limits of a segment read whole.
-     */
-    private final MediaLimits limits;
-
-    /**
      * The offset in {@link #joined} of each segment's first byte after its ID3 tag.
      */
     private final long[] payloads;
@@ -104,6 +102,11 @@ final class PackedAudioSource implements MediaSource {
      * The location of each segment, for messages.
      */
     private final String[] uris;
+
+    /**
+     * How the frames of each segment encrypted with {@code SAMPLE-AES} are found, {@code null} for a clear one.
+     */
+    private final Framing[] framings;
 
     /**
      * The MPEG-2 timestamp of the first segment's first frame, or {@code null}.
@@ -125,12 +128,10 @@ final class PackedAudioSource implements MediaSource {
      */
     private SampleAesKey current;
 
-    private CencCipher cipher;
-
     /**
-     * Whether an AC-3 or E-AC-3 syncframe decrypted with {@link #current} passed its CRC check.
+     * The cipher of {@link #current}, or {@code null}.
      */
-    private boolean verified;
+    private CencCipher cipher;
 
     /**
      * Presents packed audio segments.
@@ -141,13 +142,18 @@ final class PackedAudioSource implements MediaSource {
      * segment is encrypted with {@code SAMPLE-AES}
      * @param limits the limits of a segment read whole
      * @throws IOException if reading the source fails
-     * @throws MediaException.Malformed if an ID3 tag is truncated
+     * @throws MediaException.Malformed if an ID3 tag is truncated, the audio setup information of an encrypted
+     * segment names a codec other than its frames', or the first syncframe a key decrypts fails its CRC check
+     * @throws MediaException.Unsupported if an encrypted segment is MP3 or another codec {@code SAMPLE-AES} does not
+     * define
+     * @throws MediaException.LimitExceeded if an encrypted segment, which is read whole, exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     PackedAudioSource(SegmentSource joined, List<String> uris, List<SampleAesKey> keys, MediaLimits limits)
-            throws IOException, MediaException.Malformed, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         this.joined = Objects.requireNonNull(joined, "joined");
-        this.limits = Objects.requireNonNull(limits, "limits");
+        Objects.requireNonNull(limits, "limits");
         var count = uris.size();
         this.uris = uris.toArray(String[]::new);
         this.keys = keys == null ? new SampleAesKey[count] : keys.toArray(SampleAesKey[]::new);
@@ -168,6 +174,23 @@ final class PackedAudioSource implements MediaSource {
             starts[index + 1] = starts[index] + (end - start - tag);
         }
         this.origin = first;
+        this.framings = new Framing[count];
+        var verified = new HashSet<SampleAesKey>();
+        for (var index = 0; index < count; index++) {
+            var key = this.keys[index];
+            if (key == null) {
+                continue;
+            }
+            var size = starts[index + 1] - starts[index];
+            LimitChecks.checkAllocationLimits(limits, size);
+            var head = new byte[(int) Math.min(6, size)];
+            joined.readFully(payloads[index], head, 0, head.length);
+            var framing = framing(index, head);
+            framings[index] = framing;
+            if (framing != Framing.ADTS && !verified.contains(key) && verify(index, key)) {
+                verified.add(key);
+            }
+        }
     }
 
     /**
@@ -184,8 +207,7 @@ final class PackedAudioSource implements MediaSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("position " + position);
@@ -348,31 +370,24 @@ final class PackedAudioSource implements MediaSource {
      * @param index the index of the segment
      * @return the payload
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the segment is MP3 or another codec {@code SAMPLE-AES} does not define
-     * @throws MediaException.Malformed if the audio setup information names a codec other than the frames', or the
-     * first syncframe a key decrypts fails its CRC check
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] decrypt(int index) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded, InterruptedException {
+    private byte[] decrypt(int index) throws IOException, InterruptedException {
         if (decryptedSegment == index) {
             return decrypted;
         }
-        var size = starts[index + 1] - starts[index];
-        LimitChecks.checkAllocation(limits, size);
-        var data = new byte[(int) size];
+        // the constructor checked the allocation of the segment within the limits
+        var data = new byte[(int) (starts[index + 1] - starts[index])];
         joined.readFully(payloads[index], data, 0, data.length);
-        var framing = framing(index, data);
         var key = keys[index];
         if (!key.equals(current)) {
             cipher = new CencCipher(key.key());
             current = key;
-            verified = false;
         }
         var iv = key.initializationVector();
-        switch (framing) {
+        switch (framings[index]) {
             case ADTS -> adts(data, iv);
-            case AC3, EAC3 -> ac3(data, iv, index);
+            case AC3, EAC3 -> ac3(data, iv);
         }
         decrypted = data;
         decryptedSegment = index;
@@ -380,12 +395,64 @@ final class PackedAudioSource implements MediaSource {
     }
 
     /**
+     * Checks the CRC of the first syncframe of an AC-3 or E-AC-3 segment that a key decrypts in full, as
+     * {@link #ac3(byte[], byte[])} decrypts it; a damaged syncframe ends the search, as it ends the decryption.
+     *
+     * @param index the index of the segment
+     * @param key the key of the segment
+     * @return whether a syncframe was checked, {@code false} when the segment has none of at least 32 bytes before
+     * its end or a damaged syncframe
+     * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the syncframe fails its CRC check
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     */
+    private boolean verify(int index, SampleAesKey key) throws IOException, MediaException.Malformed,
+            InterruptedException {
+        var check = new CencCipher(key.key());
+        var iv = key.initializationVector();
+        var start = payloads[index];
+        var end = start + starts[index + 1] - starts[index];
+        var header = new byte[6];
+        for (var position = start; end - position >= 6; ) {
+            joined.readFully(position, header, 0, 6);
+            var size = Ac3Configs.frameLength(header, 0, 6);
+            if (size <= 0 || size > end - position) {
+                return false;
+            }
+            if (Ac3Configs.startsAccessUnit(header, 0)) {
+                check.restartChain(iv);
+            }
+            if (size > LEADER) {
+                var frame = new byte[size];
+                joined.readFully(position, frame, 0, size);
+                check.cbcChained(false, frame, LEADER, size - LEADER);
+                if (size >= 2 * LEADER) {
+                    // crc2 makes the CRC-16 of a whole syncframe after its sync word zero (ATSC A/52 clause 5.4.1.1
+                    // and Annex E)
+                    if (Crc16.crc16(0, frame, 2, size - 2) != 0) {
+                        throw new MediaException.Malformed("the packed audio segment " + uris[index] + " does not "
+                                + "decrypt to valid syncframes: the SAMPLE-AES key or initialization vector is wrong");
+                    }
+                    return true;
+                }
+            }
+            position += size;
+        }
+        return false;
+    }
+
+    /**
      * Returns how the frames of an encrypted segment are found: from the audio type of its audio setup information,
      * which must agree with the sync word of its first frame, or from that sync word when the tag has no setup.
      *
      * @param index the index of the segment
-     * @param data its payload
+     * @param data the first six bytes of its payload, or the whole payload when it is shorter
      * @return the framing
+     * @throws IOException if reading the source fails
+     * @throws MediaException.Unsupported if the segment is MP3 or another codec {@code SAMPLE-AES} does not define
+     * @throws MediaException.Malformed if the audio setup information is truncated or names a codec other than the
+     * frames', or the segment starts with no frame
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Framing framing(int index, byte[] data) throws IOException, MediaException.Unsupported.Feature,
             MediaException.Malformed, InterruptedException {
@@ -454,15 +521,13 @@ final class PackedAudioSource implements MediaSource {
     }
 
     /**
-     * Decrypts the AC-3 or E-AC-3 frames of a payload in place, each frame's chain from the initialization vector,
-     * checking the CRC of the first syncframe the key decrypts; a damaged syncframe ends the decryption.
+     * Decrypts the AC-3 or E-AC-3 frames of a payload in place, each frame's chain from the initialization vector;
+     * a damaged syncframe ends the decryption.
      *
      * @param data the payload
      * @param iv the initialization vector
-     * @param index the index of the segment, for messages
-     * @throws MediaException.Malformed if the first syncframe the key decrypts fails its CRC check
      */
-    private void ac3(byte[] data, byte[] iv, int index) throws MediaException.Malformed {
+    private void ac3(byte[] data, byte[] iv) {
         for (var position = 0; data.length - position >= 6; ) {
             var size = Ac3Configs.frameLength(data, position, data.length - position);
             if (size <= 0 || size > data.length - position) {
@@ -473,15 +538,6 @@ final class PackedAudioSource implements MediaSource {
             }
             if (size > LEADER) {
                 cipher.cbcChained(false, data, position + LEADER, size - LEADER);
-                if (!verified && size >= 2 * LEADER) {
-                    // crc2 makes the CRC-16 of a whole syncframe after its sync word zero (ATSC A/52 clause 5.4.1.1
-                    // and Annex E)
-                    if (Crc16.crc16(0, data, position + 2, size - 2) != 0) {
-                        throw new MediaException.Malformed("the packed audio segment " + uris[index] + " does not "
-                                + "decrypt to valid syncframes: the SAMPLE-AES key or initialization vector is wrong");
-                    }
-                    verified = true;
-                }
             }
             position += size;
         }

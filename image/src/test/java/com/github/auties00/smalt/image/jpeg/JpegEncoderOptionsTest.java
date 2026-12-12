@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSink;
@@ -93,7 +94,7 @@ class JpegEncoderOptionsTest {
 
     @Test
     @DisplayName("quality 0 codes as quality 1, as libjpeg does")
-    void qualityZero() {
+    void qualityZero() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = gradient();
         assertArrayEquals(JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(1)),
                 JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(0)));
@@ -101,7 +102,8 @@ class JpegEncoderOptionsTest {
 
     @Test
     @DisplayName("encode without options and encode to a sink write the bytes of the defaults")
-    void entryPoints() throws IOException, InterruptedException {
+    void entryPoints() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var picture = gradient();
         var expected = JpegEncoder.encode(picture, JpegEncoderOptions.defaults());
         assertArrayEquals(expected, JpegEncoder.encode(picture));

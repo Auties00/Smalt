@@ -47,7 +47,7 @@ class OggMuxerTest {
     record Demuxed(AudioTrack track, List<Packet> packets) {
     }
 
-    static Demuxed demux(byte[] file) throws IOException, InterruptedException {
+    static Demuxed demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             return new Demuxed(track, AudioPipeline.packets(demuxer, track.id()));
@@ -55,7 +55,8 @@ class OggMuxerTest {
     }
 
     static byte[] mux(OggMuxerOptions options, AudioTrack track, List<Packet> packets) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var bytes = new ByteArrayOutputStream();
         try (var muxer = new OggMuxer(MediaSink.of(bytes), options)) {
             muxer.addTrack(track);
@@ -129,7 +130,8 @@ class OggMuxerTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 2, 6})
         @DisplayName("produces a file ffmpeg decodes to exactly the same PCM as the original")
-        void identicalPcm(int channels) throws IOException, InterruptedException {
+        void identicalPcm(int channels) throws IOException, MediaException, MediaException.Malformed,
+                InterruptedException {
             var options = new ArrayList<>(List.of("-c:a", "libopus"));
             if (channels > 2) {
                 options.addAll(List.of("-mapping_family", "1"));
@@ -159,7 +161,7 @@ class OggMuxerTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 2, 6})
         @DisplayName("remuxes ffmpeg's Ogg Vorbis to the same PCM, packets and length")
-        void vorbis(int channels) throws IOException, InterruptedException {
+        void vorbis(int channels) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
             var source = Fixtures.tone("ogg", 523, 44100, channels, 2.345, List.of("-c:a", "libvorbis"));
             var original = demux(Fixtures.read(source));
             assertEquals(Codec.VORBIS, original.track().codec());
@@ -182,7 +184,7 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("writes a voice-note layout: 16 kHz mono, 40 packets per page")
-        void voiceNote() throws IOException, InterruptedException {
+        void voiceNote() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
             var source = Fixtures.tone("opus", 440, 16000, 1, 4.1, List.of("-c:a", "libopus", "-b:a", "24k", "-application", "voip"));
             var original = demux(Fixtures.read(source));
             var options = OggMuxerOptions.builder().vendor("voice-note").comments(Map.of()).maxPacketsPerPage(40).maxPageDurationMicros(10_000_000).serial(0x1234).build();
@@ -236,7 +238,8 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("lays out header pages, flags, sequence numbers and granule positions per RFC 7845")
-        void layout() throws IOException, InterruptedException {
+        void layout() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var packets = new ArrayList<Packet>();
             for (var i = 0; i < 100; i++) {
                 packets.add(packet(0, 50 + i, i * 960L));
@@ -276,7 +279,7 @@ class OggMuxerTest {
         @ParameterizedTest(name = "{0} bytes")
         @ValueSource(ints = {1, 254, 255, 256, 510, 765, 65024, 65025, 65026, 70000, 130050})
         @DisplayName("laces packets of every size, including multiples of 255 and packets spanning pages")
-        void lacing(int size) throws IOException, InterruptedException {
+        void lacing(int size) throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var packets = List.of(packet(0, 100, 0), packet(0, size, 960), packet(0, 77, 1920));
             var bytes = mux(OggMuxerOptions.defaults(), track(0, -1), packets);
             var pages = pages(bytes);
@@ -305,7 +308,8 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("flushes pages when their duration reaches the configured limit")
-        void duration() throws IOException, InterruptedException {
+        void duration() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var packets = new ArrayList<Packet>();
             for (var i = 0; i < 50; i++) {
                 packets.add(packet(0, 40, i * 960L));
@@ -318,7 +322,8 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("trims the final granule to the declared track duration")
-        void endTrimming() throws IOException, InterruptedException {
+        void endTrimming() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var packets = new ArrayList<Packet>();
             for (var i = 0; i < 10; i++) {
                 packets.add(packet(0, 40, i * 960L));
@@ -335,7 +340,7 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("interleaves grouped streams with consecutive serial numbers")
-        void grouped() throws IOException, InterruptedException {
+        void grouped() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var bytes = new ByteArrayOutputStream();
             try (var muxer = new OggMuxer(MediaSink.of(bytes), OggMuxerOptions.builder().vendor("v").comments(Map.of())
                     .maxPacketsPerPage(10).maxPageDurationMicros(10_000_000).serial(500).build())) {
@@ -368,7 +373,7 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("writes a valid empty stream when no packet arrives")
-        void empty() throws IOException, InterruptedException {
+        void empty() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var bytes = mux(OggMuxerOptions.defaults(), track(0, -1), List.of());
             var pages = pages(bytes);
             assertEquals(3, pages.size());
@@ -382,7 +387,8 @@ class OggMuxerTest {
     class Contract {
         @Test
         @DisplayName("rejects misuse with the documented exceptions")
-        void misuse() throws IOException, InterruptedException {
+        void misuse() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var output = Channels.newChannel(new ByteArrayOutputStream());
             var muxer = new OggMuxer(MediaSink.of(Channels.newOutputStream(output)), OggMuxerOptions.defaults());
             var vorbis = AudioTrack.builder().codec(Codec.VORBIS).timeBase(Rational.timeBaseOf(48000)).sampleRate(48000)
@@ -409,7 +415,8 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("synthesizes an OpusHead for a stereo track without configuration")
-        void synthesizedHead() throws IOException, InterruptedException {
+        void synthesizedHead() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var track = AudioTrack.builder().codec(Codec.OPUS).timeBase(Rational.timeBaseOf(48000)).sampleRate(48000)
                     .layout(ChannelLayout.STEREO)
                     .skipSamples(312)
@@ -432,7 +439,7 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("translates output failures into IOException")
-        void ioFailure() {
+        void ioFailure() throws MediaException.Malformed, MediaException.Unsupported {
             WritableByteChannel failing = new WritableByteChannel() {
                 @Override
                 public int write(ByteBuffer source) throws IOException {

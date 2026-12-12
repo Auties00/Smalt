@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.subtitle.CaptionScript;
 import com.github.auties00.smalt.track.Codec;
 import org.junit.jupiter.api.DisplayName;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 @DisplayName("CEA-608 text mode")
 class Cea608TextModeTest {
-    static List<SubtitleCue> decode(CaptionService service, CaptionScript script, int frames) {
+    static List<SubtitleCue> decode(CaptionService service, CaptionScript script, int frames) throws MediaException {
         return ClosedCaptionDecoderTest.decode(Codec.CEA_608, service, script.build(frames, 2));
     }
 
@@ -27,7 +28,7 @@ class Cea608TextModeTest {
 
     @Test
     @DisplayName("shows the rows of the text box from the top, one cue per carriage return")
-    void rows() {
+    void rows() throws MediaException {
         var script = new CaptionScript().command(10, 1, 0x2A).text(12, 1, "First row").command(30, 1, 0x2D)
                 .text(32, 1, "Second row").command(60, 1, 0x2D).command(90, 1, 0x2A);
         var cues = decode(CaptionService.cea608Text(1), script, 120);
@@ -43,7 +44,7 @@ class Cea608TextModeTest {
 
     @Test
     @DisplayName("keeps text and caption data of one data channel apart")
-    void interleaved() {
+    void interleaved() throws MediaException {
         var script = new CaptionScript()
                 .command(2, 1, 0x20).preamble(4, 1, 15, 0).text(6, 1, "Caption").command(14, 1, 0x2F)
                 .command(20, 1, 0x2B).text(22, 1, "Text one").command(30, 1, 0x2D)
@@ -57,7 +58,7 @@ class Cea608TextModeTest {
 
     @Test
     @DisplayName("rolls the text box up from its fifteenth row; a preamble address code keeps the row")
-    void rollsUp() {
+    void rollsUp() throws MediaException {
         var script = new CaptionScript().command(1, 3, 0x2A);
         var frame = 3;
         for (var row = 1; row <= 16; row++) {

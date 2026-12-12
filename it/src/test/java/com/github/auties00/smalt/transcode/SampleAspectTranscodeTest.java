@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -74,7 +75,7 @@ class SampleAspectTranscodeTest {
         return new Probe(width, height, sar);
     }
 
-    static Optional<Rational> declared(Path file) throws IOException, InterruptedException {
+    static Optional<Rational> declared(Path file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             return demuxer.tracks().stream().filter(VideoTrack.class::isInstance).map(VideoTrack.class::cast).findFirst()
                     .orElseThrow().sampleAspectRatio();

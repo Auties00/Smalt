@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
@@ -66,7 +67,7 @@ class Mp4QuickTimeTextTest {
 
     @Test
     @DisplayName("reads the samples as 3GPP timed text cues with their styles")
-    void read() throws IOException, InterruptedException {
+    void read() throws IOException, MediaException, InterruptedException {
         var file = movie();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             assertEquals(Codec.MOV_TEXT, demuxer.tracks().getFirst().codec());
@@ -78,7 +79,7 @@ class Mp4QuickTimeTextTest {
 
     @Test
     @DisplayName("remuxes the track as tx3g with the same cues")
-    void remux() throws IOException, InterruptedException {
+    void remux() throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         Mp4Remuxer.remux(MediaSource.of(movie()), sink, RemuxOptions.builder().allSubtitleTracks().build());
         var output = sink.toByteArray();

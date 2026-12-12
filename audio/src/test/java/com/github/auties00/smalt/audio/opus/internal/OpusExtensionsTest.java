@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.opus.internal;
 
 import com.github.auties00.smalt.audio.opus.OpusPackets;
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -231,7 +232,7 @@ class OpusExtensionsTest {
     @ParameterizedTest(name = "seed {0}")
     @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
     @DisplayName("merging and splitting keep every extension on its frame")
-    void mergeSplitKeepExtensions(int seed) {
+    void mergeSplitKeepExtensions(int seed) throws MediaException {
         var random = new Random(seed);
         for (var trial = 0; trial < 40; trial++) {
             var packets = new ArrayList<byte[]>();

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.internal.CaptureArea;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -39,7 +40,8 @@ class BgraConverterTest {
     }
 
     /** Converts the top-left even part of a tightly packed BGRX image with ImageOps. */
-    private static YuvPicture reference(byte[] bgra, int width, int height) {
+    private static YuvPicture reference(byte[] bgra, int width, int height) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var evenWidth = width & ~1;
         var evenHeight = height & ~1;
         var rgba = new byte[4 * evenWidth * evenHeight];
@@ -69,7 +71,7 @@ class BgraConverterTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"64x48", "65x49", "3x3", "2x2", "1921x1081"})
     @DisplayName("converts a padded top-down image, cropping odd sizes, like ImageOps")
-    void padded(String size) {
+    void padded(String size) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = Integer.parseInt(size.substring(0, size.indexOf('x')));
         var height = Integer.parseInt(size.substring(size.indexOf('x') + 1));
         var random = new SplittableRandom(width * 31L + height);
@@ -88,7 +90,7 @@ class BgraConverterTest {
 
     @Test
     @DisplayName("converts a bottom-up image through a negative pitch")
-    void bottomUp() {
+    void bottomUp() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var random = new SplittableRandom(9);
         var width = 34;
         var height = 20;
@@ -123,7 +125,7 @@ class BgraConverterTest {
 
     @Test
     @DisplayName("rescales an image whose size differs from the picture's")
-    void rescales() {
+    void rescales() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var random = new SplittableRandom(4);
         var tight = image(random, 64, 48);
         var out = picture(32, 24);
@@ -147,7 +149,7 @@ class BgraConverterTest {
     class Areas {
         @Test
         @DisplayName("converts only the area of the image, like ImageOps on the cropped image")
-        void inside() {
+        void inside() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(11);
             var tight = image(random, 40, 30);
             var out = picture(18, 12);
@@ -158,7 +160,7 @@ class BgraConverterTest {
 
         @Test
         @DisplayName("clips an area that reaches past the image and converts nothing of one beside it")
-        void clipped() {
+        void clipped() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(12);
             var tight = image(random, 40, 30);
             var out = picture(10, 10);
@@ -173,7 +175,7 @@ class BgraConverterTest {
 
         @Test
         @DisplayName("crops a rotated image after turning it upright")
-        void rotated() {
+        void rotated() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(13);
             var stored = image(random, 20, 12);
             var ints = new int[20 * 12];
@@ -190,7 +192,7 @@ class BgraConverterTest {
 
         @Test
         @DisplayName("draws the pointer at its place on the whole image, shifted into the area")
-        void pointer() {
+        void pointer() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(14);
             var tight = image(random, 40, 30);
             var overlay = new PointerOverlay();
@@ -243,7 +245,7 @@ class BgraConverterTest {
 
         @Test
         @DisplayName("converts a rotated output at its upright size")
-        void converts() {
+        void converts() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(8);
             var width = 20;
             var height = 12;

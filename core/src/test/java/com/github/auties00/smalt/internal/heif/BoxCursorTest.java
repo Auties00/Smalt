@@ -46,7 +46,7 @@ class BoxCursorTest {
         return out.toByteArray();
     }
 
-    private static List<String> children(BoxCursor cursor) {
+    private static List<String> children(BoxCursor cursor) throws MediaException.Malformed {
         var types = new ArrayList<String>();
         while (cursor.hasBox()) {
             types.add(FourCc.toString(cursor.nextBox().type()));
@@ -59,7 +59,7 @@ class BoxCursorTest {
     class Children {
         @Test
         @DisplayName("end at an all-zero header under the movie rules but not under the item rules")
-        void terminator() {
+        void terminator() throws MediaException.Malformed {
             var data = concat(box("free", new byte[2]), new byte[8]);
             assertEquals(List.of("free"), children(BoxCursor.of(data, PARENT)));
             assertEquals(List.of("free", "\0\0\0\0"), children(BoxCursor.strict(data, PARENT)));
@@ -67,7 +67,7 @@ class BoxCursorTest {
 
         @Test
         @DisplayName("start the payload of a uuid box at its extended type only under the movie rules")
-        void uuid() {
+        void uuid() throws MediaException.Malformed {
             var extended = new byte[16];
             extended[0] = 0x55;
             var data = box("uuid", extended, new byte[]{7});
@@ -84,7 +84,7 @@ class BoxCursorTest {
 
         @Test
         @DisplayName("read 64-bit sizes and extend a zero size to the end of the parent")
-        void sizes() {
+        void sizes() throws MediaException.Malformed {
             var large = concat(new byte[]{0, 0, 0, 1}, "mdat".getBytes(StandardCharsets.ISO_8859_1),
                     new byte[]{0, 0, 0, 0, 0, 0, 0, 18}, new byte[]{1, 2});
             var child = BoxCursor.of(large, PARENT).nextBox();
@@ -110,7 +110,7 @@ class BoxCursorTest {
     class Fields {
         @Test
         @DisplayName("read big-endian fields and fail naming the box when one does not fit")
-        void fields() {
+        void fields() throws MediaException.Malformed {
             var cursor = BoxCursor.of(new byte[]{(byte) 0xFF, (byte) 0xFE, 1, 2, 3, 0, 0, 0, 1, 9}, PARENT);
             assertEquals(-2, cursor.s16());
             assertEquals(0x010203, cursor.u24());
@@ -123,7 +123,7 @@ class BoxCursorTest {
 
         @Test
         @DisplayName("read terminated and fixed-length strings")
-        void strings() {
+        void strings() throws MediaException.Malformed {
             var data = "ab\0cd\0\0xy".getBytes(StandardCharsets.UTF_8);
             var cursor = BoxCursor.of(data, PARENT);
             assertEquals("ab", cursor.string());
@@ -134,7 +134,7 @@ class BoxCursorTest {
 
         @Test
         @DisplayName("slice and duplicate without moving the other cursor")
-        void slices() {
+        void slices() throws MediaException.Malformed {
             var cursor = BoxCursor.of(new byte[]{1, 2, 3, 4}, PARENT);
             var copy = cursor.duplicate();
             var slice = cursor.slice(2);

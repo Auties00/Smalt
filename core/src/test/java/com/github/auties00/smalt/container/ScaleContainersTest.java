@@ -10,6 +10,7 @@ import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.container.ts.TsDemuxerOptions;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -126,7 +127,7 @@ class ScaleContainersTest {
      * saved sparse file.
      */
     private static void assertLarge(SparseMedia media, String name, int count, long ticksPerPacket) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         assertTrue(media.size() > FOUR_GIB, name + " is " + media.size() + " bytes");
         var packetBytes = 6_144_000L;
         var bytesPerTick = packetBytes / ticksPerPacket;
@@ -223,7 +224,7 @@ class ScaleContainersTest {
 
         @Test
         @DisplayName("CAF: a 64-bit data chunk and a packet table of 4 400 ALAC packets of 1 MiB")
-        void caf() throws IOException, InterruptedException {
+        void caf() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var media = new SparseMedia();
             var config = ByteBuffer.allocate(24).putInt(4096).put((byte) 0).put((byte) 16).put((byte) 40)
                     .put((byte) 10).put((byte) 14).put((byte) 2).putShort((short) 255).putInt(0).putInt(0)
@@ -400,7 +401,8 @@ class ScaleContainersTest {
         }
 
         /** Reads every frame of a file and compares the count with ffprobe's. */
-        private static void assertFrames(byte[] data, String name, int count) throws IOException, InterruptedException {
+        private static void assertFrames(byte[] data, String name, int count) throws IOException, MediaException,
+                InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(data))) {
                 var index = 0;
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -453,7 +455,8 @@ class ScaleContainersTest {
             return sink.toByteArray();
         }
 
-        private static void assertTracks(byte[] data, String name) throws IOException, InterruptedException {
+        private static void assertTracks(byte[] data, String name) throws IOException, MediaException,
+                InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(data))) {
                 assertEquals(64, demuxer.tracks().size());
                 var counts = new HashMap<Integer, Integer>();

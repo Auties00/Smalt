@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -61,7 +62,7 @@ class WebpScaledDecodeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("stills")
     @DisplayName("equals dwebp -scale for hints by width, by height, on both axes and to a few pixels")
-    void matchesDwebp(String name) throws IOException, InterruptedException {
+    void matchesDwebp(String name) throws IOException, MediaException, InterruptedException {
         var file = LibwebpTestData.read(name);
         var info = WebpDecoder.probe(MediaSource.of(file));
         var width = info.width();
@@ -91,7 +92,7 @@ class WebpScaledDecodeTest {
 
     @Test
     @DisplayName("a hint the image does not exceed in both dimensions decodes at full size")
-    void fullSizeWhenNoReductionFits() throws IOException, InterruptedException {
+    void fullSizeWhenNoReductionFits() throws IOException, MediaException, InterruptedException {
         var file = LibwebpTestData.read("test.webp");
         var info = WebpDecoder.probe(MediaSource.of(file));
         var full = WebpDecoder.decode(MediaSource.of(file));
@@ -106,7 +107,7 @@ class WebpScaledDecodeTest {
 
     @Test
     @DisplayName("a lossy image reports alpha exactly when it has an ALPH chunk")
-    void alphaFlags() throws IOException, InterruptedException {
+    void alphaFlags() throws IOException, MediaException, InterruptedException {
         var alpha = WebpDecoder.decode(MediaSource.of(LibwebpTestData.read("lossy_alpha1.webp")),
                 ImageDecoderOptions.builder().minSize(40, 0).build());
         assertTrue(alpha.picture().hasAlpha());
@@ -118,7 +119,8 @@ class WebpScaledDecodeTest {
 
     @Test
     @DisplayName("an animation ignores the hint")
-    void animationIgnoresHint() throws IOException, InterruptedException {
+    void animationIgnoresHint() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+            MediaException, InterruptedException {
         var encoder = new WebpAnimationEncoder(64, 48);
         for (var i = 0; i < 2; i++) {
             var frame = RgbaPicture.allocate(64, 48, false);

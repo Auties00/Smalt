@@ -109,7 +109,8 @@ class WebmEncryptionFramesTest {
                 MatroskaDemuxerTest.pcmTrack(1, 0, encryption), master(EbmlIds.CLUSTER, blocks));
     }
 
-    private static List<Packet> demux(byte[] data, DecryptionKeys keys) throws IOException, InterruptedException {
+    private static List<Packet> demux(byte[] data, DecryptionKeys keys) throws IOException, MediaException,
+            InterruptedException {
         try (var source = MediaSource.of(data);
              var demuxer = new MatroskaDemuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             var packets = new ArrayList<Packet>();

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.property;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -119,7 +120,8 @@ class VideoSeekTest {
         return shown;
     }
 
-    private static String digest(com.github.auties00.smalt.video.VideoFrame frame) {
+    private static String digest(com.github.auties00.smalt.video.VideoFrame frame) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return ThreadDigest.sha256(ImageOps.toRgba(frame.picture()).pixels());
     }
 }

@@ -72,7 +72,8 @@ public final class Y4mReader implements Demuxer {
      * @throws MediaException.Malformed if the header is missing, malformed or lacks the picture size
      * @throws MediaException.Unsupported if the header names an unknown colorspace
      */
-    public Y4mReader(MediaSource source) throws IOException, InterruptedException {
+    public Y4mReader(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         var header = readLine();
         if (header == null || !header.startsWith(MAGIC)
@@ -234,7 +235,7 @@ public final class Y4mReader implements Demuxer {
         return depth >= 8 && depth <= 16 ? depth : -1;
     }
 
-    private static int parseInt(String value) {
+    private static int parseInt(String value) throws MediaException.Malformed {
         try {
             return Integer.parseInt(value);
         } catch (NumberFormatException invalid) {
@@ -263,7 +264,7 @@ public final class Y4mReader implements Demuxer {
      *
      * @return the line without its line feed, or {@code null} when the input ends first
      */
-    private String readLine() throws IOException, InterruptedException {
+    private String readLine() throws IOException, MediaException.Malformed, InterruptedException {
         var line = new ByteArrayOutputStream();
         var chunk = new byte[256];
         while (true) {
@@ -292,7 +293,7 @@ public final class Y4mReader implements Demuxer {
      * @return whether a whole frame follows; {@code false} at the end of the stream
      * @throws MediaException.Malformed if the line is not a {@code FRAME} line
      */
-    private boolean frameLine() throws IOException, InterruptedException {
+    private boolean frameLine() throws IOException, MediaException.Malformed, InterruptedException {
         var line = readLine();
         if (line == null || line.isBlank() && (source.size() < 0 || position >= source.size())) {
             return false;
@@ -329,7 +330,7 @@ public final class Y4mReader implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
         if (ended) {
             return null;
         }
@@ -358,7 +359,7 @@ public final class Y4mReader implements Demuxer {
     }
 
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
         var target = Math.max(0, Math.floorDiv(micros * track.timeBase().denominator(),
                 1_000_000L * track.timeBase().numerator()));
         position = dataStart;

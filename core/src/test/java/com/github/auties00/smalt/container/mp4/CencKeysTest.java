@@ -79,14 +79,14 @@ class CencKeysTest {
     private record Demuxed(List<Track> tracks, Map<Integer, List<Packet>> packets) {
     }
 
-    private static Demuxed demux(java.nio.file.Path file, DemuxerOptions options) throws IOException,
+    private static Demuxed demux(java.nio.file.Path file, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source, options)) {
             return new Demuxed(demuxer.tracks(), EncryptedFixtures.packets(demuxer));
         }
     }
 
-    private static Demuxed decrypt(java.nio.file.Path file, DecryptionKeys keys) throws IOException,
+    private static Demuxed decrypt(java.nio.file.Path file, DecryptionKeys keys) throws IOException, MediaException,
             InterruptedException {
         return demux(file, DemuxerOptions.builder().decryptionKeys(keys).build());
     }

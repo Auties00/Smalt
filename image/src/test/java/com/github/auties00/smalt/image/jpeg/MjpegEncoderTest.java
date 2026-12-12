@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -236,7 +237,7 @@ class MjpegEncoderTest {
             };
         }
 
-        static Stream<Arguments> pictureKinds() {
+        static Stream<Arguments> pictureKinds() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = MotionJpegTesting.pattern(36, 22, 4);
             var odd = MotionJpegTesting.pattern(36, 21, 5);
             return Stream.of(
@@ -252,7 +253,8 @@ class MjpegEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("pictureKinds")
         @DisplayName("code the fields of pictures of every representation as the files of those fields")
-        void representations(String name, Picture picture) {
+        void representations(String name, Picture picture)
+                throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded {
             for (var order : new FieldOrder[]{FieldOrder.TOP_FIRST, FieldOrder.BOTTOM_FIRST}) {
                 var options = MjpegEncoderOptions.builder().fieldOrder(order).quality(85).build();
                 var encoder = new MjpegEncoder(picture.width(), picture.height(), options);
@@ -283,7 +285,7 @@ class MjpegEncoderTest {
     class Timing {
         @Test
         @DisplayName("stamps frames without timestamps at the nominal rate and keeps given ones")
-        void timestamps() {
+        void timestamps() throws MediaException.LimitExceeded, MediaException.Unsupported {
             var encoder = new MjpegEncoder(16, 16, MjpegEncoderOptions.builder().frameRate(new Rational(25, 1))
                     .timeBase(new Rational(1, 1000)).build());
             var picture = MotionJpegTesting.pattern(16, 16, 0);
@@ -448,7 +450,8 @@ class MjpegEncoderTest {
         }
 
         private static byte[] mux(Container container, VideoTrack track, List<Packet> packets) throws IOException,
-                InterruptedException {
+                MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var sink = MediaSink.memory();
             var muxer = switch (container) {
                 case MOV -> new Mp4Muxer(sink, Mp4MuxerOptions.quickTime());

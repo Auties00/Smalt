@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -123,7 +124,8 @@ class Vp8AlphaDifferentialTest {
     }
 
     private static Path write(String name, int width, int height, int frames, VideoWriterOptions.Builder options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var file = Scratch.directory("media-fixtures/vp8-alpha").resolve(name + ".webm");
         try (var sink = MediaSink.of(file);
              var writer = VideoWriter.open(sink, OutputContainer.WEBM, options.codec(Codec.VP8).alpha(true)
@@ -294,7 +296,7 @@ class Vp8AlphaDifferentialTest {
 
         @Test
         @DisplayName("the registry encodes alpha for VP8 and the provider maps the option")
-        void registry() {
+        void registry() throws MediaException.Unsupported, MediaException.LimitExceeded {
             assertTrue(VideoEncoders.encodesAlpha(Codec.VP8));
             var options = com.github.auties00.smalt.video.VideoEncoderOptions.of(32, 32, new Rational(10, 1), 200_000)
                     .toBuilder().alpha(true).build();
@@ -307,7 +309,7 @@ class Vp8AlphaDifferentialTest {
 
         @Test
         @DisplayName("a running encoder cannot change its alpha stream")
-        void reconfigure() {
+        void reconfigure() throws MediaException.LimitExceeded, MediaException.Unsupported {
             try (var encoder = new Vp8Encoder(32, 32, Vp8EncoderOptions.forRealtime().toBuilder().alpha(true).build())) {
                 assertThrows(IllegalArgumentException.class, () -> encoder.reconfigure(
                         encoder.options().toBuilder().alpha(false).build()));

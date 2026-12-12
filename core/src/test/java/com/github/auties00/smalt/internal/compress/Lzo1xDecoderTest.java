@@ -31,7 +31,7 @@ class Lzo1xDecoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("decodes lzokay's streams to their content")
-    void decodes(CompressVectors.Vector vector) {
+    void decodes(CompressVectors.Vector vector) throws MediaException.Malformed, MediaException.LimitExceeded {
         var decoded = Lzo1xDecoder.decode(vector.stream(), 0, vector.stream().length, MediaLimits.DEFAULT);
         assertEquals(vector.size(), decoded.length);
         assertEquals(vector.sha256(), CompressVectors.sha256(decoded));
@@ -39,7 +39,7 @@ class Lzo1xDecoderTest {
 
     @Test
     @DisplayName("decodes each instruction kind to the bytes it stands for")
-    void instructions() {
+    void instructions() throws MediaException.Malformed, MediaException.LimitExceeded {
         // first byte 18 (one literal), an M1 copy of two bytes at distance 1 with three trailing literals, the end
         var stream = new byte[]{18, 'q', 0x03, 0, 'r', 's', 't', 0x11, 0, 0};
         assertArrayEquals("qqqrst".getBytes(), Lzo1xDecoder.decode(stream, 0, stream.length, MediaLimits.DEFAULT));
@@ -69,7 +69,7 @@ class Lzo1xDecoderTest {
 
     @Test
     @DisplayName("decodes a stream inside a larger array and ignores bytes after the end")
-    void range() throws IOException {
+    void range() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         var vector = CompressVectors.named("lzo", "text.lzo");
         var padded = new byte[vector.stream().length + 20];
         System.arraycopy(vector.stream(), 0, padded, 5, vector.stream().length);

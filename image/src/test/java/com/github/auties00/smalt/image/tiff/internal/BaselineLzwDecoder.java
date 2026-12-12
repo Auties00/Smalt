@@ -10,7 +10,8 @@ final class BaselineLzwDecoder {
     private final int[] starts = new int[4096];
     private final int[] lengths = new int[4096];
 
-    int decode(byte[] input, int inputOffset, int inputLength, byte[] output, int outOffset, int outLength) {
+    int decode(byte[] input, int inputOffset, int inputLength, byte[] output, int outOffset, int outLength)
+            throws MediaException.Malformed {
         var position = inputOffset;
         var end = inputOffset + inputLength;
         var out = outOffset;

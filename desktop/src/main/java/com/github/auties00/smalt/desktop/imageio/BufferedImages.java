@@ -73,8 +73,11 @@ public final class BufferedImages {
      *
      * @param picture the picture to convert
      * @return a new image with the picture's pixels
+     * @throws MediaException.Unsupported if the picture holds ink separations, which have no RGB form
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static BufferedImage toBufferedImage(Picture picture) {
+    public static BufferedImage toBufferedImage(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return toBufferedImage(picture, imageTypeOf(picture));
     }
 
@@ -90,8 +93,11 @@ public final class BufferedImages {
      * {@link BufferedImage#TYPE_CUSTOM}
      * @return a new image with the picture's pixels
      * @throws IllegalArgumentException if {@code imageType} is not a predefined type
+     * @throws MediaException.Unsupported if the picture holds ink separations, which have no RGB form
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static BufferedImage toBufferedImage(Picture picture, int imageType) {
+    public static BufferedImage toBufferedImage(Picture picture, int imageType)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         if (imageType == BufferedImage.TYPE_CUSTOM) {
             throw new IllegalArgumentException("a custom image type needs a color model");

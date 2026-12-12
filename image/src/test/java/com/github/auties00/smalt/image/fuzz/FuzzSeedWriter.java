@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.fuzz;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -91,7 +92,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG XL and WebP container targets from the decoder seeds")
-    void entryPoints() throws IOException {
+    void entryPoints() throws IOException, MediaException.CapacityExceeded, MediaException {
         var seeds = FuzzSeeds.directory(ImageFuzzTest.class, "jxl").getParent();
         for (var seed : List.of("valid-grayscale.jxl", "valid-alpha-triangles.jxl", "valid-jpeg-reconstruction.jxl")) {
             copy(ImageFuzzTest.class, "jxlFloat", seed, seeds.resolve("jxl").resolve(seed));
@@ -117,7 +118,8 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the BMP variants: small BMP Suite files and files built with BmpEncoder")
-    void bmpVariants() throws IOException, InterruptedException {
+    void bmpVariants() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         // the public-domain BMP Suite images of a few kilobytes, none of which embeds an ICC profile
         var suite = new LinkedHashMap<String, byte[]>();
         try (var input = new ZipInputStream(Files.newInputStream(Conformance.vector("bmpsuite-2.8.zip")))) {
@@ -293,7 +295,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the TIFF tag target and the TIFF pages of the encoder's newer features")
-    void tiffEncoderFeatures() throws IOException, InterruptedException {
+    void tiffEncoderFeatures() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         var picture = seedPicture(24, 7);
         var geo = TiffDecoder.openPages(MediaSource.of(Files.readAllBytes(Conformance.vector(
                 "tiff-gdal-epsg_27563_allgeokeys.tif")))).page(0).geoTiff().orElseThrow();
@@ -312,7 +314,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the metadata and JPEG transform targets")
-    void metadata() throws IOException, InterruptedException {
+    void metadata() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
         var still = video(16, 16, 1);
         var jpeg = Fixtures.read(ffmpeg("jpg", video(32, 24, 1), "-frames:v", "1", "-update", "1", "-q:v", "20"));
         var exif = ExifData.EMPTY
@@ -381,7 +383,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG XL, HEIF sequence and extended EXIF metadata layouts")
-    void extendedMetadata() throws IOException {
+    void extendedMetadata() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported {
         write(ImageMetadataFuzzTest.class, "exif", "valid-extended-big-endian.tiff",
                 MetadataSeeds.extendedExif(ByteOrder.BIG_ENDIAN));
         write(ImageMetadataFuzzTest.class, "exif", "valid-extended-little-endian.tiff",
@@ -396,7 +398,7 @@ class FuzzSeedWriter {
     @Test
     @DisplayName("writes the C2PA and header metadata seeds: the small c2patool-signed vectors, and files of the formats "
             + "whose metadata lives in their own headers")
-    void c2paAndHeaders() throws IOException, InterruptedException {
+    void c2paAndHeaders() throws IOException, MediaException, InterruptedException {
         for (var extension : List.of("jxl", "tiff", "heic")) {
             copy(ImageMetadataFuzzTest.class, "metadata", "valid-c2pa." + extension,
                     vector("c2pa-c2patool-signed." + extension));
@@ -455,7 +457,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the video decoder targets")
-    void videos() throws IOException, InterruptedException {
+    void videos() throws IOException, MediaException, InterruptedException {
         var mjpeg = ffmpeg("mov", video(32, 32, 3), "-c:v", "mjpeg", "-q:v", "20");
         write(ImageVideoFuzzTest.class, "mjpeg", "valid-mov.bin", FuzzSeeds.packets(mjpeg, Codec.MJPEG, 0, 3));
         write(ImageVideoFuzzTest.class, "mjpeg", "valid-table-boxes.bin", FuzzSeeds.packets(
@@ -476,7 +478,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG gain map target: Ultra HDR files Smalt writes")
-    void gainMaps() throws IOException {
+    void gainMaps() throws IOException, MediaException.CapacityExceeded, MediaException {
         var base = seedPicture(24, 1);
         var hdr = com.github.auties00.smalt.image.ops.ImageOps.toSixteenBit(seedPicture(24, 2));
         var pq = com.github.auties00.smalt.image.color.ColorProfile.of(new com.github.auties00.smalt.image.ColorInfo(
@@ -510,7 +512,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the PNG ancillary chunks, 16-bit APNG frames and GIF plain text and aspect ratio")
-    void ancillaryChunks() throws IOException {
+    void ancillaryChunks() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported {
         var png = new ByteArrayOutputStream();
         png.writeBytes(new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A});
         pngChunk(png, "IHDR", new byte[]{0, 0, 0, 4, 0, 0, 0, 4, 8, 3, 0, 0, 0});

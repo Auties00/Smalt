@@ -414,7 +414,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param ctbAddr the raster address of the coding tree block
      * @param row the counter that follows the context states of the coding tree block's row
      */
-    void encode(int ctbAddr, CabacCounter row) throws MediaException.Malformed {
+    void encode(int ctbAddr, CabacCounter row) {
         row.storeStates(ctuStates, 0);
         var x0 = (ctbAddr % sps.widthInCtbs) << sps.log2CtbSize;
         var ry = ctbAddr / sps.widthInCtbs;
@@ -438,7 +438,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param depth the coding tree depth
      * @return the rate-distortion cost of the node
      */
-    private double compress(int x0, int y0, int log2Size, int depth) throws MediaException.Malformed {
+    private double compress(int x0, int y0, int log2Size, int depth) {
         var size = 1 << log2Size;
         var inside = x0 + size <= s.codedWidth && y0 + size <= s.codedHeight;
         var canSplit = log2Size > sps.log2MinCbSize;
@@ -507,7 +507,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param coded whether {@code split_cu_flag} is coded
      * @return the cost of the split, with the split flag
      */
-    private double split(int x0, int y0, int log2Size, int depth, boolean coded) throws MediaException.Malformed {
+    private double split(int x0, int y0, int log2Size, int depth, boolean coded) {
         var half = 1 << (log2Size - 1);
         var cost = coded ? lambda * splitBits(x0, y0, depth, 1) : 0;
         for (var i = 0; i < 4; i++) {
@@ -1314,7 +1314,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param depth the coding tree depth
      * @return the cost of the best choice, which is left reconstructed in place
      */
-    private double interCu(int x0, int y0, int log2Size, int depth) throws MediaException.Malformed {
+    private double interCu(int x0, int y0, int log2Size, int depth) {
         var size = 1 << log2Size;
         var trafoDepth = log2Size > sps.log2MaxTbSize ? 1 : 0;
         var count = mergeCandidates(x0, y0, size);
@@ -1483,7 +1483,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param size the coding block size
      * @param index the merge index
      */
-    private void applyMerge(int x0, int y0, int size, int index) throws MediaException.Malformed {
+    private void applyMerge(int x0, int y0, int size, int index) {
         pu.clear();
         pu.merge = true;
         pu.mergeIdx = index;
@@ -1495,7 +1495,7 @@ final class CtuEncoder implements NeighborAvailability {
             pu.mvY[list] = candMv[list][index] >> 16;
         }
         storeMotion(x0, y0, size, size, PictureData.PU_MERGE | (index << PictureData.PU_MERGE_IDX_SHIFT), 0, 0);
-        inter.predict(d.frame, x0, y0, size, size, pu);
+        predict(x0, y0, size, size);
     }
 
     /**
@@ -1539,7 +1539,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param trafoDepth the transform tree depth of every leaf
      * @return the cost, the coding unit left reconstructed in place
      */
-    private double amvpCu(int x0, int y0, int log2Size, int depth, int trafoDepth) throws MediaException.Malformed {
+    private double amvpCu(int x0, int y0, int log2Size, int depth, int trafoDepth) {
         var size = 1 << log2Size;
         var lists = bSlice ? 2 : 1;
         var bestMv = this.bestMv;
@@ -1621,7 +1621,7 @@ final class CtuEncoder implements NeighborAvailability {
                 | (bestMvp[1] << (PictureData.PU_MVP_SHIFT + 1));
         markCu(x0, y0, size, depth, 0, SyntaxCoder.PART_2Nx2N, trafoDepth);
         storeMotion(x0, y0, size, size, info, mvd[0], mvd[1]);
-        inter.predict(d.frame, x0, y0, size, size, pu);
+        predict(x0, y0, size, size);
         return residualChoice(x0, y0, log2Size, depth, true);
     }
 
@@ -1637,8 +1637,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param partMode the partitioning mode
      * @return the cost, the coding unit left reconstructed in place
      */
-    private double partitionedCu(int x0, int y0, int log2Size, int depth, int partMode)
-            throws MediaException.Malformed {
+    private double partitionedCu(int x0, int y0, int log2Size, int depth, int partMode) {
         var size = 1 << log2Size;
         var trafoDepth = log2Size > sps.log2MaxTbSize ? 1 : 0;
         markCu(x0, y0, size, depth, 0, partMode, trafoDepth);
@@ -1668,7 +1667,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param partMode the partitioning mode
      */
     private void decidePart(int x0, int y0, int size, int xP, int yP, int width, int height, int partIdx,
-                            int partMode) throws MediaException.Malformed {
+                            int partMode) {
         var count = header.maxNumMergeCand;
         var m = probe;
         var bestMerge = -1;
@@ -1780,7 +1779,7 @@ final class CtuEncoder implements NeighborAvailability {
                     | (bestMvp[0] << PictureData.PU_MVP_SHIFT) | (bestMvp[1] << (PictureData.PU_MVP_SHIFT + 1)),
                     mvd[0], mvd[1]);
         }
-        inter.predict(d.frame, xP, yP, width, height, pu);
+        predict(xP, yP, width, height);
     }
 
     /**
@@ -1810,6 +1809,23 @@ final class CtuEncoder implements NeighborAvailability {
         m.mvpFlag[list] = flag;
         derive(x0, y0, size, xP, yP, width, height, partIdx, m);
         return (m.mvY[list] << 16) | (m.mvX[list] & 0xFFFF);
+    }
+
+    /**
+     * Predicts the samples of a prediction unit of the picture being coded from {@link #pu}, as
+     * {@link InterPredictor#predict} does for a decoded one.
+     *
+     * @param xPb the luma x of the prediction block
+     * @param yPb the luma y of the prediction block
+     * @param width the prediction block width
+     * @param height the prediction block height
+     */
+    private void predict(int xPb, int yPb, int width, int height) {
+        try {
+            inter.predict(d.frame, xPb, yPb, width, height, pu);
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the encoder predicts only from the references of its own slices", exception);
+        }
     }
 
     /**

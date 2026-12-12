@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -36,7 +37,7 @@ class PngEncoderOptionsTest {
 
     @Test
     @DisplayName("defaults are level 6 with adaptive filtering")
-    void defaults() {
+    void defaults() throws MediaException.Unsupported {
         var defaults = PngEncoderOptions.defaults();
         assertEquals(6, defaults.compressionLevel());
         assertEquals(PngEncoderOptions.Filter.ADAPTIVE, defaults.filter());
@@ -45,7 +46,7 @@ class PngEncoderOptionsTest {
 
     @Test
     @DisplayName("withers, builders and value equality")
-    void convention() {
+    void convention() throws MediaException.Unsupported {
         var base = PngEncoderOptions.defaults();
         var changed = base.toBuilder().compressionLevel(9).filter(PngEncoderOptions.Filter.PAETH).build();
         assertEquals(6, base.compressionLevel());
@@ -75,7 +76,8 @@ class PngEncoderOptionsTest {
 
     @Test
     @DisplayName("encode without options and encode to a sink write the bytes of the defaults")
-    void entryPoints() throws IOException, InterruptedException {
+    void entryPoints() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var picture = gradient();
         var expected = PngEncoder.encode(picture, PngEncoderOptions.defaults());
         assertArrayEquals(expected, PngEncoder.encode(picture));
@@ -86,7 +88,7 @@ class PngEncoderOptionsTest {
 
     @Test
     @DisplayName("a planar picture encodes as its RGBA conversion")
-    void planar() {
+    void planar() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var yuv = ImageOps.toYuv(gradient(), ChromaFormat.YUV420, ColorInfo.JPEG);
         assertArrayEquals(PngEncoder.encode(ImageOps.toRgba(yuv)), PngEncoder.encode(yuv));
     }

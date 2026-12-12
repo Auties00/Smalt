@@ -83,45 +83,45 @@ final class Codecs {
         }
     }
 
-    static void encode(VideoEncoder encoder, VideoFrame frame, CheckedConsumer<? super Packet, MediaException> output)
-            throws MediaException {
+    static <X extends Exception> void encode(VideoEncoder encoder, VideoFrame frame,
+                                             CheckedConsumer<? super Packet, X> output) throws X {
         encoder.encode(frame);
         drain(encoder, output);
     }
 
-    static void finish(VideoEncoder encoder, CheckedConsumer<? super Packet, MediaException> output)
-            throws MediaException {
+    static <X extends Exception> void finish(VideoEncoder encoder, CheckedConsumer<? super Packet, X> output)
+            throws X {
         encoder.finish();
         drain(encoder, output);
     }
 
-    private static void drain(VideoEncoder encoder, CheckedConsumer<? super Packet, MediaException> output)
-            throws MediaException {
+    private static <X extends Exception> void drain(VideoEncoder encoder, CheckedConsumer<? super Packet, X> output)
+            throws X {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }
     }
 
-    static void encode(AudioEncoder encoder, AudioBuffer input, CheckedConsumer<? super Packet, MediaException> output)
-            throws MediaException {
+    static <X extends Exception> void encode(AudioEncoder encoder, AudioBuffer input,
+                                             CheckedConsumer<? super Packet, X> output) throws X {
         encoder.encode(input);
         drain(encoder, output);
     }
 
-    static void encode(AudioEncoder encoder, IntegerAudioBuffer input, CheckedConsumer<? super Packet, MediaException> output)
-            throws MediaException {
+    static <X extends Exception> void encode(AudioEncoder encoder, IntegerAudioBuffer input,
+                                             CheckedConsumer<? super Packet, X> output) throws X {
         encoder.encode(input);
         drain(encoder, output);
     }
 
-    static void finish(AudioEncoder encoder, CheckedConsumer<? super Packet, MediaException> output)
-            throws MediaException {
+    static <X extends Exception> void finish(AudioEncoder encoder, CheckedConsumer<? super Packet, X> output)
+            throws X {
         encoder.finish();
         drain(encoder, output);
     }
 
-    private static void drain(AudioEncoder encoder, CheckedConsumer<? super Packet, MediaException> output)
-            throws MediaException {
+    private static <X extends Exception> void drain(AudioEncoder encoder, CheckedConsumer<? super Packet, X> output)
+            throws X {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }

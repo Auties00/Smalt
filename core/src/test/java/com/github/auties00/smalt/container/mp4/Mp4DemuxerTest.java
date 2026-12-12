@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.container.ContainerProbe;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.container.DemuxAssertions;
 import com.github.auties00.smalt.image.Orientation;
@@ -172,7 +173,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reports the presentation duration and fast start")
-        void durationAndFastStart() throws IOException, InterruptedException {
+        void durationAndFastStart() throws IOException, MediaException, InterruptedException {
             var plain = Mp4Fixtures.h264Aac(true, List.of(), "mp4");
             var faststart = Mp4Fixtures.h264Aac(true, List.of("-movflags", "+faststart"), "mp4");
             try (var source = MediaSource.of(plain); var demuxer = new Mp4Demuxer(source)) {
@@ -204,7 +205,7 @@ class Mp4DemuxerTest {
     @Nested
     @DisplayName("read pattern")
     class ReadPattern {
-        static List<String> packets(Mp4Demuxer demuxer) throws IOException, InterruptedException {
+        static List<String> packets(Mp4Demuxer demuxer) throws IOException, MediaException, InterruptedException {
             var result = new java.util.ArrayList<String>();
             com.github.auties00.smalt.track.Packet packet;
             while ((packet = demuxer.read()) != null) {
@@ -225,7 +226,8 @@ class Mp4DemuxerTest {
          * Opens and demuxes through a counting source, returning the backward reads at open and in
          * total; {@code slack} bounds the bytes read more than once.
          */
-        static long[] backwardReads(byte[] data, int chunk, long slack) throws IOException, InterruptedException {
+        static long[] backwardReads(byte[] data, int chunk, long slack) throws IOException, MediaException,
+                InterruptedException {
             var source = new CountingSource(data, chunk);
             try (var counted = new Mp4Demuxer(source);
                  var memory = new Mp4Demuxer(MediaSource.of(data))) {
@@ -255,7 +257,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reads a trailing moov forwards and goes back only once, to the media data")
-        void trailingMoov() throws IOException, InterruptedException {
+        void trailingMoov() throws IOException, MediaException, InterruptedException {
             var sizes = new int[40];
             for (var index = 0; index < sizes.length; index++) {
                 sizes[index] = index % 3 == 2 ? 150_000 + index * 37 : 3_000 + index;
@@ -298,7 +300,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reads the rotation of a display matrix as ffprobe does")
-        void displayMatrix() throws IOException, InterruptedException {
+        void displayMatrix() throws IOException, MediaException, InterruptedException {
             var file = com.github.auties00.smalt.testkit.Conformance.vector("fate-mov-displaymatrix.mov");
             var probe = ContainerProbe.probe(file);
             // ffprobe's rotation is counter-clockwise, the orientation clockwise
@@ -312,7 +314,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("rejects only as malformed the samples a 32-bit offset overflow puts past the end")
-        void faststartOverflow() throws IOException, InterruptedException {
+        void faststartOverflow() throws IOException, MediaException, InterruptedException {
             // the co64 offset 0x100000016 lies past the 1301-byte file: ffmpeg reports a partial file
             var file = com.github.auties00.smalt.testkit.Conformance.vector("fate-mov-faststart-4gb-overflow.mov");
             try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {

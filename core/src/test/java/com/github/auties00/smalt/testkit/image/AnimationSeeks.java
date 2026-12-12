@@ -39,7 +39,8 @@ public final class AnimationSeeks {
     }
 
     /** {@return every frame of a reader, read from the start, with copies of their pixels} */
-    public static List<Frame> sequential(AnimationReader reader) throws IOException, InterruptedException {
+    public static List<Frame> sequential(AnimationReader reader) throws IOException, MediaException,
+            InterruptedException {
         var frames = new ArrayList<Frame>();
         for (var frame = reader.read(); frame != null; frame = reader.read()) {
             frames.add(copy(frame));

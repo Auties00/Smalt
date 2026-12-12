@@ -163,7 +163,7 @@ class TsProgramMapTest {
     @ParameterizedTest(name = "probe window {0}")
     @ValueSource(longs = {PROBE, 8 << 20})
     @DisplayName("seeks into the second recording with its tracks mapped")
-    void seek(long probe) throws IOException, InterruptedException {
+    void seek(long probe) throws IOException, MediaException, InterruptedException {
         // the second recording continues the first one's timeline, which a seek needs
         var first = first(4, true);
         var second = second(4);

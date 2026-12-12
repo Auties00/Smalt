@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Mp4Remuxer codec coverage")
 class Mp4RemuxerCoverageTest {
     static Mp4RemuxerTest.Output remux(Path input, String name, RemuxOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Mp4RemuxerTest.remux(input, name, options);
     }
 
@@ -255,7 +255,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("copies the 3GPP timed text samples of an MP4 input as they are")
-        void timedText() throws IOException, InterruptedException {
+        void timedText() throws IOException, MediaException, InterruptedException {
             var input = subtitled("mp4", "mov_text");
             var output = remux(input, "mp4-mov-text", RemuxOptions.video().toBuilder().allSubtitleTracks().build());
             assertEquals(List.of(Codec.H264, Codec.AAC, Codec.MOV_TEXT), output.result().tracks().stream().map(Track::codec).toList());
@@ -357,7 +357,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("plans a large local transport stream in a first reading pass, byte for byte like a spooled one")
-        void largeTransportStream() throws IOException, InterruptedException {
+        void largeTransportStream() throws IOException, MediaException, InterruptedException {
             var input = Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=2",
                             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2"),
                     List.of("-vf", "noise=alls=100:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-bf", "2",

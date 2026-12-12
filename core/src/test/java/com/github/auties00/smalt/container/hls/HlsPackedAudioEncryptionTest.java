@@ -121,7 +121,8 @@ class HlsPackedAudioEncryptionTest {
     private record Dump(Codec codec, List<Packet> packets) {
     }
 
-    private static Dump read(String playlist, Map<String, byte[]> files) throws IOException, InterruptedException {
+    private static Dump read(String playlist, Map<String, byte[]> files) throws IOException, MediaException,
+            InterruptedException {
         try (var demuxer = new HlsDemuxer(MediaSource.of(playlist.getBytes(StandardCharsets.UTF_8)), options(files))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -131,7 +132,7 @@ class HlsPackedAudioEncryptionTest {
         }
     }
 
-    private static Dump read(Presentation presentation) throws IOException, InterruptedException {
+    private static Dump read(Presentation presentation) throws IOException, MediaException, InterruptedException {
         return read(presentation.playlist(), presentation.files());
     }
 
@@ -150,7 +151,7 @@ class HlsPackedAudioEncryptionTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Kind.class)
     @DisplayName("decrypt each SAMPLE-AES segment with its key and vector to the clear segments")
-    void sampleAes(Kind kind) throws IOException, InterruptedException {
+    void sampleAes(Kind kind) throws IOException, MediaException, InterruptedException {
         var frames = PackedAudioStreams.frames(kind);
         var clear = read(presentation(kind, frames, false, 0, 900_000));
         assertEquals(kind == Kind.AAC ? Codec.AAC : kind == Kind.AC3 ? Codec.AC3 : Codec.EAC3, clear.codec());
@@ -176,7 +177,7 @@ class HlsPackedAudioEncryptionTest {
 
     @Test
     @DisplayName("take the key from the options, and reject unknown keys and audio types")
-    void keysAndRejections() throws IOException, InterruptedException {
+    void keysAndRejections() throws IOException, MediaException, InterruptedException {
         var frames = PackedAudioStreams.frames(Kind.AC3);
         var clear = read(presentation(Kind.AC3, frames, false, 0, 0));
         var encrypted = presentation(Kind.AC3, frames, true, SEGMENTS, 0);
@@ -238,7 +239,7 @@ class HlsPackedAudioEncryptionTest {
 
     @Test
     @DisplayName("time AES-128 packed audio by the ID3 tags of the decrypted segments")
-    void aes128() throws IOException, InterruptedException {
+    void aes128() throws IOException, MediaException, InterruptedException {
         var frames = PackedAudioStreams.frames(Kind.AAC);
         var first = presentation(Kind.AAC, frames, false, 0, 900_000);
         var second = presentation(Kind.AAC, frames, false, 0, 900_000 + 135_000);
@@ -287,7 +288,7 @@ class HlsPackedAudioEncryptionTest {
 
     @Test
     @DisplayName("read WebVTT segments under a SAMPLE-AES key as they are, and decrypt AES-128 ones")
-    void webVtt() throws IOException, InterruptedException {
+    void webVtt() throws IOException, MediaException, InterruptedException {
         var text = ("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:900000,LOCAL:00:00:00.000\n\n"
                 + "00:00:00.000 --> 00:00:01.000\nhello\n\n00:00:01.500 --> 00:00:02.000\nworld\n")
                 .getBytes(StandardCharsets.UTF_8);

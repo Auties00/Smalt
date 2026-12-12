@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jxl;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -80,7 +81,7 @@ class JxlDifferentialTest {
         return out;
     }
 
-    static RgbaPicture decodePng(Path file) throws IOException, InterruptedException {
+    static RgbaPicture decodePng(Path file) throws IOException, MediaException, InterruptedException {
         return (RgbaPicture) Images.decode(MediaSource.of(Files.readAllBytes(file))).picture();
     }
 
@@ -90,7 +91,8 @@ class JxlDifferentialTest {
         @ParameterizedTest(name = "cjxl {0}")
         @ValueSource(strings = {"-d 0 -e 1", "-d 0 -e 3", "-d 0 -e 7", "-d 0 -e 9", "-d 0 -e 7 --progressive"})
         @DisplayName("lossless files decode exactly like djxl")
-        void lossless(String flags) throws IOException, InterruptedException {
+        void lossless(String flags) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             compare(flags, LOSSLESS);
         }
 
@@ -100,11 +102,12 @@ class JxlDifferentialTest {
                 "-d 1 --photon_noise_iso=6400", "-d 1 --faster_decoding=4", "-d 1.5 -e 7 --group_order=1",
                 "-d 1 -m 1", "-d 2 -m 1 -e 7"})
         @DisplayName("lossy VarDCT and modular files decode within one level of djxl")
-        void lossy(String flags) throws IOException, InterruptedException {
+        void lossy(String flags) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             compare(flags, LOSSY);
         }
 
-        void compare(String flags, Tolerance tolerance) throws IOException, InterruptedException {
+        void compare(String flags, Tolerance tolerance) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             Oracle.assume(Oracle.Tool.DJXL);
             for (var alpha : List.of(false, true)) {
@@ -140,7 +143,7 @@ class JxlDifferentialTest {
     class Features {
         @Test
         @DisplayName("the conformance spot case renders its spot colors as djxl does by default")
-        void spot() throws IOException, InterruptedException {
+        void spot() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.DJXL);
             var directory = Scratch.directory("jxl-features");
             var input = JxlVectors.find("spot").input();
@@ -158,7 +161,8 @@ class JxlDifferentialTest {
         @ValueSource(strings = {"-d 1 -p", "-d 2 --progressive_ac", "-d 1.5 --qprogressive_ac",
                 "-d 1 --progressive_dc=1 -p"})
         @DisplayName("reduced decodes of progressive files match djxl's progressive renders, box averaged")
-        void progressive(String flags) throws IOException, InterruptedException {
+        void progressive(String flags) throws IOException, MediaException.Unsupported, MediaException.Malformed,
+                MediaException.LimitExceeded, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             Oracle.assume(Oracle.Tool.DJXL);
             var directory = Scratch.directory("jxl-features");
@@ -210,7 +214,7 @@ class JxlDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("jpegs")
     @DisplayName("JPEG files recompressed by cjxl are rebuilt byte for byte")
-    void jpegReconstruction(Path jpeg) throws IOException, InterruptedException {
+    void jpegReconstruction(Path jpeg) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.CJXL);
         var jxl = scratch("jpeg-" + jpeg.getFileName() + ".jxl");
         try {

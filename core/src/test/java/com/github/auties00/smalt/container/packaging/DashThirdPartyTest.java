@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ThirdPartyDemux;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -147,7 +148,8 @@ class DashThirdPartyTest {
         return segments;
     }
 
-    private static List<Packet> demux(Path file, DecryptionKeys keys) throws IOException, InterruptedException {
+    private static List<Packet> demux(Path file, DecryptionKeys keys) throws IOException, MediaException,
+            InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = new Mp4Demuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             return ContainerProbe.demuxAll(demuxer).order();
@@ -156,7 +158,7 @@ class DashThirdPartyTest {
 
     @Test
     @DisplayName("decrypts the 288p video of the multi-key stream to the packets of Axinom's clear stream")
-    void multiKeyClearReference() throws IOException, InterruptedException {
+    void multiKeyClearReference() throws IOException, MediaException, InterruptedException {
         var decrypted = demux(join("axinom-288-cenc", axinom("MultiKey-Dash_h264_1080p_cenc", "video-H264-288-400k")),
                 axinomKeys());
         var clear = demux(join("axinom-288-clear", axinom("Dash-not_protected_dash_1080p_h264",
@@ -181,7 +183,7 @@ class DashThirdPartyTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"audio-en", "video-H264-288-400k", "video-H264-720-2100k", "subtitle-en"})
     @DisplayName("decrypts every representation of the multi-key stream, each with its key, as ffmpeg does")
-    void multiKey(String representation) throws IOException, InterruptedException {
+    void multiKey(String representation) throws IOException, MediaException, InterruptedException {
         var file = join("axinom-" + representation, axinom("MultiKey-Dash_h264_1080p_cenc", representation));
         var ours = demux(file, axinomKeys());
         if (representation.startsWith("subtitle")) {
@@ -224,7 +226,7 @@ class DashThirdPartyTest {
 
     @Test
     @DisplayName("reads the MPD events of Media3's Shaka-packaged stream as Media3's playback dump reports them")
-    void media3ManifestEvents() throws IOException, InterruptedException {
+    void media3ManifestEvents() throws IOException, MediaException, InterruptedException {
         // the manifest addresses its media as sample.audio.mp4, next to it
         var directory = Scratch.directory("dash-third-party-media3-emsg");
         Files.write(directory.resolve("sample.mpd"), bytes(Conformance.vector("media3-dash-emsg-sample.mpd")));

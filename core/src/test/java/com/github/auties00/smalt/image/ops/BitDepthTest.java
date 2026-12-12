@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
@@ -27,7 +28,7 @@ class BitDepthTest {
     @ParameterizedTest(name = "{0}-bit")
     @ValueSource(ints = {9, 10, 12, 16})
     @DisplayName("reduces every Y'CbCr sample value by rounding to nearest, clamped to 255")
-    void narrowsEverySample(int depth) {
+    void narrowsEverySample(int depth) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var max = (1 << depth) - 1;
         var width = 256;
         var height = (max + width) / width;
@@ -47,7 +48,7 @@ class BitDepthTest {
 
     @Test
     @DisplayName("reduces every 16-bit RGBA sample as (v * 255 + 32767) / 65535")
-    void narrowsEveryRgbaSample() {
+    void narrowsEveryRgbaSample() throws MediaException.CapacityExceeded {
         var picture = Rgba16Picture.allocate(128, 128, true);
         for (var v = 0; v < 65536; v++) {
             picture.pixels()[v] = (short) v;
@@ -62,7 +63,7 @@ class BitDepthTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(ChromaFormat.class)
     @DisplayName("widens 8-bit pictures losslessly and keeps opaque alpha opaque")
-    void widensLosslessly(ChromaFormat format) {
+    void widensLosslessly(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var random = new SplittableRandom(format.ordinal());
         var picture = Pictures.randomYuv(random, 37, 23, format, true, ColorInfo.BT601_LIMITED);
         for (var depth : new int[]{8, 10, 12, 16}) {
@@ -78,7 +79,7 @@ class BitDepthTest {
 
     @Test
     @DisplayName("converts between high bit depths, losslessly upwards and rounding downwards")
-    void convertsBetweenDepths() {
+    void convertsBetweenDepths() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = Yuv16Picture.allocate(4, 2, ChromaFormat.YUV420, 10, true, ColorInfo.BT709_LIMITED);
         picture.y()[0] = 1023;
         picture.y()[1] = 513;
@@ -99,7 +100,7 @@ class BitDepthTest {
 
     @Test
     @DisplayName("widens packed 8-bit pictures losslessly")
-    void widensRgba() {
+    void widensRgba() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var picture = Pictures.randomRgba(new SplittableRandom(7), 19, 11, true);
         var wide = ImageOps.toSixteenBit(picture);
         assertEquals((picture.pixels()[0] & 0xFF) * 257, wide.pixels()[0] & 0xFFFF);
@@ -110,7 +111,7 @@ class BitDepthTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Orientation.class)
     @DisplayName("orients 16-bit pictures exactly like their 8-bit counterparts")
-    void orients(Orientation orientation) {
+    void orients(Orientation orientation) throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var random = new SplittableRandom(orientation.ordinal());
         for (var format : ChromaFormat.values()) {
             var picture = Pictures.randomYuv(random, 21, 13, format, true, ColorInfo.BT709_LIMITED);
@@ -127,7 +128,7 @@ class BitDepthTest {
 
     @Test
     @DisplayName("crops 16-bit pictures exactly like their 8-bit counterparts")
-    void crops() {
+    void crops() throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var random = new SplittableRandom(3);
         for (var format : ChromaFormat.values()) {
             var picture = Pictures.randomYuv(random, 21, 13, format, true, ColorInfo.BT709_LIMITED);
@@ -143,7 +144,8 @@ class BitDepthTest {
 
     @Test
     @DisplayName("converts, resizes and flattens 16-bit pictures at their depth, close to their 8-bit counterparts")
-    void keepsDepthForOtherOperations() {
+    void keepsDepthForOtherOperations() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded {
         var random = new SplittableRandom(11);
         var picture = Pictures.randomYuv(random, 24, 16, ChromaFormat.YUV420, true, ColorInfo.BT601_LIMITED);
         var wide = ImageOps.toBitDepth(picture, 10);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -84,7 +85,7 @@ class Av1EncoderFilmGrainTest {
     }
 
     /** Decodes with the internal decoder, grain applied or not, keeping each shown frame's grain header. */
-    static List<Decoded> decode(List<Packet> packets, boolean applyGrain) {
+    static List<Decoded> decode(List<Packet> packets, boolean applyGrain) throws MediaException {
         var context = new Av1Context(MediaLimits.DEFAULT);
         context.filmGrain(applyGrain);
         var out = new ArrayList<Decoded>();
@@ -126,7 +127,8 @@ class Av1EncoderFilmGrainTest {
         return out.toByteArray();
     }
 
-    static Picture convert(YuvPicture picture, ChromaFormat format, int depth) {
+    static Picture convert(YuvPicture picture, ChromaFormat format, int depth) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return depth == 8 ? ImageOps.toYuv(picture, format, ColorInfo.BT709_LIMITED)
                 : ImageOps.toYuv16(picture, format, ColorInfo.BT709_LIMITED, depth);
     }
@@ -289,7 +291,7 @@ class Av1EncoderFilmGrainTest {
 
     @Test
     @DisplayName("rejects 4:2:0 grain with chroma points for one plane only")
-    void rejectsUncodableGrain() {
+    void rejectsUncodableGrain() throws MediaException.LimitExceeded {
         var grain = grain().toBuilder().chromaPoints(List.of(new Av1FilmGrain.ScalingPoint(0, 10)), List.of()).build();
         var options = base(Av1EncoderUsage.REALTIME).filmGrain(Av1FilmGrainTable.constant(grain)).build();
         assertThrows(IllegalArgumentException.class, () -> new Av1Encoder(WIDTH, HEIGHT, options));
@@ -312,7 +314,8 @@ class Av1EncoderFilmGrainTest {
     @DisplayName("denoising")
     class Denoising {
         /** A smooth moving picture with Gaussian noise of a standard deviation added, at 8 bits. */
-        static List<Picture> noisy(double sigma, int frames, ChromaFormat format, int depth) {
+        static List<Picture> noisy(double sigma, int frames, ChromaFormat format, int depth)
+                throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(42);
             var out = new ArrayList<Picture>();
             var scale = 1 << (depth - 8);
@@ -415,7 +418,7 @@ class Av1EncoderFilmGrainTest {
          * Returns the deviation, at the 8-bit scale, of the luma grain the frames of a stream that
          * signal grain synthesize, or 0 when none does.
          */
-        static double synthesizedDeviation(List<Packet> packets) {
+        static double synthesizedDeviation(List<Packet> packets) throws MediaException {
             var plain = decode(packets, false);
             var grainy = decode(packets, true);
             var lumaBytes = WIDTH * 2 * HEIGHT * 2;
@@ -513,7 +516,7 @@ class Av1EncoderFilmGrainTest {
         }
 
         /** {@link #synthesizedDeviation} for frames of {@code lumaBytes} luma samples. */
-        static double deviation(List<Packet> packets, int lumaBytes) {
+        static double deviation(List<Packet> packets, int lumaBytes) throws MediaException {
             var plain = decode(packets, false);
             var grainy = decode(packets, true);
             double sum = 0;
@@ -599,7 +602,7 @@ class Av1EncoderFilmGrainTest {
 
     @Test
     @DisplayName("libaom reads the table text: its frames carry the table's grain")
-    void libaomReadsTable() throws IOException, InterruptedException {
+    void libaomReadsTable() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var grain = grain();
         var table = Av1FilmGrainTable.constant(grain);

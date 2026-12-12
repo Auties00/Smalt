@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.fuzz;
 
 import com.code_intelligence.jazzer.junit.FuzzTest;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.PixelLayout;
@@ -13,6 +14,7 @@ import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.image.color.ProofingOptions;
 import com.github.auties00.smalt.image.color.RenderingIntent;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRun;
 
@@ -56,7 +58,7 @@ class ColorFuzzTest {
         run.value("colorants", profile::colorants).ifPresent(colorants -> colorants.forEach(
                 colorant -> colorant.connectionSpaceValues()));
         run.value("output colorants", profile::outputColorants);
-        run.value("named colors", profile::namedColors).ifPresent(colors -> {
+        Throwing.ifPresent(run.value("named colors", profile::namedColors), colors -> {
             for (var color : colors) {
                 profile.namedColor(color.rootName());
                 color.connectionSpaceValues();
@@ -114,7 +116,7 @@ class ColorFuzzTest {
      * Converts a 4x4 separation of a multi-ink profile to sRGB, its inks named after the profile's colorants in
      * reverse order.
      */
-    private static Picture separation(ColorProfile profile, ColorTransformOptions options) {
+    private static Picture separation(ColorProfile profile, ColorTransformOptions options) throws MediaException {
         var inks = profile.channels();
         var colorants = profile.colorants();
         var names = new ArrayList<String>(inks);

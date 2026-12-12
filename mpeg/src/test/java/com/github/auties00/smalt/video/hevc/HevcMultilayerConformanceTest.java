@@ -468,7 +468,7 @@ class HevcMultilayerConformanceTest {
     /**
      * Returns the first video parameter set of a stream.
      */
-    static HevcVps vps(byte[] stream) {
+    static HevcVps vps(byte[] stream) throws MediaException.Malformed {
         for (var start : HevcTestStreams.nalUnits(stream)) {
             if (HevcTestStreams.type(start) == 32) {
                 var rbsp = new byte[start.length + H264BitReader.PADDING];

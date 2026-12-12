@@ -481,7 +481,7 @@ class H264RobustnessTest {
 
     @Test
     @DisplayName("slices without parameter sets are rejected as malformed")
-    void missingParameterSets() throws IOException {
+    void missingParameterSets() throws IOException, MediaException {
         var units = sources().findFirst().orElseThrow().units();
         var slices = units.stream().flatMap(List::stream).filter(nal -> (nal[0] & 0x1F) == 5 || (nal[0] & 0x1F) == 1).toList();
         var track = H264TestStreams.track(Optional.empty(), Optional.empty());

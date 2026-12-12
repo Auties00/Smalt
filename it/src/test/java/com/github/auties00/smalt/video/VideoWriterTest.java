@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
@@ -197,7 +198,7 @@ class VideoWriterTest {
 
     @Test
     @DisplayName("writes the orientation, color, language and a requested key frame")
-    void metadataAndKeyframes() throws IOException, InterruptedException {
+    void metadataAndKeyframes() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var options = VideoWriterOptions.of(WIDTH, HEIGHT, new Rational(24, 1)).toBuilder().codec(Codec.H264)
                 .noPeriodicKeyframes().orientation(Orientation.ROTATE_90).color(ColorInfo.BT709_LIMITED)
                 .language("deu").build();
@@ -261,7 +262,8 @@ class VideoWriterTest {
     class Rejects {
         @Test
         @DisplayName("timestamps that do not advance, bad durations and calls after finishing")
-        void misuse() throws IOException, InterruptedException {
+        void misuse() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var pictures = pictures(2);
             try (var writer = VideoWriter.open(MediaSink.memory(), OutputContainer.MATROSKA,
                     VideoWriterOptions.of(WIDTH, HEIGHT, new Rational(25, 1)).toBuilder().codec(Codec.VP8).build())) {
@@ -284,7 +286,8 @@ class VideoWriterTest {
 
         @Test
         @DisplayName("a profile without video or orientation, a muxer writer without a codec, and finishing with no size")
-        void invalidSetup() throws IOException, InterruptedException {
+        void invalidSetup() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             assertThrows(IllegalArgumentException.class, () -> VideoWriter.open(MediaSink.memory(), OutputContainer.OGG));
             assertThrows(IllegalArgumentException.class, () -> VideoWriter.open(MediaSink.memory(), OutputContainer.WEBM,
                     VideoWriterOptions.builder().codec(Codec.H264).build()));

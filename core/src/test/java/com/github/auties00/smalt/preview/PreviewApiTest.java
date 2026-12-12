@@ -36,7 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DisplayName("Preview additions")
 class PreviewApiTest {
     /** A one-second 8 kHz stereo WAVE file whose channels hold different ramps. */
-    static byte[] wav() throws IOException, InterruptedException {
+    static byte[] wav() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var frames = 8000;
         var data = ByteBuffer.allocate(frames * 4).order(ByteOrder.LITTLE_ENDIAN);
         for (var frame = 0; frame < frames; frame++) {
@@ -80,7 +81,7 @@ class PreviewApiTest {
     class Measure {
         @Test
         @DisplayName("equals a WaveformMeter fed the decoded source")
-        void source() throws IOException, InterruptedException {
+        void source() throws IOException, MediaException, InterruptedException {
             var data = wav();
             assertSameWaveform(Waveform.measure(MediaSource.of(data), WaveformOptions.defaults()),
                     Waveform.measure(MediaSource.of(data)));
@@ -97,7 +98,7 @@ class PreviewApiTest {
 
         @Test
         @DisplayName("opens and closes a file on disk")
-        void path(@TempDir Path directory) throws IOException, InterruptedException {
+        void path(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var data = wav();
             var file = file(directory, data);
             assertSameWaveform(Waveform.measure(MediaSource.of(data)), Waveform.measure(file));
@@ -145,7 +146,9 @@ class PreviewApiTest {
 
         @Test
         @DisplayName("Path overloads fail as the source overloads do on input without pictures")
-        void audioOnly(@TempDir Path directory) throws IOException, InterruptedException {
+        void audioOnly(@TempDir Path directory) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                InterruptedException {
             var data = wav();
             var file = file(directory, data);
             assertThrows(MediaException.Unsupported.class, () -> Thumbnails.at(MediaSource.of(data), 0));

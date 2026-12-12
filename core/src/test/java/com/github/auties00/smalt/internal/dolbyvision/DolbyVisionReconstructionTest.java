@@ -158,7 +158,7 @@ class DolbyVisionReconstructionTest {
         @ParameterizedTest(name = "{0}x{1}, {2} bits, denominator {3}")
         @MethodSource("com.github.auties00.smalt.internal.dolbyvision.DolbyVisionReconstructionTest#shapes")
         @DisplayName("equals the pseudo-code of clause 5.4 exactly")
-        void exact(int width, int height, int depth, int bits) {
+        void exact(int width, int height, int depth, int bits) throws MediaException.Malformed {
             var random = new SplittableRandom(width * 1009L + height * 31L + depth * 7L + bits);
             var composer = new DolbyVisionComposer();
             for (var round = 0; round < 4; round++) {
@@ -179,7 +179,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("gives the same samples with any thread count and when re-prepared")
-        void threads() {
+        void threads() throws MediaException.Malformed {
             var random = new SplittableRandom(17);
             var mapping = randomMapping(random, 23, true);
             var base = randomBase(random, 640, 360);
@@ -202,7 +202,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("maps with the identity to the base layer scaled to the output depth")
-        void identity() {
+        void identity() throws MediaException.Malformed {
             var identity = new DolbyVisionRpu.Piece(false, 1, new long[]{0, 1L << 23});
             var curve = new DolbyVisionRpu.Curve(new int[]{0, 1023}, new DolbyVisionRpu.Piece[]{identity});
             var mapping = new DolbyVisionRpu.Mapping(0, 23, false, new DolbyVisionRpu.Curve[]{curve, curve, curve});
@@ -220,7 +220,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("clamps a sample outside the pivots and takes the last piece at the last pivot")
-        void pivotClamp() {
+        void pivotClamp() throws MediaException.Malformed {
             var piece = new DolbyVisionRpu.Piece(false, 1, new long[]{0, 1L << 23});
             var curve = new DolbyVisionRpu.Curve(new int[]{100, 900}, new DolbyVisionRpu.Piece[]{piece});
             var mapping = new DolbyVisionRpu.Mapping(0, 23, false, new DolbyVisionRpu.Curve[]{curve, curve, curve});

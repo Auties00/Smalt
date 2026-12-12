@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -179,7 +180,7 @@ class Av1EncoderTwoPassTest {
 
     @Test
     @DisplayName("rejects statistics outside the good-quality usage and of another picture size")
-    void rejects() {
+    void rejects() throws MediaException.LimitExceeded {
         var pictures = video(4);
         var options = Av1EncoderOptions.ofBitrate(200_000).toBuilder().timeBase(TIME_BASE).build();
         var statistics = firstPass(pictures, options);

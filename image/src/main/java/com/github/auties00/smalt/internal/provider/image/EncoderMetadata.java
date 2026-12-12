@@ -30,11 +30,11 @@ final class EncoderMetadata {
      * @param tiff the block
      * @param thumbnail whether the thumbnail is kept
      */
-    static ExifData exif(byte[] tiff, boolean thumbnail) throws IOException, MediaException, InterruptedException {
+    static ExifData exif(byte[] tiff, boolean thumbnail) throws IOException, InterruptedException {
         try {
             var exif = ExifData.parse(tiff);
             return thumbnail ? exif : exif.withoutThumbnail();
-        } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
+        } catch (MediaException | EOFException exception) {
             return null;
         }
     }
@@ -64,8 +64,8 @@ final class EncoderMetadata {
      * @return the page options
      */
     static TiffEncoderOptions tiff(TiffEncoderOptions base, ImageEncoderOptions options,
-                                   EncodeMetadata.Prepared prepared) throws IOException, MediaException,
-            InterruptedException {
+                                   EncodeMetadata.Prepared prepared) throws IOException,
+            MediaException.Unsupported.Feature, InterruptedException {
         var builder = base.toBuilder();
         if (prepared.profile() != null) {
             builder.colorProfile(prepared.profile());

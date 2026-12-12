@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 import com.github.auties00.smalt.subtitle.SubtitleDecoder;
 import com.github.auties00.smalt.subtitle.SubtitleEncoder;
@@ -185,7 +186,7 @@ class StyledMarkupTest {
 
         @Test
         @DisplayName("give an event the bold, italic, color and alignment of its style when converted")
-        void resolved() {
+        void resolved() throws MediaException {
             var decoder = decoder(HEADER);
             var packet = event("0,0,Sign,,0,0,0,,Exit");
             var own = decoder.decode(packet);
@@ -203,7 +204,7 @@ class StyledMarkupTest {
 
         @Test
         @DisplayName("reset to another style with r and scale positions and sizes from the script resolution")
-        void resetAndScale() {
+        void resetAndScale() throws MediaException {
             var decoder = decoder(HEADER);
             var cue = decoder.decode(event(ass("0,0,Default,,0,0,0,,{~pos(960,540)~fs108}a{~rSign}b")),
                     SubtitleMarkup.ASS);
@@ -218,7 +219,7 @@ class StyledMarkupTest {
 
         @Test
         @DisplayName("read SSA styles: legacy alignment, decimal colors and the Marked field")
-        void ssa() {
+        void ssa() throws MediaException {
             var header = """
                     [Script Info]
                     ScriptType: v4.00

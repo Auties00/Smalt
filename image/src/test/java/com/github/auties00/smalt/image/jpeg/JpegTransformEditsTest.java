@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * bits; then the drop switch against {@code jpegtran} and the option rules.
  */
 class JpegTransformEditsTest {
-    private static JpegCoefficients coefficients(byte[] jpeg) {
+    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException {
         return new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT).decodeCoefficients();
     }
 
@@ -79,7 +79,7 @@ class JpegTransformEditsTest {
         return coefficients.frame().components().get(component).blocksHigh();
     }
 
-    private static byte[] transform(byte[] source, JpegTransformOptions options) throws IOException,
+    private static byte[] transform(byte[] source, JpegTransformOptions options) throws IOException, MediaException,
             InterruptedException {
         return JpegTransforms.transform(MediaSource.of(source), options);
     }
@@ -93,7 +93,7 @@ class JpegTransformEditsTest {
     class Extension {
         @Test
         @DisplayName("places the image at the MCU-aligned offset and leaves the added blocks and partial MCUs gray")
-        void gray() throws IOException, InterruptedException {
+        void gray() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(41, 29, ChromaFormat.YUV420, 0);
             var output = transform(source, jpegtran().crop(new Region(20, 17, 100, 60)).build());
             var info = JpegDecoder.probe(MediaSource.of(output));
@@ -120,7 +120,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a flat fill repeats the DC coefficient of the nearest image block of the row")
-        void flatFill() throws IOException, InterruptedException {
+        void flatFill() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(41, 29, ChromaFormat.YUV444, 0);
             var output = transform(source, jpegtran().crop(new Region(16, 0, 75, 29)).fill(JpegFill.FLAT).build());
             var in = coefficients(source);
@@ -144,7 +144,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a flat fill of an image narrower than one MCU repeats its first block's DC on both sides")
-        void flatNarrow() throws IOException, InterruptedException {
+        void flatNarrow() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(7, 9, ChromaFormat.MONOCHROME, 0);
             var output = transform(source, jpegtran().crop(new Region(16, 0, 40, 9)).fill(JpegFill.FLAT).build());
             var in = coefficients(source);
@@ -160,7 +160,7 @@ class JpegTransformEditsTest {
         @Test
         @Timeout(30)
         @DisplayName("a reflection of an image narrower than one MCU ends and leaves the added blocks gray")
-        void reflectNarrow() throws IOException, InterruptedException {
+        void reflectNarrow() throws IOException, MediaException, InterruptedException {
             // jpegtran loops forever here: it has no whole MCU column to reflect
             var source = JpegTransformsTest.encode(13, 20, ChromaFormat.YUV420, 0);
             var output = transform(source, jpegtran().crop(new Region(16, 0, 48, 20)).fill(JpegFill.REFLECT).build());
@@ -179,7 +179,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a reflection mirrors the image into the added columns on both sides")
-        void reflection() throws IOException, InterruptedException {
+        void reflection() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(41, 29, ChromaFormat.YUV444, 0);
             var output = transform(source, jpegtran().crop(new Region(40, 0, 160, 29)).fill(JpegFill.REFLECT)
                     .build());
@@ -199,7 +199,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("exact sizes keep the requested size from the MCU boundary left of and above the corner")
-        void exact() throws IOException, InterruptedException {
+        void exact() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0);
             var grown = JpegDecoder.probe(MediaSource.of(transform(source, jpegtran().crop(new Region(9, 5, 20, 18))
                     .build())));
@@ -221,7 +221,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("an extension under a transform, or that pushes the image past the edge, is rejected")
-        void rejects() throws IOException, InterruptedException {
+        void rejects() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(41, 29, ChromaFormat.YUV420, 0);
             assertThrows(IllegalArgumentException.class, () -> transform(source, jpegtran()
                     .crop(new Region(0, 0, 100, 60)).transform(Orientation.ROTATE_90).build()));
@@ -241,7 +241,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a 12-bit image extends with its precision and coefficients kept")
-        void twelveBit() throws IOException, InterruptedException {
+        void twelveBit() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.twelveBit("64x48-yuv444-baseline-q100.jpg");
             var output = transform(source, jpegtran().crop(new Region(8, 8, 80, 64)).fill(JpegFill.REFLECT).build());
             var in = coefficients(source);
@@ -261,7 +261,7 @@ class JpegTransformEditsTest {
     class Wipe {
         @Test
         @DisplayName("clears the MCUs covering the region to gray and keeps the rest")
-        void gray() throws IOException, InterruptedException {
+        void gray() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0);
             var output = JpegTransforms.wipe(MediaSource.of(source), new Region(9, 5, 20, 18));
             var in = coefficients(source);
@@ -280,7 +280,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a flat wipe takes the average DC of the blocks left and right of the region")
-        void flatFill() throws IOException, InterruptedException {
+        void flatFill() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV444, 0);
             var output = transform(source, jpegtran().wipe(new Region(16, 16, 16, 16)).fill(JpegFill.FLAT).build());
             var in = coefficients(source);
@@ -300,7 +300,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a reflecting wipe at the left edge mirrors the image right of it")
-        void reflection() throws IOException, InterruptedException {
+        void reflection() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV444, 0);
             var output = transform(source, jpegtran().wipe(new Region(0, 0, 16, 48)).fill(JpegFill.REFLECT).build());
             var in = coefficients(source);
@@ -321,7 +321,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a 12-bit image is wiped with its precision kept")
-        void twelveBit() throws IOException, InterruptedException {
+        void twelveBit() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.twelveBit("227x149-yuv420-arithmetic-rst3.jpg");
             var output = transform(source, jpegtran().wipe(new Region(100, 50, 30, 30)).arithmetic(true).build());
             var out = coefficients(output);
@@ -333,7 +333,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a wipe region outside the image is rejected")
-        void rejects() {
+        void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = JpegTransformsTest.encode(32, 32, ChromaFormat.YUV420, 0);
             assertThrows(IllegalArgumentException.class, () -> JpegTransforms.wipe(MediaSource.of(source),
                     new Region(30, 0, 8, 8)));
@@ -347,7 +347,7 @@ class JpegTransformEditsTest {
     class Drop {
         @Test
         @DisplayName("common quantization tables keep the exact values of both images")
-        void commonTables() throws IOException, InterruptedException {
+        void commonTables() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0, 88);
             var image = JpegTransformsTest.encode(40, 32, ChromaFormat.YUV420, 0, 50);
             var output = JpegTransforms.drop(MediaSource.of(source), MediaSource.of(image), 16, 16);
@@ -381,7 +381,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("requantization keeps the source's tables and rounds the dropped coefficients")
-        void requantize() throws IOException, InterruptedException {
+        void requantize() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV444, 0, 88);
             var image = JpegTransformsTest.encode(24, 24, ChromaFormat.YUV444, 0, 40);
             var output = transform(source, jpegtran().drop(image, 8, 16).requantizeDrop(true).build());
@@ -408,7 +408,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("the offset moves to the next MCU and only whole MCUs are copied, except at the edges")
-        void alignment() throws IOException, InterruptedException {
+        void alignment() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(61, 47, ChromaFormat.YUV420, 0);
             var image = JpegTransformsTest.encode(29, 15, ChromaFormat.YUV420, 0);
             var dropped = coefficients(image);
@@ -431,7 +431,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a gray image drops into a color one, its missing chroma filled with gray")
-        void grayIntoColor() throws IOException, InterruptedException {
+        void grayIntoColor() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0);
             var image = JpegTransformsTest.encode(32, 32, ChromaFormat.MONOCHROME, 0);
             var in = coefficients(source);
@@ -454,7 +454,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a color image drops into a gray one through its luma, and a 12-bit image into a 12-bit one")
-        void colorIntoGrayAndTwelveBit() throws IOException, InterruptedException {
+        void colorIntoGrayAndTwelveBit() throws IOException, MediaException, InterruptedException {
             var gray = JpegTransformsTest.encode(53, 37, ChromaFormat.MONOCHROME, 0);
             var color = JpegTransformsTest.encode(16, 16, ChromaFormat.YUV444, 0);
             var out = coefficients(transform(gray, jpegtran().drop(color, 8, 8).build()));
@@ -474,7 +474,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a zero quantizer of the drop image keeps the source's quantizer and zeroes those coefficients")
-        void zeroQuantizer() throws IOException, InterruptedException {
+        void zeroQuantizer() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0, 88);
             var image = JpegTransformsTest.encode(32, 32, ChromaFormat.YUV420, 0, 50);
             var dqt = 2;
@@ -505,7 +505,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("the limits bound the size of the drop image")
-        void limits() throws IOException, InterruptedException {
+        void limits() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0);
             var image = JpegTransformsTest.encode(32, 32, ChromaFormat.YUV420, 0, 60);
             // bytes after EOI are ignored by the decoder but still count as input
@@ -519,7 +519,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a drop that does not fit, is sampled differently or has another precision is rejected")
-        void rejects() throws IOException, InterruptedException {
+        void rejects() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0);
             var small = JpegTransformsTest.encode(24, 24, ChromaFormat.YUV420, 0);
             assertThrows(IllegalArgumentException.class, () -> transform(source, jpegtran().drop(small, 48, 0).build()));
@@ -592,7 +592,7 @@ class JpegTransformEditsTest {
     class RestartRows {
         @Test
         @DisplayName("set each scan's interval to that many rows of its own MCUs")
-        void perScan() throws IOException, InterruptedException {
+        void perScan() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(61, 47, ChromaFormat.YUV420, 0);
             var sequential = transform(source, jpegtran().restartRows(1).build());
             var intervals = scanIntervals(sequential);
@@ -612,7 +612,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("restart rows and restart intervals reset each other, and both decode to the same coefficients")
-        void reset() throws IOException, InterruptedException {
+        void reset() throws IOException, MediaException, InterruptedException {
             var options = JpegTransformOptions.builder().restartRows(3).restartInterval(7).build();
             assertEquals(7, options.restartInterval());
             assertEquals(0, options.restartRows());
@@ -640,7 +640,8 @@ class JpegTransformEditsTest {
     @Nested
     @DisplayName("arithmetic output")
     class Arithmetic {
-        static Stream<Arguments> sources() throws IOException {
+        static Stream<Arguments> sources() throws IOException, MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             return Stream.of(
                     Arguments.of("420", JpegTransformsTest.encode(61, 47, ChromaFormat.YUV420, 0)),
                     Arguments.of("gray", JpegTransformsTest.encode(53, 37, ChromaFormat.MONOCHROME, 3)),
@@ -652,7 +653,7 @@ class JpegTransformEditsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("sources")
         @DisplayName("codes the same coefficients with SOF9 or SOF10")
-        void lossless(String name, byte[] source) throws IOException, InterruptedException {
+        void lossless(String name, byte[] source) throws IOException, MediaException, InterruptedException {
             var in = coefficients(source);
             for (var progressive : List.of(false, true)) {
                 var output = transform(source, jpegtran().arithmetic(true).progressive(progressive).build());
@@ -669,7 +670,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("decodes to the pixels of the source")
-        void pixels() throws IOException, InterruptedException {
+        void pixels() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(61, 47, ChromaFormat.YUV420, 0);
             var output = transform(source, JpegTransformOptions.builder().arithmetic(true).build());
             var a = (YuvPicture) JpegDecoder.decode(MediaSource.of(source), ImageDecoderOptions.defaults()).picture();
@@ -680,7 +681,7 @@ class JpegTransformEditsTest {
         }
     }
 
-    static Stream<Arguments> drops() throws IOException, InterruptedException {
+    static Stream<Arguments> drops() throws IOException, MediaException, InterruptedException {
         var cases = new ArrayList<Arguments>();
         var q88 = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0, 88);
         var source422 = JpegTransformsTest.encode(75, 33, ChromaFormat.YUV422, 5, 88);
@@ -727,7 +728,8 @@ class JpegTransformEditsTest {
 
     // jpegtran cannot read a gray drop image in the MCU rows of a vertically subsampled image, which Smalt can
     // (Drop.grayIntoColor checks the result): for such a drop, runs Smalt and returns true
-    static boolean jpegtranCannotDrop(byte[] source, List<String> switches) throws IOException, InterruptedException {
+    static boolean jpegtranCannotDrop(byte[] source, List<String> switches) throws IOException, MediaException,
+            InterruptedException {
         var at = switches.indexOf("-drop");
         if (at < 0) {
             return false;
@@ -752,7 +754,8 @@ class JpegTransformEditsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegTransformEditsTest#drops")
         @DisplayName("writes the same bytes as jpegtran")
-        void identical(String name, byte[] source, List<String> switches) throws IOException, InterruptedException {
+        void identical(String name, byte[] source, List<String> switches) throws IOException, MediaException,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.JPEGTRAN);
             byte[] expected;
             try {
@@ -761,7 +764,7 @@ class JpegTransformEditsTest {
                 if (jpegtranCannotDrop(source, switches)) {
                     return;
                 }
-                var thrown = assertThrows(RuntimeException.class,
+                var thrown = assertThrows(Exception.class,
                         () -> JpegTransforms.transform(MediaSource.of(source), JpegtranSwitches.options(switches)));
                 assertTrue(thrown instanceof MediaException || thrown instanceof IllegalArgumentException, thrown.toString());
                 return;
@@ -804,7 +807,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("auto-orientation wipes, drops and extends an upright image and rejects them for a turned one")
-        void autoOrient() throws IOException, InterruptedException {
+        void autoOrient() throws IOException, MediaException, InterruptedException {
             var image = JpegTransformsTest.encode(32, 16, ChromaFormat.YUV420, 0, 60);
             var wipe = JpegTransformOptions.builder().wipe(new Region(0, 0, 16, 16)).build();
             var drop = JpegTransformOptions.builder().drop(image, 16, 16).build();
@@ -864,7 +867,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("the conveniences transform under the defaults")
-        void conveniences() throws IOException, InterruptedException {
+        void conveniences() throws IOException, MediaException, InterruptedException {
             var source = JpegTransformsTest.encode(64, 48, ChromaFormat.YUV420, 0);
             var image = JpegTransformsTest.encode(32, 32, ChromaFormat.YUV420, 0, 60);
             var region = new Region(3, 4, 30, 20);
@@ -882,7 +885,7 @@ class JpegTransformEditsTest {
     class Robustness {
         @Test
         @DisplayName("mutated sources and drop images fail only with media or argument exceptions")
-        void mutations() throws IOException, InterruptedException {
+        void mutations() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var base = JpegTransformsTest.encode(48, 40, ChromaFormat.YUV420, 2);
             var image = JpegTransformsTest.encode(24, 24, ChromaFormat.YUV420, 0, 50);
             var random = new Random(41);

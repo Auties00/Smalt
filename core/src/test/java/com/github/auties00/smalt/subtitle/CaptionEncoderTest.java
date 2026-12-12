@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -49,7 +50,8 @@ class CaptionEncoderTest {
         return packets;
     }
 
-    static List<SubtitleCue> decode(DataTrack track, CaptionService service, List<Packet> packets) {
+    static List<SubtitleCue> decode(DataTrack track, CaptionService service, List<Packet> packets)
+            throws MediaException {
         var decoder = new SubtitleDecoder(track, service);
         var cues = new ArrayList<SubtitleCue>();
         for (var packet : packets) {
@@ -99,7 +101,7 @@ class CaptionEncoderTest {
         @ParameterizedTest(name = "CC{0}")
         @ValueSource(ints = {1, 2, 3, 4})
         @DisplayName("pop-on captions read back with their text, styles, placement and times")
-        void popOn(int channel) {
+        void popOn(int channel) throws MediaException {
             var track = CaptionEncoder.track(Codec.CEA_608, 1, NTSC);
             var encoder = CaptionEncoder.builder(track, NTSC).services(List.of(CaptionService.cea608(channel)))
                     .build();
@@ -109,7 +111,7 @@ class CaptionEncoderTest {
 
         @Test
         @DisplayName("roll-up captions read back a line at a time, each line committed by the next carriage return")
-        void rollUp() {
+        void rollUp() throws MediaException {
             var track = CaptionEncoder.track(Codec.CEA_608, 1, NTSC);
             var encoder = CaptionEncoder.builder(track, NTSC).style(CaptionEncoder.Style.ROLL_UP).rollUpRows(2)
                     .build();
@@ -130,7 +132,7 @@ class CaptionEncoderTest {
 
         @Test
         @DisplayName("paint-on captions erase the screen and paint each caption")
-        void paintOn() {
+        void paintOn() throws MediaException {
             var track = CaptionEncoder.track(Codec.CEA_608, 1, NTSC);
             var encoder = CaptionEncoder.builder(track, NTSC).style(CaptionEncoder.Style.PAINT_ON).build();
             var cues = List.of(SubtitleCue.of(1_000_000, 3_000_000, "Paint one"),
@@ -142,7 +144,7 @@ class CaptionEncoderTest {
 
         @Test
         @DisplayName("wraps a long line at spaces to 32 columns")
-        void wrap() {
+        void wrap() throws MediaException {
             var track = CaptionEncoder.track(Codec.CEA_608, 1, NTSC);
             var encoder = CaptionEncoder.builder(track, NTSC).build();
             var text = "This caption is far too long to fit on one row of thirty-two columns";
@@ -159,7 +161,7 @@ class CaptionEncoderTest {
 
         @Test
         @DisplayName("carries a caption channel and a text channel of the same field side by side")
-        void textChannel() {
+        void textChannel() throws MediaException {
             var track = CaptionEncoder.track(Codec.CEA_608, 1, NTSC);
             var encoder = CaptionEncoder.builder(track, NTSC).services(List.of(CaptionService.cea608(1),
                     CaptionService.cea608Text(1), CaptionService.cea608(3), CaptionService.cea608Text(4))).build();
@@ -179,7 +181,7 @@ class CaptionEncoderTest {
         @Test
         @DisplayName("sends one pair per field and frame at 29.97 Hz, one or two at 23.976 Hz, one every other "
                 + "frame at 59.94 Hz")
-        void rates() {
+        void rates() throws MediaException {
             for (var rate : List.of(NTSC, new Rational(24000, 1001), new Rational(60000, 1001), new Rational(25, 1))) {
                 var track = CaptionEncoder.track(Codec.CEA_608, 1, rate);
                 var packets = encode(CaptionEncoder.builder(track, rate).build(),
@@ -203,7 +205,7 @@ class CaptionEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(CaptionEncoder.Style.class)
         @DisplayName("captions of two services and CC1 read back from the same frames")
-        void services(CaptionEncoder.Style style) {
+        void services(CaptionEncoder.Style style) throws MediaException {
             var track = CaptionEncoder.track(Codec.CEA_708, 1, NTSC);
             var encoder = CaptionEncoder.builder(track, NTSC).style(style).services(List.of(
                     CaptionService.cea608(1), CaptionService.cea708(1), CaptionService.cea708(9))).build();
@@ -226,7 +228,7 @@ class CaptionEncoderTest {
 
         @Test
         @DisplayName("keeps the styles, colors, characters and alignment of pop-on captions")
-        void styles() {
+        void styles() throws MediaException {
             var track = CaptionEncoder.track(Codec.CEA_708, 1, NTSC);
             var encoder = CaptionEncoder.builder(track, NTSC).services(List.of(CaptionService.cea708(2))).build();
             var cues = List.of(
@@ -243,7 +245,7 @@ class CaptionEncoderTest {
         @ParameterizedTest(name = "{0} Hz")
         @ValueSource(strings = {"30000/1001", "24000/1001", "60000/1001", "25/1", "50/1", "24/1"})
         @DisplayName("fills each frame with cc_count constructs: CEA-608 first, then DTVCC packets in sequence")
-        void constructs(String rateText) {
+        void constructs(String rateText) throws MediaException {
             var parts = rateText.split("/");
             var rate = new Rational(Long.parseLong(parts[0]), Long.parseLong(parts[1]));
             var track = CaptionEncoder.track(Codec.CEA_708, 1, rate);
@@ -304,7 +306,7 @@ class CaptionEncoderTest {
     class ExtendedData {
         @Test
         @DisplayName("sends XDS packets in field 2 next to CC3 captions, both read back")
-        void xds() {
+        void xds() throws MediaException {
             var track = CaptionEncoder.track(Codec.CEA_708, 1, NTSC);
             var encoder = CaptionEncoder.builder(track, NTSC).services(List.of(CaptionService.cea608(3))).build();
             var sent = List.of(XdsPacket.programName("Night of the Living Dead"),

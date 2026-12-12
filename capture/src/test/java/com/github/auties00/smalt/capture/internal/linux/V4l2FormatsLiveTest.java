@@ -3,7 +3,9 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Pictures;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -218,7 +220,7 @@ class V4l2FormatsLiveTest {
     /**
      * Lists the formats of a node this backend converts, through the node's own buffer type.
      */
-    private static List<V4l2PixelFormat> formats(String path) {
+    private static List<V4l2PixelFormat> formats(String path) throws CaptureException {
         var posix = new Posix();
         var fd = posix.open(path, Posix.O_RDWR | Posix.O_NONBLOCK | Posix.O_CLOEXEC);
         assertTrue(fd >= 0, path);
@@ -233,7 +235,8 @@ class V4l2FormatsLiveTest {
     /**
      * Captures the fifth frame of a camera in a pixel format and field order and copies it.
      */
-    private static YuvPicture capture(CaptureDevice.Camera camera, V4l2PixelFormat format, int field) throws InterruptedException {
+    private static YuvPicture capture(CaptureDevice.Camera camera, V4l2PixelFormat format, int field)
+            throws CaptureException, InterruptedException {
         return capture(camera, null, format, field);
     }
 
@@ -241,7 +244,7 @@ class V4l2FormatsLiveTest {
      * Captures the fifth frame of a camera in a mode, pixel format and field order and copies it.
      */
     private static YuvPicture capture(CaptureDevice.Camera camera, CaptureMode mode, V4l2PixelFormat format, int field)
-            throws InterruptedException {
+            throws CaptureException, InterruptedException {
         try (var session = V4l2CameraSession.open(camera, mode, format, field)) {
             YuvPicture last = null;
             for (var frame = 0; frame < 5; frame++) {
@@ -258,7 +261,8 @@ class V4l2FormatsLiveTest {
     /**
      * Converts a picture to R'G'B'.
      */
-    private static RgbaPicture rgba(YuvPicture picture) {
+    private static RgbaPicture rgba(YuvPicture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return ImageOps.toRgba(picture);
     }
 

@@ -22,7 +22,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * Every outcome must be a decoded picture or a {@link MediaException}, within a time bound.
  */
 class TiffRobustnessTest {
-    private static List<byte[]> seeds() throws IOException, InterruptedException {
+    private static List<byte[]> seeds() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var seeds = new ArrayList<byte[]>();
         var rgb = TiffEncoderTest.picture(37, 23, true, false, 1);
         seeds.add(TiffEncoder.encode(rgb, TiffEncoderOptions.defaults()));
@@ -52,7 +53,8 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("mutated files decode or raise MediaException, quickly")
-    void mutations() throws IOException, InterruptedException {
+    void mutations() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var seeds = seeds();
         var stats = assertTimeoutPreemptively(Duration.ofSeconds(RasterTesting.mutationSeconds() * 3), () ->
                 RasterTesting.mutate(seeds, RasterTesting.mutationsPerSeed(150), 0x7171F, source -> {
@@ -71,7 +73,8 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("truncation at every byte of a small file raises only MediaException")
-    void truncation() throws IOException, InterruptedException {
+    void truncation() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var file = TiffEncoder.encode(TiffEncoderTest.picture(9, 7, true, false, 3), TiffEncoderOptions.defaults());
         for (var length = 0; length < file.length; length++) {
             var cut = java.util.Arrays.copyOf(file, length);
@@ -85,7 +88,8 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("limits are checked before allocating")
-    void limits() throws IOException, InterruptedException {
+    void limits() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var file = TiffEncoder.encode(TiffEncoderTest.picture(64, 64, false, false, 4), TiffEncoderOptions.defaults());
         var tight = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(1000).build()).build();
         assertThrows(MediaException.LimitExceeded.class, () -> TiffDecoder.decode(MediaSource.of(file), tight));
@@ -121,7 +125,7 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("missing strips leave transparent pixels and report alpha")
-    void missingStrips() throws IOException, InterruptedException {
+    void missingStrips() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var file = TiffEncoder.encode(TiffEncoderTest.picture(8, 8, false, false, 6), TiffEncoderOptions.uncompressed()
                 .toBuilder().strips(4).build());
         // zero the second strip offset: StripOffsets is LONG[2], stored out of line
@@ -149,7 +153,7 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("unsupported compressions and photometrics name the feature")
-    void unsupported() throws IOException, InterruptedException {
+    void unsupported() throws IOException, MediaException, InterruptedException {
         var base = TiffFiles.of(4, 4, 3, 8).data(new byte[48]);
         var pixarFilm = base.tag(259, 32908).bytes();
         var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> TiffDecoder.decode(MediaSource.of(pixarFilm)));

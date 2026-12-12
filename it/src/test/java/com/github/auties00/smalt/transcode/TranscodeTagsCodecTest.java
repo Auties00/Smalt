@@ -2,6 +2,7 @@ package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -70,7 +71,7 @@ class TranscodeTagsCodecTest {
     }
 
     private static byte[] tagged(String extension, List<String> input, List<String> codec) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var output = new java.util.ArrayList<>(List.of("-map_metadata", "-1"));
         output.addAll(codec);
         return TagEditor.write(Fixtures.read(Fixtures.ffmpeg(extension, input, output)), sample(),

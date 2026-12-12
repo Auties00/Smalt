@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -80,7 +81,7 @@ class Vp8KeyFrameEncoderParallelTest {
     @ParameterizedTest(name = "m{0} {1}")
     @MethodSource("modes")
     @DisplayName("automatic filtering, passes and PSNR targets do not depend on the thread count")
-    void sameOutputModes(int method, Vp8KeyFrameSettings settings) {
+    void sameOutputModes(int method, Vp8KeyFrameSettings settings) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             var picture = picture(1001, 777, method * 17L);
             var single = new Vp8KeyFrameEncoder(picture, settings);
@@ -93,7 +94,8 @@ class Vp8KeyFrameEncoderParallelTest {
     @ParameterizedTest(name = "{0}x{1} q{2} m{3} segments {4} partitions {5} filter {6}")
     @MethodSource("cases")
     @DisplayName("the bytes and the reconstruction do not depend on the thread count")
-    void sameOutput(int width, int height, int quality, int method, int segments, int partitions, int filter) {
+    void sameOutput(int width, int height, int quality, int method, int segments, int partitions, int filter)
+            throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             var picture = picture(width, height, quality * 31L + method);
             var settings = new Vp8KeyFrameSettings(quality, method, segments, filter, 0, partitions, 50);

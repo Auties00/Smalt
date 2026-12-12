@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -103,7 +104,7 @@ class JpegLargeEncodeTest {
     })
     @DisplayName("large pictures match cjpeg byte for byte")
     void matchesCjpeg(int width, int height, ChromaFormat format, int quality, boolean optimize, int restart)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var cjpeg = cjpeg();
         Oracle.assume(Oracle.Tool.CJPEG);
         var picture = photoLike(width, height);
@@ -114,7 +115,7 @@ class JpegLargeEncodeTest {
 
     @Test
     @DisplayName("repeated encodes of a large planar picture are identical whatever the thread schedule")
-    void deterministic() {
+    void deterministic() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var planar = ImageOps.toYuv(photoLike(2016, 1512), ChromaFormat.YUV420, ColorInfo.JPEG);
         var first = JpegEncoder.encode(planar, JpegEncoderOptions.ofQuality(92));
         for (var i = 0; i < 5; i++) {

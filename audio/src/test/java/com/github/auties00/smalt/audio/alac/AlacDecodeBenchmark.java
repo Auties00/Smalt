@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.alac;
 
 import com.github.auties00.smalt.audio.flac.FlacConformanceCorpus;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -37,7 +38,7 @@ public class AlacDecodeBenchmark {
     private List<Packet> packets;
 
     @Setup
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         var source = clip.equals("music16") ? FlacConformanceCorpus.vector("subset", "53") : FlacConformanceCorpus.vector("subset", "30");
         var format = clip.equals("music16") ? List.of("-c:a", "alac", "-sample_fmt", "s16p")
                 : List.of("-c:a", "alac", "-sample_fmt", "s32p", "-bits_per_raw_sample", "24");

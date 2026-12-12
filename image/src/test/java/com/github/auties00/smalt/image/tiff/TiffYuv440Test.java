@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -35,7 +36,8 @@ class TiffYuv440Test {
 
     @Test
     @DisplayName("a 4:4:0 picture codes as its 4:2:2 conversion")
-    void converted() throws IOException, InterruptedException {
+    void converted() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
+            InterruptedException {
         var width = 23;
         var height = 17;
         var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV440, false, ColorInfo.JPEG);
@@ -53,7 +55,8 @@ class TiffYuv440Test {
         assertArrayEquals(pixels(reference), pixels(direct));
     }
 
-    private static byte[] pixels(byte[] tiff) throws IOException, InterruptedException {
+    private static byte[] pixels(byte[] tiff) throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         var decoded = ImageOps.toRgba(TiffDecoder.decode(MediaSource.of(tiff)).picture());
         return Arrays.copyOf(((RgbaPicture) decoded).pixels(), decoded.width() * decoded.height() * 4);
     }

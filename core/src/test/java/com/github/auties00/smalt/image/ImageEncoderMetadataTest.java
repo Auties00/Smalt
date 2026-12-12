@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import org.junit.jupiter.api.DisplayName;
@@ -61,7 +62,7 @@ class ImageEncoderMetadataTest {
 
     @Test
     @DisplayName("resets every metadata setting with its named reset and compares by value")
-    void resets() {
+    void resets() throws MediaException {
         var set = ImageEncoderOptions.builder().colorProfile(ColorProfile.displayP3()).exif(TIFF)
                 .xmp(XmpPacket.empty().with(XmpPacket.DC, "format", "image/png")).orientation(Orientation.ROTATE_90)
                 .quality(80).build();

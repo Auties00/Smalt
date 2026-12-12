@@ -805,7 +805,7 @@ class FileFormatConformanceTest {
     }
 
     /** Demuxes until the first sample past the end of the file, which must fail as malformed. */
-    private static void truncated(Path file) throws IOException, InterruptedException {
+    private static void truncated(Path file) throws IOException, MediaException, InterruptedException {
         var probe = ContainerProbe.probe(file);
         var delivered = new ArrayList<Packet>();
         List<Track> tracks;

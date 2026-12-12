@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.opus;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.testkit.audio.TargetBitrate;
 import org.junit.jupiter.api.DisplayName;
@@ -31,7 +32,7 @@ class OpusTargetBitrateTest {
 
     @Test
     @DisplayName("takes the target as the explicit bitrate and rejects one that is not a positive int")
-    void bounds() {
+    void bounds() throws MediaException.Unsupported {
         try (var encoder = new OpusEncoder(OpusEncoderOptions.forVoip(16000, 1))) {
             encoder.setTargetBitrate(12000);
             assertEquals(12000, encoder.bitrate());

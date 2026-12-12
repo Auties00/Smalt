@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.internal.SphericalBoxes;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -50,7 +51,7 @@ class SphericalVideoContainersTest {
     private static final SphericalVideo MESH = new SphericalVideo(SphericalVideo.Mesh.of(new byte[]{1, 2, 3, 4, 5, 6, 7}),
             0, 12.5, -0.25, "");
 
-    private static ContainerProbe.Demuxed source() throws IOException, InterruptedException {
+    private static ContainerProbe.Demuxed source() throws IOException, MediaException, InterruptedException {
         return MuxSupport.demux(Fixtures.read(Fixtures.testVideo("mkv", 64, 48, 1, List.of("-c:v", "mpeg4", "-an"))));
     }
 

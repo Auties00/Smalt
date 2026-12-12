@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.packaging;
 
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.internal.SegmentSource;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Packet;
@@ -39,14 +40,14 @@ class PackagerTrickPlayTest {
         return Presentations.video("320x240", "400k", 15);
     }
 
-    private static PackagingResult pack(Path directory, PackagingOptions preset) throws IOException,
+    private static PackagingResult pack(Path directory, PackagingOptions preset) throws IOException, MediaException,
             InterruptedException {
         return Presentations.pack(directory, preset.toBuilder().segmentMicros(2_000_000).trickPlay(true).build(),
                 List.of(new Input(input(), builder -> builder.name("main"))));
     }
 
     /** Returns the key frames of the input's video. */
-    private static Presentations.Stream keyFrames() throws IOException, InterruptedException {
+    private static Presentations.Stream keyFrames() throws IOException, MediaException, InterruptedException {
         var video = Presentations.source(input(), TrackKind.VIDEO);
         return new Presentations.Stream(video.track(), video.packets().stream().filter(Packet::keyframe).toList());
     }
@@ -56,7 +57,7 @@ class PackagerTrickPlayTest {
     class IFrames {
         @Test
         @DisplayName("address every key frame of the transport stream segments, behind the program tables")
-        void transportStream() throws IOException, InterruptedException {
+        void transportStream() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("trick-ts");
             var result = pack(directory, PackagingOptions.hls());
             var master = directory.resolve(result.masterPlaylist().orElseThrow());
@@ -89,7 +90,7 @@ class PackagerTrickPlayTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"segments", "byte-ranges", "indexed"})
         @DisplayName("address the key frame that starts each CMAF segment, from its movie fragment to its end")
-        void cmaf(String layout) throws IOException, InterruptedException {
+        void cmaf(String layout) throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("trick-cmaf-" + layout);
             var preset = switch (layout) {
                 case "segments" -> PackagingOptions.hlsCmaf();
@@ -127,7 +128,7 @@ class PackagerTrickPlayTest {
 
         @Test
         @DisplayName("read a key frame whose track fragment has a base data offset and first-sample and sample flags")
-        void foreignFragment() throws IOException, InterruptedException {
+        void foreignFragment() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("trick-cmaf-foreign");
             pack(directory, PackagingOptions.hlsCmaf());
             var playlist = Presentations.text(directory.resolve("main_video_iframes.m3u8"));
@@ -225,7 +226,7 @@ class PackagerTrickPlayTest {
 
         @Test
         @DisplayName("reject a key frame range whose decode time box is cut short")
-        void truncatedFragment() throws IOException, InterruptedException {
+        void truncatedFragment() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("trick-cmaf-truncated");
             pack(directory, PackagingOptions.hlsCmaf());
             var init = Presentations.read(directory.resolve("main_video_init.mp4"));
@@ -256,7 +257,7 @@ class PackagerTrickPlayTest {
     class TrickMode {
         @Test
         @DisplayName("hold every key frame, each lasting until the next, and name the video adaptation set")
-        void adaptationSet() throws IOException, InterruptedException {
+        void adaptationSet() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var directory = Presentations.directory("trick-dash");
             var result = pack(directory, PackagingOptions.cmaf());
             var manifest = directory.resolve(result.manifest().orElseThrow());
@@ -296,8 +297,8 @@ class PackagerTrickPlayTest {
     }
 
     /** Reads the key frame of one I-frame byte range of a file behind an initialization section. */
-    private static Packet keyFrame(byte[] init, byte[] file, int offset, int length) throws IOException,
-            InterruptedException {
+    private static Packet keyFrame(byte[] init, byte[] file, int offset, int length) throws IOException, MediaException,
+            MediaException.Malformed, InterruptedException {
         var files = java.util.Map.of("init.mp4", init, "segment.m4s", file);
         DataReferenceResolver resolver = reference -> java.util.Optional.ofNullable(files.get(reference.location()))
                 .map(com.github.auties00.smalt.io.MediaSource::of);
@@ -354,7 +355,7 @@ class PackagerTrickPlayTest {
 
     /** Reads an I-frame playlist back and compares its video with the expected key frames. */
     private static void assertReadBack(Path playlist, Presentations.Stream expected, boolean sameBytes)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         try (var demuxer = Presentations.hls(playlist)) {
             var video = Presentations.streams(demuxer).stream().filter(stream -> stream.track().kind() == TrackKind.VIDEO)
                     .findFirst().orElseThrow();

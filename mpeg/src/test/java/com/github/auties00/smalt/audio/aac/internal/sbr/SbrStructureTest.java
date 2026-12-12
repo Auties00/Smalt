@@ -103,7 +103,7 @@ class SbrStructureTest {
     class Grid {
         @Test
         @DisplayName("splits a FIXFIX frame into equal envelopes with two noise floors")
-        void fixFix() {
+        void fixFix() throws MediaException.Malformed {
             var data = new SbrFrameData();
             data.readGrid(reader(0, 2, 2, 2, 1, 1), 16);
             assertEquals(4, data.envelopes);
@@ -116,7 +116,7 @@ class SbrStructureTest {
 
         @Test
         @DisplayName("resolves the leading and trailing borders and the transient of a VARVAR frame")
-        void varVar() {
+        void varVar() throws MediaException.Malformed {
             // bs_var_bord_0 3, bs_var_bord_1 0, two leading and one trailing relative border,
             // pointer 2 of 3 bits, resolutions 0 0 1 0
             var data = new SbrFrameData();

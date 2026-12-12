@@ -454,15 +454,11 @@ final class TiffFile implements ImageFile {
      */
     private IptcData iptc() {
         var bytes = owned(IPTC);
-        try {
-            if (bytes != null) {
-                return IptcData.parse(bytes);
-            }
-            var resources = photoshopResources();
-            return resources.isEmpty() ? null : PhotoshopResources.iptc(resources);
-        } catch (MediaException.Malformed exception) {
-            return null;
+        if (bytes != null) {
+            return IptcData.parse(bytes);
         }
+        var resources = photoshopResources();
+        return resources.isEmpty() ? null : PhotoshopResources.iptc(resources);
     }
 
     /**

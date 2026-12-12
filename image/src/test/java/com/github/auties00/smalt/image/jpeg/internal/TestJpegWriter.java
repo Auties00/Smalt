@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -166,7 +167,7 @@ final class TestJpegWriter {
     /**
      * Writes a sequential stream whose scans cover the given components, in order.
      */
-    byte[] sequential(int[]... scans) {
+    byte[] sequential(int[]... scans) throws MediaException.Malformed {
         var list = new ArrayList<Scan>();
         for (var scan : scans) {
             list.add(new Scan(scan, 0, 63, 0, 0));
@@ -177,11 +178,11 @@ final class TestJpegWriter {
     /**
      * Writes a progressive stream with the given script.
      */
-    byte[] progressive(List<Scan> script) {
+    byte[] progressive(List<Scan> script) throws MediaException.Malformed {
         return write(script, true);
     }
 
-    private byte[] write(List<Scan> scans, boolean progressive) {
+    private byte[] write(List<Scan> scans, boolean progressive) throws MediaException.Malformed {
         var out = new JpegBitWriter(4096);
         out.writeMarker(0xD8);
         if (jfif) {
@@ -246,7 +247,8 @@ final class TestJpegWriter {
         return component == 0 ? 0 : 1;
     }
 
-    private void writeScan(JpegBitWriter out, Scan scan, boolean progressive, boolean first) {
+    private void writeScan(JpegBitWriter out, Scan scan, boolean progressive, boolean first)
+            throws MediaException.Malformed {
         var dcCounts = new long[2][256];
         var acCounts = new long[2][256];
         var gather = new ScanCoder(this, scan, progressive, null, null, null, dcCounts, acCounts);

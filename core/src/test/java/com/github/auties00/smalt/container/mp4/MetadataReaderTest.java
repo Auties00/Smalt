@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.io.FourCc;
 import com.github.auties00.smalt.metadata.StandardTag;
@@ -66,7 +67,7 @@ class MetadataReaderTest {
 
     @Test
     @DisplayName("read keyed metadata numbers of every fixed width and leave binary items out")
-    void keyedTypes() {
+    void keyedTypes() throws MediaException.Malformed {
         var names = new String[]{"com.example.binary", "com.example.u8", "com.example.s16", "com.example.u32",
                 "com.example.s64", "com.example.text"};
         var keys = new ByteArrayOutputStream();
@@ -92,7 +93,7 @@ class MetadataReaderTest {
 
     @Test
     @DisplayName("read the coordinates of a 3GPP location box as the location unless a QuickTime atom gives one")
-    void loci() {
+    void loci() throws MediaException.Malformed {
         var loci = box("loci", HexFormat.of().parseHex("0000000055c40000ffffc000000080000000000065617274680000"));
         var tags = new HashMap<String, String>();
         new MetadataReader(tags).readUserData(BoxCursor.of(loci, FourCc.of("udta")));

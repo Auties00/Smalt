@@ -81,7 +81,7 @@ class HeicUncompressedTest {
     class Stills {
         @Test
         @DisplayName("an RGB item decodes to identity-matrix 4:4:4 planes holding its samples")
-        void rgb() throws IOException, InterruptedException {
+        void rgb() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             var random = new Random(1);
             var data = new byte[24 * 10 * 3];
             random.nextBytes(data);
@@ -101,7 +101,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("an RGBA item carries its own alpha plane, and its color properties keep the identity matrix")
-        void rgba() throws IOException, InterruptedException {
+        void rgba() throws IOException, MediaException, InterruptedException {
             var data = HeicUncompressedTest.rgba(new Random(2), 16, 8);
             var builder = unif();
             builder.primary(builder.item("unci", data, plain(HeifBuilder.ispe(16, 8)), essential(profile("rgba")),
@@ -119,7 +119,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("a 10-bit 4:2:0 item keeps its depth, and reduces to the 8-bit decode")
-        void deep() throws IOException, InterruptedException {
+        void deep() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             var random = new Random(3);
             var width = 12;
             var height = 6;
@@ -157,7 +157,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("a grid of RGBA tiles carries the alpha of each tile")
-        void grid() throws IOException, InterruptedException {
+        void grid() throws IOException, MediaException, InterruptedException {
             var random = new Random(4);
             var builder = unif();
             var ids = new int[4];
@@ -185,7 +185,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("a grid mixing RGBA and RGB tiles is opaque over the RGB tiles")
-        void mixedGrid() throws IOException, InterruptedException {
+        void mixedGrid() throws IOException, MediaException, InterruptedException {
             var random = new Random(6);
             var builder = unif();
             var ids = new int[4];
@@ -217,7 +217,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("an uncompressed monochrome alpha item gives the alpha plane of an RGB item")
-        void alphaItem() throws IOException, InterruptedException {
+        void alphaItem() throws IOException, MediaException, InterruptedException {
             var random = new Random(5);
             var color = new byte[8 * 4 * 3];
             random.nextBytes(color);

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.mpeg;
 
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -131,7 +132,7 @@ class SampleAspectSignalingTest {
         return picture;
     }
 
-    static Optional<Rational> declared(byte[] stream) throws IOException, InterruptedException {
+    static Optional<Rational> declared(byte[] stream) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(stream); var demuxer = Containers.openDemuxer(source)) {
             return ((VideoTrack) demuxer.tracks().getFirst()).sampleAspectRatio();
         }
@@ -152,7 +153,7 @@ class SampleAspectSignalingTest {
         }
     }
 
-    static Optional<Rational> declared(Path file) throws IOException, InterruptedException {
+    static Optional<Rational> declared(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             return demuxer.tracks().stream().filter(VideoTrack.class::isInstance).map(VideoTrack.class::cast)
                     .findFirst().orElseThrow().sampleAspectRatio();

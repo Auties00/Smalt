@@ -67,7 +67,7 @@ class H264SyntaxTest {
 
         @Test
         @DisplayName("decodes ue(v), se(v) and te(v) codes")
-        void expGolomb() {
+        void expGolomb() throws MediaException.Malformed {
             var random = new Random(2);
             var unsigned = new long[3000];
             var signed = new long[3000];
@@ -196,7 +196,7 @@ class H264SyntaxTest {
 
         @Test
         @DisplayName("parses dimensions, cropping, picture order and VUI fields")
-        void sps() {
+        void sps() throws MediaException.Malformed {
             var rbsp = vuiSps();
             var sps = H264Sps.parse(Arrays.copyOf(rbsp, rbsp.length + H264BitReader.PADDING), 0, rbsp.length);
             assertEquals(100, sps.profileIdc);
@@ -241,7 +241,7 @@ class H264SyntaxTest {
 
         @Test
         @DisplayName("parses a PPS against its SPS and rejects a mismatched one")
-        void pps() {
+        void pps() throws MediaException.Malformed {
             var spsPayload = payload(H264BitWriter.sps(100, 4, 3, 1));
             var sps = H264Sps.parse(spsPayload, 0, spsPayload.length - H264BitReader.PADDING);
             var ppsPayload = payload(H264BitWriter.pps());
@@ -256,7 +256,7 @@ class H264SyntaxTest {
 
         @Test
         @DisplayName("parses an avcC record and rejects length size 3 and truncation")
-        void avcC() {
+        void avcC() throws MediaException.Malformed {
             var sps = H264BitWriter.sps(100, 4, 3, 1);
             var pps = H264BitWriter.pps();
             var record = new java.io.ByteArrayOutputStream();
@@ -282,7 +282,8 @@ class H264SyntaxTest {
         private static final int[] DEFAULT_4X4_INTRA = {6, 13, 13, 20, 20, 20, 28, 28, 28, 28, 32, 32, 32, 37, 37, 42};
         private static final int[] DEFAULT_4X4_INTER = {10, 14, 14, 20, 20, 20, 24, 24, 24, 24, 27, 27, 27, 30, 30, 34};
 
-        private static int[][] parse(H264BitWriter writer, int count, int[][] fallback4, int[][] fallback8, int[][] out8) {
+        private static int[][] parse(H264BitWriter writer, int count, int[][] fallback4, int[][] fallback8, int[][] out8)
+                throws MediaException.Malformed {
             var out4 = new int[6][16];
             H264ScalingLists.parse(reader(writer.bytes()), count, fallback4, fallback8, out4, out8);
             return out4;
@@ -298,7 +299,7 @@ class H264SyntaxTest {
 
         @Test
         @DisplayName("absent SPS lists fall back to the defaults and the previous list (rule A)")
-        void fallbackA() {
+        void fallbackA() throws MediaException.Malformed {
             var writer = new H264BitWriter();
             for (var i = 0; i < 8; i++) {
                 writer.bit(0);
@@ -316,7 +317,7 @@ class H264SyntaxTest {
 
         @Test
         @DisplayName("absent PPS lists fall back to the SPS lists (rule B)")
-        void fallbackB() {
+        void fallbackB() throws MediaException.Malformed {
             var writer = new H264BitWriter();
             writer.bit(1).se(8);
             for (var j = 1; j < 16; j++) {
@@ -339,7 +340,7 @@ class H264SyntaxTest {
 
         @Test
         @DisplayName("a zero first scale selects the default list and a zero later scale repeats the last one")
-        void explicitLists() {
+        void explicitLists() throws MediaException.Malformed {
             var writer = new H264BitWriter();
             writer.bit(1).se(-8);
             writer.bit(1).se(2).se(3).se(-13);

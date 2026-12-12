@@ -45,7 +45,7 @@ class OpusHeadTest {
 
     @Test
     @DisplayName("parses a stereo family 0 header and writes it back byte for byte")
-    void family0() {
+    void family0() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var bytes = head(2, 312, -256, 0, 0, 0);
         var parsed = OpusHead.parse(bytes, MediaLimits.DEFAULT);
         assertEquals(2, parsed.channels());
@@ -60,7 +60,7 @@ class OpusHeadTest {
 
     @Test
     @DisplayName("maps family 1 5.1 from Vorbis order to WAVE order")
-    void family1() {
+    void family1() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var parsed = OpusHead.parse(head(6, 312, 0, 1, 4, 2, 0, 4, 1, 2, 3, 5), MediaLimits.DEFAULT);
         assertEquals(ChannelLayout.SURROUND_5_1, parsed.layout());
         var expected = new Speaker[]{Speaker.FRONT_LEFT, Speaker.FRONT_CENTER, Speaker.FRONT_RIGHT,
@@ -73,7 +73,8 @@ class OpusHeadTest {
     @ParameterizedTest(name = "{0} channels")
     @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
     @DisplayName("maps every family 1 layout to distinct WAVE positions")
-    void family1Permutations(int channels) {
+    void family1Permutations(int channels) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var mapping = new int[channels];
         for (var i = 0; i < channels; i++) {
             mapping[i] = i;
@@ -89,7 +90,7 @@ class OpusHeadTest {
 
     @Test
     @DisplayName("decodes family 255 as unknown speakers in coded order, with silent channels")
-    void family255() {
+    void family255() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var parsed = OpusHead.parse(head(3, 0, 0, 255, 2, 0, 1, 255, 0), MediaLimits.DEFAULT);
         assertEquals(3, parsed.layout().channels());
         assertTrue(parsed.layout().speakers().stream().allMatch(speaker -> speaker == Speaker.UNKNOWN));
@@ -109,7 +110,8 @@ class OpusHeadTest {
 
     @Test
     @DisplayName("builds a family 0 header that keeps the output gain and round-trips through the parser")
-    void family0WithGain() {
+    void family0WithGain() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var head = OpusHead.family0(1, 312, 44100, -256);
         var parsed = OpusHead.parse(head.toBytes(), MediaLimits.DEFAULT);
         assertEquals(-256, parsed.outputGain());
@@ -120,7 +122,7 @@ class OpusHeadTest {
 
     @Test
     @DisplayName("reads the demixing matrix of family 3 and writes it back unchanged")
-    void family3() {
+    void family3() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         // Three output channels from two streams, one coupled: a 3 x 3 matrix, column-major Q15 little-endian.
         short[] matrix = {32767, 0, -16384, 0, 23170, 16384, -1, -32768, 255};
         var table = new int[2 * matrix.length];

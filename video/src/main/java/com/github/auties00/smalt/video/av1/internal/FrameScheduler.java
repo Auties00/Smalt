@@ -371,34 +371,30 @@ final class FrameScheduler {
         var sby = job.bandNext[band];
         MediaException failure = null;
         var valid = true;
-        try {
-            var contexts = job.parseContexts();
-            var first = band * FrameDecoder.decodeBands(f);
-            if (job.early) {
-                lock.lock();
-                try {
-                    job.parseBegun = sby + 1;
-                    queueReconstruction(job);
-                } finally {
-                    unlockAndStart();
-                }
+        var contexts = job.parseContexts();
+        var first = band * FrameDecoder.decodeBands(f);
+        if (job.early) {
+            lock.lock();
+            try {
+                job.parseBegun = sby + 1;
+                queueReconstruction(job);
+            } finally {
+                unlockAndStart();
             }
-            if (job.failed || !FrameDecoder.parseRow(f, contexts, first, sby)) {
-                valid = job.failed;
-            } else {
-                lock.lock();
-                try {
-                    job.parsedRows[sby] = true;
-                    while (job.parsed < job.rows && job.parsedRows[job.parsed]) {
-                        job.parsed++;
-                    }
-                    queueReconstruction(job);
-                } finally {
-                    unlockAndStart();
+        }
+        if (job.failed || !FrameDecoder.parseRow(f, contexts, first, sby)) {
+            valid = job.failed;
+        } else {
+            lock.lock();
+            try {
+                job.parsedRows[sby] = true;
+                while (job.parsed < job.rows && job.parsedRows[job.parsed]) {
+                    job.parsed++;
                 }
+                queueReconstruction(job);
+            } finally {
+                unlockAndStart();
             }
-        } catch (MediaException exception) {
-            failure = exception;
         }
         var last = false;
         lock.lock();
@@ -436,20 +432,12 @@ final class FrameScheduler {
      */
     private void endParse(FrameJob job) {
         var f = job.f;
-        MediaException failure = null;
-        try {
-            if (!job.failed && f.frameHdr.refreshContext) {
-                job.storeCdfs();
-            }
-        } catch (MediaException exception) {
-            failure = exception;
+        if (!job.failed && f.frameHdr.refreshContext) {
+            job.storeCdfs();
         }
         boolean aborted;
         lock.lock();
         try {
-            if (failure != null) {
-                fail(job, failure);
-            }
             aborted = job.failed;
             job.parseEnded = true;
             for (var next : jobs) {
@@ -509,23 +497,17 @@ final class FrameScheduler {
      */
     private void reconstruct(FrameJob job, int row) {
         var f = job.f;
-        MediaException failure = null;
         var t = f.takeReconContext();
         try {
             if (!job.failed) {
                 FrameDecoder.reconRow(f, t, row);
             }
-        } catch (MediaException exception) {
-            failure = exception;
         } finally {
             f.wavefront.complete(row);
             f.returnReconContext(t);
         }
         lock.lock();
         try {
-            if (failure != null) {
-                fail(job, failure);
-            }
             job.reconDone[row] = true;
             while (job.reconstructed < job.rows && job.reconDone[job.reconstructed]) {
                 job.reconstructed++;
@@ -548,19 +530,11 @@ final class FrameScheduler {
      * @param row the superblock row
      */
     private void deblock(FrameJob job, int row) {
-        MediaException failure = null;
-        try {
-            if (!job.failed) {
-                FrameDecoder.deblockRow(job.f, row);
-            }
-        } catch (MediaException exception) {
-            failure = exception;
+        if (!job.failed) {
+            FrameDecoder.deblockRow(job.f, row);
         }
         lock.lock();
         try {
-            if (failure != null) {
-                fail(job, failure);
-            }
             job.deblocked = row + 1;
             job.deblockBusy = false;
             if (job.postFilters) {
@@ -584,22 +558,16 @@ final class FrameScheduler {
      */
     private void postFilter(FrameJob job, int row) {
         var f = job.f;
-        MediaException failure = null;
         var t = f.takeReconContext();
         try {
             if (!job.failed) {
                 FrameDecoder.postFilterRow(t, f, row);
             }
-        } catch (MediaException exception) {
-            failure = exception;
         } finally {
             f.returnReconContext(t);
         }
         lock.lock();
         try {
-            if (failure != null) {
-                fail(job, failure);
-            }
             job.postDone[row] = true;
             var rows = job.finalRows;
             while (rows < job.rows && job.postDone[rows]) {

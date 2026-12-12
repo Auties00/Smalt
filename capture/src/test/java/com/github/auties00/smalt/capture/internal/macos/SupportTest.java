@@ -208,13 +208,13 @@ class SupportTest {
     @Nested
     @DisplayName("platform threads")
     class Threads {
-        private static <T, X extends Exception> T direct(CaptureTask<T, X> work) throws X {
+        private static <T, X extends Exception> T direct(CaptureTask<T, X> work) throws CaptureException, X {
             return work.run();
         }
 
         @Test
         @DisplayName("run work in place on a platform thread")
-        void inPlace() {
+        void inPlace() throws CaptureException {
             var caller = Thread.currentThread();
             assertSame(caller, PlatformThreads.<Thread, RuntimeException>call(Thread::currentThread, Threads::<Thread, RuntimeException>direct));
         }

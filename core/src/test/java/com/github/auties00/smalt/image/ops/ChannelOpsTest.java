@@ -19,6 +19,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ColorTransform;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -158,7 +158,7 @@ class ChannelOpsTest {
     class ToRgba {
         @Test
         @DisplayName("follow the documented formulas at 8 and 16 bits for every color model")
-        void formulas() {
+        void formulas() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             for (var picture : samples(1)) {
                 assertRgba(picture, ImageOps.toRgba(picture), false);
                 assertRgba(picture, ImageOps.toRgba16(picture), true);
@@ -167,7 +167,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("reduce the 16-bit conversion to exactly the 8-bit one")
-        void eightBitIsReducedSixteen() {
+        void eightBitIsReducedSixteen() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             for (var picture : samples(2)) {
                 assertArrayEquals(ImageOps.toRgba(picture).pixels(),
                         ImageOps.toEightBit(ImageOps.toRgba16(picture)).pixels(), picture.layout().toString());
@@ -176,7 +176,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("equal the inverted-CMYK formula of Adobe JPEG files, R = round(C' * K' / 255)")
-        void adobeJpegFormula() {
+        void adobeJpegFormula() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Channel8Picture.allocate(256, 256, PixelLayout.CMYK);
             for (var y = 0; y < 256; y++) {
                 for (var x = 0; x < 256; x++) {
@@ -201,7 +201,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("keep RGBA pictures exactly through the channel types")
-        void roundTrips() {
+        void roundTrips() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(3);
             for (var alpha : new boolean[]{false, true}) {
                 var rgba = Pictures.randomRgba(random, 17, 9, alpha);
@@ -219,7 +219,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("quantize floats to 16 bits first, clamping and mapping NaN to zero")
-        void floats() {
+        void floats() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var values = new float[]{Float.NaN, -3.0F, 0.0F, 0.5F, 1.0F, 7.5F, Float.POSITIVE_INFINITY,
                     Float.NEGATIVE_INFINITY, 2.0F / 65535.0F, 0.25F, 0.75F, 0.999F};
             var picture = ChannelFloatPicture.of(values.length, 1, values.length, values, PixelLayout.GRAY);
@@ -236,7 +236,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("convert to Y'CbCr through RGBA of the picture's depth")
-        void yuv() {
+        void yuv() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(4);
             var rgba = Pictures.randomRgba(random, 19, 11, true);
             var channels = ImageOps.toChannel8(rgba);
@@ -255,7 +255,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("reject ink separations, which need a profile")
-        void inks() {
+        void inks() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Channel8Picture.allocate(2, 2, PixelLayout.ofInks(List.of("Orange", "Green")));
             assertThrows(MediaException.Unsupported.class, () -> ImageOps.toRgba(picture));
             assertThrows(MediaException.Unsupported.class, () -> ImageOps.toRgba16(picture));
@@ -272,7 +272,7 @@ class ChannelOpsTest {
     class SampleTypes {
         @Test
         @DisplayName("convert between 8, 16 and floating-point samples with the documented rounding")
-        void conversions() {
+        void conversions() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(5);
             var eight = random8(random, 23, 5, CMYK_DEPTH);
             var wide = ImageOps.toChannel16(eight);
@@ -309,7 +309,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("convert planar pictures through RGBA")
-        void planar() {
+        void planar() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(6);
             var yuv = Pictures.randomYuv(random, 12, 8, ChromaFormat.YUV420, true, ColorInfo.JPEG);
             assertArrayEquals(ImageOps.toRgba(yuv).pixels(), ImageOps.toRgba(ImageOps.toChannel8(yuv)).pixels());
@@ -324,7 +324,7 @@ class ChannelOpsTest {
         @ParameterizedTest
         @EnumSource(Orientation.class)
         @DisplayName("orients every sample type exactly as packed RGBA is oriented")
-        void orient(Orientation orientation) {
+        void orient(Orientation orientation) throws MediaException.CapacityExceeded {
             var random = new SplittableRandom(orientation.ordinal());
             for (var size : new int[][]{{7, 5}, {1, 9}, {9, 1}, {33, 17}}) {
                 var width = size[0];
@@ -362,7 +362,8 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("crops, flips and turns by quarter turns without changing samples")
-        void cropAndTurns() {
+        void cropAndTurns() throws MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException.LimitExceeded {
             var random = new SplittableRandom(7);
             var picture = randomFloat(random, 20, 12, CMYK_DEPTH);
             var cropped = (ChannelFloatPicture) ImageOps.crop(picture, 3, 2, 9, 7);
@@ -426,7 +427,8 @@ class ChannelOpsTest {
         @ParameterizedTest
         @EnumSource(ResizeFilter.class)
         @DisplayName("matches the 16-bit RGBA resampler within one level")
-        void matchesRgba16(ResizeFilter filter) {
+        void matchesRgba16(ResizeFilter filter) throws MediaException.CapacityExceeded, MediaException.Unsupported,
+                MediaException.LimitExceeded {
             var random = new SplittableRandom(filter.ordinal() + 10);
             var wide = ImageOps.toSixteenBit(Pictures.randomRgba(random, 37, 23, true));
             var channels = ImageOps.toChannel16(wide);
@@ -446,7 +448,8 @@ class ChannelOpsTest {
         @ParameterizedTest
         @EnumSource(ResizeFilter.class)
         @DisplayName("filters the channels of a picture without alpha independently")
-        void independentChannels(ResizeFilter filter) {
+        void independentChannels(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(filter.ordinal() + 20);
             var layout = PixelLayout.CMYK.withChannel(Channel.of(ChannelType.DEPTH)).withChannel(Channel.ofSpot("S"));
             for (var picture : List.<ChannelPicture>of(random8(random, 29, 13, layout), random16(random, 29, 13, layout),
@@ -467,7 +470,8 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("keeps floating-point values outside 0..1 and copies them exactly with the nearest filter")
-        void highDynamicRange() {
+        void highDynamicRange() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = ChannelFloatPicture.allocate(8, 8, PixelLayout.RGB);
             java.util.Arrays.fill(picture.pixels(), 4.0F);
             var resized = (ChannelFloatPicture) ImageOps.resize(picture, 5, 13, ResizeFilter.LANCZOS3);
@@ -497,7 +501,8 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("does not bleed the color of transparent pixels")
-        void premultiplied() {
+        void premultiplied() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Channel8Picture.allocate(4, 1, PixelLayout.CMYKA);
             var pixels = picture.pixels();
             for (var x = 0; x < 4; x++) {
@@ -521,7 +526,8 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("fits, covers and smart-crops channel pictures to the requested size")
-        void derived() {
+        void derived() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(31);
             var picture = random16(random, 40, 20, CMYK_DEPTH);
             assertEquals(10, ImageOps.fitWithin(picture, 10, ResizeFilter.BICUBIC).width());
@@ -539,7 +545,7 @@ class ChannelOpsTest {
     class ColorTransforms {
         @Test
         @DisplayName("convert the color channels as packed RGBA converts and copy the extra channels")
-        void rgbProfiles() {
+        void rgbProfiles() throws MediaException, MediaException.Unsupported {
             var random = new SplittableRandom(40);
             var transform = ColorTransform.create(ColorProfile.displayP3(), ColorProfile.srgb());
             var eight = random8(random, 21, 9, RGB_EXTRAS);
@@ -573,7 +579,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("produce gray channels from a gray target, reject mismatched inputs and keep floating point")
-        void targets() {
+        void targets() throws MediaException {
             var random = new SplittableRandom(41);
             var picture = random8(random, 4, 4, PixelLayout.RGBA);
             var gray = (ChannelPicture) ImageOps.convertColor(picture, ColorProfile.srgb(), ColorProfile.grayGamma22());
@@ -598,7 +604,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("converts premultiplied colors straight and multiplies them again")
-        void premultipliedColors() {
+        void premultipliedColors() throws MediaException, MediaException.Unsupported {
             var layout = PixelLayout.RGB.withChannel(Channel.of(ChannelType.PREMULTIPLIED_ALPHA));
             var random = new SplittableRandom(43);
             var picture = Channel8Picture.allocate(16, 16, layout);
@@ -638,7 +644,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("convert a decoded floating-point picture to 16-bit sRGB through its profile in floating point")
-        void decodedFloatToSrgb() {
+        void decodedFloatToSrgb() throws MediaException {
             var random = new SplittableRandom(43);
             var picture = randomFloat(random, 5, 3, PixelLayout.RGB);
             var decoded = new DecodedImage(picture, ImageFormat.TIFF, Orientation.NORMAL, 5, 3,
@@ -661,7 +667,7 @@ class ChannelOpsTest {
 
         @Test
         @DisplayName("convert a decoded channel picture to packed sRGB, through its profile when it has one")
-        void decodedToSrgb() {
+        void decodedToSrgb() throws MediaException, MediaException.Unsupported {
             var random = new SplittableRandom(42);
             var picture = random8(random, 6, 6, PixelLayout.CMYK);
             var plain = new DecodedImage(picture, ImageFormat.TIFF, Orientation.NORMAL, 6, 6, Optional.empty(),
@@ -693,10 +699,10 @@ class ChannelOpsTest {
 
     @Test
     @DisplayName("operations that compute RGB pixels reject channel pictures")
-    void rejected() {
+    void rejected() throws Exception {
         var random = new SplittableRandom(50);
         var picture = random8(random, 9, 9, PixelLayout.CMYKA);
-        List<Supplier<Object>> operations = List.of(
+        List<Throwing.Supplier<Object>> operations = List.of(
                 () -> ImageOps.pad(picture, 12, 12, 1, 1, 0xFF000000),
                 () -> ImageOps.flatten(picture, 0xFFFFFF),
                 () -> ImageOps.extend(picture, 1, 1, 1, 1, ExtendMode.REPLICATE, 0),

@@ -270,8 +270,7 @@ final class GdiGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
-            MediaException.CapacityExceeded, CaptureException.DeviceFailure {
+    public Result grab(YuvPicture out) throws CaptureException.DeviceFailure {
         var missed = copy();
         if (missed != null) {
             return missed;
@@ -280,8 +279,7 @@ final class GdiGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grabHdr(Yuv16Picture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
-            MediaException.CapacityExceeded, CaptureException.DeviceFailure {
+    public Result grabHdr(Yuv16Picture out) throws CaptureException.DeviceFailure {
         var missed = copy();
         if (missed != null) {
             return missed;

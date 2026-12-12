@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -251,7 +252,7 @@ class RealtimeEncoderTest {
 
         @Test
         @DisplayName("rejects non-positive targets and constant quality encoders")
-        void validation() {
+        void validation() throws MediaException.LimitExceeded {
             try (var encoder = H264Setup.realtime(64, 64, FPS, 100_000).encoder()) {
                 assertThrows(IllegalArgumentException.class, () -> encoder.setTargetBitrate(0));
             }
@@ -297,7 +298,11 @@ class RealtimeEncoderTest {
                             Thread.onSpinWait();
                         }
                         var before = System.nanoTime();
-                        encoder.requestKeyframe();
+                        try {
+                            encoder.requestKeyframe();
+                        } catch (MediaException.Unsupported exception) {
+                            throw new AssertionError("a real-time H.264 encoder accepts key frame requests", exception);
+                        }
                         requests.add(new long[] {before, System.nanoTime()});
                     }
                 });

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -48,7 +49,7 @@ class TranscodeMetadataTest {
     class Metadata {
         @Test
         @DisplayName("keeps the EXIF block without its thumbnail, with the output size and a normal orientation")
-        void keep() {
+        void keep() throws MediaException.Unsupported.Feature, MediaException {
             var decoded = camera(Optional.empty(), xmp());
             var options = TranscodeMetadata.of(decoded, MetadataMode.KEEP, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.ofQuality(80), ImageFormat.PNG, 320, 240);
@@ -68,7 +69,7 @@ class TranscodeMetadataTest {
 
         @Test
         @DisplayName("removes the GPS directory and the exif:GPS properties and keeps the rest")
-        void stripLocation() {
+        void stripLocation() throws MediaException {
             var decoded = camera(Optional.empty(), xmp());
             var options = TranscodeMetadata.of(decoded, MetadataMode.STRIP_LOCATION, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.defaults(), ImageFormat.PNG, 4, 4);

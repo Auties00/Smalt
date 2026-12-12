@@ -70,7 +70,7 @@ class ScreenAudioTest {
 
     @Test
     @DisplayName("the attached session delivers the video, exposes the sound and closes both")
-    void attach() throws InterruptedException {
+    void attach() throws CaptureException, InterruptedException {
         var video = new Video();
         var sound = sound();
         var session = ScreenAudio.attach(video, () -> sound);
@@ -96,7 +96,7 @@ class ScreenAudioTest {
 
     @Test
     @DisplayName("aligned sound is timed from the video's origin")
-    void align() throws InterruptedException {
+    void align() throws CaptureException, InterruptedException {
         var sound = sound();
         var origin = System.nanoTime() - 5_000_000_000L;
         assertSame(sound, ScreenAudio.align(sound, origin));

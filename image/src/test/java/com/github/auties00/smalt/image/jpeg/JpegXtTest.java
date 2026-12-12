@@ -80,7 +80,7 @@ class JpegXtTest {
     @ValueSource(strings = {"b-default", "b-reinhard-422", "b-xyz", "b-rcenter-xyz", "b-gray", "b-noise",
             "hdr-default", "hdr-420", "hdr-gray", "hdr-noise"})
     @DisplayName("decodes every sample as the reference decoder does")
-    void conformance(String name) throws IOException, InterruptedException {
+    void conformance(String name) throws IOException, MediaException, InterruptedException {
         var reference = Pfm.parse(vector("jpegxt-" + name + ".pfm"));
         var image = JpegDecoder.decodeHdr(MediaSource.of(vector("jpegxt-" + name + ".jpg")), FLOAT).orElseThrow();
         var picture = assertInstanceOf(ChannelFloatPicture.class, image.picture());
@@ -99,7 +99,7 @@ class JpegXtTest {
 
     @Test
     @DisplayName("decodes the base layer of a JPEG XT file as a plain JPEG")
-    void baseLayer() throws IOException, InterruptedException {
+    void baseLayer() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         var file = vector("jpegxt-b-default.jpg");
         var image = ImageOps.toRgba(JpegDecoder.decode(MediaSource.of(file)).picture());
         var plain = ImageOps.toRgba(JpegDecoder.decode(MediaSource.of(stripApp11(file))).picture());
@@ -110,14 +110,14 @@ class JpegXtTest {
 
     @Test
     @DisplayName("finds no high dynamic range image in a plain JPEG")
-    void plainJpeg() throws IOException, InterruptedException {
+    void plainJpeg() throws IOException, MediaException, InterruptedException {
         var file = vector("jpegxt-b-default.jpg");
         assertTrue(JpegDecoder.decodeHdr(MediaSource.of(stripApp11(file))).isEmpty());
     }
 
     @Test
     @DisplayName("converts the floating-point samples to packed RGBA without keepChannels")
-    void packed() throws IOException, InterruptedException {
+    void packed() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         var file = vector("jpegxt-hdr-default.jpg");
         var image = JpegDecoder.decodeHdr(MediaSource.of(file)).orElseThrow();
         var picture = assertInstanceOf(RgbaPicture.class, image.picture());
@@ -201,7 +201,7 @@ class JpegXtTest {
 
         @Test
         @DisplayName("every truncation of a file fails cleanly or decodes")
-        void truncations() throws IOException, InterruptedException {
+        void truncations() throws IOException, MediaException, InterruptedException {
             for (var name : new String[]{"jpegxt-b-gray.jpg", "jpegxt-hdr-gray.jpg"}) {
                 var file = vector(name);
                 for (var length = 0; length < file.length; length += 7) {

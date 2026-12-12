@@ -15,6 +15,7 @@ import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.H264Decoder;
 import com.github.auties00.smalt.video.h264.encoder.internal.PassRecords;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -82,7 +83,7 @@ class TwoPassTest {
 
     /** Runs the first pass over pictures, one frame per time base unit. */
     static H264FirstPassStats firstPass(int width, int height, H264EncoderOptions options,
-                                        List<? extends Picture> pictures) {
+                                        List<? extends Picture> pictures) throws MediaException.LimitExceeded {
         var pass = new H264FirstPass(width, height, options);
         for (var i = 0; i < pictures.size(); i++) {
             pass.add(new VideoFrame(pictures.get(i), i, 0, false));
@@ -290,7 +291,8 @@ class TwoPassTest {
     }
 
     /** The configuration record of an encoder with the statistics. */
-    static byte[] encoderConfig(H264EncoderOptions options, H264FirstPassStats stats) {
+    static byte[] encoderConfig(H264EncoderOptions options, H264FirstPassStats stats)
+            throws MediaException.LimitExceeded {
         try (var encoder = new H264Encoder(WIDTH, HEIGHT, options.toBuilder().firstPassStats(stats).build())) {
             return encoder.codecConfig().orElseThrow();
         }
@@ -370,12 +372,12 @@ class TwoPassTest {
     @Nested
     @DisplayName("statistics")
     class Statistics {
-        private final H264FirstPassStats stats = firstPass(64, 48, base(200_000).build(),
-                EncoderHarness.sequence(64, 48, 40, 11, 2.0));
+        private final H264FirstPassStats stats = Throwing.initialized(() -> firstPass(64, 48, base(200_000).build(),
+                EncoderHarness.sequence(64, 48, 40, 11, 2.0)));
 
         @Test
         @DisplayName("round trip through their serialized form")
-        void roundTrip() {
+        void roundTrip() throws MediaException {
             var bytes = stats.toByteArray();
             var restored = H264FirstPassStats.fromByteArray(bytes);
             assertEquals(stats, restored);
@@ -436,7 +438,7 @@ class TwoPassTest {
 
         @Test
         @DisplayName("restore or reject, and never fail otherwise, under random byte changes")
-        void randomCorruption() {
+        void randomCorruption() throws MediaException {
             var random = new Random(42);
             var bytes = stats.toByteArray();
             for (var round = 0; round < 2000; round++) {
@@ -455,7 +457,7 @@ class TwoPassTest {
 
         @Test
         @DisplayName("are the same object on every finish")
-        void finishTwice() {
+        void finishTwice() throws MediaException.LimitExceeded {
             var pass = new H264FirstPass(64, 48, base(200_000).build());
             for (var i = 0; i < 5; i++) {
                 pass.add(new VideoFrame(EncoderHarness.synthetic(64, 48, i, 1, 1.0), i, 0, false));
@@ -469,7 +471,8 @@ class TwoPassTest {
 
         @Test
         @DisplayName("convert other picture representations as the encoder does")
-        void rgbInput() {
+        void rgbInput() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var options = base(200_000).build();
             var yuv = EncoderHarness.sequence(64, 48, 12, 4, 2.0);
             var rgb = new ArrayList<Picture>();
@@ -573,8 +576,8 @@ class TwoPassTest {
     @Nested
     @DisplayName("validation")
     class Validation {
-        private final H264FirstPassStats stats = firstPass(64, 48, base(200_000).build(),
-                EncoderHarness.sequence(64, 48, 8, 11, 2.0));
+        private final H264FirstPassStats stats = Throwing.initialized(() -> firstPass(64, 48, base(200_000).build(),
+                EncoderHarness.sequence(64, 48, 8, 11, 2.0)));
 
         @Test
         @DisplayName("the first pass needs lossy average bitrate coding outside real-time mode")
@@ -610,7 +613,7 @@ class TwoPassTest {
 
         @Test
         @DisplayName("the encoder rejects statistics of another picture size")
-        void otherSize() {
+        void otherSize() throws MediaException.LimitExceeded {
             var options = base(200_000).firstPassStats(stats).build();
             assertThrows(IllegalArgumentException.class, () -> new H264Encoder(64, 64, options));
             try (var encoder = new H264Encoder(64, 48, options)) {
@@ -620,7 +623,7 @@ class TwoPassTest {
 
         @Test
         @DisplayName("the first pass rejects pictures of another size and timestamps that do not increase")
-        void frames() {
+        void frames() throws MediaException.LimitExceeded {
             var pass = new H264FirstPass(64, 48, base(200_000).build());
             assertThrows(IllegalArgumentException.class,
                     () -> pass.add(new VideoFrame(EncoderHarness.synthetic(64, 64, 0, 1, 1.0), 0, 0, false)));

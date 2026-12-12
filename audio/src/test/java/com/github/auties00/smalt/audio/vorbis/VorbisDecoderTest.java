@@ -89,7 +89,7 @@ class VorbisDecoderTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 12})
         @DisplayName("reports the WAVE-ordered default layout, unknown speakers beyond eight")
-        void layout(int channels) {
+        void layout(int channels) throws MediaException {
             var stream = VorbisStreamBuilder.minimal(channels);
             stream.sampleRate = 22050;
             var decoder = new VorbisDecoder(stream.track());
@@ -170,7 +170,7 @@ class VorbisDecoderTest {
 
         @Test
         @DisplayName("rejects a packet that ends before its window flags")
-        void truncatedHeader() {
+        void truncatedHeader() throws MediaException {
             var stream = VorbisStreamBuilder.minimal(1);
             stream.modes.clear();
             for (var i = 0; i < 64; i++) {
@@ -311,7 +311,7 @@ class VorbisDecoderTest {
     class IndependentOptions {
         @Test
         @DisplayName("apply their limits and ignore the preferred sample rate")
-        void limits() {
+        void limits() throws MediaException {
             var stereo = VorbisStreamBuilder.minimal(2).track();
             var decoder = new VorbisDecoder(stereo, AudioDecoderOptions.builder().preferredSampleRate(8000).build());
             assertEquals(2, decoder.layout().channels());

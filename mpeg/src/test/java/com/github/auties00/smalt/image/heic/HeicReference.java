@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.heic;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -384,7 +385,8 @@ final class HeicReference {
      * image plus the aperture's offsets, ISO/IEC 14496-12 12.1.4).
      */
     static Planes reconstructed(MediaSource source, HeifFile file, HeifItem item, Planes actual) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            MediaException.Unsupported, InterruptedException {
         if (item.type().equals("grid")) {
             return grid(source, file, item, actual.format(), actual.depth());
         }
@@ -411,7 +413,8 @@ final class HeicReference {
      * {@code ispe} property.
      */
     static Planes coded(MediaSource source, HeifFile file, HeifItem item, ChromaFormat format, int depth)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                   InterruptedException {
         var chain = new ArrayList<HeifItem>();
         for (var id : item.references("pred")) {
             chain.add(file.item(id));
@@ -434,7 +437,8 @@ final class HeicReference {
      * Decodes one coded item, after the items it is predicted from, with ffmpeg.
      */
     static Planes item(MediaSource source, HeifFile file, HeifItem item, int width, int height, ChromaFormat format,
-                       int depth) throws IOException, InterruptedException {
+                       int depth) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, InterruptedException {
         var chain = new ArrayList<HeifItem>();
         for (var id : item.references("pred")) {
             chain.add(file.item(id));
@@ -459,7 +463,8 @@ final class HeicReference {
      * Reconstructs a grid of coded tiles with ffmpeg decoding every tile.
      */
     static Planes grid(MediaSource source, HeifFile file, HeifItem gridItem, ChromaFormat format, int depth)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                   MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var grid = HeifGrid.parse(file.readItem(source, gridItem, MediaLimits.DEFAULT));
         var width = (int) grid.outputWidth();
         var height = (int) grid.outputHeight();
@@ -489,7 +494,9 @@ final class HeicReference {
      * cropped to the output image, so that a grid larger than the heap as ints can be compared tile by tile.
      */
     static void tiles(MediaSource source, HeifFile file, HeifItem gridItem, ChromaFormat format, int depth,
-                      TileVisitor visitor) throws IOException, InterruptedException {
+                      TileVisitor visitor) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            InterruptedException {
         var grid = HeifGrid.parse(file.readItem(source, gridItem, MediaLimits.DEFAULT));
         var ids = gridItem.references("dimg");
         var first = file.item(ids[0]).property(HeifProperty.SpatialExtent.class);

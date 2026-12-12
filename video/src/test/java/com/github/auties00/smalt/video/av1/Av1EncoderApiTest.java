@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -167,7 +168,7 @@ class Av1EncoderApiTest {
     class Encoder {
         @Test
         @DisplayName("the size-only constructor uses defaults()")
-        void defaultConstructor() {
+        void defaultConstructor() throws MediaException.LimitExceeded {
             try (var encoder = new Av1Encoder(64, 48)) {
                 assertEquals(Av1EncoderOptions.defaults(), encoder.options());
                 assertEquals(64, encoder.width());
@@ -205,7 +206,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("encodeFrame(frame) is unavailable in the good-quality usage")
-        void goodQualityRejects() {
+        void goodQualityRejects() throws MediaException.LimitExceeded {
             var picture = Vp9TestVideo.synthesize(64, 48, 1).getFirst();
             try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.ofQuality(60))) {
                 assertThrows(IllegalStateException.class,
@@ -215,7 +216,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("the statistics count the frames and key frames and report the last quantizer index")
-        void stats() {
+        void stats() throws MediaException.LimitExceeded {
             var pictures = Vp9TestVideo.synthesize(64, 48, 3);
             try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime())) {
                 for (var i = 0; i < pictures.size(); i++) {
@@ -231,7 +232,7 @@ class Av1EncoderApiTest {
         @ParameterizedTest
         @EnumSource(Av1EncoderUsage.class)
         @DisplayName("a closed encoder rejects every coding and configuration call")
-        void closed(Av1EncoderUsage usage) {
+        void closed(Av1EncoderUsage usage) throws MediaException.LimitExceeded {
             var options = switch (usage) {
                 case REALTIME -> Av1EncoderOptions.forRealtime();
                 case GOOD_QUALITY -> Av1EncoderOptions.ofBitrate(200_000);
@@ -251,7 +252,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("setTargetBitrate(b) is rejected at a constant quality and applies a bitrate otherwise")
-        void targetBitrate() {
+        void targetBitrate() throws MediaException.LimitExceeded, MediaException.Unsupported {
             try (var intra = new Av1Encoder(64, 48, Av1EncoderOptions.forIntraOnly(60));
                  var quality = new Av1Encoder(64, 48, Av1EncoderOptions.ofQuality(60));
                  var bitrate = new Av1Encoder(64, 48, Av1EncoderOptions.ofBitrate(200_000));
@@ -269,7 +270,8 @@ class Av1EncoderApiTest {
         @ParameterizedTest
         @ValueSource(strings = {"matrix", "range"})
         @DisplayName("a 4:2:0 picture of another matrix or range is converted to the options' color before coding")
-        void convertsColor(String mismatch) {
+        void convertsColor(String mismatch) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var source = Vp9TestVideo.synthesize(64, 48, 1).getFirst();
             var color = mismatch.equals("matrix") ? ColorInfo.BT709_LIMITED
                     : ColorInfo.BT601_LIMITED.withRange(ColorRange.FULL);
@@ -285,7 +287,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("a frame whose timestamp does not follow the last one is rejected and leaves the clock")
-        void timestamps() {
+        void timestamps() throws MediaException.LimitExceeded {
             var pictures = Vp9TestVideo.synthesize(64, 48, 2);
             try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime())) {
                 encoder.encodeFrame(new VideoFrame(pictures.get(0), 3000, 3000, false));
@@ -298,7 +300,8 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("a key frame requested from another thread while frames are coded is never lost")
-        void concurrentKeyframeRequests() throws InterruptedException {
+        void concurrentKeyframeRequests() throws MediaException.LimitExceeded, MediaException.Unsupported,
+                InterruptedException {
             var pictures = Vp9TestVideo.synthesize(64, 48, 4);
             var options = Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false).noPeriodicKeyframes()
                     .threads(1).build();

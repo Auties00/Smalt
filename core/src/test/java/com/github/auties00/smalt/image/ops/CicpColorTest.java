@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -126,7 +127,7 @@ class CicpColorTest {
         return picture;
     }
 
-    private static RgbaPicture pattern8(boolean alpha) {
+    private static RgbaPicture pattern8(boolean alpha) throws MediaException.CapacityExceeded {
         return ImageOps.toEightBit(pattern(alpha));
     }
 
@@ -143,7 +144,7 @@ class CicpColorTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.ops.CicpColorTest#descriptions")
         @DisplayName("4:4:4 samples are the H.273 equations quantized with one rounding")
-        void samples(ColorInfo color) {
+        void samples(ColorInfo color) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = pattern(false);
             var model = YcbcrModel.of(color);
             for (var depth : new int[]{10, 12, 16}) {
@@ -169,7 +170,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("BT.2020 constant-luminance bars hit the ends of the 12-bit chroma range")
-        void bars() {
+        void bars() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var color = color(MatrixCoefficients.BT2020_CL, ColorRange.LIMITED);
             var yuv = ImageOps.toYuv16(pattern(false), ChromaFormat.YUV444, color, 12);
             // white, yellow, cyan, green, magenta, red, blue, black
@@ -190,7 +191,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("8-bit pictures convert like 16-bit ones at depth 8")
-        void eightBit() {
+        void eightBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             for (var matrix : MODEL_MATRICES) {
                 var color = color(matrix, ColorRange.LIMITED);
                 var rgba = pattern8(true);
@@ -208,7 +209,7 @@ class CicpColorTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.ops.CicpColorTest#descriptions")
         @DisplayName("8-bit R'G'B' through 10 and 12-bit Y'CbCr returns within one code value")
-        void deep(ColorInfo color) {
+        void deep(ColorInfo color) throws MediaException.CapacityExceeded, MediaException.Unsupported {
             var rgba = ImageOps.toEightBit(pattern(true, mixesLinearLight(color)));
             for (var depth : new int[]{10, 12}) {
                 var back = ImageOps.toRgba(ImageOps.toYuv16(rgba, ChromaFormat.YUV444, color, depth));
@@ -219,7 +220,7 @@ class CicpColorTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.ops.CicpColorTest#descriptions")
         @DisplayName("saturated colors keep their linear light within a fraction of the pixel's brightest channel")
-        void saturated(ColorInfo color) {
+        void saturated(ColorInfo color) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = pattern(false);
             var tf = TransferFunction.of(color.transfer());
             // a chroma step in limited range is 1 / 224 of the signal, which the steepest decoding functions here
@@ -249,7 +250,7 @@ class CicpColorTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.ops.CicpColorTest#descriptions")
         @DisplayName("R'G'B' of a depth through Y'CbCr of the same depth stays within the quantization of the matrix")
-        void sameDepth(ColorInfo color) {
+        void sameDepth(ColorInfo color) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = pattern(false, mixesLinearLight(color));
             for (var depth : new int[]{8, 10, 12}) {
                 var shift = 16 - depth;
@@ -278,7 +279,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("YCgCo-Re and YCgCo-Ro are lossless for 8-bit R'G'B' at 10 and 9 bits")
-        void ycgcoLossless() {
+        void ycgcoLossless() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = pattern8(true);
             for (var range : ColorRange.values()) {
                 var re = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.FULL, ColorPrimaries.BT709,
@@ -296,7 +297,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("YCgCo-Re samples are the integer equations of the quantized R'G'B'")
-        void ycgcoSamples() {
+        void ycgcoSamples() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = pattern8(false);
             var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.LIMITED, ColorPrimaries.BT709,
                     TransferCharacteristics.SRGB);
@@ -320,7 +321,7 @@ class CicpColorTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.ops.CicpColorTest#descriptions")
         @DisplayName("converting to BT.709 applies both models to unclamped R'G'B' with one rounding")
-        void betweenMatrices(ColorInfo color) {
+        void betweenMatrices(ColorInfo color) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = ImageOps.toYuv16(pattern(false), ChromaFormat.YUV444, color, 12);
             var bt709 = ColorInfo.BT709_LIMITED;
             var direct = ImageOps.toYuv16(yuv, ChromaFormat.YUV444, bt709, 12);
@@ -356,7 +357,7 @@ class CicpColorTest {
     class Layouts {
         @Test
         @DisplayName("subsampled chroma averages the per-pixel color differences, weighted by alpha when asked")
-        void subsampling() {
+        void subsampling() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = pattern(true);
             for (var matrix : List.of(MatrixCoefficients.BT2020_CL, MatrixCoefficients.ICTCP,
                     MatrixCoefficients.YCGCO_RE)) {
@@ -411,7 +412,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("monochrome pictures keep the luma of 4:4:4 and decode as gray")
-        void monochrome() {
+        void monochrome() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             for (var matrix : MODEL_MATRICES) {
                 var color = color(matrix, ColorRange.LIMITED);
                 var rgba = pattern(false);
@@ -432,7 +433,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("an unchanged description returns the input and a depth change of YCgCo-R requantizes R'G'B'")
-        void depthChange() {
+        void depthChange() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.LIMITED, ColorPrimaries.BT709,
                     TransferCharacteristics.SRGB);
             var ten = ImageOps.toYuv16(pattern8(false), ChromaFormat.YUV444, color, 10);
@@ -447,7 +448,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("toBitDepth and toEightBit requantize the R'G'B' of YCgCo-Re and YCgCo-Ro pictures")
-        void ycgcoDepth() {
+        void ycgcoDepth() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = pattern8(false);
             for (var matrix : List.of(MatrixCoefficients.YCGCO_RE, MatrixCoefficients.YCGCO_RO)) {
                 var color = new ColorInfo(matrix, ColorRange.FULL, ColorPrimaries.BT709, TransferCharacteristics.SRGB);
@@ -470,7 +471,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("quantizing a deep YCgCo-R picture converts it from its own depth")
-        void ycgcoQuantize() {
+        void ycgcoQuantize() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = RgbaPicture.allocate(WIDTH, HEIGHT, false);
             int[] colors = {0x135799, 0xA9CB0D, 0x2E4F61, 0xF1E2D3, 0x0B1C2D, 0x7A8B9C, 0x456789, 0xFEDCBA};
             for (var i = 0; i < WIDTH * HEIGHT; i++) {
@@ -489,7 +490,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("a depth change of subsampled YCgCo-R converts every pixel with the chroma sample that covers it")
-        void ycgcoSubsampledDepth() {
+        void ycgcoSubsampledDepth() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             // 4:2:0 YCgCo-Re samples whose 2x2 blocks share one color difference and differ in luma by gray offsets,
             // so every pixel decodes inside the R'G'B' cube
             var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.LIMITED, ColorPrimaries.BT709,
@@ -529,7 +530,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("a reusable converter writes the same samples into the pictures it keeps")
-        void converter() {
+        void converter() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var color = color(MatrixCoefficients.ICTCP, ColorRange.LIMITED);
             var converter = YuvConverter.create(ChromaFormat.YUV420, color);
             var first = converter.convert(pattern8(true));
@@ -544,7 +545,8 @@ class CicpColorTest {
 
         @Test
         @DisplayName("flattening, linear-light resizing and alpha keep working")
-        void operations() {
+        void operations() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var color = color(MatrixCoefficients.BT2020_CL, ColorRange.LIMITED);
             var yuv = ImageOps.toYuv(pattern8(true), ChromaFormat.YUV420, color);
             var flat = (YuvPicture) ImageOps.flatten(yuv, 0xFF0000);
@@ -605,7 +607,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("arbitrary codes of odd-sized pictures in every layout convert and agree across depths")
-        void arbitraryCodes() {
+        void arbitraryCodes() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(17);
             var formats = ChromaFormat.values();
             for (var matrix : ALL_MATRICES) {
@@ -639,7 +641,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("chroma is reconstructed like the fixed-point matrices reconstruct it, in every layout and mode")
-        void upsamplingMatchesFixedPoint() {
+        void upsamplingMatchesFixedPoint() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             // The chromaticity-derived weights of the BT.709 primaries are within 5e-5 of the BT.709 matrix, so the
             // two conversions of the same samples differ only by that, unless their chroma reconstruction differs.
             var random = new SplittableRandom(29);
@@ -671,7 +673,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("pictures split into parallel bands convert like their rows converted alone")
-        void bands() {
+        void bands() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(23);
             var rgba = Rgba16Picture.allocate(256, 96, true);
             for (var i = 0; i < rgba.pixels().length; i++) {
@@ -819,7 +821,7 @@ class CicpColorTest {
         @MethodSource("oracleDescriptions")
         @DisplayName("R'G'B' to 12-bit Y'CbCr matches zimg within one code value")
         void forward(MatrixCoefficients matrix, TransferCharacteristics transfer, ColorPrimaries primaries)
-                throws IOException {
+                throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var color = new ColorInfo(matrix, ColorRange.LIMITED, primaries, transfer);
             var rgba = pattern(false);
@@ -841,7 +843,7 @@ class CicpColorTest {
         @MethodSource("oracleDescriptions")
         @DisplayName("12-bit Y'CbCr to R'G'B' matches zimg within half a 12-bit step or 0.2% of the linear light")
         void inverse(MatrixCoefficients matrix, TransferCharacteristics transfer, ColorPrimaries primaries)
-                throws IOException {
+                throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var color = new ColorInfo(matrix, ColorRange.LIMITED, primaries, transfer);
             var yuvRaw = Pictures.ffmpeg(input(pattern(false), matrix, transfer), linearInput(matrix) ? "gbrpf32le"
@@ -897,7 +899,7 @@ class CicpColorTest {
 
         @Test
         @DisplayName("the oracle itself distinguishes the constant-luminance matrix from BT.2020 non-constant")
-        void oracleSensitivity() throws IOException {
+        void oracleSensitivity() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var rgba = pattern(false);
             var matrix = MatrixCoefficients.BT2020_CL;

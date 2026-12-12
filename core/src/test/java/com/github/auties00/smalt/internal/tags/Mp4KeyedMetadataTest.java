@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.tags;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class Mp4KeyedMetadataTest {
         return new Item(key, "mdta", List.<Object[]>of(new Object[]{type, 0, payload}));
     }
 
-    static byte[] meta(boolean fullBox, List<Item> items) {
+    static byte[] meta(boolean fullBox, List<Item> items) throws MediaException.CapacityExceeded {
         var keys = new ByteWriter(256);
         keys.u32be(0);
         keys.u32be(items.size());
@@ -72,11 +73,11 @@ class Mp4KeyedMetadataTest {
         return Mp4Boxes.box("meta", out.toByteArray());
     }
 
-    static Mp4Boxes.Box root(byte[] box) {
+    static Mp4Boxes.Box root(byte[] box) throws MediaException.LimitExceeded {
         return Mp4Boxes.children(box, 0, box.length, MediaLimits.DEFAULT).getFirst();
     }
 
-    static Map<String, List<String>> decoded(byte[] box) {
+    static Map<String, List<String>> decoded(byte[] box) throws MediaException.LimitExceeded {
         var result = new LinkedHashMap<String, List<String>>();
         for (var item : Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT).items()) {
             result.put(item.key(), item.values());
@@ -101,7 +102,8 @@ class Mp4KeyedMetadataTest {
             "78,8,ffffffffffffffff,18446744073709551615", "23,4,3f700000,0.9375", "24,8,400921fb54442d18,3.141592653589793",
             "2,0,00410042,AB", "23,4,7fc00000,NaN"})
     @DisplayName("reads text, integers of every width and signedness, and floats as text")
-    void types(int type, int ignoredWidth, String hex, String expected) {
+    void types(int type, int ignoredWidth, String hex, String expected)
+            throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var box = meta(false, List.of(item("com.example.value", type, HexFormat.of().parseHex(hex))));
         assertEquals(Map.of("com.example.value", List.of(expected)), decoded(box));
     }
@@ -110,7 +112,7 @@ class Mp4KeyedMetadataTest {
     @CsvSource({"0,010203", "13,ffd8ff", "16777217,41", "21,0000000000", "65,0000", "23,000000", "24,00", "1,''",
             "1,2020", "1,ff", "1,4100", "2,004100", "2,00", "99,00"})
     @DisplayName("keeps binary data, empty, blank and malformed values opaque")
-    void opaque(int type, String hex) {
+    void opaque(int type, String hex) throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var payload = hex.equals("''") ? new byte[0] : HexFormat.of().parseHex(hex);
         var box = meta(false, List.of(item("com.example.binary", type, payload)));
         var parsed = Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT);
@@ -121,7 +123,7 @@ class Mp4KeyedMetadataTest {
 
     @Test
     @DisplayName("keeps items of another namespace, of an invalid key and with another child opaque, and skips dangling items")
-    void otherItems() {
+    void otherItems() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var namespaced = new Item("com.example.udta", "udta", List.<Object[]>of(new Object[]{1, 0, "x".getBytes()}));
         var box = meta(true, List.of(namespaced, item("bad=key", 1, "x".getBytes()), item("good", 1, "y".getBytes())));
         var parsed = Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT);
@@ -138,7 +140,7 @@ class Mp4KeyedMetadataTest {
 
     @Test
     @DisplayName("returns the box unchanged when every value is kept, and rebuilds only what changes")
-    void rebuild() {
+    void rebuild() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var items = List.of(item("com.example.float", 23, be(4, Float.floatToIntBits(1.5f))),
                 item("com.example.short", 21, be(2, -2)), item("com.example.unsigned", 22, be(1, 200)),
                 item("com.example.text", 1, "text".getBytes()), item("com.example.binary", 0, new byte[]{9}));
@@ -181,7 +183,7 @@ class Mp4KeyedMetadataTest {
 
     @Test
     @DisplayName("writes a number in the width the file used and keeps the locale of the item")
-    void forms() {
+    void forms() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var box = meta(false, List.of(new Item("com.example.int", "mdta", List.<Object[]>of(
                 new Object[]{21, 0x00550045, be(4, 7)}))));
         var parsed = Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT);
@@ -215,7 +217,7 @@ class Mp4KeyedMetadataTest {
 
     @Test
     @DisplayName("creates a box in QuickTime form with UTF-8 text")
-    void create() {
+    void create() throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var values = new LinkedHashMap<String, List<String>>();
         values.put("com.apple.quicktime.make", List.of("Apple"));
         values.put("com.apple.quicktime.model", List.of("iPhone", "second"));

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -79,7 +80,7 @@ class JpegGainMapDifferentialTest {
         return samples;
     }
 
-    static DecodedImage rendered(DecodedImage base, GainMap gainMap) {
+    static DecodedImage rendered(DecodedImage base, GainMap gainMap) throws MediaException {
         return GainMaps.apply(base, gainMap, GainMapOptions.builder().primaries(ColorPrimaries.BT709).build());
     }
 
@@ -89,7 +90,7 @@ class JpegGainMapDifferentialTest {
         @ParameterizedTest(name = "multichannel {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("render alike")
-        void render(boolean multichannel) throws IOException, InterruptedException {
+        void render(boolean multichannel) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.ULTRAHDR_APP);
             var base = JpegGainMapTest.sdr(97, 61);
             var file = JpegGainMapTest.ultraHdr(base, GainMapComputeOptions.builder().multichannel(multichannel)
@@ -159,7 +160,8 @@ class JpegGainMapDifferentialTest {
         @ParameterizedTest(name = "multichannel {0}, scale {1}")
         @CsvSource({"0, 1", "1, 1", "0, 2", "1, 4"})
         @DisplayName("render alike, with the metadata libultrahdr reads")
-        void render(int multichannel, int scale) throws IOException, InterruptedException {
+        void render(int multichannel, int scale) throws IOException, MediaException, MediaException.Unsupported,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.ULTRAHDR_APP);
             var width = 96;
             var height = 64;

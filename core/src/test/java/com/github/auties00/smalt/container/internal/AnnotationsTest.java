@@ -115,7 +115,7 @@ class AnnotationsTest {
     class Comments {
         @Test
         @DisplayName("decodes comments, joins repeated names and skips pictures and nameless entries")
-        void decode() {
+        void decode() throws MediaException.Malformed {
             var data = block("vendor", 5, "TITLE=Tïtle", "ARTIST=a", "ARTIST=b", "METADATA_BLOCK_PICTURE=AAAA", "nothing");
             var metadata = new LinkedHashMap<String, String>();
             assertEquals(data.length, Annotations.readVorbisComments(data, 0, data.length, metadata, null));
@@ -124,7 +124,7 @@ class AnnotationsTest {
 
         @Test
         @DisplayName("routes chapters and pictures to the collector")
-        void routes() throws IOException, InterruptedException {
+        void routes() throws IOException, MediaException.Malformed, InterruptedException {
             var picture = AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "cover", new byte[]{1, 2, 3});
             var encoded = Base64.getEncoder().encodeToString(FlacPicture.encode(picture));
             var data = block("vendor", 4, "TITLE=t", "CHAPTER001=00:00:01.000", "CHAPTER001NAME=One",

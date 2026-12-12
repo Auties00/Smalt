@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.loudness;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -54,7 +55,8 @@ class LoudnessFfmpegTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputs")
     @DisplayName("agrees on integrated loudness, loudness range and true peak")
-    void agrees(String name, String vector, @TempDir Path directory) throws IOException, InterruptedException {
+    void agrees(String name, String vector, @TempDir Path directory) throws IOException, MediaException,
+            InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var wav = directory.resolve("input.wav");
         if (vector == null) {

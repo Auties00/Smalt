@@ -348,7 +348,7 @@ class FragmentedMp4CodecCoverageTest {
 
         @Test
         @DisplayName("splits groups so that every reference fits its 31-bit size and 32-bit duration")
-        void groupLimits() {
+        void groupLimits() throws MediaException.CapacityExceeded {
             var level = new FragmentedMp4Muxer.IndexLevel(10, false);
             for (var index = 0; index < 10; index++) {
                 level.sizes[index] = 800_000_000L;
@@ -382,7 +382,7 @@ class FragmentedMp4CodecCoverageTest {
 
         @Test
         @DisplayName("builds as many levels as the references need, and fails when a level cannot shrink")
-        void treeLevels() {
+        void treeLevels() throws MediaException.CapacityExceeded {
             var leaves = new FragmentedMp4Muxer.IndexLevel(FRAGMENTS, false);
             for (var index = 0; index < FRAGMENTS; index++) {
                 leaves.sizes[index] = 1000;

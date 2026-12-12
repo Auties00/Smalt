@@ -15,6 +15,7 @@ import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.container.ts.TsDemuxerOptions;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -211,7 +212,7 @@ class EncryptionFuzzTest {
     }
 
     private static List<String> demuxTs(FuzzRun run, byte[] file, TsDemuxerOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var result = new ArrayList<String>();
         try (var source = MediaSource.of(file); var demuxer = new TsDemuxer(source, options.toBuilder()
                 .limits(Fuzz.LIMITS).build())) {
@@ -402,7 +403,8 @@ class EncryptionFuzzTest {
         }
     }
 
-    private static List<byte[]> demux(FuzzRun run, byte[] file) throws IOException, InterruptedException {
+    private static List<byte[]> demux(FuzzRun run, byte[] file) throws IOException, MediaException,
+            InterruptedException {
         var result = new ArrayList<byte[]>();
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source, DemuxerOptions.builder()
                 .decryptionKeys(DecryptionKeys.of(KEY_ID, KEY)).limits(Fuzz.LIMITS).build())) {

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.preview;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -30,7 +31,7 @@ class AnamorphicThumbnailsTest {
                 List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
     }
 
-    static Path file(String kind, Path directory) throws IOException, InterruptedException {
+    static Path file(String kind, Path directory) throws IOException, MediaException, InterruptedException {
         return switch (kind) {
             case "mp4" -> Fixtures.ffmpeg("mp4", List.of("-i", square().toString()), List.of("-c", "copy", "-aspect", "16:9"));
             case "mkv" -> Fixtures.ffmpeg("mkv", List.of("-i", square().toString()), List.of("-c", "copy", "-aspect", "16:9"));
@@ -44,7 +45,8 @@ class AnamorphicThumbnailsTest {
     /**
      * Rewrites an MP4 without its {@code pasp}, so that only the sequence parameter set signals the ratio.
      */
-    static Path withoutPasp(Path input, Path output) throws IOException, InterruptedException {
+    static Path withoutPasp(Path input, Path output) throws IOException, MediaException, MediaException.Malformed,
+            InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(input)));
              var sink = MediaSink.of(output);
              var muxer = new Mp4Muxer(sink)) {

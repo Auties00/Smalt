@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.mp3;
 
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
@@ -32,7 +33,7 @@ class Mp3CrcTest {
     private record Stream(AudioTrack track, List<Packet> packets) {
     }
 
-    private static Stream demux(byte[] file) throws IOException, InterruptedException {
+    private static Stream demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(file))) {
             var track = AudioPipeline.firstAudio(demuxer);
             var packets = new ArrayList<Packet>();

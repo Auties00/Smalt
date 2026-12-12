@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.matroska;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -94,7 +95,7 @@ class MatroskaTagTargetsTest {
 
     @Test
     @DisplayName("reads the levels, languages, default flags and binary values of the tags mkvmerge wrote")
-    void mkvmerge() throws IOException, InterruptedException {
+    void mkvmerge() throws IOException, MediaException, InterruptedException {
         Oracle.assume("mkvmerge");
         var directory = Files.createTempDirectory("mkvmerge-tags");
         var input = Files.write(directory.resolve("input.mka"), audio());
@@ -138,7 +139,7 @@ class MatroskaTagTargetsTest {
         var sink = MediaSink.memory();
         var source = MuxSupport.demux(audio());
         try (var muxer = new MatroskaMuxer(sink)) {
-            source.tracks().forEach(muxer::addTrack);
+            Throwing.forEach(source.tracks(), muxer::addTrack);
             muxer.setTags(MediaTags.builder().set(StandardTag.TITLE, "Base").editions(editions()).build());
             Throwing.forEach(source.order(), muxer::writePacket);
             muxer.finish();
@@ -172,7 +173,7 @@ class MatroskaTagTargetsTest {
         var sink = MediaSink.memory();
         var source = MuxSupport.demux(audio());
         try (var muxer = new MatroskaMuxer(sink)) {
-            source.tracks().forEach(muxer::addTrack);
+            Throwing.forEach(source.tracks(), muxer::addTrack);
             muxer.setTags(MediaTags.builder().set(StandardTag.TITLE, "Muxed").editions(editions())
                     .matroskaTags(written()).build());
             Throwing.forEach(source.order(), muxer::writePacket);
@@ -184,7 +185,7 @@ class MatroskaTagTargetsTest {
 
     @Test
     @DisplayName("a TagLanguageBCP47 takes precedence over TagLanguage, and a level out of range reads as 50")
-    void languages() throws IOException, InterruptedException {
+    void languages() throws IOException, MediaException, InterruptedException {
         var data = file("matroska", false, master(EbmlIds.INFO, uint(EbmlIds.TIMESTAMP_SCALE, 1_000_000)),
                 MatroskaDemuxerTest.pcmTrack(1, 0),
                 master(EbmlIds.TAGS,

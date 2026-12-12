@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -148,7 +149,7 @@ class Av1EncoderSuperresTest {
 
     @Test
     @DisplayName("rejects super-resolution outside the predicted usages and its changes")
-    void rejects() {
+    void rejects() throws MediaException.LimitExceeded {
         assertThrows(IllegalArgumentException.class,
                 () -> Av1EncoderOptions.forIntraOnly(50).toBuilder().superResolution(12).build());
         assertThrows(IllegalArgumentException.class,

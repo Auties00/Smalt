@@ -310,11 +310,7 @@ public final class JxlDecoder {
         if (encoding == null || encoding.wantIcc()) {
             return null;
         }
-        try {
-            return IccSynthesizer.synthesize(encoding);
-        } catch (MediaException exception) {
-            return null;
-        }
+        return IccSynthesizer.synthesize(encoding);
     }
 
     /**

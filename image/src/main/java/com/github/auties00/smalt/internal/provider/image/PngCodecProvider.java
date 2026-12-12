@@ -100,7 +100,7 @@ public final class PngCodecProvider implements ImageCodecProvider {
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
                                                MediaSink sink)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = ApngEncoderOptions.builder().loopCount(options.loopCount());
         if (color.profile() != null) {

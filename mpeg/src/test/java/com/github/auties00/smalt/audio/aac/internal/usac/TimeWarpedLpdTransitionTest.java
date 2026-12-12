@@ -55,7 +55,7 @@ class TimeWarpedLpdTransitionTest {
      * Decodes a stream through the core decoder, which raises any decoding error instead of concealing it, and checks
      * that every access unit is read to its last byte.
      */
-    static float[] decodeCore(Plan plan) {
+    static float[] decodeCore(Plan plan) throws MediaException.Malformed {
         var n = plan.frameLength();
         var config = UsacConfig.parseAudioSpecificConfig(UsacTestStream.audioSpecificConfig(plan));
         assertEquals(plan.timeWarping(), config.elements().getFirst().timeWarping());
@@ -81,7 +81,7 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames, seed {1}")
     @CsvSource({"1024, 1", "1024, 2", "768, 3", "768, 4"})
     @DisplayName("without warps, decodes every transition as the plain filterbank does, half a frame later")
-    void unwarpedLagsPlainDecode(int length, long seed) {
+    void unwarpedLagsPlainDecode(int length, long seed) throws MediaException.Malformed {
         var plain = decodeCore(plan(length, false, false, false, seed));
         var warped = decodeCore(plan(length, true, false, false, seed));
         var lag = length / 2;
@@ -101,7 +101,7 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames, first division {1}")
     @CsvSource({"1024, 0", "1024, 1", "768, 0", "768, 1"})
     @DisplayName("a stream that starts with a linear prediction domain frame finishes an empty past frame")
-    void startsWithLpd(int length, int firstMode) {
+    void startsWithLpd(int length, int firstMode) throws MediaException.Malformed {
         var frames = List.of(
                 Frame.lpd(firstMode, firstMode, firstMode, firstMode),
                 Frame.lpd(1, 0, 1, 0),
@@ -247,7 +247,8 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @ValueSource(ints = {1024, 768})
     @DisplayName("with warps and the bass postfilter, decodes cleanly through the USAC decoder")
-    void warpedDecodesThroughUsacDecoder(int length) {
+    void warpedDecodesThroughUsacDecoder(int length) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var plan = plan(length, true, true, true, 7);
         var core = decodeCore(plan);
         for (var v : core) {
@@ -277,7 +278,7 @@ class TimeWarpedLpdTransitionTest {
      *
      * @return the output of each channel
      */
-    private static float[][] decodePairCore(Plan plan) {
+    private static float[][] decodePairCore(Plan plan) throws MediaException.Malformed {
         var n = plan.frameLength();
         var element = UsacConfig.parseAudioSpecificConfig(UsacTestStream.audioSpecificConfigOfPair(plan)).elements()
                 .getFirst();
@@ -308,7 +309,7 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames, seed {1}")
     @CsvSource({"1024, 21", "1024, 22", "768, 23", "768, 24"})
     @DisplayName("a channel pair decodes every transition of either channel as the plain filterbank does, half a frame later")
-    void unwarpedPairLagsPlainDecode(int length, long seed) {
+    void unwarpedPairLagsPlainDecode(int length, long seed) throws MediaException.Malformed {
         var plain = decodePairCore(new Plan(length, false, false, false, seed, List.of()));
         var warped = decodePairCore(new Plan(length, true, false, false, seed, List.of()));
         var frames = UsacTestStream.PAIR_TRANSITIONS.size() - 1;
@@ -319,7 +320,8 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @ValueSource(ints = {1024, 768})
     @DisplayName("a warped channel pair decodes cleanly through the USAC decoder")
-    void warpedPairDecodesThroughUsacDecoder(int length) {
+    void warpedPairDecodesThroughUsacDecoder(int length) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var plan = new Plan(length, true, true, false, 25, List.of());
         var core = decodePairCore(plan);
         var decoder = new UsacDecoder(UsacConfig.parseAudioSpecificConfig(
@@ -346,7 +348,7 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @ValueSource(ints = {1024, 768})
     @DisplayName("warp data of the frames before a linear prediction domain frame reaches neither its TCX frames nor the frames after them")
-    void warpsEndAtLinearPredictionDomainFrames(int length) {
+    void warpsEndAtLinearPredictionDomainFrames(int length) throws MediaException.Malformed {
         var frames = List.of(
                 Frame.fd(FdChannel.ONLY_LONG),
                 Frame.fd(FdChannel.ONLY_LONG),
@@ -376,7 +378,7 @@ class TimeWarpedLpdTransitionTest {
     @CsvSource({"1024, 0, 0", "1024, 7, 7", "1024, 0, 7", "1024, 7, 0", "768, 0, 0", "768, 7, 7", "768, 0, 7",
             "768, 7, 0"})
     @DisplayName("the strongest warps decode next to linear prediction domain frames")
-    void extremeWarps(int length, int odd, int even) {
+    void extremeWarps(int length, int odd, int even) throws MediaException.Malformed {
         var ratios = new int[FRAMES.size()];
         for (var f = 0; f < ratios.length; f++) {
             ratios[f] = f % 2 == 0 ? even : odd;
@@ -390,7 +392,7 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames, seed {1}")
     @CsvSource({"1024, 51", "768, 52"})
     @DisplayName("with the bass postfilter, linear prediction domain frames lag the plain filterbank's by half a frame")
-    void bassPostFilterLagsPlainDecode(int length, long seed) {
+    void bassPostFilterLagsPlainDecode(int length, long seed) throws MediaException.Malformed {
         var plain = decodeCore(plan(length, false, false, true, seed));
         var warped = decodeCore(plan(length, true, false, true, seed));
         var compared = 0;
@@ -409,7 +411,7 @@ class TimeWarpedLpdTransitionTest {
     @ParameterizedTest(name = "{0}-sample frames, stereo {1}")
     @CsvSource({"1024, false", "1024, true", "768, false", "768, true"})
     @DisplayName("corrupt and truncated access units are concealed or rejected with a MediaException")
-    void corruptStreams(int length, boolean stereo) {
+    void corruptStreams(int length, boolean stereo) throws MediaException.Malformed, MediaException.LimitExceeded {
         var plan = new Plan(length, true, true, true, 61, FRAMES);
         var config = UsacConfig.parseAudioSpecificConfig(stereo ? UsacTestStream.audioSpecificConfigOfPair(plan)
                 : UsacTestStream.audioSpecificConfig(plan));

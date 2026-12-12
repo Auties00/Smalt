@@ -479,15 +479,11 @@ final class PictureDecoder {
         }
         var current = frame;
         var owner = current.owner();
-        try {
-            if (!complete()) {
-                conceal();
-            }
-            if (!owner.damaged && referenceCount > 0 && inheritsDamage()) {
-                owner.damaged = true;
-            }
-        } catch (MediaException failure) {
-            record(failure);
+        if (!complete()) {
+            conceal();
+        }
+        if (!owner.damaged && referenceCount > 0 && inheritsDamage()) {
+            owner.damaged = true;
         }
         try {
             if (mbaff) {
@@ -509,8 +505,6 @@ final class PictureDecoder {
                     current.extendFieldBorders(structure == DecoderFrame.BOTTOM ? 1 : 0);
                 }
             }
-        } catch (MediaException failure) {
-            record(failure);
         } finally {
             frame = null;
             concealSource = null;

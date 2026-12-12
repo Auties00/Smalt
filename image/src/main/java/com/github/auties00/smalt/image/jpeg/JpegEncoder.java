@@ -94,10 +94,12 @@ public final class JpegEncoder {
      * @param picture the picture; its alpha channel, if any, is ignored
      * @return the JPEG file
      * @throws IllegalArgumentException if the picture is wider or taller than 65535 pixels
+     * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      * @see #encode(Picture, JpegEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
         return encode(picture, JpegEncoderOptions.defaults());
     }
 
@@ -112,11 +114,13 @@ public final class JpegEncoder {
      * @throws IllegalArgumentException if the picture is wider or taller than 65535 pixels, or the settings
      * do not fit it as {@link #encode(Picture, JpegEncoderOptions)} describes
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, JpegEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -130,10 +134,13 @@ public final class JpegEncoder {
      * @return the JPEG file
      * @throws IllegalArgumentException if a picture is wider or taller than 65535 pixels, or a metadata value is
      * too large for a 32-bit fraction
+     * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments
      * @see #encode(Picture, GainMap, JpegEncoderOptions, JpegEncoderOptions)
      */
-    public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported {
         return encode(picture, gainMap, JpegEncoderOptions.defaults(), JpegEncoderOptions.ofQuality(95));
     }
 
@@ -149,13 +156,15 @@ public final class JpegEncoder {
      * fit a picture, a metadata value is too large for a 32-bit fraction, or an XMP packet of the options does
      * not parse
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
+     * samples it codes
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments, or an XMP
      * packet cannot be split into Extended XMP segments
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
                               JpegEncoderOptions gainMapOptions, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, gainMap, options, gainMapOptions));
     }

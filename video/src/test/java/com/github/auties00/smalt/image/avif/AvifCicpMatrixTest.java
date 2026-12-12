@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.avif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -60,11 +61,12 @@ class AvifCicpMatrixTest {
                         TransferCharacteristics.SRGB)));
     }
 
-    private static RgbaPicture source() {
+    private static RgbaPicture source() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageOps.toRgba(Vp9TestVideo.synthesize(WIDTH, HEIGHT, 1).getFirst());
     }
 
-    private static double psnr(RgbaPicture expected, Picture decoded) {
+    private static double psnr(RgbaPicture expected, Picture decoded) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var actual = ImageOps.toRgba(decoded);
         var a = new byte[3 * WIDTH * HEIGHT];
         var b = new byte[3 * WIDTH * HEIGHT];
@@ -78,7 +80,7 @@ class AvifCicpMatrixTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("colors")
     @DisplayName("prepares the samples the core conversion gives at the coded depth")
-    void samples(ColorInfo color) {
+    void samples(ColorInfo color) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var source = source();
         for (var format : new ChromaFormat[]{ChromaFormat.YUV444, ChromaFormat.YUV420}) {
             var image = EncodeImage.of("avif", source, format, 10, color, false, false);
@@ -115,7 +117,8 @@ class AvifCicpMatrixTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("colors")
     @DisplayName("signals the matrix and decodes back to the source")
-    void roundTrip(ColorInfo color) throws IOException, InterruptedException {
+    void roundTrip(ColorInfo color) throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var source = source();
         var options = AvifEncoderOptions.lossy(95).toBuilder().color(color).chromaFormat(ChromaFormat.YUV444)
                 .bitDepth(10).build();
@@ -132,7 +135,7 @@ class AvifCicpMatrixTest {
 
     @Test
     @DisplayName("YCgCo-Re lossless coding restores every pixel at 10 bits")
-    void ycgcoReLossless() throws IOException, InterruptedException {
+    void ycgcoReLossless() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var source = source();
         var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.LIMITED, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);
@@ -161,7 +164,7 @@ class AvifCicpMatrixTest {
 
     @Test
     @DisplayName("YCgCo-Re planar input coded at another depth keeps its R'G'B'")
-    void ycgcoRePlanarDepth() throws IOException, InterruptedException {
+    void ycgcoRePlanarDepth() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.FULL, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);
         var eight = ImageOps.toYuv(source(), ChromaFormat.YUV444, color);
@@ -183,7 +186,7 @@ class AvifCicpMatrixTest {
 
     @Test
     @DisplayName("limited-range YCgCo scales its color differences like luma, as the core conversion does")
-    void ycgcoLimited() {
+    void ycgcoLimited() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var source = source();
         var color = new ColorInfo(MatrixCoefficients.YCGCO, ColorRange.LIMITED, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);
@@ -206,7 +209,8 @@ class AvifCicpMatrixTest {
             "libavif-colors_hdr_rec2020.avif,9,16,9", "libavif-colors_wcg_hdr_rec2020.avif,9,16,9",
             "libavif-seine_hdr_rec2020.avif,9,16,9", "libavif-seine_hdr_srgb.avif,1,16,6"})
     @org.junit.jupiter.api.DisplayName("read libavif's CICP test files as ffprobe and ffmpeg do")
-    void libavifFiles(String vector, int primaries, int transfer, int matrix) throws IOException, InterruptedException {
+    void libavifFiles(String vector, int primaries, int transfer, int matrix) throws IOException, MediaException,
+            InterruptedException {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         var image = AvifDecoder.decode(MediaSource.of(data), ImageDecoderOptions.builder().highBitDepth(true).build());

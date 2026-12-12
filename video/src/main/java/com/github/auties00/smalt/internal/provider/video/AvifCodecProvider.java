@@ -126,8 +126,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) throws MediaException.Unsupported,
-                                                       MediaException.LimitExceeded {
+                                               MediaSink sink) throws MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = metadata(settings(options).toBuilder().loopCount(options.loopCount()), options);
         if (color.profile() != null) {

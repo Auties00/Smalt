@@ -544,12 +544,8 @@ public final class HeifPictures {
         if (color == null) {
             return Optional.empty();
         }
-        try {
-            var profile = ColorProfile.of(color);
-            return profile.isSrgb() ? Optional.empty() : Optional.of(profile);
-        } catch (MediaException exception) {
-            return Optional.empty();
-        }
+        var profile = ColorProfile.of(color);
+        return profile.isSrgb() ? Optional.empty() : Optional.of(profile);
     }
 
     /**
@@ -580,12 +576,8 @@ public final class HeifPictures {
         if (picture.layout().colorModel() == ColorModel.CMYK || picture.layout().colorModel() == ColorModel.INK) {
             return Optional.empty();
         }
-        try {
-            var profile = ColorProfile.of(color.withMatrix(MatrixCoefficients.IDENTITY).withRange(ColorRange.FULL));
-            return profile.isSrgb() ? Optional.empty() : Optional.of(profile);
-        } catch (MediaException exception) {
-            return Optional.empty();
-        }
+        var profile = ColorProfile.of(color.withMatrix(MatrixCoefficients.IDENTITY).withRange(ColorRange.FULL));
+        return profile.isSrgb() ? Optional.empty() : Optional.of(profile);
     }
 
     /**

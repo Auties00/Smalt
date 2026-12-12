@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.container.ContainerProbe;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
@@ -95,7 +96,7 @@ class Mp4EditListOracleTest {
     @ValueSource(strings = {"500:700:1,1000:200:1,500:2200:1", "1000:1200:1,1500:200:1", "500:200:1,500:200:1,500:1700:1",
             "300:-1:1,1000:700:1,500:1200:1"})
     @DisplayName("presents the samples and timestamps ffprobe reports")
-    void matchesFfprobe(String edits) throws IOException, InterruptedException {
+    void matchesFfprobe(String edits) throws IOException, MediaException, InterruptedException {
         var values = new ArrayList<Long>();
         for (var edit : edits.split(",")) {
             for (var field : edit.split(":")) {

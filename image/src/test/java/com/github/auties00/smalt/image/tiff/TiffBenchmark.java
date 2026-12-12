@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
@@ -42,7 +43,8 @@ public class TiffBenchmark {
     private TiffEncoderOptions options;
 
     @Setup(Level.Trial)
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException, MediaException.CapacityExceeded, MediaException.Unsupported,
+            InterruptedException {
         var png = Files.readAllBytes(RasterBenchmarkInputs.png("rgb-noise"));
         var full = PngDecoder.decode(MediaSource.of(png), ImageDecoderOptions.defaults()).picture();
         picture = (RgbaPicture) ImageOps.crop(full, 0, 0, 2048, 1536);
@@ -62,12 +64,13 @@ public class TiffBenchmark {
     }
 
     @Benchmark
-    public Object decode() throws IOException, InterruptedException {
+    public Object decode() throws IOException, MediaException, InterruptedException {
         return TiffDecoder.decode(MediaSource.of(data));
     }
 
     @Benchmark
-    public byte[] encode() throws IOException, InterruptedException {
+    public byte[] encode() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return TiffEncoder.encode(picture, options);
     }
 }

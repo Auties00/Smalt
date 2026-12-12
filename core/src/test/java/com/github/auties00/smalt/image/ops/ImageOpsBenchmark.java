@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
@@ -36,7 +37,7 @@ public class ImageOpsBenchmark {
     private RgbaPicture hdRgba;
 
     @Setup(Level.Trial)
-    public void setup() {
+    public void setup() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (!Simd.ENABLED && !"false".equals(System.getProperty("smalt.simd"))) {
             throw new IllegalStateException("the Vector API is not enabled in the benchmark JVM (on Windows pass -Dsmalt.simd=true)");
         }
@@ -49,62 +50,68 @@ public class ImageOpsBenchmark {
     }
 
     @Benchmark
-    public Picture resizeYuv420Lanczos() {
+    public Picture resizeYuv420Lanczos() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageOps.resize(photo420, 1600, 1200, ResizeFilter.LANCZOS3);
     }
 
     @Benchmark
-    public Picture resizeYuv420Area() {
+    public Picture resizeYuv420Area() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageOps.resize(photo420, 1600, 1200, ResizeFilter.AREA);
     }
 
     @Benchmark
-    public Picture resizeYuv420Bicubic() {
+    public Picture resizeYuv420Bicubic() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageOps.resize(photo420, 1600, 1200, ResizeFilter.BICUBIC);
     }
 
     @Benchmark
-    public Picture resizeRgbaAlphaLanczos() {
+    public Picture resizeRgbaAlphaLanczos() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageOps.resize(photoRgbaAlpha, 1600, 1200, ResizeFilter.LANCZOS3);
     }
 
     @Benchmark
-    public Picture resizeRgbaOpaqueLanczos() {
+    public Picture resizeRgbaOpaqueLanczos() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageOps.resize(photoRgba, 1600, 1200, ResizeFilter.LANCZOS3);
     }
 
     @Benchmark
-    public Picture resizeRgbaOpaqueArea() {
+    public Picture resizeRgbaOpaqueArea() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         return ImageOps.resize(photoRgba, 1600, 1200, ResizeFilter.AREA);
     }
 
     @Benchmark
-    public RgbaPicture yuv420ToRgbaTriangle() {
+    public RgbaPicture yuv420ToRgbaTriangle() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageOps.toRgba(hd420, ChromaUpsampling.TRIANGLE);
     }
 
     @Benchmark
-    public RgbaPicture yuv420ToRgbaNearest() {
+    public RgbaPicture yuv420ToRgbaNearest() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageOps.toRgba(hd420, ChromaUpsampling.NEAREST);
     }
 
     @Benchmark
-    public YuvPicture rgbaToYuv420() {
+    public YuvPicture rgbaToYuv420() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageOps.toYuv(hdRgba, ChromaFormat.YUV420, ColorInfo.BT709_LIMITED);
     }
 
     @Benchmark
-    public Picture rotate90Yuv420() {
+    public Picture rotate90Yuv420() throws MediaException.CapacityExceeded {
         return ImageOps.orient(photo420, Orientation.ROTATE_90);
     }
 
     @Benchmark
-    public Picture rotate90Rgba() {
+    public Picture rotate90Rgba() throws MediaException.CapacityExceeded {
         return ImageOps.orient(photoRgba, Orientation.ROTATE_90);
     }
 
     @Benchmark
-    public Picture flattenRgba() {
+    public Picture flattenRgba() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageOps.flatten(photoRgbaAlpha, 0xF7F7F7);
     }
 }

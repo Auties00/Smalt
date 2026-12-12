@@ -2,7 +2,9 @@ package com.github.auties00.smalt.testkit.audio;
 
 import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -55,7 +57,8 @@ public final class AudioPipeline {
     /**
      * Returns every packet of the given track.
      */
-    public static List<Packet> packets(Demuxer demuxer, int trackId) throws IOException, InterruptedException {
+    public static List<Packet> packets(Demuxer demuxer, int trackId) throws IOException, MediaException,
+            InterruptedException {
         var result = new ArrayList<Packet>();
         Packet packet;
         while ((packet = demuxer.read()) != null) {
@@ -81,7 +84,7 @@ public final class AudioPipeline {
     /**
      * Decodes the first audio track completely.
      */
-    public static Decoded decode(Demuxer demuxer, Function<AudioTrack, AudioDecoder> factory) throws Exception {
+    public static Decoded decode(Demuxer demuxer, Throwing.Function<AudioTrack, AudioDecoder> factory) throws Exception {
         var track = firstAudio(demuxer);
         var samples = new FloatList();
         var format = new int[2];

@@ -61,7 +61,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("HEIC encoder")
 class HeicEncoderTest {
-    private static RgbaPicture decodeRgba(byte[] file) throws IOException, InterruptedException {
+    private static RgbaPicture decodeRgba(byte[] file) throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         return ImageOps.toRgba(HeicDecoder.decode(MediaSource.of(file)).picture());
     }
 
@@ -99,7 +100,7 @@ class HeicEncoderTest {
     class Still {
         @Test
         @DisplayName("an RGB picture decodes back close to the source, as a HEIC file of the heic brand")
-        void roundTrip() throws IOException, InterruptedException {
+        void roundTrip() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var source = rgba(96, 64, 0, false);
             var file = HeicEncoder.encode(source, fast().build());
             var decoded = HeicDecoder.decode(MediaSource.of(file));
@@ -116,7 +117,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("the file carries the heic, mif1 and miaf brands and one Main Still Picture item with its properties")
-        void structure() throws IOException, InterruptedException {
+        void structure() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
             var file = parse(HeicEncoder.encode(rgba(96, 64, 0, false), fast().build()));
             assertEquals("heic", file.majorBrand());
             assertTrue(file.brands().containsAll(List.of("mif1", "heic", "miaf")), file.brands().toString());
@@ -141,7 +143,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("higher qualities give larger files that decode closer to the source")
-        void qualityScale() throws IOException, InterruptedException {
+        void qualityScale() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException, InterruptedException {
             var source = rgba(96, 64, 3, false);
             var previousSize = 0;
             var previousPsnr = 0.0;
@@ -158,7 +161,8 @@ class HeicEncoderTest {
         @ParameterizedTest(name = "{0}x{1}")
         @CsvSource({"33, 17", "1, 1", "2, 3", "65, 64"})
         @DisplayName("an odd size is coded one sample larger and cropped back by an essential clean aperture")
-        void oddSize(int width, int height) throws IOException, InterruptedException {
+        void oddSize(int width, int height) throws IOException, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.Malformed, MediaException, InterruptedException {
             var source = rgba(width, height, 1, false);
             var bytes = HeicEncoder.encode(source, fast().build());
             var primary = parse(bytes).primaryItem();
@@ -183,7 +187,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("an explicit grid splits the picture into hidden tiles that decode back as one image")
-        void grid() throws IOException, InterruptedException {
+        void grid() throws IOException, MediaException.Unsupported, MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException, InterruptedException {
             var source = rgba(150, 100, 2, false);
             var bytes = HeicEncoder.encode(source, fast().gridTileSize(64).build());
             var file = parse(bytes);
@@ -218,7 +223,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("a grid and a single image decode to nearly the same picture, and the file does not depend on threads")
-        void gridThreads() throws IOException, InterruptedException {
+        void gridThreads() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
+                InterruptedException {
             var source = rgba(130, 70, 4, true);
             var one = HeicEncoder.encode(source, fast().gridTileSize(64).threads(1).build());
             var many = HeicEncoder.encode(source, fast().gridTileSize(64).threads(4).build());
@@ -232,7 +238,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("transparency becomes an alpha auxiliary item that refers to the color item")
-        void alpha() throws IOException, InterruptedException {
+        void alpha() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.Malformed, MediaException, InterruptedException {
             var source = rgba(80, 48, 0, true);
             var bytes = HeicEncoder.encode(source, fast().build());
             var file = parse(bytes);
@@ -252,7 +259,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("premultiplied alpha adds the prem reference and decodes back to straight color")
-        void premultiplied() throws IOException, InterruptedException {
+        void premultiplied() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded, MediaException.Malformed, MediaException, InterruptedException {
             var source = rgba(80, 48, 0, true);
             var bytes = HeicEncoder.encode(source, fast().premultipliedAlpha(true).build());
             var file = parse(bytes);
@@ -268,7 +276,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("a grid with transparency has an alpha grid of hidden tiles")
-        void alphaGrid() throws IOException, InterruptedException {
+        void alphaGrid() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.Malformed, MediaException, InterruptedException {
             var source = rgba(100, 70, 1, true);
             var bytes = HeicEncoder.encode(source, fast().gridTileSize(64).build());
             var file = parse(bytes);
@@ -285,7 +294,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("an opaque picture that reports alpha has no alpha item")
-        void opaqueAlpha() throws IOException, InterruptedException {
+        void opaqueAlpha() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
             var opaque = rgba(32, 32, 0, false);
             var reporting = RgbaPicture.of(32, 32, 128, opaque.pixels(), true);
             var file = parse(HeicEncoder.encode(reporting, fast().build()));
@@ -295,7 +305,7 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("a deep picture is coded at 10 bits in Main 10 Still Picture under the heix brand")
-        void tenBit() throws IOException, InterruptedException {
+        void tenBit() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var source = HeicSamples.rgba16(64, 48, true);
             var bytes = HeicEncoder.encode(source, fast().quality(90).build());
             var file = parse(bytes);
@@ -319,7 +329,7 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("planar pictures keep their color description; other layouts are resampled to 4:2:0")
-        void planar() throws IOException, InterruptedException {
+        void planar() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var rgb = rgba(64, 48, 0, false);
             for (var format : List.of(ChromaFormat.YUV420, ChromaFormat.YUV422, ChromaFormat.YUV444,
                     ChromaFormat.MONOCHROME)) {
@@ -339,7 +349,7 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("the ICC profile, Exif and XMP metadata round trip and describe the primary item")
-        void metadata() throws IOException, InterruptedException {
+        void metadata() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var exif = new byte[]{'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0};
             var xmp = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"/>".getBytes(StandardCharsets.UTF_8);
             var profile = ColorProfile.displayP3();
@@ -359,7 +369,8 @@ class HeicEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("every orientation is signaled with irot and imir after the descriptive properties")
-        void orientation(Orientation orientation) throws IOException, InterruptedException {
+        void orientation(Orientation orientation) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             var bytes = HeicEncoder.encode(rgba(33, 20, 0, false), fast().orientation(orientation).build());
             var primary = parse(bytes).primaryItem();
             var types = propertyTypes(primary);
@@ -377,7 +388,7 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("the mastering display and content light level of HDR content become mdcv and clli")
-        void hdr() throws IOException, InterruptedException {
+        void hdr() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             var mastering = new MasteringDisplay(new Chromaticity(0.708, 0.292), new Chromaticity(0.170, 0.797),
                     new Chromaticity(0.131, 0.046), new Chromaticity(0.3127, 0.3290), 1000, 0.005);
             var color = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
@@ -400,7 +411,8 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("the sink overload writes the bytes the array overload returns")
-        void sink() throws IOException, InterruptedException {
+        void sink() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var source = rgba(40, 30, 0, true);
             var options = fast().build();
             var sink = MediaSink.memory();
@@ -414,7 +426,7 @@ class HeicEncoderTest {
     class Registry {
         @Test
         @DisplayName("Images encodes HEIC at the requested quality with the generic metadata")
-        void encode() throws IOException, InterruptedException {
+        void encode() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
             assertTrue(Images.isEncodable(ImageFormat.HEIC));
             assertTrue(Images.isAnimationEncodable(ImageFormat.HEIC));
             var source = rgba(64, 40, 0, true);
@@ -479,7 +491,7 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("a planar picture whose matrix needs 4:4:4 is rejected")
-        void identity() {
+        void identity() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var gbr = ImageOps.toYuv(rgba(16, 16, 0, false), ChromaFormat.YUV444,
                     ColorInfo.JPEG.withMatrix(MatrixCoefficients.IDENTITY));
             assertThrows(MediaException.Unsupported.class, () -> HeicEncoder.encode(gbr, fast().build()));

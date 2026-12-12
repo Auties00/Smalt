@@ -350,7 +350,7 @@ public final class PictureSource {
      * @return a source of 16-bit linear BT.2020 planes described by an enumerated encoding
      */
     public static JxlImageEncoder.Source linearized(JxlImageEncoder.Source s, ColorProfile profile)
-            throws MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, MediaException.Unsupported {
         var target = ColorProfile.rgb(new com.github.auties00.smalt.image.Chromaticity(0.708, 0.292),
                 new com.github.auties00.smalt.image.Chromaticity(0.170, 0.797),
                 new com.github.auties00.smalt.image.Chromaticity(0.131, 0.046),

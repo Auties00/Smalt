@@ -54,11 +54,15 @@ public record EncoderLayout(int channelConfiguration, ProgramConfig programConfi
      * @return the coding, or empty when neither a channel configuration nor a program config
      * element expresses the layout
      */
-    public static Optional<EncoderLayout> of(ChannelLayout layout, int sampleRate) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+    public static Optional<EncoderLayout> of(ChannelLayout layout, int sampleRate) {
         var wanted = sorted(layout.speakers());
         for (var configuration : CONFIGURATIONS) {
-            var mapping = ChannelMapping.ofConfiguration(configuration, MediaLimits.DEFAULT);
+            ChannelMapping mapping;
+            try {
+                mapping = ChannelMapping.ofConfiguration(configuration, MediaLimits.DEFAULT);
+            } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+                throw new AssertionError("a standard channel configuration has at most 24 channels", exception);
+            }
             if (mapping.layout().speakers().equals(wanted)) {
                 return Optional.of(build(configuration, null, mapping, layout));
             }
@@ -68,7 +72,12 @@ public record EncoderLayout(int channelConfiguration, ProgramConfig programConfi
                 || program.channels() > MediaLimits.DEFAULT.maxChannels()) {
             return Optional.empty();
         }
-        var mapping = ChannelMapping.ofProgram(program, MediaLimits.DEFAULT);
+        ChannelMapping mapping;
+        try {
+            mapping = ChannelMapping.ofProgram(program, MediaLimits.DEFAULT);
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+            throw new AssertionError("the program has the layout's channels, within the default limits", exception);
+        }
         if (!mapping.layout().speakers().equals(wanted)) {
             return Optional.empty();
         }

@@ -50,7 +50,7 @@ class WavPassthroughTest {
         throw new AssertionError("no " + id + " chunk");
     }
 
-    private static List<Packet> packets(byte[] file) throws IOException, InterruptedException {
+    private static List<Packet> packets(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -66,7 +66,8 @@ class WavPassthroughTest {
         return out.toByteArray();
     }
 
-    private static byte[] remux(byte[] file) throws IOException, InterruptedException {
+    private static byte[] remux(byte[] file) throws IOException, MediaException, MediaException.Malformed,
+            InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var sink = MediaSink.memory();
             try (var muxer = new WavMuxer(sink)) {
@@ -91,7 +92,7 @@ class WavPassthroughTest {
 
     @Test
     @DisplayName("keeps a partial last block and refuses a format it cannot time")
-    void edges() throws IOException, InterruptedException {
+    void edges() throws IOException, MediaException, InterruptedException {
         var file = retagged(0x1234);
         var data = chunk(file, "data");
         var cut = Arrays.copyOf(file, file.length - 3);
@@ -106,7 +107,7 @@ class WavPassthroughTest {
     @ParameterizedTest(name = "CEA-861 type {0}")
     @ValueSource(ints = {8, 9, 13, 14})
     @DisplayName("passes the IEC 61937 data of ATRAC, one-bit audio, DST and WMA Professional through")
-    void iec61937(int cea) throws IOException, InterruptedException {
+    void iec61937(int cea) throws IOException, MediaException, InterruptedException {
         var data = new byte[4000];
         for (var index = 0; index < data.length; index++) {
             data[index] = (byte) (index * 31 + cea);
@@ -127,7 +128,7 @@ class WavPassthroughTest {
 
     @Test
     @DisplayName("passes an unknown sub-format GUID through")
-    void unknownGuid() throws IOException, InterruptedException {
+    void unknownGuid() throws IOException, MediaException, InterruptedException {
         var wav = new WavCodedPayloadTest.Wav();
         var data = new byte[1600];
         Arrays.fill(data, (byte) 0x5A);
@@ -143,7 +144,7 @@ class WavPassthroughTest {
 
     @Test
     @DisplayName("reads Windows Media Audio as ffmpeg does, one block per packet, and writes it back")
-    void windowsMediaAudio() throws IOException, InterruptedException {
+    void windowsMediaAudio() throws IOException, MediaException, InterruptedException {
         var path = Fixtures.ffmpeg("wav", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=1"),
                 List.of("-c:a", "wmav2", "-b:a", "64k"));
         var file = Fixtures.read(path);

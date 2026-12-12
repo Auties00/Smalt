@@ -256,7 +256,7 @@ final class ScreenCastPortal implements AutoCloseable {
      * Closes the session, which ends every stream of the cast, and the bus connection.
      */
     @Override
-    public void close() throws CaptureException.DeviceFailure {
+    public void close() {
         try {
             if (session != null) {
                 portal.closeSession(session);
@@ -301,7 +301,7 @@ final class ScreenCastPortal implements AutoCloseable {
          * Ends the cast; the PipeWire descriptor belongs to whoever connected with it.
          */
         @Override
-        public void close() throws CaptureException.DeviceFailure {
+        public void close() {
             portal.close();
         }
     }

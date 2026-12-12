@@ -212,7 +212,7 @@ class JpegTransformSecondaryTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("cases")
     @DisplayName("writes each image as jpegtran writes it, and an index that locates them")
-    void jpegtranPerImage(String vector, String line) throws IOException, InterruptedException {
+    void jpegtranPerImage(String vector, String line) throws IOException, MediaException, InterruptedException {
         var switches = List.of(line.split(" "));
         assertPerImage(vector, switches, secondarySwitches(switches));
     }
@@ -234,7 +234,8 @@ class JpegTransformSecondaryTest {
     @MethodSource("crops")
     @DisplayName("crops each image to the area of the cropped base image, as jpegtran crops it, when that area falls"
             + " on the gain map's own MCU grid")
-    void cropPerImage(String vector, String line, String secondaryLine) throws IOException, InterruptedException {
+    void cropPerImage(String vector, String line, String secondaryLine) throws IOException, MediaException,
+            InterruptedException {
         assertPerImage(vector, List.of(line.split(" ")), List.of(secondaryLine.split(" ")));
     }
 
@@ -243,7 +244,7 @@ class JpegTransformSecondaryTest {
      * index that locates them.
      */
     static void assertPerImage(String vector, List<String> switches, List<String> secondarySwitches)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var source = JpegGainMapTest.vector(vector);
         var sourceIndex = index(source);
         assertTrue(sourceIndex != null && sourceIndex.images().size() >= 2, "the vector has secondary images");
@@ -289,7 +290,7 @@ class JpegTransformSecondaryTest {
 
     @Test
     @DisplayName("writes an index that exiftool follows to each transformed image")
-    void exiftoolExtracts() throws IOException, InterruptedException {
+    void exiftoolExtracts() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var directory = Scratch.directory("jpeg-secondary");
         for (var vector : List.of(PIXEL, APPLE_NEW, WPT)) {
@@ -308,7 +309,7 @@ class JpegTransformSecondaryTest {
 
     @Test
     @DisplayName("writes an Ultra HDR file libultrahdr decodes at the rotated size with the source's metadata")
-    void libultrahdrDecodes() throws IOException, InterruptedException {
+    void libultrahdrDecodes() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.ULTRAHDR_APP);
         var directory = Scratch.directory("jpeg-secondary");
         var source = JpegGainMapTest.vector(PIXEL);
@@ -323,7 +324,7 @@ class JpegTransformSecondaryTest {
 
     @Test
     @DisplayName("writes a cropped Ultra HDR file libultrahdr decodes at the cropped size with the source's metadata")
-    void libultrahdrDecodesCrop() throws IOException, InterruptedException {
+    void libultrahdrDecodesCrop() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.ULTRAHDR_APP);
         var directory = Scratch.directory("jpeg-secondary");
         // a 128x96 base image with 8x8 MCUs and a 64x48 gain map
@@ -354,7 +355,7 @@ class JpegTransformSecondaryTest {
     @ValueSource(strings = {PIXEL, APPLE_NEW, "libavif-apple_gainmap_old.jpg", WPT, CAMERA_RAW,
             "libavif-seine_sdr_different_gainmap_srgb.jpg"})
     @DisplayName("keeps a gain map Smalt reads with the source's metadata, transposed with the base image")
-    void gainMapReadsBack(String vector) throws IOException, InterruptedException {
+    void gainMapReadsBack(String vector) throws IOException, MediaException, InterruptedException {
         var source = JpegGainMapTest.vector(vector);
         var rotated = JpegTransforms.rotate(MediaSource.of(source), 90);
         var before = JpegDecoder.decodeGainMap(MediaSource.of(source)).orElseThrow();
@@ -372,7 +373,7 @@ class JpegTransformSecondaryTest {
 
     @Test
     @DisplayName("locates the gain map through the XMP container directory of a file without an index")
-    void containerDirectory() throws IOException, InterruptedException {
+    void containerDirectory() throws IOException, MediaException, InterruptedException {
         var pixel = JpegGainMapTest.vector(PIXEL);
         var withoutIndex = withoutIndex(pixel);
         assertFalse(hasIndex(withoutIndex));
@@ -395,7 +396,7 @@ class JpegTransformSecondaryTest {
     @ParameterizedTest(name = "index {0}")
     @ValueSource(booleans = {true, false})
     @DisplayName("carries the video of a motion photo, which its container directory lists after the gain map")
-    void motionPhoto(boolean index) throws IOException, InterruptedException {
+    void motionPhoto(boolean index) throws IOException, MediaException, InterruptedException {
         var pixel = JpegGainMapTest.vector(PIXEL);
         var source = index ? pixel : withoutIndex(pixel);
         var video = new byte[4099];
@@ -481,7 +482,7 @@ class JpegTransformSecondaryTest {
     @Nested
     @DisplayName("leaves the secondary images and their index out")
     class LeftOut {
-        static void assertPrimaryOnly(byte[] output) throws IOException, InterruptedException {
+        static void assertPrimaryOnly(byte[] output) throws IOException, MediaException, InterruptedException {
             assertFalse(hasIndex(output), "no index");
             assertFalse(new String(output, StandardCharsets.ISO_8859_1).contains("MPF\0"), "no index segment");
             assertTrue(JpegDecoder.auxiliaryImages(MediaSource.of(output)).isEmpty());
@@ -491,7 +492,7 @@ class JpegTransformSecondaryTest {
         @Test
         @DisplayName("from a crop whose area does not fall on whole pixels of the gain map, which would cover another"
                 + " area")
-        void crop() throws IOException, InterruptedException {
+        void crop() throws IOException, MediaException, InterruptedException {
             // the Pixel 9 gain map is 512x386 under a 4080x3072 base image, no whole ratio
             var output = JpegTransforms.crop(MediaSource.of(JpegGainMapTest.vector(PIXEL)), new Region(0, 0, 1024,
                     1024));
@@ -504,7 +505,7 @@ class JpegTransformSecondaryTest {
 
         @Test
         @DisplayName("from a crop under a transform that leaves the partial edge MCUs of an image in place")
-        void imperfectCrop() throws IOException, InterruptedException {
+        void imperfectCrop() throws IOException, MediaException, InterruptedException {
             // a 64x60 base image with 8x8 MCUs: a vertical flip leaves its partial last MCU row in place
             var file = JpegGainMapTest.ultraHdr(JpegGainMapTest.sdr(64, 60), GainMapComputeOptions.defaults());
             var output = JpegTransforms.transform(MediaSource.of(file), JpegTransformOptions.builder()
@@ -514,7 +515,7 @@ class JpegTransformSecondaryTest {
 
         @Test
         @DisplayName("from a crop that extends the image")
-        void extension() throws IOException, InterruptedException {
+        void extension() throws IOException, MediaException, InterruptedException {
             var file = JpegGainMapTest.ultraHdr(JpegGainMapTest.sdr(64, 64), GainMapComputeOptions.defaults());
             assertPrimaryOnly(JpegTransforms.transform(MediaSource.of(file), JpegTransformOptions.builder()
                     .crop(new Region(0, 0, 96, 64)).build()));
@@ -522,7 +523,7 @@ class JpegTransformSecondaryTest {
 
         @Test
         @DisplayName("from a wipe, whose gain map would reveal the wiped area")
-        void wipe() throws IOException, InterruptedException {
+        void wipe() throws IOException, MediaException, InterruptedException {
             assertPrimaryOnly(JpegTransforms.wipe(MediaSource.of(JpegGainMapTest.vector(PIXEL)), new Region(0, 0, 512,
                     512)));
         }
@@ -530,7 +531,7 @@ class JpegTransformSecondaryTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"NONE", "COMMENTS"})
         @DisplayName("when the copied segments leave the index out")
-        void markerCopy(String copy) throws IOException, InterruptedException {
+        void markerCopy(String copy) throws IOException, MediaException, InterruptedException {
             assertPrimaryOnly(JpegTransforms.transform(MediaSource.of(JpegGainMapTest.vector(WPT)),
                     JpegTransformOptions.builder().transform(Orientation.ROTATE_90)
                             .markerCopy(JpegMarkerCopy.valueOf(copy)).build()));
@@ -538,7 +539,7 @@ class JpegTransformSecondaryTest {
 
         @Test
         @DisplayName("when an image of the index cannot be transformed")
-        void untransformable() throws IOException, InterruptedException {
+        void untransformable() throws IOException, MediaException, InterruptedException {
             var file = JpegGainMapTest.ultraHdr(JpegGainMapTest.sdr(32, 24), GainMapComputeOptions.defaults());
             var gainMap = index(file).images().get(1);
             // a lossless (SOF3) frame header, which the transforms lack
@@ -558,7 +559,7 @@ class JpegTransformSecondaryTest {
 
     @Test
     @DisplayName("never writes an index that points outside the output, nor fails uncleanly, on damaged files")
-    void damaged() throws IOException, InterruptedException {
+    void damaged() throws IOException, MediaException, InterruptedException {
         var file = JpegGainMapTest.ultraHdr(JpegGainMapTest.sdr(32, 24), GainMapComputeOptions.defaults());
         var random = new Random(21);
         for (var i = 0; i < 300; i++) {

@@ -27,7 +27,7 @@ class TtmlDocumentTest {
             + "xmlns:ttp=\"http://www.w3.org/ns/ttml#parameter\" xmlns:tts=\"http://www.w3.org/ns/ttml#styling\" "
             + "xmlns:ttm=\"http://www.w3.org/ns/ttml#metadata\"";
 
-    private static TtmlDocument parse(String document) {
+    private static TtmlDocument parse(String document) throws MediaException.Malformed, MediaException.LimitExceeded {
         return TtmlDocument.parse(document.getBytes(StandardCharsets.UTF_8), MediaLimits.DEFAULT);
     }
 
@@ -45,7 +45,7 @@ class TtmlDocumentTest {
     class Timing {
         @Test
         @DisplayName("reads clock, frame, tick and offset times relative to the parent, in par and seq containers")
-        void expressions() {
+        void expressions() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + " ttp:frameRate=\"25\" ttp:tickRate=\"10000000\"><body>"
                     + "<div begin=\"10s\">"
                     + "<p begin=\"00:00:01.5\" end=\"00:00:03\">clock</p>"
@@ -65,7 +65,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("applies the frame rate multiplier, sub-frames and SMPTE drop-frame counting")
-        void frameRates() {
+        void frameRates() throws MediaException.Malformed, MediaException.LimitExceeded {
             var ntsc = parse("<tt " + NAMESPACES + " ttp:frameRate=\"30\" ttp:frameRateMultiplier=\"1000 1001\""
                     + " ttp:subFrameRate=\"2\"><body><div>"
                     + "<p begin=\"30f\" end=\"00:00:02:00.1\">a</p></div></body></tt>");
@@ -80,7 +80,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("splits a paragraph where its timed spans appear and disappear")
-        void spans() {
+        void spans() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><body><div>"
                     + "<p begin=\"5s\" end=\"7s\">a <span begin=\"1s\">late</span><span end=\"0.5s\">early</span></p>"
                     + "<p begin=\"8s\" end=\"9s\">same <span end=\"0.5s\"/>text</p>"
@@ -91,7 +91,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("gives untimed content the end of the latest time the document names")
-        void untimed() {
+        void untimed() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><body><div>"
                     + "<p>always</p><p begin=\"1s\" end=\"3s\">timed</p></div></body></tt>");
             assertEquals(List.of("0-3000000:always", "1000000-3000000:timed"), timeline(document));
@@ -128,7 +128,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("resolves referential styles, region styles and inline styles with inheritance")
-        void styles() {
+        void styles() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse(DOCUMENT);
             assertEquals("Demo", document.title());
             var cues = document.cues();
@@ -167,7 +167,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("places content of the default region at the top left, as TTML does")
-        void defaultRegion() {
+        void defaultRegion() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><body><div><p begin=\"0s\" end=\"1s\">x</p></div></body></tt>");
             assertEquals(7, document.cues().getFirst().text().alignment());
             var ffmpeg = parse("<tt " + NAMESPACES + " ttp:cellResolution=\"384 288\"><head><layout>"
@@ -183,7 +183,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("keeps whitespace under xml:space preserve")
-        void whitespace() {
+        void whitespace() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><body><div>"
                     + "<p begin=\"0s\" end=\"1s\" xml:space=\"preserve\">a  b\nc</p>"
                     + "<p begin=\"1s\" end=\"2s\"> x <span xml:space=\"preserve\">  y  </span> z </p>"
@@ -197,7 +197,7 @@ class TtmlDocumentTest {
     class Documents {
         @Test
         @DisplayName("reads the TTML draft namespaces, the XML encoding declaration and prefixed elements")
-        void variants() {
+        void variants() throws MediaException.Malformed, MediaException.LimitExceeded {
             var draft = parse("<tt xmlns=\"http://www.w3.org/2006/10/ttaf1\" xmlns:tts=\"http://www.w3.org/2006/10/ttaf1#styling\">"
                     + "<body><div><p begin=\"1s\" end=\"2s\"><span tts:fontWeight=\"bold\">dfxp</span></p></div></body></tt>");
             assertEquals(StyledText.BOLD, draft.cues().getFirst().text().runs().getFirst().style());
@@ -224,7 +224,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("writes cues that read back with their styles, colors, sizes and placements")
-        void writer() {
+        void writer() throws MediaException.Malformed, MediaException.LimitExceeded {
             var cues = List.of(
                     SubtitleCue.of(1_000_000, 2_000_000, "<b>bold</b> <font color=\"#ff0000\" size=\"24\">red</font>"),
                     SubtitleCue.of(1_500_000, 3_000_000, "{\\an8}top & <i>i</i>\nline2"),
@@ -254,7 +254,7 @@ class TtmlDocumentTest {
     class AdvancedStyles {
         @Test
         @DisplayName("multiplies the opacities of the region and the nested elements into the colors")
-        void opacity() {
+        void opacity() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><head><layout><region xml:id=\"r\" tts:opacity=\"0.5\"/>"
                     + "</layout></head><body><div region=\"r\"><p begin=\"0s\" end=\"1s\" tts:opacity=\"0.5\">a"
                     + "<span tts:color=\"#ff000080\" tts:backgroundColor=\"black\">b</span></p></div></body></tt>");
@@ -266,7 +266,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("resolves outlines and shadows where they are specified, in every length unit")
-        void effects() {
+        void effects() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + " tts:extent=\"640px 480px\"><body><div>"
                     + "<p begin=\"0s\" end=\"1s\" tts:color=\"yellow\" tts:fontSize=\"40px\" tts:textOutline=\"10%\">"
                     + "a<span tts:color=\"blue\">b</span>"
@@ -288,7 +288,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("names the speaker after the agent of the paragraph or its ancestors")
-        void agents() {
+        void agents() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><head><metadata>"
                     + "<ttm:agent xml:id=\"a\" type=\"person\"><ttm:name type=\"alias\">Al</ttm:name>"
                     + "<ttm:name type=\"full\">Alice Liddell</ttm:name></ttm:agent>"
@@ -304,7 +304,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("places a region with tts:position when it has no tts:origin")
-        void position() {
+        void position() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = parse("<tt " + NAMESPACES + "><head><layout>"
                     + "<region xml:id=\"r\" tts:extent=\"50% 10%\" tts:position=\"right 10% bottom 20%\"/>"
                     + "<region xml:id=\"s\" tts:extent=\"50% 10%\" tts:origin=\"50% 50%\" tts:position=\"left top\"/>"
@@ -321,7 +321,7 @@ class TtmlDocumentTest {
 
         @Test
         @DisplayName("ignores the PNG images that follow the document of an MP4 sample")
-        void trailingImages() {
+        void trailingImages() throws MediaException.Malformed, MediaException.LimitExceeded {
             var document = ("<tt " + NAMESPACES + "><body><div><p begin=\"0s\" end=\"1s\">text</p></div></body></tt>\n")
                     .getBytes(StandardCharsets.UTF_8);
             var sample = new byte[document.length + 12];

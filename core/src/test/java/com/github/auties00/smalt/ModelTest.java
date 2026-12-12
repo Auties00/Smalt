@@ -245,7 +245,7 @@ class ModelTest {
     class Limits {
         @Test
         @DisplayName("rejects oversized pictures, frame counts, channels and allocations before allocation")
-        void checks() {
+        void checks() throws MediaException.Malformed, MediaException.LimitExceeded {
             var limits = MediaLimits.builder().maxDimension(100).maxPixels(5_000).maxFrames(10).maxChannels(2)
                     .maxBytes(1_000).build();
             LimitChecks.checkPicture(limits, 100, 50);

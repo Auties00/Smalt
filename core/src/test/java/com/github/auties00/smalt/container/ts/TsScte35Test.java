@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -131,7 +132,8 @@ class TsScte35Test {
     }
 
     /** Returns a stream with a second of silent AAC and three splice sections. */
-    static byte[] muxed(List<byte[]> sections) throws IOException, InterruptedException {
+    static byte[] muxed(List<byte[]> sections) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var audio = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(48_000))
                 .codecConfig(new byte[]{0x11, (byte) 0x90}).sampleRate(48_000).layout(ChannelLayout.STEREO).build();
         var cues = DataTrack.builder().id(2).timeBase(Rational.timeBaseOf(90_000)).handler("scte35").build();
@@ -155,7 +157,7 @@ class TsScte35Test {
 
     @Test
     @DisplayName("writes splice sections that Smalt and ffprobe read back unchanged")
-    void roundTrip() throws IOException, InterruptedException {
+    void roundTrip() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var sections = List.of(spliceInsert(1, 180_000, 2_700_000, 0), spliceInsert(2, 900_000, 90_000, 30),
                 spliceInsert(3, 8_589_934_000L, 450_000, 400));
         var ts = muxed(sections);
@@ -193,7 +195,8 @@ class TsScte35Test {
 
     @Test
     @DisplayName("moves the splice times with the muxer's timeline offset")
-    void offset() throws IOException, InterruptedException {
+    void offset() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException, InterruptedException {
         var section = spliceInsert(4, 90_000, 0, 0);
         var audio = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(48_000))
                 .codecConfig(new byte[]{0x11, (byte) 0x90}).sampleRate(48_000).layout(ChannelLayout.STEREO).build();
@@ -226,7 +229,8 @@ class TsScte35Test {
 
     @Test
     @DisplayName("declares the CUEI registration for the program and the cue identifier for the stream")
-    void descriptors() throws IOException, InterruptedException {
+    void descriptors() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var ts = muxed(List.of(spliceInsert(1, 0, 0, 0)));
         var pmt = TsTesting.packets(ts, 188, 0).stream().filter(packet -> TsTesting.pid(packet) == 0x1000)
                 .findFirst().orElseThrow();
@@ -247,7 +251,7 @@ class TsScte35Test {
 
     @Test
     @DisplayName("reads sections that span packets, precede every timestamp or fail their CRC")
-    void foreign() throws IOException, InterruptedException {
+    void foreign() throws IOException, MediaException, InterruptedException {
         var early = spliceInsert(7, 90_000, 0, 0);
         var spanning = spliceInsert(8, 180_000, 0, 600);
         var broken = spliceInsert(9, 0, 0, 0);

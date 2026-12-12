@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -74,7 +75,7 @@ class TsCarriageTest {
 
     @Test
     @DisplayName("refuses SAMPLE-AES for AAC in LATM")
-    void latmSampleAes() throws IOException, InterruptedException {
+    void latmSampleAes() throws IOException, MediaException, InterruptedException {
         var source = MuxSupport.demux(Fixtures.read(TsTesting.tone("aac", 48_000, 2, 1,
                 List.of("-c:a", "aac", "-f", "adts"))));
         var options = TsMuxerOptions.builder().aacFraming(TsMuxerOptions.AacFraming.LATM)

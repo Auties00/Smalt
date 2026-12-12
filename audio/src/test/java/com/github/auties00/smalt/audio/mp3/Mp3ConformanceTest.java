@@ -124,7 +124,7 @@ class Mp3ConformanceTest {
     }
 
     /** Returns the packets of a stream, as the demuxer frames them. */
-    private static List<byte[]> packets(byte[] data) throws IOException, InterruptedException {
+    private static List<byte[]> packets(byte[] data) throws IOException, MediaException, InterruptedException {
         var out = new ArrayList<byte[]>();
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(data))) {
             Packet packet;

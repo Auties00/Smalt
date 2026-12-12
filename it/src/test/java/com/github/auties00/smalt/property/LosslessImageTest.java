@@ -125,7 +125,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#deepFormats")
         @DisplayName("returns every sample of every layout and depth")
-        void identity(ImageFormat format, Case test) throws IOException, InterruptedException {
+        void identity(ImageFormat format, Case test) throws IOException, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var picture = picture(test);
             assertIdentity(format + " " + test, picture, Images.encode(picture, format, ImageEncoderOptions.lossless()),
                     true);
@@ -135,7 +136,8 @@ class LosslessImageTest {
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#allDepths")
         @DisplayName("TIFF in separate planes returns every sample of every layout and depth, under every lossless "
                 + "compression")
-        void tiffPlanar(Case test) throws IOException, InterruptedException {
+        void tiffPlanar(Case test) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException, InterruptedException {
             var picture = picture(test);
             var compressions = List.of(TiffCompression.NONE, TiffCompression.PACKBITS, TiffCompression.LZW,
                     TiffCompression.DEFLATE);
@@ -158,7 +160,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#opaqueCases")
         @DisplayName("returns every sample of every opaque layout and depth")
-        void identity(Case test) throws IOException, InterruptedException {
+        void identity(Case test) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, MediaException, InterruptedException {
             var picture = picture(test);
             assertIdentity("JPEG " + test, picture, Images.encode(picture, ImageFormat.JPEG,
                     ImageEncoderOptions.lossless()), true);
@@ -175,7 +178,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#eightBitFormats")
         @DisplayName("returns every 8-bit sample")
-        void identity(ImageFormat format, Case test) throws IOException, InterruptedException {
+        void identity(ImageFormat format, Case test) throws IOException, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var picture = picture(test);
             assertIdentity(format + " " + test, picture, Images.encode(picture, format, ImageEncoderOptions.lossless()),
                     false);
@@ -184,7 +188,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#eightBit")
         @DisplayName("WebP returns every visible sample and every alpha, and with exact coding every sample")
-        void webp(Case test) throws IOException, InterruptedException {
+        void webp(Case test) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, MediaException, InterruptedException {
             var picture = picture(test);
             var generic = Images.encode(picture, ImageFormat.WEBP, ImageEncoderOptions.lossless());
             var source = ImageOps.toRgba16(picture);
@@ -206,7 +211,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#eightBit")
         @DisplayName("GIF returns every sample of a picture with at most 256 colors and binary alpha")
-        void gif(Case test) throws IOException, InterruptedException {
+        void gif(Case test) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, MediaException, InterruptedException {
             var picture = paletted(test);
             assertIdentity("GIF " + test, picture, Images.encode(picture, ImageFormat.GIF, ImageEncoderOptions.lossless()),
                     false);
@@ -219,7 +225,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#shallowFormats")
         @DisplayName("is rejected, unless its samples are exactly 8-bit, which then round-trip")
-        void rejected(ImageFormat format, Case test) throws IOException, InterruptedException {
+        void rejected(ImageFormat format, Case test) throws IOException, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var deep = picture(test);
             var exception = assertThrows(MediaException.Unsupported.class,
                     () -> Images.encode(deep, format, ImageEncoderOptions.lossless()), format + " " + test);
@@ -242,7 +249,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#referenceCases")
         @DisplayName("JPEG XL encoded losslessly by libjxl decodes to every sample")
-        void jxl(Case test) throws IOException, InterruptedException {
+        void jxl(Case test) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException, InterruptedException {
             var picture = picture(test);
             var jxl = OracleEncoders.jxl(picture, "lossless-" + test.seed());
             assertIdentity("JPEG XL " + test, picture, jxl, true);
@@ -251,7 +259,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#cjpegCases")
         @DisplayName("lossless JPEG encoded by libjpeg-turbo decodes to every sample, every predictor")
-        void cjpeg(Case test) throws IOException, InterruptedException {
+        void cjpeg(Case test) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException, InterruptedException {
             OracleEncoders.assumeCjpegLossless();
             var picture = picture(test);
             var predictor = 1 + (int) (test.seed() % 7);
@@ -262,7 +271,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#cjpegScanCases")
         @DisplayName("lossless RGB JPEG encoded by libjpeg-turbo in a scan per component decodes to every sample")
-        void cjpegScans(Case test) throws IOException, InterruptedException {
+        void cjpegScans(Case test) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException, InterruptedException {
             OracleEncoders.assumeCjpegLossless();
             var picture = picture(test);
             var predictor = 1 + (int) (test.seed() % 7);
@@ -276,7 +286,8 @@ class LosslessImageTest {
         @ParameterizedTest(name = "{0} {1}x{2}")
         @MethodSource("com.github.auties00.smalt.property.LosslessImageTest#ffmpegLjpegCases")
         @DisplayName("lossless YCbCr JPEG encoded by ffmpeg decodes to every plane sample")
-        void ffmpegYcbcr(String pixelFormat, int width, int height) throws IOException, InterruptedException {
+        void ffmpegYcbcr(String pixelFormat, int width, int height) throws IOException, MediaException,
+                InterruptedException {
             OracleEncoders.assumeFfmpegEncoder("ljpeg");
             var random = new Random(width * 31L + height);
             var subsampled = pixelFormat.equals("yuvj420p");
@@ -340,7 +351,7 @@ class LosslessImageTest {
     }
 
     /** Returns a picture as a binary PGM (gray) or PPM (RGB) file, big-endian samples above 8 bits. */
-    static byte[] netpbm(Picture picture) {
+    static byte[] netpbm(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var gray = picture instanceof com.github.auties00.smalt.image.ChannelPicture channels
                 && channels.layout().channels().size() == 1;
         var deep = picture.bitDepth() > 8;
@@ -371,7 +382,7 @@ class LosslessImageTest {
 
     @Test
     @DisplayName("the exactly 8-bit check of a deep picture looks at every sample")
-    void oneSampleOff() {
+    void oneSampleOff() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var deep = (Channel16Picture) widen(picture(new Case(9, 4, PixelLayout.RGBA, 8, Content.NOISE, 3)));
         deep.pixels()[deep.pixels().length - 2] += 1;
         assertThrows(MediaException.Unsupported.class, () -> Images.encode(deep, ImageFormat.WEBP,
@@ -379,7 +390,7 @@ class LosslessImageTest {
     }
 
     static void assertIdentity(String what, Picture source, byte[] encoded, boolean keepsDepth) throws IOException,
-            InterruptedException {
+            MediaException.Unsupported, MediaException, MediaException.CapacityExceeded, InterruptedException {
         var decoded = decode(encoded);
         assertEquals(source.width(), decoded.width(), what + " width");
         assertEquals(source.height(), decoded.height(), what + " height");
@@ -396,7 +407,7 @@ class LosslessImageTest {
         }
     }
 
-    static Picture decode(byte[] encoded) throws IOException, InterruptedException {
+    static Picture decode(byte[] encoded) throws IOException, MediaException, InterruptedException {
         return Images.decode(MediaSource.of(encoded), ImageDecoderOptions.builder().highBitDepth(true).keepChannels(true)
                 .build()).picture();
     }
@@ -452,7 +463,7 @@ class LosslessImageTest {
     }
 
     /** Returns the 16-bit RGBA picture whose samples are those of an 8-bit one, widened as {@code v * 257}. */
-    static Picture widen(Picture picture) {
+    static Picture widen(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var rgba = ImageOps.toRgba16(picture);
         var out = Channel16Picture.allocate(rgba.width(), rgba.height(), PixelLayout.RGBA);
         for (var y = 0; y < rgba.height(); y++) {

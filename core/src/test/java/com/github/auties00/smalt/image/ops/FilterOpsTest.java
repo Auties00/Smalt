@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -56,7 +57,7 @@ class FilterOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(BlurMethod.class)
         @DisplayName("keeps a constant picture constant")
-        void constantStays(BlurMethod method) {
+        void constantStays(BlurMethod method) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = constant(33, 21, 17, 128, 254);
             for (var sigma : new double[]{0.3, 1.5, 6, 25}) {
                 var blurred = (RgbaPicture) ImageFilters.gaussianBlur(picture, sigma, method);
@@ -67,7 +68,7 @@ class FilterOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(BlurMethod.class)
         @DisplayName("preserves the mean of a periodic picture")
-        void mean(BlurMethod method) {
+        void mean(BlurMethod method) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(96, 80, false);
             var blurred = (RgbaPicture) ImageFilters.gaussianBlur(picture, 2.5, method);
             for (var c = 0; c < 3; c++) {
@@ -77,7 +78,7 @@ class FilterOpsTest {
 
         @Test
         @DisplayName("exact and box methods agree closely")
-        void methodsAgree() {
+        void methodsAgree() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(120, 90, false);
             for (var sigma : new double[]{1, 3, 8}) {
                 var exact = Pictures.tight((RgbaPicture) ImageFilters.gaussianBlur(picture, sigma, BlurMethod.EXACT));
@@ -92,7 +93,7 @@ class FilterOpsTest {
 
         @Test
         @DisplayName("blurs transparent pictures in premultiplied alpha")
-        void premultiplied() {
+        void premultiplied() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             // opaque blue next to fully transparent red: no red may appear in visible pixels
             var picture = RgbaPicture.allocate(40, 10, true);
             for (var y = 0; y < 10; y++) {
@@ -118,7 +119,7 @@ class FilterOpsTest {
 
         @Test
         @DisplayName("16-bit blurs agree with 8-bit ones")
-        void sixteenBit() {
+        void sixteenBit() throws MediaException.CapacityExceeded, MediaException.Unsupported {
             var picture = Pictures.smoothRgba(50, 40, true);
             for (var method : new BlurMethod[]{BlurMethod.EXACT, BlurMethod.BOX}) {
                 var deep = ImageFilters.gaussianBlur(ImageOps.toSixteenBit(picture), 2, method);
@@ -139,7 +140,7 @@ class FilterOpsTest {
 
         @Test
         @DisplayName("converts Y'CbCr pictures and returns a copy for a zero deviation")
-        void inputs() {
+        void inputs() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = ImageOps.toYuv(Pictures.patternRgba(20, 16, false), ChromaFormat.YUV420, ColorInfo.JPEG);
             assertInstanceOf(RgbaPicture.class, ImageFilters.gaussianBlur(yuv, 1));
             var picture = Pictures.randomRgba(new SplittableRandom(1), 9, 7, true);
@@ -154,7 +155,7 @@ class FilterOpsTest {
     class Sharpening {
         @Test
         @DisplayName("an unsharp mask with zero amount or a high threshold changes nothing")
-        void neutral() {
+        void neutral() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.patternRgba(30, 20, false);
             assertArrayEquals(Pictures.tight(picture), Pictures.tight((RgbaPicture) ImageFilters.unsharpMask(picture, 2, 0, 0)));
             assertArrayEquals(Pictures.tight(picture), Pictures.tight((RgbaPicture) ImageFilters.unsharpMask(picture, 2, 1.5, 255)));
@@ -162,7 +163,7 @@ class FilterOpsTest {
 
         @Test
         @DisplayName("an unsharp mask increases edge contrast and keeps alpha")
-        void edges() {
+        void edges() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.patternRgba(40, 30, true);
             var sharpened = (RgbaPicture) ImageFilters.unsharpMask(picture, 1.5, 1, 0);
             double before = 0;
@@ -186,7 +187,7 @@ class FilterOpsTest {
 
         @Test
         @DisplayName("the identity kernel copies the picture")
-        void identityKernel() {
+        void identityKernel() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(3), 17, 13, true);
             var identity = ConvolutionKernel.of(3, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0);
             assertArrayEquals(Pictures.tight(picture), Pictures.tight((RgbaPicture) ImageFilters.convolve(picture, identity)));
@@ -212,7 +213,7 @@ class FilterOpsTest {
     class MedianFilter {
         @Test
         @DisplayName("removes isolated impulses and keeps constants")
-        void impulses() {
+        void impulses() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = constant(20, 20, 100, 100, 100);
             picture.pixels()[4 * (10 * 20 + 10)] = (byte) 255;
             picture.pixels()[4 * (5 * 20 + 3) + 1] = 0;
@@ -223,7 +224,7 @@ class FilterOpsTest {
         @ParameterizedTest(name = "radius {0}")
         @ValueSource(ints = {1, 2, 4})
         @DisplayName("16-bit and 8-bit medians agree")
-        void sixteenBit(int radius) {
+        void sixteenBit(int radius) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(radius), 19, 15, true);
             var shallow = Pictures.tight((RgbaPicture) ImageFilters.median(picture, radius));
             var deep = Pictures.tight(ImageOps.toEightBit((Rgba16Picture) ImageFilters.median(ImageOps.toSixteenBit(picture), radius)));
@@ -245,7 +246,7 @@ class FilterOpsTest {
         @ParameterizedTest(name = "{0}x{1}")
         @org.junit.jupiter.params.provider.CsvSource({"1,1", "1,9", "9,1", "2,2", "3,700"})
         @DisplayName("every filter handles tiny and thin pictures with huge radii")
-        void tiny(int width, int height) {
+        void tiny(int width, int height) throws MediaException.CapacityExceeded, MediaException.Unsupported {
             var picture = Pictures.randomRgba(new SplittableRandom(width * 31 + height), width, height, true);
             var deep = ImageOps.toSixteenBit(picture);
             for (Picture input : new Picture[]{picture, deep}) {
@@ -261,7 +262,7 @@ class FilterOpsTest {
 
         @Test
         @DisplayName("a constant 1-pixel-wide picture stays constant under every blur")
-        void thinConstant() {
+        void thinConstant() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = constant(1, 50, 9, 99, 199);
             for (var method : BlurMethod.values()) {
                 assertTrue(Arrays.equals(Pictures.tight(picture), Pictures.tight((RgbaPicture) ImageFilters.gaussianBlur(picture, 30, method))));

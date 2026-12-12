@@ -77,7 +77,7 @@ class SpaPodTest {
 
     @Test
     @DisplayName("a negotiated raw video format is read, plain or wrapped in a choice of one value")
-    void read() {
+    void read() throws CaptureException.DeviceFailure {
         for (var wrapped : new boolean[]{false, true}) {
             var bytes = format(8, wrapped).end().bytes();
             var parsed = SpaPod.readVideoFormat(bytes);
@@ -89,7 +89,7 @@ class SpaPodTest {
 
     @Test
     @DisplayName("a negotiated modifier is read: only a linear one can be mapped, fixated or still a choice of the producer")
-    void modifiers() {
+    void modifiers() throws CaptureException.DeviceFailure {
         var linear = SpaPod.readVideoFormat(format(8, false).ints(SpaPod.KEY_VIDEO_MODIFIER, 0, 8, SpaPod.TYPE_LONG, 0, 0).end().bytes());
         assertTrue(linear.dmaBuf());
         assertEquals(SpaPod.MODIFIER_LINEAR, linear.modifier());
@@ -199,7 +199,7 @@ class SpaPodTest {
 
     @Test
     @DisplayName("pods that are not raw video formats are ignored")
-    void ignored() {
+    void ignored() throws CaptureException.DeviceFailure {
         var audio = new Pod().begin(SpaPod.TYPE_OBJECT).ints(SpaPod.OBJECT_FORMAT, SpaPod.PARAM_FORMAT)
                 .id(SpaPod.KEY_MEDIA_TYPE, 1).id(SpaPod.KEY_MEDIA_SUBTYPE, SpaPod.SUBTYPE_RAW).end().bytes();
         assertNull(SpaPod.readVideoFormat(audio));
@@ -211,7 +211,7 @@ class SpaPodTest {
 
     @Test
     @DisplayName("the offered format is an EnumFormat object of raw video with every format, a size range and a rate range")
-    void offer() {
+    void offer() throws CaptureException.DeviceFailure {
         var formats = PortalScreenSession.FORMATS;
         var bytes = SpaPod.videoEnumFormat(formats, 1280, 720, 30);
         assertEquals(0, bytes.length % 8);

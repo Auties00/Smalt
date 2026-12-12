@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gif.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.gif.GifEncoderBenchmark;
 import com.github.auties00.smalt.internal.quantize.MedianCut;
 import com.github.auties00.smalt.internal.quantize.Palette;
@@ -44,7 +45,7 @@ public class GifKernelBenchmark {
     }
 
     @Benchmark
-    public int lzw() {
+    public int lzw() throws MediaException.CapacityExceeded {
         var out = new GifOutput(indices.length);
         lzw.encode(indices, 0, indices.length, 8, out);
         return out.size();

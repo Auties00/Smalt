@@ -112,7 +112,7 @@ class TranscodeTagsTest {
                     "sine=frequency=440:sample_rate=" + (this == AMR ? 8000 : 48000) + ":duration=3"), output));
         }
 
-        byte[] tagged() throws IOException, InterruptedException {
+        byte[] tagged() throws IOException, MediaException, InterruptedException {
             return TagEditor.write(untagged(), sample(), TagWriteOptions.defaults());
         }
     }
@@ -545,7 +545,7 @@ class TranscodeTagsTest {
     /**
      * Returns the identifiers of the audio tracks of a file, leaving out a QuickTime chapter track.
      */
-    static List<Integer> trackIds(byte[] file) throws IOException, InterruptedException {
+    static List<Integer> trackIds(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             return demuxer.tracks().stream().filter(track -> track.kind() == TrackKind.AUDIO).map(Track::id).toList();
         }
@@ -721,7 +721,7 @@ class TranscodeTagsTest {
     class Packaging {
         @Test
         @DisplayName("writes the rendition's tags into CMAF initialization segments")
-        void cmaf() throws IOException, InterruptedException {
+        void cmaf() throws IOException, MediaException, InterruptedException {
             var directory = Files.createDirectories(directory().resolve("package-cmaf"));
             Packager.pack(List.of(Rendition.of(MediaSource.of(Input.M4A.tagged()))), PackageOutput.directory(directory),
                     PackagingOptions.dash());
@@ -739,7 +739,7 @@ class TranscodeTagsTest {
 
         @Test
         @DisplayName("writes the track names into transport stream segments")
-        void transportStream() throws IOException, InterruptedException {
+        void transportStream() throws IOException, MediaException, InterruptedException {
             var input = namedAac();
             var directory = Files.createDirectories(directory().resolve("package-ts"));
             Packager.pack(List.of(Rendition.of(MediaSource.of(input))), PackageOutput.directory(directory),
@@ -754,7 +754,7 @@ class TranscodeTagsTest {
     /**
      * Returns an MP4 file holding one AAC track named "Narration".
      */
-    static byte[] namedAac() throws IOException, InterruptedException {
+    static byte[] namedAac() throws IOException, MediaException, InterruptedException {
         var untagged = Input.M4A.untagged();
         return TagEditor.write(untagged, MediaTags.builder().track(TrackTags.of(trackIds(untagged).getFirst(),
                 "Narration")).build(), TagWriteOptions.defaults());

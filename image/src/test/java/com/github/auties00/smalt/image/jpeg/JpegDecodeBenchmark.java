@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.jpeg.internal.JpegReader;
 import com.github.auties00.smalt.io.MediaSource;
@@ -33,22 +34,23 @@ public class JpegDecodeBenchmark {
     private byte[] data;
 
     @Setup
-    public void setup() throws IOException {
+    public void setup() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException {
         data = Files.readAllBytes(JpegBenchmarkInputs.ensure(input));
     }
 
     @Benchmark
-    public Object decodeFull() throws IOException, InterruptedException {
+    public Object decodeFull() throws IOException, MediaException, InterruptedException {
         return JpegDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults()).picture();
     }
 
     @Benchmark
-    public Object decodeEighth() throws IOException, InterruptedException {
+    public Object decodeEighth() throws IOException, MediaException, InterruptedException {
         return JpegDecoder.decode(MediaSource.of(data), ImageDecoderOptions.ofMinimumSize(504, 378)).picture();
     }
 
     @Benchmark
-    public Object decodeCoefficients() {
+    public Object decodeCoefficients() throws MediaException {
         return new JpegReader(data, 0, data.length, com.github.auties00.smalt.MediaLimits.DEFAULT).decodeCoefficients();
     }
 

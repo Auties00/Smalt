@@ -111,7 +111,7 @@ class DemuxerAssertsTest {
         private final List<long[]> index = new ArrayList<>();
         private int next;
 
-        ToyDemuxer(MediaSource source, Bug bug) throws IOException, InterruptedException {
+        ToyDemuxer(MediaSource source, Bug bug) throws IOException, MediaException.Malformed, InterruptedException {
             this.source = source;
             this.bug = bug;
             var header = readExactly(0, 8);
@@ -130,7 +130,8 @@ class DemuxerAssertsTest {
             }
         }
 
-        private byte[] readExactly(long position, int length) throws IOException, InterruptedException {
+        private byte[] readExactly(long position, int length) throws IOException, MediaException.Malformed,
+                InterruptedException {
             var data = new byte[length];
             if (bug == Bug.ASSUMES_FULL_READS) {
                 if (source.read(position, data, 0, length) < 0) {
@@ -176,7 +177,7 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public Packet read() throws IOException, InterruptedException {
+        public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
             if (next >= index.size()) {
                 return null;
             }
@@ -205,7 +206,7 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public void seek(long micros) throws IOException, InterruptedException {
+        public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
             var ticks = Math.floorDiv(micros, 10_000);
             if (bug == Bug.MOVES_ON_FAILED_SEEK) {
                 next = 0;
@@ -248,7 +249,8 @@ class DemuxerAssertsTest {
         private long position = 8;
         private int next;
 
-        BufferedToyDemuxer(MediaSource source, boolean swallows) throws IOException, InterruptedException {
+        BufferedToyDemuxer(MediaSource source, boolean swallows) throws IOException, MediaException.Malformed,
+                InterruptedException {
             this.source = source;
             this.swallows = swallows;
             var header = bytes(0, 8);
@@ -258,7 +260,7 @@ class DemuxerAssertsTest {
             count = header[7];
         }
 
-        private byte[] bytes(long at, int length) throws IOException, InterruptedException {
+        private byte[] bytes(long at, int length) throws IOException, MediaException.Malformed, InterruptedException {
             while (cached < at + length) {
                 if (cached == cache.length) {
                     cache = Arrays.copyOf(cache, Math.max(4096, cache.length * 2));
@@ -294,7 +296,7 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public Packet read() throws IOException, InterruptedException {
+        public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
             if (next >= count) {
                 return null;
             }
@@ -320,7 +322,7 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public void seek(long micros) throws IOException, InterruptedException {
+        public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
             var ticks = Math.floorDiv(micros, 10_000);
             if (ticks >= PACKETS * 10L) {
                 bytes(0, 8);
@@ -397,7 +399,7 @@ class DemuxerAssertsTest {
         var data = toy();
         Throwing.Function<MediaSource, Demuxer> early = source -> new ToyDemuxer(source, null) {
             @Override
-            public void seek(long micros) throws IOException, InterruptedException {
+            public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
                 super.seek(micros);
                 var landed = read();
                 super.seek(landed == null ? micros : Math.max(-1, landed.pts() * 10_000 - 30_000));

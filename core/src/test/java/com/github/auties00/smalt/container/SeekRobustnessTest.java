@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container;
 
 import com.github.auties00.smalt.Media;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
@@ -78,7 +79,7 @@ class SeekRobustnessTest {
 
     @Test
     @DisplayName("estimates the seek position of an MPEG audio stream too large to index")
-    void largeMp3() throws IOException, InterruptedException {
+    void largeMp3() throws IOException, MediaException, InterruptedException {
         var file = Fixtures.tone("mp3", 440, 44_100, 1, 10, List.of("-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0",
                 "-id3v2_version", "0"));
         var stream = repeat(Fixtures.read(file), 70 << 20);
@@ -98,7 +99,7 @@ class SeekRobustnessTest {
 
     @Test
     @DisplayName("estimates the seek position of an ADTS stream too large to index")
-    void largeAdts() throws IOException, InterruptedException {
+    void largeAdts() throws IOException, MediaException, InterruptedException {
         var file = Fixtures.tone("aac", 440, 44_100, 1, 10, List.of("-c:a", "aac", "-b:a", "128k", "-f", "adts"));
         var stream = repeat(Fixtures.read(file), 70 << 20);
         try (var demuxer = Containers.openDemuxer(MediaSource.of(stream))) {

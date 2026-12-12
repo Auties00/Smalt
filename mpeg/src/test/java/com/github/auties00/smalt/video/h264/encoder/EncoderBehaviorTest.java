@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -92,7 +93,7 @@ class EncoderBehaviorTest {
 
         @Test
         @DisplayName("forFile and forRealtime produce the documented settings")
-        void factories() {
+        void factories() throws MediaException.LimitExceeded {
             var file = H264EncoderOptions.forFile();
             assertEquals(H264EncoderOptions.defaults(), file);
             assertEquals(H264Profile.MAIN, file.profile());

@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -107,7 +108,7 @@ class Ac3ContainersTest {
         return sink.toByteArray();
     }
 
-    static List<Packet> readAll(MediaSource source) throws IOException, InterruptedException {
+    static List<Packet> readAll(MediaSource source) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<Packet>();
         try (var demuxer = Containers.openDemuxer(source)) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -117,7 +118,7 @@ class Ac3ContainersTest {
         return packets;
     }
 
-    static AudioTrack firstTrack(MediaSource source) throws IOException, InterruptedException {
+    static AudioTrack firstTrack(MediaSource source) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(source)) {
             return (AudioTrack) demuxer.tracks().getFirst();
         }

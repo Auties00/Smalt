@@ -59,7 +59,7 @@ class HlsSampleAesTest {
     private static final int SEGMENTS = 6;
 
     /** Muxes the clip into one clear transport stream. */
-    private static byte[] clip() throws IOException, InterruptedException {
+    private static byte[] clip() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var sink = MediaSink.memory();
         try (var source = MediaSource.of(INPUT); var demuxer = Containers.openDemuxer(source);
              var muxer = new TsMuxer(sink)) {
@@ -147,7 +147,7 @@ class HlsSampleAesTest {
         }
     }
 
-    private static Dump read(Presentation presentation, DemuxerOptions options) throws IOException,
+    private static Dump read(Presentation presentation, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
         try (var demuxer = new HlsDemuxer(MediaSource.of(presentation.playlist().getBytes(StandardCharsets.UTF_8)),
                 options)) {
@@ -159,13 +159,13 @@ class HlsSampleAesTest {
         }
     }
 
-    private static Dump read(Presentation presentation) throws IOException, InterruptedException {
+    private static Dump read(Presentation presentation) throws IOException, MediaException, InterruptedException {
         return read(presentation, options(presentation.files()));
     }
 
     @Test
     @DisplayName("decrypt each segment with its key and vector to the clear presentation")
-    void mediaPlaylist() throws IOException, InterruptedException {
+    void mediaPlaylist() throws IOException, MediaException, InterruptedException {
         var clip = clip();
         var clear = read(presentation(clip, SEGMENTS, false, false, SETUP));
         assertEquals(4, clear.tracks().size());
@@ -189,7 +189,7 @@ class HlsSampleAesTest {
 
     @Test
     @DisplayName("decrypt the ranges of an I-frame playlist")
-    void iFramePlaylist() throws IOException, InterruptedException {
+    void iFramePlaylist() throws IOException, MediaException, InterruptedException {
         // one range: a range of a later segment of the clip holds no key frame and no parameter sets
         var clip = clip();
         var clear = read(presentation(clip, 1, false, true, SETUP));
@@ -201,7 +201,7 @@ class HlsSampleAesTest {
 
     @Test
     @DisplayName("take the key from the options before the key URI, and from them alone for other key formats")
-    void optionKeys() throws IOException, InterruptedException {
+    void optionKeys() throws IOException, MediaException, InterruptedException {
         var segments = SampleAesStreams.segments(clip(), new byte[][]{KEY_B, KEY_B}, new byte[][]{IV_B, IV_B}, SETUP);
         var clearSegments = SampleAesStreams.segments(clip(), new byte[2][], new byte[2][], SETUP);
         var files = new HashMap<String, byte[]>();
@@ -234,7 +234,7 @@ class HlsSampleAesTest {
 
     @Test
     @DisplayName("reject keys that are not 16 bytes, missing key files and SAMPLE-AES-CTR transport streams")
-    void rejections() throws IOException, InterruptedException {
+    void rejections() throws IOException, MediaException, InterruptedException {
         var encrypted = presentation(clip(), 2, true, false, SETUP);
         assertThrows(MediaException.Malformed.class, () -> read(encrypted.with("a.key", new byte[15])));
         var missing = new HashMap<>(encrypted.files());
@@ -247,7 +247,7 @@ class HlsSampleAesTest {
 
     @Test
     @DisplayName("are read by ffmpeg's HLS demuxer to the packets of the clear presentation")
-    void ffmpegOracle() throws IOException, InterruptedException {
+    void ffmpegOracle() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var clip = clip();
         // ffmpeg's H.264 parser rejects the synthetic slices, so the oracle reads the clip's own units; one key and

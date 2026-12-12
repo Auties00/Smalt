@@ -14,6 +14,7 @@ import com.github.auties00.smalt.audio.ac3.Ac3Decoder;
 import com.github.auties00.smalt.audio.ac3.Ac3DecoderOptions;
 import com.github.auties00.smalt.audio.ac3.Ac3Downmix;
 import com.github.auties00.smalt.audio.ac3.Ac3ObjectAudio;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -382,25 +383,25 @@ class MpegFuzzTest {
         FuzzGainMaps.run("heicGainMap", data, new FuzzGainMaps.Decoder() {
             @Override
             public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return HeicDecoder.decode(source, options);
             }
 
             @Override
             public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return HeicDecoder.decodeGainMap(source, options);
             }
 
             @Override
             public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return HeicDecoder.auxiliaryImages(source, limits);
             }
 
             @Override
             public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-                    throws IOException, InterruptedException {
+                    throws IOException, MediaException, InterruptedException {
                 return HeicDecoder.decodeAuxiliaryImage(source, index, options);
             }
         });

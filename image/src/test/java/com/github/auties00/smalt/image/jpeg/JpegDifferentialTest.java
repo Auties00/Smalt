@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -59,7 +60,7 @@ class JpegDifferentialTest {
     @MethodSource("ffmpegFiles")
     @DisplayName("matches ffmpeg's decode of ffmpeg-encoded files")
     void ffmpegEncoded(String pixelFormat, int width, int height, int q, String huffman) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var path = Fixtures.ffmpeg("jpg", List.of("-f", "lavfi", "-i", "testsrc2=size=" + width + "x" + height
                         + ":rate=1,format=rgb24,noise=alls=12:allf=u"),
                 huffman.equals("slices")
@@ -94,7 +95,8 @@ class JpegDifferentialTest {
     @ParameterizedTest(name = "{0}x{1} q{2}")
     @MethodSource("grayCases")
     @DisplayName("matches ffmpeg's decode of gray files")
-    void gray(int width, int height, int quality) throws IOException, InterruptedException {
+    void gray(int width, int height, int quality) throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var source = Fixtures.ffmpeg("raw", List.of("-f", "lavfi", "-i", "testsrc2=size=" + width + "x" + height + ":rate=1,format=rgb24"),
                 List.of("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24"));
         var rgb = Files.readAllBytes(source);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -85,7 +86,7 @@ class Vp9FormatTest {
     record Encoded(List<byte[]> packets, byte[] reconstructions) {
     }
 
-    static Encoded encode(Vp9RtEncoder enc, List<YuvPicture> pictures, int forceKeyAt) {
+    static Encoded encode(Vp9RtEncoder enc, List<YuvPicture> pictures, int forceKeyAt) throws MediaException {
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, false);
         var packets = new ArrayList<byte[]>();
         var recon = new ByteArrayOutputStream();
@@ -102,7 +103,8 @@ class Vp9FormatTest {
         return new Encoded(packets, recon.toByteArray());
     }
 
-    static Vp9RtEncoder encoder(int width, int height, int ssX, int ssY, int speed, int bitrate) {
+    static Vp9RtEncoder encoder(int width, int height, int ssX, int ssY, int speed, int bitrate)
+            throws MediaException.LimitExceeded {
         var enc = new Vp9RtEncoder(width, height, ssX, ssY, 8, 1, 0, 1, MediaLimits.DEFAULT);
         enc.configure(Vp9TestVideo.rtOptions(bitrate, speed).keyframeInterval(12).adaptiveQuantization(true)
                 .build());
@@ -113,7 +115,8 @@ class Vp9FormatTest {
     @CsvSource({"352, 288, 1, 0, 6", "203, 117, 1, 0, 5", "352, 288, 0, 0, 6", "97, 65, 0, 0, 8", "352, 288, 0, 1, 7",
             "130, 77, 0, 1, 9", "352, 288, 1, 1, 6"})
     @DisplayName("every subsampling decodes to the reconstruction and signals profile 1")
-    void subsampling(int width, int height, int ssX, int ssY, int speed) {
+    void subsampling(int width, int height, int ssX, int ssY, int speed)
+            throws MediaException.LimitExceeded, MediaException {
         var enc = encoder(width, height, ssX, ssY, speed, 500_000);
         var pictures = Vp9TestVideo.synthesize(width, height, 20, inputFormat(ssX, ssY));
         var encoded = encode(enc, pictures, 15);
@@ -130,7 +133,7 @@ class Vp9FormatTest {
     @ParameterizedTest(name = "color space {0}, full range {1}")
     @CsvSource({"0, false", "1, true", "2, false", "3, true", "4, false", "5, true"})
     @DisplayName("the key frame header carries the color space and range")
-    void color(int colorSpace, boolean fullRange) {
+    void color(int colorSpace, boolean fullRange) throws MediaException.LimitExceeded, MediaException {
         var enc = encoder(96, 64, 1, 1, 6, 300_000);
         enc.setColor(colorSpace, fullRange);
         var encoded = encode(enc, Vp9TestVideo.synthesize(96, 64, 3), -1);
@@ -163,7 +166,7 @@ class Vp9FormatTest {
         assertEquals(want, Vp9RtInteropTest.md5(decode(ivf, "libvpx-vp9", pixelFormat)), "libvpx decoder");
     }
 
-    static Encoded encode16(Vp9RtEncoder enc, List<Yuv16Picture> pictures, int forceKeyAt) {
+    static Encoded encode16(Vp9RtEncoder enc, List<Yuv16Picture> pictures, int forceKeyAt) throws MediaException {
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, false);
         var packets = new ArrayList<byte[]>();
         var recon = new ByteArrayOutputStream();
@@ -180,7 +183,8 @@ class Vp9FormatTest {
         return new Encoded(packets, recon.toByteArray());
     }
 
-    static Vp9RtEncoder encoder(int width, int height, int ssX, int ssY, int bitDepth, int speed, int bitrate) {
+    static Vp9RtEncoder encoder(int width, int height, int ssX, int ssY, int bitDepth, int speed, int bitrate)
+            throws MediaException.LimitExceeded {
         var enc = new Vp9RtEncoder(width, height, ssX, ssY, bitDepth, 1, 0, 1, MediaLimits.DEFAULT);
         enc.configure(Vp9TestVideo.rtOptions(bitrate, speed).keyframeInterval(12).adaptiveQuantization(true)
                 .build());
@@ -191,7 +195,8 @@ class Vp9FormatTest {
     @CsvSource({"352, 288, 1, 1, 10, 6", "203, 117, 1, 1, 12, 5", "176, 144, 1, 0, 10, 7", "97, 65, 0, 0, 12, 8",
             "130, 77, 0, 1, 10, 9", "160, 96, 0, 0, 10, 6"})
     @DisplayName("10 and 12-bit streams decode to the reconstruction and signal profiles 2 and 3")
-    void highBitDepth(int width, int height, int ssX, int ssY, int bitDepth, int speed) {
+    void highBitDepth(int width, int height, int ssX, int ssY, int bitDepth, int speed)
+            throws MediaException.LimitExceeded, MediaException {
         var enc = encoder(width, height, ssX, ssY, bitDepth, speed, 600_000);
         var pictures = Vp9TestVideo.synthesize16(width, height, 18, inputFormat(ssX, ssY), bitDepth);
         var encoded = encode16(enc, pictures, 13);
@@ -223,7 +228,7 @@ class Vp9FormatTest {
 
     @Test
     @DisplayName("lossless 10-bit frames reconstruct the source exactly")
-    void lossless16() {
+    void lossless16() throws MediaException.LimitExceeded, MediaException {
         var enc = new Vp9RtEncoder(96, 64, 1, 1, 10, 1, 0, 1, MediaLimits.DEFAULT);
         enc.configure(Vp9TestVideo.rtOptions(2_000_000, 6).quantizers(0, 0).build());
         var pictures = Vp9TestVideo.synthesize16(96, 64, 4, ChromaFormat.YUV420, 10);

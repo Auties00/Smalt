@@ -138,7 +138,9 @@ class GenericEncoderOptionsTest {
     }
 
     /** Writes a stream to a Matroska file. */
-    private static Path write(String name, Encoded stream) throws IOException, InterruptedException {
+    private static Path write(String name, Encoded stream) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
             muxer.addTrack(stream.track());

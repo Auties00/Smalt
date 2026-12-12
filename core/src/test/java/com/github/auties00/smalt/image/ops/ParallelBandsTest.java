@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -192,7 +193,8 @@ class ParallelBandsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ResizeFilter.class, names = {"BILINEAR", "BICUBIC", "LANCZOS3", "AREA"})
     @DisplayName("a banded 1080p luma resize equals the sequential scalar computation")
-    void resizeLuma(ResizeFilter filter) {
+    void resizeLuma(ResizeFilter filter) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.LimitExceeded {
         var yuv = ImageOps.toYuv(picture(1920, 1080, false), ChromaFormat.YUV420, ColorInfo.BT709_LIMITED);
         var resized = (YuvPicture) ImageOps.resize(yuv, 1280, 720, filter);
         assertArrayEquals(referencePlane(yuv.y(), yuv.yStride(), 1920, 1080, 1280, 720, filter),
@@ -201,7 +203,7 @@ class ParallelBandsTest {
 
     @Test
     @DisplayName("a banded 12 MP to 100 px reduction equals the sequential scalar computation")
-    void thumbnail() {
+    void thumbnail() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var yuv = ImageOps.toYuv(picture(1600, 1200, false), ChromaFormat.YUV420, ColorInfo.JPEG);
         var resized = (YuvPicture) ImageOps.resize(yuv, 100, 75, ResizeFilter.LANCZOS3);
         assertArrayEquals(referencePlane(yuv.y(), yuv.yStride(), 1600, 1200, 100, 75, ResizeFilter.LANCZOS3),
@@ -210,7 +212,8 @@ class ParallelBandsTest {
 
     @Test
     @DisplayName("repeated banded resizes and conversions of transparent pictures are identical")
-    void deterministic() {
+    void deterministic() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var rgba = picture(1500, 1100, true);
         var first = (RgbaPicture) ImageOps.resize(rgba, 997, 733, ResizeFilter.LANCZOS3);
         var yuv = ImageOps.toYuv(rgba, ChromaFormat.YUV420, ColorInfo.JPEG, ChromaDownsampling.ALPHA_WEIGHTED);
@@ -228,7 +231,8 @@ class ParallelBandsTest {
 
     @Test
     @DisplayName("a banded 1080p conversion to RGBA equals the sequential scalar computation")
-    void toRgba() {
+    void toRgba() throws MediaException.Unsupported, MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         var yuv = ImageOps.toYuv(picture(1920, 1080, false), ChromaFormat.YUV420, ColorInfo.BT709_LIMITED);
         var rgba = ImageOps.toRgba(yuv);
         var matrix = ColorMatrix.of(yuv.color());

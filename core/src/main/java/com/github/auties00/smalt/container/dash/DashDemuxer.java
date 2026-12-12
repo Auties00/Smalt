@@ -852,8 +852,8 @@ public final class DashDemuxer implements Demuxer {
         }
 
         @Override
-        public DashManifest.Manifest manifest() throws MediaException.Malformed, MediaException.Unsupported,
-                MediaException.LimitExceeded, InterruptedException {
+        public DashManifest.Manifest manifest() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, InterruptedException {
             manifest = DashManifest.parse(text, context.at(now()));
             addEvents(manifest);
             return manifest;

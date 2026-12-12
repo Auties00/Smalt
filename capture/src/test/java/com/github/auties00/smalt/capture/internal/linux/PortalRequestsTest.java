@@ -57,7 +57,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("a picked window is cast with a remembered share: types 2, persist_mode 2 and the old token, the new token returned")
-    void rememberedWindow() throws InterruptedException {
+    void rememberedWindow() throws CaptureException, InterruptedException {
         var bus = screenCast(5, 1 | 2, "token-2");
         var options = ScreenCaptureOptions.builder().cursor(false).persistence(ScreenCaptureOptions.Persistence.UNTIL_REVOKED)
                 .restoreToken("token-1").build();
@@ -91,7 +91,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("WHILE_RUNNING asks for persist_mode 1; a share not remembered sends neither option and has no token")
-    void persistModes() throws InterruptedException {
+    void persistModes() throws CaptureException, InterruptedException {
         var bus = screenCast(4, 1, "token");
         var transientShare = ScreenCaptureOptions.builder().persistence(ScreenCaptureOptions.Persistence.WHILE_RUNNING).build();
         try (var cast = ScreenCastPortal.start(bus, PortalScreenSession.selection(ScreenCastPortal.SOURCE_MONITOR, transientShare))) {
@@ -111,7 +111,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("a portal older than version 4 is sent no persist_mode or restore_token, and its cast has no token")
-    void oldPortal() throws InterruptedException {
+    void oldPortal() throws CaptureException, InterruptedException {
         var bus = screenCast(3, 1 | 2, "ignored");
         var options = ScreenCaptureOptions.builder().persistence(ScreenCaptureOptions.Persistence.UNTIL_REVOKED)
                 .restoreToken("token-1").build();
@@ -164,7 +164,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("the camera portal is asked AccessCamera, then OpenPipeWireRemote with options only")
-    void cameraAccess() throws InterruptedException {
+    void cameraAccess() throws CaptureException, InterruptedException {
         var bus = camera(true);
         assertEquals(0, CameraPortal.open(bus));
         assertEquals(List.of("AccessCamera", "OpenPipeWireRemote"), bus.methods());
@@ -176,7 +176,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("no camera present asks nothing; a denied camera fails; a bus without the portal is unsupported")
-    void cameraRefusals() throws InterruptedException {
+    void cameraRefusals() throws CaptureException, InterruptedException {
         var absent = camera(false);
         assertEquals(-1, CameraPortal.open(absent));
         assertEquals(List.of(), absent.methods());

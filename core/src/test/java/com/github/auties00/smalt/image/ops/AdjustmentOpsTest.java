@@ -1,10 +1,12 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -12,7 +14,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.SplittableRandom;
-import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,7 +34,7 @@ class AdjustmentOpsTest {
     class Identities {
         @Test
         @DisplayName("neutral parameters leave the picture unchanged")
-        void neutral() {
+        void neutral() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var expected = tight(PICTURE);
             assertArrayEquals(expected, tight(ImageAdjustments.brightness(PICTURE, 1)));
             assertArrayEquals(expected, tight(ImageAdjustments.contrast(PICTURE, 1)));
@@ -48,7 +49,7 @@ class AdjustmentOpsTest {
 
         @Test
         @DisplayName("16-bit inversion and curves are exact")
-        void sixteenBit() {
+        void sixteenBit() throws MediaException.CapacityExceeded, MediaException.Unsupported {
             var deep = ImageOps.toSixteenBit(PICTURE);
             var twice = (Rgba16Picture) ImageAdjustments.invert(ImageAdjustments.invert(deep));
             assertArrayEquals(deep.pixels(), twice.pixels());
@@ -63,7 +64,7 @@ class AdjustmentOpsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(GrayscaleMode.class)
         @DisplayName("gives equal channels, keeps grays and alpha")
-        void channels(GrayscaleMode mode) {
+        void channels(GrayscaleMode mode) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var gray = (RgbaPicture) ImageAdjustments.grayscale(PICTURE, mode);
             var source = tight(PICTURE);
             var out = tight(gray);
@@ -86,7 +87,7 @@ class AdjustmentOpsTest {
 
         @Test
         @DisplayName("luminance weighs green most and is brighter than gamma-encoded luma for saturated colors")
-        void luminance() {
+        void luminance() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var red = RgbaPicture.allocate(1, 1, false);
             red.pixels()[0] = (byte) 255;
             var linear = ((RgbaPicture) ImageAdjustments.grayscale(red, GrayscaleMode.LUMINANCE)).pixels()[0] & 0xFF;
@@ -101,7 +102,7 @@ class AdjustmentOpsTest {
     class Tones {
         @Test
         @DisplayName("levels clamp and stretch the input range")
-        void levels() {
+        void levels() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var ramp = RgbaPicture.allocate(256, 1, false);
             for (var v = 0; v < 256; v++) {
                 ramp.pixels()[4 * v] = (byte) v;
@@ -131,7 +132,7 @@ class AdjustmentOpsTest {
 
         @Test
         @DisplayName("threshold, sepia and colorize produce their documented values")
-        void effects() {
+        void effects() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var pixel = RgbaPicture.allocate(1, 1, false);
             pixel.pixels()[0] = (byte) 200;
             pixel.pixels()[1] = (byte) 100;
@@ -149,7 +150,7 @@ class AdjustmentOpsTest {
 
         @Test
         @DisplayName("autoContrast keeps hue and autoLevels stretches each channel")
-        void automatic() {
+        void automatic() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var dull = (RgbaPicture) ImageAdjustments.levels(Pictures.patternRgba(64, 32, false), 0, 255, 1, 60, 180);
             var leveled = (RgbaPicture) ImageAdjustments.autoLevels(dull, 0);
             var min = 255;
@@ -166,10 +167,10 @@ class AdjustmentOpsTest {
 
     @Test
     @DisplayName("every adjustment converts Y'CbCr inputs and keeps 16-bit depth")
-    void representations() {
+    void representations() throws Exception {
         var yuv = ImageOps.toYuv(Pictures.patternRgba(18, 12, false), ChromaFormat.YUV420, ColorInfo.JPEG);
         var deep = ImageOps.toSixteenBit(Pictures.patternRgba(18, 12, true));
-        UnaryOperator<Picture>[] operations = new UnaryOperator[]{
+        Throwing.UnaryOperator<Picture>[] operations = new Throwing.UnaryOperator[]{
                 p -> ImageAdjustments.brightness((Picture) p, 1.2),
                 p -> ImageAdjustments.contrast((Picture) p, 0.7),
                 p -> ImageAdjustments.saturation((Picture) p, 1.5),

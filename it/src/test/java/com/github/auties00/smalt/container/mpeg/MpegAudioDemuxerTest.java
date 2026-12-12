@@ -65,11 +65,11 @@ class MpegAudioDemuxerTest {
                 "-id3v2_version", "0"));
     }
 
-    static MpegAudioDemuxer open(byte[] data) throws IOException, InterruptedException {
+    static MpegAudioDemuxer open(byte[] data) throws IOException, MediaException, InterruptedException {
         return new MpegAudioDemuxer(MediaSource.of(data));
     }
 
-    static List<Packet> packets(byte[] data) throws IOException, InterruptedException {
+    static List<Packet> packets(byte[] data) throws IOException, MediaException, InterruptedException {
         try (var demuxer = open(data)) {
             return AudioPipeline.packets(demuxer, 0);
         }
@@ -107,7 +107,7 @@ class MpegAudioDemuxerTest {
     @ParameterizedTest(name = "{0} {1} Hz {2} ch")
     @MethodSource("probeFixtures")
     @DisplayName("packets match ffprobe in count, payload CRC, timestamp and duration")
-    void matchesFfprobe(String extension, int rate, int channels, String[] codec) throws IOException,
+    void matchesFfprobe(String extension, int rate, int channels, String[] codec) throws IOException, MediaException,
             InterruptedException {
         var file = encode(extension, rate, channels, 2.3, codec);
         var expected = ProbedPacket.probe(file);
@@ -135,7 +135,7 @@ class MpegAudioDemuxerTest {
 
     @Test
     @DisplayName("a LAME tag yields the encoder delay plus 529 as skip and the exact original length")
-    void gapless() throws IOException, InterruptedException {
+    void gapless() throws IOException, MediaException, InterruptedException {
         var file = encode("mp3", 44100, 2, 1.013, "-c:a", "libmp3lame", "-b:a", "128k");
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
@@ -149,7 +149,7 @@ class MpegAudioDemuxerTest {
 
     @Test
     @DisplayName("an Info frame without a LAME tag gives the duration but no trimming")
-    void infoWithoutLame() throws IOException, InterruptedException {
+    void infoWithoutLame() throws IOException, MediaException, InterruptedException {
         var data = Fixtures.read(encode("mp3", 44100, 2, 1.0, "-c:a", "libmp3lame", "-b:a", "128k", "-id3v2_version", "0"));
         var lame = indexOf(data, "Lavc".getBytes(StandardCharsets.US_ASCII));
         assertTrue(lame > 0 && lame < 400);
@@ -166,7 +166,7 @@ class MpegAudioDemuxerTest {
     class Tags {
         @Test
         @DisplayName("a large ID3v2.4 tag with footer and false sync words is skipped whole")
-        void largeId3v24() throws IOException, InterruptedException {
+        void largeId3v24() throws IOException, MediaException, InterruptedException {
             var audio = bare(44100, 2);
             var picture = new byte[300_000];
             var random = new SplittableRandom(7);
@@ -191,7 +191,7 @@ class MpegAudioDemuxerTest {
 
         @Test
         @DisplayName("ID3v2.3 with whole-tag unsynchronization and ID3v2.2 tags are skipped and decoded")
-        void unsynchronizedAndOldTags() throws IOException, InterruptedException {
+        void unsynchronizedAndOldTags() throws IOException, MediaException, InterruptedException {
             var audio = bare(22050, 1);
             var title = "Caf\u00ff\u00ff title";
             var v23 = id3v2(3, false, true, List.of(textFrame(3, "TIT2", title)));
@@ -206,7 +206,7 @@ class MpegAudioDemuxerTest {
 
         @Test
         @DisplayName("ID3v1, enhanced TAG+, APE and Lyrics3v2 tags at the end are excluded")
-        void trailingTags() throws IOException, InterruptedException {
+        void trailingTags() throws IOException, MediaException, InterruptedException {
             var audio = bare(44100, 2);
             var id3v1 = new byte[128];
             id3v1[0] = 'T';
@@ -237,7 +237,7 @@ class MpegAudioDemuxerTest {
     class Resync {
         @Test
         @DisplayName("garbage with false sync words between frames is skipped without losing frames")
-        void garbageBetweenFrames() throws IOException, InterruptedException {
+        void garbageBetweenFrames() throws IOException, MediaException, InterruptedException {
             var audio = bare(44100, 2);
             var expected = packets(audio);
             var cut = offsetOfFrame(expected, 10);
@@ -256,7 +256,7 @@ class MpegAudioDemuxerTest {
 
         @Test
         @DisplayName("garbage before the first frame is skipped")
-        void leadingGarbage() throws IOException, InterruptedException {
+        void leadingGarbage() throws IOException, MediaException, InterruptedException {
             var audio = bare(32000, 1);
             var garbage = new byte[5000];
             new SplittableRandom(11).nextBytes(garbage);
@@ -265,7 +265,7 @@ class MpegAudioDemuxerTest {
 
         @Test
         @DisplayName("a frame with a destroyed header is dropped and the following frames are kept")
-        void destroyedHeader() throws IOException, InterruptedException {
+        void destroyedHeader() throws IOException, MediaException, InterruptedException {
             var audio = bare(44100, 2);
             var expected = packets(audio);
             var damaged = audio.clone();
@@ -305,7 +305,7 @@ class MpegAudioDemuxerTest {
 
     @Test
     @DisplayName("a final frame cut short by the end of the file is still returned")
-    void truncatedTail() throws IOException, InterruptedException {
+    void truncatedTail() throws IOException, MediaException, InterruptedException {
         var audio = bare(44100, 2);
         var expected = packets(audio);
         var cut = slice(audio, 0, audio.length - 100);
@@ -338,7 +338,7 @@ class MpegAudioDemuxerTest {
     class Durations {
         @Test
         @DisplayName("without a Xing frame, a source of unknown size reports an unknown track duration")
-        void unknownSize() throws IOException, InterruptedException {
+        void unknownSize() throws IOException, MediaException, InterruptedException {
             var audio = bare(44100, 2);
             var source = new SizedSource(MediaSource.of(audio), -1);
             try (var demuxer = new MpegAudioDemuxer(source)) {
@@ -352,7 +352,7 @@ class MpegAudioDemuxerTest {
 
         @Test
         @DisplayName("without a Xing frame, a source above the scan limit gets a bitrate estimate only")
-        void estimate() throws IOException, InterruptedException {
+        void estimate() throws IOException, MediaException, InterruptedException {
             var audio = bare(44100, 2);
             var source = new SizedSource(MediaSource.of(audio), MpegAudioDemuxer.SCAN_LIMIT + 1);
             try (var demuxer = new MpegAudioDemuxer(source)) {
@@ -364,7 +364,7 @@ class MpegAudioDemuxerTest {
 
         @Test
         @DisplayName("without a Xing frame, a small file is scanned for its exact duration")
-        void scanned() throws IOException, InterruptedException {
+        void scanned() throws IOException, MediaException, InterruptedException {
             var audio = bare(44100, 2);
             try (var demuxer = open(audio)) {
                 assertEquals(packets(audio).size() * 1152L, demuxer.tracks().getFirst().duration());
@@ -375,13 +375,14 @@ class MpegAudioDemuxerTest {
     @Nested
     @DisplayName("single pass")
     class SinglePass {
-        static List<ProbedPacket> probed(MpegAudioDemuxer demuxer) throws IOException, InterruptedException {
+        static List<ProbedPacket> probed(MpegAudioDemuxer demuxer) throws IOException, MediaException,
+                InterruptedException {
             return AudioPipeline.packets(demuxer, 0).stream().map(ProbedPacket::of).toList();
         }
 
         @Test
         @DisplayName("reads a file without a Xing frame once, keeping the duration count's packets")
-        void readsOnce() throws IOException, InterruptedException {
+        void readsOnce() throws IOException, MediaException, InterruptedException {
             var audio = concat(Fixtures.read(encode("mp3", 44100, 2, 20, "-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0")),
                     apeTag());
             var source = new CountingSource(audio);
@@ -397,7 +398,7 @@ class MpegAudioDemuxerTest {
 
         @Test
         @DisplayName("continues from the first frame it did not keep when the budget runs out")
-        void budget() throws IOException, InterruptedException {
+        void budget() throws IOException, MediaException, InterruptedException {
             var audio = concat(bare(44100, 2), bare(32000, 1), bare(44100, 2));
             for (var maxBytes : new long[]{1, 1000, 20_000, 70_000}) {
                 var limits = MediaLimits.builder().maxDimension(16_384).maxPixels(128L * 1024 * 1024)
@@ -415,7 +416,7 @@ class MpegAudioDemuxerTest {
 
         @Test
         @DisplayName("opens a tagged file with a Xing frame in three requests: the start, the tail, and back")
-        void openRequests() throws IOException, InterruptedException {
+        void openRequests() throws IOException, MediaException, InterruptedException {
             var audio = concat(id3v2(3, false, false, List.of(textFrame(3, "TIT2", "Title"))),
                     Fixtures.read(encode("mp3", 44100, 2, 30, "-c:a", "libmp3lame", "-b:a", "128k", "-id3v2_version", "0")),
                     apeTag(), lyrics3("words"), apeTag());

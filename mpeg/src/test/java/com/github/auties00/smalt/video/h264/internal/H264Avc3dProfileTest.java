@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.video.h264.H264BitWriter;
 import org.junit.jupiter.api.DisplayName;
@@ -18,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("H.264 3D-AVC profile constraints of the texture coding tools")
 class H264Avc3dProfileTest {
-    private static String violation(boolean fieldPic, Consumer<H264Sps> change) {
+    private static String violation(boolean fieldPic, Consumer<H264Sps> change) throws MediaException.Malformed {
         var payload = H264BitWriter.sps(100, 2, 2, 1);
         var rbsp = new byte[payload.length + H264BitReader.PADDING];
         var size = NalUnits.unescape(payload, 1, payload.length - 1, rbsp);
@@ -33,14 +34,14 @@ class H264Avc3dProfileTest {
 
     @Test
     @DisplayName("accepts 8-bit 4:2:0 and 4:0:0 frames")
-    void accepted() {
+    void accepted() throws MediaException.Malformed {
         assertNull(violation(false, sps -> { }));
         assertNull(violation(false, sps -> sps.chromaFormatIdc = 0));
     }
 
     @Test
     @DisplayName("rejects field pictures and MBAFF frames")
-    void fieldCoding() {
+    void fieldCoding() throws MediaException.Malformed {
         assertTrue(violation(false, sps -> sps.frameMbsOnly = false).contains("frame_mbs_only_flag 0"));
         assertTrue(violation(true, sps -> sps.frameMbsOnly = false).contains("frame_mbs_only_flag 0"));
         assertTrue(violation(true, sps -> { }).contains("frame_mbs_only_flag 0"));
@@ -48,7 +49,7 @@ class H264Avc3dProfileTest {
 
     @Test
     @DisplayName("rejects samples above 8 bits and chroma formats above 4:2:0")
-    void sampleFormat() {
+    void sampleFormat() throws MediaException.Malformed {
         assertTrue(violation(false, sps -> sps.bitDepthLuma = 10).contains("above 8 bits"));
         assertTrue(violation(false, sps -> sps.bitDepthChroma = 9).contains("above 8 bits"));
         assertTrue(violation(false, sps -> sps.chromaFormatIdc = 2).contains("chroma_format_idc 2"));
@@ -57,7 +58,7 @@ class H264Avc3dProfileTest {
 
     @Test
     @DisplayName("leaves sequence parameter sets of other profiles alone")
-    void otherProfiles() {
+    void otherProfiles() throws MediaException.Malformed {
         assertNull(violation(true, sps -> {
             sps.profileIdc = 138;
             sps.frameMbsOnly = false;

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChromaFormat;
@@ -122,7 +123,7 @@ class ProfileCodingMatrixTest {
     }
 
     private static void check(ImageFormat format, Picture picture, ColorProfile profile, boolean lossless)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.LimitExceeded, MediaException, InterruptedException {
         var builder = ImageEncoderOptions.builder().lossless(lossless);
         if (profile != null) {
             builder.colorProfile(profile);

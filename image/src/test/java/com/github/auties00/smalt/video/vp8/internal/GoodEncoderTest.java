@@ -85,7 +85,8 @@ class GoodEncoderTest {
                 statsFrames);
     }
 
-    static Coded encode(List<YuvPicture> pictures, GoodEncoder.Settings settings, int threads) {
+    static Coded encode(List<YuvPicture> pictures, GoodEncoder.Settings settings, int threads)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var options = Vp8EncoderOptions.ofBitrate(settings.bitrate()).toBuilder()
                 .speed(Vp8EncoderSpeed.of(settings.speed())).threads(threads).build();
         var good = new GoodEncoder(WIDTH, HEIGHT, options);
@@ -109,7 +110,7 @@ class GoodEncoderTest {
         return new Coded(packets, recons, good);
     }
 
-    static double[] firstPass(List<YuvPicture> pictures) {
+    static double[] firstPass(List<YuvPicture> pictures) throws MediaException.LimitExceeded {
         var analyzer = new FirstPassAnalyzer(WIDTH, HEIGHT, com.github.auties00.smalt.MediaLimits.DEFAULT);
         var records = new double[pictures.size() * FirstPassAnalyzer.FIELDS];
         for (var i = 0; i < pictures.size(); i++) {
@@ -175,7 +176,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("the stream does not depend on the threads")
-    void threads() {
+    void threads() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var pictures = clip(40, 25);
         var one = encode(pictures, settings(0, 200_000, 20, 7, 4, null, 0), 1);
         var four = encode(pictures, settings(0, 200_000, 20, 7, 4, null, 0), 4);
@@ -187,7 +188,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("the speed 0 stream, with its regular quantizer and coefficient optimization, does not depend on the threads")
-    void threadsSpeed0() {
+    void threadsSpeed0() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var pictures = clip(20, 12);
         var one = encode(pictures, settings(0, 200_000, 20, 7, 0, null, 0), 1);
         var four = encode(pictures, settings(0, 200_000, 20, 7, 0, null, 0), 4);
@@ -199,7 +200,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("the best-quality stream does not depend on the threads and differs from the speed 0 stream")
-    void threadsBest() {
+    void threadsBest() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var pictures = clip(20, 12);
         var one = encode(pictures, settings(0, 200_000, 20, 7, -1, null, 0), 1);
         var four = encode(pictures, settings(0, 200_000, 20, 7, -1, null, 0), 4);
@@ -237,7 +238,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("first-pass records do not depend on the threads")
-    void firstPassThreads() {
+    void firstPassThreads() throws MediaException.LimitExceeded {
         var pictures = clip(12, 6);
         var one = firstPass(pictures);
         var analyzer = new FirstPassAnalyzer(WIDTH, HEIGHT, com.github.auties00.smalt.MediaLimits.DEFAULT);

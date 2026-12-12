@@ -86,8 +86,7 @@ public final class OpusMultistreamDecoder {
      */
     public OpusMultistreamDecoder(int Fs, int channels, int streams, int coupledStreams, int[] mapping,
                                   boolean qext) {
-        if (channels > 255 || channels < 1 || coupledStreams > streams || streams < 1 || coupledStreams < 0
-                || streams > 255 - coupledStreams || mapping.length < channels) {
+        if (!isValidLayout(channels, streams, coupledStreams, mapping)) {
             throw new IllegalArgumentException("invalid Opus multistream layout");
         }
         this.nb_channels = channels;
@@ -95,9 +94,6 @@ public final class OpusMultistreamDecoder {
         this.nb_coupled_streams = coupledStreams;
         this.mapping = new int[channels];
         System.arraycopy(mapping, 0, this.mapping, 0, channels);
-        if (!validateLayout()) {
-            throw new IllegalArgumentException("invalid Opus channel mapping");
-        }
         this.Fs = Fs;
         this.decoders = new OpusStreamDecoder[streams];
         for (var i = 0; i < streams; i++) {
@@ -107,18 +103,23 @@ public final class OpusMultistreamDecoder {
     }
 
     /**
-     * Checks that every mapping entry names an existing decoded channel or is silent
-     * ({@code validate_layout}).
+     * Returns whether a decoder can be built for a layout: the counts {@code opus_multistream_decoder_init} accepts
+     * and a mapping whose every entry names an existing decoded channel or is silent ({@code validate_layout}).
      *
+     * @param channels the number of output channels
+     * @param streams the number of elementary streams
+     * @param coupledStreams the number of coupled streams
+     * @param mapping the decoded channel of each output channel, or {@code 255}
      * @return whether the layout is valid
      */
-    private boolean validateLayout() {
-        var max_channel = nb_streams + nb_coupled_streams;
-        if (max_channel > 255) {
+    public static boolean isValidLayout(int channels, int streams, int coupledStreams, int[] mapping) {
+        if (channels > 255 || channels < 1 || coupledStreams > streams || streams < 1 || coupledStreams < 0
+                || streams > 255 - coupledStreams || mapping.length < channels) {
             return false;
         }
-        for (var i = 0; i < nb_channels; i++) {
-            if (mapping[i] >= max_channel && mapping[i] != 255) {
+        var maxChannel = streams + coupledStreams;
+        for (var i = 0; i < channels; i++) {
+            if (mapping[i] >= maxChannel && mapping[i] != 255) {
                 return false;
             }
         }

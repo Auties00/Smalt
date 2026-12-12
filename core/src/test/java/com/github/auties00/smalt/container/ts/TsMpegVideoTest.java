@@ -152,7 +152,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("drops the pictures before the first key frame with a sequence header, and takes that header")
-    void leadingPictures() throws IOException, InterruptedException {
+    void leadingPictures() throws IOException, MediaException, InterruptedException {
         var pictures = pictures(elementary("176x144", 2));
         assertEquals(10, pictures.size());
         var writer = writer();
@@ -177,7 +177,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("hands a changed sequence header to the decoder as a new configuration at its key frame")
-    void sequenceChange() throws IOException, InterruptedException {
+    void sequenceChange() throws IOException, MediaException, InterruptedException {
         var first = pictures(elementary("176x144", 1));
         var second = pictures(elementary("320x240", 1));
         var writer = writer();
@@ -208,7 +208,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("gives a PES packet without timestamps the previous decoding time plus its duration")
-    void missingTimestamps() throws IOException, InterruptedException {
+    void missingTimestamps() throws IOException, MediaException, InterruptedException {
         var pictures = pictures(elementary("176x144", 1));
         var writer = writer();
         for (var index = 0; index < pictures.size(); index++) {
@@ -232,7 +232,7 @@ class TsMpegVideoTest {
     @ParameterizedTest(name = "pieces of {0} bytes")
     @CsvSource({"333", "1000", "4096"})
     @DisplayName("joins a picture split inside its slices over several PES packets, the later ones without timestamps")
-    void splitPictures(int piece) throws IOException, InterruptedException {
+    void splitPictures(int piece) throws IOException, MediaException, InterruptedException {
         var pictures = pictures(elementary("352x288", 2));
         var writer = writer();
         for (var index = 0; index < pictures.size(); index++) {
@@ -260,7 +260,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("starts a packet at the picture header inside a PES packet that continues the previous picture")
-    void pictureInsideContinuation() throws IOException, InterruptedException {
+    void pictureInsideContinuation() throws IOException, MediaException, InterruptedException {
         var pictures = pictures(elementary("352x288", 1));
         var writer = writer();
         var tail = 0;
@@ -289,7 +289,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("drops the end of a picture whose start came before the stream")
-    void continuationFirst() throws IOException, InterruptedException {
+    void continuationFirst() throws IOException, MediaException, InterruptedException {
         var pictures = pictures(elementary("352x288", 1));
         var writer = writer();
         var first = pictures.getFirst();
@@ -305,7 +305,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("takes a repeated sequence header that adds user data as the same configuration")
-    void repeatedHeaderWithUserData() throws IOException, InterruptedException {
+    void repeatedHeaderWithUserData() throws IOException, MediaException, InterruptedException {
         var pictures = pictures(elementary("176x144", 2));
         var second = pictures.get(5);
         var headers = MpegVideoHeaders.config(second).length;
@@ -343,7 +343,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("names the codec of an MPEG-1 stream that a stream type of MPEG-2 video carries")
-    void mpeg1InMpeg2StreamType() throws IOException, InterruptedException {
+    void mpeg1InMpeg2StreamType() throws IOException, MediaException, InterruptedException {
         var stream = elementary("mpeg1video", "176x144", 1);
         var writer = writer();
         var pictures = pictures(stream);

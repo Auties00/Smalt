@@ -37,12 +37,14 @@ class TrueTypeFontTest {
         }
     }
 
-    static TrueTypeFont font() throws IOException {
+    static TrueTypeFont font() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         return TrueTypeFont.read(fontBytes(), MediaLimits.DEFAULT);
     }
 
     /** The coverage of an outline at a scale, in pixels of full coverage. */
-    static double area(GlyphOutline outline, double scale, int size, double originX, double baseline) {
+    static double area(GlyphOutline outline, double scale, int size, double originX, double baseline)
+            throws MediaException.LimitExceeded {
         var raster = new Rasterizer(size, size);
         outline.flatten(scale, 0, originX, baseline, 0.05, raster);
         var mask = raster.fill();
@@ -62,7 +64,8 @@ class TrueTypeFontTest {
 
     @Test
     @DisplayName("reads the metrics of the font")
-    void metrics() throws IOException {
+    void metrics() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var font = font();
         assertEquals(1000, font.unitsPerEm());
         assertEquals(800, font.ascender());
@@ -78,7 +81,8 @@ class TrueTypeFontTest {
 
     @Test
     @DisplayName("maps characters through the format 12 subtable, supplementary planes included")
-    void cmap() throws IOException {
+    void cmap() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var font = font();
         assertEquals(1, font.glyph(' '));
         assertEquals(2, font.glyph('#'));
@@ -96,7 +100,8 @@ class TrueTypeFontTest {
 
     @Test
     @DisplayName("maps characters through the format 4 subtable when it is the only one")
-    void format4() throws IOException {
+    void format4() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var data = fontBytes();
         // drop the format 12 record: the cmap table then lists only its format 4 subtable
         var cmap = tableOffset(data, "cmap");
@@ -125,7 +130,8 @@ class TrueTypeFontTest {
     class Outlines {
         @Test
         @DisplayName("reads simple glyphs and resolves composites by offsets, scales and matched points")
-        void composites() throws IOException {
+        void composites() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var font = font();
             var square = font.outline(2);
             assertArrayEquals(new double[]{0, 0, 1000, 1000}, square.xs());
@@ -144,7 +150,8 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("covers an aligned square exactly, and its edge pixels by the covered fraction")
-        void squareCoverage() throws IOException {
+        void squareCoverage() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var outline = font().outline(2);
             var raster = new Rasterizer(12, 12);
             outline.flatten(0.01, 0, 1, 11, 0.05, raster);
@@ -165,7 +172,8 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("covers the areas of a triangle, a disc made of off-curve points only and a ring")
-        void areas() throws IOException {
+        void areas() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var font = font();
             assertEquals(0.5 * 50 * 50, area(font.outline(3), 0.05, 60, 2, 55), 0.5 * 50 * 50 * 0.01);
             // eight quadratic arcs through the octagon of radius 400 / cos(22.5 degrees) enclose about pi r^2
@@ -180,7 +188,8 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("slants an outline by the shear")
-        void shear() throws IOException {
+        void shear() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature {
             var outline = font().outline(2);
             var upright = new Rasterizer(40, 24);
             outline.flatten(0.02, 0, 2, 22, 0.05, upright);
@@ -202,7 +211,8 @@ class TrueTypeFontTest {
     class Damaged {
         @Test
         @DisplayName("reads the first font of a collection")
-        void collection() throws IOException {
+        void collection() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var font = fontBytes();
             var shift = 16;
             var collection = ByteBuffer.allocate(shift + font.length);
@@ -220,7 +230,8 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("reads the outlines the tables hold whatever the tag says, and rejects other files")
-        void kinds() throws IOException {
+        void kinds() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var data = fontBytes();
             data[0] = 'O';
             data[1] = 'T';
@@ -235,7 +246,7 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("fails every truncation and corruption with a media exception only")
-        void corruption() throws IOException {
+        void corruption() throws IOException, MediaException.Malformed {
             var data = fontBytes();
             for (var length = 0; length < data.length; length++) {
                 exercise(java.util.Arrays.copyOf(data, length));
@@ -250,7 +261,7 @@ class TrueTypeFontTest {
             }
         }
 
-        static void exercise(byte[] data) {
+        static void exercise(byte[] data) throws MediaException.Malformed {
             TrueTypeFont font;
             try {
                 font = TrueTypeFont.read(data, MediaLimits.DEFAULT);

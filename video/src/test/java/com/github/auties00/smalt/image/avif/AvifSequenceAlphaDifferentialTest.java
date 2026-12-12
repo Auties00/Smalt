@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.avif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
@@ -79,7 +80,7 @@ class AvifSequenceAlphaDifferentialTest {
     @ParameterizedTest(name = "alpha samples of {0} ms")
     @ValueSource(ints = {0, 40, 230})
     @DisplayName("every frame read in order and after a seek pairs color and alpha as libavif does")
-    void matchesLibavif(int alphaDelta) throws IOException, InterruptedException {
+    void matchesLibavif(int alphaDelta) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFDEC);
         Oracle.assume(Oracle.Tool.FFMPEG);
         var color = AvifSequenceAlphaTest.color(3);

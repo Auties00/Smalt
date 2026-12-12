@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.heic;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.heif.HeifFile;
@@ -57,7 +58,8 @@ final class HeicSamples {
     }
 
     /** Parses a file strictly, enforcing the rules on essential properties and repeated inputs. */
-    static HeifFile parse(byte[] file) throws IOException, InterruptedException {
+    static HeifFile parse(byte[] file) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         return HeifFile.parse(MediaSource.of(file), MediaLimits.DEFAULT, true);
     }
 

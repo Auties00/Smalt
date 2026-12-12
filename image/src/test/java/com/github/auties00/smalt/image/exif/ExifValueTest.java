@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.exif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
@@ -87,7 +88,7 @@ class ExifValueTest {
 
         @Test
         @DisplayName("toBytes() writes the block ExifWriter.write writes, and parse reads it back")
-        void roundTrip() throws IOException, InterruptedException {
+        void roundTrip() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var data = sample();
             assertArrayEquals(ExifWriter.write(data), data.toBytes());
             assertArrayEquals(ExifWriter.write(data, ByteOrder.LITTLE_ENDIAN), data.toBytes(ByteOrder.LITTLE_ENDIAN));
@@ -97,7 +98,7 @@ class ExifValueTest {
 
         @Test
         @DisplayName("ExifWriter.withOrientation patches the block in place")
-        void withOrientation() {
+        void withOrientation() throws MediaException.CapacityExceeded {
             var block = sample().toBytes();
             var patched = ExifWriter.withOrientation(block, Orientation.FLIP_HORIZONTAL);
             assertEquals(block.length, patched.length);

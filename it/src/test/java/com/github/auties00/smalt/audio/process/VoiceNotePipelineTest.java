@@ -29,7 +29,6 @@ import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,9 +46,9 @@ class VoiceNotePipelineTest {
         Throwing.Function<MediaSource, Demuxer> flac = FlacDemuxer::new;
         Throwing.Function<MediaSource, Demuxer> ogg = OggDemuxer::new;
         Throwing.Function<MediaSource, Demuxer> mpeg = MpegAudioDemuxer::new;
-        Function<AudioTrack, AudioDecoder> pcm = PcmDecoder::new;
-        Function<AudioTrack, AudioDecoder> flacDecoder = FlacDecoder::new;
-        Function<AudioTrack, AudioDecoder> mp3 = Mp3Decoder::new;
+        Throwing.Function<AudioTrack, AudioDecoder> pcm = PcmDecoder::new;
+        Throwing.Function<AudioTrack, AudioDecoder> flacDecoder = FlacDecoder::new;
+        Throwing.Function<AudioTrack, AudioDecoder> mp3 = Mp3Decoder::new;
         return Stream.of(
                 Arguments.of("wav 44.1k stereo", Fixtures.tone("wav", 1000, 44100, 2, 2.3, List.of("-c:a", "pcm_s16le")), wav, pcm),
                 Arguments.of("wav 48k 5.1 float", Fixtures.tone("wav", 1000, 48000, 6, 1.1, List.of("-c:a", "pcm_f32le")), wav, pcm),
@@ -64,7 +63,7 @@ class VoiceNotePipelineTest {
     @MethodSource("inputs")
     @DisplayName("prepares 16 kHz mono audio matching ffmpeg's conversion")
     void voiceNote(String name, Path file, Throwing.Function<MediaSource, Demuxer> demuxers,
-                   Function<AudioTrack, AudioDecoder> decoders) throws Exception {
+                   Throwing.Function<AudioTrack, AudioDecoder> decoders) throws Exception {
         AudioPipeline.Decoded decoded;
         try (var demuxer = demuxers.apply(MediaSource.of(Fixtures.read(file)))) {
             decoded = AudioPipeline.decode(demuxer, decoders);

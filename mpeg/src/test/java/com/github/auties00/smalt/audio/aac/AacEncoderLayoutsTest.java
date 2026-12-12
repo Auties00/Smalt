@@ -9,6 +9,7 @@ import com.github.auties00.smalt.audio.aac.internal.ProgramConfig;
 import com.github.auties00.smalt.container.adts.AdtsMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.AacRates;
 import com.github.auties00.smalt.io.MediaSink;
@@ -168,7 +169,8 @@ class AacEncoderLayoutsTest {
 
     /** Writes the packets of an encode into an M4A file. */
     static Path mp4(String name, AacEncoderTest.Encoded encoded, int rate, ChannelLayout layout)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.m4a())) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(rate)).duration(-1)
@@ -260,7 +262,8 @@ class AacEncoderLayoutsTest {
             Speaker.FRONT_LEFT, Speaker.SIDE_RIGHT, Speaker.FRONT_RIGHT);
 
     /** Returns the loudspeaker of each coded channel of a configuration, in coding order. */
-    static List<Speaker> codingOrder(byte[] config) {
+    static List<Speaker> codingOrder(byte[] config) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var parsed = AudioSpecificConfig.parse(config);
         var mapping = parsed.programConfig() != null
                 ? ChannelMapping.ofProgram(parsed.programConfig(), MediaLimits.DEFAULT)
@@ -278,7 +281,8 @@ class AacEncoderLayoutsTest {
      * <p>ffmpeg 7.1 names no loudspeaker for the program config elements that hold a side pair and outputs their
      * channels in coding order; it reads channel configuration 7 as 7.1 (see {@link #FFMPEG_CONFIGURATION_7}).
      */
-    static List<Speaker> ffmpegSpeakers(Reference reference, byte[] config) {
+    static List<Speaker> ffmpegSpeakers(Reference reference, byte[] config) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var configuration = AudioSpecificConfig.parse(config).channelConfiguration();
         if (reference.description().isEmpty()) {
             assertEquals(0, configuration, "ffmpeg names no loudspeaker");
@@ -324,7 +328,7 @@ class AacEncoderLayoutsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacEncoderLayoutsTest#cases")
         @DisplayName("signals the channel configuration, or a program config element the decoder maps back to the layout")
-        void signaling(Case test) {
+        void signaling(Case test) throws MediaException.Malformed, MediaException {
             var options = AacEncoderOptions.of(RATE, test.layout(), 64000 * test.layout().channels());
             assertEquals(test.configuration(), options.channelConfiguration());
             var config = AudioSpecificConfig.parse(new AacEncoder(options).codecConfig().orElseThrow());
@@ -445,7 +449,7 @@ class AacEncoderLayoutsTest {
         @ParameterizedTest(name = "{0} Hz")
         @ValueSource(ints = {96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350})
         @DisplayName("gives the program config element the sampling frequency index of the AudioSpecificConfig")
-        void programConfigRate(int rate) {
+        void programConfigRate(int rate) throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var options = AacEncoderOptions.of(rate, ChannelLayout.defaultFor(4), 32000);
             var bytes = new AacEncoder(options).codecConfig().orElseThrow();
             // The index sits in bits 5 to 8 of the configuration; 7350 Hz has index 12 but shares the 8 kHz band tables.
@@ -640,7 +644,7 @@ class AacEncoderLayoutsTest {
     class Program {
         @Test
         @DisplayName("parses back what it writes for every element mix")
-        void roundTrip() {
+        void roundTrip() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var random = new java.util.Random(7);
             for (var trial = 0; trial < 500; trial++) {
                 var lists = new ArrayList<List<ProgramConfig.Element>>();
@@ -675,7 +679,7 @@ class AacEncoderLayoutsTest {
 
         @Test
         @DisplayName("goes with channel configuration 0 only")
-        void pairing() {
+        void pairing() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             assertThrows(IllegalArgumentException.class, () -> AudioSpecificConfig.lowComplexity(RATE, 0, 1024, null));
             var config = new ProgramConfig(0, 1, 3, List.of(new ProgramConfig.Element(true, 0)), List.of(), List.of(),
                     List.of(), List.of(), 2);

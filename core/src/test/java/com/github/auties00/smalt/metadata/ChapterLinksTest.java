@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -60,7 +61,7 @@ class ChapterLinksTest {
 
     @Test
     @DisplayName("ID3v2 CHAP frames store the URL and image in WXXX and APIC sub-frames")
-    void id3(@TempDir Path directory) throws IOException, InterruptedException {
+    void id3(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = TagFixtures.copy(TagFixtures.audio("mp3", List.of()), directory);
         var tags = TagEditor.read(file);
         assertEquals(2, tags.chapters().size());
@@ -84,7 +85,7 @@ class ChapterLinksTest {
 
     @Test
     @DisplayName("QuickTime chapter text samples store the URL in an href box")
-    void quickTime(@TempDir Path directory) throws IOException, InterruptedException {
+    void quickTime(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var file = TagFixtures.copy(TagFixtures.audio("m4a", List.of()), directory);
         var tags = TagEditor.read(file);
         assertEquals(2, tags.chapters().size());
@@ -116,7 +117,7 @@ class ChapterLinksTest {
         var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("mka", 440, 48000, 1, 2, List.of("-c:a", "flac"))));
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
-            source.tracks().forEach(muxer::addTrack);
+            Throwing.forEach(source.tracks(), muxer::addTrack);
             muxer.setTags(MediaTags.builder().chapters(chapters).build());
             Throwing.forEach(source.order(), muxer::writePacket);
             muxer.finish();
@@ -149,7 +150,7 @@ class ChapterLinksTest {
 
     @Test
     @DisplayName("reads the ChapterSkipType of a chapters file mkvmerge muxed")
-    void mkvmergeSkipType() throws IOException, InterruptedException {
+    void mkvmergeSkipType() throws IOException, MediaException, InterruptedException {
         Oracle.assume("mkvmerge");
         var directory = Files.createTempDirectory("mkvmerge-skip");
         var input = Files.write(directory.resolve("input.mka"),

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -57,7 +58,7 @@ final class WebpTestSupport {
     }
 
     /** Decodes any WebP to RGBA (lossy through fancy upsampling), as dwebp -pam does. */
-    static RgbaPicture decodeRgba(byte[] file) throws IOException, InterruptedException {
+    static RgbaPicture decodeRgba(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var reader = WebpDecoder.openAnimation(MediaSource.of(file), ImageDecoderOptions.defaults())) {
             var frame = reader.read();
             if (frame == null) {

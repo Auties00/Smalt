@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.alac.AlacDecoder;
 import com.github.auties00.smalt.audio.alac.AlacEncoder;
 import com.github.auties00.smalt.audio.alac.AlacEncoderOptions;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.track.AudioTrack;
 import org.junit.jupiter.api.DisplayName;
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * a loss decode bit for bit as without the loss.
  */
 class LosslessConcealmentTest {
-    static void check(AudioEncoder encoder, Function<AudioTrack, AudioDecoder> decoders, double seconds)
+    static void check(AudioEncoder encoder, Throwing.Function<AudioTrack, AudioDecoder> decoders, double seconds)
             throws Exception {
         PacketLoss.Encoded encoded;
         try (encoder) {

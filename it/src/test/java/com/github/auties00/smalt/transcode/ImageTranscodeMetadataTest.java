@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
@@ -97,35 +98,36 @@ class ImageTranscodeMetadataTest {
         return ExifBlockBuilder.camera(false, 6).build();
     }
 
-    static Source p3Jpeg() {
+    static Source p3Jpeg() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var options = JpegEncoderOptions.ofQuality(97).toBuilder().colorProfile(ColorProfile.displayP3())
                 .chromaFormat(com.github.auties00.smalt.image.ChromaFormat.YUV444).exif(exif()).xmp(xmp()).build();
         return new Source("Display P3 JPEG", JpegEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), options),
                 ColorProfile.displayP3());
     }
 
-    static Source adobeTiff() throws IOException, InterruptedException {
+    static Source adobeTiff() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         var options = TiffEncoderOptions.defaults().toBuilder().colorProfile(ColorProfile.adobeRgb())
                 .orientation(Orientation.ROTATE_90).exif(ExifData.parse(exif())).xmp(XmpPacket.parse(xmp())).build();
         return new Source("Adobe RGB TIFF", TiffEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), options),
                 ColorProfile.adobeRgb());
     }
 
-    static Source cmykJpeg() {
+    static Source cmykJpeg() throws MediaException, MediaException.Unsupported {
         var profile = ColorProfile.parse(SyntheticProfiles.cmyk());
         var options = JpegEncoderOptions.ofQuality(97).toBuilder().colorProfile(profile)
                 .colorSpace(JpegEncoderOptions.ColorSpace.CMYK).exif(exif()).xmp(xmp()).build();
         return new Source("CMYK JPEG", JpegEncoder.encode(SyntheticProfiles.cmykPicture(WIDTH, HEIGHT), options), profile);
     }
 
-    static Source p3Avif() {
+    static Source p3Avif() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var options = AvifEncoderOptions.lossless().toBuilder().colorProfile(ColorProfile.displayP3())
                 .orientation(Orientation.ROTATE_90).exif(exif()).xmp(xmp()).build();
         return new Source("Display P3 AVIF", AvifEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), options),
                 ColorProfile.displayP3());
     }
 
-    static List<Source> sources() throws IOException, InterruptedException {
+    static List<Source> sources() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         return List.of(p3Jpeg(), adobeTiff(), cmykJpeg(), p3Avif());
     }
 
@@ -158,7 +160,8 @@ class ImageTranscodeMetadataTest {
         }
     }
 
-    static Stream<Arguments> cases() throws IOException, InterruptedException {
+    static Stream<Arguments> cases() throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var result = new ArrayList<Arguments>();
         for (var source : sources()) {
             for (var target : Target.values()) {
@@ -188,34 +191,36 @@ class ImageTranscodeMetadataTest {
         static Read of(byte[] output, Target target) throws Exception {
             if (target == Target.ICO) {
                 var decoded = decode(output, false);
-                return new Read(Throwing.map(decoded.exif(), ExifData::parse), decoded.xmp().map(XmpPacket::parse), false);
+                return new Read(Throwing.map(decoded.exif(), ExifData::parse), Throwing.map(decoded.xmp(), XmpPacket::parse), false);
             }
             var metadata = ImageMetadata.read(output);
             return new Read(metadata.exif(), metadata.xmp(), metadata.hasLocation());
         }
     }
 
-    static byte[] transcode(byte[] input, ImageTranscodeOptions options) throws IOException, InterruptedException {
+    static byte[] transcode(byte[] input, ImageTranscodeOptions options) throws IOException, MediaException,
+            InterruptedException {
         var sink = MediaSink.memory();
         Transcoder.transcodeImage(MediaSource.of(input), sink, options);
         return sink.toByteArray();
     }
 
-    static DecodedImage decode(byte[] file, boolean srgb) throws IOException, InterruptedException {
+    static DecodedImage decode(byte[] file, boolean srgb) throws IOException, MediaException, InterruptedException {
         return Images.decode(MediaSource.of(file), ImageDecoderOptions.builder().convertToSrgb(srgb).build());
     }
 
     /**
      * {@return a source decoded as stored, CMYK inks kept with their profile}
      */
-    static DecodedImage decodeSource(Source source) throws IOException, InterruptedException {
+    static DecodedImage decodeSource(Source source) throws IOException, MediaException, InterruptedException {
         return Images.decode(MediaSource.of(source.file()), ImageDecoderOptions.builder().keepChannels(true).build());
     }
 
     /**
      * {@return the source as displayed in sRGB: decoded, converted through its profile by Smalt, turned upright}
      */
-    static RgbaPicture displayed(Source source) throws IOException, InterruptedException {
+    static RgbaPicture displayed(Source source) throws IOException, MediaException, MediaException.CapacityExceeded,
+            MediaException.Unsupported, InterruptedException {
         var decoded = ImageOps.toSrgb(decodeSource(source));
         return ImageOps.toRgba(ImageOps.orient(decoded.picture(), decoded.orientation()));
     }
@@ -223,7 +228,8 @@ class ImageTranscodeMetadataTest {
     @ParameterizedTest(name = "{0} to {1}")
     @MethodSource("cases")
     @DisplayName("keeps the colors: the output displays as the source does in sRGB")
-    void colors(Source source, Target target) throws IOException, InterruptedException {
+    void colors(Source source, Target target) throws IOException, MediaException.Unsupported, MediaException,
+            MediaException.CapacityExceeded, InterruptedException {
         var output = transcode(source.file(), options(target).build());
         var decoded = decode(output, false);
         assertEquals(Orientation.NORMAL, decoded.orientation(), "the pixels are upright");
@@ -320,7 +326,8 @@ class ImageTranscodeMetadataTest {
     @ParameterizedTest(name = "{0} to {1}")
     @MethodSource("cases")
     @DisplayName("records no profile and holds sRGB pixels with CONVERT_TO_SRGB")
-    void convert(Source source, Target target) throws IOException, InterruptedException {
+    void convert(Source source, Target target) throws IOException, MediaException.Unsupported, MediaException,
+            MediaException.CapacityExceeded, InterruptedException {
         var output = transcode(source.file(), options(target).color(ColorMode.CONVERT_TO_SRGB).build());
         var decoded = decode(output, false);
         assertTrue(decoded.colorProfile().isEmpty() || decoded.colorProfile().orElseThrow().isSrgb(),
@@ -330,7 +337,7 @@ class ImageTranscodeMetadataTest {
 
     @Test
     @DisplayName("copies an unchanged input byte for byte, but not when its metadata or colors change")
-    void passthrough() throws IOException, InterruptedException {
+    void passthrough() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var source = p3Jpeg().file();
         var copied = JpegEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), JpegEncoderOptions.ofQuality(90)
                 .toBuilder().colorProfile(ColorProfile.displayP3()).exif(ExifBlockBuilder.camera(false, 0).build())
@@ -347,7 +354,7 @@ class ImageTranscodeMetadataTest {
 
     @Test
     @DisplayName("flattens translucent CMYK inks for an output without alpha, converted through their profile")
-    void cmykAlpha() throws IOException, InterruptedException {
+    void cmykAlpha() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         var profile = ColorProfile.parse(SyntheticProfiles.cmyk());
         var inks = SyntheticProfiles.cmykPicture(WIDTH, HEIGHT);
         var picture = com.github.auties00.smalt.image.Channel8Picture.allocate(WIDTH, HEIGHT,
@@ -375,7 +382,8 @@ class ImageTranscodeMetadataTest {
 
     @Test
     @DisplayName("keeps the profile and the XMP packet of an animation, or converts every frame")
-    void animation() throws IOException, InterruptedException {
+    void animation() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var options = WebpAnimationEncoderOptions.lossless().toBuilder().colorProfile(ColorProfile.displayP3())
                 .xmp(xmp()).build();
         var encoder = new WebpAnimationEncoder(WIDTH, HEIGHT, options);
@@ -425,7 +433,8 @@ class ImageTranscodeMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.transcode.ImageTranscodeMetadataTest#sources")
         @DisplayName("converts to sRGB as Little CMS does")
-        void littleCms(Source source) throws IOException, InterruptedException {
+        void littleCms(Source source) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.LCMSDUMP);
             var output = transcode(source.file(), ImageTranscodeOptions.of(ImageFormat.PNG).toBuilder()
                     .color(ColorMode.CONVERT_TO_SRGB).build());
@@ -462,7 +471,8 @@ class ImageTranscodeMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.transcode.ImageTranscodeMetadataTest#exiftoolCases")
         @DisplayName("exiftool reads the kept metadata and no location after STRIP_LOCATION")
-        void exiftool(Target target) throws IOException, InterruptedException {
+        void exiftool(Target target) throws IOException, MediaException.Unsupported, MediaException,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var kept = exiftoolRead(transcode(p3Jpeg().file(), options(target).build()), "keep", target);
             assertEquals(ColorProfile.displayP3().description().orElseThrow(), kept.get("ICC_Profile:ProfileDescription"),
@@ -513,7 +523,8 @@ class ImageTranscodeMetadataTest {
     /**
      * {@return the 8-bit color samples of a picture, interleaved: its inks for a CMYK picture, its RGB otherwise}
      */
-    static int[] samples(Picture picture, int channels) {
+    static int[] samples(Picture picture, int channels) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (channels == 4) {
             var cmyk = (com.github.auties00.smalt.image.Channel8Picture) picture;
             var result = new int[picture.width() * picture.height() * 4];

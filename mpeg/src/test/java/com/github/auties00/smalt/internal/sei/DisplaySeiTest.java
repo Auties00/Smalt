@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.sei;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
@@ -68,7 +69,7 @@ class DisplaySeiTest {
         @ParameterizedTest(name = "rotation {0} quarter turns")
         @ValueSource(ints = {0, 1, 2, 3})
         @DisplayName("the orientation transforms pictures as the flips and rotation do")
-        void matchesTransform(int quarters) {
+        void matchesTransform(int quarters) throws MediaException.CapacityExceeded {
             int[][] image = {{1, 2, 3}, {4, 5, 6}};
             for (var horizontal : new boolean[]{false, true}) {
                 for (var vertical : new boolean[]{false, true}) {

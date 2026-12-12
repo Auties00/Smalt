@@ -7,10 +7,12 @@ import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
 import com.github.auties00.smalt.container.mp4.RemuxOptions;
 import com.github.auties00.smalt.container.mp4.TrackEncryption;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.SampleEncryption;
@@ -57,7 +59,7 @@ class CencPassthroughTest {
                         List<ProtectionSystem> systems, Map<Integer, List<Packet>> packets) {
     }
 
-    private static Read read(Path file) throws IOException, InterruptedException {
+    private static Read read(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source, KEEP)) {
             var encryption = new java.util.LinkedHashMap<Integer, TrackEncryption>();
             for (var track : demuxer.tracks()) {
@@ -69,7 +71,7 @@ class CencPassthroughTest {
     }
 
     private static Map<Integer, List<Packet>> decrypt(Path file, DecryptionKeys keys) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = new Mp4Demuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             return EncryptedFixtures.packets(demuxer);
@@ -79,7 +81,8 @@ class CencPassthroughTest {
     /**
      * Copies every track of a protected file into a fragmented or a progressive file, keeping the encryption.
      */
-    private static Path copy(Path input, boolean fragmented, String name) throws IOException, InterruptedException {
+    private static Path copy(Path input, boolean fragmented, String name) throws IOException, MediaException,
+            MediaException.Malformed, Exception, InterruptedException {
         var output = Scratch.directory("cenc-passthrough").resolve(name + (fragmented ? "-frag" : "-prog") + ".mp4");
         try (var source = MediaSource.of(input); var demuxer = new Mp4Demuxer(source, KEEP);
              var sink = MediaSink.of(output)) {
@@ -103,7 +106,7 @@ class CencPassthroughTest {
                 try (var muxer = new Mp4Muxer(sink)) {
                     for (var track : demuxer.tracks()) {
                         muxer.addTrack(track);
-                        demuxer.trackEncryption(track.id()).ifPresent(value -> muxer.setEncryption(track.id(), value));
+                        Throwing.ifPresent(demuxer.trackEncryption(track.id()), value -> muxer.setEncryption(track.id(), value));
                     }
                     for (var element : demuxer.protectionSystems()) {
                         muxer.addProtectionSystem(element);
@@ -134,7 +137,7 @@ class CencPassthroughTest {
 
     @Test
     @DisplayName("reports the pssh, tenc, seig and senc information GPAC dumps, without the keys")
-    void gpacMetadata() throws IOException, InterruptedException {
+    void gpacMetadata() throws IOException, MediaException, InterruptedException {
         var dump = object(object(GpacDump.json(Files.readString(Conformance.vector("mpegff-18_pssh_v2_gpac.json"),
                 StandardCharsets.UTF_8))).get("IsoMediaFile"));
         var moov = object(dump.get("MovieBox"));
@@ -209,7 +212,7 @@ class CencPassthroughTest {
     @ParameterizedTest(name = "fragmented {0}")
     @ValueSource(booleans = {true, false})
     @DisplayName("copies the encrypted samples, their encryption and the pssh boxes of a file whose keys rotate")
-    void roundTrip(boolean fragmented) throws IOException, InterruptedException {
+    void roundTrip(boolean fragmented) throws IOException, MediaException, Exception, InterruptedException {
         var input = Conformance.vector(PSSH_V2);
         var output = copy(input, fragmented, "pssh-v2");
         Validators.assertValidIsoBmff(output);
@@ -238,8 +241,8 @@ class CencPassthroughTest {
             "bear-640x360-v_frag-cenc-mdat.mp4, bear-640x360-v_frag.mp4, false",
     })
     @DisplayName("copies Chromium's protected files into files Smalt and ffmpeg decrypt to the clear packets")
-    void decryptsAfterCopy(String encrypted, String clear, boolean fragmented) throws IOException,
-            InterruptedException {
+    void decryptsAfterCopy(String encrypted, String clear, boolean fragmented) throws IOException, MediaException,
+            Exception, InterruptedException {
         // the copies are not validated: they keep the avcC of Chromium's files, which lacks the chroma format and
         // bit depth fields of the High profile that the validator asks for. ffmpeg cannot check them: Shaka Packager
         // stores the clear first samples of these files under a clear sample description, which a copy replaces
@@ -262,7 +265,7 @@ class CencPassthroughTest {
      * Encrypts a clip with the fragmented muxer, every sample protected.
      */
     private static Path encrypted(com.github.auties00.smalt.container.mp4.CommonEncryption.Scheme scheme)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var clear = com.github.auties00.smalt.testkit.Fixtures.testVideo("mp4", 320, 192, 2, List.of("-c:v", "libx264",
                 "-profile:v", "high", "-bf", "2", "-c:a", "aac", "-b:a", "96k"));
         var output = Scratch.directory("cenc-passthrough").resolve("source-" + scheme + ".mp4");
@@ -287,7 +290,8 @@ class CencPassthroughTest {
     @CsvSource({"CENC, true", "CENC, false", "CBCS, true", "CBCS, false", "fate-mov-mov-tenc-only-encrypted.mp4, true",
             "fate-mov-mov-tenc-only-encrypted.mp4, false"})
     @DisplayName("copies files whose samples are all protected into files ffmpeg decrypts as it decrypts them")
-    void ffmpegAfterCopy(String source, boolean fragmented) throws IOException, InterruptedException {
+    void ffmpegAfterCopy(String source, boolean fragmented) throws IOException, MediaException, Exception,
+            InterruptedException {
         var fate = source.startsWith("fate-");
         var input = fate ? Conformance.vector(source)
                 : encrypted(com.github.auties00.smalt.container.mp4.CommonEncryption.Scheme.valueOf(source));
@@ -316,7 +320,8 @@ class CencPassthroughTest {
             "bear-640x360-a_frag-cenc-key_rotation.mp4, bear-640x360-a_frag.mp4, false",
     })
     @DisplayName("keeps the key of each sample of a file whose keys rotate")
-    void keyRotation(String encrypted, String clear, boolean fragmented) throws IOException, InterruptedException {
+    void keyRotation(String encrypted, String clear, boolean fragmented) throws IOException, MediaException, Exception,
+            InterruptedException {
         var input = Conformance.vector("chromium-" + encrypted);
         var output = copy(input, fragmented, encrypted);
         var expected = decrypt(Conformance.vector("chromium-" + clear), DecryptionKeys.none()).values().iterator()
@@ -338,7 +343,7 @@ class CencPassthroughTest {
 
     @Test
     @DisplayName("remuxes a protected file into a fast-start MP4 that keeps the encryption")
-    void remux() throws IOException, InterruptedException {
+    void remux() throws IOException, MediaException, InterruptedException {
         var input = encrypted(com.github.auties00.smalt.container.mp4.CommonEncryption.Scheme.CBCS);
         var output = Scratch.directory("cenc-passthrough").resolve("remux-cbcs.mp4");
         try (var source = MediaSource.of(input); var sink = MediaSink.of(output)) {
@@ -362,7 +367,7 @@ class CencPassthroughTest {
 
     @Test
     @DisplayName("rejects encryption set too late and a sample of another scheme")
-    void rejects() throws IOException, InterruptedException {
+    void rejects() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var input = read(Conformance.vector("chromium-bear-640x360-v_frag-cbcs.mp4"));
         var track = input.tracks().getFirst();
         var encryption = input.encryption().get(track.id());

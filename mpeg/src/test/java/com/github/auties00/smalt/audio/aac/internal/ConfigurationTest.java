@@ -60,7 +60,7 @@ class ConfigurationTest {
         })
         @DisplayName("parses Low Complexity and HE-AAC configurations to their core")
         void parse(String hex, int rate, int tableIndex, int configuration, int frameLength, boolean sbr, boolean ps,
-                   int extensionRate) {
+                   int extensionRate) throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var config = AudioSpecificConfig.parse(HexFormat.of().parseHex(hex));
             assertEquals(AudioSpecificConfig.AOT_LC, config.objectType());
             assertEquals(rate, config.sampleRate());
@@ -74,7 +74,7 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("parses explicit HE-AAC v2 (object type 29) and the PS sync extension")
-        void parametricStereo() {
+        void parametricStereo() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var explicit = AudioSpecificConfig.parse(bits(29, 5, 6, 4, 1, 4, 3, 4, 2, 5, 0, 3));
             assertTrue(explicit.sbr());
             assertTrue(explicit.ps());
@@ -90,7 +90,7 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("tells a signaled absence of SBR or PS from implicit signaling")
-        void signaledAbsence() {
+        void signaledAbsence() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var implicit = AudioSpecificConfig.parse(bits(2, 5, 6, 4, 2, 4, 0, 3));
             assertFalse(implicit.sbr() || implicit.sbrSignaled() || implicit.psSignaled());
             var noSbr = AudioSpecificConfig.parse(bits(2, 5, 6, 4, 2, 4, 0, 3, 0x2B7, 11, 5, 5, 0, 1, 0, 3));
@@ -108,7 +108,7 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("parses an explicit sampling frequency and maps it to the nearest tables")
-        void explicitFrequency() {
+        void explicitFrequency() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var standard = AudioSpecificConfig.parse(bits(2, 5, 15, 4, 44100, 24, 2, 4, 0, 3));
             assertEquals(44100, standard.sampleRate());
             assertEquals(4, standard.tableIndex());
@@ -119,7 +119,8 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("parses a program configuration element")
-        void programConfiguration() {
+        void programConfiguration() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var config = AudioSpecificConfig.parse(surroundProgramConfig());
             assertEquals(0, config.channelConfiguration());
             var program = config.programConfig();
@@ -161,7 +162,8 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("maps the 22.2 configuration onto 24 channels in the order of the 22.2 layout")
-        void twentyTwoTwo() {
+        void twentyTwoTwo() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var config = AudioSpecificConfig.parse(bits(2, 5, 3, 4, 13, 4, 0, 3));
             assertEquals(13, config.channelConfiguration());
             var layout = ChannelMapping.ofConfiguration(13, MediaLimits.DEFAULT).layout();
@@ -176,7 +178,7 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("accepts a configuration 0 without a program configuration, leaving the layout to the bitstream")
-        void deferredLayout() {
+        void deferredLayout() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var config = AudioSpecificConfig.parse(bits(2, 5, 3, 4, 0, 4, 0, 3));
             assertEquals(0, config.channelConfiguration());
             assertNull(config.programConfig());
@@ -185,7 +187,7 @@ class ConfigurationTest {
         @ParameterizedTest(name = "{0} Hz")
         @ValueSource(ints = {96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350})
         @DisplayName("writes two-byte Low Complexity configurations that parse back")
-        void write(int rate) {
+        void write(int rate) throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var bytes = AudioSpecificConfig.lowComplexity(rate, 2);
             assertEquals(2, bytes.length);
             var config = AudioSpecificConfig.parse(bytes);
@@ -241,7 +243,8 @@ class ConfigurationTest {
                 "14, FRONT_LEFT FRONT_RIGHT FRONT_CENTER LOW_FREQUENCY BACK_LEFT BACK_RIGHT TOP_FRONT_LEFT TOP_FRONT_RIGHT"
         })
         @DisplayName("orders every channel configuration in WAVE order")
-        void configurations(int configuration, String speakers) {
+        void configurations(int configuration, String speakers) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             var mapping = ChannelMapping.ofConfiguration(configuration, MediaLimits.DEFAULT);
             var expected = java.util.Arrays.stream(speakers.split(" ")).map(Speaker::valueOf).toList();
             assertEquals(expected, mapping.layout().speakers());
@@ -249,7 +252,7 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("routes the coded 5.1 channels (C, L, R, Ls, Rs, LFE) to WAVE positions")
-        void surroundRouting() {
+        void surroundRouting() throws MediaException.Malformed, MediaException.LimitExceeded {
             var mapping = ChannelMapping.ofConfiguration(6, MediaLimits.DEFAULT);
             assertArrayEquals(new int[]{2, 0, 1, 4, 5, 3}, new int[]{mapping.outputIndex(0), mapping.outputIndex(1),
                     mapping.outputIndex(2), mapping.outputIndex(3), mapping.outputIndex(4), mapping.outputIndex(5)});
@@ -262,7 +265,7 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("positions program channels by list and count")
-        void programs() {
+        void programs() throws MediaException.Malformed, MediaException.LimitExceeded {
             var dualMono = new ProgramConfig(0, 1, 3, List.of(new ProgramConfig.Element(false, 0), new ProgramConfig.Element(false, 1)),
                     List.of(), List.of(), List.of(), List.of(), 2);
             assertEquals(ChannelLayout.STEREO, ChannelMapping.ofProgram(dualMono, MediaLimits.DEFAULT).layout());
@@ -280,7 +283,7 @@ class ConfigurationTest {
 
         @Test
         @DisplayName("infers layouts from element sequences and checks sequences against a mapping")
-        void inference() {
+        void inference() throws MediaException.Malformed, MediaException.LimitExceeded {
             assertEquals(ChannelLayout.MONO, ChannelMapping.infer(new int[]{ElementId.SCE}, MediaLimits.DEFAULT).layout());
             assertEquals(ChannelLayout.SURROUND_7_1, ChannelMapping.infer(new int[]{ElementId.SCE, ElementId.CPE,
                     ElementId.CPE, ElementId.CPE, ElementId.LFE}, MediaLimits.DEFAULT).layout());

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.matroska;
 
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -99,7 +100,8 @@ class MatroskaTimelineMkvmergeTest {
         return streams;
     }
 
-    private static List<List<String>> actual(MatroskaDemuxer demuxer) throws IOException, InterruptedException {
+    private static List<List<String>> actual(MatroskaDemuxer demuxer) throws IOException, MediaException,
+            InterruptedException {
         var streams = List.<List<String>>of(new ArrayList<>(), new ArrayList<>());
         var audioRate = 8;
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -117,7 +119,7 @@ class MatroskaTimelineMkvmergeTest {
 
     @Test
     @DisplayName("plays the ordered chapters of a file in their order, as its stored packets moved to their places")
-    void ordered() throws IOException, InterruptedException {
+    void ordered() throws IOException, MediaException, InterruptedException {
         Oracle.assume("mkvmerge");
         var directory = Scratch.directory("mkvmerge-ordered");
         var input = source(directory, "input.mkv", "testsrc", 440, 4);
@@ -145,7 +147,7 @@ class MatroskaTimelineMkvmergeTest {
 
     @Test
     @DisplayName("plays a span and an edition of another file named by its segment UUID, found in the directory")
-    void linked() throws IOException, InterruptedException {
+    void linked() throws IOException, MediaException, InterruptedException {
         Oracle.assume("mkvmerge");
         var directory = Scratch.directory("mkvmerge-linked");
         var introInput = source(directory, "intro-input.mkv", "smptebars", 880, 2);
@@ -182,7 +184,7 @@ class MatroskaTimelineMkvmergeTest {
 
     @Test
     @DisplayName("plays the files of a linked split as the unsplit output, from any of them")
-    void hardLinked() throws IOException, InterruptedException {
+    void hardLinked() throws IOException, MediaException, InterruptedException {
         Oracle.assume("mkvmerge");
         var directory = Scratch.directory("mkvmerge-split");
         var input = source(directory, "input.mkv", "testsrc", 440, 4);

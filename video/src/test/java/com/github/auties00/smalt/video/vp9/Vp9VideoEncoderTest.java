@@ -302,12 +302,12 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("requestKeyframe makes the next frame a key frame, from any thread")
-        void requested() throws InterruptedException {
+        void requested() throws MediaException.LimitExceeded, InterruptedException {
             var frames = Vp9TestVideo.synthesize(64, 64, 12);
             try (var encoder = config(64, 64, 100_000).encoder()) {
                 for (var i = 0; i < frames.size(); i++) {
                     if (i == 7) {
-                        Thread.ofPlatform().start(encoder::requestKeyframe).join();
+                        Thread.ofPlatform().start(() -> requestKeyframe(encoder)).join();
                     }
                     var packet = encoder.encodeFrame(new VideoFrame(frames.get(i), i, 1, false)).orElse(null);
                     assertEquals(i == 0 || i == 7, packet.keyframe(), "frame " + i);
@@ -319,7 +319,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("a request racing with an encode is taken by that frame or the next one")
-        void racingRequest() throws InterruptedException {
+        void racingRequest() throws MediaException.LimitExceeded, InterruptedException {
             var frames = Vp9TestVideo.synthesize(64, 64, 2);
             try (var encoder = config(64, 64, 100_000).encoder()) {
                 var pts = 0L;
@@ -338,7 +338,7 @@ class Vp9VideoEncoderTest {
                         while (System.nanoTime() < end) {
                             Thread.onSpinWait();
                         }
-                        encoder.requestKeyframe();
+                        requestKeyframe(encoder);
                     });
                     start.countDown();
                     var first = encoder.encodeFrame(new VideoFrame(frames.get(1), pts++, 1, false)).orElseThrow();
@@ -428,7 +428,8 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("BT.601 limited-range 4:2:0 pictures are coded as given")
-        void passedThrough() {
+        void passedThrough() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var input = ImageOps.toYuv(tiles(), ChromaFormat.YUV420, ColorInfo.BT601_LIMITED);
             var unspecified = YuvPicture.allocate(128, 64, ChromaFormat.YUV420, false,
                     new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.LIMITED, ColorPrimaries.UNSPECIFIED,
@@ -451,9 +452,12 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("a stream of converted pictures codes as the same pictures converted beforehand")
-        void convertedStream() {
-            var bt709 = Vp9TestVideo.synthesize(128, 64, 6).stream()
-                    .map(frame -> ImageOps.toYuv(frame, ChromaFormat.YUV420, ColorInfo.BT709_LIMITED)).toList();
+        void convertedStream() throws MediaException.LimitExceeded, MediaException.Unsupported,
+                MediaException.CapacityExceeded {
+            var bt709 = new java.util.ArrayList<YuvPicture>();
+            for (var frame : Vp9TestVideo.synthesize(128, 64, 6)) {
+                bt709.add(ImageOps.toYuv(frame, ChromaFormat.YUV420, ColorInfo.BT709_LIMITED));
+            }
             var options = Vp9EncoderOptions.builder().quantizers(2, 63).build();
             try (var converting = new Vp9Encoder(128, 64, options); var direct = new Vp9Encoder(128, 64, options)) {
                 for (var i = 0; i < bt709.size(); i++) {
@@ -674,7 +678,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("wrong sizes, decreasing timestamps, illegal reconfigurations and closed encoders are rejected")
-        void misuse() {
+        void misuse() throws MediaException.LimitExceeded {
             var frame = Vp9TestVideo.synthesize(64, 48, 1).getFirst();
             var encoder = config(64, 48, 100_000).encoder();
             assertThrows(IllegalArgumentException.class, () -> encoder.encodeFrame(
@@ -701,7 +705,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("missing, jittering and jumping timestamps still code every frame")
-        void timestamps() {
+        void timestamps() throws MediaException.LimitExceeded {
             var frames = Vp9TestVideo.synthesize(96, 64, 30);
             var random = new Random(7);
             try (var encoder = Vp9Setup.realtime(96, 64, new Rational(30, 1), 100_000).encoder()) {
@@ -781,7 +785,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("the widest and tallest pictures encode")
-        void extremeSizes() {
+        void extremeSizes() throws MediaException.LimitExceeded {
             for (var size : new int[][]{{16384, 2}, {2, 16384}}) {
                 var picture = YuvPicture.allocate(size[0], size[1], ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
                 Arrays.fill(picture.y(), (byte) 77);
@@ -848,6 +852,17 @@ class Vp9VideoEncoderTest {
                 assertEquals(30 - dropped, encoder.stats().framesEncoded());
                 assertNotNull(encoder.options());
             }
+        }
+    }
+
+    /**
+     * Requests a key frame from another thread, where the encoder's support is a precondition of the test.
+     */
+    private static void requestKeyframe(Vp9Encoder encoder) {
+        try {
+            encoder.requestKeyframe();
+        } catch (MediaException.Unsupported exception) {
+            throw new AssertionError("a VP9 encoder accepts key frame requests", exception);
         }
     }
 }

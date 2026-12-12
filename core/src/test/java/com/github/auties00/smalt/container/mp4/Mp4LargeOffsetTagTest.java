@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -218,7 +219,7 @@ class Mp4LargeOffsetTagTest {
         return source.bytes(moov.offset(), (int) moov.size());
     }
 
-    static void assertSamples(SparseSource output, int count) throws IOException, InterruptedException {
+    static void assertSamples(SparseSource output, int count) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(output)) {
             var video = new ArrayList<byte[]>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -235,7 +236,7 @@ class Mp4LargeOffsetTagTest {
 
     @Test
     @DisplayName("promotes stco to co64 when a growing moov pushes chunks past 4 GiB")
-    void promotes() throws IOException, InterruptedException {
+    void promotes() throws IOException, MediaException, InterruptedException {
         var probe = concat(ftyp(), movie(table("stco", 0, 1, 0, 0, 0)));
         var mdatStart = (long) probe.length;
         long[] chunks = {mdatStart + 8, 0xFFFFF000L, 0xFFFFFF40L};
@@ -269,7 +270,7 @@ class Mp4LargeOffsetTagTest {
 
     @Test
     @DisplayName("keeps 32-bit offsets when the shifted chunks still fit")
-    void staysNarrow() throws IOException, InterruptedException {
+    void staysNarrow() throws IOException, MediaException, InterruptedException {
         var probe = concat(ftyp(), movie(table("stco", 0, 1, 0, 0)));
         var mdatStart = (long) probe.length;
         long[] chunks = {mdatStart + 8, 0xFFFF0000L};
@@ -292,7 +293,7 @@ class Mp4LargeOffsetTagTest {
 
     @Test
     @DisplayName("gives a chapter track placed past 4 GiB a 64-bit chunk offset")
-    void chapterTrackPastFourGiB() throws IOException, InterruptedException {
+    void chapterTrackPastFourGiB() throws IOException, MediaException, InterruptedException {
         var mdatStart = (long) ftyp().length;
         long[] chunks = {mdatStart + 16, 0x100000000L, 0x100000100L};
         var end = chunks[2] + SAMPLE;

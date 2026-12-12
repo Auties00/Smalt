@@ -340,10 +340,10 @@ class Av1GoodQualityTest {
         @Test
         @DisplayName("pictures in other formats are converted to 8-bit 4:2:0")
         void converts() throws Exception {
-            var pictures = Vp9TestVideo.synthesize(64, 48, 4).stream()
-                    .map(p -> ImageOps.toYuv(p, ChromaFormat.YUV444,
-                            p.color()))
-                    .toList();
+            var pictures = new java.util.ArrayList<YuvPicture>();
+            for (var p : Vp9TestVideo.synthesize(64, 48, 4)) {
+                pictures.add(ImageOps.toYuv(p, ChromaFormat.YUV444, p.color()));
+            }
             try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.ofQuality(60))) {
                 var packets = encodeAll(encoder, pictures, 0);
                 assertEquals(4, packets.size());

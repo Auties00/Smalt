@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -81,7 +82,8 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#colors")
         @DisplayName("16-bit RGBA to 10-bit 4:4:4 matches the H.273 equations")
-        void equations(MatrixCoefficients matrix, ColorRange range) {
+        void equations(MatrixCoefficients matrix, ColorRange range) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             if (matrix != MatrixCoefficients.BT601 && matrix != MatrixCoefficients.BT709) {
                 return;
             }
@@ -115,7 +117,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("4:2:0 chroma is the forward transform of the exact average of the covered pixels")
-        void average() {
+        void average() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(3);
             var picture = HighDepthResizeTest.randomRgba16(random, 31, 17, false);
             var color = color(MatrixCoefficients.BT709, ColorRange.LIMITED);
@@ -147,7 +149,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("alpha-weighted chroma ignores the color of transparent pixels; alpha becomes a plane")
-        void alphaWeighted() {
+        void alphaWeighted() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Rgba16Picture.allocate(4, 2, true);
             for (var i = 0; i < 8; i++) {
                 var visible = i % 4 == 0;
@@ -170,7 +172,8 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#colors")
         @DisplayName("16-bit RGBA to 8-bit Y'CbCr is within one level of the 8-bit conversion of the reduced picture")
-        void toEightBit(MatrixCoefficients matrix, ColorRange range) {
+        void toEightBit(MatrixCoefficients matrix, ColorRange range)
+                throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(matrix.ordinal() * 5L + range.ordinal());
             var picture = HighDepthResizeTest.randomRgba16(random, 33, 21, true);
             for (var format : ChromaFormat.values()) {
@@ -193,7 +196,8 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#colors")
         @DisplayName("10-bit 4:4:4 to 16-bit RGBA matches the H.273 equations")
-        void equations(MatrixCoefficients matrix, ColorRange range) {
+        void equations(MatrixCoefficients matrix, ColorRange range) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             if (matrix != MatrixCoefficients.BT601 && matrix != MatrixCoefficients.BT709) {
                 return;
             }
@@ -234,7 +238,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("full-range samples scale by 2^d - 1 and limited-range ones by shifting")
-        void quantization() {
+        void quantization() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var full = color(MatrixCoefficients.BT709, ColorRange.FULL);
             var gray = Yuv16Picture.allocate(1, 1, ChromaFormat.MONOCHROME, 10, false, full);
             gray.y()[0] = 511;
@@ -256,7 +260,8 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#colors")
         @DisplayName("an 8-bit picture converted at 16 bits reduces to within one level of the 8-bit kernel")
-        void eightBitAgreement(MatrixCoefficients matrix, ColorRange range) {
+        void eightBitAgreement(MatrixCoefficients matrix, ColorRange range)
+                throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(matrix.ordinal() * 7L + range.ordinal());
             for (var format : ChromaFormat.values()) {
                 for (var upsampling : ChromaUpsampling.values()) {
@@ -281,7 +286,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("an 8-bit conversion of a 16-bit picture rounds once from the full-precision values")
-        void singleRounding() {
+        void singleRounding() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(13);
             var yuv = HighDepthResizeTest.randomYuv16(random, 50, 30, ChromaFormat.YUV420, 10, true, ColorInfo.BT709_LIMITED);
             var deep = ImageOps.toRgba16(yuv);
@@ -295,7 +300,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("round trips through 16-bit Y'CbCr stay within a few levels at 16 bits")
-        void roundTrip() {
+        void roundTrip() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(14);
             var picture = HighDepthResizeTest.randomRgba16(random, 40, 30, true);
             for (var color : new ColorInfo[]{color(MatrixCoefficients.BT709, ColorRange.FULL),
@@ -316,7 +321,7 @@ class HighDepthColorTest {
     class Planar {
         @Test
         @DisplayName("identical descriptions return the input; a depth change only shifts")
-        void identity() {
+        void identity() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(15);
             var yuv = HighDepthResizeTest.randomYuv16(random, 20, 10, ChromaFormat.YUV422, 10, false, ColorInfo.BT709_LIMITED);
             assertSame(yuv, ImageOps.toYuv16(yuv, ChromaFormat.YUV422, ColorInfo.BT709_LIMITED, 10));
@@ -329,7 +334,8 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} -> {1}")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#layouts")
         @DisplayName("layout changes of widened pictures reduce to within one level of the 8-bit plane conversion")
-        void layouts(ChromaFormat from, ChromaFormat to) {
+        void layouts(ChromaFormat from, ChromaFormat to) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(from.ordinal() * 4L + to.ordinal());
             for (var downsampling : ChromaDownsampling.values()) {
                 var yuv = Pictures.randomYuv(random, 33, 19, from, true, ColorInfo.BT601_LIMITED);
@@ -349,7 +355,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("a full-range depth change keeps the extremes and rescales by 2^d - 1")
-        void fullRangeDepth() {
+        void fullRangeDepth() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = Yuv16Picture.allocate(3, 1, ChromaFormat.YUV444, 8, false, ColorInfo.JPEG);
             yuv.y()[0] = 255;
             yuv.y()[1] = 0;
@@ -388,7 +394,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("a range change maps the limited extremes onto the full extremes exactly")
-        void range() {
+        void range() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = Yuv16Picture.allocate(2, 1, ChromaFormat.YUV444, 10, false, ColorInfo.BT709_LIMITED);
             yuv.y()[0] = 64;
             yuv.y()[1] = 940;
@@ -405,7 +411,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("a matrix change converts through unclamped R'G'B' with one rounding")
-        void matrix() {
+        void matrix() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(16);
             var yuv = HighDepthResizeTest.randomYuv16(random, 24, 12, ChromaFormat.YUV444, 10, false, ColorInfo.BT601_LIMITED);
             var target = color(MatrixCoefficients.BT709, ColorRange.LIMITED);
@@ -436,7 +442,7 @@ class HighDepthColorTest {
     class Invalid {
         @Test
         @DisplayName("matrices that need the transfer function or the primaries convert at every depth")
-        void transferMatrices() {
+        void transferMatrices() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var ictcp = new ColorInfo(MatrixCoefficients.ICTCP, ColorRange.LIMITED, ColorPrimaries.BT2020,
                     TransferCharacteristics.PQ);
             var constant = new ColorInfo(MatrixCoefficients.BT2020_CL, ColorRange.LIMITED, ColorPrimaries.BT2020,
@@ -458,7 +464,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("null arguments and depths outside 8 to 16 are rejected")
-        void arguments() {
+        void arguments() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var rgba = HighDepthResizeTest.randomRgba16(new SplittableRandom(22), 4, 4, true);
             assertThrows(NullPointerException.class, () -> ImageOps.toRgba16(null));
             assertThrows(NullPointerException.class, () -> ImageOps.toRgba16(rgba, null));
@@ -495,7 +501,7 @@ class HighDepthColorTest {
     class Compositing {
         @Test
         @DisplayName("flattening 16-bit RGBA follows the 16-bit formula exactly")
-        void flattenRgba16() {
+        void flattenRgba16() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(17);
             var picture = HighDepthResizeTest.randomRgba16(random, 23, 19, true);
             var flat = assertInstanceOf(Rgba16Picture.class, ImageOps.flatten(picture, 0x2080FF));
@@ -518,7 +524,7 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ChromaFormat.class)
         @DisplayName("flattening widened pictures reduces to within one level of flattening at 8 bits")
-        void flattenAgreement(ChromaFormat format) {
+        void flattenAgreement(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(format.ordinal());
             var rgba = Pictures.randomRgba(random, 21, 15, true);
             EightBit.assertWithinOne(ImageOps.flatten(rgba, 0x336699),
@@ -537,7 +543,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("an opaque alpha plane keeps the samples; a transparent one gives the background at the depth")
-        void flattenExtremes() {
+        void flattenExtremes() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = Yuv16Picture.allocate(4, 4, ChromaFormat.YUV420, 10, true, ColorInfo.BT709_LIMITED);
             Arrays.fill(yuv.y(), (short) 700);
             Arrays.fill(yuv.u(), (short) 300);
@@ -555,7 +561,7 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("padding keeps 16 bits and widens the background as v * 257")
-        void pad() {
+        void pad() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
             var random = new SplittableRandom(18);
             var picture = HighDepthResizeTest.randomRgba16(random, 5, 3, false);
             var padded = assertInstanceOf(Rgba16Picture.class, ImageOps.pad(picture, 9, 6, 2, 1, 0x80112233));
@@ -580,7 +586,8 @@ class HighDepthColorTest {
 
         @Test
         @DisplayName("a 16-bit watermark is resized at its depth before it is composited")
-        void watermark() {
+        void watermark() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(19);
             var base = HighDepthResizeTest.randomRgba16(random, 80, 60, false);
             var mark = HighDepthResizeTest.randomRgba16(random, 41, 23, true);
@@ -653,7 +660,8 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#zimgCases")
         @DisplayName("16-bit RGBA to 4:4:4 Y'CbCr matches zimg within one code value")
-        void forward(MatrixCoefficients matrix, ColorRange range, int depth) throws IOException {
+        void forward(MatrixCoefficients matrix, ColorRange range, int depth) throws IOException,
+                MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(depth * 7L + matrix.ordinal());
             var rgba = Rgba16Picture.allocate(WIDTH, HEIGHT, false);
             var planes = new short[3][WIDTH * HEIGHT];
@@ -682,7 +690,8 @@ class HighDepthColorTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("com.github.auties00.smalt.image.ops.HighDepthColorTest#zimgCases")
         @DisplayName("4:4:4 Y'CbCr to 16-bit RGBA matches zimg within one level")
-        void inverse(MatrixCoefficients matrix, ColorRange range, int depth) throws IOException {
+        void inverse(MatrixCoefficients matrix, ColorRange range, int depth) throws IOException,
+                MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(depth * 11L + range.ordinal());
             var planes = new short[3][WIDTH * HEIGHT];
             for (var plane : planes) {

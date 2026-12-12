@@ -171,7 +171,7 @@ class CaptureOptionsTest {
     class Area {
         @Test
         @DisplayName("the whole source is cropped to even dimensions")
-        void whole() {
+        void whole() throws CaptureException.Unsupported {
             var area = CaptureArea.of(ScreenCaptureOptions.defaults(), 1921, 1081, "the screen");
             assertEquals(new CaptureArea(0, 0, 1920, 1080), area);
             assertTrue(area.covers(1921, 1081));
@@ -181,7 +181,7 @@ class CaptureOptionsTest {
 
         @Test
         @DisplayName("a region is clipped to the source and cropped to even dimensions")
-        void region() {
+        void region() throws CaptureException.Unsupported {
             var options = ScreenCaptureOptions.builder().region(101, 51, 1000, 1000).build();
             var area = CaptureArea.of(options, 200, 100, "the window");
             assertEquals(new CaptureArea(101, 51, 98, 48), area);

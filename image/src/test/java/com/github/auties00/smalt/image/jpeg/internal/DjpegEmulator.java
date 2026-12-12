@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.MediaLimits;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -16,7 +17,7 @@ final class DjpegEmulator {
         throw new AssertionError();
     }
 
-    static byte[] decode(byte[] jpeg, int scaleShift) {
+    static byte[] decode(byte[] jpeg, int scaleShift) throws MediaException {
         var reader = new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT);
         var coefficients = reader.decodeCoefficients();
         if (coefficients.frame().precision() == 12) {

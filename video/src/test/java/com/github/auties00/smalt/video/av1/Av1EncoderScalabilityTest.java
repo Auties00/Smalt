@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
@@ -195,7 +196,7 @@ class Av1EncoderScalabilityTest {
 
     @Test
     @DisplayName("the options reject spatial layers and switch frames the usage cannot code")
-    void rejectsUnsupportedCombinations() {
+    void rejectsUnsupportedCombinations() throws MediaException.LimitExceeded {
         assertThrows(IllegalArgumentException.class,
                 () -> Av1EncoderOptions.ofQuality(60).toBuilder().spatialLayers(2).build());
         assertThrows(IllegalArgumentException.class,
@@ -261,7 +262,7 @@ class Av1EncoderScalabilityTest {
      * @return the packets
      */
     private static List<Packet> encode(List<? extends Picture> pictures, int from, int to, long bitrate, int switchInterval,
-                                       int temporal) {
+                                       int temporal) throws MediaException.LimitExceeded {
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate).dropFrames(false)
                 .switchFrameInterval(switchInterval).temporalLayers(temporal).timeBase(TIME_BASE).build();
         var packets = new ArrayList<Packet>();
@@ -320,7 +321,8 @@ class Av1EncoderScalabilityTest {
      * @param height the layer height
      * @return the picture at that size
      */
-    private static Picture scaled(Picture picture, int width, int height) {
+    private static Picture scaled(Picture picture, int width, int height) throws MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return ImageOps.resize(picture, width, height, ResizeFilter.LANCZOS3);
     }
 

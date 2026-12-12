@@ -99,19 +99,12 @@ public final class OpusDred {
             throw new IllegalArgumentException("negative maximum DRED span: " + maxSamples);
         }
         OpusDecoderOptions.checkSampleRate("DRED sample rate", sampleRate);
-        int result;
-        try {
-            result = dred.parse(null, packet, offset, length, maxSamples, sampleRate, end, true);
-            if (result >= 0 && dred.isParsed()) {
-                if (decoder == null) {
-                    decoder = new Dred.RdovaeDecoder();
-                }
-                dred.process(decoder);
+        var result = dred.parse(null, packet, offset, length, maxSamples, sampleRate, end, true);
+        if (result >= 0 && dred.isParsed()) {
+            if (decoder == null) {
+                decoder = new Dred.RdovaeDecoder();
             }
-        } catch (MediaException exception) {
-            dred.clear();
-            available = 0;
-            throw exception;
+            dred.process(decoder);
         }
         if (result < 0) {
             dred.clear();

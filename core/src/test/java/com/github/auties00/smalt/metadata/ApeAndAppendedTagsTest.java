@@ -5,6 +5,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.ApeTag;
 import com.github.auties00.smalt.internal.tags.Id3v1Tag;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
@@ -195,7 +196,7 @@ class ApeAndAppendedTagsTest {
         return matching.getFirst();
     }
 
-    static List<byte[]> packets(byte[] file) throws IOException, InterruptedException {
+    static List<byte[]> packets(byte[] file) throws IOException, MediaException, InterruptedException {
         var result = new ArrayList<byte[]>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             Packet packet;
@@ -206,7 +207,8 @@ class ApeAndAppendedTagsTest {
         return result;
     }
 
-    static void assertSamePackets(byte[] expected, byte[] actual) throws IOException, InterruptedException {
+    static void assertSamePackets(byte[] expected, byte[] actual) throws IOException, MediaException,
+            InterruptedException {
         var first = packets(expected);
         var second = packets(actual);
         assertEquals(first.size(), second.size(), "packet count");
@@ -229,7 +231,7 @@ class ApeAndAppendedTagsTest {
         @ParameterizedTest(name = "header {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("reads text, multi-value text, custom keys and cover art from an MP3")
-        void mp3(boolean header) throws IOException, InterruptedException {
+        void mp3(boolean header) throws IOException, MediaException, InterruptedException {
             var file = concat(bareMp3(), sampleApe(header));
             var tags = TagEditor.read(MediaSource.of(file));
             assertEquals("APE Title è", tags.get(StandardTag.TITLE).orElseThrow());
@@ -248,7 +250,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("reads an APE tag before Lyrics3 and ID3v1, which only adds missing keys")
-        void beforeOtherTags() throws IOException, InterruptedException {
+        void beforeOtherTags() throws IOException, MediaException, InterruptedException {
             var file = concat(bareMp3(), sampleApe(true), lyrics3v2(), id3v1("V1 Title"));
             var tags = TagEditor.read(MediaSource.of(file));
             assertEquals("APE Title è", tags.get(StandardTag.TITLE).orElseThrow());
@@ -258,7 +260,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("lets a leading ID3v2 tag win over the APE tag key by key, pictures included")
-        void id3Precedence() throws IOException, InterruptedException {
+        void id3Precedence() throws IOException, MediaException, InterruptedException {
             var id3 = id3v24(false, false, textFrame("TIT2", "ID3 title"));
             var file = concat(id3, bareMp3(), sampleApe(true));
             var tags = TagEditor.read(MediaSource.of(file));
@@ -275,7 +277,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("reads APE tags of ADTS and FLAC files")
-        void otherContainers() throws IOException, InterruptedException {
+        void otherContainers() throws IOException, MediaException, InterruptedException {
             for (var bare : List.of(bareAdts(), bareFlac())) {
                 var file = concat(bare, sampleApe(true));
                 var tags = TagEditor.read(MediaSource.of(file));
@@ -288,7 +290,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("reports the APE fields and cover art through Media.probe and the demuxers")
-        void probe() throws IOException, InterruptedException {
+        void probe() throws IOException, MediaException, InterruptedException {
             for (var bare : List.of(bareMp3(), bareAdts(), bareFlac())) {
                 var file = concat(bare, sampleApe(false), id3v1("V1 Title"));
                 var info = Media.probe(MediaSource.of(file));
@@ -303,7 +305,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("reads the APEv2 tags ffmpeg writes, as ffprobe reads them")
-        void ffmpegWritten() throws IOException, InterruptedException {
+        void ffmpegWritten() throws IOException, MediaException, InterruptedException {
             var wv = TagFixtures.audio("wv", List.of("-c:a", "wavpack"));
             var wavPack = Fixtures.read(wv);
             var apeRegion = only(trailing(wavPack, 0), TrailingTags.Kind.APE);
@@ -328,7 +330,8 @@ class ApeAndAppendedTagsTest {
     class WritingApe {
         @Test
         @DisplayName("updates an existing APE tag in place, updating Lyrics3 and keeping the audio bytes, and ffprobe reads it")
-        void updateExisting(@TempDir Path directory) throws IOException, InterruptedException {
+        void updateExisting(@TempDir Path directory) throws IOException, MediaException, MediaException.Malformed,
+                InterruptedException {
             var bare = bareMp3();
             var file = write(directory, "update.mp3", concat(bare, sampleApe(true), lyrics3v2(), id3v1("V1 Title")));
             assertEquals(TagWriteResult.REWRITTEN, TagEditor.write(file, TagFixtures.sample()));
@@ -359,7 +362,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("removes the APE tag and drops its binary items when unknown items are not preserved")
-        void removeAndPreserve() throws IOException, InterruptedException {
+        void removeAndPreserve() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
             var file = concat(bareMp3(), sampleApe(true), id3v1("V1 Title"));
             var removed = TagEditor.write(file, TagFixtures.sample(),
                     TagWriteOptions.builder().apeMode(TagWriteOptions.ApeMode.REMOVE).build());
@@ -375,7 +378,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("adds an APE tag only when asked, before Lyrics3 and ID3v1")
-        void always() throws IOException, InterruptedException {
+        void always() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var file = concat(bare, lyrics3v2(), id3v1("V1 Title"));
             var defaults = TagEditor.write(file, TagFixtures.sample(), TagWriteOptions.defaults());
@@ -393,7 +396,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("writes an APE tag to ADTS that ffprobe reads, cover art included")
-        void ffprobeReadsAdts(@TempDir Path directory) throws IOException, InterruptedException {
+        void ffprobeReadsAdts(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var bare = bareAdts();
             var edited = TagEditor.write(bare, TagFixtures.sample(), ALWAYS);
             assertArrayEquals(bare, audioOf(edited));
@@ -425,7 +428,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("updates a Lyrics3v1 block while an ID3v1 tag follows it and drops it with that tag")
-        void lyrics3v1Kept() throws IOException, InterruptedException {
+        void lyrics3v1Kept() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var file = concat(bare, lyrics3v1(), id3v1("V1 Title"));
             for (var flac : new boolean[]{false, true}) {
@@ -454,7 +457,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("does not cut into the audio when an APE footer flags a header the tag lacks")
-        void headerFlagWithoutHeader() throws IOException, InterruptedException {
+        void headerFlagWithoutHeader() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var tag = ape(false, text("Title", "Footer only"));
             tag[tag.length - 32 + 20 + 3] = (byte) 0x80;
@@ -521,7 +524,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("reads an ffmpeg ID3v2.4 tag moved to the end of the file as the leading tag reads")
-        void appendedTag(@TempDir Path directory) throws IOException, InterruptedException {
+        void appendedTag(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var original = Fixtures.read(TagFixtures.audio("mp3", List.of("-c:a", "libmp3lame", "-b:a", "64k")));
             var size = (int) Id3v2Tag.size(original, 0);
             assertEquals(4, original[3]);
@@ -546,7 +549,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("lets an appended tag discard the leading tag, or update it when flagged as an update (ID3v2.4 section 5)")
-        void update() throws IOException, InterruptedException {
+        void update() throws IOException, MediaException, InterruptedException {
             var leading = id3v24(false, false, textFrame("TIT2", "Old"), textFrame("TALB", "Album"));
             var plain = concat(leading, bareMp3(), id3v24(true, false, textFrame("TIT2", "Replaced"), textFrame("TPE1", "Added")));
             var plainTags = TagEditor.read(MediaSource.of(plain));
@@ -572,7 +575,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("follows a SEEK frame to a tag inside the audio and removes that tag on a rewrite")
-        void seekInsideAudio() throws IOException, InterruptedException {
+        void seekInsideAudio() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
             var bare = bareMp3();
             var frames = packets(bare);
             var boundary = 0;
@@ -597,7 +600,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("follows a SEEK frame to the appended tag without reading it twice")
-        void seekToAppended() throws IOException, InterruptedException {
+        void seekToAppended() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var appended = id3v24(true, false, textFrame("TALB", "Appended album"), textFrame("TCON", "Jazz"));
             var leading = id3v24(false, false, textFrame("TIT2", "Lead"), seekFrame(bare.length));
@@ -613,7 +616,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("lets an update tag a SEEK frame locates replace only the values it holds")
-        void seekUpdate() throws IOException, InterruptedException {
+        void seekUpdate() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var boundary = 0;
             for (var frame : packets(bare).subList(0, 5)) {
@@ -630,7 +633,7 @@ class ApeAndAppendedTagsTest {
         }
 
         /** Returns the offset of the first MP3 frame boundary at least {@code minimum} bytes into {@code bare}. */
-        static int boundaryAfter(byte[] bare, int minimum) throws IOException, InterruptedException {
+        static int boundaryAfter(byte[] bare, int minimum) throws IOException, MediaException, InterruptedException {
             var boundary = 0;
             for (var frame : packets(bare)) {
                 if (boundary >= minimum) {
@@ -644,7 +647,7 @@ class ApeAndAppendedTagsTest {
         @ParameterizedTest(name = "{0} bytes short")
         @ValueSource(ints = {0, 1, 100, 4096})
         @DisplayName("follows a SEEK frame whose offset falls short of the tag, which ID3v2.4 makes a minimum")
-        void seekShort(int shortfall) throws IOException, InterruptedException {
+        void seekShort(int shortfall) throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var boundary = boundaryAfter(bare, 5000);
             var mid = id3v24(false, false, textFrame("TALB", "Seek album"), textFrame("TIT2", "Seek title"));
@@ -662,7 +665,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("passes over padding and tag-like bytes between a SEEK target and the tag")
-        void seekPastGarbage() throws IOException, InterruptedException {
+        void seekPastGarbage() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var boundary = boundaryAfter(bare, 2000);
             // padding, a header whose flags set an undefined bit, a tag holding no frame, a bare "ID3"
@@ -683,7 +686,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("ignores SEEK frames that point at no valid tag")
-        void badSeek() throws IOException, InterruptedException {
+        void badSeek() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             for (var offset : new long[]{3, bare.length - 4, bare.length + 1_000_000L, 0xFFFFFFFFL}) {
                 var leading = id3v24(false, false, textFrame("TIT2", "Lead"), seekFrame(offset));

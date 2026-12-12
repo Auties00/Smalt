@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Picture;
@@ -49,7 +50,7 @@ class ReducedSizeTest {
         return picture;
     }
 
-    static Stream<Arguments> inputs() throws IOException {
+    static Stream<Arguments> inputs() throws IOException, MediaException.Unsupported, MediaException {
         var cases = new ArrayList<Arguments>();
         for (var size : new int[][]{{640, 480}, {227, 149}, {97, 31}}) {
             var picture = rgba(size[0], size[1], source(size[0], size[1]));
@@ -71,7 +72,7 @@ class ReducedSizeTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputs")
     @DisplayName("1/2, 1/4 and 1/8 decodes have ceil dimensions and match a box downscale of the full decode")
-    void matchesDownscale(String name, byte[] jpeg) throws IOException, InterruptedException {
+    void matchesDownscale(String name, byte[] jpeg) throws IOException, MediaException, InterruptedException {
         var full = JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults());
         var fullPicture = (YuvPicture) full.picture();
         var width = fullPicture.width();
@@ -101,7 +102,8 @@ class ReducedSizeTest {
 
     @Test
     @DisplayName("picks the smallest scale that still covers the hint, and full size for a zero or oversized hint")
-    void scaleChoice() throws IOException, InterruptedException {
+    void scaleChoice() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
+            InterruptedException {
         var jpeg = JpegEncoder.encode(rgba(640, 480, source(640, 480)), JpegEncoderOptions.ofQuality(80));
         assertEquals(640, width(jpeg, 0, 0));
         assertEquals(640, width(jpeg, 641, 0));
@@ -116,13 +118,14 @@ class ReducedSizeTest {
         assertEquals(80, width(jpeg, 0, 60));
     }
 
-    private static int width(byte[] jpeg, int minWidth, int minHeight) throws IOException, InterruptedException {
+    private static int width(byte[] jpeg, int minWidth, int minHeight) throws IOException, MediaException,
+            InterruptedException {
         return JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.ofMinimumSize(minWidth, minHeight)).picture().width();
     }
 
     @Test
     @DisplayName("reduces RGB, CMYK and upsampled layouts too")
-    void otherOutputs() throws IOException, InterruptedException {
+    void otherOutputs() throws IOException, MediaException, InterruptedException {
         var planes = new byte[][]{JpegStreamTest.plane(45, 29, 1), JpegStreamTest.plane(45, 29, 2), JpegStreamTest.plane(45, 29, 3),
                 JpegStreamTest.plane(45, 29, 4)};
         var writer = TestJpegWriter.fromPlanes(45, 29, new int[]{1, 2, 3, 4}, new int[]{1, 1, 1, 1}, new int[]{1, 1, 1, 1}, planes, 90);

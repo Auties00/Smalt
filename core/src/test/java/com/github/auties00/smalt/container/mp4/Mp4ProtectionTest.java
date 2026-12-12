@@ -75,7 +75,7 @@ class Mp4ProtectionTest {
     }
 
     private static List<Sample> encrypt(CencScheme scheme, int ivSize, byte[] constantIv, int crypt, int skip,
-                                        boolean subsamples, boolean groups, long seed) {
+                                        boolean subsamples, boolean groups, long seed) throws MediaException.Malformed {
         var random = new Random(seed);
         var result = new ArrayList<Sample>();
         for (var index = 0; index < SAMPLES; index++) {
@@ -190,7 +190,8 @@ class Mp4ProtectionTest {
                 trak(1, "soun", 44100, 0, entry, tables.toArray(new byte[0][])));
     }
 
-    private static List<Packet> demux(byte[] file, DecryptionKeys keys) throws IOException, InterruptedException {
+    private static List<Packet> demux(byte[] file, DecryptionKeys keys) throws IOException, MediaException,
+            InterruptedException {
         try (var demuxer = new Mp4Demuxer(MediaSource.of(file), DemuxerOptions.builder().decryptionKeys(keys).build())) {
             var packets = new ArrayList<Packet>();
             Packet packet;
@@ -201,7 +202,8 @@ class Mp4ProtectionTest {
         }
     }
 
-    private static void assertDecrypts(byte[] file, List<Sample> samples) throws IOException, InterruptedException {
+    private static void assertDecrypts(byte[] file, List<Sample> samples) throws IOException, MediaException,
+            InterruptedException {
         var packets = demux(file, KEYS);
         assertEquals(samples.size(), packets.size(), "packet count");
         for (var index = 0; index < samples.size(); index++) {
@@ -224,7 +226,7 @@ class Mp4ProtectionTest {
     })
     @DisplayName("decrypts the samples of a progressive file")
     void progressiveLayouts(CencScheme scheme, int ivSize, boolean subsamples, String layout, boolean groups)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         var constantIv = HexFormat.of().parseHex("0123456789abcdeffedcba9876543210");
         var crypt = scheme.usesPattern() ? 1 : 0;
         var skip = scheme.usesPattern() ? 9 : 0;
@@ -234,7 +236,7 @@ class Mp4ProtectionTest {
 
     @Test
     @DisplayName("rejects a sample whose subsamples do not cover it, and a key of a group it is not given")
-    void failures() {
+    void failures() throws MediaException.Malformed {
         var samples = encrypt(CencScheme.CENC, 8, null, 0, 0, true, true, 3);
         var file = progressive(CencScheme.CENC, 8, null, 0, 0, samples, "senc", true);
         var onlyFirst = DecryptionKeys.of(KID_1, KEY_1);
@@ -280,7 +282,8 @@ class Mp4ProtectionTest {
      * subsamples as one sample whose other subsamples are clear.
      */
     private static List<MultiKeySample> encryptMultiKey(CencScheme scheme, int[] ivSizes, byte[] constantIv,
-                                                        int crypt, int skip, long seed) {
+                                                        int crypt, int skip, long seed)
+            throws MediaException.Malformed {
         var random = new Random(seed);
         var keys = new byte[][]{KEY_1, KEY_2};
         var result = new ArrayList<MultiKeySample>();
@@ -379,7 +382,8 @@ class Mp4ProtectionTest {
             "CBCS, 16, 0, false",
     })
     @DisplayName("decrypts multi-key samples, each subsample with the key it names")
-    void multiKey(CencScheme scheme, int firstIv, int secondIv, boolean senc) throws IOException, InterruptedException {
+    void multiKey(CencScheme scheme, int firstIv, int secondIv, boolean senc) throws IOException,
+            MediaException.Malformed, MediaException, InterruptedException {
         var constantIv = HexFormat.of().parseHex("0123456789abcdeffedcba9876543210");
         var crypt = scheme.usesPattern() ? 1 : 0;
         var skip = scheme.usesPattern() ? 9 : 0;
@@ -396,7 +400,7 @@ class Mp4ProtectionTest {
 
     @Test
     @DisplayName("rejects multi-key samples naming a key their group lacks, and a protected sample of no group")
-    void multiKeyFailures() {
+    void multiKeyFailures() throws MediaException.Malformed {
         var ivSizes = new int[]{16, 16};
         var samples = encryptMultiKey(CencScheme.CENC, ivSizes, null, 0, 0, 5);
         // the group lists one key, the subsamples name two

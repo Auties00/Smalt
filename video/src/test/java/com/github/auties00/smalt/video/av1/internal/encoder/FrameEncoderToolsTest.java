@@ -1,12 +1,14 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -95,7 +97,8 @@ class FrameEncoderToolsTest {
         return out;
     }
 
-    static Picture convert(YuvPicture picture, ChromaFormat format, int depth) {
+    static Picture convert(YuvPicture picture, ChromaFormat format, int depth) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return depth == 8 ? ImageOps.toYuv(picture, format, ColorInfo.BT709_LIMITED)
                 : ImageOps.toYuv16(picture, format, ColorInfo.BT709_LIMITED, depth);
     }
@@ -139,8 +142,8 @@ class FrameEncoderToolsTest {
      * Codes a sequence of frames, each frame encoder given by its index (a new instance continues
      * the stream of the previous one), and keeps the reconstruction of each frame.
      */
-    static Run code(IntFunction<FrameEncoder> encoderOf, IntFunction<Picture> sourceOf, int depth, boolean good,
-                    boolean screen, boolean integerMv) {
+    static Run code(IntFunction<FrameEncoder> encoderOf, Throwing.IntFunction<Picture> sourceOf, int depth, boolean good,
+                    boolean screen, boolean integerMv) throws Exception {
         var units = new ArrayList<byte[]>();
         var recons = new ArrayList<int[]>();
         FrameEncoder fe = null;
@@ -195,7 +198,7 @@ class FrameEncoderToolsTest {
     @DisplayName("screen content frames with palettes and whole-sample motion decode to the reconstruction")
     void screenContent(ChromaFormat format, int depth, boolean good) throws Exception {
         var pages = page(WIDTH, HEIGHT, FRAMES);
-        IntFunction<Picture> sources = i -> convert(pages.get(i), format, depth);
+        Throwing.IntFunction<Picture> sources = i -> convert(pages.get(i), format, depth);
         var seq = sequence(format, depth, good);
         seq.screenContentTools = SequenceHeader.ADAPTIVE;
         var fe = new FrameEncoder(WIDTH, HEIGHT, seq, MediaLimits.DEFAULT);

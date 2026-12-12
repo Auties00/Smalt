@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -62,13 +63,14 @@ class ImageIoMetadataWriteTest {
         return image;
     }
 
-    static byte[] source() throws IOException, InterruptedException {
+    static byte[] source() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var options = ImageEncoderOptions.lossless().toBuilder().colorProfile(ColorProfile.displayP3()).exif(exif(6))
                 .xmp(XMP).build();
         return Images.encode(BufferedImages.toPicture(pattern(40, 30)), ImageFormat.WEBP, options);
     }
 
-    static IIOImage readImage(byte[] file) throws IOException, InterruptedException {
+    static IIOImage readImage(byte[] file) throws IOException, MediaException, InterruptedException {
         return ImageIoBandsTest.with(file, reader -> new IIOImage(reader.read(0), null, reader.getImageMetadata(0)));
     }
 
@@ -84,18 +86,19 @@ class ImageIoMetadataWriteTest {
         return out.toByteArray();
     }
 
-    static DecodedImage decode(byte[] file) throws IOException, InterruptedException {
+    static DecodedImage decode(byte[] file) throws IOException, MediaException, InterruptedException {
         return Images.decode(MediaSource.of(file));
     }
 
-    static byte[] profileBytes(byte[] icc) {
+    static byte[] profileBytes(byte[] icc) throws MediaException {
         return ColorProfile.parse(icc).toByteArray();
     }
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({"webp, true", "avif, true", "jxl, true", "smalt-tiff, false", "apng, false"})
     @DisplayName("a file read through ImageIO is written again with its ICC profile, EXIF block and XMP packet")
-    void readAndWrite(String format, boolean exif) throws IOException, InterruptedException {
+    void readAndWrite(String format, boolean exif) throws IOException, MediaException.Unsupported, MediaException,
+            InterruptedException {
         var source = source();
         var expected = decode(source);
         var written = decode(write(format, readImage(source)));
@@ -111,7 +114,7 @@ class ImageIoMetadataWriteTest {
 
     @Test
     @DisplayName("the ICC profile and EXIF block of the JDK JPEG plug-in's metadata are written")
-    void jdkJpeg() throws IOException, InterruptedException {
+    void jdkJpeg() throws IOException, MediaException, InterruptedException {
         var image = pattern(24, 16);
         var writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         var metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), null);
@@ -155,7 +158,7 @@ class ImageIoMetadataWriteTest {
 
     @Test
     @DisplayName("the ICC profile and XMP packet of the JDK PNG plug-in's metadata are written")
-    void jdkPng() throws IOException, InterruptedException {
+    void jdkPng() throws IOException, MediaException, InterruptedException {
         var image = pattern(24, 16);
         var writer = ImageIO.getImageWritersByFormatName("png").next();
         var metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), null);
@@ -200,7 +203,7 @@ class ImageIoMetadataWriteTest {
 
     @Test
     @DisplayName("writer metadata is filled through its native and standard trees and reset")
-    void filled() throws IOException, InterruptedException {
+    void filled() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         var writer = ImageIO.getImageWritersByFormatName("webp").next();
         try {
             var image = pattern(16, 16);

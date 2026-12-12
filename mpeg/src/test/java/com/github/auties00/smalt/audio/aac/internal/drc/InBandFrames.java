@@ -33,7 +33,8 @@ public final class InBandFrames {
      * @param frameSize the DRC frame size
      * @return the payload of each frame, in order
      */
-    public static List<Payload> split(byte[] stream, int sampleRate, int channels, int frameSize) {
+    public static List<Payload> split(byte[] stream, int sampleRate, int channels, int frameSize)
+            throws MediaException.Malformed {
         var decoder = MpegDrcDecoder.inBand(sampleRate, channels, frameSize, DrcModel.DELAY_MODE_REGULAR_DELAY, null);
         var reader = new AacBitReader(stream);
         var audio = new float[channels][frameSize];

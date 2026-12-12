@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -37,7 +38,7 @@ final class Av1Streams {
     }
 
     /** Returns the AV1 track of a container file, read by its demuxer. */
-    static VideoTrack track(byte[] file) throws IOException, InterruptedException {
+    static VideoTrack track(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = Containers.openDemuxer(source)) {
             return (VideoTrack) demuxer.tracks().getFirst();
@@ -45,7 +46,7 @@ final class Av1Streams {
     }
 
     /** Returns the packets of the first track of a container file, in order. */
-    static List<Unit> units(byte[] file) throws IOException, InterruptedException {
+    static List<Unit> units(byte[] file) throws IOException, MediaException, InterruptedException {
         var units = new ArrayList<Unit>();
         try (var source = MediaSource.of(file);
              var demuxer = Containers.openDemuxer(source)) {

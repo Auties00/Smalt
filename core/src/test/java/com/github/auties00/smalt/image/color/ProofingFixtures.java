@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Chromaticity;
 
 import java.io.IOException;
@@ -23,7 +24,7 @@ final class ProofingFixtures {
     }
 
     // writes the Smalt profiles that tools/testdata/icc-proofing/build.sh hands to Little CMS
-    public static void main(String[] arguments) throws IOException {
+    public static void main(String[] arguments) throws IOException, MediaException {
         var directory = java.nio.file.Path.of(arguments[0]);
         java.nio.file.Files.createDirectories(directory);
         for (var name : SMALT_PROFILES) {
@@ -172,7 +173,7 @@ final class ProofingFixtures {
 
     private static final Map<String, ColorProfile> PROFILES = new LinkedHashMap<>();
 
-    static synchronized ColorProfile profile(String name) throws IOException {
+    static synchronized ColorProfile profile(String name) throws IOException, MediaException {
         // resolve may load other profiles, so it cannot run inside computeIfAbsent
         var profile = PROFILES.get(name);
         if (profile == null) {
@@ -182,7 +183,7 @@ final class ProofingFixtures {
         return profile;
     }
 
-    static List<ColorProfile> profiles(String names) throws IOException {
+    static List<ColorProfile> profiles(String names) throws IOException, MediaException {
         var list = new ArrayList<ColorProfile>();
         for (var name : names.split(",")) {
             list.add(profile(name));
@@ -190,7 +191,7 @@ final class ProofingFixtures {
         return list;
     }
 
-    private static ColorProfile resolve(String name) throws IOException {
+    private static ColorProfile resolve(String name) throws IOException, MediaException {
         return switch (name) {
             case "srgb" -> TestProfiles.profile("compact-icc-sRGB-v4.icc");
             case "p3" -> TestProfiles.profile("compact-icc-DisplayP3-v4.icc");
@@ -282,7 +283,7 @@ final class ProofingFixtures {
                 .build();
     }
 
-    static ColorTransform transform(String[] row) throws IOException {
+    static ColorTransform transform(String[] row) throws IOException, MediaException {
         var options = options(row[3], row[4]);
         if (row[1].equals("proof")) {
             var list = profiles(row[2]);

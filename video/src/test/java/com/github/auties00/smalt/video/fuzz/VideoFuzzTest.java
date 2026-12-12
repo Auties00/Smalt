@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.fuzz;
 
 import com.code_intelligence.jazzer.junit.FuzzTest;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -170,25 +171,25 @@ class VideoFuzzTest {
         FuzzGainMaps.run("avifGainMap", data, new FuzzGainMaps.Decoder() {
             @Override
             public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return AvifDecoder.decode(source, options);
             }
 
             @Override
             public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return AvifDecoder.decodeGainMap(source, options);
             }
 
             @Override
             public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
-                    InterruptedException {
+                    MediaException, InterruptedException {
                 return AvifDecoder.auxiliaryImages(source, limits);
             }
 
             @Override
             public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-                    throws IOException, InterruptedException {
+                    throws IOException, MediaException, InterruptedException {
                 return AvifDecoder.decodeAuxiliaryImage(source, index, options);
             }
         });
@@ -323,7 +324,8 @@ class VideoFuzzTest {
         return new Packet(1, part.data(), pts, pts, 3000, part.keyframe() || index == 0);
     }
 
-    private static void touch(FuzzRun run, Picture picture, boolean convert) {
+    private static void touch(FuzzRun run, Picture picture, boolean convert) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (picture.width() <= 0 || picture.height() <= 0) {
             throw new IllegalStateException("decoded an empty picture " + picture.width() + "x" + picture.height());
         }

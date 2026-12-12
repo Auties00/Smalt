@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
@@ -120,13 +121,14 @@ class Av1SuperresTest {
     }
 
     /** Decodes a stream with the internal decoder into the layout of aomdec's raw output. */
-    private static byte[] decodeInternal(byte[] data, int[] frames) throws IOException, InterruptedException {
+    private static byte[] decodeInternal(byte[] data, int[] frames) throws IOException, MediaException, Exception,
+            InterruptedException {
         var out = new ByteArrayOutputStream();
         try (var source = MediaSource.of(data);
              var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var context = new Av1Context(MediaLimits.DEFAULT);
-            track.codecConfig().ifPresent(context::decodeConfig);
+            Throwing.ifPresent(track.codecConfig(), context::decodeConfig);
             var pictures = new ArrayList<Av1Picture>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 pictures.clear();

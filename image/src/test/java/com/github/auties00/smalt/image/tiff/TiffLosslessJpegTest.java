@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.jpeg.JpegEncoder;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Throwing;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ class TiffLosslessJpegTest {
     }
 
     private static List<byte[]> strips(int width, int height, int rows, ChunkCoder coder,
-                                       Function<Picture, byte[]> encoder) {
+                                       Throwing.Function<Picture, byte[]> encoder) throws Exception {
         var chunks = new ArrayList<byte[]>();
         for (var y0 = 0; y0 < height; y0 += rows) {
             chunks.add(encoder.apply(coder.picture(width, Math.min(rows, height - y0), 0, y0)));
@@ -66,14 +67,14 @@ class TiffLosslessJpegTest {
         return chunks;
     }
 
-    private static Picture decode(byte[] tiff) throws IOException, InterruptedException {
+    private static Picture decode(byte[] tiff) throws IOException, MediaException, InterruptedException {
         return TiffDecoder.decode(MediaSource.of(tiff), ImageDecoderOptions.builder().highBitDepth(true).build())
                 .picture();
     }
 
     @Test
     @DisplayName("12-bit lossless JPEG strips are unpacked most significant bit first")
-    void losslessTwelveBit() throws IOException, InterruptedException {
+    void losslessTwelveBit() throws IOException, MediaException, Exception, InterruptedException {
         var options = JpegEncoderOptions.builder().lossless(true).precision(12).chromaFormat(ChromaFormat.MONOCHROME)
                 .build();
         var chunks = strips(29, 19, 10, (w, h, x0, y0) -> gray16(w, h, x0, y0, 12),
@@ -90,7 +91,7 @@ class TiffLosslessJpegTest {
 
     @Test
     @DisplayName("names a DCT strip in a 16-bit image as unsupported")
-    void dctSixteenBit() {
+    void dctSixteenBit() throws Exception {
         var options = JpegEncoderOptions.builder().chromaFormat(ChromaFormat.MONOCHROME).build();
         var chunks = strips(16, 16, 16, TiffLosslessJpegTest::gray8, picture -> JpegEncoder.encode(picture, options));
         var tiff = CodedTiff.of(16, 16, 1, 16, 7).strips(16).chunks(chunks).bytes();

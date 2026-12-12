@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jpeg;
 
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -64,7 +65,7 @@ final class MotionJpegTesting {
         return picture;
     }
 
-    static Stream demux(byte[] file) throws IOException, InterruptedException {
+    static Stream demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (VideoTrack) demuxer.tracks().stream().filter(VideoTrack.class::isInstance).findFirst()
                     .orElseThrow();

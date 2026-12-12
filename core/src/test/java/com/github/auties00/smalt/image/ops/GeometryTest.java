@@ -37,7 +37,7 @@ class GeometryTest {
     class Crop {
         @Test
         @DisplayName("copies RGBA rectangles exactly, including ones touching every border")
-        void rgba() {
+        void rgba() throws MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(1), 13, 9, true);
             for (var rect : new int[][]{{0, 0, 13, 1}, {0, 0, 1, 9}, {12, 8, 1, 1}, {3, 2, 10, 7}, {5, 4, 3, 2}, {0, 0, 12, 9}}) {
                 var cropped = (RgbaPicture) ImageOps.crop(picture, rect[0], rect[1], rect[2], rect[3]);
@@ -55,7 +55,7 @@ class GeometryTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ChromaFormat.class)
         @DisplayName("crops luma exactly and takes the chroma sample covering each block's first pixel")
-        void yuv(ChromaFormat format) {
+        void yuv(ChromaFormat format) throws MediaException.CapacityExceeded {
             var picture = Pictures.randomYuv(new SplittableRandom(2), 15, 11, format, true, ColorInfo.JPEG);
             for (var rect : new int[][]{{1, 1, 5, 3}, {0, 0, 15, 1}, {14, 10, 1, 1}, {3, 5, 12, 6}, {2, 2, 4, 4}, {1, 0, 14, 11}}) {
                 var cropped = (YuvPicture) ImageOps.crop(picture, rect[0], rect[1], rect[2], rect[3]);
@@ -96,7 +96,8 @@ class GeometryTest {
     class Pad {
         @Test
         @DisplayName("places the picture and fills the rest, clipping negative and overflowing offsets")
-        void placement() {
+        void placement() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(4), 5, 3, true);
             var background = 0x80102030;
             for (var offset : new int[][]{{0, 0}, {2, 1}, {-2, -1}, {4, 2}, {-5, 0}, {6, 4}, {-4, -2}, {Integer.MIN_VALUE, 0}, {0, Integer.MAX_VALUE}}) {
@@ -116,7 +117,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("reports alpha only when the background or the picture has transparency")
-        void alphaFlag() {
+        void alphaFlag() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var opaque = Pictures.randomRgba(new SplittableRandom(5), 4, 4, false);
             assertFalse(ImageOps.pad(opaque, 8, 8, 2, 2, 0xFFFFFFFF).hasAlpha());
             assertTrue(ImageOps.pad(opaque, 8, 8, 2, 2, 0x00000000).hasAlpha());
@@ -126,7 +128,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("writes opaque alpha for pictures that report none, whatever their alpha bytes hold")
-        void opaqueAlphaBytes() {
+        void opaqueAlphaBytes() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = Pictures.randomRgba(new SplittableRandom(6), 3, 3, true);
             var flagged = RgbaPicture.of(3, 3, random.stride(), random.pixels(), false);
             var padded = (RgbaPicture) ImageOps.pad(flagged, 5, 5, 1, 1, 0xFFFFFFFF);
@@ -137,7 +140,7 @@ class GeometryTest {
 
         @Test
         @DisplayName("converts planar pictures to RGBA first")
-        void planar() {
+        void planar() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var yuv = Pictures.randomYuv(new SplittableRandom(7), 4, 4, ChromaFormat.YUV420, false, ColorInfo.JPEG);
             var padded = (RgbaPicture) ImageOps.pad(yuv, 6, 6, 1, 1, 0xFF000000);
             var rgba = ImageOps.toRgba(yuv);
@@ -162,7 +165,7 @@ class GeometryTest {
 
         @Test
         @DisplayName("composites RGBA over the background with exact rounding")
-        void rgba() {
+        void rgba() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(8), 23, 7, true);
             var background = 0xF7F7F7;
             var flat = (RgbaPicture) ImageOps.flatten(picture, 0x12000000 | background);
@@ -184,7 +187,7 @@ class GeometryTest {
 
         @Test
         @DisplayName("returns pictures without alpha unchanged")
-        void opaque() {
+        void opaque() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(9), 3, 3, false);
             assertSame(picture, ImageOps.flatten(picture, 0));
             var yuv = Pictures.randomYuv(new SplittableRandom(9), 3, 3, ChromaFormat.YUV420, false, ColorInfo.JPEG);
@@ -194,7 +197,7 @@ class GeometryTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"YUV420", "YUV422", "YUV444"})
         @DisplayName("compositing in Y'CbCr matches compositing in RGB")
-        void planarMatchesRgb(ChromaFormat format) {
+        void planarMatchesRgb(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = ImageOps.toYuv(Pictures.smoothRgba(64, 40, true), format, ColorInfo.JPEG);
             var direct = (YuvPicture) ImageOps.flatten(yuv, 0xF7F7F7);
             assertFalse(direct.hasAlpha());
@@ -211,7 +214,7 @@ class GeometryTest {
 
         @Test
         @DisplayName("fully transparent planar pictures become the background color")
-        void transparentPlanar() {
+        void transparentPlanar() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var yuv = YuvPicture.allocate(5, 3, ChromaFormat.YUV420, true, ColorInfo.BT709_LIMITED);
             Arrays.fill(yuv.alpha(), (byte) 0);
             Arrays.fill(yuv.y(), (byte) 200);
@@ -255,7 +258,8 @@ class GeometryTest {
                 "2, 5000, 100, 1, 100", "1000, 999, 100, 100, 100", "1000, 995, 100, 100, 100", "1000, 994, 100, 100, 99",
                 "641, 480, 640, 640, 479", "2560, 2560, 2560, 2560, 2560"})
         @DisplayName("fitWithin keeps the aspect, rounds to nearest and never upscales")
-        void fitWithin(int width, int height, int maxEdge, int expectedWidth, int expectedHeight) {
+        void fitWithin(int width, int height, int maxEdge, int expectedWidth, int expectedHeight)
+                throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var picture = RgbaPicture.allocate(width, height, false);
             var fitted = ImageOps.fitWithin(picture, maxEdge, ResizeFilter.AREA);
             assertEquals(expectedWidth, fitted.width());
@@ -267,7 +271,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("fitInto centers the fitted picture on a transparent sticker canvas")
-        void fitInto() {
+        void fitInto() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var wide = Pictures.patternRgba(1000, 500, false);
             var sticker = (RgbaPicture) ImageOps.fitInto(wide, 512, 512, ResizeFilter.LANCZOS3, 0);
             assertEquals(512, sticker.width());
@@ -292,7 +297,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("coverSquare crops the centered square and resizes it")
-        void coverSquare() {
+        void coverSquare() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var picture = Pictures.patternRgba(300, 200, false);
             var square = (RgbaPicture) ImageOps.coverSquare(picture, 100, ResizeFilter.AREA);
             assertEquals(100, square.width());
@@ -309,7 +315,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("coverSquare resamples planar chroma at its exact position for odd offsets")
-        void coverSquarePlanar() {
+        void coverSquarePlanar() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             for (var width : new int[]{301, 303}) {
                 var rgba = Pictures.smoothRgba(width, 200, false);
                 var yuv = ImageOps.toYuv(rgba, ChromaFormat.YUV420, ColorInfo.JPEG);
@@ -364,7 +371,7 @@ class GeometryTest {
 
         @Test
         @DisplayName("outputs beyond the default limits raise LimitExceeded before allocating")
-        void limits() {
+        void limits() throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded {
             assertThrows(MediaException.LimitExceeded.class, () -> ImageOps.resize(picture, 16385, 2, ResizeFilter.AREA));
             assertThrows(MediaException.LimitExceeded.class, () -> ImageOps.resize(picture, 16384, 16384, ResizeFilter.AREA));
             assertThrows(MediaException.LimitExceeded.class, () -> ImageOps.pad(picture, 20000, 1, 0, 0, 0));
@@ -378,7 +385,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("inputs are never modified")
-        void inputsUntouched() {
+        void inputsUntouched() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var rgba = Pictures.randomRgba(new SplittableRandom(13), 20, 10, true);
             var yuv = Pictures.randomYuv(new SplittableRandom(13), 20, 10, ChromaFormat.YUV420, true, ColorInfo.JPEG);
             var rgbaCopy = rgba.pixels().clone();

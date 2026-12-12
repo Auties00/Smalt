@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.region;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -99,7 +100,7 @@ class ImageRegionsTest {
 
     @Test
     @DisplayName("the whole-image decode passes the options through without a region")
-    void decodeWithoutRegion() throws IOException, InterruptedException {
+    void decodeWithoutRegion() throws IOException, MediaException, InterruptedException {
         var image = image(picture(8, 6, 2), 8, 6);
         var options = ImageDecoderOptions.defaults();
         var result = ImageRegions.decode(options, () -> {
@@ -113,7 +114,7 @@ class ImageRegionsTest {
 
     @Test
     @DisplayName("the whole-image decode crops the region and keeps the metadata")
-    void decodeCrops() throws IOException, InterruptedException {
+    void decodeCrops() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
         var image = image(picture(20, 12, 3), 20, 12);
         var region = new Region(3, 2, 9, 7);
         var options = ImageDecoderOptions.builder().region(region).build();
@@ -133,7 +134,7 @@ class ImageRegionsTest {
 
     @Test
     @DisplayName("the whole-image decode with a hint probes the size, scales the hint and maps the region")
-    void decodeScalesHint() throws IOException, InterruptedException {
+    void decodeScalesHint() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
         var probes = new AtomicInteger();
         var hints = new ArrayList<Integer>();
         var reduced = image(picture(25, 15, 4), 100, 60);

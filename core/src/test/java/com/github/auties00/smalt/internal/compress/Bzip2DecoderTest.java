@@ -33,7 +33,7 @@ class Bzip2DecoderTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("decodes libbzip2's streams to their content")
-    void decodes(CompressVectors.Vector vector) {
+    void decodes(CompressVectors.Vector vector) throws MediaException.Malformed, MediaException.LimitExceeded {
         var decoded = Bzip2Decoder.decode(vector.stream(), 0, vector.stream().length, MediaLimits.DEFAULT);
         assertEquals(vector.size(), decoded.length);
         assertEquals(vector.sha256(), CompressVectors.sha256(decoded));
@@ -51,7 +51,7 @@ class Bzip2DecoderTest {
 
     @Test
     @DisplayName("covers several blocks, concatenated streams and the randomized block form")
-    void coverage() throws IOException {
+    void coverage() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         var multi = CompressVectors.named("bzip2", "multi-block-1.bz2");
         assertTrue(multi.size() > 200_000, "level 1 splits the input into three blocks");
         var randomized = CompressVectors.named("bzip2", "randomized.bz2");
@@ -71,7 +71,7 @@ class Bzip2DecoderTest {
 
     @Test
     @DisplayName("decodes a stream inside a larger array and ignores bytes after it")
-    void range() throws IOException {
+    void range() throws IOException, MediaException.Malformed, MediaException.LimitExceeded {
         var vector = CompressVectors.named("bzip2", "text-9.bz2");
         var padded = new byte[vector.stream().length + 20];
         System.arraycopy(vector.stream(), 0, padded, 7, vector.stream().length);

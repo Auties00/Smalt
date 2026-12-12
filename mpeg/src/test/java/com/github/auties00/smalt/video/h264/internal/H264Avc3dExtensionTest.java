@@ -51,7 +51,7 @@ class H264Avc3dExtensionTest {
 
     @Test
     @DisplayName("parses a set whose depth ranges come from the sequence parameter set")
-    void plain() {
+    void plain() throws MediaException.Malformed {
         var sequence = new H264Avc3dExtension.Acquisition(2);
         var set = H264Avc3dExtension.DepthParameterSet.parse(plainSet(5, 2).reader(), sequence,
                 new H264Avc3dExtension.DepthParameterSet[64]);

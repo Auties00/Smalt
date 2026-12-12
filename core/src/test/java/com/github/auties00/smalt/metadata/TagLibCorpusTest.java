@@ -69,7 +69,8 @@ class TagLibCorpusTest {
      * Reads the tags of a file and checks them against ffprobe and through a round trip; returns the tags, or empty
      * when the reader rejected the file with a {@link MediaException}.
      */
-    static Optional<MediaTags> assertTags(Path file, String name) throws IOException, InterruptedException {
+    static Optional<MediaTags> assertTags(Path file, String name) throws IOException, MediaException,
+            InterruptedException {
         var tags = assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             try {
                 Media.probe(MediaSource.of(file));
@@ -119,7 +120,7 @@ class TagLibCorpusTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("reads every file in bounded time, agreeing with ffprobe and keeping its tags through a rewrite")
-    void corpus(String name) throws IOException, InterruptedException {
+    void corpus(String name) throws IOException, MediaException, InterruptedException {
         assertTags(Conformance.vector(name), name);
     }
 }

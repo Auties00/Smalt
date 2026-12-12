@@ -64,7 +64,7 @@ class VideoDevicesTest {
     @Test
     @EnabledOnOs(value = OS.WINDOWS, disabledReason = "[platform:windows] the refusal of the Windows backend")
     @DisplayName("Windows lists no virtual camera and refuses to open one, naming MFCreateVirtualCamera")
-    void windowsVirtualCamera() {
+    void windowsVirtualCamera() throws CaptureException {
         assertTrue(VideoDevices.virtualCameras().isEmpty());
         var failure = assertThrows(CaptureException.Unsupported.class, () -> VideoDevices.openVirtualCamera(
                 new VirtualCamera("camera", "Camera"), 64, 48, new Rational(30, 1)));

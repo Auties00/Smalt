@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.caf.CafDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.container.caf.CafMuxer;
@@ -145,7 +146,7 @@ class AmbisonicChanTest {
 
     @Test
     @DisplayName("the committed fuzz seeds read with their sound fields")
-    void seeds() throws java.io.IOException, InterruptedException {
+    void seeds() throws java.io.IOException, MediaException, InterruptedException {
         var seeds = java.nio.file.Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "fuzz",
                 "DemuxerFuzzTestInputs");
         try (var mov = new Mp4Demuxer(MediaSource.of(java.nio.file.Files.readAllBytes(

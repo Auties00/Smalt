@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.tiff.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -33,7 +34,8 @@ public class LzwBenchmark {
     private final BaselineLzwDecoder baseline = new BaselineLzwDecoder();
 
     @Setup(Level.Trial)
-    public void setup() throws IOException, InterruptedException {
+    public void setup() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature, InterruptedException {
         var data = Files.readAllBytes(Path.of("target", "tiff-bench", "lzw-2.tif"));
         var directory = TiffFile.open(MediaSource.of(data), MediaLimits.DEFAULT).pages().getFirst();
         var offsets = directory.longs(TiffTags.STRIP_OFFSETS);
@@ -46,7 +48,7 @@ public class LzwBenchmark {
     }
 
     @Benchmark
-    public int candidate() {
+    public int candidate() throws MediaException.Malformed {
         var total = 0;
         for (var strip : strips) {
             total += decoder.decode(strip, 0, strip.length, chunk, 0, chunk.length);
@@ -55,7 +57,7 @@ public class LzwBenchmark {
     }
 
     @Benchmark
-    public int baseline() {
+    public int baseline() throws MediaException.Malformed {
         var total = 0;
         for (var strip : strips) {
             total += baseline.decode(strip, 0, strip.length, chunk, 0, chunk.length);

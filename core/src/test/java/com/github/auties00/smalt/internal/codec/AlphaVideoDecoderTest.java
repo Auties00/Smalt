@@ -68,7 +68,8 @@ class AlphaVideoDecoderTest {
         }
 
         @Override
-        public void decode(Packet packet) {
+        public void decode(Packet packet)
+                throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             output.requireDrained();
             if ((packet.data()[0] & 0xFF) == 0xEE) {
                 throw new MediaException.Malformed("corrupt test packet");

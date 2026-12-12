@@ -76,7 +76,7 @@ class JpegRegionTest {
         return JpegEncoderOptions.ofQuality(85).toBuilder();
     }
 
-    static Map<String, byte[]> encoded() {
+    static Map<String, byte[]> encoded() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var files = new LinkedHashMap<String, byte[]>();
         var picture = picture(203, 147, 1);
         files.put("420", JpegEncoder.encode(picture, quality().build()));
@@ -111,7 +111,7 @@ class JpegRegionTest {
     }
 
     /** Scans large enough for the parallel paths: bands of restart intervals and speculative runs. */
-    static Map<String, byte[]> large() {
+    static Map<String, byte[]> large() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var files = new LinkedHashMap<String, byte[]>();
         var picture = picture(1600, 1200, 2);
         files.put("large", JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(97)));
@@ -173,13 +173,13 @@ class JpegRegionTest {
 
     @TestFactory
     @DisplayName("a region of every encoded layout equals the crop of the whole image")
-    Stream<DynamicTest> encodedLayouts() {
+    Stream<DynamicTest> encodedLayouts() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return cases(encoded(), optionSets(), 10);
     }
 
     @TestFactory
     @DisplayName("a region of a large scan decoded in parallel equals the crop of the whole image")
-    Stream<DynamicTest> largeScans() {
+    Stream<DynamicTest> largeScans() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return cases(large(), List.of(ImageDecoderOptions.defaults(), ImageDecoderOptions.builder().minSize(300, 200)
                 .build()), 4);
     }
@@ -192,7 +192,7 @@ class JpegRegionTest {
 
     @TestFactory
     @DisplayName("a region dispatched through Images equals the crop of the whole image")
-    Stream<DynamicTest> dispatched() {
+    Stream<DynamicTest> dispatched() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encoded().entrySet().stream().limit(3).map(entry -> DynamicTest.dynamicTest(entry.getKey(), () -> {
             var data = entry.getValue();
             Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> Images.decode(MediaSource.of(data), o);
@@ -203,7 +203,7 @@ class JpegRegionTest {
 
     @TestFactory
     @DisplayName("the luma of a region equals djpeg -crop")
-    Stream<DynamicTest> djpegCrop() {
+    Stream<DynamicTest> djpegCrop() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var files = new LinkedHashMap<String, byte[]>();
         var encoded = encoded();
         for (var name : List.of("420", "444", "422", "gray", "restart per row", "progressive", "arithmetic")) {
@@ -236,7 +236,8 @@ class JpegRegionTest {
 
     @Test
     @DisplayName("a region of an image larger than the limits decodes under limits that bound the region")
-    void regionBoundsTheLimits() throws IOException, InterruptedException {
+    void regionBoundsTheLimits() throws IOException, MediaException.Unsupported, MediaException,
+            MediaException.CapacityExceeded, InterruptedException {
         var data = JpegEncoder.encode(picture(1000, 800, 3), JpegEncoderOptions.ofQuality(80));
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(300 * 300).build())
                 .build();

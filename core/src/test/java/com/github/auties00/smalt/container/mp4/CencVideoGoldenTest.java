@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -64,7 +65,8 @@ class CencVideoGoldenTest {
     }
 
     private static byte[] mux(Track track, List<Packet> packets, CommonEncryption encryption) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var out = new ByteArrayOutputStream();
         var options = FragmentedMp4MuxerOptions.builder().fragmentMicros(1_000_000);
         if (encryption != null) {

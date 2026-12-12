@@ -37,7 +37,7 @@ class CencCipherTest {
     class Nist {
         @Test
         @DisplayName("F.5.1 CTR-AES128.Encrypt as a cenc sample")
-        void ctr() {
+        void ctr() throws MediaException.Malformed {
             var data = NIST_PLAINTEXT.clone();
             var iv = HEX.parseHex("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff");
             new CencCipher(NIST_KEY).encrypt(CencScheme.CENC, data, 0, data.length, iv, 0, 16, null, 0, 0, 0, 0);
@@ -47,7 +47,7 @@ class CencCipherTest {
 
         @Test
         @DisplayName("F.2.1 CBC-AES128.Encrypt as a cbc1 sample, and F.2.2 back")
-        void cbc() {
+        void cbc() throws MediaException.Malformed {
             var data = NIST_PLAINTEXT.clone();
             var iv = HEX.parseHex("000102030405060708090a0b0c0d0e0f");
             var cipher = new CencCipher(NIST_KEY);
@@ -139,7 +139,7 @@ class CencCipherTest {
 
         @Test
         @DisplayName("leaves the clear bytes and the bytes after the last whole block of a CBC run clear")
-        void clearBytes() {
+        void clearBytes() throws MediaException.Malformed {
             var data = bytes(100, 5);
             var original = data.clone();
             new CencCipher(bytes(16, 6)).encrypt(CencScheme.CBCS, data, 0, 100, bytes(16, 7), 0, 16,

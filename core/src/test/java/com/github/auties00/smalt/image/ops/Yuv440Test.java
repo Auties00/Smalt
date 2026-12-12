@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -32,7 +33,8 @@ class Yuv440Test {
     @ParameterizedTest(name = "{0}x{1} {2}")
     @MethodSource("cases")
     @DisplayName("the triangle filter upsamples 4:4:0 chroma as libjpeg's h1v2 fancy upsampling does")
-    void triangle(int width, int height, ColorInfo color) {
+    void triangle(int width, int height, ColorInfo color) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var picture = Pictures.randomYuv(new SplittableRandom(width * 31L + height), width, height,
                 ChromaFormat.YUV440, false, color);
         var expected = ImageOps.toRgba(widened(picture, true), ChromaUpsampling.TRIANGLE);
@@ -43,7 +45,8 @@ class Yuv440Test {
     @ParameterizedTest(name = "{0}x{1} {2}")
     @MethodSource("cases")
     @DisplayName("nearest upsampling replicates every 4:4:0 chroma sample over its two rows")
-    void nearest(int width, int height, ColorInfo color) {
+    void nearest(int width, int height, ColorInfo color) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var picture = Pictures.randomYuv(new SplittableRandom(width * 17L + height), width, height,
                 ChromaFormat.YUV440, false, color);
         var expected = ImageOps.toRgba(widened(picture, false), ChromaUpsampling.NEAREST);
@@ -54,7 +57,8 @@ class Yuv440Test {
     @ParameterizedTest(name = "{0}x{1} {2}")
     @MethodSource("cases")
     @DisplayName("a matrix change keeps the 4:4:0 layout, its chroma converted sample by sample, its luma within one")
-    void matrix(int width, int height, ColorInfo color) {
+    void matrix(int width, int height, ColorInfo color) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var picture = Pictures.randomYuv(new SplittableRandom(width * 7L + height), width, height,
                 ChromaFormat.YUV440, false, color);
         var target = color.equals(ColorInfo.BT709_LIMITED) ? ColorInfo.BT601_LIMITED : ColorInfo.BT709_LIMITED;
@@ -81,7 +85,8 @@ class Yuv440Test {
     @ParameterizedTest(name = "{0}x{1} {2}")
     @MethodSource("cases")
     @DisplayName("RGBA reduced to 4:4:0 averages the chroma of every pair of rows, an odd last row alone")
-    void reduction(int width, int height, ColorInfo color) {
+    void reduction(int width, int height, ColorInfo color) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var rgba = Pictures.randomRgba(new SplittableRandom(width * 3L + height), width, height, false);
         var full = ImageOps.toYuv(rgba, ChromaFormat.YUV444, color);
         var halved = ImageOps.toYuv(rgba, ChromaFormat.YUV440, color);

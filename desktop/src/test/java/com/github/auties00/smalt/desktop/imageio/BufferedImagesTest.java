@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -54,7 +55,7 @@ class BufferedImagesTest {
     class ToImage {
         @Test
         @DisplayName("an RGBA picture with alpha becomes TYPE_INT_ARGB with every sample kept")
-        void argb() {
+        void argb() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = gradient(37, 19, true);
             var image = BufferedImages.toBufferedImage(picture);
             assertEquals(BufferedImage.TYPE_INT_ARGB, image.getType());
@@ -67,7 +68,7 @@ class BufferedImagesTest {
 
         @Test
         @DisplayName("an opaque picture becomes TYPE_INT_RGB")
-        void rgb() {
+        void rgb() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = gradient(8, 8, false);
             var image = BufferedImages.toBufferedImage(picture);
             assertEquals(BufferedImage.TYPE_INT_RGB, image.getType());
@@ -76,7 +77,7 @@ class BufferedImagesTest {
 
         @Test
         @DisplayName("a monochrome YUV picture becomes TYPE_BYTE_GRAY with its RGB-converted luma stored as is")
-        void gray() {
+        void gray() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = YuvPicture.allocate(9, 4, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);
             for (var i = 0; i < picture.y().length; i++) {
                 picture.y()[i] = (byte) (i * 7);
@@ -95,7 +96,7 @@ class BufferedImagesTest {
         @ParameterizedTest(name = "type {0}")
         @ValueSource(ints = {BufferedImage.TYPE_INT_ARGB, BufferedImage.TYPE_4BYTE_ABGR, BufferedImage.TYPE_INT_ARGB_PRE})
         @DisplayName("an explicit alpha type keeps the pixels")
-        void explicitType(int type) {
+        void explicitType(int type) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var picture = gradient(13, 6, true);
             var image = BufferedImages.toBufferedImage(picture, type);
             assertEquals(type, image.getType());
@@ -129,7 +130,7 @@ class BufferedImagesTest {
         @ValueSource(ints = {BufferedImage.TYPE_INT_ARGB, BufferedImage.TYPE_INT_RGB, BufferedImage.TYPE_4BYTE_ABGR,
                 BufferedImage.TYPE_3BYTE_BGR, BufferedImage.TYPE_INT_BGR, BufferedImage.TYPE_USHORT_565_RGB})
         @DisplayName("every type converts to the pixels getRGB reports")
-        void types(int type) {
+        void types(int type) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = BufferedImages.toBufferedImage(gradient(21, 11, true), BufferedImage.TYPE_INT_ARGB);
             var image = new BufferedImage(21, 11, type);
             image.getGraphics().drawImage(source, 0, 0, null);
@@ -160,7 +161,7 @@ class BufferedImagesTest {
 
         @Test
         @DisplayName("a sub-image reads its own pixels, not the parent's origin")
-        void subImage() {
+        void subImage() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var parent = BufferedImages.toBufferedImage(gradient(30, 20, true));
             var child = parent.getSubimage(7, 5, 10, 8);
             var picture = BufferedImages.toPicture(child);
@@ -170,7 +171,7 @@ class BufferedImagesTest {
 
         @Test
         @DisplayName("a region with steps samples every n-th pixel")
-        void sampled() {
+        void sampled() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var image = BufferedImages.toBufferedImage(gradient(30, 20, false));
             var picture = BufferedImages.toPicture(image, new Rectangle(1, 2, 25, 17), 3, 4);
             assertEquals(9, picture.width());
@@ -238,7 +239,7 @@ class BufferedImagesTest {
         @ValueSource(ints = {BufferedImage.TYPE_INT_ARGB, BufferedImage.TYPE_INT_RGB, BufferedImage.TYPE_BYTE_GRAY,
                 BufferedImage.TYPE_4BYTE_ABGR, BufferedImage.TYPE_INT_ARGB_PRE})
         @DisplayName("8-bit images widen each sample of toPicture by 257")
-        void eightBit(int type) {
+        void eightBit(int type) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = BufferedImages.toBufferedImage(gradient(9, 6, true), BufferedImage.TYPE_INT_ARGB);
             var image = new BufferedImage(9, 6, type);
             image.getGraphics().drawImage(source, 0, 0, null);
@@ -256,7 +257,7 @@ class BufferedImagesTest {
 
     @Test
     @DisplayName("a reduced-size picture is sampled at the subsampled positions scaled to its size")
-    void reducedSize() {
+    void reducedSize() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         // a 20x16 image decoded at half size (10x8) and read with 2x2 subsampling maps 1:1
         var reduced = gradient(10, 8, false);
         var destination = new BufferedImage(10, 8, BufferedImage.TYPE_INT_RGB);
@@ -274,7 +275,7 @@ class BufferedImagesTest {
 
     @Test
     @DisplayName("picture -> image -> picture is lossless for RGBA")
-    void roundTrip() {
+    void roundTrip() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = gradient(64, 33, true);
         var back = BufferedImages.toPicture(BufferedImages.toBufferedImage(picture));
         assertTrue(back.hasAlpha());

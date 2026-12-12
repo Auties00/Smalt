@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -156,7 +157,8 @@ class TagRoundTripTest {
         };
     }
 
-    static MediaTags tags(Base base, boolean cover) throws IOException, InterruptedException {
+    static MediaTags tags(Base base, boolean cover) throws IOException, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var builder = MediaTags.builder();
         for (var tag : StandardTag.values()) {
             var value = switch (tag) {
@@ -219,7 +221,7 @@ class TagRoundTripTest {
         return data;
     }
 
-    static List<byte[]> packets(byte[] file) throws IOException, InterruptedException {
+    static List<byte[]> packets(byte[] file) throws IOException, MediaException, InterruptedException {
         var packets = new ArrayList<byte[]>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             for (Packet packet = demuxer.read(); packet != null; packet = demuxer.read()) {

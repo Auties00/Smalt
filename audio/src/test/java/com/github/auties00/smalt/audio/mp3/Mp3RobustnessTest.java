@@ -64,7 +64,7 @@ class Mp3RobustnessTest {
 
     @Test
     @DisplayName("packets with corrupted payloads decode or fail with a MediaException")
-    void mutatedPackets() throws IOException, InterruptedException {
+    void mutatedPackets() throws IOException, MediaException, InterruptedException {
         var outcomes = new TreeMap<String, Integer>();
         var random = new SplittableRandom(99);
         for (var seed : seeds()) {

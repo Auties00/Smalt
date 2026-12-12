@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -223,7 +224,7 @@ class H264CabacTest {
     @ParameterizedTest(name = "seed {0}")
     @ValueSource(ints = {1, 2, 3, 4})
     @DisplayName("residual blocks of every category, frame and field coded, match the bit-serial engine")
-    void residualBlocks(int seed) {
+    void residualBlocks(int seed) throws MediaException.Malformed {
         var random = new Random(seed);
         var data = payload(random, 1 << 16);
         var states = initialStates(random);

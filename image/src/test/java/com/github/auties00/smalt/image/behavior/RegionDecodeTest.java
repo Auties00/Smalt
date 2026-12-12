@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.behavior;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -73,7 +74,7 @@ class RegionDecodeTest {
         return picture;
     }
 
-    static Map<String, byte[]> webp() {
+    static Map<String, byte[]> webp() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var files = new LinkedHashMap<String, byte[]>();
         files.put("lossy", WebpEncoder.encode(picture(203, 147, false, 1), WebpEncoderOptions.lossy(80)));
         files.put("lossy alpha", WebpEncoder.encode(picture(170, 130, true, 2), WebpEncoderOptions.lossy(75)));
@@ -120,7 +121,7 @@ class RegionDecodeTest {
 
     @TestFactory
     @DisplayName("a region of a WebP image equals the crop of the whole image")
-    Stream<DynamicTest> webpRegions() throws IOException {
+    Stream<DynamicTest> webpRegions() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var files = webp();
         files.putAll(samples("webp"));
         return cases(files, WebpDecoder::decode, optionSets());
@@ -128,7 +129,7 @@ class RegionDecodeTest {
 
     @TestFactory
     @DisplayName("a region of a lossless WebP image equals dwebp -crop")
-    Stream<DynamicTest> dwebpCrop() {
+    Stream<DynamicTest> dwebpCrop() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var files = webp();
         return Stream.of("lossless", "lossless alpha", "lossless large").map(name -> DynamicTest.dynamicTest(name,
                 () -> {
@@ -160,7 +161,8 @@ class RegionDecodeTest {
 
     @Test
     @DisplayName("a WebP region decodes only down to its last row, under limits that bound those rows")
-    void webpRows() throws IOException, InterruptedException {
+    void webpRows() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
+            InterruptedException {
         var data = WebpEncoder.encode(picture(800, 1200, false, 8), WebpEncoderOptions.lossy(70));
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(800 * 300).build())
                 .build();
@@ -175,7 +177,8 @@ class RegionDecodeTest {
 
     @TestFactory
     @DisplayName("a region of a PNG, GIF, BMP, ICO or JPEG XL image equals the crop of the whole image")
-    Stream<DynamicTest> cropping() throws IOException, InterruptedException {
+    Stream<DynamicTest> cropping() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var rgba = picture(77, 51, true, 9);
         var png = new LinkedHashMap<String, byte[]>(samples("png"));
         png.put("rgba", PngEncoder.encode(rgba));
@@ -207,7 +210,8 @@ class RegionDecodeTest {
 
     @Test
     @DisplayName("every page of an icon decodes the region")
-    void iconPages() throws IOException, InterruptedException {
+    void iconPages() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
+            InterruptedException {
         var data = IcoEncoder.encode(List.of(picture(48, 48, true, 13), picture(32, 32, true, 14)),
                 IcoEncoderOptions.defaults());
         var region = new Region(3, 5, 10, 9);

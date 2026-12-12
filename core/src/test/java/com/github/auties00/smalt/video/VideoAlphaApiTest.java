@@ -80,7 +80,7 @@ class VideoAlphaApiTest {
 
     @Test
     @DisplayName("a codec without an alpha stream rejects alpha, and only Matroska and WebM store it")
-    void rejections() throws IOException {
+    void rejections() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded {
         assertTrue(VideoEncoders.isSupported(Codec.RAW_VIDEO));
         assertFalse(VideoEncoders.encodesAlpha(Codec.RAW_VIDEO));
         var options = VideoEncoderOptions.of(16, 16, new Rational(25, 1), 100_000).toBuilder().alpha(true).build();

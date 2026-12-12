@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.testkit.fuzz;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -36,19 +37,20 @@ public final class FuzzGainMaps {
      */
     public interface Decoder {
         /** Decodes the base image. */
-        DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, InterruptedException;
+        DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
+                InterruptedException;
 
         /** Decodes the gain map. */
-        Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
+        Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
                 InterruptedException;
 
         /** Lists the auxiliary images. */
-        List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+        List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException, MediaException,
                 InterruptedException;
 
         /** Decodes an auxiliary image. */
         DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) throws IOException,
-                InterruptedException;
+                MediaException, InterruptedException;
     }
 
     /**

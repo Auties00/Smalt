@@ -266,13 +266,17 @@ public final class SmaltImageReader extends ImageReader {
     @Override
     public Iterator<ImageTypeSpecifier> getImageTypes(int imageIndex) throws IOException {
         checkIndex(imageIndex);
-        if (info().animated()) {
-            return animatedTypes(frame(imageIndex).picture()).iterator();
+        try {
+            if (info().animated()) {
+                return animatedTypes(frame(imageIndex).picture()).iterator();
+            }
+            if (paged()) {
+                return typesFor(page(imageIndex).picture()).iterator();
+            }
+            return typesFor(still().picture()).iterator();
+        } catch (MediaException exception) {
+            throw failure(exception);
         }
-        if (paged()) {
-            return typesFor(page(imageIndex).picture()).iterator();
-        }
-        return typesFor(still().picture()).iterator();
     }
 
     /**

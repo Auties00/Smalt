@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -48,7 +49,7 @@ public class Vp8RtEncodeBenchmark {
     private long pts;
 
     @Setup(Level.Trial)
-    public void prepare() throws IOException {
+    public void prepare() throws IOException, MediaException.LimitExceeded {
         var width = size == 720 ? 1280 : 640;
         var height = size == 720 ? 720 : 480;
         var clip = RtTestVideo.clip(size == 720 ? "johnny720.yuv" : "johnny480.yuv");

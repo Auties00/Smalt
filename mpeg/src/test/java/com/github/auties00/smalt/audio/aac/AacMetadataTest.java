@@ -191,7 +191,7 @@ class AacMetadataTest {
     /**
      * Returns the in-band payloads of an ISO/IEC 23003-4 conformance bit stream of the 2-channel 48 kHz noise.
      */
-    static List<InBandFrames.Payload> conformancePayloads(String item) throws IOException {
+    static List<InBandFrames.Payload> conformancePayloads(String item) throws IOException, MediaException.Malformed {
         var bits = Fixtures.read(drcMember("bs-v1-" + item + "-uniDrc.bs"));
         return InBandFrames.split(bits, RATE, 2, 1024);
     }

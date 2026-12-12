@@ -175,7 +175,7 @@ class Av1AnnexBTest {
 
         @Test
         @DisplayName("every truncation fails as malformed, never with another exception")
-        void truncated() {
+        void truncated() throws MediaException {
             for (var length = 1; length < unit.length; length++) {
                 assertRejected(Arrays.copyOf(unit, length));
             }
@@ -183,14 +183,14 @@ class Av1AnnexBTest {
 
         @Test
         @DisplayName("bytes after the temporal unit fail")
-        void trailing() {
+        void trailing() throws MediaException {
             var longer = Arrays.copyOf(unit, unit.length + 1);
             assertRejected(longer);
         }
 
         @Test
         @DisplayName("a size field of more than 8 bytes or above 2^32 - 1 fails")
-        void oversizedFields() {
+        void oversizedFields() throws MediaException {
             assertRejected(new byte[]{(byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80,
                     (byte) 0x80, (byte) 0x80, 0x00});
             assertRejected(new byte[]{(byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, 0x10});
@@ -198,7 +198,7 @@ class Av1AnnexBTest {
 
         @Test
         @DisplayName("a frame unit or an OBU longer than its container fails")
-        void overlongUnits() {
+        void overlongUnits() throws MediaException {
             // temporal unit of 3 bytes: a frame unit claiming 5 bytes
             assertRejected(new byte[]{3, 5, 1, 0x10});
             // a frame unit of 2 bytes holding an OBU claiming 4 bytes
@@ -207,7 +207,7 @@ class Av1AnnexBTest {
 
         @Test
         @DisplayName("an obu_size that disagrees with its obu_length fails")
-        void inconsistentSizes() {
+        void inconsistentSizes() throws MediaException {
             // a temporal delimiter with obu_size 0 inside an obu_length of 3
             assertRejected(new byte[]{5, 4, 3, 0x12, 0x00, 0x00});
         }
@@ -223,7 +223,7 @@ class Av1AnnexBTest {
             }
         }
 
-        private static void assertRejected(byte[] data) {
+        private static void assertRejected(byte[] data) throws MediaException {
             try (var decoder = new Av1Decoder(Av1Streams.bareTrack(), Av1DecoderOptions.builder().annexB(true).build())) {
                 assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(data), _ -> {
                 }), () -> "length " + data.length);

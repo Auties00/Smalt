@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.behavior;
 
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -263,7 +264,8 @@ class NaturalContentEncodeTest {
     }
 
     /** Creates the encoder of a codec for the clip's own chroma format and depth, at a high quality. */
-    static com.github.auties00.smalt.video.VideoEncoder encoder(Clip clip, Codec codec) {
+    static com.github.auties00.smalt.video.VideoEncoder encoder(Clip clip, Codec codec)
+            throws MediaException.LimitExceeded {
         var rate = new Rational(30, 1);
         return switch (codec) {
             case VP9 -> new com.github.auties00.smalt.video.vp9.Vp9Encoder(WIDTH, HEIGHT,

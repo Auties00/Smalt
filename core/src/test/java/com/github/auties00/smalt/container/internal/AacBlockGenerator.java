@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 
 import java.util.SplittableRandom;
@@ -26,7 +27,8 @@ public final class AacBlockGenerator {
     private int groupCount;
     private int maxBands;
 
-    public AacBlockGenerator(int objectType, int samplingIndex, int frameLength, long seed) {
+    public AacBlockGenerator(int objectType, int samplingIndex, int frameLength, long seed)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var blocks = new AacRawBlocks(objectType, samplingIndex, frameLength);
         this.objectType = objectType;
         this.longOffsets = blocks.longOffsets();

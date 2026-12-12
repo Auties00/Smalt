@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.io.MediaSource;
@@ -62,7 +63,7 @@ class ImageIoGifApngTest {
         return bytes.toByteArray();
     }
 
-    private static int frameCount(byte[] data) throws IOException, InterruptedException {
+    private static int frameCount(byte[] data) throws IOException, MediaException, InterruptedException {
         try (var reader = Images.openAnimation(MediaSource.of(data))) {
             var count = 0;
             while (reader.read() != null) {
@@ -75,7 +76,7 @@ class ImageIoGifApngTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"apng, PNG", "smalt-gif, GIF", "SMALT-GIF, GIF", "APNG, PNG"})
     @DisplayName("sequences are written as animations")
-    void sequences(String name, ImageFormat format) throws IOException, InterruptedException {
+    void sequences(String name, ImageFormat format) throws IOException, MediaException, InterruptedException {
         var data = sequence(name);
         assertEquals(format, Images.detect(MediaSource.of(data)).orElseThrow());
         assertEquals(4, frameCount(data));
@@ -99,7 +100,7 @@ class ImageIoGifApngTest {
 
     @Test
     @DisplayName("ImageIO.write writes still images under the Smalt names")
-    void stills() throws IOException, InterruptedException {
+    void stills() throws IOException, MediaException, InterruptedException {
         var image = frames().getFirst();
         for (var name : List.of("smalt-gif", "apng")) {
             var bytes = new ByteArrayOutputStream();

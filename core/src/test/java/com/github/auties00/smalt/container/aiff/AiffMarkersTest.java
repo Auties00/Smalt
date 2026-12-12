@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.aiff;
 
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -37,7 +38,8 @@ class AiffMarkersTest {
         return Fixtures.read(Fixtures.tone("aiff", 440, RATE, 1, 2, List.of("-c:a", "pcm_s16be")));
     }
 
-    private static byte[] mux(MediaTags tags) throws IOException, InterruptedException {
+    private static byte[] mux(MediaTags tags) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException, MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
         var source = MuxSupport.demux(plain());
         var sink = MediaSink.memory();
         try (var muxer = new AiffMuxer(sink)) {
@@ -53,13 +55,13 @@ class AiffMarkersTest {
         return sink.toByteArray();
     }
 
-    private static List<Chapter> chapters(byte[] file) throws IOException, InterruptedException {
+    private static List<Chapter> chapters(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new AiffDemuxer(MediaSource.of(file))) {
             return demuxer.chapters();
         }
     }
 
-    private static Map<String, String> metadata(byte[] file) throws IOException, InterruptedException {
+    private static Map<String, String> metadata(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new AiffDemuxer(MediaSource.of(file))) {
             return demuxer.metadata();
         }
@@ -128,7 +130,7 @@ class AiffMarkersTest {
 
     @Test
     @DisplayName("reads markers as chapters, leaving out the markers of the instrument's loops")
-    void read() throws IOException, InterruptedException {
+    void read() throws IOException, MediaException, InterruptedException {
         var file = append(plain(), marks(1, 0, "Start", 2, 22050, "", 7, 44100, "Loop begin", 8, 66150, "Loop end",
                 3, 61740, "Late"), inst(1, 7, 8), comments("first note", "second"));
         assertEquals(List.of(Chapter.of(0, micros(22050), "Start"), Chapter.of(micros(22050), micros(61740), null),
@@ -148,7 +150,7 @@ class AiffMarkersTest {
 
     @Test
     @DisplayName("writes chapters as markers and the instrument keys as an INST chunk with loop markers")
-    void write() throws IOException, InterruptedException {
+    void write() throws IOException, MediaException, InterruptedException {
         var chapters = List.of(Chapter.of(0, micros(44100), "A"), Chapter.of(micros(44100), 2_000_000, "B"));
         var tags = MediaTags.builder().chapters(chapters).add("inst:base_note", "64").add("inst:gain", "3")
                 .add("inst:sustain_loop", "1 1000 2000").add("inst:release_loop", "2 3000 4000")
@@ -169,7 +171,7 @@ class AiffMarkersTest {
 
     @Test
     @DisplayName("moves COMT comments to ANNO on a rewrite and drops removed markers")
-    void rewrite() throws IOException, InterruptedException {
+    void rewrite() throws IOException, MediaException, InterruptedException {
         var file = append(plain(), marks(1, 0, "Only"), comments("old"));
         var read = TagEditor.read(MediaSource.of(file));
         assertEquals(List.of("old"), read.getAll("comment"));
@@ -183,7 +185,7 @@ class AiffMarkersTest {
 
     @Test
     @DisplayName("ignores truncated chunks and rejects malformed instrument values")
-    void malformed() throws IOException, InterruptedException {
+    void malformed() throws IOException, MediaException, InterruptedException {
         var mark = marks(1, 0, "Truncated name");
         var file = append(plain(), java.util.Arrays.copyOf(mark, 8 + 9));
         ByteBuffer.wrap(file).putInt(file.length - 9 - 4, 9);

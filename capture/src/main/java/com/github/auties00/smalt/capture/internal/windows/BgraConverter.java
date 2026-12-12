@@ -73,8 +73,7 @@ final class BgraConverter {
      * @throws IndexOutOfBoundsException if the image does not fit in {@code memory}
      */
     boolean convert(MemorySegment memory, long origin, long pitch, int width, int height, int rotation,
-                    PointerOverlay pointer, CaptureArea area, YuvPicture out) throws MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded {
+                    PointerOverlay pointer, CaptureArea area, YuvPicture out) {
         var turned = rotation == Dxgi.ROTATE_90 || rotation == Dxgi.ROTATE_270;
         var uprightWidth = turned ? height : width;
         var uprightHeight = turned ? width : height;

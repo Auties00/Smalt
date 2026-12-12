@@ -70,7 +70,7 @@ class HeAacSignalingTest {
         })
         @DisplayName("decide explicit signaling before the first packet")
         void explicit(String what, String objectType, int coreIndex, int extensionIndex, int channels, int rate,
-                      int frameLength, int outputChannels, boolean active) {
+                      int frameLength, int outputChannels, boolean active) throws MediaException {
             var config = bits(Integer.parseInt(objectType, 16), 5, coreIndex, 4, channels, 4, extensionIndex, 4,
                     2, 5, 0, 3);
             var decoder = new AacDecoder(track(config, 0));
@@ -82,7 +82,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("decodes the core only when the sync extension signals that SBR is absent")
-        void signaledAbsence() {
+        void signaledAbsence() throws MediaException {
             var config = bits(2, 5, 6, 4, 2, 4, 0, 3, 0x2B7, 11, 5, 5, 0, 1);
             var decoder = new AacDecoder(track(config, 48000));
             assertEquals(24000, decoder.sampleRate());
@@ -92,7 +92,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("keeps a mono core mono when the sync extension signals that PS is absent")
-        void parametricStereoAbsent() {
+        void parametricStereoAbsent() throws MediaException {
             var absent = bits(2, 5, 6, 4, 1, 4, 0, 3, 0x2B7, 11, 5, 5, 1, 1, 3, 4, 0x548, 11, 0, 1);
             var decoder = new AacDecoder(track(absent, 0));
             assertEquals(48000, decoder.sampleRate());
@@ -104,7 +104,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("decodes implicit signaling at dual rate when the track declares twice the core rate")
-        void declaredDualRate() {
+        void declaredDualRate() throws MediaException {
             var decoder = new AacDecoder(track(bits(2, 5, 6, 4, 2, 4, 0, 3), 48000));
             assertEquals(48000, decoder.sampleRate());
             assertEquals(2048, decoder.frameLength());
@@ -113,7 +113,7 @@ class HeAacSignalingTest {
 
         @Test
         @DisplayName("turns every extension off when the options disable it")
-        void disabled() {
+        void disabled() throws MediaException {
             var options = AacDecoderOptions.defaults().toBuilder().spectralBandReplication(false).build();
             var explicit = new AacDecoder(track(bits(0x1d, 5, 6, 4, 1, 4, 3, 4, 2, 5, 0, 3), 0), options);
             assertEquals(24000, explicit.sampleRate());

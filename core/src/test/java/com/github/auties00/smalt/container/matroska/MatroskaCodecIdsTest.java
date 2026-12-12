@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.matroska;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.EncryptedFixtures;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -47,7 +48,7 @@ class MatroskaCodecIdsTest {
     private record Read(List<Track> tracks, Map<Integer, List<Packet>> packets) {
     }
 
-    private static Read read(byte[] file) throws IOException, InterruptedException {
+    private static Read read(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
             return new Read(demuxer.tracks(), EncryptedFixtures.packets(demuxer));
         }
@@ -132,7 +133,7 @@ class MatroskaCodecIdsTest {
 
     @Test
     @DisplayName("identifies the other registry codecs as ffprobe names them")
-    void registry() throws IOException, InterruptedException {
+    void registry() throws IOException, MediaException, InterruptedException {
         var ids = List.of("V_REAL/RV30", "V_REAL/RV40", "A_REAL/28_8", "A_REAL/COOK", "A_REAL/SIPR", "A_REAL/ATRC",
                 "A_REAL/RALF", "S_HDMV/TEXTST", "S_KATE", "S_IMAGE/BMP");
         var codecs = List.of(Codec.RV30, Codec.RV40, Codec.RA_288, Codec.COOK, Codec.SIPR, Codec.ATRAC3, Codec.RALF,

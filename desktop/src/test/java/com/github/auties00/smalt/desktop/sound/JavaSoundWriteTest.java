@@ -3,6 +3,7 @@ package com.github.auties00.smalt.desktop.sound;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 import java.io.IOException;
@@ -43,7 +44,7 @@ class JavaSoundWriteTest {
         return new AudioInputStream(new ByteArrayInputStream(bytes), format, frames);
     }
 
-    static float[][] decode(Path path) throws IOException, InterruptedException {
+    static float[][] decode(Path path) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(path); var reader = AudioReader.open(source)) {
             assertEquals(ContainerFormat.OGG, reader.format());
             assertEquals(Codec.OPUS, reader.track().codec());

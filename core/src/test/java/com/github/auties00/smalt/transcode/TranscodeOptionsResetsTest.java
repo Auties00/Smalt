@@ -2,6 +2,7 @@ package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.loudness.LoudnessNormalization;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -153,7 +154,7 @@ class TranscodeOptionsResetsTest {
 
         @Test
         @DisplayName("resets the depth, deinterlacing, field order, burn-in and watermark, and checks the depth")
-        void processingResets() throws java.io.IOException {
+        void processingResets() throws java.io.IOException, MediaException {
             byte[] font;
             try (var stream = TranscodeOptionsResetsTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/subtitle/smalt-test.ttf")) {

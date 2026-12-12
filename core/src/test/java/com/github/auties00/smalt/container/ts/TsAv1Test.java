@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.ts;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -70,7 +71,7 @@ class TsAv1Test {
     }
 
     /** Muxes every packet of a demuxer into an MP4 held in memory. */
-    static byte[] toMp4(byte[] ts) throws IOException, InterruptedException {
+    static byte[] toMp4(byte[] ts) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         try (var source = MediaSource.of(ts); var demuxer = new TsDemuxer(source)) {
             var sink = MediaSink.memory();
             try (var muxer = new Mp4Muxer(sink)) {

@@ -46,7 +46,7 @@ class Vp9RobustnessTest {
         return VideoTrack.builder().id(1).codec(Codec.VP9).timeBase(new Rational(1, 30)).build();
     }
 
-    static List<byte[]> packets(String name) throws InterruptedException {
+    static List<byte[]> packets(String name) throws MediaException, InterruptedException {
         try {
             return Vp9Vectors.packets(name, Files.readAllBytes(Vp9Vectors.stream(name)));
         } catch (IOException exception) {
@@ -132,7 +132,7 @@ class Vp9RobustnessTest {
             "vp90-2-10-show-existing-frame.webm", "vp90-2-09-lf_deltas.webm", "vp91-2-04-yuv440.webm",
             "vp90-2-22-svc_1280x720_3.ivf", "vp90-2-02-size-08x08.webm"})
     @DisplayName("mutated, dropped and duplicated packets only throw media exceptions")
-    void mutants(String name) throws InterruptedException {
+    void mutants(String name) throws MediaException, InterruptedException {
         var clean = packets(name);
         var random = new Random(name.hashCode());
         assertTimeoutPreemptively(Duration.ofSeconds(240), () -> {
@@ -174,7 +174,7 @@ class Vp9RobustnessTest {
 
     @Test
     @DisplayName("every truncation of a key frame only throws media exceptions")
-    void truncations() throws InterruptedException {
+    void truncations() throws MediaException, InterruptedException {
         var frame = packets("vp90-2-03-size-196x198.webm").getFirst();
         assertTimeoutPreemptively(Duration.ofSeconds(120), () -> {
             for (var length = 0; length < frame.length; length += 1 + length / 64) {
@@ -187,7 +187,7 @@ class Vp9RobustnessTest {
 
     @Test
     @DisplayName("frame sizes beyond the limits are rejected before allocation")
-    void hugeDimensions() throws InterruptedException {
+    void hugeDimensions() throws MediaException, InterruptedException {
         var frame = packets("vp90-2-02-size-08x08.webm").getFirst().clone();
         // Profile 0 key frame: marker(2) profile(2) show_existing(1) type(1) show(1) error_res(1),
         // sync code (3 bytes), color (4 bits), then width - 1 and height - 1 in 16 bits each.
@@ -232,7 +232,7 @@ class Vp9RobustnessTest {
 
     @Test
     @DisplayName("recovers bit-exactly at the next key frame after a corrupt frame")
-    void recovery() throws IOException, InterruptedException {
+    void recovery() throws IOException, MediaException, InterruptedException {
         var file = Vp9DifferentialTest.encode("recovery", 160, 96, List.of("-g", "5", "-keyint_min", "5", "-b:v", "200k",
                 "-deadline", "good", "-cpu-used", "4"), 20);
         var packets = Vp9DifferentialTest.webmPackets(file);

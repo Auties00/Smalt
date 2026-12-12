@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -171,7 +172,7 @@ class PcmEncoderTest {
 
     @Test
     @DisplayName("is found by AudioEncoders for every PCM codec and rejects mismatched input")
-    void registry() {
+    void registry() throws MediaException.Unsupported {
         for (var codec : Codec.values()) {
             if (codec.isPcm()) {
                 assertEquals(codec != Codec.PCM_ALAW && codec != Codec.PCM_MULAW, AudioEncoders.isSupported(codec),

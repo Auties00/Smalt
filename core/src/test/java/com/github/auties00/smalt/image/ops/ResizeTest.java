@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -204,7 +205,8 @@ class ResizeTest {
     class Exactness {
         @Test
         @DisplayName("resizing to the same size returns the input")
-        void identity() {
+        void identity() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var rgba = Pictures.randomRgba(new SplittableRandom(1), 9, 4, true);
             var yuv = Pictures.randomYuv(new SplittableRandom(1), 9, 4, ChromaFormat.YUV420, true, ColorInfo.JPEG);
             for (var filter : ResizeFilter.values()) {
@@ -216,7 +218,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0} {1} -> {2}")
         @MethodSource("com.github.auties00.smalt.image.ops.ResizeTest#filtersAndSizes")
         @DisplayName("constant pictures stay exactly constant")
-        void constant(ResizeFilter filter, int in, int out) {
+        void constant(ResizeFilter filter, int in, int out) throws MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var inWidth = in;
             var inHeight = Math.max(1, 1000 / Math.max(in, out));
             var outHeight = Math.max(1, inHeight * 3 / 2);
@@ -268,7 +271,8 @@ class ResizeTest {
 
         @Test
         @DisplayName("halving with the area filter yields the rounded 2x2 averages")
-        void areaHalf() {
+        void areaHalf() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(3);
             var yuv = Pictures.randomYuv(random, 64, 48, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);
             var half = (YuvPicture) ImageOps.resize(yuv, 32, 24, ResizeFilter.AREA);
@@ -303,7 +307,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ResizeFilter.class, mode = EnumSource.Mode.EXCLUDE, names = "NEAREST")
         @DisplayName("symmetric pictures resize to symmetric pictures")
-        void symmetric(ResizeFilter filter) {
+        void symmetric(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(4);
             for (var pair : new int[][]{{31, 13}, {30, 13}, {31, 12}, {12, 31}, {13, 30}, {20, 20}, {7, 3}, {101, 64}}) {
                 var width = pair[0];
@@ -334,7 +339,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ResizeFilter.class, mode = EnumSource.Mode.EXCLUDE, names = "NEAREST")
         @DisplayName("resampling preserves the mean of smooth pictures")
-        void meanPreserved(ResizeFilter filter) {
+        void meanPreserved(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.patternRgba(240, 160, false);
             for (var size : new int[][]{{80, 53}, {61, 41}, {480, 320}, {241, 161}}) {
                 var resized = (RgbaPicture) ImageOps.resize(picture, size[0], size[1], filter);
@@ -363,7 +369,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ResizeFilter.class, mode = EnumSource.Mode.EXCLUDE, names = "NEAREST")
         @DisplayName("transparent color never bleeds into visible pixels")
-        void noBleeding(ResizeFilter filter) {
+        void noBleeding(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = RgbaPicture.allocate(64, 48, true);
             for (var y = 0; y < 48; y++) {
                 for (var x = 0; x < 64; x++) {
@@ -396,7 +403,8 @@ class ResizeTest {
 
         @Test
         @DisplayName("pictures reporting alpha but fully opaque take the direct path with the same result")
-        void opaqueWithAlpha() {
+        void opaqueWithAlpha() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.randomRgba(new SplittableRandom(5), 50, 30, false);
             var flagged = RgbaPicture.of(50, 30, picture.stride(), picture.pixels(), true);
             var direct = (RgbaPicture) ImageOps.resize(picture, 23, 41, ResizeFilter.LANCZOS3);
@@ -408,7 +416,8 @@ class ResizeTest {
 
         @Test
         @DisplayName("pictures without alpha get opaque alpha whatever their alpha bytes hold")
-        void forcedOpaque() {
+        void forcedOpaque() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(6);
             var picture = Pictures.randomRgba(random, 30, 20, true);
             var opaque = RgbaPicture.of(30, 20, picture.stride(), picture.pixels(), false);
@@ -427,7 +436,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(ResizeFilter.class)
         @DisplayName("4000 -> 1, 1 -> 4000 and 3 -> 2 stay finite and bounded")
-        void ratios(ResizeFilter filter) {
+        void ratios(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(7);
             var wide = Pictures.randomYuv(random, 4000, 3, ChromaFormat.YUV420, true, ColorInfo.JPEG);
             var one = (YuvPicture) ImageOps.resize(wide, 1, 1, filter);
@@ -449,7 +459,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ResizeFilter.class, names = {"BILINEAR", "LANCZOS3", "AREA"})
         @DisplayName("huge premultiplied vertical reductions accumulate in chunks exactly like the row ring")
-        void chunkedAccumulation(ResizeFilter filter) {
+        void chunkedAccumulation(ResizeFilter filter)
+                throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded {
             // 2000 pixels per row make a ring of all 4000 taps exceed the 32 MB bound, so the
             // full-width picture takes the chunked path while a 24-pixel crop takes the ring
             var random = new SplittableRandom(10);
@@ -466,7 +477,8 @@ class ResizeTest {
 
         @Test
         @DisplayName("reducing 4000 samples to one with the area filter averages them all")
-        void areaMean() {
+        void areaMean() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var random = new SplittableRandom(8);
             var picture = Pictures.randomYuv(random, 4000, 1, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);
             long sum = 0;
@@ -524,7 +536,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("fixed point stays within one level of exact arithmetic")
-        void matches(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void matches(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight)
+                throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var random = new SplittableRandom(9);
             var plane = Pictures.randomYuv(random, inWidth, inHeight, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);
             var resized = (YuvPicture) ImageOps.resize(plane, outWidth, outHeight, filter);
@@ -612,7 +625,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("gray planes reach at least 38 dB against ffmpeg's scaler")
-        void gray(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
+        void gray(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var raw = Pictures.testsrc(inWidth, inHeight, "gray");
             var picture = Pictures.fromRaw(raw, inWidth, inHeight, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);
             var expected = Pictures.ffmpeg(raw, "gray", inWidth, inHeight,
@@ -625,7 +639,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("evenCases")
         @DisplayName("4:2:0 pictures reach at least 38 dB against ffmpeg's scaler")
-        void yuv420(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
+        void yuv420(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var raw = Pictures.testsrc(inWidth, inHeight, "yuv420p");
             var picture = Pictures.fromRaw(raw, inWidth, inHeight, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
             var expected = Pictures.ffmpeg(raw, "yuv420p", inWidth, inHeight, "scale=" + outWidth + ":" + outHeight + ":"
@@ -638,7 +653,8 @@ class ResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("opaque RGBA pictures reach at least 38 dB against ffmpeg's scaler, channel by channel")
-        void rgba(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
+        void rgba(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var raw = Pictures.testsrc(inWidth, inHeight, "rgba");
             var picture = RgbaPicture.of(inWidth, inHeight, 4 * inWidth, raw, false);
             var actual = Pictures.tight((RgbaPicture) ImageOps.resize(picture, outWidth, outHeight, filter));

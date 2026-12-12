@@ -58,7 +58,7 @@ class FlacDemuxerTest {
         return fixture(44100, 2, List.of("-metadata", "title=Smalt test", "-metadata", "artist=Media"));
     }
 
-    static List<Packet> packets(MediaSource source) throws IOException, InterruptedException {
+    static List<Packet> packets(MediaSource source) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new FlacDemuxer(source)) {
             var result = new ArrayList<Packet>();
             Packet packet;
@@ -92,7 +92,7 @@ class FlacDemuxerTest {
         @ValueSource(strings = {"16-bit stereo", "24-bit stereo", "frame size 16", "frame size 65535", "8 channels",
                 "32-bit", "mono 8 kHz"})
         @DisplayName("returns the same packets as ffprobe: data, timestamps and durations")
-        void fixtures(String name) throws IOException, InterruptedException {
+        void fixtures(String name) throws IOException, MediaException, InterruptedException {
             var file = switch (name) {
                 case "16-bit stereo" -> standard();
                 case "24-bit stereo" -> fixture(48000, 2, List.of("-sample_fmt", "s32", "-bits_per_raw_sample", "24"));
@@ -134,7 +134,7 @@ class FlacDemuxerTest {
     class Description {
         @Test
         @DisplayName("describes the track from STREAMINFO and exposes the Vorbis comments")
-        void track() throws IOException, InterruptedException {
+        void track() throws IOException, MediaException, InterruptedException {
             var file = standard();
             try (var source = MediaSource.of(file); var demuxer = new FlacDemuxer(source)) {
                 assertEquals(ContainerFormat.FLAC, demuxer.format());
@@ -194,7 +194,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("returns no packets for a stream with metadata only")
-        void metadataOnly() throws IOException, InterruptedException {
+        void metadataOnly() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.read(standard());
             var headerEnd = firstFrameOffset(file);
             try (var demuxer = new FlacDemuxer(MediaSource.of(Arrays.copyOf(file, headerEnd)))) {
@@ -278,7 +278,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("reads a source of unknown length")
-        void unknownLength() throws IOException, InterruptedException {
+        void unknownLength() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.read(standard());
             var inner = MediaSource.of(file);
             var source = new MediaSource() {
@@ -302,7 +302,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("returns a truncated last frame, which the decoder rejects, and fails on truncated metadata")
-        void truncation() throws IOException, InterruptedException {
+        void truncation() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.read(standard());
             var all = packets(MediaSource.of(file));
             var cut = Arrays.copyOf(file, file.length - all.getLast().size() / 2);

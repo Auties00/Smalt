@@ -55,7 +55,7 @@ class AdtsDemuxerTest {
         return frames;
     }
 
-    static List<Packet> packets(byte[] data) throws IOException, InterruptedException {
+    static List<Packet> packets(byte[] data) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new AdtsDemuxer(MediaSource.of(data))) {
             return AudioPipeline.packets(demuxer, 0);
         }
@@ -64,7 +64,7 @@ class AdtsDemuxerTest {
     @ParameterizedTest(name = "{0}ch {1}Hz")
     @CsvSource({"1, 8000", "1, 16000", "2, 22050", "2, 44100", "2, 48000", "6, 48000", "8, 48000", "1, 96000", "2, 11025", "2, 7350"})
     @DisplayName("returns every raw data block of ffmpeg's ADTS output, timestamped like ffprobe")
-    void ffmpeg(int channels, int rate) throws IOException, InterruptedException {
+    void ffmpeg(int channels, int rate) throws IOException, MediaException, InterruptedException {
         var file = Fixtures.tone("aac", 440, rate, channels, 0.77, List.of("-c:a", "aac", "-f", "adts"));
         var bytes = Fixtures.read(file);
         var frames = probeFrames(file);
@@ -124,7 +124,7 @@ class AdtsDemuxerTest {
     class Variants {
         @Test
         @DisplayName("strips the CRC word of protected single-block frames")
-        void crcFrames() throws IOException, InterruptedException {
+        void crcFrames() throws IOException, MediaException, InterruptedException {
             var original = frames(ffmpegAdts(2, 44100, 0.5));
             var protectedStream = new ByteArrayOutputStream();
             for (var frame : original) {
@@ -142,7 +142,7 @@ class AdtsDemuxerTest {
 
         @Test
         @DisplayName("splits CRC-protected frames holding two raw data blocks into two packets")
-        void multiBlockWithCrc() throws IOException, InterruptedException {
+        void multiBlockWithCrc() throws IOException, MediaException, InterruptedException {
             var original = frames(ffmpegAdts(1, 48000, 0.5));
             var stream = new ByteArrayOutputStream();
             for (var i = 0; i + 1 < original.size(); i += 2) {
@@ -181,7 +181,7 @@ class AdtsDemuxerTest {
 
         @Test
         @DisplayName("passes CRC-less multi-block frames through as one packet of 1024 samples per block")
-        void multiBlockWithoutCrc() throws IOException, InterruptedException {
+        void multiBlockWithoutCrc() throws IOException, MediaException, InterruptedException {
             var original = frames(ffmpegAdts(1, 48000, 0.3));
             var stream = new ByteArrayOutputStream();
             var first = Arrays.copyOfRange(original.get(0), 7, original.get(0).length);
@@ -201,7 +201,7 @@ class AdtsDemuxerTest {
 
         @Test
         @DisplayName("copies a leading program configuration element into the AudioSpecificConfig")
-        void programConfig() throws IOException, InterruptedException {
+        void programConfig() throws IOException, MediaException, InterruptedException {
             var block = new MsbBitWriter(64);
             block.write(5, 3);
             writePce(block);
@@ -261,7 +261,7 @@ class AdtsDemuxerTest {
     class Damage {
         @Test
         @DisplayName("skips a leading ID3v2 tag and trailing ID3v1 and APE tags")
-        void tags() throws IOException, InterruptedException {
+        void tags() throws IOException, MediaException, InterruptedException {
             var aac = ffmpegAdts(2, 44100, 0.4);
             var expected = packets(aac);
             var tagged = new ByteArrayOutputStream();
@@ -303,7 +303,7 @@ class AdtsDemuxerTest {
 
         @Test
         @DisplayName("resynchronizes after garbage in the middle of the stream")
-        void garbage() throws IOException, InterruptedException {
+        void garbage() throws IOException, MediaException, InterruptedException {
             var original = frames(ffmpegAdts(2, 44100, 0.6));
             var stream = new ByteArrayOutputStream();
             stream.writeBytes(new byte[]{(byte) 0xFF, (byte) 0xF1, 1, 2, 3});
@@ -366,7 +366,7 @@ class AdtsDemuxerTest {
         }
     }
 
-    static List<ProbedPacket> probed(AdtsDemuxer demuxer) throws IOException, InterruptedException {
+    static List<ProbedPacket> probed(AdtsDemuxer demuxer) throws IOException, MediaException, InterruptedException {
         return AudioPipeline.packets(demuxer, 0).stream().map(ProbedPacket::of).toList();
     }
 
@@ -375,7 +375,7 @@ class AdtsDemuxerTest {
     class SinglePass {
         @Test
         @DisplayName("reads a source that is not in memory once, keeping the duration walk's packets")
-        void readsOnce() throws IOException, InterruptedException {
+        void readsOnce() throws IOException, MediaException, InterruptedException {
             var data = ffmpegAdts(2, 44100, 20);
             var source = new CountingSource(data);
             try (var counted = new AdtsDemuxer(source);
@@ -390,7 +390,7 @@ class AdtsDemuxerTest {
 
         @Test
         @DisplayName("continues from the first frame it did not keep when the budget runs out")
-        void budget() throws IOException, InterruptedException {
+        void budget() throws IOException, MediaException, InterruptedException {
             var data = ffmpegAdts(1, 48000, 10);
             for (var maxBytes : new long[]{1, 3000, 20_000, 70_000}) {
                 var limits = MediaLimits.builder().maxDimension(16_384).maxPixels(1 << 20).maxFrames(1_000_000)

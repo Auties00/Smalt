@@ -69,7 +69,8 @@ public final class TiffCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   MediaException.LimitExceeded, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncoderMetadata::recordsCoded);
         TiffEncoder.encode(prepared.picture(), EncoderMetadata.tiff(TiffEncoderOptions.defaults(), options, prepared),
                 sink);

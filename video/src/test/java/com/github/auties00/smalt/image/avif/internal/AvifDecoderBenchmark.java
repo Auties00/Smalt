@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.avif.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
@@ -50,12 +51,13 @@ public class AvifDecoderBenchmark {
     }
 
     @Benchmark
-    public Picture decode() throws IOException, InterruptedException {
+    public Picture decode() throws IOException, MediaException, InterruptedException {
         return AvifDecoder.decode(MediaSource.of(data)).picture();
     }
 
     @Benchmark
-    public Picture baseline() throws IOException, InterruptedException {
+    public Picture baseline() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, MediaException, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT);
         var plan = StillPlan.of(source, file, file.primaryItem(), MediaLimits.DEFAULT);
@@ -94,7 +96,7 @@ public class AvifDecoderBenchmark {
     private static Av1Picture decode(ItemDecoder decoder, MediaSource source,
                                                                                HeifFile file,
                                                                                com.github.auties00.smalt.internal.heif.HeifItem item)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         return decoder.decodeItem(item.property(HeifProperty.Av1Configuration.class),
                 file.readItem(source, item, MediaLimits.DEFAULT), 0, HeifProperty.LayerSelector.ALL_LAYERS);
     }

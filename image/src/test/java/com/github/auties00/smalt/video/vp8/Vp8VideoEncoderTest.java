@@ -253,7 +253,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("requestKeyframe makes the next frame a key frame")
-        void requested() {
+        void requested() throws MediaException.Unsupported, MediaException.LimitExceeded {
             var frames = RtTestVideo.synthesize(64, 64, 12);
             try (var encoder = config(64, 64, 100_000).encoder()) {
                 for (var i = 0; i < frames.size(); i++) {
@@ -349,7 +349,8 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("BT.601 limited-range 4:2:0 pictures, also with an unspecified matrix, are coded as given")
-        void passedThrough() {
+        void passedThrough() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var input = ImageOps.toYuv(tiles(), ChromaFormat.YUV420, ColorInfo.BT601_LIMITED);
             var unspecified = YuvPicture.allocate(128, 64, ChromaFormat.YUV420, false,
                     new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.LIMITED, ColorPrimaries.UNSPECIFIED,
@@ -371,9 +372,12 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("a stream of converted pictures codes as the same pictures converted beforehand")
-        void convertedStream() {
-            var bt709 = RtTestVideo.synthesize(128, 64, 6).stream()
-                    .map(frame -> ImageOps.toYuv(frame, ChromaFormat.YUV420, ColorInfo.BT709_LIMITED)).toList();
+        void convertedStream() throws MediaException.LimitExceeded, MediaException.Unsupported,
+                MediaException.CapacityExceeded {
+            var bt709 = new java.util.ArrayList<YuvPicture>();
+            for (var frame : RtTestVideo.synthesize(128, 64, 6)) {
+                bt709.add(ImageOps.toYuv(frame, ChromaFormat.YUV420, ColorInfo.BT709_LIMITED));
+            }
             var options = config(128, 64, 300_000).options();
             try (var converting = new Vp8Encoder(128, 64, options); var direct = new Vp8Encoder(128, 64, options)) {
                 for (var i = 0; i < bt709.size(); i++) {
@@ -677,7 +681,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("wrong sizes, decreasing timestamps, illegal reconfigurations and closed encoders are rejected")
-        void misuse() {
+        void misuse() throws MediaException.LimitExceeded {
             var frame = RtTestVideo.synthesize(64, 48, 1).getFirst();
             var encoder = config(64, 48, 100_000).encoder();
             assertThrows(IllegalArgumentException.class, () -> encoder.encodeFrame(
@@ -703,7 +707,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("missing, jittering and jumping timestamps still code every frame")
-        void timestamps() {
+        void timestamps() throws MediaException.LimitExceeded {
             var frames = RtTestVideo.synthesize(96, 64, 30);
             var random = new Random(7);
             try (var encoder = Vp8Setup.realtime(96, 64, new Rational(30, 1), 100_000).encoder()) {
@@ -781,7 +785,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("the widest and tallest pictures encode")
-        void extremeSizes() {
+        void extremeSizes() throws MediaException.LimitExceeded {
             for (var size : new int[][]{{16383, 2}, {2, 16383}}) {
                 var picture = YuvPicture.allocate(size[0], size[1], ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
                 Arrays.fill(picture.y(), (byte) 77);

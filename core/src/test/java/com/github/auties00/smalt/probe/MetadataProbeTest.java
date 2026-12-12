@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -43,7 +44,7 @@ class MetadataProbeTest {
 
     @Test
     @DisplayName("reads Ogg Vorbis comment chapters and pictures and keeps them out of the tags")
-    void oggComments() throws IOException, InterruptedException {
+    void oggComments() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
         var cover = Fixtures.read(Fixtures.testImage("png", 64, 48, List.of()));
         var source = Fixtures.read(Fixtures.tone("opus", 440, 48_000, 1, 3, List.of("-c:a", "libopus", "-f", "ogg")));
         var comments = new LinkedHashMap<String, String>();

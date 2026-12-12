@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.ScalarConversionKernel;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -171,7 +172,8 @@ class V4l2FrameLayoutTest {
 
     /** Decodes a contiguous R'G'B' frame to RGBA from the format definitions and converts it with ImageOps. */
     private static byte[][] rgbReference(V4l2PixelFormat format, byte[] frame, int width, int height, int stride,
-                                         boolean limited, ColorInfo color) {
+                                         boolean limited, ColorInfo color) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var outWidth = width & ~1;
         var outHeight = height & ~1;
         var rgba = RgbaPicture.allocate(outWidth, outHeight, false);
@@ -279,7 +281,7 @@ class V4l2FrameLayoutTest {
     @ParameterizedTest(name = "{0} {1}x{2} padding {3}")
     @MethodSource("yuvCases")
     @DisplayName("4:2:2, 4:4:4 and luma-only frames convert exactly like the reference")
-    void yuv(V4l2PixelFormat format, int width, int height, int padding) {
+    void yuv(V4l2PixelFormat format, int width, int height, int padding) throws CaptureException.Unsupported {
         var stride = tightStride(format, width) + padding;
         for (var kernel : kernels()) {
             var converter = new FrameConverter(format, width, height, padding == 0 ? 0 : stride, LIMITED_601, kernel);
@@ -295,7 +297,8 @@ class V4l2FrameLayoutTest {
     @ParameterizedTest(name = "{0} {1}x{2} padding {3} limited {4}")
     @MethodSource("rgbCases")
     @DisplayName("R'G'B' frames convert exactly like ImageOps of the decoded pixels")
-    void rgb(V4l2PixelFormat format, int width, int height, int padding, boolean limited) {
+    void rgb(V4l2PixelFormat format, int width, int height, int padding, boolean limited)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.Unsupported {
         var stride = tightStride(format, width) + padding;
         var input = new ColorInfo(MatrixCoefficients.BT601, limited ? ColorRange.LIMITED : ColorRange.FULL,
                 ColorPrimaries.BT709, TransferCharacteristics.SRGB);
@@ -316,7 +319,7 @@ class V4l2FrameLayoutTest {
 
     @Test
     @DisplayName("luma-only frames keep their most significant bits and clamp stray high bits")
-    void lumaBits() {
+    void lumaBits() throws CaptureException.Unsupported {
         var converter = new FrameConverter(V4l2PixelFormat.Y10, 2, 2, 0, LIMITED_601, new ScalarConversionKernel());
         var frame = new byte[]{(byte) 0xFF, 0x03, 0x00, 0x02, 0x04, 0x00, (byte) 0xFF, (byte) 0xFF};
         var picture = converter.convert(frame, frame.length);
@@ -346,7 +349,7 @@ class V4l2FrameLayoutTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = V4l2PixelFormat.class, names = {"YUV420M", "YVU420M", "NV12M", "NV21M", "NV16M", "NV61M", "YUV422M"})
     @DisplayName("multi-planar buffers with their own strides and data offsets convert like their contiguous twin")
-    void multiPlanar(V4l2PixelFormat format) {
+    void multiPlanar(V4l2PixelFormat format) throws CaptureException.Unsupported {
         var width = 46;
         var height = 30;
         var contiguous = twin(format);
@@ -391,7 +394,7 @@ class V4l2FrameLayoutTest {
 
     @Test
     @DisplayName("YVU422M swaps the chroma planes of YUV422M")
-    void yvu422m() {
+    void yvu422m() throws CaptureException.Unsupported {
         var width = 8;
         var height = 4;
         var strides = new int[]{8, 4, 4};
@@ -421,7 +424,7 @@ class V4l2FrameLayoutTest {
         }
 
         /** Returns the progressive frame of a contiguous format and its layout. */
-        private static V4l2FrameLayout progressive(V4l2PixelFormat format) {
+        private static V4l2FrameLayout progressive(V4l2PixelFormat format) throws CaptureException.Unsupported {
             return new V4l2FrameLayout(format, WIDTH, HEIGHT, V4l2.FIELD_NONE, 0);
         }
 
@@ -474,7 +477,7 @@ class V4l2FrameLayoutTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("formats")
         @DisplayName("sequential fields of either order are woven back into the progressive frame")
-        void sequential(V4l2PixelFormat format) {
+        void sequential(V4l2PixelFormat format) throws CaptureException.Unsupported {
             var layout = progressive(format);
             var frame = random(layout, format.ordinal());
             var expected = convert(layout, frame);
@@ -496,7 +499,7 @@ class V4l2FrameLayoutTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("formats")
         @DisplayName("alternating field buffers are woven into the progressive frame in either arrival order")
-        void alternate(V4l2PixelFormat format) {
+        void alternate(V4l2PixelFormat format) throws CaptureException.Unsupported {
             var layout = progressive(format);
             var frame = random(layout, 100 + format.ordinal());
             var expected = convert(layout, frame);
@@ -518,7 +521,7 @@ class V4l2FrameLayoutTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("formats")
         @DisplayName("a single top or bottom field is line-doubled to the frame height")
-        void single(V4l2PixelFormat format) {
+        void single(V4l2PixelFormat format) throws CaptureException.Unsupported {
             var layout = progressive(format);
             var frame = random(layout, 200 + format.ordinal());
             for (var parity = 0; parity < 2; parity++) {
@@ -535,7 +538,7 @@ class V4l2FrameLayoutTest {
 
         @Test
         @DisplayName("a JPEG buffer is copied from its data offset")
-        void jpegCopy() {
+        void jpegCopy() throws CaptureException.Unsupported {
             var layout = new V4l2FrameLayout(V4l2PixelFormat.MJPEG, 64, 48, V4l2.FIELD_NONE, 0);
             var bytes = new byte[100];
             new SplittableRandom(5).nextBytes(bytes);
@@ -547,7 +550,7 @@ class V4l2FrameLayoutTest {
 
         @Test
         @DisplayName("an unknown field order and a mismatched plane count raise Unsupported")
-        void invalid() {
+        void invalid() throws CaptureException.Unsupported {
             assertThrows(CaptureException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.YUYV, 64, 48, 10, 0));
             assertThrows(CaptureException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.NV12M, 64, 48, V4l2.FIELD_NONE, 0));
             assertThrows(CaptureException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.YUYV, 64, 1, V4l2.FIELD_NONE, 0));

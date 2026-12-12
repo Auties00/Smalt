@@ -3,6 +3,7 @@ package com.github.auties00.smalt.subtitle;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -65,7 +66,8 @@ class CaptionEncoderDifferentialTest {
     /**
      * Returns ten seconds of 29.97 Hz libx264 video, with the constructs of each frame in a caption SEI message.
      */
-    static Path video(List<Packet> captions, String name) throws IOException, InterruptedException {
+    static Path video(List<Packet> captions, String name) throws IOException, MediaException, MediaException.Malformed,
+            InterruptedException {
         var raw = ClosedCaptionDifferentialTest.directory().resolve("encoder-raw.mkv");
         Oracle.assumeEncoder("libx264");
         if (!Files.exists(raw)) {
@@ -119,7 +121,7 @@ class CaptionEncoderDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(CaptionEncoder.Style.class)
     @DisplayName("ffmpeg reads the CEA-608 captions carried in H.264 caption SEI messages")
-    void sei(CaptionEncoder.Style style) throws IOException, InterruptedException {
+    void sei(CaptionEncoder.Style style) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var packets = encode(Codec.CEA_708, style);
         var file = video(packets, "encoder-" + style + ".mkv");
@@ -141,7 +143,8 @@ class CaptionEncoderDifferentialTest {
 
     @Test
     @DisplayName("ffmpeg reads the CEA-608 captions of a QuickTime c608 track")
-    void quickTime() throws IOException, InterruptedException {
+    void quickTime() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var packets = encode(Codec.CEA_608, CaptionEncoder.Style.POP_ON);
         var output = MediaSink.memory();

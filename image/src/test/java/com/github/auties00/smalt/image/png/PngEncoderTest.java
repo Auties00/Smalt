@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
@@ -64,7 +65,7 @@ class PngEncoderTest {
         return picture;
     }
 
-    private static RgbaPicture decode(byte[] png) throws IOException, InterruptedException {
+    private static RgbaPicture decode(byte[] png) throws IOException, MediaException, InterruptedException {
         return (RgbaPicture) PngDecoder.decode(MediaSource.of(png), ImageDecoderOptions.defaults()).picture();
     }
 
@@ -72,7 +73,7 @@ class PngEncoderTest {
         return png[25];
     }
 
-    private static void assertRoundTrip(RgbaPicture source, byte[] png, String what) throws IOException,
+    private static void assertRoundTrip(RgbaPicture source, byte[] png, String what) throws IOException, MediaException,
             InterruptedException {
         RasterTesting.assertSameRgba(RasterTesting.tight(source), RasterTesting.tight(decode(png)), source.width(), what);
     }
@@ -88,21 +89,22 @@ class PngEncoderTest {
     class Selection {
         @Test
         @DisplayName("writes truecolor for opaque pictures with many colors")
-        void rgb() {
+        void rgb() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var png = PngEncoder.encode(photo(64, 64, false), PngEncoderOptions.defaults());
             assertEquals(2, colorType(png));
         }
 
         @Test
         @DisplayName("writes truecolor with alpha for translucent pictures with many colors")
-        void rgba() {
+        void rgba() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var png = PngEncoder.encode(photo(64, 64, true), PngEncoderOptions.defaults());
             assertEquals(6, colorType(png));
         }
 
         @Test
         @DisplayName("writes truecolor when alpha is declared but every pixel is opaque")
-        void declaredButOpaque() {
+        void declaredButOpaque() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = photo(64, 64, false);
             var declared = RgbaPicture.of(64, 64, 256, picture.pixels(), true);
             assertEquals(2, colorType(PngEncoder.encode(declared, PngEncoderOptions.defaults())));
@@ -111,7 +113,8 @@ class PngEncoderTest {
         @ParameterizedTest(name = "{0} colors")
         @CsvSource({"1, 1", "2, 1", "3, 2", "4, 2", "5, 4", "16, 4", "17, 8", "255, 8", "256, 8"})
         @DisplayName("writes a palette of the smallest bit depth for up to 256 colors")
-        void palette(int colors, int depth) throws IOException, InterruptedException {
+        void palette(int colors, int depth) throws IOException, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var picture = indexed(40, 30, colors, false);
             var png = PngEncoder.encode(picture, PngEncoderOptions.defaults());
             assertEquals(3, colorType(png));
@@ -121,13 +124,15 @@ class PngEncoderTest {
 
         @Test
         @DisplayName("writes truecolor for 257 colors")
-        void tooManyColors() {
+        void tooManyColors() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             assertEquals(2, colorType(PngEncoder.encode(indexed(40, 30, 257, false), PngEncoderOptions.defaults())));
         }
 
         @Test
         @DisplayName("puts translucent palette entries first so tRNS stays short")
-        void translucentPalette() throws IOException, InterruptedException {
+        void translucentPalette() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, MediaException, InterruptedException {
             var picture = indexed(20, 20, 6, false);
             var pixels = picture.pixels();
             var translucent = RgbaPicture.of(20, 20, 80, pixels.clone(), true);
@@ -144,14 +149,16 @@ class PngEncoderTest {
 
         @Test
         @DisplayName("prefers truecolor when the palette chunks outweigh the savings")
-        void tinyImage() {
+        void tinyImage() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = indexed(2, 2, 4, true);
             assertEquals(6, colorType(PngEncoder.encode(picture, PngEncoderOptions.defaults())));
         }
 
         @Test
         @DisplayName("ignores the alpha samples of a picture that declares no alpha")
-        void undeclaredAlpha() throws IOException, InterruptedException {
+        void undeclaredAlpha() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException, InterruptedException {
             var picture = photo(16, 16, true);
             var opaque = RgbaPicture.of(16, 16, 64, picture.pixels(), false);
             var png = PngEncoder.encode(opaque, PngEncoderOptions.defaults());
@@ -186,7 +193,8 @@ class PngEncoderTest {
         @ParameterizedTest(name = "{0} level {1}")
         @MethodSource("com.github.auties00.smalt.image.png.PngEncoderTest#filtersAndLevels")
         @DisplayName("returns the source pixels through this decoder and ffmpeg for opaque, alpha and palette pictures")
-        void exact(PngEncoderOptions.Filter filter, int level) throws IOException, InterruptedException {
+        void exact(PngEncoderOptions.Filter filter, int level) throws IOException, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
             var options = PngEncoderOptions.builder().compressionLevel(level).filter(filter).build();
             var pictures = List.of(photo(67, 45, false), photo(45, 67, true), indexed(71, 33, 200, true), indexed(33, 71, 12, false));
             for (var picture : pictures) {
@@ -201,7 +209,8 @@ class PngEncoderTest {
 
         @Test
         @DisplayName("handles 1x1 pictures, strided pictures and single rows and columns")
-        void edges() throws IOException, InterruptedException {
+        void edges() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, MediaException, InterruptedException {
             for (var size : new int[][]{{1, 1}, {1, 300}, {300, 1}, {3, 3}}) {
                 for (var alpha : new boolean[]{false, true}) {
                     var picture = photo(size[0], size[1], alpha);
@@ -229,7 +238,8 @@ class PngEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(PngEncoderOptions.Filter.class)
         @DisplayName("uses the requested filter on every scanline")
-        void filterBytes(PngEncoderOptions.Filter filter) {
+        void filterBytes(PngEncoderOptions.Filter filter) throws MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var picture = photo(20, 9, false);
             var png = PngEncoder.encode(picture, PngEncoderOptions.builder().compressionLevel(0).filter(filter).build());
             var idat = indexOf(png, "IDAT");
@@ -256,7 +266,8 @@ class PngEncoderTest {
 
     @Test
     @DisplayName("stays within 10% of ffmpeg's encoder with -pred mixed on a screenshot and a photo")
-    void sizeAgainstFfmpeg() throws IOException, InterruptedException {
+    void sizeAgainstFfmpeg() throws IOException, MediaException.Unsupported, MediaException,
+            MediaException.LimitExceeded, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         for (var source : List.of("testsrc2=size=640x360:rate=1", "mandelbrot=size=640x360:rate=1")) {
             var input = Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", source),
@@ -274,7 +285,7 @@ class PngEncoderTest {
 
     @Test
     @DisplayName("encodes a 16-megapixel picture within the time budget")
-    void large() throws IOException, InterruptedException {
+    void large() throws IOException, MediaException, InterruptedException {
         var picture = photo(4096, 4096, true);
         var png = assertTimeoutPreemptively(Duration.ofSeconds(60), () -> PngEncoder.encode(picture, PngEncoderOptions.builder().compressionLevel(1).filter(PngEncoderOptions.Filter.ADAPTIVE).build()));
         assertRoundTrip(picture, png, "large");

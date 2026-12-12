@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -95,7 +96,8 @@ class ImageIoBmpTest {
 
     @Test
     @DisplayName("the smalt-bmp reader reads every bitmap of an array; ImageIO.read keeps the JDK reader")
-    void reader() throws IOException, InterruptedException {
+    void reader() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var small = picture(9, 5, 1);
         var large = picture(20, 11, 2);
         var file = array(BmpEncoder.encode(small), BmpEncoder.encode(large));

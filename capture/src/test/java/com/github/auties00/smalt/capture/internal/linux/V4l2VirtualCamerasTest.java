@@ -115,7 +115,7 @@ class V4l2VirtualCamerasTest {
 
     @Test
     @DisplayName("YU12 output is set on the output buffer type and the frame interval announced")
-    void negotiate() {
+    void negotiate() throws CaptureException {
         var node = new FakeOutput();
         node.keptInterval = new int[]{1001, 30000};
         var format = V4l2VirtualCameraSession.negotiate(node, "/dev/video9", 320, 240, new Rational(60000, 2002));
@@ -129,7 +129,7 @@ class V4l2VirtualCamerasTest {
 
     @Test
     @DisplayName("a driver that keeps no frame interval still takes the frames at the requested rate")
-    void noFrameInterval() {
+    void noFrameInterval() throws CaptureException {
         var node = new FakeOutput();
         node.parmError = Posix.ENOTTY;
         var format = V4l2VirtualCameraSession.negotiate(node, "/dev/video9", 64, 48, new Rational(25, 1));
@@ -138,7 +138,7 @@ class V4l2VirtualCamerasTest {
 
     @Test
     @DisplayName("a driver row pitch wider than the picture lays the planes out at that pitch")
-    void paddedPitch() {
+    void paddedPitch() throws CaptureException {
         var node = new FakeOutput();
         node.bytesPerLine = 8;
         node.sizeImage = 0;

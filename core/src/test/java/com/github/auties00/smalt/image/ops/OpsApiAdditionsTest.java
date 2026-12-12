@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -86,7 +87,7 @@ class OpsApiAdditionsTest {
     class Crop {
         @Test
         @DisplayName("crops exactly as the coordinate overload")
-        void matchesCoordinates() {
+        void matchesCoordinates() throws MediaException.CapacityExceeded {
             var picture = Pictures.patternRgba(17, 11, true);
             var byRegion = (RgbaPicture) ImageOps.crop(picture, new Region(3, 2, 9, 5));
             var byCoordinates = (RgbaPicture) ImageOps.crop(picture, 3, 2, 9, 5);

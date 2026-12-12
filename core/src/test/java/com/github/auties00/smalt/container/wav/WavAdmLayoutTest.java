@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.AudioStreamDecoder;
@@ -47,7 +48,7 @@ class WavAdmLayoutTest {
                 "adm-hoa-order3-sn3d-chna.wav, 3, SN3D"})
         @DisplayName("read with the declared order and normalization, the channels in ACN order")
         void declared(String name, int order, Ambisonics.Normalization normalization) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             var bytes = Files.readAllBytes(SAMPLES.resolve(name));
             var expected = ChannelLayout.ofAmbisonics(Ambisonics.of(order, normalization));
             try (var demuxer = new WavDemuxer(MediaSource.of(bytes))) {
@@ -83,7 +84,7 @@ class WavAdmLayoutTest {
     class Built {
         @Test
         @DisplayName("an HOA pack's normalization applies to channel formats that name none")
-        void packNormalization() throws IOException, InterruptedException {
+        void packNormalization() throws IOException, MediaException, InterruptedException {
             var axml = axml("""
                     <audioPackFormat audioPackFormatID="AP_00041001" typeDefinition="HOA">
                       <normalization>N3D</normalization>
@@ -95,14 +96,14 @@ class WavAdmLayoutTest {
 
         @Test
         @DisplayName("a channel format without a normalization defaults to SN3D")
-        void defaultNormalization() throws IOException, InterruptedException {
+        void defaultNormalization() throws IOException, MediaException, InterruptedException {
             var layout = read(4, chna(4, "AP_00041001"), axml(hoaChannels(1, null)));
             assertEquals(ChannelLayout.ofAmbisonics(1), layout);
         }
 
         @Test
         @DisplayName("tracks in another order carry their components in that order")
-        void trackOrder() throws IOException, InterruptedException {
+        void trackOrder() throws IOException, MediaException, InterruptedException {
             var entries = new ArrayList<String[]>();
             int[] acn = {3, 1, 2, 0};
             for (var track = 1; track <= 4; track++) {
@@ -115,7 +116,7 @@ class WavAdmLayoutTest {
 
         @Test
         @DisplayName("common front left and right speakers become the head-locked pair beside the sound field")
-        void headLocked() throws IOException, InterruptedException {
+        void headLocked() throws IOException, MediaException, InterruptedException {
             var entries = new ArrayList<String[]>();
             for (var acn = 0; acn < 4; acn++) {
                 entries.add(new String[]{"AT_0004%04x_01".formatted(0x0001 + acn), "AP_00040001"});
@@ -129,7 +130,7 @@ class WavAdmLayoutTest {
 
         @Test
         @DisplayName("direct speakers defined in axml by their BS.2051 labels become the head-locked pair")
-        void headLockedInAxml() throws IOException, InterruptedException {
+        void headLockedInAxml() throws IOException, MediaException, InterruptedException {
             var axml = axml(hoaChannels(1, "SN3D") + """
                     <audioChannelFormat audioChannelFormatID="AC_00011001" typeDefinition="DirectSpeakers">
                       <audioBlockFormat audioBlockFormatID="AB_00011001_00000001">
@@ -158,7 +159,7 @@ class WavAdmLayoutTest {
 
         @Test
         @DisplayName("a chna entry may reference the channel format itself")
-        void channelFormatReference() throws IOException, InterruptedException {
+        void channelFormatReference() throws IOException, MediaException, InterruptedException {
             var entries = new ArrayList<String[]>();
             for (var acn = 0; acn < 4; acn++) {
                 entries.add(new String[]{"AC_0004%04x".formatted(0x0201 + acn), "AP_00040021"});
@@ -169,7 +170,7 @@ class WavAdmLayoutTest {
 
         @Test
         @DisplayName("metadata that is not a sound field of one normalization leaves the format's layout")
-        void rejected() throws IOException, InterruptedException {
+        void rejected() throws IOException, MediaException, InterruptedException {
             var plain = read(4, null, null);
             assertTrue(plain.ambisonics().isEmpty());
             var mixed = new ArrayList<String[]>();
@@ -204,14 +205,14 @@ class WavAdmLayoutTest {
 
         @Test
         @DisplayName("an axml chunk that is not XML falls back on the common definitions")
-        void malformedXml() throws IOException, InterruptedException {
+        void malformedXml() throws IOException, MediaException, InterruptedException {
             var layout = read(4, chna(4, "AP_00040001"), "<ebuCoreMain><unclosed>".getBytes(StandardCharsets.UTF_8));
             assertEquals(ChannelLayout.ofAmbisonics(1), layout);
         }
 
         @Test
         @DisplayName("truncated chna chunks leave the format's layout")
-        void truncated() throws IOException, InterruptedException {
+        void truncated() throws IOException, MediaException, InterruptedException {
             var whole = chna(4, "AP_00040001");
             for (var length = 0; length < whole.length; length += 7) {
                 var cut = java.util.Arrays.copyOf(whole, length);
@@ -224,7 +225,8 @@ class WavAdmLayoutTest {
     /**
      * Returns the layout a 16-bit PCM WAVE file with these ADM chunks reads with.
      */
-    private static ChannelLayout read(int channels, byte[] chna, byte[] axml) throws IOException, InterruptedException {
+    private static ChannelLayout read(int channels, byte[] chna, byte[] axml) throws IOException, MediaException,
+            InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(wav(channels, chna, axml)))) {
             return ((AudioTrack) demuxer.tracks().getFirst()).layout().orElseThrow();
         }

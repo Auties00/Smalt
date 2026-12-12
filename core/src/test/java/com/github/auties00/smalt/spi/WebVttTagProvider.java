@@ -43,7 +43,8 @@ public final class WebVttTagProvider implements ContainerProvider {
     }
 
     @Override
-    public MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    public MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var tags = MediaTags.builder();
         for (var line : text(source).split("\n")) {
             if (line.startsWith(PREFIX)) {
@@ -61,7 +62,7 @@ public final class WebVttTagProvider implements ContainerProvider {
 
     @Override
     public TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, InterruptedException {
         var text = text(source);
         var signatureEnd = text.indexOf('\n');
         if (signatureEnd < 0) {

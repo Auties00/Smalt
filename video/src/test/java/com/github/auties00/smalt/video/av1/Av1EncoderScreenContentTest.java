@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -208,7 +209,7 @@ class Av1EncoderScreenContentTest {
 
     @Test
     @DisplayName("keeps the screen content setting of a running predicted encoder")
-    void reconfigure() {
+    void reconfigure() throws MediaException.LimitExceeded {
         var realtime = options(Av1EncoderUsage.REALTIME, Av1ScreenContent.ALWAYS);
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, realtime)) {
             assertThrows(IllegalArgumentException.class,

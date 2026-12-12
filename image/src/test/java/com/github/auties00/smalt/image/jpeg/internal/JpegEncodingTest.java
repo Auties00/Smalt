@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChromaFormat;
@@ -125,7 +126,8 @@ class JpegEncodingTest {
         @ParameterizedTest(name = "{0}x{1} {2} optimize={3} restart={4}")
         @MethodSource("baselineFrames")
         @DisplayName("writes the baseline writer's bytes for RGB and planar input")
-        void equalsBaselineWriter(int width, int height, ChromaFormat format, boolean optimize, int restart) {
+        void equalsBaselineWriter(int width, int height, ChromaFormat format, boolean optimize, int restart)
+                throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var options = JpegEncoderOptions.builder().quality(83).chromaQuality(61).chromaFormat(format)
                     .optimizeHuffman(optimize).restartInterval(restart).build();
             for (var picture : List.<Picture>of(rgba(width, height, width * 31L + height), yuv(width, height,
@@ -137,7 +139,7 @@ class JpegEncodingTest {
 
         @Test
         @DisplayName("narrows 16-bit pictures to 8 bits as the baseline writer does")
-        void sixteenBit() {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var options = JpegEncoderOptions.ofQuality(90);
             var picture = rgba16(45, 31, 3);
             assertArrayEquals(JpegEncoding.encode(picture, options, true), JpegEncoding.encode(picture, options, false));
@@ -246,7 +248,8 @@ class JpegEncodingTest {
         @ParameterizedTest(name = "{0} {2}")
         @MethodSource("frames")
         @DisplayName("decode to exactly the coded samples")
-        void exact(String name, Picture picture, JpegEncoderOptions options) throws IOException, InterruptedException {
+        void exact(String name, Picture picture, JpegEncoderOptions options) throws IOException,
+                MediaException.Unsupported, MediaException, InterruptedException {
             var jpeg = JpegEncoding.encode(picture, options);
             assertEquals(options.arithmetic() ? 0xCB : 0xC3, sofMarker(jpeg), name);
             // each arithmetic scan states its DC conditioning; a Huffman scan carries a DHT instead
@@ -446,7 +449,7 @@ class JpegEncodingTest {
 
     @Test
     @DisplayName("encodes random combinations of settings and pictures into files the decoder reads back")
-    void randomSettings() throws IOException, InterruptedException {
+    void randomSettings() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
         var random = new Random(20261022);
         var spaces = ColorSpace.values();
         for (var round = 0; round < 400; round++) {
@@ -524,7 +527,7 @@ class JpegEncodingTest {
 
     @Test
     @DisplayName("names the frame process in the SOF marker")
-    void processMarkers() {
+    void processMarkers() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = rgba(40, 20, 1);
         var cases = new Object[][]{
                 {JpegEncoderOptions.defaults(), 0xC0},

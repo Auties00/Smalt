@@ -14,6 +14,7 @@ import com.github.auties00.smalt.audio.opus.internal.OpusStreamDecoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.jpeg.JpegDecoder;
 import com.github.auties00.smalt.image.jpeg.JpegEncoder;
@@ -167,7 +168,8 @@ public class ColdStartBenchmark {
     }
 
     // The lib's image send path: the main image and its thumbnail.
-    private static int jpegSend(byte[] jpeg) throws IOException, InterruptedException {
+    private static int jpegSend(byte[] jpeg) throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         var info = JpegDecoder.probe(MediaSource.of(jpeg));
         var hint = ImageDecoderOptions.builder().minSize(1200, 1200 * info.height() / info.width()).build();
         var decoded = JpegDecoder.decode(MediaSource.of(jpeg), hint).picture();

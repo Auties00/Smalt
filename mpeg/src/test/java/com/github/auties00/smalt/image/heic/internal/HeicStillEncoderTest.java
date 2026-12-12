@@ -48,7 +48,7 @@ class HeicStillEncoderTest {
 
     @Test
     @DisplayName("a grid is rejected when it exceeds 256 images per side or the file's 65535 items")
-    void gridFits() {
+    void gridFits() throws MediaException.CapacityExceeded {
         HeicStillEncoder.checkGrid(256, 255, false);
         HeicStillEncoder.checkGrid(255, 128, true);
         assertThrows(MediaException.CapacityExceeded.class, () -> HeicStillEncoder.checkGrid(257, 1, false));

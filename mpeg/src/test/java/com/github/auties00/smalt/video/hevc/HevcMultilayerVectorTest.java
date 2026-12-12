@@ -307,7 +307,9 @@ class HevcMultilayerVectorTest {
     class InMp4 {
         /** Muxes a multi-layer stream to MP4: the parameter sets of every layer in the configuration, one sample per
          * access unit. */
-        static byte[] mp4(byte[] stream, int width, int height) throws IOException, InterruptedException {
+        static byte[] mp4(byte[] stream, int width, int height) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                InterruptedException {
             var sets = new ArrayList<byte[]>();
             var units = new ArrayList<List<byte[]>>();
             var current = new ArrayList<byte[]>();

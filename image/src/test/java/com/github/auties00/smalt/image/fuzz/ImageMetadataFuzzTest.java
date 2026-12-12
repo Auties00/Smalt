@@ -69,7 +69,8 @@ class ImageMetadataFuzzTest {
             + "xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/></x:xmpmeta>").getBytes(StandardCharsets.UTF_8);
 
     /** The C2PA manifest store the metadata target embeds. */
-    private static final C2paManifestStore C2PA_STORE = C2paManifestStore.parse(MetadataSeeds.c2paStore("fuzz"));
+    private static final C2paManifestStore C2PA_STORE = Throwing.initialized(
+            () -> C2paManifestStore.parse(MetadataSeeds.c2paStore("fuzz")));
 
     /** The ICC profile the WebP target stores. */
     private static final byte[] WEBP_ICC = ColorProfile.srgb().toByteArray();
@@ -183,9 +184,9 @@ class ImageMetadataFuzzTest {
         container(run, data, "without ICC", WebpContainer::removeIccProfile, WebpContainer::iccProfile, null);
     }
 
-    private static void container(FuzzRun run, byte[] data, String name, UnaryOperator<byte[]> edit,
-                                  Function<byte[], Optional<byte[]>> read, byte[] expected) throws Exception {
-        run.value(name, () -> edit.apply(data)).ifPresent(file -> {
+    private static void container(FuzzRun run, byte[] data, String name, Throwing.UnaryOperator<byte[]> edit,
+                                  Throwing.Function<byte[], Optional<byte[]>> read, byte[] expected) throws Exception {
+        Throwing.ifPresent(run.value(name, () -> edit.apply(data)), file -> {
             var stored = read.apply(file);
             if (expected == null ? stored.isPresent() : !Arrays.equals(stored.orElse(null), expected)) {
                 throw new AssertionError(name + " stored " + stored.map(Arrays::toString));
@@ -201,7 +202,7 @@ class ImageMetadataFuzzTest {
 
     // the payloads of the chunks of one type in file order; a metadata edit copies the image chunks unchanged, but
     // may move a chunk of one type past another to the order the specification gives
-    private static Object[] chunks(byte[] file, String type) {
+    private static Object[] chunks(byte[] file, String type) throws MediaException {
         var payloads = new ArrayList<byte[]>();
         for (var chunk : WebpContainer.parse(file)) {
             if (chunk.fourCc().equals(type)) {
@@ -261,7 +262,7 @@ class ImageMetadataFuzzTest {
      * {@return whether every image the Multi-Picture Format index of a JPEG file lists, if it has one, starts with an
      * SOI marker and ends inside the file}
      */
-    private static boolean indexInside(byte[] jpeg) {
+    private static boolean indexInside(byte[] jpeg) throws MediaException.Malformed {
         for (var segment : JpegContainer.headers(jpeg, 0, jpeg.length)) {
             if (segment.marker() != 0xE2 || !segment.startsWith(jpeg, JpegContainer.MPF_ID)) {
                 continue;

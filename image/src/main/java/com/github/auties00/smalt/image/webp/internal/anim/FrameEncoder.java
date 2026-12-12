@@ -157,8 +157,7 @@ public final class FrameEncoder {
      * @return the picture, with an alpha plane when some pixel is not opaque
      */
     public static YuvPicture prepareLossy(byte[] rgba, int stride, int width, int height, boolean useAlpha,
-                                          boolean exact, MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+                                          boolean exact, MediaLimits limits) throws MediaException.LimitExceeded {
         return prepareLossy(rgba, stride, width, height, useAlpha, exact, false, 0, limits);
     }
 
@@ -181,7 +180,7 @@ public final class FrameEncoder {
      */
     public static YuvPicture prepareLossy(byte[] rgba, int stride, int width, int height, boolean useAlpha,
                                           boolean exact, boolean sharpYuv, float dithering, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded {
         var yuv = sharpYuv ? SharpYuv.fromRgba(rgba, stride, width, height, useAlpha, limits)
                 : YuvConverter.fromRgbaDithered(rgba, stride, width, height, useAlpha, dithering, limits);
         if (!exact) {

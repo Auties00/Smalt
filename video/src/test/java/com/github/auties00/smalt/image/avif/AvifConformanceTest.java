@@ -94,7 +94,8 @@ class AvifConformanceTest {
             "Netflix/avis/Chimera-AV1-10bit-480x270.avif, 480, 270, YUV420, 10, false, NORMAL",
     })
     void summary(String path, int width, int height, ChromaFormat format, int depth, boolean alpha,
-                 Orientation orientation) throws IOException, InterruptedException {
+                 Orientation orientation) throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         var data = AvifVectors.read(path);
         var info = Images.probe(MediaSource.of(data));
         assertEquals(width, info.width());
@@ -167,7 +168,7 @@ class AvifConformanceTest {
             "Apple/edge_case_testing/unknown_properties/unknown_nonessential_property.avif",
             "Apple/edge_case_testing/non_compliant/truncated_elementary_stream.avif",
     })
-    void matchesFfmpeg(String path) throws IOException, InterruptedException {
+    void matchesFfmpeg(String path) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = AvifVectors.read(path);
         var expected = AvifReference.primary(data);
@@ -183,7 +184,7 @@ class AvifConformanceTest {
         @ValueSource(strings = {"kimono.avif", "kimono.rotate90.avif", "kimono.rotate270.avif",
                 "kimono.mirror-horizontal.avif", "kimono.mirror-vertical.avif",
                 "kimono.mirror-vertical.rotate270.avif"})
-        void upright(String name) throws IOException, InterruptedException {
+        void upright(String name) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var reference = Oracle.decodeVideo(AvifVectors.path(LINK_U + "kimono.png"), "rgba", 1);
             assertDisplays(name, 722, 1024, reference);
@@ -192,14 +193,14 @@ class AvifConformanceTest {
         @ParameterizedTest(name = "{0}")
         @DisplayName("display the documented crop")
         @ValueSource(strings = {"kimono.crop.avif", "kimono.mirror-vertical.rotate270.crop.avif"})
-        void cropped(String name) throws IOException, InterruptedException {
+        void cropped(String name) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var reference = Oracle.decodeVideo(AvifVectors.path(LINK_U + "kimono.crop.png"), "rgba", 1);
             assertDisplays(name, 385, 330, reference);
         }
 
         private void assertDisplays(String name, int width, int height, byte[] reference) throws IOException,
-                InterruptedException {
+                MediaException, MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
             var image = AvifDecoder.decode(MediaSource.of(AvifVectors.read(LINK_U + name)));
             var shown = ImageOps.toRgba(ImageOps.orient(image.picture(), image.orientation()));
             assertEquals(width, shown.width());
@@ -212,7 +213,7 @@ class AvifConformanceTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("reproduce the Netflix lossless originals exactly (identity matrix, 4:4:4)")
     @ValueSource(strings = {"sdr_cosmos01000_cicp1-13-0_lossless", "sdr_cosmos07296_cicp1-13-0_lossless"})
-    void lossless(String name) throws IOException, InterruptedException {
+    void lossless(String name) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var image = AvifDecoder.decode(MediaSource.of(AvifVectors.read("Netflix/avif/" + name + ".avif")));
         var picture = assertInstanceOf(YuvPicture.class, image.picture());
@@ -239,7 +240,8 @@ class AvifConformanceTest {
             "fruits_2layer_thumbsize, fruits_2layer_thumbsize_layer1",
             "abandoned_filmgrain, abandoned_filmgrain_layer1",
     })
-    void layers(String name, String reference) throws IOException, InterruptedException {
+    void layers(String name, String reference) throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var image = AvifDecoder.decode(MediaSource.of(AvifVectors.read("Xiph/" + name + ".avif")));
         var rgba = ImageOps.toRgba(image.picture());
@@ -250,7 +252,7 @@ class AvifConformanceTest {
 
     @Test
     @DisplayName("select the base layer with lsel or a1op exactly as decoding the base layer alone")
-    void layerSelection() throws IOException, InterruptedException {
+    void layerSelection() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = AvifVectors.read("Apple/multilayer_examples/animals_00_multilayer_a1lx.avif");
         var source = MediaSource.of(data);
@@ -276,7 +278,7 @@ class AvifConformanceTest {
 
     @Test
     @DisplayName("return the EXIF of the Microsoft set and keep HDR metadata")
-    void metadata() throws IOException, InterruptedException {
+    void metadata() throws IOException, MediaException, InterruptedException {
         var image = AvifDecoder.decode(MediaSource.of(AvifVectors.read("Microsoft/Chimera_10bit_cropped_to_1920x1008_with_HDR_metadata.avif")),
                 ImageDecoderOptions.builder().highBitDepth(true).build());
         var exif = image.exif().orElseThrow();
@@ -293,7 +295,7 @@ class AvifConformanceTest {
     class Sequences {
         @Test
         @DisplayName("play every frame of the color and alpha tracks with their timing")
-        void alphaVideo() throws IOException, InterruptedException {
+        void alphaVideo() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = AvifVectors.path("Netflix/avis/alpha_video.avif");
             var data = AvifVectors.read("Netflix/avis/alpha_video.avif");
@@ -338,7 +340,7 @@ class AvifConformanceTest {
 
         @Test
         @DisplayName("decode the 10-bit sequence frame by frame like ffmpeg")
-        void tenBit() throws IOException, InterruptedException {
+        void tenBit() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = AvifVectors.path("Netflix/avis/Chimera-AV1-10bit-480x270.avif");
             var data = AvifVectors.read("Netflix/avis/Chimera-AV1-10bit-480x270.avif");
@@ -361,7 +363,7 @@ class AvifConformanceTest {
             }
         }
 
-        private static ColorInfo colorOf(byte[] data) throws IOException, InterruptedException {
+        private static ColorInfo colorOf(byte[] data) throws IOException, MediaException, InterruptedException {
             return ((YuvPicture) AvifDecoder.decode(MediaSource.of(data)).picture()).color();
         }
     }
@@ -403,7 +405,7 @@ class AvifConformanceTest {
             "heif-libheif-meta_size_zero.avif", "libavif-abc_color_irot_alpha_irot.avif",
             "libavif-abc_color_irot_alpha_NOirot.avif", "libavif-white_1x1.avif"})
     @DisplayName("decode the libheif and libavif edge cases as ffmpeg decodes their items")
-    void edgeCases(String vector) throws IOException, InterruptedException {
+    void edgeCases(String vector) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         var expected = AvifReference.primary(data);
@@ -444,7 +446,7 @@ class AvifConformanceTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"heif-libheif-simple_osm_tile_alpha.avif", "heif-libheif-simple_osm_tile_meta.avif"})
     @DisplayName("decode libheif's mini box files as ffmpeg decodes their items")
-    void miniBox(String vector) throws IOException, InterruptedException {
+    void miniBox(String vector) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         var info = Images.probe(MediaSource.of(data));
@@ -466,7 +468,7 @@ class AvifConformanceTest {
 
     @Test
     @DisplayName("decode a mini box whose size field is 0 (to the end of the file) like the same box with its size")
-    void miniBoxSizeZero() throws IOException, InterruptedException {
+    void miniBoxSizeZero() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         // mini_size_zero.avif is simple_osm_tile_alpha.avif with the mini box's size field set to 0 (ISO/IEC 14496-12
         // 4.2: the box extends to the end of the file); every other byte is the same
         var sized = com.github.auties00.smalt.testkit.Fixtures.read(
@@ -484,7 +486,7 @@ class AvifConformanceTest {
 
     @Test
     @DisplayName("reproduce the Netflix 10-bit PQ lossless original exactly (identity matrix, 4:4:4)")
-    void losslessHdr() throws IOException, InterruptedException {
+    void losslessHdr() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var name = "avif-Netflix-avif-hdr_cosmos01000_cicp9-16-0_lossless";
         var image = AvifDecoder.decode(MediaSource.of(com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(name + ".avif"))),
@@ -522,7 +524,8 @@ class AvifConformanceTest {
             "abandoned_filmgrain, 0, abandoned_filmgrain_layer0",
     })
     @DisplayName("show every layer a layer selector picks as the Xiph reference of that layer")
-    void everyLayer(String name, int layer, String reference) throws IOException, InterruptedException {
+    void everyLayer(String name, int layer, String reference) throws IOException, MediaException.Malformed,
+            MediaException, MediaException.Unsupported, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = AvifVectors.read("Xiph/" + name + ".avif");
         var source = MediaSource.of(data);

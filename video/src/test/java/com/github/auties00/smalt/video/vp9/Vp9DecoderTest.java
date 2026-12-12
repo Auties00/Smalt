@@ -49,7 +49,7 @@ class Vp9DecoderTest {
                 .build();
     }
 
-    static List<byte[]> packets(String name) throws IOException, InterruptedException {
+    static List<byte[]> packets(String name) throws IOException, MediaException, InterruptedException {
         return Vp9Vectors.packets(name, Files.readAllBytes(Vp9Vectors.stream(name)));
     }
 
@@ -229,7 +229,7 @@ class Vp9DecoderTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"vp91-2-04-yuv440.webm, 8", "vp93-2-20-10bit-yuv440.webm, 10"})
     @DisplayName("probing a 4:4:0 stream reports the 4:4:0 chroma format")
-    void yuv440Probe(String name, int depth) throws IOException, InterruptedException {
+    void yuv440Probe(String name, int depth) throws IOException, MediaException, InterruptedException {
         var info = com.github.auties00.smalt.Media.probe(com.github.auties00.smalt.io.MediaSource.of(
                 Files.readAllBytes(Vp9Vectors.stream(name))));
         var video = info.videoStreams().getFirst();

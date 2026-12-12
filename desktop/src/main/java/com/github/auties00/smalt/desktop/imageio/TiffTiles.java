@@ -156,7 +156,7 @@ final class TiffTiles {
                 }
                 next = value(buffer, 0, offsetSize, little);
             }
-        } catch (MediaException | EOFException exception) {
+        } catch (EOFException exception) {
             // an unreadable tail ends the walk; what was read is kept
         }
         return result;

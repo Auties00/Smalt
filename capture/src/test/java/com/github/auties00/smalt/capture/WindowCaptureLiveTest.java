@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.capture;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Platform;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.Skip;
@@ -46,7 +48,7 @@ class WindowCaptureLiveTest {
     private static final int HEIGHT = 240;
 
     @BeforeEach
-    void requireDisplay() {
+    void requireDisplay() throws CaptureException {
         Skip.unless(Platform.current() != Platform.UNSUPPORTED, "platform:unsupported", "no capture backend on this system");
         if (Platform.current() == Platform.MACOS) {
             Skip.unless(Boolean.parseBoolean(Skip.setting("smalt.capture.live", "SMALT_CAPTURE_LIVE")), "opt-in:capture-live",
@@ -231,7 +233,7 @@ class WindowCaptureLiveTest {
 
     @Test
     @DisplayName("a device listener can be added and removed on the real backend")
-    void listener() throws InterruptedException {
+    void listener() throws CaptureException, InterruptedException {
         var events = new LinkedBlockingQueue<VideoDeviceEvent>();
         VideoDeviceListener listener = events::add;
         VideoDevices.addListener(listener);
@@ -255,7 +257,7 @@ class WindowCaptureLiveTest {
      * Captures a few frames and returns the last one in RGBA.
      */
     private static RgbaPicture grab(CaptureDevice device, ScreenCaptureOptions options)
-            throws InterruptedException {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException, InterruptedException {
         try (var session = device instanceof CaptureDevice.Screen screen ? VideoDevices.openCapture(screen, options)
                 : VideoDevices.openCapture((CaptureDevice.Window) device, options)) {
             VideoCaptureSession.Frame frame = null;
@@ -290,7 +292,8 @@ class WindowCaptureLiveTest {
      * @param second the points of the second color
      */
     private static void awaitColors(VideoCaptureSession session, double[][] first, int firstColor, double[][] second,
-                                    int secondColor) throws InterruptedException {
+                                    int secondColor) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            CaptureException, InterruptedException {
         var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         String last = "no frame";
         while (System.nanoTime() < deadline) {

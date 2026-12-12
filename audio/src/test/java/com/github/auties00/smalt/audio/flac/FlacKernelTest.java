@@ -137,7 +137,7 @@ class FlacKernelTest {
     class BitReader {
         @Test
         @DisplayName("reads signed values up to 33 bits and unary codes of any length")
-        void reads() {
+        void reads() throws MediaException.Malformed {
             var writer = new MsbBitWriter();
             writer.writeLong(-(1L << 32), 33);
             writer.writeLong((1L << 32) - 1, 33);
@@ -169,7 +169,7 @@ class FlacKernelTest {
 
         @Test
         @DisplayName("Rice decoding matches a bitwise encoder for random parameters and offsets")
-        void rice() {
+        void rice() throws MediaException.Malformed {
             var random = new SplittableRandom(99);
             for (var trial = 0; trial < 200; trial++) {
                 var parameter = random.nextInt(31);

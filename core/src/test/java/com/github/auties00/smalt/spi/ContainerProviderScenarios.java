@@ -157,7 +157,7 @@ public final class ContainerProviderScenarios {
     }
 
     /** {@return the concatenated data of the packets a demuxer reads} */
-    static byte[] payload(Demuxer demuxer) throws IOException, InterruptedException {
+    static byte[] payload(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
         var out = new ByteArrayOutputStream();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             out.writeBytes(packet.data());
@@ -187,7 +187,8 @@ public final class ContainerProviderScenarios {
     }
 
     /** {@return a WAV file of the toy audio, written by core} */
-    static byte[] wavFile() throws IOException, InterruptedException {
+    static byte[] wavFile() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink)) {
             muxer.addTrack(audioTrack());
@@ -213,7 +214,7 @@ public final class ContainerProviderScenarios {
         assertTrue(Containers.detectName(MediaSource.of(unknown)).isEmpty());
     }
 
-    private static void detectAfterId3() throws IOException, InterruptedException {
+    private static void detectAfterId3() throws IOException, MediaException, InterruptedException {
         var file = audioFile();
         var tagged = new byte[300 + 10 + file.length];
         System.arraycopy(id3(300), 0, tagged, 0, 310);
@@ -231,7 +232,7 @@ public final class ContainerProviderScenarios {
                 "fLaC".getBytes(StandardCharsets.US_ASCII), new byte[64]))).orElseThrow());
     }
 
-    private static void precedence() throws IOException, InterruptedException {
+    private static void precedence() throws IOException, MediaException, InterruptedException {
         // the RIFF-claiming provider sees no WAV file: core recognizes it by its magic number first
         var wav = MediaSource.of(wavFile());
         assertEquals(ContainerFormat.WAV, Containers.detect(wav).orElseThrow());
@@ -263,7 +264,7 @@ public final class ContainerProviderScenarios {
         assertNotEquals(java.util.Optional.of("riff-claimer"), Containers.detectName(MediaSource.of(small)));
     }
 
-    private static void demux() throws IOException, InterruptedException {
+    private static void demux() throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(audioFile()))) {
             assertEquals(ContainerFormat.OTHER, demuxer.format());
             assertEquals("toy", demuxer.formatName());
@@ -304,7 +305,7 @@ public final class ContainerProviderScenarios {
         assertEquals(ContainerFormat.OTHER, absent.format());
     }
 
-    private static void malformed() throws IOException, InterruptedException {
+    private static void malformed() throws IOException, MediaException, InterruptedException {
         var file = audioFile();
         var truncated = Arrays.copyOf(file, file.length - 7);
         assertThrows(MediaException.Malformed.class, () -> Containers.openDemuxer(MediaSource.of(truncated)));
@@ -319,7 +320,8 @@ public final class ContainerProviderScenarios {
         assertTrue(failure.getMessage().contains("overcopy"), failure.getMessage());
     }
 
-    private static void mux() throws IOException, InterruptedException {
+    private static void mux() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
+            InterruptedException {
         assertTrue(Containers.isMuxable("toy", Codec.PCM_S16LE));
         assertFalse(Containers.isMuxable("toy", Codec.OPUS));
         assertFalse(Containers.isMuxable(ContainerFormat.OTHER, Codec.PCM_S16LE));
@@ -352,7 +354,7 @@ public final class ContainerProviderScenarios {
         assertArrayEquals(sink.toByteArray(), remuxed.toByteArray());
     }
 
-    private static void probe() throws IOException, InterruptedException {
+    private static void probe() throws IOException, MediaException, InterruptedException {
         var info = Media.probe(MediaSource.of(audioFile()));
         assertEquals(ContainerFormat.OTHER, info.container().orElseThrow());
         assertEquals("toy", info.containerName().orElseThrow());
@@ -371,7 +373,7 @@ public final class ContainerProviderScenarios {
         assertEquals("wav", wav.containerName().orElseThrow());
     }
 
-    private static void audioReader() throws IOException, InterruptedException {
+    private static void audioReader() throws IOException, MediaException, InterruptedException {
         var options = AudioReaderOptions.builder().sampleFormat(SampleFormat.INTEGER).build();
         try (var reader = AudioReader.open(MediaSource.of(audioFile()), options)) {
             assertEquals(ContainerFormat.OTHER, reader.format());
@@ -423,7 +425,7 @@ public final class ContainerProviderScenarios {
     }
 
     /** {@return the interleaved integer samples an audio reader decodes from a file} */
-    private static int[] samples(byte[] file) throws IOException, InterruptedException {
+    private static int[] samples(byte[] file) throws IOException, MediaException, InterruptedException {
         var options = AudioReaderOptions.builder().sampleFormat(SampleFormat.INTEGER).build();
         var count = 0;
         var all = new int[FRAMES * PACKETS * 2];
@@ -520,7 +522,8 @@ public final class ContainerProviderScenarios {
                 ContainerFormat.OTHER, MediaSink.memory()));
     }
 
-    private static void namedFormat() throws IOException, InterruptedException {
+    private static void namedFormat() throws IOException, MediaException, MediaException.Unsupported,
+            InterruptedException {
         var file = webVttFile();
         assertTrue(TagEditor.isSupported(ContainerFormat.WEBVTT));
         assertTrue(TagEditor.isSupported("webvtt"));
@@ -557,7 +560,9 @@ public final class ContainerProviderScenarios {
                 .getBytes(StandardCharsets.UTF_8);
     }
 
-    private static void invalid(String provider) throws IOException, InterruptedException {
+    private static void invalid(String provider) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var text = MediaSource.of("1\n00:00:01,000 --> 00:00:02,000\nHello\n".getBytes(StandardCharsets.UTF_8));
         var failure = assertThrows(ServiceConfigurationError.class, () -> Containers.detect(text));
         assertTrue(failure.getMessage().contains(provider), failure.getMessage());

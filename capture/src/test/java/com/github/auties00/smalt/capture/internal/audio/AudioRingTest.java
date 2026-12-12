@@ -43,7 +43,7 @@ class AudioRingTest {
     class Capture {
         @Test
         @DisplayName("keeps frames in order across the wrap-around")
-        void wrap() throws InterruptedException {
+        void wrap() throws CaptureException, InterruptedException {
             var ring = new AudioRing(2, 10);
             var out = new float[14];
             for (var round = 0; round < 5; round++) {
@@ -57,7 +57,7 @@ class AudioRingTest {
 
         @Test
         @DisplayName("drops the oldest frames when full and counts them")
-        void overflow() throws InterruptedException {
+        void overflow() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 8);
             assertEquals(0, ring.append(ramp(0, 6, 1), 0, 6));
             assertEquals(4, ring.append(ramp(6, 6, 1), 0, 6));
@@ -69,7 +69,7 @@ class AudioRingTest {
 
         @Test
         @DisplayName("keeps only the newest frames of a block larger than the ring")
-        void hugeAppend() throws InterruptedException {
+        void hugeAppend() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 4);
             ring.append(ramp(0, 2, 1), 0, 2);
             assertEquals(2 + 6, ring.append(ramp(2, 10, 1), 0, 10));
@@ -81,7 +81,7 @@ class AudioRingTest {
 
         @Test
         @DisplayName("serves a read longer than the ring in parts as frames arrive")
-        void longRead() throws InterruptedException {
+        void longRead() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 8);
             var producer = Thread.ofPlatform().start(() -> {
                 for (var i = 0; i < 10; i++) {
@@ -142,7 +142,7 @@ class AudioRingTest {
 
         @Test
         @DisplayName("delivers the frames queued before a failure, then the failure once, then the end")
-        void failure() throws InterruptedException {
+        void failure() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 16);
             ring.append(ramp(0, 3, 1), 0, 3);
             var exception = deviceGone();
@@ -157,7 +157,7 @@ class AudioRingTest {
 
         @Test
         @DisplayName("returns the end at once after a close, even with frames queued")
-        void close() throws InterruptedException {
+        void close() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 16);
             ring.append(ramp(0, 3, 1), 0, 3);
             var result = new AtomicInteger(Integer.MIN_VALUE);
@@ -181,7 +181,7 @@ class AudioRingTest {
     class Playback {
         @Test
         @DisplayName("polls what is queued without blocking")
-        void poll() throws InterruptedException {
+        void poll() throws CaptureException, InterruptedException {
             var ring = new AudioRing(2, 8);
             assertEquals(0, ring.poll(new float[4], 0, 2));
             assertEquals(3, ring.write(ramp(0, 3, 2), 0, 3));
@@ -215,7 +215,7 @@ class AudioRingTest {
 
         @Test
         @DisplayName("returns a partial write when closed, and throws a device failure once")
-        void endings() throws InterruptedException {
+        void endings() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 4);
             var written = new AtomicInteger();
             var writer = Thread.ofPlatform().start(() -> {
@@ -241,7 +241,7 @@ class AudioRingTest {
 
         @Test
         @DisplayName("waits for the queue to drain")
-        void awaitEmpty() throws InterruptedException {
+        void awaitEmpty() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 8);
             ring.write(ramp(0, 6, 1), 0, 6);
             var consumer = Thread.ofPlatform().start(() -> {

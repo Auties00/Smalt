@@ -76,7 +76,8 @@ class HlsLiveTest {
      * Packages the clip played five times over, about ten seconds, in half-second segments, recording every file and
      * playlist version.
      */
-    private static Recording record(PackagingOptions options) throws IOException, InterruptedException {
+    private static Recording record(PackagingOptions options) throws IOException, MediaException,
+            MediaException.Malformed, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var versions = new LinkedHashMap<String, List<String>>();
         PackageOutput output = name -> new MediaSink() {
@@ -204,7 +205,12 @@ class HlsLiveTest {
 
         /** Returns whether a playlist version holds a segment, or a part of it. */
         private static boolean holds(String playlist, long sequence, int part) {
-            var parsed = HlsPlaylist.media(HlsPlaylist.lines(playlist, MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
+            HlsPlaylist.MediaPlaylist parsed;
+            try {
+                parsed = HlsPlaylist.media(HlsPlaylist.lines(playlist, MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
+            } catch (MediaException exception) {
+                throw new AssertionError("the test's playlists parse", exception);
+            }
             if (parsed.ended()) {
                 return true;
             }
@@ -240,7 +246,7 @@ class HlsLiveTest {
         }
     }
 
-    private static Read read(HlsDemuxer demuxer) throws IOException, InterruptedException {
+    private static Read read(HlsDemuxer demuxer) throws IOException, MediaException, InterruptedException {
         try (demuxer) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -251,11 +257,12 @@ class HlsLiveTest {
     }
 
     private static Read follow(Server server, String playlist, HlsDemuxerOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return read(HlsDemuxer.open(playlist, DemuxerOptions.builder().dataReferences(server).build(), options));
     }
 
-    private static Read ended(Map<String, byte[]> files, String playlist) throws IOException, InterruptedException {
+    private static Read ended(Map<String, byte[]> files, String playlist) throws IOException, MediaException,
+            InterruptedException {
         DataReferenceResolver resolver = reference -> Optional.ofNullable(files.get(reference.location()))
                 .map(MediaSource::of);
         return read(new HlsDemuxer(MediaSource.of(files.get(playlist)), DemuxerOptions.builder()
@@ -327,7 +334,8 @@ class HlsLiveTest {
     @Nested
     @DisplayName("packaged live presentations")
     class Packaged {
-        private static Recording live(PackagingOptions options) throws IOException, InterruptedException {
+        private static Recording live(PackagingOptions options) throws IOException, MediaException,
+                InterruptedException {
             return record(options.toBuilder().presentation(PackagingOptions.Presentation.LIVE).build());
         }
 
@@ -335,7 +343,8 @@ class HlsLiveTest {
         @ValueSource(strings = {"ts", "cmaf"})
         @DisplayName("give the packets of the ended playlist when followed from its first segment, waiting a target "
                 + "duration between reloads that change it")
-        void fromFirstSegment(String layout) throws IOException, InterruptedException {
+        void fromFirstSegment(String layout) throws IOException, MediaException, MediaException.Malformed,
+                InterruptedException {
             var options = (layout.equals("ts") ? PackagingOptions.hls() : PackagingOptions.hlsCmaf()).toBuilder()
                     .windowSegments(1000).build();
             var recording = live(options);
@@ -366,7 +375,8 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("start three target durations before the end of a sliding window and read on as it slides")
-        void slidingWindow() throws IOException, InterruptedException {
+        void slidingWindow() throws IOException, MediaException.Malformed, MediaException, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, InterruptedException {
             var recording = live(PackagingOptions.hls().toBuilder().windowSegments(3).build());
             var playlist = recording.mediaPlaylists().getFirst();
             var versions = recording.versions().get(playlist);
@@ -389,7 +399,8 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("skip the segments that left the window between two reloads")
-        void fallingBehind() throws IOException, InterruptedException {
+        void fallingBehind() throws IOException, MediaException.Malformed, MediaException, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, InterruptedException {
             var recording = live(PackagingOptions.hls().toBuilder().windowSegments(3).build());
             var playlist = recording.mediaPlaylists().getFirst();
             var versions = recording.versions().get(playlist);
@@ -450,7 +461,8 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("end a playlist that stops changing after six target durations of half-target waits")
-        void stall() throws IOException, InterruptedException {
+        void stall() throws IOException, MediaException.Malformed, MediaException, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, InterruptedException {
             var recording = live(PackagingOptions.hls().toBuilder().windowSegments(3).build());
             var playlist = recording.mediaPlaylists().getFirst();
             var frozen = recording.versions().get(playlist).get(4);
@@ -476,7 +488,7 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("reload at once with delivery directives when the server can block, never waiting")
-        void blockingReload() throws IOException, InterruptedException {
+        void blockingReload() throws IOException, MediaException, InterruptedException {
             var recording = live(PackagingOptions.hls().toBuilder().windowSegments(1000).build());
             var playlist = recording.mediaPlaylists().getFirst();
             var blocking = new HashMap<String, List<String>>();
@@ -498,7 +510,8 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("start at the segment that holds an honored EXT-X-START offset from the end")
-        void start() throws IOException, InterruptedException {
+        void start() throws IOException, MediaException.Malformed, MediaException, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, InterruptedException {
             var recording = live(PackagingOptions.hls().toBuilder().windowSegments(1000).build());
             var playlist = recording.mediaPlaylists().getFirst();
             var versions = recording.versions().get(playlist).stream()
@@ -522,7 +535,7 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("merge the date ranges of every reload, timed by the program date of the first segment read")
-        void dateRanges() throws IOException, InterruptedException {
+        void dateRanges() throws IOException, MediaException, InterruptedException {
             var date = Instant.parse("2026-01-01T00:00:00Z");
             var recording = live(PackagingOptions.hls().toBuilder().windowSegments(1000).programDateTime(date)
                     .build());
@@ -573,7 +586,7 @@ class HlsLiveTest {
         @CsvSource({"hls-discontinuity, discontinuity", "hls-discontinuity, first", "hls-cmaf-discontinuity, first"})
         @DisplayName("place the sections after a discontinuity that reloads add as the ended playlist does, leaving out "
                 + "a track of a codec the first segments read do not have")
-        void discontinuity(String name, String from) throws IOException, InterruptedException {
+        void discontinuity(String name, String from) throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of(name, Long.MAX_VALUE);
             var full = new String(sample.manifestBytes(), StandardCharsets.UTF_8);
             // one version per segment: the playlist up to that segment, live
@@ -648,7 +661,7 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("follow a variant and its WebVTT subtitles, each cue read once")
-        void subtitles() throws IOException, InterruptedException {
+        void subtitles() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("hls-ts", Long.MAX_VALUE);
             var files = new HashMap<>(sample.others());
             files.put(sample.manifest(), sample.manifestBytes());
@@ -676,7 +689,7 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("propagate the InterruptedException of the wait for a reload")
-        void interrupted() throws IOException, InterruptedException {
+        void interrupted() throws IOException, MediaException, InterruptedException {
             var recording = record(PackagingOptions.hls().toBuilder().presentation(PackagingOptions.Presentation.LIVE)
                     .windowSegments(1000).build());
             var playlist = recording.mediaPlaylists().getFirst();
@@ -713,7 +726,8 @@ class HlsLiveTest {
          * @return the versions, one per part published, the last one ended
          */
         private static List<String> versions(Map<String, byte[]> files, String playlist, List<String> source,
-                                             boolean blocking, int partsKept) {
+                                             boolean blocking, int partsKept) throws MediaException.Malformed,
+                MediaException.LimitExceeded, MediaException.Unsupported.Feature {
             var parsed = HlsPlaylist.media(HlsPlaylist.lines(source.getLast(), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var segments = parsed.segments();
             var map = segments.getFirst().section();
@@ -756,7 +770,8 @@ class HlsLiveTest {
             return versions;
         }
 
-        private static Map<String, List<String>> lowLatency(Recording recording, boolean blocking, int partsKept) {
+        private static Map<String, List<String>> lowLatency(Recording recording, boolean blocking, int partsKept)
+                throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
             var versions = new HashMap<String, List<String>>();
             for (var playlist : recording.mediaPlaylists()) {
                 versions.put(playlist, versions(recording.files(), playlist, recording.versions().get(playlist),
@@ -765,7 +780,7 @@ class HlsLiveTest {
             return versions;
         }
 
-        private static Recording packaged() throws IOException, InterruptedException {
+        private static Recording packaged() throws IOException, MediaException, InterruptedException {
             return record(PackagingOptions.hlsCmaf().toBuilder().presentation(PackagingOptions.Presentation.LIVE)
                     .windowSegments(1000).build());
         }
@@ -773,7 +788,8 @@ class HlsLiveTest {
         @ParameterizedTest(name = "blocking {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("read the parts of the segment being made, then the segments, as the ended playlist gives them")
-        void parts(boolean blocking) throws IOException, InterruptedException {
+        void parts(boolean blocking) throws IOException, MediaException.Malformed, MediaException,
+                MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
             var recording = packaged();
             var versions = lowLatency(recording, blocking, 2);
             var playlist = recording.mediaPlaylists().getFirst();
@@ -803,7 +819,7 @@ class HlsLiveTest {
         @Test
         @DisplayName("read a live playlist that is not followed as far as it lists, the parts of the segment being made "
                 + "included")
-        void asListed() throws IOException, InterruptedException {
+        void asListed() throws IOException, MediaException, InterruptedException {
             var recording = packaged();
             var versions = lowLatency(recording, true, 2);
             var playlist = recording.mediaPlaylists().getFirst();
@@ -826,7 +842,7 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("read a segment whose parts are no longer listed without the frames its parts gave")
-        void partsGone() throws IOException, InterruptedException {
+        void partsGone() throws IOException, MediaException, InterruptedException {
             var recording = packaged();
             var versions = lowLatency(recording, false, 0);
             var playlist = recording.mediaPlaylists().getFirst();
@@ -840,7 +856,8 @@ class HlsLiveTest {
 
         @Test
         @DisplayName("start at the last independent part a part hold-back before the end")
-        void partHoldBack() throws IOException, InterruptedException {
+        void partHoldBack() throws IOException, MediaException.Malformed, MediaException, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, InterruptedException {
             var recording = packaged();
             var versions = lowLatency(recording, true, 2);
             var playlist = recording.mediaPlaylists().getFirst();

@@ -30,7 +30,8 @@ class ImagesTest {
             "bmp, BMP, bgr24"
     })
     @DisplayName("recognizes, probes and decodes each format by content")
-    void dispatch(String extension, ImageFormat format, String pixelFormat) throws IOException, InterruptedException {
+    void dispatch(String extension, ImageFormat format, String pixelFormat) throws IOException, MediaException,
+            InterruptedException {
         var file = Fixtures.testImage(extension, 66, 44, List.of("-pix_fmt", pixelFormat));
         var source = MediaSource.of(Fixtures.read(file));
         assertEquals(Optional.of(format), Images.detect(source));
@@ -46,7 +47,7 @@ class ImagesTest {
 
     @Test
     @DisplayName("presents a still image as a single frame played once")
-    void stillAnimation() throws IOException, InterruptedException {
+    void stillAnimation() throws IOException, MediaException, InterruptedException {
         var file = Fixtures.testImage("jpg", 16, 8, List.of("-pix_fmt", "yuvj444p"));
         try (var reader = Images.openAnimation(MediaSource.of(Fixtures.read(file)), ImageDecoderOptions.defaults())) {
             assertEquals(1, reader.frameCount());

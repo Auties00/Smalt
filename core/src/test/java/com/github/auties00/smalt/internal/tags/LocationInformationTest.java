@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -110,7 +111,7 @@ class LocationInformationTest {
 
     @Test
     @DisplayName("builds a new box of undetermined language about the earth that decodes to its coordinates")
-    void newBox() {
+    void newBox() throws MediaException.CapacityExceeded {
         var box = LocationInformation.box(null, 0, 0, "+45.4642+009.19+120/");
         var buffer = ByteBuffer.wrap(box);
         assertEquals(box.length, buffer.getInt());
@@ -128,7 +129,7 @@ class LocationInformationTest {
 
     @Test
     @DisplayName("keeps the language, name, role, body and notes of the box it replaces")
-    void template() {
+    void template() throws MediaException.CapacityExceeded {
         var name = "\uFEFFCasa".getBytes(StandardCharsets.UTF_16BE);
         var payload = ByteBuffer.allocate(4 + 2 + name.length + 2 + 1 + 12 + 5 + 6).putInt(0).putShort((short) 0x15C7)
                 .put(name).putShort((short) 0).put((byte) 2).putInt(fixed(1)).putInt(fixed(2)).putInt(fixed(3))
@@ -156,7 +157,7 @@ class LocationInformationTest {
     @ParameterizedTest(name = "[{index}] {0}")
     @ValueSource(strings = {"", "6561727468", "656172746800", "6561727468006e6f7465"})
     @DisplayName("reads the coordinates of a box that cuts or omits the body and notes, and keeps that tail on a rewrite")
-    void lenient(String tail) {
+    void lenient(String tail) throws MediaException.CapacityExceeded {
         var payload = HexFormat.of().parseHex("0000000055c4" + "4100" + "00" + "00093d71" + "002d76d6" + "00000000"
                 + tail);
         assertEquals("+45.4642+009.24/", LocationInformation.coordinates(payload, 0, payload.length));

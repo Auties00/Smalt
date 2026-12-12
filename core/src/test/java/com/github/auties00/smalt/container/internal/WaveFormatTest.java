@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.track.Codec;
 import org.junit.jupiter.api.DisplayName;
@@ -48,7 +49,7 @@ class WaveFormatTest {
             "01000100000010008000 00aa00389b71, UNKNOWN, 1, UNKNOWN_AUDIO",
             "0200000021 07d3118644c8c1ca000000, UNKNOWN, 2, UNKNOWN_AUDIO"})
     @DisplayName("classifies sub-format GUIDs and writes them back unchanged")
-    void guids(String guid, WaveFormat.SubFormat family, int tag, Codec codec) {
+    void guids(String guid, WaveFormat.SubFormat family, int tag, Codec codec) throws MediaException.Malformed {
         var compact = guid.replace(" ", "");
         var bytes = extensible(compact);
         var format = WaveFormat.parse(bytes, bytes.length);
@@ -66,7 +67,7 @@ class WaveFormatTest {
     @ParameterizedTest(name = "{0} channels")
     @CsvSource({"3, true", "4, true", "9, true", "16, true", "2, false", "10, false"})
     @DisplayName("gives the Ambisonic sub-formats the Furse-Malham layout of the channel count, ignoring the mask")
-    void ambisonicLayout(int channels, boolean defined) {
+    void ambisonicLayout(int channels, boolean defined) throws MediaException.Malformed {
         var bytes = extensible("0100000021" + "07d3118644c8c1ca000000");
         ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).putShort(2, (short) channels);
         var format = WaveFormat.parse(bytes, bytes.length);
@@ -88,7 +89,7 @@ class WaveFormatTest {
 
     @Test
     @DisplayName("keeps a plain WAVEFORMATEX and a truncated extensible tag apart from the families")
-    void plain() {
+    void plain() throws MediaException.Malformed {
         var bytes = ByteBuffer.allocate(18).order(ByteOrder.LITTLE_ENDIAN).putShort((short) 0x2000).putShort((short) 6)
                 .putInt(48000).putInt(48000).putShort((short) 1).putShort((short) 0).putShort((short) 0).array();
         var format = WaveFormat.parse(bytes, bytes.length);

@@ -5,7 +5,6 @@ import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.PageWriter;
 import com.github.auties00.smalt.image.Picture;
-import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.IOException;
@@ -29,7 +28,7 @@ public final class AvifPageWriter implements PageWriter {
     /**
      * Maps a written picture to the page that encodes it.
      */
-    private final CheckedFunction<Picture, AvifStillEncoder.Page, MediaException> pages;
+    private final Pages pages;
 
     /**
      * The pages written so far.
@@ -47,20 +46,22 @@ public final class AvifPageWriter implements PageWriter {
      * @param sink the output, written from its position when the writer finishes; not closed
      * @param pages maps each written picture to the page that encodes it: the picture to code and its options
      */
-    public AvifPageWriter(MediaSink sink, CheckedFunction<Picture, AvifStillEncoder.Page, MediaException> pages) {
+    public AvifPageWriter(MediaSink sink, Pages pages) {
         this.sink = Objects.requireNonNull(sink, "sink");
         this.pages = Objects.requireNonNull(pages, "pages");
     }
 
     @Override
-    public void write(Picture picture) throws MediaException {
+    public void write(Picture picture) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         checkOpen();
         written.add(pages.apply(picture));
     }
 
     @Override
-    public void write(DecodedImage page) throws MediaException {
+    public void write(DecodedImage page) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(page, "page");
         checkOpen();
         var base = pages.apply(page.picture());
@@ -104,5 +105,23 @@ public final class AvifPageWriter implements PageWriter {
         if (finished) {
             throw new IllegalStateException("the writer is finished");
         }
+    }
+
+    /**
+     * Maps a written picture to the page that encodes it.
+     */
+    @FunctionalInterface
+    public interface Pages {
+        /**
+         * Returns the page that encodes a picture.
+         *
+         * @param picture the written picture
+         * @return the picture to code and its options
+         * @throws MediaException.Unsupported if the picture cannot be converted to what the page codes
+         * @throws MediaException.LimitExceeded if a color profile exceeds the limits it was parsed under
+         * @throws MediaException.CapacityExceeded if a converted form of the picture does not fit one Java array
+         */
+        AvifStillEncoder.Page apply(Picture picture) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded;
     }
 }

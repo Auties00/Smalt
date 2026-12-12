@@ -37,7 +37,7 @@ class AvifDataReferenceTest {
 
     @Test
     @DisplayName("an AV1 item in another file decodes like the same item in the file")
-    void external() throws IOException, InterruptedException {
+    void external() throws IOException, MediaException, InterruptedException {
         var coded = tile(0, 0, "yuv420p");
         var inline = new HeifBuilder();
         inline.primary(still(inline, coded));
@@ -80,7 +80,7 @@ class AvifDataReferenceTest {
     @org.junit.jupiter.params.provider.ValueSource(strings = {"libavif-draw_points_idat_metasize0.avif",
             "libavif-draw_points_idat_progressive.avif", "libavif-draw_points_idat_progressive_metasize0.avif"})
     @DisplayName("an item in idat decodes like the same item in every storage variant, close to the original")
-    void idat(String vector) throws IOException, InterruptedException {
+    void idat(String vector) throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var reference = AvifDecoder.decode(MediaSource.of(com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector("libavif-draw_points_idat.avif")))).picture();
         var decoded = AvifDecoder.decode(MediaSource.of(com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector)))).picture();
@@ -96,7 +96,7 @@ class AvifDataReferenceTest {
 
     @Test
     @DisplayName("an item of two extents with a byte between them decodes as ffmpeg decodes the joined extents")
-    void extents() throws IOException, InterruptedException {
+    void extents() throws IOException, MediaException, InterruptedException {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector("libavif-arc_triomphe_extent1000_nullbyte_extent1310.avif"));
         var decoded = AvifDecoder.decode(MediaSource.of(data),

@@ -183,17 +183,12 @@ public final class Av1Tiles {
      */
     public int[] find(byte[] data, int offset, int length) {
         tileCount = 0;
-        try {
-            reader.reset(data, offset, length);
-            while (reader.bitsLeft() > 0) {
-                if (!obu(length)) {
-                    seenFrameHeader = false;
-                    return null;
-                }
+        reader.reset(data, offset, length);
+        while (reader.bitsLeft() > 0) {
+            if (!obu(length)) {
+                seenFrameHeader = false;
+                return null;
             }
-        } catch (MediaException failure) {
-            seenFrameHeader = false;
-            return null;
         }
         if (tiles.length < 1 + 2 * tileCount) {
             tiles = Arrays.copyOf(tiles, 1 + 2 * tileCount);

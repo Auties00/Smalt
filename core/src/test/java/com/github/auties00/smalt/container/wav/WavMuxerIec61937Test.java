@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.MuxSupport;
@@ -510,7 +511,8 @@ class WavMuxerIec61937Test {
                     ChannelLayout.STEREO).toBuilder().codecConfig(new byte[]{0x11, (byte) 0x90}).build()));
         }
 
-        static void assertRejected(AudioTrack track, byte[] packet) throws IOException {
+        static void assertRejected(AudioTrack track, byte[] packet) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported {
             var muxer = new WavMuxer(MediaSink.memory(), WavMuxerOptions.forIec61937());
             muxer.addTrack(track);
             assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(0, packet, 0, 0, 0, true)));
@@ -579,7 +581,8 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("throws only IllegalArgumentException for random packets of every codec")
-        void randomPackets() throws IOException, InterruptedException {
+        void randomPackets() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var random = new SplittableRandom(19);
             var aacConfig = new byte[]{0x11, (byte) 0x90};
             var tracks = List.of(track(Codec.AC3, 48000, ChannelLayout.STEREO), track(Codec.EAC3, 48000, ChannelLayout.STEREO),

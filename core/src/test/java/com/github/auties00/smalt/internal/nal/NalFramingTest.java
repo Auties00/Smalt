@@ -101,7 +101,7 @@ class NalFramingTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {4, 5})
         @DisplayName("splits an Annex B stream as the decoders' feed loops did")
-        void annexBPin(int seed) {
+        void annexBPin(int seed) throws MediaException {
             var random = new Random(seed);
             for (var trial = 0; trial < 3000; trial++) {
                 var data = biased(random, random.nextInt(60));
@@ -139,7 +139,7 @@ class NalFramingTest {
         @ParameterizedTest(name = "length size {0}")
         @ValueSource(ints = {1, 2, 3, 4})
         @DisplayName("accepts the access units the decoders accepted and reports where the framing breaks")
-        void lengthPrefixedPin(int lengthSize) {
+        void lengthPrefixedPin(int lengthSize) throws MediaException {
             var random = new Random(lengthSize);
             for (var trial = 0; trial < 3000; trial++) {
                 var data = new byte[random.nextInt(30)];
@@ -225,7 +225,7 @@ class NalFramingTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {8, 9})
         @DisplayName("converts Annex B back to four-byte length prefixes, unit for unit")
-        void lengthPrefixedRoundTrip(int seed) {
+        void lengthPrefixedRoundTrip(int seed) throws MediaException {
             var random = new Random(seed);
             for (var trial = 0; trial < 2000; trial++) {
                 var hevc = random.nextBoolean();
@@ -354,7 +354,7 @@ class NalFramingTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {8, 9})
         @DisplayName("strict and lenient avcC parsing keep the former decoder and container semantics")
-        void avcPin(int seed) {
+        void avcPin(int seed) throws MediaException.Malformed {
             var random = new Random(seed);
             for (var trial = 0; trial < 4000; trial++) {
                 var record = avcRecord(random);
@@ -387,7 +387,7 @@ class NalFramingTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {10, 11})
         @DisplayName("strict and lenient hvcC parsing keep the former decoder and container semantics")
-        void hevcPin(int seed) {
+        void hevcPin(int seed) throws MediaException.Malformed {
             var random = new Random(seed);
             for (var trial = 0; trial < 4000; trial++) {
                 var record = hevcRecord(random);
@@ -511,7 +511,7 @@ class NalFramingTest {
         }
 
         /** The former {@code H264AvcConfig.parse}. */
-        private static NalRecords.Parsed formerStrictAvc(byte[] data) {
+        private static NalRecords.Parsed formerStrictAvc(byte[] data) throws MediaException.Malformed {
             if (data.length < 7 || data[0] != 1) {
                 throw new MediaException.Malformed("invalid AVCDecoderConfigurationRecord");
             }
@@ -530,7 +530,8 @@ class NalFramingTest {
             return new NalRecords.Parsed(lengthSize, List.copyOf(sets));
         }
 
-        private static int readSets(byte[] data, int position, int count, List<byte[]> sets) {
+        private static int readSets(byte[] data, int position, int count, List<byte[]> sets)
+                throws MediaException.Malformed {
             for (var i = 0; i < count; i++) {
                 if (position + 2 > data.length) {
                     throw new MediaException.Malformed("truncated AVCDecoderConfigurationRecord");
@@ -581,7 +582,7 @@ class NalFramingTest {
         }
 
         /** The former {@code HevcConfig.parse}. */
-        private static NalRecords.Parsed formerStrictHevc(byte[] config) {
+        private static NalRecords.Parsed formerStrictHevc(byte[] config) throws MediaException.Malformed {
             if (config.length < 23) {
                 throw new MediaException.Malformed("truncated HEVCDecoderConfigurationRecord");
             }

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
@@ -27,7 +28,7 @@ class WebVttLayoutTest {
     private static final long BOLD = StyledText.BOLD;
 
     /** Parses one cue of a file with the layout of the file's header. */
-    private static StyledText styled(String file) {
+    private static StyledText styled(String file) throws MediaException.Malformed {
         var document = WebVttText.parse(file);
         var cue = document.cues().getFirst();
         return Markup.parseCue(cue, SubtitleMarkup.WEBVTT, Markup.Context.of(cue).withWebVtt(document.layout()));
@@ -45,7 +46,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("applies the style sheets of the specification's example to the cue and its b node")
-    void specificationExample() {
+    void specificationExample() throws MediaException.Malformed {
         // W3C WebVTT, 7.4: papayawhip is #ffefd5 and peachpuff #ffdab9 (CSS Color 4, 6.1)
         var styled = styled("""
                 WEBVTT
@@ -75,7 +76,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("selects the cue by its identifier, resolving CSS escapes")
-    void identifier() {
+    void identifier() throws MediaException.Malformed {
         var header = """
                 WEBVTT
 
@@ -95,7 +96,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("selects nodes by type, class, voice, language and combinators")
-    void selectors() {
+    void selectors() throws MediaException.Malformed {
         var styled = styled("""
                 WEBVTT
 
@@ -125,7 +126,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("selects nodes by the next-sibling and subsequent-sibling combinators, among the elements of a parent")
-    void siblingCombinators() {
+    void siblingCombinators() throws MediaException.Malformed {
         // Selectors Level 3, 8.3: E + F is an F immediately after an E element, E ~ F an F after an E element, both
         // children of one parent; the text between them does not count
         var styled = styled("""
@@ -159,7 +160,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("orders declarations by importance, specificity and source order")
-    void cascade() {
+    void cascade() throws MediaException.Malformed {
         var styled = styled("""
                 WEBVTT
 
@@ -183,7 +184,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("drops rules with invalid or unsupported selectors, at-rules and style blocks after a cue")
-    void dropped() {
+    void dropped() throws MediaException.Malformed {
         var styled = styled("""
                 WEBVTT
 
@@ -213,7 +214,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("reads the font shorthand, sizes in vh and em, and decorations")
-    void properties() {
+    void properties() throws MediaException.Malformed {
         var styled = styled("""
                 WEBVTT
 
@@ -244,7 +245,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("places a cue at the bottom of its region, aligned as its align and position settings say")
-    void regionPlacement() {
+    void regionPlacement() throws MediaException.Malformed {
         // left edge 10% - 0% * 50%, top 90% - 100% * 12%, bottom 78% + 12% = 90%
         var center = styled(REGION + "00:00.000 --> 00:01.000 region:r\ntext\n");
         assertEquals(2, center.alignment());
@@ -269,7 +270,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("applies the header layout when a track is read in another markup")
-    void reader() throws IOException, InterruptedException {
+    void reader() throws IOException, MediaException, InterruptedException {
         var file = REGION + """
                 STYLE
                 ::cue(.warn) { color: #ff0000 }
@@ -291,7 +292,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("bounds the rules kept and the nesting styled")
-    void bounds() {
+    void bounds() throws MediaException.Malformed {
         var rules = new StringBuilder();
         for (var index = 0; index < 1100; index++) {
             rules.append("::cue(.c").append(index).append(") { color: lime }\n");
@@ -308,7 +309,7 @@ class WebVttLayoutTest {
 
     @Test
     @DisplayName("keeps only style sheet and region blocks of the specification's form in the header")
-    void header() {
+    void header() throws MediaException.Malformed {
         var document = WebVttText.parse("""
                 WEBVTT
 

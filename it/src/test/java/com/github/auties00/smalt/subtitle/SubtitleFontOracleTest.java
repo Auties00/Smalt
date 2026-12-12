@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.DynamicTest;
@@ -71,7 +72,7 @@ class SubtitleFontOracleTest {
     }
 
     /** The ink of one character drawn by Smalt at an em size. */
-    static double smaltInk(SubtitleFont font, int codePoint, int em) {
+    static double smaltInk(SubtitleFont font, int codePoint, int em) throws MediaException {
         var height = em * 10;
         var style = SubtitleStyle.builder(font).size(0.1).outline(0).build();
         var bitmap = SubtitleRenderer.render(SubtitleCue.of(0, 1, Character.toString(codePoint)), SubtitleMarkup.SUBRIP,
@@ -120,7 +121,7 @@ class SubtitleFontOracleTest {
     }
 
     /** The advance of a character at a 1000 pixel em, from the width of two of them minus one. */
-    static double advanceOf(SubtitleFont font, int character) {
+    static double advanceOf(SubtitleFont font, int character) throws MediaException {
         var style = SubtitleStyle.builder(font).size(0.1).outline(0).margins(0, 0.05).build();
         var one = SubtitleRenderer.render(SubtitleCue.of(0, 1, "#" + Character.toString(character) + "#"),
                 SubtitleMarkup.SUBRIP, style, 1_000_000, 10_000).orElseThrow();

@@ -496,7 +496,7 @@ class H264Chroma444Test {
 
         @Test
         @DisplayName("reports the chroma format, the color plane coding, the transform bypass and decoder support")
-        void streamInfo() throws IOException {
+        void streamInfo() throws IOException, MediaException {
             var together = H264StreamInfo.probe(resource("c10-8-cabac"));
             assertEquals(ChromaFormat.YUV444, together.chromaFormat());
             assertEquals(244, together.profileIdc());

@@ -100,7 +100,7 @@ public final class IvfReader implements Demuxer {
      * @throws MediaException.Malformed if the input is not an IVF file
      * @throws IOException if reading fails
      */
-    public IvfReader(MediaSource source) throws IOException, InterruptedException {
+    public IvfReader(MediaSource source) throws IOException, MediaException.Malformed, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -112,11 +112,13 @@ public final class IvfReader implements Demuxer {
      * @throws MediaException.Malformed if the input is not an IVF file
      * @throws IOException if reading fails
      */
-    public IvfReader(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
+    public IvfReader(MediaSource source, DemuxerOptions options) throws IOException, MediaException.Malformed,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private IvfReader(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private IvfReader(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         try {
@@ -180,7 +182,7 @@ public final class IvfReader implements Demuxer {
      * @return the step, in time base units, or 1 when the file has fewer than two frames or their
      * timestamps do not increase
      */
-    private long firstStep() throws IOException, InterruptedException {
+    private long firstStep() throws IOException, MediaException.Malformed, InterruptedException {
         if (reader.remaining(FRAME_HEADER_SIZE) < FRAME_HEADER_SIZE) {
             return 1;
         }
@@ -273,7 +275,8 @@ public final class IvfReader implements Demuxer {
      * frame's timestamp plus the last frame interval ends the input.
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         try {
             if (frameOffsets == null) {
                 indexFrames();
@@ -316,7 +319,8 @@ public final class IvfReader implements Demuxer {
     /**
      * Walks the frame headers from the first frame and records every frame.
      */
-    private void indexFrames() throws IOException, InterruptedException {
+    private void indexFrames() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var scan = new SourceReader(reader.source(), 64 * 1024);
         scan.seek(firstFrame);
         var offsets = new long[256];
@@ -354,7 +358,8 @@ public final class IvfReader implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         try {
             if (finished || reader.remaining(FRAME_HEADER_SIZE) < FRAME_HEADER_SIZE) {
                 finished = true;

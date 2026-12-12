@@ -145,7 +145,7 @@ class H264OptionsTest {
 
         @Test
         @DisplayName("resolves the default maximum bitrate and buffer of each rate control mode")
-        void resolution() {
+        void resolution() throws MediaException.LimitExceeded {
             var abr = new H264Setup(320, 240, H264EncoderOptions.forFile().toBuilder().bitrate(400_000).automaticBufferSize().build());
             assertEquals(800_000, abr.effectiveMaxBitrate());
             assertEquals(1_600_000, abr.effectiveBufferSize());
@@ -167,7 +167,7 @@ class H264OptionsTest {
         @ParameterizedTest
         @EnumSource(H264Level.class)
         @DisplayName("every level is one the encoder knows")
-        void levels(H264Level level) {
+        void levels(H264Level level) throws MediaException.LimitExceeded {
             var options = H264EncoderOptions.builder().rateControl(H264RateControl.CONSTANT_QUALITY)
                     .frameRate(new Rational(1, 1)).level(level).build();
             try (var encoder = new H264Encoder(16, 16, options)) {
@@ -177,7 +177,7 @@ class H264OptionsTest {
 
         @Test
         @DisplayName("the encoder checks the picture size against the level and the limits")
-        void pictureSize() {
+        void pictureSize() throws MediaException.LimitExceeded {
             assertThrows(IllegalArgumentException.class, () -> new H264Encoder(0, 16, H264EncoderOptions.defaults()));
             assertThrows(IllegalArgumentException.class,
                     () -> new H264Encoder(1920, 1080, H264EncoderOptions.builder().level(H264Level.LEVEL_2_1).build()));
@@ -191,7 +191,7 @@ class H264OptionsTest {
 
         @Test
         @DisplayName("setTargetBitrate accepts the int range and rejects constant quality")
-        void targetBitrate() {
+        void targetBitrate() throws MediaException.LimitExceeded, MediaException.Unsupported {
             try (var encoder = new H264Encoder(32, 32, H264EncoderOptions.forRealtime())) {
                 encoder.setTargetBitrate(300_000L);
                 assertThrows(IllegalArgumentException.class, () -> encoder.setTargetBitrate(0));

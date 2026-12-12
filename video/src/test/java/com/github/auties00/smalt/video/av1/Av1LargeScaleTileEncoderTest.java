@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -282,7 +283,7 @@ class Av1LargeScaleTileEncoderTest {
 
     @Test
     @DisplayName("rejects tile layouts of unequal tiles, missing anchors and out-of-range tile lists")
-    void rejections() throws IOException {
+    void rejections() throws IOException, MediaException.LimitExceeded {
         var options = Av1EncoderOptions.forIntraOnly(70).toBuilder().tileColumnsLog2(2).tileRowsLog2(1).build();
         assertThrows(IllegalArgumentException.class, () -> new Av1LargeScaleTileEncoder(WIDTH + 8, HEIGHT, options));
         assertThrows(IllegalArgumentException.class,

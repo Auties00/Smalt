@@ -263,7 +263,7 @@ public final class HeicFiles {
      * @throws MediaException.Unsupported if the item is of another coding or has an essential property this
      * decoder does not implement
      */
-    public static void requireDecodable(HeifItem item) throws MediaException.Unsupported {
+    public static void requireDecodable(HeifItem item) throws MediaException.Unsupported.Feature {
         StillDecoder.requireDecodable(item);
     }
 

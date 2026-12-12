@@ -243,7 +243,7 @@ class MjpegTablesBoxTest {
 
         @Test
         @DisplayName("the configuration holds the segments with their markers and leaves padding out")
-        void configuration() throws IOException, InterruptedException {
+        void configuration() throws IOException, MediaException, InterruptedException {
             var boxed = MotionJpegTesting.demux(resource("both-boxes.mov")).track().codecConfig().orElseThrow();
             assertEquals((byte) 0xFF, boxed[0]);
             assertEquals((byte) 0xDB, boxed[1]);
@@ -327,7 +327,8 @@ class MjpegTablesBoxTest {
 
         @Test
         @DisplayName("writes no box for a track without tables")
-        void noBoxes() throws IOException, InterruptedException {
+        void noBoxes() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
+                MediaException.LimitExceeded, InterruptedException {
             var stream = MotionJpegTesting.demux(resource("export-512.mov"));
             var sink = MediaSink.memory();
             try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.quickTime())) {
@@ -369,7 +370,7 @@ class MjpegTablesBoxTest {
         @ParameterizedTest
         @ValueSource(strings = {"both-boxes.mov", "a-both-boxes.mov", "q-wide.mov"})
         @DisplayName("corrupted configurations and frames fail only with media exceptions")
-        void corrupted(String name) throws IOException, InterruptedException {
+        void corrupted(String name) throws IOException, MediaException, InterruptedException {
             var random = new Random(name.hashCode());
             var stream = MotionJpegTesting.demux(resource(name));
             var config = stream.track().codecConfig().orElseThrow();

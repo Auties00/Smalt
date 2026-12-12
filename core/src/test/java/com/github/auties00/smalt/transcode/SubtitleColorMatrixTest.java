@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.container.subtitle.AssDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -95,7 +96,7 @@ class SubtitleColorMatrixTest {
         };
     }
 
-    static Picture burn(String script, Picture frame) throws IOException, InterruptedException {
+    static Picture burn(String script, Picture frame) throws IOException, MediaException, InterruptedException {
         var data = script.getBytes(StandardCharsets.UTF_8);
         byte[] header;
         try (var demuxer = new AssDemuxer(MediaSource.of(data))) {
@@ -130,7 +131,8 @@ class SubtitleColorMatrixTest {
     @ParameterizedTest(name = "YCbCr Matrix {0} on {1} video")
     @MethodSource("cases")
     @DisplayName("gives the Y'CbCr values libass's rule gives")
-    void matchesLibass(String header, String video, int[] expected) throws IOException, InterruptedException {
+    void matchesLibass(String header, String video, int[] expected) throws IOException, MediaException,
+            InterruptedException {
         var marked = (YuvPicture) burn(script(header), black(color(video)));
         int[] actual = {marked.y()[SIZE / 2 * marked.yStride() + SIZE / 2] & 0xFF,
                 marked.u()[SIZE / 2 * marked.uvStride() + SIZE / 2] & 0xFF,
@@ -143,7 +145,7 @@ class SubtitleColorMatrixTest {
 
     @Test
     @DisplayName("leaves the colors untouched on RGB pictures, which have no Y'CbCr matrix")
-    void rgbVideo() throws IOException, InterruptedException {
+    void rgbVideo() throws IOException, MediaException, InterruptedException {
         var frame = RgbaPicture.allocate(SIZE, SIZE, false);
         var marked = (RgbaPicture) burn(script("TV.709"), frame);
         var at = SIZE / 2 * marked.stride() + 4 * (SIZE / 2);

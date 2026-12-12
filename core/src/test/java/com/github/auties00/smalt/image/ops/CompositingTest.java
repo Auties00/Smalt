@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -65,7 +66,7 @@ class CompositingTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(BlendMode.class)
     @DisplayName("matches the W3C formulas within one step")
-    void formulas(BlendMode mode) {
+    void formulas(BlendMode mode) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var random = new SplittableRandom(mode.ordinal() + 11);
         var base = Pictures.randomRgba(random, 23, 9, true);
         var overlay = Pictures.randomRgba(random, 23, 9, true);
@@ -100,7 +101,7 @@ class CompositingTest {
     class Cases {
         @Test
         @DisplayName("an opaque overlay at full opacity replaces the backdrop exactly")
-        void opaqueOverlay() {
+        void opaqueOverlay() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var base = Pictures.randomRgba(new SplittableRandom(1), 10, 10, false);
             var overlay = Pictures.randomRgba(new SplittableRandom(2), 4, 3, false);
             var result = (RgbaPicture) ImageCompositing.composite(base, overlay, 5, 6);
@@ -118,7 +119,7 @@ class CompositingTest {
 
         @Test
         @DisplayName("zero opacity, a transparent overlay or no overlap leave the backdrop unchanged")
-        void unchanged() {
+        void unchanged() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var base = Pictures.randomRgba(new SplittableRandom(3), 12, 8, true);
             var expected = Pictures.tight(base);
             var overlay = solid(5, 5, 0xFF336699, true);
@@ -131,7 +132,7 @@ class CompositingTest {
 
         @Test
         @DisplayName("keeps the overlay's color over a transparent backdrop")
-        void straightColor() {
+        void straightColor() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var base = solid(4, 4, 0x00000000, true);
             var overlay = solid(4, 4, 0x80FF8000, true);
             var result = (RgbaPicture) ImageCompositing.composite(base, overlay, 0, 0);
@@ -142,7 +143,7 @@ class CompositingTest {
 
         @Test
         @DisplayName("blends in linear light when asked")
-        void linearLight() {
+        void linearLight() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var base = solid(2, 2, 0xFF000000, false);
             var overlay = solid(2, 2, 0x80FFFFFF, true);
             var gamma = (RgbaPicture) ImageCompositing.composite(base, overlay, 0, 0);
@@ -154,7 +155,7 @@ class CompositingTest {
 
         @Test
         @DisplayName("computes in 16 bits when either picture is 16-bit, and converts Y'CbCr")
-        void depths() {
+        void depths() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var base = ImageOps.toYuv(Pictures.patternRgba(16, 16, false), ChromaFormat.YUV420, ColorInfo.JPEG);
             var deep = ImageOps.toSixteenBit(Pictures.patternRgba(8, 8, true));
             var result = ImageCompositing.composite(base, deep, 4, 4, CompositeOptions.of(BlendMode.MULTIPLY));
@@ -171,7 +172,8 @@ class CompositingTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Anchor.class)
         @DisplayName("places the mark at its anchor with the margins")
-        void placement(Anchor anchor) {
+        void placement(Anchor anchor) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var base = solid(100, 60, 0xFF000000, false);
             var mark = solid(10, 6, 0xFFFFFFFF, false);
             var options = WatermarkOptions.builder().anchor(anchor).margins(5, 3).opacity(1).build();
@@ -192,7 +194,8 @@ class CompositingTest {
 
         @Test
         @DisplayName("scales the mark relative to the picture and applies the opacity")
-        void scaleAndOpacity() {
+        void scaleAndOpacity() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var base = solid(200, 100, 0xFF000000, false);
             var mark = solid(50, 10, 0xFFFFFFFF, false);
             var result = (RgbaPicture) ImageCompositing.watermark(base, mark,

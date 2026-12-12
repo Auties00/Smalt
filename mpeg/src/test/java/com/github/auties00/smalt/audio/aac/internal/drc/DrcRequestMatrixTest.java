@@ -163,7 +163,7 @@ class DrcRequestMatrixTest {
      *
      * @return the mean square of the output
      */
-    private static double play(Item item, byte[] request) {
+    private static double play(Item item, byte[] request) throws MediaException.Malformed {
         var channels = item.input().planes().length;
         var decoder = MpegDrcDecoder.inBand(item.input().rate(), channels, 1024, 0, request);
         var reader = new AacBitReader(item.bitstream());

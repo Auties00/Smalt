@@ -185,11 +185,11 @@ class HevcSccConformanceTest {
         private HevcSps sps;
         private HevcPps pps;
 
-        private void parse() throws IOException {
+        private void parse() throws IOException, MediaException.Malformed {
             parse("scc-intra-444-8");
         }
 
-        private void parse(String name) throws IOException {
+        private void parse(String name) throws IOException, MediaException.Malformed {
             byte[] stream;
             try (var input = HevcSccConformanceTest.class.getResourceAsStream("scc/" + name + ".hevc")) {
                 stream = input.readAllBytes();
@@ -213,7 +213,7 @@ class HevcSccConformanceTest {
 
         @Test
         @DisplayName("parses the palette, intra block copy and color transform fields HM-SCM wrote")
-        void fields() throws IOException {
+        void fields() throws IOException, MediaException.Malformed {
             parse();
             // encoder_intra_main_scc.cfg: PaletteMaxSize 63, PaletteMaxPredSize 128, IntraBoundaryFilterDisabled 1
             assertTrue(sps.paletteModeEnabled);
@@ -234,7 +234,7 @@ class HevcSccConformanceTest {
 
         @Test
         @DisplayName("parses the monochrome palette predictor initializers")
-        void monochrome() throws IOException {
+        void monochrome() throws IOException, MediaException.Malformed {
             parse("scc-ld-400-8");
             assertEquals(2, sps.paletteMaxSize);
             assertEquals(4, sps.paletteMaxPredictorSize);
@@ -249,7 +249,7 @@ class HevcSccConformanceTest {
 
         @Test
         @DisplayName("rejects palette predictor initializers whose bit depths differ from the sequence")
-        void initializerDepth() throws IOException {
+        void initializerDepth() throws IOException, MediaException.Malformed {
             parse();
             pps.paletteChromaBitDepth = 10;
             assertThrows(MediaException.Malformed.class, () -> pps.activate(sps));
@@ -260,7 +260,7 @@ class HevcSccConformanceTest {
 
         @Test
         @DisplayName("rejects pictures referencing themselves under a sequence that disables it")
-        void currentPictureReference() throws IOException {
+        void currentPictureReference() throws IOException, MediaException.Malformed {
             parse();
             sps.currPicRefEnabled = false;
             assertThrows(MediaException.Malformed.class, () -> pps.activate(sps));

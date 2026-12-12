@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.ChildJvm;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Skip;
@@ -184,7 +185,7 @@ public final class FixtureWindow implements AutoCloseable {
      * @param timeout the longest wait
      * @return the window as listed
      */
-    public CaptureDevice.Window find(Duration timeout) throws InterruptedException {
+    public CaptureDevice.Window find(Duration timeout) throws CaptureException, InterruptedException {
         var deadline = System.nanoTime() + timeout.toNanos();
         while (true) {
             Optional<CaptureDevice.Window> found = VideoDevices.windows().stream()

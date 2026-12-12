@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.dash.DashDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -75,7 +76,7 @@ class PackagerPackedAudioWebmTest {
     }
 
     private static PackagingResult pack(Path directory, PackagingOptions options, Path... inputs) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         deleteAll(directory);
         var sources = new ArrayList<MediaSource>();
         try {
@@ -240,7 +241,8 @@ class PackagerPackedAudioWebmTest {
     /**
      * The packets a demuxer reads of the first track of each codec, timed in microseconds, by codec.
      */
-    private static Map<Codec, List<Packet>> packets(Demuxer demuxer) throws IOException, InterruptedException {
+    private static Map<Codec, List<Packet>> packets(Demuxer demuxer) throws IOException, MediaException,
+            InterruptedException {
         var tracks = new LinkedHashMap<Integer, Track>();
         var first = new LinkedHashMap<Codec, Integer>();
         for (var track : demuxer.tracks()) {
@@ -263,7 +265,7 @@ class PackagerPackedAudioWebmTest {
         return time == Packet.NO_TIMESTAMP ? time : track.timeBase().toMicros(time);
     }
 
-    private static Map<Codec, List<Packet>> source(Path file) throws IOException, InterruptedException {
+    private static Map<Codec, List<Packet>> source(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             return packets(demuxer);
         }
@@ -296,7 +298,7 @@ class PackagerPackedAudioWebmTest {
     class PackedAudio {
         @Test
         @DisplayName("writes TS video and packed AAC audio groups that ffmpeg and the HLS demuxer read in full")
-        void variants() throws IOException, InterruptedException {
+        void variants() throws IOException, MediaException, InterruptedException {
             var high = h264("320x240", "400k");
             var low = h264("160x120", "150k");
             var directory = OUTPUT.resolve("packed-variants");
@@ -355,7 +357,7 @@ class PackagerPackedAudioWebmTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"ac3", "eac3", "libmp3lame"})
         @DisplayName("writes AC-3, E-AC-3 and MP3 packed audio that ffmpeg reads to the source's packets")
-        void codecs(String encoder) throws IOException, InterruptedException {
+        void codecs(String encoder) throws IOException, MediaException, InterruptedException {
             var input = Fixtures.tone(encoder.equals("libmp3lame") ? "mp3" : "mka", 440, 48_000, 2, 5,
                     List.of("-c:a", encoder));
             var directory = OUTPUT.resolve("packed-" + encoder);
@@ -399,7 +401,7 @@ class PackagerPackedAudioWebmTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"sample-aes", "sample-aes-ac3", "aes-128", "byte-ranges"})
         @DisplayName("encrypts packed audio, which ffmpeg and the HLS demuxer decrypt to the clear packets")
-        void encrypted(String mode) throws IOException, InterruptedException {
+        void encrypted(String mode) throws IOException, MediaException, InterruptedException {
             var input = mode.endsWith("ac3") ? Fixtures.tone("mka", 440, 48_000, 2, 5, List.of("-c:a", "ac3"))
                     : Fixtures.tone("m4a", 440, 48_000, 2, 5, List.of("-c:a", "aac"));
             var options = switch (mode) {
@@ -526,7 +528,7 @@ class PackagerPackedAudioWebmTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"segments", "byte-ranges", "on-demand"})
         @DisplayName("writes WebM representations that ffmpeg and the DASH demuxer read to the source's packets")
-        void representations(String mode) throws IOException, InterruptedException {
+        void representations(String mode) throws IOException, MediaException, InterruptedException {
             var high = vp9("320x240", "300k");
             var low = vp9("160x120", "120k");
             var options = switch (mode) {
@@ -576,7 +578,7 @@ class PackagerPackedAudioWebmTest {
 
         @Test
         @DisplayName("encrypts the frames with WebM encryption, which the DASH demuxer decrypts")
-        void encrypted() throws IOException, InterruptedException {
+        void encrypted() throws IOException, MediaException, InterruptedException {
             var input = vp9("160x120", "120k");
             var directory = OUTPUT.resolve("webm-encrypted");
             var result = pack(directory, PackagingOptions.dashWebm().toBuilder().encryption(PackagingEncryption

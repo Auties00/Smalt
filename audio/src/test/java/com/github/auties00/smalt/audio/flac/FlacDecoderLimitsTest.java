@@ -18,7 +18,7 @@ class FlacDecoderLimitsTest {
 
     @Test
     @DisplayName("checks the STREAMINFO channel count and the sample buffers against the limits")
-    void limits() {
+    void limits() throws MediaException {
         var stereo = FlacDecoderTest.track(FlacFrameBuilder.config(4096, 4096, 44100, 2, 16, 0));
         assertEquals(2, new FlacDecoder(stereo, AudioDecoderOptions.defaults()).layout().channels());
         assertThrows(MediaException.LimitExceeded.class,

@@ -79,7 +79,7 @@ class NativeCameraControlsTest {
 
     @Test
     @DisplayName("requests the camera accepts reach the platform")
-    void accepted() {
+    void accepted() throws CaptureException {
         var controls = controls();
         assertEquals(new CameraControls.State(OptionalLong.of(7), false), controls.get(CameraControl.ZOOM));
         controls.set(CameraControl.ZOOM, 250);

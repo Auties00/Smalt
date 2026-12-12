@@ -84,7 +84,7 @@ class Id3v2TagTest {
         return out.toByteArray();
     }
 
-    static MediaTags decode(byte[] tag) {
+    static MediaTags decode(byte[] tag) throws MediaException.Malformed, MediaException.LimitExceeded {
         return Id3v2Tag.parse(tag, MediaLimits.DEFAULT).decode().tags();
     }
 
@@ -93,7 +93,7 @@ class Id3v2TagTest {
     class Storage {
         @Test
         @DisplayName("reverses whole-tag unsynchronization of version 2.3")
-        void unsync23() {
+        void unsync23() throws MediaException.Malformed, MediaException.LimitExceeded {
             var title = "\u00FF\u00E0 y\u00FF";
             var frames = frame(3, "TIT2", 0, text(title));
             var tag = tag(3, 0x80, unsynchronize(frames));
@@ -102,7 +102,7 @@ class Id3v2TagTest {
 
         @Test
         @DisplayName("reverses per-frame unsynchronization and skips the data length indicator of version 2.4")
-        void unsync24() {
+        void unsync24() throws MediaException.Malformed, MediaException.LimitExceeded {
             var payload = text("\u00FF\u00FFz");
             var stored = unsynchronize(payload);
             var withLength = new byte[4 + stored.length];
@@ -115,7 +115,7 @@ class Id3v2TagTest {
         @ParameterizedTest(name = "version 2.{0}")
         @ValueSource(ints = {3, 4})
         @DisplayName("inflates compressed frames")
-        void compressed(int major) {
+        void compressed(int major) throws MediaException.Malformed, MediaException.LimitExceeded {
             var payload = text("compressed title");
             var deflater = new Deflater();
             deflater.setInput(payload);
@@ -132,7 +132,7 @@ class Id3v2TagTest {
 
         @Test
         @DisplayName("reads version 2.2 frames and pictures")
-        void version22() {
+        void version22() throws MediaException.Malformed, MediaException.LimitExceeded {
             var picture = new byte[]{(byte) 0x89, 'P', 'N', 'G', 1, 2, 3};
             var pic = new ByteArrayOutputStream();
             pic.write(0);
@@ -155,7 +155,7 @@ class Id3v2TagTest {
                 "TDA, TDAT", "TIM, TIME", "TCO, TCON", "TEN, TENC", "TSS, TSSE", "TCR, TCOP", "TPB, TPUB",
                 "TBP, TBPM", "TXX, TXXX", "COM, COMM", "ULT, USLT"})
         @DisplayName("reads every version 2.2 text, comment and lyrics frame like its version 2.3 counterpart")
-        void version22Frames(String old, String current) {
+        void version22Frames(String old, String current) throws MediaException.Malformed, MediaException.LimitExceeded {
             // the 2.2 frames carry the payload of their 2.3 counterparts: a text encoding, then the text, or for
             // comments and lyrics a language and a description first
             var payload = switch (current) {
@@ -195,7 +195,7 @@ class Id3v2TagTest {
 
         @Test
         @DisplayName("skips an extended header")
-        void extendedHeader() {
+        void extendedHeader() throws MediaException.Malformed, MediaException.LimitExceeded {
             var frames = frame(3, "TIT2", 0, text("After"));
             var extended = new byte[]{0, 0, 0, 6, 0, 0, 0, 0, 0, 0};
             var body = new byte[extended.length + frames.length];
@@ -210,7 +210,7 @@ class Id3v2TagTest {
     class Frames {
         @Test
         @DisplayName("expands genre references and composes version 2.3 dates")
-        void genresAndDates() {
+        void genresAndDates() throws MediaException.Malformed, MediaException.LimitExceeded {
             var tag = tag(3, 0, frame(3, "TCON", 0, text("(17)(26)Eurodisco")), frame(3, "TYER", 0, text("2020")),
                     frame(3, "TDAT", 0, text("0105")), frame(3, "TIME", 0, text("1230")));
             var tags = decode(tag);
@@ -222,7 +222,8 @@ class Id3v2TagTest {
         @ParameterizedTest(name = "version 2.{0}")
         @ValueSource(ints = {3, 4})
         @DisplayName("round trips text, user text, URLs, comments, lyrics, pictures, chapters and opaque frames")
-        void roundTrip(int major) {
+        void roundTrip(int major) throws MediaException.Malformed, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded {
             var opaque = frame(major, "PRIV", 0, "owner\0data".getBytes(StandardCharsets.ISO_8859_1));
             var parsed = Id3v2Tag.parse(tag(major, 0, opaque), MediaLimits.DEFAULT).decode();
             var tags = MediaTags.builder()
@@ -252,7 +253,7 @@ class Id3v2TagTest {
 
         @Test
         @DisplayName("pads a tag to an exact size")
-        void exactSize() {
+        void exactSize() throws MediaException.CapacityExceeded {
             var tags = MediaTags.builder().set(StandardTag.TITLE, "x").build();
             assertEquals(1000, Id3v2Tag.encode(tags, List.of(), null, 4, 1000, 0).length);
         }
@@ -263,7 +264,7 @@ class Id3v2TagTest {
     class Hostile {
         @Test
         @DisplayName("stops at a frame that runs past the tag")
-        void oversizedFrame() {
+        void oversizedFrame() throws MediaException.Malformed, MediaException.LimitExceeded {
             var good = frame(3, "TIT2", 0, text("Kept"));
             var bad = new byte[]{'T', 'P', 'E', '1', 0x7F, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, 0, 0, 0};
             var body = new byte[good.length + bad.length];

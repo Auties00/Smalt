@@ -172,7 +172,7 @@ class AacOptionsTest {
 
         @Test
         @DisplayName("checks the configured channel count against the limits")
-        void limits() {
+        void limits() throws MediaException {
             var config = new AacEncoder(AacEncoderOptions.defaults()).codecConfig().orElseThrow();
             var track = AacDecoderRobustnessTest.track(config);
             assertEquals(2, new AacDecoder(track, AacDecoderOptions.defaults()).layout().channels());

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.video.h264.H264BitWriter;
 import org.junit.jupiter.api.DisplayName;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
  */
 @DisplayName("H.264 slice group map")
 class H264SliceGroupMapTest {
-    private static int[] map(boolean field, boolean mbaff) {
+    private static int[] map(boolean field, boolean mbaff) throws MediaException.Malformed {
         var spsPayload = unescape(H264BitWriter.sps(77, 2, 4, 1));
         var sps = H264Sps.parse(spsPayload, 0, spsPayload.length - H264BitReader.PADDING);
         sps.frameMbsOnly = false;
@@ -45,19 +46,19 @@ class H264SliceGroupMapTest {
 
     @Test
     @DisplayName("a field uses the map units as its macroblocks")
-    void field() {
+    void field() throws MediaException.Malformed {
         assertArrayEquals(new int[]{0, 0, 0, 1}, map(true, false));
     }
 
     @Test
     @DisplayName("an MBAFF frame gives both macroblocks of a pair the group of the pair's map unit")
-    void mbaff() {
+    void mbaff() throws MediaException.Malformed {
         assertArrayEquals(new int[]{0, 0, 0, 0, 0, 0, 1, 1}, map(false, true));
     }
 
     @Test
     @DisplayName("a non-MBAFF frame gives each map unit the two macroblocks above each other")
-    void frame() {
+    void frame() throws MediaException.Malformed {
         assertArrayEquals(new int[]{0, 0, 0, 0, 0, 1, 0, 1}, map(false, false));
     }
 }

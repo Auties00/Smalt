@@ -2064,12 +2064,8 @@ public final class Mp4Demuxer implements Demuxer {
      * @param offset the offset of the first byte needed
      * @return {@code true} when the byte at {@code offset} can be read again
      */
-    private boolean isHeld(long offset) throws IOException, InterruptedException {
-        try {
-            return source.read(offset, new byte[1], 0, 1) == 1;
-        } catch (MediaException.Unsupported released) {
-            return false;
-        }
+    private boolean isHeld(long offset) {
+        return ForwardOnlySource.keeps(source, offset, offset + 1);
     }
 
     /**

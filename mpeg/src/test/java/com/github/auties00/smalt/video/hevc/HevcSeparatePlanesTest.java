@@ -202,7 +202,7 @@ class HevcSeparatePlanesTest {
     class Heic {
         @Test
         @DisplayName("decodes an item coded with separate color planes as the HEVC decoder does")
-        void item() throws IOException, InterruptedException {
+        void item() throws IOException, MediaException, InterruptedException {
             var vector = vectors().filter(v -> v.name().equals("planes-intra-8")).findFirst().orElseThrow();
             var sets = new ArrayList<byte[]>();
             var payload = new ByteArrayOutputStream();

@@ -678,7 +678,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
     }
 
     @Override
-    public void close() throws CaptureException {
+    public void close() {
         var session = sound;
         if (session != null) {
             session.close();
@@ -791,8 +791,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
         }
 
         @Override
-        Yuv16Picture readImage(MemorySegment image, Yuv16Picture target) throws MediaException.LimitExceeded,
-                MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.DeviceFailure {
+        Yuv16Picture readImage(MemorySegment image, Yuv16Picture target) throws CaptureException.DeviceFailure {
             return reader.readHdr(image, target);
         }
     }

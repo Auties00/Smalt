@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ogg;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -87,7 +88,7 @@ class OggVp8SkeletonChainTest {
         }
     }
 
-    static Demuxed demux(byte[] file) throws IOException, InterruptedException {
+    static Demuxed demux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             var packets = Packets.readAll(demuxer);
             return new Demuxed(demuxer.tracks(), packets);
@@ -111,7 +112,8 @@ class OggVp8SkeletonChainTest {
                     List.of("-c:v", "libvpx", "-g", "10", "-b:v", "150k", "-auto-alt-ref", "0"));
         }
 
-        byte[] remux(byte[] source, OggMuxerOptions options) throws IOException, InterruptedException {
+        byte[] remux(byte[] source, OggMuxerOptions options) throws IOException, MediaException.Malformed,
+                MediaException, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
             var demuxed = demux(source);
             var sink = MediaSink.memory();
             try (var muxer = new OggMuxer(sink, options)) {
@@ -157,7 +159,7 @@ class OggVp8SkeletonChainTest {
 
         @Test
         @DisplayName("writes the granule positions FFmpeg writes for a page that ends on the same frame")
-        void granules() throws IOException, InterruptedException {
+        void granules() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
             var source = Fixtures.read(ffmpegVp8());
             var written = remux(source, OggMuxerOptions.builder().serial(1).maxPacketsPerPage(1).build());
             var expected = new HashMap<Long, Long>();
@@ -182,7 +184,8 @@ class OggVp8SkeletonChainTest {
 
         @Test
         @DisplayName("counts frames that are not shown as taking no time")
-        void hiddenFrames() throws IOException, InterruptedException {
+        void hiddenFrames() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException, InterruptedException {
             var track = VideoTrack.builder().id(1).codec(Codec.VP8).timeBase(new Rational(1, 30)).width(32)
                     .height(16).frameRate(new Rational(30, 1)).build();
             var sink = MediaSink.memory();
@@ -210,7 +213,7 @@ class OggVp8SkeletonChainTest {
         @Test
         @DisplayName("rejects a VP8 track without frame rate or size and a stream that does not start with a key"
                 + " frame")
-        void rejects() {
+        void rejects() throws MediaException.Malformed, MediaException.Unsupported {
             var muxer = new OggMuxer(MediaSink.memory());
             var base = VideoTrack.builder().id(1).codec(Codec.VP8).timeBase(new Rational(1, 30)).width(32).height(16);
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(base.build()), "no frame rate");
@@ -224,14 +227,16 @@ class OggVp8SkeletonChainTest {
         }
     }
 
-    static AudioTrack opus(Path tone) throws IOException, InterruptedException {
+    static AudioTrack opus(Path tone) throws IOException, MediaException, InterruptedException {
         return (AudioTrack) demux(Fixtures.read(tone)).tracks().getFirst();
     }
 
     @Nested
     @DisplayName("Skeleton")
     class Skeleton {
-        static void mux(MediaSink sink, List<Demuxed> inputs) throws IOException, InterruptedException {
+        static void mux(MediaSink sink, List<Demuxed> inputs) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                InterruptedException {
             try (var muxer = new OggMuxer(sink, OggMuxerOptions.builder().serial(100).skeleton(true).build())) {
                 for (var demuxed : inputs) {
                     muxer.addTrack(demuxed.tracks().getFirst());
@@ -424,7 +429,8 @@ class OggVp8SkeletonChainTest {
 
         @Test
         @DisplayName("rejects a link without tracks and keeps finish from writing an empty one")
-        void misuse() throws IOException, InterruptedException {
+        void misuse() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, MediaException,
+                MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
             var source = demux(Fixtures.read(Fixtures.tone("opus", 440, 48000, 1, 0.2, List.of("-c:a", "libopus"))));
             var sink = MediaSink.memory();
             var muxer = new OggMuxer(sink, OggMuxerOptions.builder().serial(3).build());
@@ -441,7 +447,8 @@ class OggVp8SkeletonChainTest {
 
         @Test
         @DisplayName("rewrites the STREAMINFO of a FLAC stream of an ended link")
-        void flacOfEndedLink() throws IOException, InterruptedException {
+        void flacOfEndedLink() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
+                MediaException, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
             var flacFile = Fixtures.tone("flac", 500, 44100, 1, 0.5, List.of());
             var flac = demux(Fixtures.read(Fixtures.ffmpeg("oga", List.of("-i", flacFile.toString()),
                     List.of("-c:a", "copy"))));

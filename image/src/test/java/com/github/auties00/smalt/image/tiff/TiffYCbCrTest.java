@@ -246,7 +246,8 @@ class TiffYCbCrTest {
         @ParameterizedTest(name = "{0}-bit, {1}x{2}")
         @MethodSource("com.github.auties00.smalt.image.tiff.TiffYCbCrTest#depths")
         @DisplayName("convert with the TIFF 6.0 formulas and the default reference black and white")
-        void defaults(int bits, int sx, int sy) throws IOException, InterruptedException {
+        void defaults(int bits, int sx, int sy) throws IOException, MediaException, MediaException.CapacityExceeded,
+                InterruptedException {
             var samples = Samples.random(21, 13, sx, sy, bits, false, bits * 31L + sx * 7L + sy);
             for (var little : new boolean[]{true, false}) {
                 var file = interleaved(samples, little).bytes();
@@ -264,7 +265,7 @@ class TiffYCbCrTest {
 
         @Test
         @DisplayName("honor YCbCrCoefficients and ReferenceBlackWhite with headroom and footroom")
-        void tags() throws IOException, InterruptedException {
+        void tags() throws IOException, MediaException, InterruptedException {
             var samples = Samples.random(19, 11, 2, 2, 16, false, 5);
             // BT.709 weights and 16-bit video ranges
             var luma = new double[]{0.2125, 0.7154, 0.0721};
@@ -278,7 +279,7 @@ class TiffYCbCrTest {
         @ParameterizedTest(name = "{0}-bit")
         @ValueSource(ints = {2, 4, 10, 12, 16})
         @DisplayName("scale an alpha sample of unsubsampled YCbCr from its own depth")
-        void alpha(int bits) throws IOException, InterruptedException {
+        void alpha(int bits) throws IOException, MediaException, InterruptedException {
             var samples = Samples.random(9, 7, 1, 1, bits, true, 77 + bits);
             var values = new long[9 * 7 * 4];
             for (var i = 0; i < 9 * 7; i++) {
@@ -316,7 +317,7 @@ class TiffYCbCrTest {
         @ParameterizedTest(name = "{0}x{1}, alpha {2}")
         @MethodSource("layouts")
         @DisplayName("decode subsampled chroma planes as the same samples in data units, which libtiff checks")
-        void eightBit(int sx, int sy, boolean alpha) throws IOException, InterruptedException {
+        void eightBit(int sx, int sy, boolean alpha) throws IOException, MediaException, InterruptedException {
             var samples = Samples.random(23, 17, sx, sy, 8, alpha, sx * 11L + sy + (alpha ? 100 : 0));
             var units = interleaved(samples, true).bytes();
             var expected = RasterTesting.tight((RgbaPicture) TiffDecoder.decode(MediaSource.of(units)).picture());
@@ -342,7 +343,7 @@ class TiffYCbCrTest {
 
         @Test
         @DisplayName("decode 16-bit subsampled planes with the TIFF 6.0 formulas, big-endian and tiled")
-        void sixteenBit() throws IOException, InterruptedException {
+        void sixteenBit() throws IOException, MediaException, InterruptedException {
             var samples = Samples.random(18, 14, 2, 2, 16, true, 9);
             for (var little : new boolean[]{true, false}) {
                 var file = planar(samples, 0, 16, 16, little).bytes();
@@ -357,7 +358,7 @@ class TiffYCbCrTest {
         @ParameterizedTest(name = "{0}-bit")
         @ValueSource(ints = {4, 12})
         @DisplayName("decode subsampled planes of other depths with an alpha plane scaled from its depth")
-        void deepAlpha(int bits) throws IOException, InterruptedException {
+        void deepAlpha(int bits) throws IOException, MediaException, InterruptedException {
             var samples = Samples.random(18, 14, 2, 2, bits, true, 30 + bits);
             for (var layout : List.of(new int[]{6, 0, 0}, new int[]{0, 16, 16})) {
                 var file = planar(samples, layout[0], layout[1], layout[2], false).bytes();
@@ -372,7 +373,7 @@ class TiffYCbCrTest {
 
         @Test
         @DisplayName("reverse the horizontal predictor on each plane of its own width")
-        void predictor() throws IOException, InterruptedException {
+        void predictor() throws IOException, MediaException, InterruptedException {
             var samples = Samples.random(22, 12, 4, 2, 8, true, 21);
             var plain = planar(samples, 12, 0, 0, true).bytes();
             var expected = (RgbaPicture) TiffDecoder.decode(MediaSource.of(plain)).picture();

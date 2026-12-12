@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.AudioStreamDecoder;
 import com.github.auties00.smalt.audio.AudioStreamDecoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.SampleFormat;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -83,7 +84,7 @@ class Mp4AudioEditGapTest {
         }
     }
 
-    static List<Integer> read(byte[] data) throws IOException, InterruptedException {
+    static List<Integer> read(byte[] data) throws IOException, MediaException, InterruptedException {
         var actual = new ArrayList<Integer>();
         try (var source = MediaSource.of(data); var reader = AudioReader.open(source)) {
             AudioBuffer block;
@@ -96,7 +97,8 @@ class Mp4AudioEditGapTest {
         return actual;
     }
 
-    static float[] readFloats(byte[] data, AudioReaderOptions options) throws IOException, InterruptedException {
+    static float[] readFloats(byte[] data, AudioReaderOptions options) throws IOException, MediaException,
+            InterruptedException {
         var out = new float[0];
         var size = 0;
         try (var source = MediaSource.of(data); var reader = AudioReader.open(source, options)) {
@@ -132,13 +134,13 @@ class Mp4AudioEditGapTest {
 
     @Test
     @DisplayName("fills an empty edit and the end of a media edit longer than its media with silence")
-    void emptyEdit() throws IOException, InterruptedException {
+    void emptyEdit() throws IOException, MediaException, InterruptedException {
         assertEquals(emptyEditExpected(), read(emptyEditFile()));
     }
 
     @Test
     @DisplayName("fills an audio dwell edit, which presents nothing, with silence of its duration")
-    void dwellEdit() throws IOException, InterruptedException {
+    void dwellEdit() throws IOException, MediaException, InterruptedException {
         var data = pcmFile(elst(1000, 500, 1, 400, 1000, 0, 1000, 1500, 1), 2400);
         var expected = new ArrayList<Integer>();
         media(expected, 500, 1500);
@@ -149,7 +151,7 @@ class Mp4AudioEditGapTest {
 
     @Test
     @DisplayName("fills the gap after a media edit of a single packet that presented its declared duration")
-    void singlePacketEdits() throws IOException, InterruptedException {
+    void singlePacketEdits() throws IOException, MediaException, InterruptedException {
         var data = pcmFile(elst(500, 0, 1, 300, -1, 1, 500, 1024, 1), 1300);
         var expected = new ArrayList<Integer>();
         media(expected, 0, 500);
@@ -160,7 +162,7 @@ class Mp4AudioEditGapTest {
 
     @Test
     @DisplayName("fills several gaps, adjacent edits included, and keeps the samples of contiguous edits joined")
-    void severalGaps() throws IOException, InterruptedException {
+    void severalGaps() throws IOException, MediaException, InterruptedException {
         var data = pcmFile(elst(256, 0, 1, 100, -1, 1, 77, 1, 0, 1024, 1024, 1, 1000, 100, 1, 64, -1, 1, 10, 0, 1),
                 256 + 100 + 77 + 1024 + 1000 + 64 + 10);
         var expected = new ArrayList<Integer>();
@@ -176,7 +178,7 @@ class Mp4AudioEditGapTest {
     @ParameterizedTest
     @EnumSource(value = SampleFormat.class, names = {"INTEGER", "DOUBLE"})
     @DisplayName("fills gaps in exact sample output")
-    void exactFormats(SampleFormat format) throws IOException, InterruptedException {
+    void exactFormats(SampleFormat format) throws IOException, MediaException, InterruptedException {
         var data = emptyEditFile();
         var actual = new ArrayList<Integer>();
         try (var source = MediaSource.of(data); var demuxer = new Mp4Demuxer(source)) {
@@ -210,7 +212,7 @@ class Mp4AudioEditGapTest {
 
     @Test
     @DisplayName("resamples the filled silence as it resamples a stream holding it")
-    void resampled() throws IOException, InterruptedException {
+    void resampled() throws IOException, MediaException, InterruptedException {
         var expected = emptyEditExpected();
         var pcm = ByteBuffer.allocate(expected.size() * 2).order(ByteOrder.LITTLE_ENDIAN);
         for (var value : expected) {
@@ -236,7 +238,7 @@ class Mp4AudioEditGapTest {
     @ParameterizedTest
     @ValueSource(longs = {50_000, 125_000, 150_000, 187_500, 200_000, 300_000, 360_000, 377_500, 387_000})
     @DisplayName("seeks into, before and after the gaps as a decode from the start presents them")
-    void seek(long micros) throws IOException, InterruptedException {
+    void seek(long micros) throws IOException, MediaException, InterruptedException {
         var data = emptyEditFile();
         var whole = read(data);
         var actual = new ArrayList<Integer>();
@@ -264,7 +266,7 @@ class Mp4AudioEditGapTest {
     @ParameterizedTest
     @ValueSource(longs = {100_000, 128_000, 150_000, 190_000, 200_000, 250_000, 400_000})
     @DisplayName("seeks a track whose timestamps are exact into and around its gap")
-    void seekExact(long micros) throws IOException, InterruptedException {
+    void seekExact(long micros) throws IOException, MediaException, InterruptedException {
         var data = alignedFile();
         try (var source = MediaSource.of(data); var demuxer = new Mp4Demuxer(source)) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
@@ -289,7 +291,7 @@ class Mp4AudioEditGapTest {
     @ParameterizedTest
     @ValueSource(ints = {8000, 16_000})
     @DisplayName("restarts inside a gap with silence until the first packet after it")
-    void restartInsideGap(int outputRate) throws IOException, InterruptedException {
+    void restartInsideGap(int outputRate) throws IOException, MediaException, InterruptedException {
         var data = alignedFile();
         var expected = new float[0];
         var options = AudioStreamDecoderOptions.of(outputRate, ChannelLayout.MONO);
@@ -323,7 +325,7 @@ class Mp4AudioEditGapTest {
     }
 
     static float[] drain(AudioTrack track, AudioStreamDecoderOptions options, AudioStreamDecoder.Timing timing,
-                         long micros, List<Packet> packets) {
+                         long micros, List<Packet> packets) throws MediaException {
         try (var decoder = AudioStreamDecoder.create(track, options)) {
             if (timing != null) {
                 decoder.startAt(micros, timing);

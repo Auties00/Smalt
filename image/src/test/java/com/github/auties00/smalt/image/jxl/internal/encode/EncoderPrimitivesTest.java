@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jxl.internal.encode;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.internal.compress.BrotliDecoder;
 import com.github.auties00.smalt.image.jxl.internal.entropy.EntropyDecoder;
@@ -35,7 +36,7 @@ class EncoderPrimitivesTest {
     class Bits {
         @Test
         @DisplayName("writes fields the reader reads back")
-        void fields() {
+        void fields() throws MediaException.Malformed {
             var w = new JxlBitWriter(4);
             var random = new Random(1);
             var values = new long[2000];
@@ -68,7 +69,7 @@ class EncoderPrimitivesTest {
 
         @Test
         @DisplayName("appends unaligned writers bit for bit")
-        void append() {
+        void append() throws MediaException.Malformed {
             var a = new JxlBitWriter(4);
             a.write(3, 5);
             var b = new JxlBitWriter(4);
@@ -108,7 +109,8 @@ class EncoderPrimitivesTest {
     @ParameterizedTest(name = "{0} contexts, {1} tokens below {2}, prefix {3}")
     @MethodSource("streams")
     @DisplayName("the entropy coder writes streams the entropy decoder reads back")
-    void entropy(int contexts, int count, int range, boolean prefix, EntropyEncoder.Params params) {
+    void entropy(int contexts, int count, int range, boolean prefix, EntropyEncoder.Params params)
+            throws MediaException.Malformed {
         var random = new Random(contexts * 31L + count);
         var first = new Tokens();
         var second = new Tokens();
@@ -127,7 +129,8 @@ class EncoderPrimitivesTest {
      * Codes the streams with one encoder and reads them back with a decoder of distance multiplier 77, as a
      * modular channel of that width does; returns the size of the coded streams in bytes.
      */
-    static int roundTrip(List<Tokens> streams, int contexts, EntropyEncoder.Params params) {
+    static int roundTrip(List<Tokens> streams, int contexts, EntropyEncoder.Params params)
+            throws MediaException.Malformed {
         var code = EntropyEncoder.build(streams, contexts, params);
         var w = new JxlBitWriter();
         code.writeHeader(w);
@@ -152,7 +155,7 @@ class EncoderPrimitivesTest {
     @ParameterizedTest(name = "prefix {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("the entropy coder codes runs as LZ77 copies the entropy decoder expands")
-    void runs(boolean prefix) {
+    void runs(boolean prefix) throws MediaException.Malformed {
         var random = new Random(9);
         var streams = new ArrayList<Tokens>();
         for (var s = 0; s < 3; s++) {
@@ -176,7 +179,7 @@ class EncoderPrimitivesTest {
 
     @Test
     @DisplayName("the image header writer writes headers the reader reads back")
-    void imageHeader() {
+    void imageHeader() throws MediaException.Malformed {
         var extra = List.of(
                 new ExtraChannelInfo(ExtraChannelInfo.TYPE_ALPHA, BitDepth.DEFAULT, 0, "", false, null, 0),
                 new ExtraChannelInfo(ExtraChannelInfo.TYPE_DEPTH, new BitDepth(false, 16, 0), 0, "depth", false,
@@ -212,7 +215,7 @@ class EncoderPrimitivesTest {
     @ParameterizedTest(name = "crop {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("the frame header writer writes headers the reader reads back")
-    void frameHeader(boolean crop) {
+    void frameHeader(boolean crop) throws MediaException.Malformed {
         var image = new ImageHeader(300, 200, 1, 0, 0, 0, 0, new ImageHeader.Animation(1000, 1, 0, false),
                 BitDepth.DEFAULT, true, List.of(new ExtraChannelInfo(ExtraChannelInfo.TYPE_ALPHA, BitDepth.DEFAULT,
                 0, "", false, null, 0)), false, ColorEncoding.SRGB, ImageHeader.ToneMapping.DEFAULT,
@@ -254,7 +257,7 @@ class EncoderPrimitivesTest {
     @ParameterizedTest(name = "{0} bytes")
     @ValueSource(ints = {0, 1, 1000, 70000, 1 << 21})
     @DisplayName("the Brotli writer writes streams the Brotli decoder inflates")
-    void brotli(int size) {
+    void brotli(int size) throws MediaException.Malformed, MediaException.LimitExceeded {
         var data = new byte[size];
         new Random(size).nextBytes(data);
         var stream = BrotliWriter.compress(data);
@@ -263,7 +266,7 @@ class EncoderPrimitivesTest {
 
     @Test
     @DisplayName("the ICC writer writes profiles the ICC reader reads back")
-    void icc() {
+    void icc() throws MediaException.Malformed, MediaException.LimitExceeded {
         for (var profile : List.of(com.github.auties00.smalt.image.color.ColorProfile.displayP3().toByteArray(),
                 com.github.auties00.smalt.image.color.ColorProfile.adobeRgb().toByteArray(), new byte[100])) {
             var w = new JxlBitWriter();
