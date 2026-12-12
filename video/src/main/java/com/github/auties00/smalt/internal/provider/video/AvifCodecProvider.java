@@ -13,7 +13,9 @@ import com.github.auties00.smalt.image.PageWriter;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 import com.github.auties00.smalt.image.avif.AvifDecoder;
 import com.github.auties00.smalt.image.avif.AvifEncoder;
@@ -55,6 +57,27 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return AvifDecoder.decode(source, options);
+    }
+
+    // TODO: decode through internals generic over the input (the HEIF part of Exceptions S8), so that these two
+    // methods need no AssertionError for the failures a source in memory cannot have
+    @Override
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        try {
+            return AvifDecoder.probe(source);
+        } catch (IOException | InterruptedException exception) {
+            throw new AssertionError("a source in memory neither fails nor waits", exception);
+        }
+    }
+
+    @Override
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+        try {
+            // the files a data reference names are read only through MediaSource, never from memory
+            return AvifDecoder.decode(source, options.toBuilder().dataReferences(DataReferenceResolver.none()).build());
+        } catch (IOException | InterruptedException exception) {
+            throw new AssertionError("a source in memory neither fails nor waits", exception);
+        }
     }
 
     @Override

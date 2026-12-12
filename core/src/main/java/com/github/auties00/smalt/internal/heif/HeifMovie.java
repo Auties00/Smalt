@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.FourCc;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -99,6 +100,26 @@ public record HeifMovie(List<Track> tracks) {
      */
     public static HeifMovie parse(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
             MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+        return parse(Input.of(source), file, limits);
+    }
+
+    /**
+     * Reads and parses the {@code moov} box of a file of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the file
+     * @param file the parsed file structure, which must have a {@code moov} box
+     * @param limits the bounds of the box size and of the sample counts
+     * @return the movie
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the box structure is invalid or runs past the end of the input
+     * @throws MediaException.LimitExceeded if the box or a sample count exceeds the limits
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> HeifMovie parse(Input<X, Y, ?> source, HeifFile file,
+                                                                             MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         if (!file.hasMovie()) {
             throw new MediaException.Malformed("heif: the file has no moov box");
         }

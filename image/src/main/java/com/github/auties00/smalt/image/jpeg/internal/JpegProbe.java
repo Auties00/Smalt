@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.ImageInfo;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.exif.ExifReader;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.io.MediaSource;
 import java.io.IOException;
@@ -39,7 +40,24 @@ public final class JpegProbe {
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException.Malformed,
             MediaException.Unsupported.Feature, InterruptedException {
-        var reader = SourceReader.of(source);
+        return probe(Input.of(source));
+    }
+
+    /**
+     * Probes a JPEG image of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the input
+     * @return the summary, with the orientation of the first Exif segment
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the input is not a JPEG stream with a valid frame header
+     * @throws MediaException.Unsupported if the input is a hierarchical or JPEG-LS image
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> input)
+            throws X, MediaException.Malformed, MediaException.Unsupported.Feature, Y {
+        var reader = new SourceReader<>(input);
         if (reader.u8() != 0xFF || reader.u8() != 0xD8) {
             throw new MediaException.Malformed("missing JPEG SOI marker");
         }
@@ -130,8 +148,8 @@ public final class JpegProbe {
      * @param reader the input cursor
      * @return the marker code, or {@code -1} at the end of the input
      */
-    private static int nextMarker(SourceReader<IOException, InterruptedException> reader) throws IOException,
-            MediaException.Malformed, InterruptedException {
+    private static <X extends Exception, Y extends Exception> int nextMarker(SourceReader<X, Y> reader)
+            throws X, MediaException.Malformed, Y {
         while (!reader.atEnd()) {
             if (reader.u8() != 0xFF) {
                 continue;
@@ -155,12 +173,12 @@ public final class JpegProbe {
      *
      * @param reader the input cursor, just after the SOS marker code
      * @return the number of lines the segment defines
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the scan is not followed by a valid DNL segment
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static int findDnl(SourceReader<IOException, InterruptedException> reader) throws IOException,
-            MediaException.Malformed, InterruptedException {
+    private static <X extends Exception, Y extends Exception> int findDnl(SourceReader<X, Y> reader)
+            throws X, MediaException.Malformed, Y {
         var length = reader.u16be();
         if (length < 2) {
             throw new MediaException.Malformed("JPEG segment length " + length + " below 2");

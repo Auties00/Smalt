@@ -15,10 +15,12 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.anim.SeekableAnimationReader;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -85,9 +87,33 @@ public final class GifDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
-        Objects.requireNonNull(source, "source");
+        return probe(Input.of(Objects.requireNonNull(source, "source")));
+    }
+
+    /**
+     * Summarizes a GIF datastream in memory, as {@link #probe(MediaSource)} does.
+     *
+     * @param source the input
+     * @return the summary
+     * @throws MediaException.Malformed if the header is invalid, ends early or the canvas is empty
+     * @throws MediaException.LimitExceeded if the datastream exceeds the default limits
+     */
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        return probe(Input.of(Objects.requireNonNull(source, "source")));
+    }
+
+    /**
+     * Summarizes a GIF datastream of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the input
+     * @return the summary
+     */
+    private static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> input)
+            throws X, MediaException, Y {
         try (var _ = ParallelBands.operation()) {
-            var summary = GifSummary.scan(source, MediaLimits.DEFAULT);
+            var summary = GifSummary.scan(input, MediaLimits.DEFAULT);
             return new ImageInfo(ImageFormat.GIF, summary.width(), summary.height(), summary.hasAlpha(),
                     summary.frames() > 1, summary.frames(), Orientation.NORMAL);
         }
@@ -136,25 +162,61 @@ public final class GifDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the image exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return ImageRegions.decode(options, null, whole -> decodeWhole(source, whole));
+        var input = Input.of(source);
+        return ImageRegions.decode(options, null, whole -> decodeWhole(input, whole));
+    }
+
+    /**
+     * Decodes the first frame of a GIF datastream in memory under the {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @return the decoded first frame
+     * @throws MediaException.Malformed if the datastream is invalid or ends before its header does
+     * @throws MediaException.LimitExceeded if the canvas exceeds the default limits
+     * @see #decode(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+        return decode(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes the first frame of a GIF datastream in memory, as {@link #decode(MediaSource, ImageDecoderOptions)}
+     * does.
+     *
+     * @param source the input
+     * @param options the limits, the region and the sRGB conversion choice
+     * @return the decoded first frame
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException.Malformed if the datastream is invalid or ends before its header does
+     * @throws MediaException.LimitExceeded if the canvas exceeds the limits of {@code options}
+     */
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        var input = Input.of(source);
+        return ImageRegions.<RuntimeException, RuntimeException>decodeInput(options, null,
+                whole -> decodeWhole(input, whole));
     }
 
     /**
      * Decodes the whole first frame of a datastream.
      *
-     * @param source the datastream
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the datastream
      * @param options the decoding options; the region is ignored
      * @return the decoded image
      */
-    private static DecodedImage decodeWhole(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> DecodedImage decodeWhole(Input<X, Y, ?> input,
+                                                                                     ImageDecoderOptions options)
+            throws X, MediaException, Y {
         try (var _ = ParallelBands.operation()) {
             var limits = options.limits();
-            var reader = new GifReader(source, limits);
+            var reader = new GifReader<>(input, limits);
             reader.readHeader();
             var frame = new GifFrame();
             var found = reader.nextFrame(frame, true);
@@ -194,8 +256,8 @@ public final class GifDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #readPlainTexts(MediaSource, ImageDecoderOptions)
      */
-    public static List<GifPlainText> readPlainTexts(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static List<GifPlainText> readPlainTexts(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return readPlainTexts(source, ImageDecoderOptions.defaults());
     }
 
@@ -221,7 +283,7 @@ public final class GifDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var reader = new GifReader(source, options.limits());
+            var reader = new GifReader<>(Input.of(source), options.limits());
             var texts = new ArrayList<GifPlainText>();
             reader.collectPlainTexts(texts);
             reader.readHeader();
@@ -263,8 +325,8 @@ public final class GifDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static AnimationReader openAnimation(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -291,17 +353,17 @@ public final class GifDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var limits = options.limits();
-        var summary = GifSummary.scan(source, limits);
+        var summary = GifSummary.scan(Input.of(source), limits);
         LimitChecks.checkPicture(limits, summary.width(), summary.height());
         LimitChecks.checkAllocation(limits, (long) summary.width() * summary.height() * 4);
         LimitChecks.checkFrames(limits, summary.frames());
         return SeekableAnimationReader.of(() -> {
-            var reader = new GifReader(source, limits);
+            var reader = new GifReader<>(Input.of(source), limits);
             reader.readHeader();
             return new GifAnimationReader(reader, summary, limits);
         });

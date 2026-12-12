@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.FourCc;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
@@ -236,6 +237,47 @@ public final class HeifFile {
     public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict, DataReferenceResolver resolver)
             throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                    MediaException.LimitExceeded, InterruptedException {
+        return parse(Input.of(source), limits, strict, resolver);
+    }
+
+    /**
+     * Parses the structure of a HEIF file of any input, as {@link #parse(MediaSource, MediaLimits, boolean)} does:
+     * an item stored in another file cannot be read.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the file
+     * @param limits the bounds of the {@code meta} box
+     * @param strict whether to enforce the rules on essential properties, repeated inputs and the
+     * entity groups
+     * @return the parsed file
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the file is not a valid HEIF file, a box running past its end included
+     * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> HeifFile parse(Input<X, Y, ?> input, MediaLimits limits,
+                                                                            boolean strict)
+            throws X, MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded, Y {
+        return parse(input, limits, strict, DataReferenceResolver.none());
+    }
+
+    /**
+     * Parses the structure of a HEIF file of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the file
+     * @param limits the bounds of the {@code meta} box
+     * @param strict whether to enforce the rules on essential properties, repeated inputs and the
+     * entity groups
+     * @param resolver the resolver of the files the data references name
+     * @return the parsed file
+     */
+    private static <X extends Exception, Y extends Exception> HeifFile parse(Input<X, Y, ?> source,
+                                                                             MediaLimits limits, boolean strict,
+                                                                             DataReferenceResolver resolver)
+            throws X, MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded, Y {
         var header = new byte[16];
         var size = source.size();
         long position = 0;
@@ -289,7 +331,10 @@ public final class HeifFile {
                 LimitChecks.checkEntries(limits, (payloadSize - 8) / 4, "compatible brands of a HEIF file");
                 LimitChecks.checkAllocation(limits, payloadSize);
                 var ftyp = new byte[(int) payloadSize];
-                source.readFully(payloadOffset, ftyp, 0, ftyp.length);
+                if (source.readAvailable(payloadOffset, ftyp, 0, ftyp.length) < ftyp.length) {
+                    throw new MediaException.Malformed("heif: the ftyp box at offset " + position
+                            + " runs past the end of the file");
+                }
                 var parsed = new ArrayList<String>();
                 majorBrand = new String(ftyp, 0, 4, StandardCharsets.ISO_8859_1);
                 parsed.add(majorBrand);
@@ -361,17 +406,10 @@ public final class HeifFile {
      * @param header the destination of sixteen bytes
      * @return the number of bytes read, {@code -1} at the end of the source
      */
-    private static int readHeader(MediaSource source, long position, byte[] header) throws IOException,
-            InterruptedException {
-        var done = 0;
-        while (done < header.length) {
-            var read = source.read(position + done, header, done, header.length - done);
-            if (read <= 0) {
-                return done == 0 ? -1 : done;
-            }
-            done += read;
-        }
-        return done;
+    private static <X extends Exception, Y extends Exception> int readHeader(Input<X, Y, ?> source, long position,
+                                                                            byte[] header) throws X, Y {
+        var done = source.readAvailable(position, header, 0, header.length);
+        return done == 0 ? -1 : done;
     }
 
     /**
@@ -382,6 +420,8 @@ public final class HeifFile {
      * payload is read in chunks that grow with the bytes actually delivered, so a declared size
      * never reserves more memory than twice the data the source holds.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param size the size of the source, or a negative value when unknown
      * @param box the type of the box, for messages
@@ -389,14 +429,14 @@ public final class HeifFile {
      * @param length the declared size of the payload
      * @param limits the bound of the allocation
      * @return the payload
-     * @throws IOException if reading the source fails
+     * @throws X if reading the source fails
      * @throws MediaException.Malformed if the source ends before the payload does
      * @throws MediaException.LimitExceeded if {@code length} exceeds the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the source
      */
-    static byte[] readPayload(MediaSource source, long size, String box, long offset, long length,
-                              MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    static <X extends Exception, Y extends Exception> byte[] readPayload(Input<X, Y, ?> source, long size, String box,
+                                                                         long offset, long length, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         LimitChecks.checkAllocation(limits, length);
         if (size >= 0) {
             if (length > size - offset) {
@@ -404,7 +444,11 @@ public final class HeifFile {
                         + length + " bytes but the file ends after " + Math.max(0, size - offset));
             }
             var payload = new byte[(int) length];
-            source.readFully(offset, payload, 0, payload.length);
+            var stored = source.readAvailable(offset, payload, 0, payload.length);
+            if (stored < payload.length) {
+                throw new MediaException.Malformed("heif: the " + box + " box at offset " + offset + " declares "
+                        + length + " bytes but the file ends after " + stored);
+            }
             return payload;
         }
         var payload = new byte[(int) Math.min(length, 1 << 16)];
@@ -413,7 +457,7 @@ public final class HeifFile {
             if (done == payload.length) {
                 payload = Arrays.copyOf(payload, (int) Math.min(length, 2L * payload.length));
             }
-            var read = source.read(offset + done, payload, done, payload.length - done);
+            var read = source.readAvailable(offset + done, payload, done, payload.length - done);
             if (read <= 0) {
                 throw new MediaException.Malformed("heif: the " + box + " box at offset " + offset + " declares "
                         + length + " bytes but the file ends after " + done);

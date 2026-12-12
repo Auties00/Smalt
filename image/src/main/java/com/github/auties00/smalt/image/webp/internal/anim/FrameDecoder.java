@@ -13,7 +13,6 @@ import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
 import com.github.auties00.smalt.video.vp8.internal.Vp8FrameDecoder;
 
-import java.io.IOException;
 import java.util.List;
 
 /**
@@ -50,14 +49,13 @@ public final class FrameDecoder {
      * @param ref    the payload location
      * @param limits the resource bounds checked before allocating
      * @return the payload bytes
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed     if the input ends early
      * @throws MediaException.LimitExceeded if the payload exceeds {@code limits}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static byte[] read(SourceReader<IOException, InterruptedException> in, WebpParser.ChunkRef ref,
-            MediaLimits limits) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    public static <X extends Exception, Y extends Exception> byte[] read(SourceReader<X, Y> in, WebpParser.ChunkRef ref,
+            MediaLimits limits) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         LimitChecks.checkAllocation(limits, ref.size());
         in.seek(ref.offset());
         return in.bytes(ref.size(), limits.maxBytes());
@@ -232,8 +230,8 @@ public final class FrameDecoder {
      * @return the 4:2:0 picture
      */
     private static YuvPicture decodeColor(byte[] vp8, MediaLimits limits, boolean parallel, int rows,
-                                          boolean loopFilter) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            boolean loopFilter)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (!loopFilter) {
             return Vp8FrameDecoder.decodeKeyFrame(vp8, 0, vp8.length, limits, parallel, rows, false);
         }
@@ -274,13 +272,13 @@ public final class FrameDecoder {
      * @param dst      the RGBA destination
      * @param offset   the index of the first byte of the region
      * @param stride   the distance in bytes between destination rows
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the frame is corrupt
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static void decodeInto(SourceReader<IOException, InterruptedException> in, WebpParser.ChunkRef image,
-            boolean lossless, WebpParser.ChunkRef alpha, int width, int height, MediaLimits limits, byte[] dst,
-            int offset, int stride) throws IOException, MediaException, InterruptedException {
+    public static <X extends Exception, Y extends Exception> void decodeInto(SourceReader<X, Y> in,
+            WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha, int width, int height,
+            MediaLimits limits, byte[] dst, int offset, int stride) throws X, MediaException, Y {
         decodeInto(in, image, lossless, alpha, width, height, limits, dst, offset, stride, false);
     }
 
@@ -300,13 +298,13 @@ public final class FrameDecoder {
      * @param stride   the distance in bytes between the region's rows
      * @param parallel whether a lossy frame may be decoded on several threads, and otherwise as a
      *                 still image is
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the frame is corrupt
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static void decodeInto(SourceReader<IOException, InterruptedException> in, WebpParser.ChunkRef image,
-            boolean lossless, WebpParser.ChunkRef alpha, int width, int height, MediaLimits limits, byte[] dst,
-            int offset, int stride, boolean parallel) throws IOException, MediaException, InterruptedException {
+    public static <X extends Exception, Y extends Exception> void decodeInto(SourceReader<X, Y> in,
+            WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha, int width, int height,
+            MediaLimits limits, byte[] dst, int offset, int stride, boolean parallel) throws X, MediaException, Y {
         var payload = read(in, image, limits);
         if (lossless) {
             var header = Vp8lDecoder.decodeRgbaInto(payload, 0, payload.length, limits, dst, offset, stride);

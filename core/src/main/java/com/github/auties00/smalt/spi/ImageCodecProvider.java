@@ -12,8 +12,11 @@ import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.PageReader;
 import com.github.auties00.smalt.image.PageWriter;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
 import java.util.Optional;
@@ -34,13 +37,19 @@ import java.util.ServiceLoader;
  * claim the same format.
  *
  * <p>Every decoding method receives the whole input, positioned at its first byte, and reads it
- * with the positional reads of {@link MediaSource}.
+ * with the positional reads of {@link MediaSource}. The summary and the decode exist in two forms: over
+ * a {@link MemoryMediaSource}, for the {@code byte[]} methods of {@link Images}, which declare neither
+ * {@link IOException} nor {@link InterruptedException}, and over any {@link MediaSource}, which by
+ * default reads the whole input into memory and calls the first form. An input in memory that ends
+ * before its structure says it does is {@link MediaException.Malformed}.
  *
  * @implSpec Implementations must be thread-safe, since one instance serves every caller of the
  * JVM, and must have a public no-argument constructor that does no work: every provider is
  * instantiated when the providers are first looked up, whatever format the caller uses. A
  * provider overrides the decoding methods ({@link #decodes(ImageFormat)},
- * {@link #probe(MediaSource)}, {@link #decode(MediaSource, ImageDecoderOptions)} and optionally
+ * {@link #probe(MemoryMediaSource)}, {@link #decode(MemoryMediaSource, ImageDecoderOptions)}, optionally
+ * {@link #probe(MediaSource)} and {@link #decode(MediaSource, ImageDecoderOptions)} to read a source
+ * without holding all of it, and optionally
  * {@link #openAnimation(MediaSource, ImageDecoderOptions)} and
  * {@link #openPages(MediaSource, ImageDecoderOptions)}), the encoding pair
  * ({@link #encodes(ImageFormat)} and
@@ -58,35 +67,78 @@ public interface ImageCodecProvider {
      * @implSpec The default implementation returns {@code false}.
      *
      * @param format the format recognized from the content of the input
-     * @return {@code true} when {@link #probe(MediaSource)} and
-     * {@link #decode(MediaSource, ImageDecoderOptions)} accept inputs of {@code format}
+     * @return {@code true} when both forms of {@code probe} and {@code decode} accept inputs of {@code format}
      */
     default boolean decodes(ImageFormat format) {
         return false;
     }
 
     /**
-     * Summarizes an image from its headers without decoding its pixels.
+     * Summarizes an image in memory from its headers without decoding its pixels.
      *
      * @implSpec The default implementation throws {@link UnsupportedOperationException}; a
      * provider whose {@link #decodes(ImageFormat)} accepts a format overrides it.
      *
      * @param source the input, of a format {@link #decodes(ImageFormat)} accepts
      * @return the summary
+     * @throws MediaException.Malformed if the headers are corrupt or end early
+     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
+     * @throws MediaException.LimitExceeded if the headers exceed the default limits
+     */
+    default ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
+    }
+
+    /**
+     * Summarizes an image from its headers without decoding its pixels.
+     *
+     * @implSpec The default implementation calls {@link #probe(MemoryMediaSource)} with a source in memory as it
+     * is, and with the whole of any other source read into memory within the
+     * {@linkplain MediaLimits#DEFAULT default limits} otherwise; a provider that reads only the headers overrides
+     * it.
+     *
+     * @param source the input, of a format {@link #decodes(ImageFormat)} accepts
+     * @return the summary
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
+     * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
+        if (source instanceof MemoryMediaSource memory) {
+            return probe(memory);
+        }
+        return probe(MediaSource.of(SourceBytes.readAll(source, MediaLimits.DEFAULT, false)));
+    }
+
+    /**
+     * Decodes a still image in memory, or the first frame of an animated one.
+     *
+     * <p>Implementations must not call the {@link ImageDecoderOptions#dataReferences() data reference resolver} of
+     * the options, whose reads may fail and wait: an image stored in a file a data reference names is
+     * {@link MediaException.Unsupported}.
+     *
+     * @implSpec The default implementation throws {@link UnsupportedOperationException}; a
+     * provider whose {@link #decodes(ImageFormat)} accepts a format overrides it.
+     *
+     * @param source the input, of a format {@link #decodes(ImageFormat)} accepts
+     * @param options the limits and the reduced-size hint
+     * @return the decoded image in its format's native picture representation
+     * @throws MediaException.Malformed if the image is corrupt or ends early
+     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
+     * @throws MediaException.LimitExceeded if the image exceeds the limits
+     */
+    default DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
     }
 
     /**
      * Decodes a still image, or the first frame of an animated one.
      *
-     * @implSpec The default implementation throws {@link UnsupportedOperationException}; a
-     * provider whose {@link #decodes(ImageFormat)} accepts a format overrides it.
+     * @implSpec The default implementation calls {@link #decode(MemoryMediaSource, ImageDecoderOptions)} with a
+     * source in memory as it is, and with the whole of any other source read into memory within the limits of
+     * {@code options} otherwise; a provider that reads a source without holding all of it overrides it.
      *
      * @param source the input, of a format {@link #decodes(ImageFormat)} accepts
      * @param options the limits and the reduced-size hint
@@ -99,12 +151,15 @@ public interface ImageCodecProvider {
      */
     default DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
-        throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
+        if (source instanceof MemoryMediaSource memory) {
+            return decode(memory, options);
+        }
+        return decode(MediaSource.of(SourceBytes.readAll(source, options.limits(), true)), options);
     }
 
     /**
      * Returns whether this provider honors {@link ImageDecoderOptions#region()} for a format, in
-     * {@link #decode(MediaSource, ImageDecoderOptions)} and in the pages of
+     * both forms of {@code decode} and in the pages of
      * {@link #openPages(MediaSource, ImageDecoderOptions)}.
      *
      * <p>When it does not, {@link Images} passes these methods the options without a region and crops what they

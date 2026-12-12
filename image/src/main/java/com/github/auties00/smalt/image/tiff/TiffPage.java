@@ -165,12 +165,12 @@ public final class TiffPage {
      *
      * @param index the page index
      * @param directory the directory of the page
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if a tag has an invalid type or truncated values
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private TiffPage(int index, TiffDirectory directory) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    private <X extends Exception, Y extends Exception> TiffPage(int index, TiffDirectory<X, Y> directory)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         this.index = index;
         this.width = (int) Math.clamp(directory.longValue(TiffTags.IMAGE_WIDTH, 0), 0, Integer.MAX_VALUE);
         this.height = (int) Math.clamp(directory.longValue(TiffTags.IMAGE_LENGTH, 0), 0, Integer.MAX_VALUE);
@@ -215,12 +215,12 @@ public final class TiffPage {
      * @param index the page index
      * @param directory the directory of the page
      * @return the page
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if a tag has an invalid type or truncated values
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    static TiffPage of(int index, TiffDirectory directory) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    static <X extends Exception, Y extends Exception> TiffPage of(int index, TiffDirectory<X, Y> directory)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         return new TiffPage(index, directory);
     }
 
@@ -435,12 +435,12 @@ public final class TiffPage {
      * @param directory the image file directory of the page
      * @return the density, or {@code null} when absent or invalid
      */
-    static PixelDensity density(TiffDirectory directory) throws IOException, InterruptedException {
+    static <X extends Exception, Y extends Exception> PixelDensity density(TiffDirectory<X, Y> directory) throws X, Y {
         try {
             return TiffExif.density(directory.doubleValue(TiffTags.X_RESOLUTION, Double.NaN),
                     directory.doubleValue(TiffTags.Y_RESOLUTION, Double.NaN),
                     directory.longValue(TiffTags.RESOLUTION_UNIT, 2));
-        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             return null;
         }
     }

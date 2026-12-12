@@ -10,6 +10,8 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 
+import com.github.auties00.smalt.internal.io.InputFunction;
+import com.github.auties00.smalt.internal.io.InputSupplier;
 import com.github.auties00.smalt.internal.io.IoFunction;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import java.io.IOException;
@@ -44,6 +46,29 @@ public final class ImageRegions {
     public static DecodedImage decode(ImageDecoderOptions options, IoSupplier<ImageInfo, MediaException> probe,
                                       IoFunction<ImageDecoderOptions, DecodedImage, MediaException> decoder)
             throws IOException, MediaException, InterruptedException {
+        return ImageRegions.<IOException, InterruptedException>decodeInput(options, probe == null ? null : probe::get,
+                decoder::apply);
+    }
+
+    /**
+     * Decodes the region of the options from an input of any kind, as
+     * {@link #decode(ImageDecoderOptions, IoSupplier, IoFunction)} does.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param options the options, with or without a region
+     * @param probe returns the stored size of the full-size image, or {@code null} for a decoder that ignores the
+     * hint
+     * @param decoder decodes the whole image under the options it is given, which have no region
+     * @return the decoded image
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws X if reading the input fails
+     * @throws MediaException if the image is corrupt, unsupported or over a limit
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> DecodedImage decodeInput(
+            ImageDecoderOptions options, InputSupplier<ImageInfo, X, Y> probe,
+            InputFunction<ImageDecoderOptions, DecodedImage, X, Y> decoder) throws X, MediaException, Y {
         var region = options.region();
         if (region.isEmpty()) {
             return decoder.apply(options);

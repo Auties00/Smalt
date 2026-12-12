@@ -19,6 +19,7 @@ import com.github.auties00.smalt.internal.check.LosslessDepth;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
 import java.io.IOException;
@@ -59,6 +60,16 @@ public final class WebpCodecProvider implements ImageCodecProvider {
     @Override
     public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
+        return WebpDecoder.decode(source, options);
+    }
+
+    @Override
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        return WebpDecoder.probe(source);
+    }
+
+    @Override
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         return WebpDecoder.decode(source, options);
     }
 

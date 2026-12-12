@@ -5,11 +5,13 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifImageCodec;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.provider.Providers;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
 import java.io.IOException;
@@ -59,19 +61,36 @@ public final class Images {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<ImageFormat> detect(MediaSource source) throws IOException, InterruptedException {
-        Objects.requireNonNull(source, "source");
+        return detect(Input.of(Objects.requireNonNull(source, "source")));
+    }
+
+    /**
+     * Recognizes the format of an image in memory, as {@link #detect(MediaSource)} does.
+     *
+     * @param data the image; not copied, and not modified
+     * @return the recognized format, or empty when the bytes match no known image format
+     */
+    public static Optional<ImageFormat> detect(byte[] data) {
+        return detect(Input.of(MediaSource.of(data)));
+    }
+
+    /**
+     * Recognizes the format of an image of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the input
+     * @return the recognized format, or empty when the bytes match no known image format
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    private static <X extends Exception, Y extends Exception> Optional<ImageFormat> detect(Input<X, Y, ?> input)
+            throws X, Y {
         var header = new byte[ImageFormat.DETECTION_LENGTH];
-        var length = 0;
-        while (length < header.length) {
-            var read = source.read(length, header, length, header.length - length);
-            if (read <= 0) {
-                break;
-            }
-            length += read;
-        }
+        var length = input.readAvailable(0, header, 0, header.length);
         var format = ImageFormat.detect(header, length);
         if (format.isPresent() && (format.get() == ImageFormat.HEIC || format.get() == ImageFormat.AVIF)) {
-            return Optional.of(heifFamily(source, format.get()));
+            return Optional.of(heifFamily(input, format.get()));
         }
         return format;
     }
@@ -79,18 +98,20 @@ public final class Images {
     /**
      * Recognizes a HEIF file by the coding of the image it shows.
      *
-     * @param source the file
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the file
      * @param brands the format its brands give
      * @return the format of the coding of the image it shows, or {@code brands} when that is unknown or the
      * structure cannot be read
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static ImageFormat heifFamily(MediaSource source, ImageFormat brands) throws IOException,
-            InterruptedException {
+    private static <X extends Exception, Y extends Exception> ImageFormat heifFamily(Input<X, Y, ?> input,
+                                                                                     ImageFormat brands) throws X, Y {
         try {
-            var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
-            var family = HeifImageCodec.formatOf(source, file, MediaLimits.DEFAULT);
+            var file = HeifFile.parse(input, MediaLimits.DEFAULT, false);
+            var family = HeifImageCodec.formatOf(input, file, MediaLimits.DEFAULT);
             return family == null ? brands : family;
         } catch (MediaException exception) {
             // the decoder the brands name reports the defect when it reads the file
@@ -176,6 +197,20 @@ public final class Images {
     }
 
     /**
+     * Summarizes an image in memory from its headers without decoding its pixels.
+     *
+     * @param data the image; not copied, and not modified
+     * @return the summary
+     * @throws MediaException.Malformed if the headers are corrupt or end early
+     * @throws MediaException.Unsupported if the format is unknown or not decodable
+     * @throws MediaException.LimitExceeded if the headers exceed the default limits
+     */
+    public static ImageInfo probe(byte[] data) throws MediaException {
+        var source = MediaSource.of(data);
+        return decoderOf(format(source)).probe(source);
+    }
+
+    /**
      * Summarizes an image file from its headers without decoding its pixels.
      *
      * @param file the file, opened for the call and closed before it returns
@@ -230,6 +265,46 @@ public final class Images {
         Objects.requireNonNull(options, "options");
         var format = format(source);
         return decode(decoderOf(format), format, source, options);
+    }
+
+    /**
+     * Decodes a still image in memory, or the first frame of an animated one, at full size under the default
+     * limits.
+     *
+     * @param data the image; not copied, and not modified
+     * @return the decoded image in its format's native picture representation
+     * @throws MediaException.Malformed if the image is corrupt or ends early
+     * @throws MediaException.Unsupported if the format is unknown or not decodable
+     * @throws MediaException.LimitExceeded if the image exceeds the limits
+     */
+    public static DecodedImage decode(byte[] data) throws MediaException {
+        return decode(data, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes a still image in memory, or the first frame of an animated one, as
+     * {@link #decode(MediaSource, ImageDecoderOptions)} does, except that the
+     * {@linkplain ImageDecoderOptions#dataReferences() data references} of the options are never resolved: an image
+     * stored in another file is {@link MediaException.Unsupported}.
+     *
+     * @param data the image; not copied, and not modified
+     * @param options the limits, the reduced-size hint, the region and the other decoding settings
+     * @return the decoded image in its format's native picture representation
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException.Malformed if the image is corrupt or ends early
+     * @throws MediaException.Unsupported if the format is unknown or not decodable
+     * @throws MediaException.LimitExceeded if the image exceeds the limits
+     */
+    public static DecodedImage decode(byte[] data, ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(options, "options");
+        var source = MediaSource.of(data);
+        var format = format(source);
+        var provider = decoderOf(format);
+        if (options.region().isEmpty() || provider.decodesRegions(format)) {
+            return provider.decode(source, options);
+        }
+        return ImageRegions.<RuntimeException, RuntimeException>decodeInput(options, () -> provider.probe(source),
+                whole -> provider.decode(source, whole));
     }
 
     /**
@@ -619,8 +694,25 @@ public final class Images {
      */
     private static ImageFormat format(MediaSource source) throws IOException, MediaException.Unsupported.Feature,
             InterruptedException {
-        return detect(source).orElseThrow(() ->
-                new MediaException.Unsupported.Feature("unknown image", "the input is not a recognized image format"));
+        return detect(source).orElseThrow(Images::unknown);
+    }
+
+    /**
+     * Recognizes the format of an image in memory.
+     *
+     * @param source the input
+     * @return the format
+     * @throws MediaException.Unsupported if the bytes match no known image format
+     */
+    private static ImageFormat format(MemoryMediaSource source) throws MediaException.Unsupported.Feature {
+        return detect(Input.of(source)).orElseThrow(Images::unknown);
+    }
+
+    /**
+     * {@return the failure of an input that is no recognized image}
+     */
+    private static MediaException.Unsupported.Feature unknown() {
+        return new MediaException.Unsupported.Feature("unknown image", "the input is not a recognized image format");
     }
 
     /**

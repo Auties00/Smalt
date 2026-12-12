@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.bmp.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSource;
 import java.io.IOException;
@@ -184,6 +185,25 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      */
     public static BmpHeader read(MediaSource source, long start) throws IOException, MediaException.Malformed,
             MediaException.Unsupported.Feature, InterruptedException {
+        return read(Input.of(source), start);
+    }
+
+    /**
+     * Reads and validates the headers and the color table of a bitmap of any input whose file header starts at an
+     * offset.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the input
+     * @param start the file offset of the {@code BM} file header
+     * @return the header
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if a header is truncated or holds invalid values
+     * @throws MediaException.Unsupported if the file uses an unknown compression
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> BmpHeader read(Input<X, Y, ?> source, long start)
+            throws X, MediaException.Malformed, MediaException.Unsupported.Feature, Y {
         var fixed = new byte[FILE_HEADER + 4];
         if (SourceBytes.readAvailable(source, start, fixed, 0, fixed.length) < fixed.length) {
             throw new MediaException.Malformed("input is too short to be a BMP file");

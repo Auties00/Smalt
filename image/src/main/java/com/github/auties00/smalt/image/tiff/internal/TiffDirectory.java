@@ -17,16 +17,16 @@ import java.nio.charset.StandardCharsets;
  * type are ignored, and when a tag appears twice the first entry wins. Instances are immutable;
  * reading values outside the directory is as thread-safe as the file's source.
  */
-public final class TiffDirectory {
+public final class TiffDirectory<X extends Exception, Y extends Exception> {
     /**
      * The file the directory belongs to.
      */
-    private final TiffFile file;
+    private final TiffFile<X, Y> file;
 
     /**
      * The entries.
      */
-    private final Ifd<IOException, InterruptedException> ifd;
+    private final Ifd<X, Y> ifd;
 
     /**
      * Constructs a directory over the entries read from a file.
@@ -34,7 +34,7 @@ public final class TiffDirectory {
      * @param file the file the directory was read from
      * @param ifd the entries, read with the file's header at base 0
      */
-    TiffDirectory(TiffFile file, Ifd<IOException, InterruptedException> ifd) {
+    TiffDirectory(TiffFile<X, Y> file, Ifd<X, Y> ifd) {
         this.file = file;
         this.ifd = ifd;
     }
@@ -42,7 +42,7 @@ public final class TiffDirectory {
     /**
      * {@return the file the directory belongs to}
      */
-    public TiffFile file() {
+    public TiffFile<X, Y> file() {
         return file;
     }
 
@@ -147,13 +147,12 @@ public final class TiffDirectory {
      *
      * @param index the entry index
      * @return the bytes
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the values are truncated or out of bounds
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public byte[] raw(int index) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    public byte[] raw(int index) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         return ifd.value(index, file.limits());
     }
 
@@ -162,13 +161,12 @@ public final class TiffDirectory {
      *
      * @param tag the tag number
      * @return the bytes in the file's byte order, or {@code null} when the tag is absent
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the values are truncated or out of bounds
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public byte[] bytes(int tag) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    public byte[] bytes(int tag) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var index = find(tag);
         return index < 0 ? null : raw(index);
     }
@@ -178,13 +176,12 @@ public final class TiffDirectory {
      *
      * @param tag the tag number
      * @return the values, or {@code null} when the tag is absent
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the tag has a non-integer type or truncated values
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public long[] longs(int tag) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    public long[] longs(int tag) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var index = find(tag);
         if (index < 0) {
             return null;
@@ -199,11 +196,11 @@ public final class TiffDirectory {
      * @param tag the tag number
      * @param fallback the value returned when the tag is absent or has no values
      * @return the value
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the tag has a non-integer type or truncated values
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public long longValue(int tag, long fallback) throws IOException, MediaException.Malformed, InterruptedException {
+    public long longValue(int tag, long fallback) throws X, MediaException.Malformed, Y {
         var index = find(tag);
         if (index < 0 || valueCount(index) == 0) {
             return fallback;
@@ -216,13 +213,12 @@ public final class TiffDirectory {
      *
      * @param tag the tag number
      * @return the values, or {@code null} when the tag is absent
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the tag has a non-numeric type or truncated values
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public double[] doubles(int tag) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    public double[] doubles(int tag) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var index = find(tag);
         if (index < 0) {
             return null;
@@ -248,12 +244,12 @@ public final class TiffDirectory {
      * @param tag the tag number
      * @param fallback the value returned when the tag is absent or has no values
      * @return the value
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the tag has a non-numeric type or truncated values
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public double doubleValue(int tag, double fallback) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    public double doubleValue(int tag, double fallback)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var values = doubles(tag);
         return values == null || values.length == 0 ? fallback : values[0];
     }
@@ -263,12 +259,11 @@ public final class TiffDirectory {
      *
      * @param tag the tag number
      * @return the text decoded as UTF-8, or {@code null} when the tag is absent or not text
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the values are truncated
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public String string(int tag) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    public String string(int tag) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var index = find(tag);
         if (index < 0 || (type(index) != TiffTypes.ASCII && type(index) != TiffTypes.BYTE
                 && type(index) != TiffTypes.UNDEFINED)) {

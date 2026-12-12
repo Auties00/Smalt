@@ -85,5 +85,53 @@ class InputTest {
             input.readFully(0, buffer, 0, 8);
             assertArrayEquals(DATA, buffer);
         }
+
+        @Test
+        @DisplayName("slice: a range reads as its own input, of memory over an array, a buffer or a segment")
+        void sliceMemory() {
+            try (var arena = Arena.ofShared()) {
+                var segment = arena.allocate(DATA.length);
+                segment.copyFrom(java.lang.foreign.MemorySegment.ofArray(DATA));
+                for (var source : new MemoryMediaSource[]{MediaSource.of(DATA),
+                        MediaSource.of(new byte[]{9, 1, 2, 3, 4, 5, 6, 7, 8, 9}, 1, 8),
+                        MediaSource.of(ByteBuffer.allocateDirect(8).put(DATA).flip()), MediaSource.of(segment)}) {
+                    var input = Input.of(source).slice(2, 4);
+                    assertInstanceOf(Input.Memory.class, input);
+                    assertEquals(4, input.size());
+                    var buffer = new byte[8];
+                    assertEquals(4, input.readAvailable(0, buffer, 0, 8));
+                    assertArrayEquals(new byte[]{3, 4, 5, 6}, Arrays.copyOf(buffer, 4));
+                    assertThrows(MediaException.Malformed.class, () -> input.readFully(2, buffer, 0, 3));
+                    assertEquals(6, Input.of(source).slice(2, -1).size());
+                    assertThrows(IllegalArgumentException.class, () -> Input.of(source).slice(5, 4));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("slice of a source reads the range of the source")
+        void sliceSource() throws Exception {
+            var input = Input.of(new CountingSource(DATA)).slice(3, 3);
+            assertInstanceOf(Input.Source.class, input);
+            var buffer = new byte[8];
+            assertEquals(3, input.readAvailable(0, buffer, 0, 8));
+            assertArrayEquals(new byte[]{4, 5, 6}, Arrays.copyOf(buffer, 3));
+        }
+
+        @Test
+        @DisplayName("readAll copies an input within the byte limit")
+        void readAll() throws Exception {
+            var limits = com.github.auties00.smalt.MediaLimits.builder().maxBytes(DATA.length).build();
+            var memory = Input.of(MediaSource.of(DATA));
+            var copy = memory.readAll(limits, true);
+            assertArrayEquals(DATA, copy);
+            copy[0] = 42;
+            assertEquals(1, DATA[0]);
+            assertArrayEquals(DATA, Input.of(new CountingSource(DATA)).readAll(limits, false));
+            var small = com.github.auties00.smalt.MediaLimits.builder().maxBytes(DATA.length - 1).build();
+            assertThrows(MediaException.LimitExceeded.class, () -> memory.readAll(small, true));
+            assertThrows(MediaException.LimitExceeded.class,
+                    () -> Input.of(new CountingSource(DATA)).readAll(small, true));
+        }
     }
 }

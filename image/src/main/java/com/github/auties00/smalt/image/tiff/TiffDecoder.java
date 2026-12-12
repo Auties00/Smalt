@@ -10,7 +10,9 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.tiff.internal.TiffFile;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -225,6 +227,21 @@ public final class TiffDecoder {
     }
 
     /**
+     * Summarizes the first page of a TIFF file in memory, as {@link #probe(MediaSource)} does.
+     *
+     * @param source the input
+     * @return the summary
+     * @throws MediaException.Malformed if the header or the first directory is invalid or ends early
+     * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
+     * @throws MediaException.LimitExceeded if the page count exceeds the default frame limit
+     */
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        var options = ImageDecoderOptions.defaults();
+        return new TiffImages<>(TiffFile.open(Input.of(source), options.limits()), options).probe(0);
+    }
+
+    /**
      * Decodes the first page of a TIFF file under the {@link ImageDecoderOptions#defaults()}.
      *
      * @param source the input
@@ -265,6 +282,37 @@ public final class TiffDecoder {
         try (var pages = openPages(source, options)) {
             return pages.read(0);
         }
+    }
+
+    /**
+     * Decodes the first page of a TIFF file in memory under the {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @return the decoded first page
+     * @throws MediaException.Malformed if the file or the page is invalid or ends early
+     * @throws MediaException.Unsupported if the page uses a compression or layout the decoder lacks
+     * @throws MediaException.LimitExceeded if the page exceeds the default limits
+     * @see #decode(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+        return decode(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes the first page of a TIFF file in memory, as {@link #decode(MediaSource, ImageDecoderOptions)} does.
+     *
+     * @param source the input
+     * @param options the limits, the size hint, the region and the other decoding settings
+     * @return the decoded first page
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException.Malformed if the file or the page is invalid or ends early
+     * @throws MediaException.Unsupported if the page uses a compression or layout the decoder lacks
+     * @throws MediaException.LimitExceeded if the page exceeds the limits of {@code options}
+     */
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        return new TiffImages<>(TiffFile.open(Input.of(source), options.limits()), options).read(0);
     }
 
     /**

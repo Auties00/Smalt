@@ -13,10 +13,12 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.anim.SeekableAnimationReader;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -92,9 +94,38 @@ public final class PngDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
-        Objects.requireNonNull(source, "source");
+        return probe(Input.of(Objects.requireNonNull(source, "source")));
+    }
+
+    /**
+     * Reads the header chunks of a PNG datastream in memory without decoding pixels, as {@link #probe(MediaSource)}
+     * does.
+     *
+     * @param source the input, read from offset zero
+     * @return the image summary
+     * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data, or ends before it
+     * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
+     */
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        return probe(Input.of(Objects.requireNonNull(source, "source")));
+    }
+
+    /**
+     * Reads the header chunks of a PNG datastream of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the input
+     * @return the image summary
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data
+     * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    private static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> input)
+            throws X, MediaException, Y {
         try (var _ = ParallelBands.operation()) {
-            var reader = new PngReader(source, MediaLimits.DEFAULT, false);
+            var reader = new PngReader<>(input, MediaLimits.DEFAULT, false);
             reader.readPrelude();
             var header = reader.header();
             var frames = reader.animated() ? reader.animationFrames() : 1;
@@ -115,8 +146,8 @@ public final class PngDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #readAncillaryChunks(MediaSource, ImageDecoderOptions)
      */
-    public static PngAncillaryChunks readAncillaryChunks(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static PngAncillaryChunks readAncillaryChunks(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return readAncillaryChunks(source, ImageDecoderOptions.defaults());
     }
 
@@ -144,7 +175,7 @@ public final class PngDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var reader = new PngReader(source, options.limits(), false);
+            var reader = new PngReader<>(Input.of(source), options.limits(), false);
             var collector = new PngAncillaryChunks.Collector();
             reader.collectAncillary(collector);
             reader.readPrelude();
@@ -190,25 +221,64 @@ public final class PngDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return ImageRegions.decode(options, null, whole -> decodeWhole(source, whole));
+        var input = Input.of(source);
+        return ImageRegions.decode(options, null, whole -> decodeWhole(input, whole));
+    }
+
+    /**
+     * Decodes a PNG image in memory at full size under the {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @return the decoded image
+     * @throws MediaException.Malformed if the datastream is invalid, truncated or corrupt
+     * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
+     * @throws MediaException.LimitExceeded if the image exceeds the default limits
+     * @see #decode(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+        return decode(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes the static image of a PNG datastream in memory, as {@link #decode(MediaSource, ImageDecoderOptions)}
+     * does.
+     *
+     * @param source the input, read from offset zero
+     * @param options the limits, the region (cut out of the whole image) and the bit depth choice; the size hint
+     * is ignored
+     * @return the decoded image
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException.Malformed if the datastream is invalid, truncated or corrupt
+     * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
+     * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
+     */
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        var input = Input.of(source);
+        return ImageRegions.<RuntimeException, RuntimeException>decodeInput(options, null,
+                whole -> decodeWhole(input, whole));
     }
 
     /**
      * Decodes the whole image of a datastream.
      *
-     * @param source the datastream
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the datastream
      * @param options the decoding options; the region is ignored
      * @return the decoded image
      */
-    private static DecodedImage decodeWhole(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> DecodedImage decodeWhole(Input<X, Y, ?> input,
+                                                                                     ImageDecoderOptions options)
+            throws X, MediaException, Y {
         try (var _ = ParallelBands.operation()) {
             var limits = options.limits();
-            var reader = new PngReader(source, limits, true);
+            var reader = new PngReader<>(input, limits, true);
             reader.releaseWhileReading();
             reader.readPrelude();
             var header = reader.header();
@@ -256,8 +326,8 @@ public final class PngDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static AnimationReader openAnimation(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -297,17 +367,17 @@ public final class PngDecoder {
      * limits of {@code options}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        var scan = new PngReader(source, options.limits(), false);
+        var scan = new PngReader<>(Input.of(source), options.limits(), false);
         scan.readPrelude();
         if (scan.animated()) {
             scan.validateAnimation();
         }
         return SeekableAnimationReader.of(() -> {
-            var reader = new PngReader(source, options.limits(), false);
+            var reader = new PngReader<>(Input.of(source), options.limits(), false);
             reader.readPrelude();
             return new ApngAnimationReader(reader, options.limits(), options.highBitDepth());
         });
