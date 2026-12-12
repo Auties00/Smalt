@@ -26,7 +26,8 @@ final class SliceGroupMap {
      * {@code widthInMbs * frameHeightInMbs} entries
      * @throws MediaException.Malformed if the map parameters are inconsistent with the picture
      */
-    static void compute(H264Pps pps, H264Sps sps, int cycle, boolean field, boolean mbaff, int[] target) {
+    static void compute(H264Pps pps, H264Sps sps, int cycle, boolean field, boolean mbaff, int[] target)
+            throws MediaException.Malformed {
         var width = sps.widthInMbs;
         var heightUnits = sps.heightInMapUnits;
         var units = width * heightUnits;
@@ -115,7 +116,8 @@ final class SliceGroupMap {
      * @param direction the {@code slice_group_change_direction_flag}
      * @param group0 the number of map units in slice group 0
      */
-    private static void boxOut(int[] map, int width, int height, int direction, int group0) {
+    private static void boxOut(int[] map, int width, int height, int direction, int group0)
+            throws MediaException.Malformed {
         Arrays.fill(map, 1);
         var x = (width - direction) / 2;
         var y = (height - direction) / 2;

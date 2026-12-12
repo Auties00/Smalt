@@ -30,7 +30,7 @@ final class DrcInterface {
      * @return whether the payload requests the peak limiter
      * @throws MediaException.Malformed if the payload is invalid
      */
-    static boolean apply(AacBitReader reader, DrcSelection.Params params) {
+    static boolean apply(AacBitReader reader, DrcSelection.Params params) throws MediaException.Malformed {
         var peakLimiterPresent = false;
         if (bits(reader, 1) == 1) {
             bits(reader, 8);
@@ -195,7 +195,7 @@ final class DrcInterface {
         return code - 134.0f;
     }
 
-    private static int bits(AacBitReader reader, int count) {
+    private static int bits(AacBitReader reader, int count) throws MediaException.Malformed {
         if (count > 0 && reader.bitsLeft() <= 0) {
             throw new MediaException.Malformed("MPEG-D DRC interface payload is truncated");
         }

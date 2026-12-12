@@ -126,7 +126,8 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
      * @param originNanos the {@link System#nanoTime()} reading at which timestamp zero falls
      */
     private MacSnapshotSession(CaptureDevice.Screen screen, int displayId, CaptureArea captured,
-                               ScreenCaptureOptions.Size output, Rational frameRate, long originNanos) {
+                               ScreenCaptureOptions.Size output, Rational frameRate, long originNanos)
+            throws CaptureException.Unsupported {
         super(screen, exchange(output.width(), output.height(), 0, originNanos), originNanos);
         this.displayId = displayId;
         this.areaWidth = captured.width();
@@ -154,7 +155,8 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
      * be created
      * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels
      */
-    static MacSnapshotSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    static MacSnapshotSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException {
         MacDisplays.requireCapturePermission();
         var displayId = MacDisplays.displayId(screen);
         var captured = CaptureArea.of(options, screen.width(), screen.height(), "the screen " + screen.name());
@@ -175,7 +177,7 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
      *
      * @throws CaptureException if the context cannot be created
      */
-    private void start() {
+    private void start() throws CaptureException.DeviceFailure {
         colorSpace = CoreGraphics.createSrgb();
         context = ObjC.isNull(colorSpace) ? MemorySegment.NULL
                 : CoreGraphics.createBitmapContext(bitmap, sourceWidth, sourceHeight, stride, colorSpace);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264.encoder.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -116,11 +117,12 @@ public record EncoderConfig(int width, int height, Rational frameRate, Rational 
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * options' limits
      */
-    public static EncoderConfig of(int width, int height, H264EncoderOptions options) {
+    public static EncoderConfig of(int width, int height, H264EncoderOptions options)
+            throws MediaException.LimitExceeded {
         if (width <= 0 || height <= 0 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         if ((long) ((width + 15) >> 4) * ((height + 15) >> 4) > H264Levels.HIGHEST.maxFs()) {
             throw new IllegalArgumentException("picture size " + width + "x" + height + " exceeds every H.264 level");
         }

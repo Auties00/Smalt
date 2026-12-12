@@ -214,7 +214,7 @@ final class AudioEncodeStage implements Stage {
      */
     AudioEncodeStage(AudioTrack source, Codec codec, AudioTranscodeOptions options, Timing timing, int outputId,
                      OutputMuxer output, MediaLimits limits, long startMicros, long endMicros) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         this.source = source;
         this.output = output;
         this.options = options;
@@ -335,7 +335,7 @@ final class AudioEncodeStage implements Stage {
      * factor out of range
      * @throws MediaException.LimitExceeded if a tempo or pitch change needs buffers larger than the limits allow
      */
-    private AudioChain createChain(MediaLimits limits) {
+    private AudioChain createChain(MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
         var rate = encoder.sampleRate();
         var micros = timing.cutsMicros();
         var cuts = new long[micros.length];
@@ -369,7 +369,7 @@ final class AudioEncodeStage implements Stage {
      * @throws IllegalArgumentException if the codec rejects every candidate format
      */
     private static AudioEncoder createEncoder(Codec codec, int rate, ChannelLayout layout, AudioTranscodeOptions options,
-                                              int bits) {
+                                              int bits) throws MediaException.Unsupported {
         return EncoderTail.open(codec, rate, layout, options.sampleRate().isPresent(), options.layout().isPresent(),
                 (candidateRate, candidateLayout) -> encoderOptions(candidateRate, candidateLayout, options, bits));
     }
@@ -403,7 +403,7 @@ final class AudioEncodeStage implements Stage {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    AudioStreamDecoder.Timing measure(Demuxer demuxer) throws IOException, InterruptedException {
+    AudioStreamDecoder.Timing measure(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
         return AudioStreamDecoder.measure(demuxer, source, decoderOptions);
     }
 
@@ -435,7 +435,7 @@ final class AudioEncodeStage implements Stage {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void normalize(Demuxer demuxer, LoudnessNormalization normalization, Cancellation cancellation)
-            throws IOException, InterruptedException, Cancellation.Canceled {
+            throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         var meter = new LoudnessMeter(encoder.layout(), encoder.sampleRate());
         var measuringChain = chain == null ? null : createChain(LimitChecks.UNLIMITED);
         AudioChain.Receiver metered = (planes, frames) -> meter.accept(planes, 0, frames);
@@ -509,7 +509,7 @@ final class AudioEncodeStage implements Stage {
     }
 
     @Override
-    public void accept(Packet packet) throws IOException, InterruptedException {
+    public void accept(Packet packet) throws IOException, MediaException, InterruptedException {
         if (done) {
             return;
         }
@@ -518,7 +518,7 @@ final class AudioEncodeStage implements Stage {
     }
 
     @Override
-    public void startSegment(Track track, long startMicros) {
+    public void startSegment(Track track, long startMicros) throws MediaException {
         if (done) {
             return;
         }
@@ -528,7 +528,7 @@ final class AudioEncodeStage implements Stage {
     /**
      * Moves every decoded sample through the trim, the chain and the gain into the encoder.
      */
-    private void drain() throws IOException, InterruptedException {
+    private void drain() throws IOException, MediaException, InterruptedException {
         if (block == null) {
             drainExact();
             return;
@@ -570,7 +570,9 @@ final class AudioEncodeStage implements Stage {
      * @param planes the samples, from index zero
      * @param frames the number of frames
      */
-    private void encodeChained(float[][] planes, int frames) throws IOException, InterruptedException {
+    private void encodeChained(float[][] planes, int frames) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var target = chained.planes();
         for (var channel = 0; channel < target.length; channel++) {
             System.arraycopy(planes[channel], 0, target[channel], 0, frames);
@@ -584,7 +586,9 @@ final class AudioEncodeStage implements Stage {
      * @param buffer the block, its planes holding the samples from index zero
      * @param frames the number of frames
      */
-    private void encodeFloats(AudioBuffer buffer, int frames) throws IOException, InterruptedException {
+    private void encodeFloats(AudioBuffer buffer, int frames) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         var planes = buffer.planes();
         if (gain != 1f) {
             for (var plane : planes) {
@@ -610,7 +614,8 @@ final class AudioEncodeStage implements Stage {
      *
      * @param frames the number of frames written
      */
-    private void encodeProcessed(int frames) throws IOException, InterruptedException {
+    private void encodeProcessed(int frames) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (frames > 0) {
             processed.setFrames(frames);
             encoder.encode(processed);
@@ -622,7 +627,8 @@ final class AudioEncodeStage implements Stage {
     /**
      * Writes the packets the encoder completed to the output, one behind.
      */
-    private void writePackets() throws IOException, InterruptedException {
+    private void writePackets() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             write(tail.hold(packet));
         }
@@ -633,7 +639,8 @@ final class AudioEncodeStage implements Stage {
      *
      * @param packet the packet, or {@code null} for none
      */
-    private void write(Packet packet) throws IOException, InterruptedException {
+    private void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (packet != null) {
             output.write(packet);
         }
@@ -642,7 +649,8 @@ final class AudioEncodeStage implements Stage {
     /**
      * Moves every decoded integer or double sample through the trim into the encoder.
      */
-    private void drainExact() throws IOException, InterruptedException {
+    private void drainExact() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Object[] planes = integerPlanes != null ? integerPlanes : doubleBlock.planes();
         int frames;
         while (!done && (frames = integerPlanes != null ? decoder.readIntegers(integerPlanes, 0, BLOCK_FRAMES)
@@ -684,7 +692,7 @@ final class AudioEncodeStage implements Stage {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException, InterruptedException {
         if (!done) {
             decoder.finish();
             drain();

@@ -154,7 +154,8 @@ public final class EditPlan {
      * @throws MediaException.Malformed if a copied range runs past the end of the original
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void writeTo(MediaSource source, MediaSink sink) throws IOException, InterruptedException {
+    public void writeTo(MediaSource source, MediaSink sink) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(sink, "sink");
         var buffer = new byte[COPY_BUFFER];
@@ -189,7 +190,8 @@ public final class EditPlan {
          * @throws MediaException.Malformed if the piece reads past the end of the original
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException, InterruptedException;
+        void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException, MediaException.Malformed,
+                MediaException.LimitExceeded, InterruptedException;
     }
 
     /**
@@ -239,7 +241,7 @@ public final class EditPlan {
 
         @Override
         public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
-                InterruptedException {
+                MediaException.Malformed, InterruptedException {
             copy(source, sink, start, length, buffer);
         }
     }
@@ -269,7 +271,7 @@ public final class EditPlan {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void copy(MediaSource source, MediaSink sink, long start, long length, byte[] buffer)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, InterruptedException {
         var done = 0L;
         while (done < length) {
             var chunk = (int) Math.min(buffer.length, length - done);

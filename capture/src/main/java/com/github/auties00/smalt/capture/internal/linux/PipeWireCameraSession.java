@@ -203,7 +203,8 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * @throws CaptureException if the camera is gone or the stream fails
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static PipeWireCameraSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    static PipeWireCameraSession open(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         return open(camera, mode, false);
     }
 
@@ -217,7 +218,8 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * @throws CaptureException if the camera is gone or the stream fails
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    static CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         var session = open(camera, mode, true);
         return new CompressedCaptureSession() {
             @Override
@@ -236,7 +238,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
             }
 
             @Override
-            public Packet read() throws InterruptedException {
+            public Packet read() throws CaptureException, InterruptedException {
                 return session.packets.take();
             }
 
@@ -255,7 +257,8 @@ final class PipeWireCameraSession implements CameraCaptureSession {
     /**
      * Connects, chooses the offer and opens the stream.
      */
-    private static PipeWireCameraSession open(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) throws InterruptedException {
+    private static PipeWireCameraSession open(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed)
+            throws CaptureException, InterruptedException {
         var graph = PipeWireCameras.connect();
         if (graph == null) {
             throw new CaptureException.DeviceUnavailable("the camera " + camera.name() + " is not connected");
@@ -287,7 +290,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
     /**
      * Connects the stream to the node and waits for the format.
      */
-    private void connect(int node) throws InterruptedException {
+    private void connect(int node) throws CaptureException.DeviceFailure, InterruptedException {
         var lookup = MethodHandles.lookup();
         MemorySegment events;
         try {
@@ -436,7 +439,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      *
      * @throws CaptureException if the buffer's layout changed since the first buffer
      */
-    private void take(MemorySegment buffer) {
+    private void take(MemorySegment buffer) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var spa = buffer.reinterpret(8).get(ADDRESS, 0).reinterpret(PipeWire.SPA_BUFFER.byteSize());
         var count = spa.get(JAVA_INT, PipeWire.BUFFER_N_DATAS);
         if (count < 1 || count > MAX_PLANES) {
@@ -499,7 +502,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * @return the frames
      * @throws CaptureException if the buffer's planes do not match the format
      */
-    private Frames frames(int planes, int[] strides, long maxSize) {
+    private Frames frames(int planes, int[] strides, long maxSize) throws CaptureException.Unsupported {
         var format = PipeWireCameraFormats.pixelFormat(offer.subtype(), offer.format(), planes);
         if (format == null || format.memoryPlanes() != planes) {
             throw new CaptureException.Unsupported("pipewire camera format", "the camera sends " + offer.offer().format() + " in "
@@ -583,7 +586,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
     }
 
     @Override
-    public Frame read() throws InterruptedException {
+    public Frame read() throws CaptureException, InterruptedException {
         readLock.lockInterruptibly();
         try {
             var current = awaitFrames();
@@ -617,7 +620,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * @throws CaptureException if the stream failed first
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    private Frames awaitFrames() throws InterruptedException {
+    private Frames awaitFrames() throws CaptureException, InterruptedException {
         framesLock.lockInterruptibly();
         try {
             while (frames == null && !ended && !closed) {

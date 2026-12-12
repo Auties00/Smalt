@@ -296,7 +296,7 @@ final class AvTranscode {
      *
      * @return what was written
      */
-    TranscodeResult run() throws IOException, InterruptedException, Cancellation.Canceled {
+    TranscodeResult run() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         return runAll().getFirst();
     }
 
@@ -311,7 +311,7 @@ final class AvTranscode {
      * container feature is missing
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    List<TranscodeResult> runAll() throws IOException, InterruptedException, Cancellation.Canceled {
+    List<TranscodeResult> runAll() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         cancellation.check();
         ContainerFormat format = null;
         for (var input = 0; input < inputs.size(); input++) {
@@ -346,7 +346,7 @@ final class AvTranscode {
      *
      * @return the demuxer of the one file, or a {@link ConcatDemuxer} or {@link MergedDemuxer} of several
      */
-    private Demuxer openDemuxer() throws IOException, InterruptedException {
+    private Demuxer openDemuxer() throws IOException, MediaException, InterruptedException {
         if (plain()) {
             return Containers.openDemuxer(firstSource(), demuxerOptions(shared));
         }
@@ -398,7 +398,8 @@ final class AvTranscode {
      * @param demuxer the open demuxer of the inputs
      * @return what was written, one result per output
      */
-    private List<TranscodeResult> runDemuxed(ContainerFormat format, Demuxer demuxer) throws IOException, InterruptedException, Cancellation.Canceled {
+    private List<TranscodeResult> runDemuxed(ContainerFormat format, Demuxer demuxer) throws IOException,
+            MediaException, Cancellation.Canceled, InterruptedException {
         merged = demuxer instanceof MergedDemuxer mergedDemuxer ? mergedDemuxer : null;
         concat = demuxer instanceof ConcatDemuxer concatDemuxer ? concatDemuxer : null;
         var tracks = demuxer.tracks();
@@ -558,7 +559,7 @@ final class AvTranscode {
      * @param fanOuts receives the fan-outs created
      * @return the receivers
      */
-    private List<TrackReceiver> receivers(List<VideoFanOut> fanOuts) {
+    private List<TrackReceiver> receivers(List<VideoFanOut> fanOuts) throws MediaException {
         var receivers = new ArrayList<TrackReceiver>();
         var sharing = new LinkedHashMap<Integer, List<VideoEncodeStage>>();
         var sources = new HashMap<Integer, VideoTrack>();
@@ -598,7 +599,7 @@ final class AvTranscode {
      * @return the receivers of the track, or {@code null} when no output takes it
      */
     private List<TrackReceiver> adoptLate(Demuxer demuxer, int trackId, List<OutputMuxer> muxers,
-                                          Map<Integer, List<TrackReceiver>> byTrack) throws IOException,
+                                          Map<Integer, List<TrackReceiver>> byTrack) throws IOException, MediaException,
             InterruptedException {
         Track found = null;
         for (var track : demuxer.tracks()) {
@@ -647,7 +648,8 @@ final class AvTranscode {
      * @throws MediaException.Unsupported if a file of the job is read once, so it cannot be read twice
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void trimSilence(SilenceTrim trim, Demuxer demuxer) throws IOException, InterruptedException, Cancellation.Canceled {
+    private void trimSilence(SilenceTrim trim, Demuxer demuxer) throws IOException, MediaException,
+            Cancellation.Canceled, InterruptedException {
         AudioTrack track = null;
         for (var output : outputs) {
             if (!output.audio.isEmpty()) {
@@ -811,7 +813,8 @@ final class AvTranscode {
      * @param demuxer the demuxer, at the start of the input
      * @param stages the stages of every output, none of which received a packet
      */
-    private void seek(Demuxer demuxer, List<Stage> stages) throws IOException, InterruptedException, Cancellation.Canceled {
+    private void seek(Demuxer demuxer, List<Stage> stages) throws IOException, MediaException, Cancellation.Canceled,
+            InterruptedException {
         if (forwardOnly() && stages.stream().anyMatch(SubtitleStage.class::isInstance)) {
             // a source read once cannot be read again from its start for the cues shown at the start
             return;
@@ -860,7 +863,8 @@ final class AvTranscode {
      *
      * @param stages the stages, none of which received a packet
      */
-    private void primeSubtitles(List<Stage> stages) throws IOException, InterruptedException, Cancellation.Canceled {
+    private void primeSubtitles(List<Stage> stages) throws IOException, MediaException, Cancellation.Canceled,
+            InterruptedException {
         var subtitles = new HashMap<Integer, List<SubtitleStage>>();
         for (var stage : stages) {
             if (stage instanceof SubtitleStage subtitle) {
@@ -912,7 +916,8 @@ final class AvTranscode {
      *
      * @param stages the stages of every output, none of which received a packet
      */
-    private void normalizeLoudness(List<Stage> stages) throws IOException, InterruptedException, Cancellation.Canceled {
+    private void normalizeLoudness(List<Stage> stages) throws IOException, MediaException, Cancellation.Canceled,
+            InterruptedException {
         for (var output : outputs) {
             var normalization = output.options.audio().loudnessNormalization();
             if (normalization.isEmpty() || output.options.audio().singlePassNormalization()) {
@@ -1216,7 +1221,8 @@ final class AvTranscode {
          * @param tracks the tracks of the job's demuxer
          * @param inputMicros the duration of the input in microseconds, or {@code -1} when unknown
          */
-        void plan(List<Track> tracks, long inputMicros) {
+        void plan(List<Track> tracks, long inputMicros) throws MediaException.Unsupported.Feature,
+                MediaException.Unsupported.MissingProvider {
             var planned = new ArrayList<>(planSubtitles(tracks));
             var captions = planCaptions(video, planned);
             if (captions != null) {
@@ -1287,7 +1293,8 @@ final class AvTranscode {
          * @param muxer the output
          * @param tracks the tracks of the job's demuxer
          */
-        void createStages(OutputMuxer muxer, List<Track> tracks) throws IOException, InterruptedException, Cancellation.Canceled {
+        void createStages(OutputMuxer muxer, List<Track> tracks) throws IOException, MediaException,
+                Cancellation.Canceled, InterruptedException {
             if (videoPlan != null) {
                 var stage = createVideoStage(videoPlan, muxer.reserve(), muxer, tracks);
                 stages.add(stage);
@@ -1324,7 +1331,7 @@ final class AvTranscode {
          * must be copied but cannot be, or two-pass loudness normalization would re-encode it
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        Stage adoptLate(Track track, OutputMuxer muxer) throws IOException, InterruptedException {
+        Stage adoptLate(Track track, OutputMuxer muxer) throws IOException, MediaException, InterruptedException {
             var settings = options.audio();
             if (!(track instanceof AudioTrack audioTrack) || settings.mode() == StreamMode.DROP
                     || settings.trackId().isPresent() || !settings.allTracks()
@@ -1394,7 +1401,8 @@ final class AvTranscode {
                 }
 
                 @Override
-                public void accept(Packet packet) throws IOException, InterruptedException, Cancellation.Canceled {
+                public void accept(Packet packet) throws IOException, MediaException, Cancellation.Canceled,
+                        InterruptedException {
                     stage.accept(retime(packet, timed));
                 }
 
@@ -1411,7 +1419,8 @@ final class AvTranscode {
          * @param muxer the output
          * @return what was written
          */
-        TranscodeResult finish(OutputMuxer muxer) throws IOException, InterruptedException, Cancellation.Canceled {
+        TranscodeResult finish(OutputMuxer muxer) throws IOException, MediaException, Cancellation.Canceled,
+                InterruptedException {
             for (var stage : stages) {
                 cancellation.check();
                 stage.finish();
@@ -1474,7 +1483,7 @@ final class AvTranscode {
          * @param muxer the output, with no track reserved yet
          * @param demuxer the demuxer of the job, at its start
          */
-        void setTags(OutputMuxer muxer, Demuxer demuxer) throws IOException, InterruptedException {
+        void setTags(OutputMuxer muxer, Demuxer demuxer) throws IOException, MediaException, InterruptedException {
             if (!options.container().supportsTags()) {
                 return;
             }
@@ -1491,7 +1500,7 @@ final class AvTranscode {
          * @param demuxer the demuxer of the job, at its start
          * @return the tags
          */
-        private MediaTags readTags(Demuxer demuxer) throws IOException, InterruptedException {
+        private MediaTags readTags(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
             var limits = shared.limits();
             if (merged == null) {
                 return withChapters(TagCarry.read(firstSource(), demuxer, limits), demuxer, inputs.getFirst());
@@ -1663,7 +1672,7 @@ final class AvTranscode {
          * @throws MediaException.Unsupported if a stream must be copied but the container cannot carry
          * its codec
          */
-        private List<SubtitlePlan> planSubtitles(List<Track> tracks) {
+        private List<SubtitlePlan> planSubtitles(List<Track> tracks) throws MediaException.Unsupported.Feature {
             var settings = options.subtitles();
             if (settings.mode() == StreamMode.DROP) {
                 return List.of();
@@ -1777,7 +1786,8 @@ final class AvTranscode {
          * @throws MediaException.Unsupported if the stream must be copied but cannot be, or must be
          * encoded and no encoder or decoder is available
          */
-        private VideoPlan planVideo(VideoTrack track) {
+        private VideoPlan planVideo(VideoTrack track)
+                throws MediaException.Unsupported.Feature, MediaException.Unsupported.MissingProvider {
             var settings = options.video();
             var container = options.container();
             var apply = switch (settings.orientation()) {
@@ -1879,7 +1889,7 @@ final class AvTranscode {
          * @throws MediaException.Unsupported if no suitable codec is encodable
          */
         private Codec pickEncoder(Optional<Codec> requested, List<Codec> preferred, Predicate<Codec> encodable,
-                                  String kind) {
+                                  String kind) throws MediaException.Unsupported.MissingProvider {
             var container = options.container();
             if (requested.isPresent()) {
                 var codec = requested.get();
@@ -1912,7 +1922,8 @@ final class AvTranscode {
          * @throws MediaException.Unsupported if the stream must be copied but cannot be, or must be
          * encoded and no encoder or decoder is available
          */
-        private AudioPlan planAudio(AudioTrack track) {
+        private AudioPlan planAudio(AudioTrack track)
+                throws MediaException.Unsupported.Feature, MediaException.Unsupported.MissingProvider {
             var settings = options.audio();
             var container = options.container();
             var codec = track.codec();
@@ -1978,7 +1989,7 @@ final class AvTranscode {
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         private Stage createVideoStage(VideoPlan plan, int outputId, OutputMuxer muxer, List<Track> tracks)
-                throws IOException, InterruptedException, Cancellation.Canceled {
+                throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
             if (plan.copy()) {
                 return new CopyStage(plan.track(), outputId, muxer, start, end);
             }
@@ -2065,7 +2076,8 @@ final class AvTranscode {
          * @param track the subtitle track to read
          * @return the cues, in file order, in a list the caller may modify
          */
-        private List<SubtitleCue> readCues(Track track) throws IOException, InterruptedException, Cancellation.Canceled {
+        private List<SubtitleCue> readCues(Track track) throws IOException, MediaException, Cancellation.Canceled,
+                InterruptedException {
             var cues = new ArrayList<SubtitleCue>();
             try (var demuxer = openDemuxer()) {
                 Track found = null;
@@ -2104,7 +2116,7 @@ final class AvTranscode {
          * @return the stage
          */
         private Stage createAudioStage(AudioPlan plan, int outputId, OutputMuxer muxer) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             if (plan.copy()) {
                 var format = options.container().format();
                 var track = format == ContainerFormat.MATROSKA || format == ContainerFormat.MP4
@@ -2138,7 +2150,7 @@ final class AvTranscode {
          *
          * @return what was written
          */
-        TranscodeResult remux() throws IOException, InterruptedException, Cancellation.Canceled {
+        TranscodeResult remux() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
             var brand = remuxBrand(options.container());
             var builder = RemuxOptions.builder()
                     .limits(shared.limits())
@@ -2201,7 +2213,7 @@ final class AvTranscode {
          * @throws MediaException.Unsupported if the options ask to copy the animation
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        TranscodeResult runAnimation() throws IOException, InterruptedException, Cancellation.Canceled {
+        TranscodeResult runAnimation() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
             var settings = options.video();
             var container = options.container();
             if (settings.mode() == StreamMode.DROP) {

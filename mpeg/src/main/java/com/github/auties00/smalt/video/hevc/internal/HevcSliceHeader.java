@@ -465,7 +465,8 @@ public final class HevcSliceHeader {
      * the payload is truncated
      */
     public static HevcSliceHeader parse(H264BitReader reader, int nalType, int temporalId, HevcPps[] ppsTable,
-                                        HevcSps[] spsTable, HevcSliceHeader independent) {
+                                        HevcSps[] spsTable, HevcSliceHeader independent)
+            throws MediaException.Malformed {
         return parse(reader, nalType, temporalId, ppsTable, spsTable, independent, Layer.BASE);
     }
 
@@ -485,7 +486,8 @@ public final class HevcSliceHeader {
      * the payload is truncated
      */
     public static HevcSliceHeader parse(H264BitReader reader, int nalType, int temporalId, HevcPps[] ppsTable,
-                                        HevcSps[] spsTable, HevcSliceHeader independent, Layer layer) {
+                                        HevcSps[] spsTable, HevcSliceHeader independent, Layer layer)
+            throws MediaException.Malformed {
         var first = reader.readFlag();
         var noOutputOfPriorPics = false;
         if (HevcNal.isIrap(nalType)) {
@@ -665,7 +667,8 @@ public final class HevcSliceHeader {
      * @param layer the layer of the slice segment
      * @throws MediaException.Malformed if a field is out of range
      */
-    private void parseIndependent(H264BitReader reader, int nalType, int temporalId, Layer layer) {
+    private void parseIndependent(H264BitReader reader, int nalType, int temporalId, Layer layer)
+            throws MediaException.Malformed {
         var extraBits = pps.numExtraSliceHeaderBits;
         if (extraBits > 0) {
             discardable = reader.readFlag();
@@ -854,7 +857,8 @@ public final class HevcSliceHeader {
      * @param temporalId the temporal identifier
      * @throws MediaException.Malformed if a field is out of range
      */
-    private void parseInterLayer(H264BitReader reader, HevcVps vps, int layerIdx, int[] direct, int temporalId) {
+    private void parseInterLayer(H264BitReader reader, HevcVps vps, int layerIdx, int[] direct, int temporalId)
+            throws MediaException.Malformed {
         var directRefLayers = direct.length;
         var candidates = new int[directRefLayers];
         var numRefLayerPics = 0;
@@ -915,7 +919,7 @@ public final class HevcSliceHeader {
      * @param vps the active video parameter set
      * @throws MediaException.Malformed if a field is out of range
      */
-    private void parsePocResetInfo(H264BitReader reader, int length, HevcVps vps) {
+    private void parsePocResetInfo(H264BitReader reader, int length, HevcVps vps) throws MediaException.Malformed {
         if (pps.pocResetInfoPresent) {
             pocResetIdc = reader.readBits(2);
         }
@@ -973,7 +977,7 @@ public final class HevcSliceHeader {
      * @param reader the reader, positioned at the syntax structure
      * @throws MediaException.Malformed if a count or index is out of range
      */
-    private void parseLongTerm(H264BitReader reader) {
+    private void parseLongTerm(H264BitReader reader) throws MediaException.Malformed {
         numLongTermSps = 0;
         if (sps.numLongTermRefPicsSps > 0) {
             numLongTermSps = reader.readUe(sps.numLongTermRefPicsSps, "num_long_term_sps");
@@ -1012,7 +1016,7 @@ public final class HevcSliceHeader {
      * @param reader the reader, positioned at the syntax structure
      * @throws MediaException.Malformed if a field is out of range
      */
-    private void parsePredWeightTable(H264BitReader reader) {
+    private void parsePredWeightTable(H264BitReader reader) throws MediaException.Malformed {
         weighted = true;
         lumaLog2WeightDenom = reader.readUe(7, "luma_log2_weight_denom");
         var chroma = sps.chromaArrayType != 0;

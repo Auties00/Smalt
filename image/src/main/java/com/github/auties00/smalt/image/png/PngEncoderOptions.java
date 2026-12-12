@@ -256,7 +256,7 @@ public final class PngEncoderOptions {
      * @throws MediaException.Unsupported if it is an ICC profile of a color space other than RGB
      * and gray
      */
-    static void checkProfile(ColorProfile colorProfile) {
+    static void checkProfile(ColorProfile colorProfile) throws MediaException.Unsupported.Feature {
         if (colorProfile != null && colorProfile.colorSpace() != ProfileColorSpace.RGB
                 && colorProfile.colorSpace() != ProfileColorSpace.GRAY) {
             throw new MediaException.Unsupported.Feature("png " + colorProfile.colorSpace(),

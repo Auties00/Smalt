@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.tags;
 
 import com.github.auties00.smalt.container.Timecode;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.track.Rational;
 
@@ -190,7 +191,7 @@ public final class Mp4TimecodeTrack {
      * @param trackId the identifier of the timecode track
      * @return the {@code tmcd} reference box
      */
-    public static byte[] reference(long trackId) {
+    public static byte[] reference(long trackId) throws MediaException.CapacityExceeded {
         var out = new ByteWriter(12);
         out.u32be(trackId);
         return Mp4Boxes.box(TYPE, out.toByteArray());

@@ -205,7 +205,8 @@ public final class AvifStillEncoder {
      * sequence header instead of the reduced still picture header
      * @return the coded image
      */
-    static Coded code(EncodeImage image, int quality, AvifEncoderOptions options, boolean sequence) {
+    static Coded code(EncodeImage image, int quality, AvifEncoderOptions options, boolean sequence)
+            throws MediaException.LimitExceeded {
         return code(image, quality, options, sequence, null);
     }
 
@@ -221,7 +222,7 @@ public final class AvifStillEncoder {
      * @return the coded image
      */
     private static Coded code(EncodeImage image, int quality, AvifEncoderOptions options, boolean sequence,
-                              short[][] reconstruction) {
+                              short[][] reconstruction) throws MediaException.LimitExceeded {
         var tiles = tiling(image.width(), image.height());
         var settings = StillSettings.of(DequantTables.qualityToQindex(quality), options.speed())
                 .tiles(options.tileColumnsLog2().orElse(tiles >> 8), options.tileRowsLog2().orElse(tiles & 0xFF))
@@ -260,7 +261,8 @@ public final class AvifStillEncoder {
      * @param options the encoder settings
      * @return the coded image, with the size of each layer but the last
      */
-    private static Coded codeLayered(EncodeImage image, AvifEncoderOptions options) {
+    private static Coded codeLayered(EncodeImage image, AvifEncoderOptions options)
+            throws MediaException.LimitExceeded {
         var quantizer = ((100 - options.quality()) * 63 + 50) / 100;
         var threads = options.threads() > 0 ? options.threads() : ParallelBands.THREADS;
         var settings = Av1EncoderOptions.forRealtime().toBuilder().spatialLayers(options.layers())
@@ -355,7 +357,8 @@ public final class AvifStillEncoder {
      * @param options the encoder settings
      * @return the file
      */
-    public static byte[] encode(Picture picture, AvifEncoderOptions options) {
+    public static byte[] encode(Picture picture, AvifEncoderOptions options) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded {
         return encode(List.of(new Page(picture, options, List.of())), null, null);
     }
 
@@ -369,7 +372,8 @@ public final class AvifStillEncoder {
      * @return the file
      */
     public static byte[] encode(Picture picture, AvifEncoderOptions options, GainMap gainMap,
-                                AvifEncoderOptions gainMapOptions) {
+                                AvifEncoderOptions gainMapOptions) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded {
         return encode(List.of(new Page(picture, options, List.of())), gainMap, gainMapOptions);
     }
 
@@ -383,10 +387,11 @@ public final class AvifStillEncoder {
      * {@link #encode(List, GainMap, AvifEncoderOptions)} throws it
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
-    public static byte[] encodePages(List<Page> pages) {
+    public static byte[] encodePages(List<Page> pages)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
         try (var _ = ParallelBands.operation()) {
             for (var page : pages) {
-                LimitChecks.checkPicture(page.options().limits(), page.picture().width(), page.picture().height());
+                LimitChecks.checkPictureLimits(page.options().limits(), page.picture().width(), page.picture().height());
             }
             return encode(pages, null, null);
         }
@@ -414,7 +419,8 @@ public final class AvifStillEncoder {
      * @throws MediaException.CapacityExceeded if a grid needs more than 256 images per side, a layered picture is wider
      * or taller than 8192 samples, or the file would exceed 2 GiB
      */
-    public static byte[] encode(List<Page> pages, GainMap gainMap, AvifEncoderOptions gainMapOptions) {
+    public static byte[] encode(List<Page> pages, GainMap gainMap, AvifEncoderOptions gainMapOptions)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded {
         var coded = new ArrayList<CodedPage>(pages.size());
         for (var page : pages) {
             coded.add(codePage(page));
@@ -469,7 +475,8 @@ public final class AvifStillEncoder {
      * @param page the page to code
      * @return the coded images
      */
-    private static CodedPage codePage(Page page) {
+    private static CodedPage codePage(Page page) throws MediaException.CapacityExceeded, MediaException.Unsupported,
+            MediaException.LimitExceeded {
         var options = page.options();
         var image = EncodeImage.of("avif", page.picture(), options.chromaFormat().orElse(null),
                 options.bitDepth().orElse(0), options.color(), options.isLossless(), options.premultipliedAlpha());
@@ -549,7 +556,7 @@ public final class AvifStillEncoder {
      * @return the columns and rows, 0 and 0 for a single image
      * @throws MediaException.CapacityExceeded if the grid has more than 256 cells per side
      */
-    private static int[] grid(int width, int height, int tileSize) {
+    private static int[] grid(int width, int height, int tileSize) throws MediaException.CapacityExceeded {
         if (tileSize == 0) {
             return new int[]{0, 0};
         }
@@ -573,7 +580,8 @@ public final class AvifStillEncoder {
      * @return the coded image
      */
     private static Image codeImage(EncodeImage image, int tileSize, int quality, AvifEncoderOptions options,
-                                   boolean layered) {
+                                   boolean layered)
+            throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var grid = grid(image.width(), image.height(), tileSize);
         var cells = new ArrayList<Coded>();
         if (tileSize > 0) {
@@ -600,7 +608,8 @@ public final class AvifStillEncoder {
      * @return the first and the second input
      */
     private static Image[] codeExtended(EncodeImage image, int tileSize, AvifBitDepthExtension recipe, int quality,
-                                        AvifEncoderOptions options) {
+                                        AvifEncoderOptions options) throws MediaException.CapacityExceeded,
+            MediaException.LimitExceeded {
         var grid = grid(image.width(), image.height(), tileSize);
         var firstCells = new ArrayList<Coded>();
         var secondCells = new ArrayList<Coded>();
@@ -635,7 +644,7 @@ public final class AvifStillEncoder {
      * @return the first and the second input
      */
     private static Coded[] codeExtendedCell(EncodeImage image, AvifBitDepthExtension recipe, int quality,
-                                            AvifEncoderOptions options) {
+                                            AvifEncoderOptions options) throws MediaException.LimitExceeded {
         var planes = image.planes();
         var firstPlanes = new short[3][];
         var firstDepth = recipe == AvifBitDepthExtension.SPLIT_8_8 ? 8 : 12;
@@ -716,7 +725,8 @@ public final class AvifStillEncoder {
      * configuration and the layer sizes)
      * @return the image item
      */
-    private static int addImage(HeifWriter writer, Image image, boolean hidden, List<HeifWriter.Property> properties) {
+    private static int addImage(HeifWriter writer, Image image, boolean hidden, List<HeifWriter.Property> properties)
+            throws MediaException.CapacityExceeded {
         var ispe = HeifWriter.ispe(image.width(), image.height());
         var pixi = HeifWriter.pixi(image.depth(), image.channels());
         if (image.columns() == 0) {
@@ -757,7 +767,8 @@ public final class AvifStillEncoder {
      * @return the color item
      */
     private static int addPage(HeifWriter writer, CodedPage page, GainMap gainMap,
-                               AvifEncoderOptions gainMapOptions) {
+                               AvifEncoderOptions gainMapOptions) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded {
         var options = page.options();
         var image = page.prepared();
         var orientation = HeifWriter.orientation(options.orientation());
@@ -859,7 +870,8 @@ public final class AvifStillEncoder {
      * @param gainMapOptions the encoder settings of the gain map image
      */
     private static void addGainMap(HeifWriter writer, int colorId, int width, int height, AvifEncoderOptions options,
-                                   GainMap gainMap, AvifEncoderOptions gainMapOptions) {
+                                   GainMap gainMap, AvifEncoderOptions gainMapOptions)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded {
         var picture = gainMap.image();
         var gray = switch (picture) {
             case YuvPicture yuv -> yuv.chromaFormat() == ChromaFormat.MONOCHROME;

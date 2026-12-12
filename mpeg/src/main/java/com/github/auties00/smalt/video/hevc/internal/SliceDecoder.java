@@ -600,7 +600,8 @@ public final class SliceDecoder implements NeighborAvailability {
      * @throws MediaException.Malformed if the slice segment data is corrupt
      */
     public void decode(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList, int sliceIndex,
-                       byte[] data, int end, IntConsumer ctbDone) {
+                       byte[] data, int end, IntConsumer ctbDone) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         prepare(frame, pic, header, refList, sliceIndex);
         ctbAddrRs = header.segmentAddress;
         ctbAddrTs = pps.ctbAddrRsToTs[ctbAddrRs];
@@ -664,7 +665,8 @@ public final class SliceDecoder implements NeighborAvailability {
      */
     public boolean decodeRow(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList,
                              int sliceIndex, byte[] data, int start, int end, int row, boolean first,
-                             IntConsumer ctbDone, Wavefront wavefront) {
+                             IntConsumer ctbDone, Wavefront wavefront) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         prepare(frame, pic, header, refList, sliceIndex);
         var widthCtbs = sps.widthInCtbs;
         cabac.start(data, start, end);
@@ -710,7 +712,7 @@ public final class SliceDecoder implements NeighborAvailability {
      */
     public boolean decodeTile(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList,
                               int sliceIndex, byte[] data, int start, int end, int tile, boolean first,
-                              IntConsumer ctbDone) {
+                              IntConsumer ctbDone) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         prepare(frame, pic, header, refList, sliceIndex);
         cabac.start(data, start, end);
         var firstTs = pps.tileStartTs[tile];
@@ -741,7 +743,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param sliceIndex the index of the slice in the frame's slice tables
      */
     private void prepare(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList,
-                         int sliceIndex) {
+                         int sliceIndex) throws MediaException.Unsupported.Feature, MediaException.Malformed {
         this.frame = frame;
         this.pic = pic;
         this.header = header;
@@ -788,7 +790,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param sps the active sequence parameter set
      * @throws MediaException.Unsupported if the slice enables such a tool on such a layer
      */
-    private static void check3dTools(Hevc3dSlice tools, HevcSps sps) {
+    private static void check3dTools(Hevc3dSlice tools, HevcSps sps) throws MediaException.Unsupported.Feature {
         if (tools.depth && sps.chromaArrayType != 0 && (tools.intraContour || tools.intraDcOnlyWedge
                 || tools.interDcOnly || tools.skipIntra)) {
             throw new MediaException.Unsupported.Feature("hevc 3D depth coding tools",
@@ -808,7 +810,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param firstInSegment whether the coding tree unit is the first of the slice segment
      * @throws MediaException.Malformed if the coding tree unit is corrupt or was decoded already
      */
-    private void decodeCtu(boolean firstInSegment) {
+    private void decodeCtu(boolean firstInSegment) throws MediaException.Malformed {
         if (pic.ctbSliceAddr[ctbAddrRs] >= 0) {
             throw new MediaException.Malformed("coding tree block decoded twice");
         }
@@ -983,7 +985,7 @@ public final class SliceDecoder implements NeighborAvailability {
     /**
      * Parses and reconstructs one coding tree unit (7.3.8.2).
      */
-    private void codingTreeUnit() {
+    private void codingTreeUnit() throws MediaException.Malformed {
         var widthCtbs = sps.widthInCtbs;
         var rx = ctbAddrRs % widthCtbs;
         var ry = ctbAddrRs / widthCtbs;
@@ -1100,7 +1102,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param log2Size the block size as a power of two
      * @param depth {@code cqtDepth}
      */
-    private void codingQuadtree(int x0, int y0, int log2Size, int depth) {
+    private void codingQuadtree(int x0, int y0, int log2Size, int depth) throws MediaException.Malformed {
         var size = 1 << log2Size;
         boolean split;
         var inside = x0 + size <= sps.width && y0 + size <= sps.height;
@@ -1187,7 +1189,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param log2Size the coding block size as a power of two
      * @param depth {@code cqtDepth}
      */
-    private void codingUnit(int x0, int y0, int log2Size, int depth) {
+    private void codingUnit(int x0, int y0, int log2Size, int depth) throws MediaException.Malformed {
         var size = 1 << log2Size;
         cuX = x0;
         cuY = y0;
@@ -1356,7 +1358,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param y the luma y
      * @throws MediaException.Malformed if the texture picture of the view is missing
      */
-    private int textureShape(int x, int y) {
+    private int textureShape(int x, int y) throws MediaException.Malformed {
         var texture = texturePicture;
         if (texture == null) {
             throw new MediaException.Malformed("depth coding unit predicted from a missing texture picture");
@@ -1379,7 +1381,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param y0 the luma y of the coding block
      * @param log2Size the coding block size as a power of two
      */
-    private void skipIntraUnit(int x0, int y0, int log2Size) {
+    private void skipIntraUnit(int x0, int y0, int log2Size) throws MediaException.Malformed {
         var size = 1 << log2Size;
         markIntra(x0, y0, size);
         intraSplit = false;
@@ -1421,7 +1423,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param log2Size the coding block size as a power of two
      * @param partMode the partitioning mode
      */
-    private void depthDcs(int log2Size, int partMode) {
+    private void depthDcs(int log2Size, int partMode) throws MediaException.Malformed {
         var count = cuIntra && partMode == PART_NxN ? 4 : 1;
         for (var k = 0; k < count; k++) {
             dcOffsets[k][0] = 0;
@@ -1461,7 +1463,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param y0 the luma y of the coding block
      * @param log2Size the coding block size as a power of two
      */
-    private void dcOnlyUnit(int x0, int y0, int log2Size) {
+    private void dcOnlyUnit(int x0, int y0, int log2Size) throws MediaException.Malformed {
         var size = 1 << log2Size;
         markCoded(x0, y0, size);
         if (!cuIntra) {
@@ -1488,7 +1490,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param log2Size the block size as a power of two
      * @param mode the intra prediction mode
      */
-    private void predictDcOnly(int x0, int y0, int log2Size, int mode) {
+    private void predictDcOnly(int x0, int y0, int log2Size, int mode) throws MediaException.Malformed {
         if (log2Size > sps.log2MaxTbSize) {
             var half = 1 << (log2Size - 1);
             predictDcOnly(x0, y0, log2Size - 1, mode);
@@ -1531,7 +1533,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @return the pattern, in raster order
      * @throws MediaException.Malformed if the texture picture of a contour block is missing
      */
-    private byte[] partition(int pb, int x, int y, int log2Size) {
+    private byte[] partition(int pb, int x, int y, int log2Size) throws MediaException.Malformed {
         if (dimMode[pb] == INTRA_WEDGE) {
             return Hevc3dIntra.wedge(log2Size, wedgeIdx[pb]);
         }
@@ -1549,7 +1551,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param y0 the luma y of the coding block
      * @param log2Size the coding block size as a power of two
      */
-    private void paletteCodingUnit(int x0, int y0, int log2Size) {
+    private void paletteCodingUnit(int x0, int y0, int log2Size) throws MediaException.Malformed {
         var size = 1 << log2Size;
         markIntra(x0, y0, size);
         var w4 = pic.width4;
@@ -1584,7 +1586,7 @@ public final class SliceDecoder implements NeighborAvailability {
      *
      * @throws MediaException.Malformed if {@code CuQpDeltaVal} is out of range
      */
-    private void deltaQp() {
+    private void deltaQp() throws MediaException.Malformed {
         if (!pps.cuQpDeltaEnabled || cuQpDeltaCoded) {
             return;
         }
@@ -1735,7 +1737,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param y0 the luma y of the coding block
      * @param log2Size the coding block size as a power of two
      */
-    private void pcmSample(int x0, int y0, int log2Size) {
+    private void pcmSample(int x0, int y0, int log2Size) throws MediaException.Malformed {
         var size = 1 << log2Size;
         var data = cabac.data();
         var position = cabac.bytePosition();
@@ -1801,7 +1803,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param log2Size the coding block size as a power of two
      * @param partMode the partitioning mode
      */
-    private void intraModes(int x0, int y0, int log2Size, int partMode) {
+    private void intraModes(int x0, int y0, int log2Size, int partMode) throws MediaException.Malformed {
         var size = 1 << log2Size;
         var count = partMode == PART_NxN ? 4 : 1;
         var offset = partMode == PART_NxN ? size >> 1 : size;
@@ -1928,7 +1930,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param log2PbSize the prediction block size as a power of two
      * @throws MediaException.Malformed if {@code wedge_full_tab_idx} is out of range
      */
-    private void intraModeExtension(int pb, int log2PbSize) {
+    private void intraModeExtension(int pb, int log2PbSize) throws MediaException.Malformed {
         dimMode[pb] = 0;
         if (log2PbSize >= 6 || cabac.decodeBin(CabacTables.NO_DIM) == 1) {
             return;
@@ -2025,7 +2027,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param log2Size the coding block size as a power of two
      * @param partMode the partitioning mode
      */
-    private void interPredictionUnits(int x0, int y0, int log2Size, int partMode) {
+    private void interPredictionUnits(int x0, int y0, int log2Size, int partMode) throws MediaException.Malformed {
         var n = 1 << log2Size;
         var h = n >> 1;
         var q = n >> 2;
@@ -2083,7 +2085,8 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param count the number of prediction units
      * @param skip whether the coding unit is skipped
      */
-    private void finishInterUnit(int x0, int y0, int log2Size, int partMode, int count, boolean skip) {
+    private void finishInterUnit(int x0, int y0, int log2Size, int partMode, int count, boolean skip)
+            throws MediaException.Malformed {
         var weight = 0;
         var illumination = false;
         if (tools3d != null && views != null && !skip) {
@@ -2177,7 +2180,8 @@ public final class SliceDecoder implements NeighborAvailability {
      * @throws MediaException.Malformed if the depth picture or the camera parameters of the views
      * are missing
      */
-    private void synthesizeViewMotion(int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m) {
+    private void synthesizeViewMotion(int xPb, int yPb, int width, int height, MotionPredictor.PuMotion m)
+            throws MediaException.Malformed {
         var depthView = m.refViewIdx;
         var depth = depthView >= 0 ? views.depthPicture[depthView] : null;
         if (depth == null) {
@@ -2260,7 +2264,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param partMode {@link #PART_2NxN} or {@link #PART_Nx2N}
      * @throws MediaException.Malformed if the depth picture of the reference view is missing
      */
-    private void predictDepthPartitions(int x0, int y0, int size, int partMode) {
+    private void predictDepthPartitions(int x0, int y0, int size, int partMode) throws MediaException.Malformed {
         if (dbbpMask == null) {
             dbbpMask = new byte[64 * 64];
             dbbpPrediction = new int[][]{new int[64 * 64], new int[64 * 64], new int[64 * 64]};
@@ -2433,7 +2437,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param partMode the partitioning mode of the coding unit
      */
     private void parsePredictionUnit(int partIdx, int xPb, int yPb, int width, int height, int xCb, int yCb,
-                                     boolean skip, int partMode) {
+                                     boolean skip, int partMode) throws MediaException.Malformed {
         if (refList == null) {
             throw new MediaException.Malformed("inter prediction unit in a slice without reference pictures");
         }
@@ -2522,7 +2526,7 @@ public final class SliceDecoder implements NeighborAvailability {
      *
      * @param list the reference list
      */
-    private void mvdCoding(int list) {
+    private void mvdCoding(int list) throws MediaException.Malformed {
         var greater0X = cabac.decodeBin(CabacTables.MVD_GREATER0) == 1;
         var greater0Y = cabac.decodeBin(CabacTables.MVD_GREATER0) == 1;
         var greater1X = greater0X && cabac.decodeBin(CabacTables.MVD_GREATER1) == 1;
@@ -2551,7 +2555,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @return the value
      * @throws MediaException.Malformed if the prefix exceeds 32 bins
      */
-    private int expGolomb(int k) {
+    private int expGolomb(int k) throws MediaException.Malformed {
         var ones = cabac.decodeBypassOnes(30 - k);
         if (ones > 30 - k) {
             throw new MediaException.Malformed("Exp-Golomb bypass code too long");
@@ -2634,7 +2638,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param parentCbfCr {@code cbf_cr} of the parent block, as {@code parentCbfCb}
      */
     private void transformTree(int x0, int y0, int xBase, int yBase, int log2Size, int trafoDepth, int blkIdx,
-                               int parentCbfCb, int parentCbfCr) {
+                               int parentCbfCb, int parentCbfCr) throws MediaException.Malformed {
         boolean split;
         if (log2Size <= sps.log2MaxTbSize && log2Size > sps.log2MinTbSize && trafoDepth < maxTrafoDepth
                 && !(intraSplit && trafoDepth == 0)) {
@@ -2706,7 +2710,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param cbfCr {@code cbf_cr}, as {@code cbfCb}
      */
     private void transformUnit(int x0, int y0, int xBase, int yBase, int log2Size, int trafoDepth, int blkIdx,
-                               int cbfLuma, int cbfCb, int cbfCr) {
+                               int cbfLuma, int cbfCb, int cbfCr) throws MediaException.Malformed {
         var chroma = sps.chromaArrayType != 0;
         var cbfChroma = chroma && (cbfCb != 0 || cbfCr != 0);
         actTu = false;
@@ -2812,7 +2816,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param cbf the coded block flags of the blocks: bit 0 for the first, bit 1 for the
      * second
      */
-    private void chromaBlocks(int xLuma, int yLuma, int log2Size, int cIdx, int cbf) {
+    private void chromaBlocks(int xLuma, int yLuma, int log2Size, int cIdx, int cbf) throws MediaException.Malformed {
         chromaBlock(xLuma, yLuma, log2Size, cIdx, cbf & 1);
         if (sps.chromaArrayType == 2) {
             chromaBlock(xLuma, yLuma + (1 << log2Size), log2Size, cIdx, (cbf >> 1) & 1);
@@ -2828,7 +2832,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param cIdx the component, 1 or 2
      * @param cbf whether the block has coefficients
      */
-    private void chromaBlock(int xLuma, int yLuma, int log2Size, int cIdx, int cbf) {
+    private void chromaBlock(int xLuma, int yLuma, int log2Size, int cIdx, int cbf) throws MediaException.Malformed {
         if (cuIntra) {
             predictIntra(xLuma, yLuma, log2Size, cIdx, chromaModes[partitionAt(xLuma, yLuma)]);
         }
@@ -2848,7 +2852,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param cIdx the component
      * @param mode the intra prediction mode
      */
-    private void predictIntra(int xLuma, int yLuma, int log2Size, int cIdx, int mode) {
+    private void predictIntra(int xLuma, int yLuma, int log2Size, int cIdx, int mode) throws MediaException.Malformed {
         if (mode > 34) {
             predictDepthIntra(xLuma, yLuma, log2Size, mode);
             return;
@@ -2894,7 +2898,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param mode {@link #INTRA_WEDGE} or {@link #INTRA_CONTOUR}
      * @throws MediaException.Malformed if the transform block is not the prediction block
      */
-    private void predictDepthIntra(int x, int y, int log2Size, int mode) {
+    private void predictDepthIntra(int x, int y, int log2Size, int mode) throws MediaException.Malformed {
         var pb = intraSplit ? partitionAt(x, y) : 0;
         var pbSize = intraSplit ? cuSize >> 1 : cuSize;
         if (1 << log2Size != pbSize || dimMode[pb] != mode) {
@@ -3016,7 +3020,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param log2Size the transform block size of the component as a power of two
      * @param cIdx the component
      */
-    private void residualCoding(int x0, int y0, int log2Size, int cIdx) {
+    private void residualCoding(int x0, int y0, int log2Size, int cIdx) throws MediaException.Malformed {
         var size = 1 << log2Size;
         var coeffs = coefficients;
         transformSkip = false;
@@ -3330,7 +3334,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @return the value
      * @throws MediaException.Malformed if the prefix or the value is too long
      */
-    private int coeffAbsLevelRemaining(int rice, int log2Range) {
+    private int coeffAbsLevelRemaining(int rice, int log2Range) throws MediaException.Malformed {
         if (rice > 24) {
             throw new MediaException.Malformed("coeff_abs_level_remaining Rice parameter too large");
         }

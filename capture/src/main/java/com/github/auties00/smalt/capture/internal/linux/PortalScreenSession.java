@@ -13,6 +13,7 @@ import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -204,7 +205,8 @@ final class PortalScreenSession implements VideoCaptureSession {
     /**
      * Creates the loop of a cast.
      */
-    private PortalScreenSession(CaptureDevice device, ScreenCastPortal.Cast cast, ScreenCaptureOptions options) {
+    private PortalScreenSession(CaptureDevice device, ScreenCastPortal.Cast cast, ScreenCaptureOptions options)
+            throws CaptureException.DeviceFailure {
         this.device = device;
         this.what = device == null ? "the shared window" : "the shared screen";
         this.cast = cast;
@@ -231,7 +233,8 @@ final class PortalScreenSession implements VideoCaptureSession {
      * here matches the producer's, as with a producer of only tiled DMA-BUFs
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    static PortalScreenSession open(CaptureDevice device, long sourceType, ScreenCaptureOptions options) throws InterruptedException {
+    static PortalScreenSession open(CaptureDevice device, long sourceType, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         if (!PipeWire.available()) {
             throw new CaptureException.Unsupported("screen cast",
                     "Wayland screen capture needs libpipewire-0.3.so.0");
@@ -272,7 +275,7 @@ final class PortalScreenSession implements VideoCaptureSession {
     /**
      * Connects the stream and waits for the format.
      */
-    private void connect() throws InterruptedException {
+    private void connect() throws CaptureException.DeviceFailure, CaptureException.Unsupported, InterruptedException {
         var lookup = MethodHandles.lookup();
         MemorySegment events;
         try {
@@ -511,7 +514,8 @@ final class PortalScreenSession implements VideoCaptureSession {
      * @param buffer the {@code pw_buffer} with new pixels, or {@link MemorySegment#NULL} to show the
      * last pixels with a pointer that changed
      */
-    private void convert(MemorySegment buffer) {
+    private void convert(MemorySegment buffer) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException.Unsupported, CaptureException.DeviceFailure {
         var target = exchange;
         var current = format;
         if (target == null || current == null) {
@@ -614,13 +618,13 @@ final class PortalScreenSession implements VideoCaptureSession {
     }
 
     @Override
-    public Frame read() throws InterruptedException {
+    public Frame read() throws CaptureException, InterruptedException {
         var current = exchange;
         return current == null ? null : current.take();
     }
 
     @Override
-    public void close() {
+    public void close() throws CaptureException.DeviceFailure {
         synchronized (lock) {
             if (closed) {
                 return;

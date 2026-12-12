@@ -2,6 +2,7 @@
  * (COPYING); "Old MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Map;
 
 /**
@@ -118,7 +119,7 @@ final class MyanmarShaper extends ComplexShaper {
         Syllabic.findSyllables(buffer, MACHINE);
     }
 
-    private static void reorder(ShapePlan plan, ShapeBuffer buffer) {
+    private static void reorder(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed {
         Syllabic.insertDottedCircles(plan, buffer, BROKEN_CLUSTER, DOTTEDCIRCLE, -1, -1);
         for (var start = 0; start < buffer.length; ) {
             var end = Syllabic.syllableEnd(buffer, start);

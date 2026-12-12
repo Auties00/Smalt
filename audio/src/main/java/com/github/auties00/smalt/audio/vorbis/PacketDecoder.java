@@ -154,7 +154,8 @@ final class PacketDecoder {
      * @param budget the allocation budget of the stream
      * @throws MediaException.LimitExceeded if the buffers exceed the allocation budget
      */
-    PacketDecoder(VorbisSetup setup, VorbisKernel kernel, AllocationBudget budget) {
+    PacketDecoder(VorbisSetup setup, VorbisKernel kernel, AllocationBudget budget) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         this.setup = setup;
         this.kernel = kernel;
         var channels = setup.channels;
@@ -228,7 +229,7 @@ final class PacketDecoder {
      * @throws MediaException.Malformed if the packet ends before its window flags or selects a
      *                                  missing mode
      */
-    int decode(byte[] data, float[][] output) {
+    int decode(byte[] data, float[][] output) throws MediaException.Malformed {
         if (data.length == 0) {
             return IGNORED;
         }

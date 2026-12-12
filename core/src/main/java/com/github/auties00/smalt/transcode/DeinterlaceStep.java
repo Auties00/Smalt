@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
@@ -55,7 +56,7 @@ final class DeinterlaceStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException, MediaException,
             InterruptedException {
         var half = fieldRate ? Math.max(1, duration / 2) : duration;
         if (!scan.isInterlaced()) {
@@ -91,7 +92,7 @@ final class DeinterlaceStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) throws IOException, InterruptedException {
+    public void finish(long end) throws IOException, MediaException, InterruptedException {
         next.finish(end);
     }
 }

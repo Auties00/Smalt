@@ -85,7 +85,7 @@ public final class StillAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws IOException, InterruptedException {
+    public AnimationFrame read() throws IOException, MediaException, InterruptedException {
         if (!advance()) {
             return null;
         }
@@ -100,7 +100,7 @@ public final class StillAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
-    private boolean advance() throws IOException, InterruptedException {
+    private boolean advance() throws IOException, MediaException, InterruptedException {
         if (done) {
             return false;
         }

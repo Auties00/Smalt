@@ -2,6 +2,7 @@
  * Clark and contributors; MIT-CMU License. Modified for Smalt. */
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -81,7 +82,8 @@ final class BoxBlur {
      * @param passes the number of passes in each direction
      * @return the blurred picture
      */
-    static RgbaPicture blur(RgbaPicture src, float xRadius, float yRadius, int passes) {
+    static RgbaPicture blur(RgbaPicture src, float xRadius, float yRadius, int passes)
+            throws MediaException.CapacityExceeded {
         var width = src.width();
         var height = src.height();
         var rowLength = 4 * width;
@@ -295,7 +297,8 @@ final class BoxBlur {
      * @param passes the number of passes in each direction
      * @return the blurred picture
      */
-    static Rgba16Picture blur16(Rgba16Picture src, float xRadius, float yRadius, int passes) {
+    static Rgba16Picture blur16(Rgba16Picture src, float xRadius, float yRadius, int passes)
+            throws MediaException.CapacityExceeded {
         var width = src.width();
         var height = src.height();
         var rowLength = 4 * width;

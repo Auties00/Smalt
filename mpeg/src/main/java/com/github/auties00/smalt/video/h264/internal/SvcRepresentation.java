@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -323,7 +324,7 @@ final class SvcRepresentation {
      * @param ref the reference layer representation, with DQId {@link #maxRefLayerDqId}, or
      * {@code null} when the representation has none
      */
-    void derive(SvcRepresentation ref) {
+    void derive(SvcRepresentation ref) throws MediaException.Malformed {
         var first = first();
         sps = first.header.sps;
         pps = first.header.pps;

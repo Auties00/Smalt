@@ -86,7 +86,7 @@ public final class DataReferences implements AutoCloseable {
      * @return the entries, in the order of their one-based data reference index
      * @throws MediaException.Malformed if the box is truncated
      */
-    public static List<Entry> parse(BoxCursor dref) {
+    public static List<Entry> parse(BoxCursor dref) throws MediaException.Malformed {
         dref.fullBoxHeader();
         var count = (int) Math.min(dref.u32(), MAX_ENTRIES);
         var entries = new ArrayList<Entry>(count);
@@ -122,7 +122,8 @@ public final class DataReferences implements AutoCloseable {
      * @throws MediaException.Unsupported if the entry names a file the resolver does not resolve
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public MediaSource open(Entry entry, String format, String what) throws IOException, InterruptedException {
+    public MediaSource open(Entry entry, String format, String what) throws IOException, MediaException.Unsupported,
+            InterruptedException {
         if (entry.selfContained()) {
             return null;
         }
@@ -186,7 +187,7 @@ public final class DataReferences implements AutoCloseable {
     /**
      * Reads a string ending at a zero byte or at the end of the entry, as UTF-8.
      */
-    private static String string(BoxCursor entry) {
+    private static String string(BoxCursor entry) throws MediaException.Malformed {
         var data = entry.data();
         var start = entry.position();
         var end = start;

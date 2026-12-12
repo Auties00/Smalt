@@ -33,7 +33,8 @@ public record HeifOverlay(int[] fill, long outputWidth, long outputHeight, long[
      * @throws MediaException.Malformed if the payload is truncated, has trailing bytes or declares
      * an empty canvas
      */
-    public static HeifOverlay parse(byte[] payload, int inputs) {
+    public static HeifOverlay parse(byte[] payload, int inputs)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var box = BoxCursor.strict(payload, FourCc.of("iovl"));
         var version = box.u8();
         if (version != 0) {
@@ -128,7 +129,8 @@ public record HeifOverlay(int[] fill, long outputWidth, long outputHeight, long[
          * @param left the canvas column of the input's left edge
          * @param top the canvas row of the input's top edge
          */
-        public void draw(Picture input, long left, long top) {
+        public void draw(Picture input, long left, long top) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var deepInput = HeifPictures.isDeep(input);
             if (canvas16 == null && touched != null && deepInput) {
                 promote();

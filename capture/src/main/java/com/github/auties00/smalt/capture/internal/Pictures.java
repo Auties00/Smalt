@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -63,7 +64,8 @@ public final class Pictures {
      * @param source the picture to rescale
      * @param target the picture receiving the rescaled samples
      */
-    public static void fit(YuvPicture source, YuvPicture target) {
+    public static void fit(YuvPicture source, YuvPicture target) throws MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded {
         if (source.width() == target.width() && source.height() == target.height()) {
             copy(source, target);
             return;
@@ -115,7 +117,8 @@ public final class Pictures {
      * @param source the picture to rescale
      * @param target the picture receiving the rescaled samples, of the same depth
      */
-    public static void fit(Yuv16Picture source, Yuv16Picture target) {
+    public static void fit(Yuv16Picture source, Yuv16Picture target) throws MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded {
         if (source.width() == target.width() && source.height() == target.height()) {
             copy(source, target);
             return;

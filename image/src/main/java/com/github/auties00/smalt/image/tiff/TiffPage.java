@@ -169,7 +169,8 @@ public final class TiffPage {
      * @throws MediaException.Malformed if a tag has an invalid type or truncated values
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private TiffPage(int index, TiffDirectory directory) throws IOException, InterruptedException {
+    private TiffPage(int index, TiffDirectory directory) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.index = index;
         this.width = (int) Math.clamp(directory.longValue(TiffTags.IMAGE_WIDTH, 0), 0, Integer.MAX_VALUE);
         this.height = (int) Math.clamp(directory.longValue(TiffTags.IMAGE_LENGTH, 0), 0, Integer.MAX_VALUE);
@@ -218,7 +219,8 @@ public final class TiffPage {
      * @throws MediaException.Malformed if a tag has an invalid type or truncated values
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static TiffPage of(int index, TiffDirectory directory) throws IOException, InterruptedException {
+    static TiffPage of(int index, TiffDirectory directory) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         return new TiffPage(index, directory);
     }
 

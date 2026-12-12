@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 
 /**
@@ -34,7 +35,7 @@ public record BitRate(long bufferSize, long maxBitrate, long averageBitrate) {
      * @param body the payload
      * @return the bit rate, or {@code null} for a truncated box
      */
-    static BitRate parse(BoxCursor body) {
+    static BitRate parse(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 12) {
             return null;
         }

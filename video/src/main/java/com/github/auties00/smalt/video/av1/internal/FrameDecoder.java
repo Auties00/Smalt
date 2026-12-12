@@ -51,7 +51,7 @@ final class FrameDecoder {
      * @param f the frame, with headers, pictures and references set
      * @param limits the resource limits checked before large allocations
      */
-    static void init(FrameContext f, MediaLimits limits) {
+    static void init(FrameContext f, MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
         f.mc = McDsp.select();
         f.itx = ItxDsp.select();
         f.lf = LoopFilterDsp.select();
@@ -221,7 +221,8 @@ final class FrameDecoder {
      * @param limits the resource limits checked before large allocations
      * @param aSz the number of above contexts
      */
-    private static void initTwoPass(FrameContext f, MediaLimits limits, int aSz) {
+    private static void initTwoPass(FrameContext f, MediaLimits limits, int aSz) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var rows = f.sbh * f.frameHdr.tilingCols;
         if (f.records.length < rows) {
             f.records = java.util.Arrays.copyOf(f.records, rows);
@@ -252,7 +253,7 @@ final class FrameDecoder {
      * @return the index of the tile whose CDFs the frame stores, or {@code -1}
      * @throws MediaException.Malformed if the tile sizes are inconsistent
      */
-    static int initTiles(FrameContext f) {
+    static int initTiles(FrameContext f) throws MediaException.Malformed {
         var hdr = f.frameHdr;
         if (hdr.refreshContext) {
             System.arraycopy(f.inCdf, 0, f.outCdf, 0, Cdf.SIZE);

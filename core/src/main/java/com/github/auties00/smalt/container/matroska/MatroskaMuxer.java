@@ -990,7 +990,7 @@ public final class MatroskaMuxer implements Muxer {
      * @throws MediaException.Unsupported if the packet changes the configuration of a track whose
      * codec cannot carry it in band
      */
-    private Packet inBand(TrackState state, Packet packet) {
+    private Packet inBand(TrackState state, Packet packet) throws MediaException.Unsupported, MediaException.Malformed {
         var codec = state.track.codec();
         var newConfig = ConfigChanges.changed(packet, state.latestConfig);
         if (newConfig != null) {
@@ -1027,7 +1027,7 @@ public final class MatroskaMuxer implements Muxer {
      * @param config the {@code avcC}, {@code hvcC} or {@code vvcC} record, or {@code null}
      * @return the length prefix size and parameter sets, or {@code null} when the record is missing or truncated
      */
-    private static NalRecords.Parsed parseNalConfig(Codec codec, byte[] config) {
+    private static NalRecords.Parsed parseNalConfig(Codec codec, byte[] config) throws MediaException.Malformed {
         return switch (codec) {
             case HEVC -> NalConfigs.parseHevc(config);
             case VVC -> NalConfigs.parseVvc(config);
@@ -1198,7 +1198,7 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @param all whether to write every queued packet
      */
-    private void drain(boolean all) throws IOException, InterruptedException {
+    private void drain(boolean all) throws IOException, MediaException.Malformed, InterruptedException {
         while (true) {
             TrackState oldest = null;
             var waiting = false;
@@ -1429,7 +1429,8 @@ public final class MatroskaMuxer implements Muxer {
      * @param state the packet's track
      * @param packet the packet to write, on the track's time base
      */
-    private void writeBlock(TrackState state, Packet packet) throws IOException, InterruptedException {
+    private void writeBlock(TrackState state, Packet packet) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var raw = state.rawTicks(packet);
         var previousTicks = state.lastTicks;
         var ticks = raw == Long.MIN_VALUE ? state.lastTicks : Math.max(0, saturatingAdd(raw, shiftTicks));
@@ -1550,7 +1551,8 @@ public final class MatroskaMuxer implements Muxer {
      * @param packet the subtitle or data packet to write
      * @param ticks the block timestamp in segment ticks
      */
-    private void writeTextBlock(TrackState state, Packet packet, long ticks) throws IOException, InterruptedException {
+    private void writeTextBlock(TrackState state, Packet packet, long ticks) throws IOException,
+            MediaException.Malformed, InterruptedException {
         var relative = ticks - clusterTicks;
         var data = state.track.codec() == Codec.WEBVTT ? WebVttSamples.webmBlock(packet) : packet.data();
         if (state.encoder != null) {
@@ -1871,7 +1873,7 @@ public final class MatroskaMuxer implements Muxer {
          * @param number the track number
          * @param flags the entry flags
          */
-        TrackState(Track track, int number, Set<TrackDisposition> flags) {
+        TrackState(Track track, int number, Set<TrackDisposition> flags) throws MediaException.Malformed {
             this.track = track;
             this.latestConfig = track.codecConfig().orElse(null);
             this.number = number;
@@ -1949,7 +1951,7 @@ public final class MatroskaMuxer implements Muxer {
          *
          * @throws IllegalArgumentException if the track lacks what its codec needs
          */
-        void configure() {
+        void configure() throws MediaException.Malformed {
             var codec = track.codec();
             var config = track.codecConfig().filter(bytes -> bytes.length > 0).orElse(null);
             if (track.kind() == TrackKind.DATA) {

@@ -975,7 +975,7 @@ final class CoreAudio {
      * @return the unit, which {@link #dispose(MemorySegment)} releases
      * @throws CaptureException if the unit cannot be created
      */
-    static MemorySegment newHalOutputUnit(Arena arena) {
+    static MemorySegment newHalOutputUnit(Arena arena) throws CaptureException {
         return newOutputUnit(arena, UNIT_SUBTYPE_HAL_OUTPUT);
     }
 
@@ -987,7 +987,7 @@ final class CoreAudio {
      * @return the unit, which {@link #dispose(MemorySegment)} releases
      * @throws CaptureException if the unit cannot be created
      */
-    static MemorySegment newOutputUnit(Arena arena, int subtype) {
+    static MemorySegment newOutputUnit(Arena arena, int subtype) throws CaptureException {
         var description = arena.allocate(JAVA_INT, 5);
         description.setAtIndex(JAVA_INT, 0, UNIT_TYPE_OUTPUT);
         description.setAtIndex(JAVA_INT, 1, subtype);
@@ -1186,7 +1186,7 @@ final class CoreAudio {
      * @param operation the name of the failed call
      * @throws CaptureException if {@code status} is not zero
      */
-    static void check(int status, String operation) {
+    static void check(int status, String operation) throws CaptureException {
         if (status != 0) {
             throw failure(operation, operation + " failed"
                     + (status == PERMISSIONS_ERROR ? ": another application uses the device exclusively" : ""), status);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
@@ -131,7 +132,8 @@ final class Scte27Parser extends ElementaryParser {
     }
 
     @Override
-    void section(byte[] section, long fileOffset, TsClock clock, UnitSink sink) {
+    void section(byte[] section, long fileOffset, TsClock clock, UnitSink sink) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if ((section[0] & 0xFF) != SUBTITLE_MESSAGE || section.length < 8 || (section[3] & 0x3F) != 0) {
             return;
         }

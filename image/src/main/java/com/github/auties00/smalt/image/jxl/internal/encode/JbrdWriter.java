@@ -119,7 +119,7 @@ final class JbrdWriter {
      * @return the payload
      * @throws MediaException.Unsupported if the JPEG file has fewer than 2 or more than 89 Huffman table definitions
      */
-    byte[] payload() {
+    byte[] payload() throws MediaException.Unsupported.Feature {
         var w = new JxlBitWriter(1024);
         w.writeBool(jpeg.components.size() == 1);
         var hasDri = false;

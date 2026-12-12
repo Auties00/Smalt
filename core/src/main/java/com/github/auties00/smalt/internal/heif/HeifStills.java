@@ -38,7 +38,8 @@ public final class HeifStills {
      * @throws MediaException.Malformed if the size is not positive
      * @throws MediaException.LimitExceeded if the size exceeds the largest {@code int}
      */
-    public static int checkedSize(String format, long size) {
+    public static int checkedSize(String format, long size)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (size <= 0) {
             throw new MediaException.Malformed(format + ": invalid size " + size);
         }
@@ -64,7 +65,8 @@ public final class HeifStills {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HeifGrid readGrid(String format, MediaSource source, HeifFile file, HeifItem item,
-                                    MediaLimits limits) throws IOException, InterruptedException {
+                                    MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         if (item.size() > MAX_GRID_PAYLOAD) {
             throw new MediaException.Malformed(format + ": grid item " + item.id() + " holds " + item.size() + " bytes");
         }

@@ -318,7 +318,7 @@ public final class SequenceReader implements AnimationReader {
          * @param copier copies the decoded pictures out of the decoder
          * @param configuration the configuration record of the track, or {@code null}
          */
-        private void start(Copier<T> copier, byte[] configuration) {
+        private void start(Copier<T> copier, byte[] configuration) throws MediaException {
             this.copier = copier;
             this.configuration = configuration;
             decoder.open();
@@ -329,7 +329,7 @@ public final class SequenceReader implements AnimationReader {
          * Discards the decoding state and the pictures not read, and opens the decoder again for
          * samples that start at a sync sample.
          */
-        private void restart() {
+        private void restart() throws MediaException {
             decoder.open();
             decoder.configure(configuration);
             pictures.clear();
@@ -343,7 +343,7 @@ public final class SequenceReader implements AnimationReader {
          * {@return the next picture without removing it, decoding samples until one is output, or
          * {@code null} at the end of the track}
          */
-        private T peek() throws IOException, InterruptedException {
+        private T peek() throws IOException, MediaException, InterruptedException {
             var next = next();
             if (next != null) {
                 pictures.addFirst(next);
@@ -357,7 +357,8 @@ public final class SequenceReader implements AnimationReader {
          * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} pictures
          * would be held
          */
-        private void takeDecoded() {
+        private void takeDecoded() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported {
             for (var frame = decoder.next(); frame != null; frame = decoder.next()) {
                 var picture = copier.copy(frame);
                 if (picture == null) {
@@ -421,7 +422,7 @@ public final class SequenceReader implements AnimationReader {
          * @throws MediaException.Malformed if the decoder was flushed after a sample that cannot be read or fed
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        private boolean step() throws IOException, InterruptedException {
+        private boolean step() throws IOException, MediaException, InterruptedException {
             if (flushed) {
                 if (failure != null) {
                     throw failure;
@@ -463,7 +464,7 @@ public final class SequenceReader implements AnimationReader {
          * {@return the next picture, decoding samples until one is output, or {@code null} at the
          * end of the track}
          */
-        private T next() throws IOException, InterruptedException {
+        private T next() throws IOException, MediaException, InterruptedException {
             var more = true;
             while (pictures.isEmpty() && more) {
                 more = step();
@@ -481,7 +482,7 @@ public final class SequenceReader implements AnimationReader {
          * @return the picture, or {@code null} when the track ends, or its decoder moves more than
          * {@link #WINDOW} samples past it, without outputting it
          */
-        private T take(long index) throws IOException, InterruptedException {
+        private T take(long index) throws IOException, MediaException, InterruptedException {
             if (index < 0) {
                 return next();
             }
@@ -531,7 +532,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SequenceReader(MediaSource source, HeifFile file, MediaLimits limits, boolean highBitDepth)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var movie = HeifMovie.parse(source, file, limits);
         var colorInfo = requireColorTrack(movie);
         var alphaInfo = alphaTrack(movie, colorInfo.id());
@@ -593,7 +594,8 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Unsupported if such a track exists but is coded with another codec
      * than HEVC or AVC
      */
-    static HeifMovie.Track requireColorTrack(HeifMovie movie) {
+    static HeifMovie.Track requireColorTrack(HeifMovie movie)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var color = colorTrack(movie);
         if (color != null) {
             return color;
@@ -625,7 +627,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the track
      * @throws MediaException.Malformed if the demuxer has no such HEVC or AVC track
      */
-    private VideoTrack videoTrack(int id) {
+    private VideoTrack videoTrack(int id) throws MediaException.Malformed {
         for (var track : demuxer.tracks()) {
             if (track.id() == id && track instanceof VideoTrack video
                     && (video.codec() == Codec.HEVC || video.codec() == Codec.H264)) {
@@ -651,7 +653,8 @@ public final class SequenceReader implements AnimationReader {
      * @param frame the decoded picture
      * @return the copy, or {@code null} for a picture the edit list hides
      */
-    private ColorPicture copyColor(CodedFrame frame) {
+    private ColorPicture copyColor(CodedFrame frame) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var index = color.indexOf(frame.pts());
         if (hidden(frame)) {
             return null;
@@ -668,7 +671,8 @@ public final class SequenceReader implements AnimationReader {
      * @param frame the decoded picture
      * @return the copy
      */
-    private AlphaPicture copyAlpha(CodedFrame frame) {
+    private AlphaPicture copyAlpha(CodedFrame frame) throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         var index = alpha.indexOf(frame.pts());
         var canvas = frame.canvas(limits, frame.width(), frame.height(), true, false);
         canvas.writeColor(frame, 0, 0, canvas.width(), canvas.height(), true);
@@ -703,7 +707,7 @@ public final class SequenceReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws IOException, InterruptedException {
+    public AnimationFrame read() throws IOException, MediaException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -733,7 +737,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Malformed if the alpha track has no picture for that sample
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private AlphaPicture alphaOf(ColorPicture next) throws IOException, InterruptedException {
+    private AlphaPicture alphaOf(ColorPicture next) throws IOException, MediaException, InterruptedException {
         if (alpha == null) {
             return null;
         }
@@ -751,7 +755,8 @@ public final class SequenceReader implements AnimationReader {
      * @param plane its alpha picture, or {@code null} without an alpha track
      * @return the frame
      */
-    private AnimationFrame frame(ColorPicture next, AlphaPicture plane) {
+    private AnimationFrame frame(ColorPicture next, AlphaPicture plane) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException.Malformed, MediaException.LimitExceeded {
         if (colorBase == Packet.NO_TIMESTAMP) {
             colorBase = next.pts();
         }
@@ -797,7 +802,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         seekFrom(Math.max(0, micros));
     }
 
@@ -813,7 +818,7 @@ public final class SequenceReader implements AnimationReader {
      *
      * @param target the time relative to the first picture shown, in microseconds, at least zero
      */
-    private void seekFrom(long target) throws IOException, InterruptedException {
+    private void seekFrom(long target) throws IOException, MediaException, InterruptedException {
         pending = null;
         exhausted = false;
         wide = highBitDepth;
@@ -875,7 +880,7 @@ public final class SequenceReader implements AnimationReader {
      *
      * @param micros the presentation time the demuxer seeks to, in microseconds
      */
-    private void restart(long micros) throws IOException, InterruptedException {
+    private void restart(long micros) throws IOException, MediaException, InterruptedException {
         samples.seek(micros);
         color.restart();
         if (alpha != null) {
@@ -890,7 +895,7 @@ public final class SequenceReader implements AnimationReader {
      *
      * @param index the index of the sample
      */
-    private boolean alphaRestartsBy(long index) throws IOException, InterruptedException {
+    private boolean alphaRestartsBy(long index) throws IOException, MediaException, InterruptedException {
         if (alpha.lastFed != Packet.NO_SAMPLE_INDEX) {
             return true;
         }
@@ -907,7 +912,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Malformed if the color track ends without outputting it
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private ColorPicture colorPicture(long index) throws IOException, InterruptedException {
+    private ColorPicture colorPicture(long index) throws IOException, MediaException, InterruptedException {
         while (true) {
             var next = color.next();
             if (next == null) {
@@ -928,7 +933,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Malformed if the sequence has no frame
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Picture readFirstPicture(boolean highBitDepth) throws IOException, InterruptedException {
+    public Picture readFirstPicture(boolean highBitDepth) throws IOException, MediaException, InterruptedException {
         wide = highBitDepth;
         var next = color.next();
         if (next == null) {
@@ -945,7 +950,8 @@ public final class SequenceReader implements AnimationReader {
      * @param plane the alpha picture, or {@code null} without an alpha track
      * @return the planar picture
      */
-    private Picture combine(ColorPicture next, AlphaPicture plane) {
+    private Picture combine(ColorPicture next, AlphaPicture plane) throws MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
         var canvas = next.canvas();
         if (plane != null) {
             canvas.writeAlpha(HeifPictures.resampleAlpha(plane.picture(), canvas.width(), canvas.height()),

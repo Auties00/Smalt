@@ -174,7 +174,7 @@ public final class Codebooks {
      * @return the magnitude, {@code 2^(N+4)} plus the word
      * @throws MediaException.Malformed if the prefix is longer than eight bits
      */
-    public static int readEscape(AacBitReader reader) {
+    public static int readEscape(AacBitReader reader) throws MediaException.Malformed {
         var bits = 4;
         while (reader.readBit() != 0) {
             if (++bits > 12) {

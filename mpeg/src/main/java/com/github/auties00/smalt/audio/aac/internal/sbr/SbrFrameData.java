@@ -145,7 +145,7 @@ final class SbrFrameData {
      * @param timeSlots the number of time slots per frame, 16 or 15
      * @throws MediaException.Malformed if the grid is invalid
      */
-    void readGrid(AacBitReader reader, int timeSlots) {
+    void readGrid(AacBitReader reader, int timeSlots) throws MediaException.Malformed {
         frameClass = reader.read(2);
         var pointer = 0;
         switch (frameClass) {

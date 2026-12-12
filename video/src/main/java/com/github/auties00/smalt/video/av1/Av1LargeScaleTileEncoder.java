@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.codec.RealtimeEncoderClock;
 import com.github.auties00.smalt.internal.heif.EncodeImage;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -148,7 +149,7 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
         if (options.quality().isEmpty()) {
             throw new IllegalArgumentException("a light field is coded at a constant quality");
         }
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         this.width = width;
         this.height = height;
         var format = new StreamFormat(options.chromaFormat(), options.bitDepth(), options.color(), false,
@@ -207,8 +208,15 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
         checkOpen();
         checkSize(picture);
         try (var _ = ParallelBands.operation(operation)) {
-            var image = EncodeImage.of("av1", coded(picture), options.chromaFormat(), options.bitDepth(),
-                    options.color(), false, false);
+            EncodeImage image;
+            try {
+                image = EncodeImage.of("av1", coded(picture), options.chromaFormat(), options.bitDepth(),
+                        options.color(), false, false);
+            } catch (MediaException.Unsupported exception) {
+                throw EncoderInput.unconvertible(exception);
+            } catch (MediaException.CapacityExceeded exception) {
+                throw EncoderInput.oversized(exception);
+            }
             var chromaWidth = image.chromaWidth();
             var data = engine.encodeAnchor(image.planes(), new int[]{image.width(), chromaWidth, chromaWidth});
             return clock.coded(data, clock.clock().resolve(Packet.NO_TIMESTAMP, 0), true);
@@ -283,12 +291,18 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
         var color = options.color();
         var format = options.chromaFormat();
         var depth = options.bitDepth();
-        if (depth == 8) {
-            return picture instanceof YuvPicture yuv && yuv.chromaFormat() == format && sameSamples(yuv.color(), color)
-                    ? yuv : ImageOps.toYuv(picture, format, color);
+        try {
+            if (depth == 8) {
+                return picture instanceof YuvPicture yuv && yuv.chromaFormat() == format
+                        && sameSamples(yuv.color(), color) ? yuv : ImageOps.toYuv(picture, format, color);
+            }
+            return picture instanceof Yuv16Picture yuv && yuv.chromaFormat() == format && yuv.bitDepth() == depth
+                    && sameSamples(yuv.color(), color) ? yuv : ImageOps.toYuv16(picture, format, color, depth);
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
         }
-        return picture instanceof Yuv16Picture yuv && yuv.chromaFormat() == format && yuv.bitDepth() == depth
-                && sameSamples(yuv.color(), color) ? yuv : ImageOps.toYuv16(picture, format, color, depth);
     }
 
     /**

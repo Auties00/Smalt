@@ -98,7 +98,7 @@ public record HeifMovie(List<Track> tracks) {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HeifMovie parse(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (!file.hasMovie()) {
             throw new MediaException.Malformed("heif: the file has no moov box");
         }
@@ -121,7 +121,8 @@ public record HeifMovie(List<Track> tracks) {
      * @param limits the bound of the sample count
      * @return the track
      */
-    private static Track parseTrack(BoxCursor trak, MediaLimits limits) {
+    private static Track parseTrack(BoxCursor trak, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var id = 0;
         var width = 0;
         var height = 0;
@@ -249,7 +250,7 @@ public record HeifMovie(List<Track> tracks) {
      * @param type the child type
      * @return the child, or {@code null} when absent
      */
-    private static BoxCursor find(BoxCursor parent, String type) {
+    private static BoxCursor find(BoxCursor parent, String type) throws MediaException.Malformed {
         while (parent.hasBox()) {
             var child = parent.nextBox();
             if (FourCc.toString(child.type()).equals(type)) {
@@ -265,7 +266,7 @@ public record HeifMovie(List<Track> tracks) {
      * @param entry the cursor over the sample entry payload
      * @return the properties, empty when the entry is too short to be a visual sample entry
      */
-    private static List<HeifProperty> sampleEntryProperties(BoxCursor entry) {
+    private static List<HeifProperty> sampleEntryProperties(BoxCursor entry) throws MediaException.Malformed {
         // ISO/IEC 14496-12 12.1.3: VisualSampleEntry has 78 bytes of fields before its boxes.
         if (entry.remaining() < 78) {
             return List.of();

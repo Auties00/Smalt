@@ -42,8 +42,8 @@ public final class ImageRegions {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decode(ImageDecoderOptions options, IoSupplier<ImageInfo, MediaException> probe,
-                                      IoFunction<ImageDecoderOptions, DecodedImage, MediaException> decoder) throws IOException,
-            InterruptedException {
+                                      IoFunction<ImageDecoderOptions, DecodedImage, MediaException> decoder)
+            throws IOException, MediaException, InterruptedException {
         var region = options.region();
         if (region.isEmpty()) {
             return decoder.apply(options);
@@ -73,12 +73,12 @@ public final class ImageRegions {
             }
 
             @Override
-            public ImageInfo probe(int index) throws IOException, InterruptedException {
+            public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
                 return pages.probe(index);
             }
 
             @Override
-            public DecodedImage read(int index) throws IOException, InterruptedException {
+            public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
                 return crop(pages.read(index), region);
             }
 
@@ -102,7 +102,7 @@ public final class ImageRegions {
      * @return the image holding the rectangle of its picture that covers the region
      * @throws IllegalArgumentException if the region does not lie inside the image
      */
-    public static DecodedImage crop(DecodedImage image, Region region) {
+    public static DecodedImage crop(DecodedImage image, Region region) throws MediaException.CapacityExceeded {
         check(region, image.sourceWidth(), image.sourceHeight());
         var picture = image.picture();
         var mapped = map(region, image.sourceWidth(), image.sourceHeight(), picture.width(), picture.height());

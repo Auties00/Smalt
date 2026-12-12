@@ -172,7 +172,8 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     SelfDelimitedOpusDemuxer(MediaSource source, long dataStart, long dataEnd, int channels, long inputRate,
-                             byte[] extra, MediaLimits limits) throws IOException, InterruptedException {
+                             byte[] extra, MediaLimits limits) throws IOException, MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.dataStart = dataStart;
         this.dataEnd = dataEnd < 0 ? Long.MAX_VALUE : dataEnd;
@@ -241,7 +242,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the packet breaks the framing rules
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean parse(long at) throws IOException, InterruptedException {
+    private boolean parse(long at) throws IOException, MediaException.Malformed, InterruptedException {
         var available = cache.readUpTo(at, header, 0, MAX_HEADER);
         if (available <= 0) {
             return false;
@@ -353,7 +354,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @param length the frame length
      * @throws MediaException.Malformed if it exceeds 1275 bytes
      */
-    private static void checkFrame(int length) {
+    private static void checkFrame(int length) throws MediaException.Malformed {
         if (length > MAX_FRAME) {
             throw new MediaException.Malformed("Opus frame of " + length + " bytes");
         }
@@ -461,7 +462,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
         while (position < dataEnd && parse(position)) {
             var at = position;
             var time = timestamp;

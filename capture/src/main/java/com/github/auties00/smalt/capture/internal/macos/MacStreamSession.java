@@ -13,6 +13,7 @@ import com.github.auties00.smalt.capture.internal.PictureExchange;
 import com.github.auties00.smalt.capture.internal.audio.RateConverter;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.StreamPlan;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -254,7 +255,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * asked for before macOS 13
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Sdr open(ObjcBridge bridge, CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    static Sdr open(ObjcBridge bridge, CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         return openScreen(bridge, screen, options, (source, width, height, rate) -> {
             var origin = System.nanoTime();
             return new Sdr(bridge, source, exchange(width, height, FramePacing.periodNanos(rate), origin), origin);
@@ -274,7 +276,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * 2x2 pixels, or the sound is asked for before macOS 13
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Hdr openHdr(ObjcBridge bridge, CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    static Hdr openHdr(ObjcBridge bridge, CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         return openScreen(bridge, screen, options, (source, width, height, rate) -> {
             var origin = System.nanoTime();
             return new Hdr(bridge, source, hdrExchange(width, height, FramePacing.periodNanos(rate), origin), origin);
@@ -289,7 +292,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * @return the running session
      */
     private static <S extends MacStreamSession<?, ?>> S openScreen(ObjcBridge bridge, CaptureDevice.Screen screen,
-                                                                   ScreenCaptureOptions options, Factory<S> factory) throws InterruptedException {
+                                                                   ScreenCaptureOptions options, Factory<S> factory)
+            throws CaptureException, InterruptedException {
         MacDisplays.requireCapturePermission();
         var displayId = MacDisplays.displayId(screen);
         var area = CaptureArea.of(options, screen.width(), screen.height(), "the screen " + screen.name());
@@ -329,7 +333,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * asked for before macOS 13
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static Sdr open(ObjcBridge bridge, CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
+    static Sdr open(ObjcBridge bridge, CaptureDevice.Window window, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         MacDisplays.requireCapturePermission();
         int windowId;
         try {
@@ -378,7 +383,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * @return the autoreleased array
      * @throws CaptureException if a window is not a macOS window or no longer exists
      */
-    private static MemorySegment excludedWindows(MemorySegment content, List<CaptureDevice.Window> windows) {
+    private static MemorySegment excludedWindows(MemorySegment content, List<CaptureDevice.Window> windows)
+            throws CaptureException.DeviceUnavailable {
         if (windows.isEmpty()) {
             return ObjC.id(ScreenCaptureKit.NS_ARRAY, ScreenCaptureKit.ARRAY);
         }
@@ -408,7 +414,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * @param configuration the {@code SCStreamConfiguration}
      * @throws CaptureException.Unsupported if this macOS cannot capture in that format
      */
-    abstract void configureFormat(MemorySegment configuration);
+    abstract void configureFormat(MemorySegment configuration) throws CaptureException.Unsupported;
 
     /**
      * Copies a captured pixel buffer into a picture of the exchange.
@@ -417,7 +423,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * @param target the picture to fill
      * @return the filled picture, or {@code null} when the buffer could not be read
      */
-    abstract P readImage(MemorySegment image, P target);
+    abstract P readImage(MemorySegment image, P target) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException.DeviceFailure;
 
     /**
      * Configures the stream, adds the delegate as its outputs and starts it.
@@ -430,7 +437,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * @param scale the pixels per point of the source
      */
     private void start(Rational frameRate, ScreenCaptureOptions options, CaptureArea area, int sourceWidth,
-                       int sourceHeight, double scale) throws InterruptedException {
+                       int sourceHeight, double scale) throws CaptureException, InterruptedException {
         configuration = ObjC.newInstance(ScreenCaptureKit.STREAM_CONFIGURATION);
         if (ObjC.isNull(filter) || ObjC.isNull(configuration)) {
             throw new CaptureException.DeviceFailure(ObjC.isNull(filter) ? "SCContentFilter init" : "SCStreamConfiguration init",
@@ -487,7 +494,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * @param options the capture options
      * @throws CaptureException.Unsupported if this macOS is older than 13
      */
-    private void configureAudio(ScreenCaptureOptions options) {
+    private void configureAudio(ScreenCaptureOptions options) throws CaptureException.Unsupported {
         if (!ObjC.bool(configuration, ScreenCaptureKit.RESPONDS_TO_SELECTOR, ScreenCaptureKit.SET_CAPTURES_AUDIO)) {
             throw new CaptureException.Unsupported("screen sound",
                     "ScreenCaptureKit captures sound from macOS 13");
@@ -590,7 +597,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
     }
 
     @Override
-    public void sampleBuffer(MemorySegment sampleBuffer) {
+    public void sampleBuffer(MemorySegment sampleBuffer) throws MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.DeviceFailure {
         var mapping = clock;
         if (mapping == null || exchange.isClosed() || !carriesFrame(sampleBuffer)) {
             return;
@@ -670,7 +678,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
     }
 
     @Override
-    public void close() {
+    public void close() throws CaptureException {
         var session = sound;
         if (session != null) {
             session.close();
@@ -748,7 +756,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
         }
 
         @Override
-        YuvPicture readImage(MemorySegment image, YuvPicture target) {
+        YuvPicture readImage(MemorySegment image, YuvPicture target) throws CaptureException.DeviceFailure {
             return reader.read(image, target);
         }
     }
@@ -768,7 +776,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
         }
 
         @Override
-        void configureFormat(MemorySegment configuration) {
+        void configureFormat(MemorySegment configuration) throws CaptureException.Unsupported {
             if (!ObjC.bool(configuration, ScreenCaptureKit.RESPONDS_TO_SELECTOR, ScreenCaptureKit.SET_CAPTURE_DYNAMIC_RANGE)
                 || ObjC.isNull(CoreGraphics.ITUR_2100_PQ)) {
                 throw new CaptureException.Unsupported("HDR screen capture",
@@ -783,7 +791,8 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
         }
 
         @Override
-        Yuv16Picture readImage(MemorySegment image, Yuv16Picture target) {
+        Yuv16Picture readImage(MemorySegment image, Yuv16Picture target) throws MediaException.LimitExceeded,
+                MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.DeviceFailure {
             return reader.readHdr(image, target);
         }
     }

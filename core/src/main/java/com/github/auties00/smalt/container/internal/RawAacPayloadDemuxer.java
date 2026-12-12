@@ -172,6 +172,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      */
     public RawAacPayloadDemuxer(ContainerFormat format, MediaSource source, long dataStart, long dataEnd,
                                 MediaLimits limits, byte[] config, int sampleRate, int channels) throws IOException,
+            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         this.format = format;
         this.source = source;
@@ -246,7 +247,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * @return the configuration
      * @throws MediaException.Malformed if the rate or channel count names no configuration
      */
-    private static byte[] synthesizedConfig(int sampleRate, int channels) {
+    private static byte[] synthesizedConfig(int sampleRate, int channels) throws MediaException.Malformed {
         var configuration = channels >= 1 && channels <= 6 ? channels : channels == 8 ? 7 : -1;
         if (configuration < 0 || sampleRate <= 0 || sampleRate > 0xFFFFFF) {
             throw new MediaException.Malformed("raw AAC of " + channels + " channels at " + sampleRate
@@ -296,7 +297,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the block is invalid or longer than {@value #MAX_BLOCK} bytes
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private int measure() throws IOException, InterruptedException {
+    private int measure() throws IOException, MediaException.Malformed, InterruptedException {
         if (position >= end) {
             return -1;
         }
@@ -317,7 +318,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      *
      * @return the block, or {@code null} at the end of the stream
      */
-    private byte[] nextBlock() throws IOException, InterruptedException {
+    private byte[] nextBlock() throws IOException, MediaException.Malformed, InterruptedException {
         var length = measure();
         if (length < 0) {
             return null;
@@ -427,7 +428,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
         while (true) {
             var block = nextBlock();
             if (block == null) {

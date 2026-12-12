@@ -205,7 +205,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      */
     LiveStream(Shared shared, HlsDemuxer.Planned plan, DiscontinuityDemuxer joined, List<Long> origins,
                List<HlsPlaylist.Segment> read, int last, long streamOffset, boolean cues) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         this.shared = shared;
         this.plan = plan;
         this.joined = joined;
@@ -393,7 +393,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
     }
 
     @Override
-    public boolean refill() throws IOException, InterruptedException {
+    public boolean refill() throws IOException, MediaException, InterruptedException {
         while (true) {
             completeSegment();
             var usable = partsUsable(playlist, shared.hlsOptions());
@@ -448,7 +448,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      *
      * @param items the segments and parts, in order
      */
-    private void append(List<Item> items) throws IOException, InterruptedException {
+    private void append(List<Item> items) throws IOException, MediaException, InterruptedException {
         var segments = items.stream().map(Item::segment).toList();
         var groups = HlsDemuxer.sections(segments);
         var opened = new ArrayList<HlsDemuxer.Opened>();
@@ -488,7 +488,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      * @return the demuxer of the cues
      */
     private Demuxer cueReader(HlsDemuxer.Opened section, List<HlsPlaylist.Segment> segments) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var parts = section.parts();
         var origins = new long[parts.size()];
         var shifts = new long[parts.size()];
@@ -507,7 +507,8 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      * @param head its first segment
      * @param origin its 90 kHz MPEG-2 origin, or {@code null}
      */
-    private void place(int index, HlsPlaylist.Segment head, Long origin) throws IOException, InterruptedException {
+    private void place(int index, HlsPlaylist.Segment head, Long origin) throws IOException, MediaException,
+            InterruptedException {
         var number = head.discontinuity();
         var position = head.positionMicros() + shift;
         var offset = 0L;
@@ -565,7 +566,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      * @throws IOException if the wait is interrupted or reading fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean reload(boolean partsUsable) throws IOException, InterruptedException {
+    private boolean reload(boolean partsUsable) throws IOException, MediaException, InterruptedException {
         var target = playlist.targetMicros();
         if (target <= 0) {
             throw new MediaException.Malformed("the live HLS playlist " + plan.uri() + " has no EXT-X-TARGETDURATION");
@@ -708,7 +709,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         var packet = joined.read();
         if (packet != null) {
             var track = tracks.get(packet.trackId() - 1);
@@ -738,7 +739,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         joined.seek(micros);
     }
 

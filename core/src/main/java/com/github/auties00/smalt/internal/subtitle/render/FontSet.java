@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle.render;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -69,7 +70,7 @@ public final class FontSet {
      * @param codePoint the character, or 0 for none in particular
      * @return the face
      */
-    public FontFace select(String family, int weight, boolean italic, int codePoint) {
+    public FontFace select(String family, int weight, boolean italic, int codePoint) throws MediaException.Malformed {
         var found = family.isEmpty() ? null : find(family.toLowerCase(Locale.ROOT), weight, italic, codePoint);
         if (found == null && defaultFamily != null) {
             found = find(defaultFamily.toLowerCase(Locale.ROOT), weight, italic, codePoint);
@@ -85,7 +86,7 @@ public final class FontSet {
         return found;
     }
 
-    private FontFace find(String name, int weight, boolean italic, int codePoint) {
+    private FontFace find(String name, int weight, boolean italic, int codePoint) throws MediaException.Malformed {
         FontFace selected = null;
         var best = Integer.MAX_VALUE;
         for (var face : faces) {

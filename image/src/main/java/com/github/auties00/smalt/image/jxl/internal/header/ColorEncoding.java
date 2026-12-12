@@ -141,7 +141,7 @@ public record ColorEncoding(boolean wantIcc, int colorSpace, int whitePoint, dou
      * @return the encoding
      * @throws MediaException.Malformed if an enumerated value is out of range
      */
-    public static ColorEncoding read(JxlBitReader br) {
+    public static ColorEncoding read(JxlBitReader br) throws MediaException.Malformed {
         if (br.readBool()) {
             return SRGB;
         }
@@ -209,7 +209,7 @@ public record ColorEncoding(boolean wantIcc, int colorSpace, int whitePoint, dou
      * @param br the bitstream
      * @return {@code {x, y}}
      */
-    private static double[] readCustomXy(JxlBitReader br) {
+    private static double[] readCustomXy(JxlBitReader br) throws MediaException.Malformed {
         var x = unpackSigned(br.readU32(0, 19, 524288, 19, 1048576, 20, 2097152, 21));
         var y = unpackSigned(br.readU32(0, 19, 524288, 19, 1048576, 20, 2097152, 21));
         return new double[]{x / 1e6, y / 1e6};

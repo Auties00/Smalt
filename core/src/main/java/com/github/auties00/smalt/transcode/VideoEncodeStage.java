@@ -358,7 +358,7 @@ final class VideoEncodeStage implements Stage {
     }
 
     @Override
-    public void accept(Packet packet) throws IOException, InterruptedException, Cancellation.Canceled {
+    public void accept(Packet packet) throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         if (done) {
             return;
         }
@@ -379,7 +379,7 @@ final class VideoEncodeStage implements Stage {
     /**
      * Processes the frames the decoder has due; the rest are left once the stage is done, as it decodes nothing more.
      */
-    private void acceptFrames() throws IOException, InterruptedException, Cancellation.Canceled {
+    private void acceptFrames() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         while (!done) {
             var frame = decoder.poll();
             if (frame == null) {
@@ -402,7 +402,8 @@ final class VideoEncodeStage implements Stage {
     }
 
     @Override
-    public void startSegment(Track track, long startMicros) throws IOException, InterruptedException, Cancellation.Canceled {
+    public void startSegment(Track track, long startMicros) throws IOException, MediaException, Cancellation.Canceled,
+            InterruptedException {
         if (done || decoder == null) {
             return;
         }
@@ -456,7 +457,7 @@ final class VideoEncodeStage implements Stage {
      *
      * @param packet a packet of the track given at construction
      */
-    void acceptSubtitle(Packet packet) {
+    void acceptSubtitle(Packet packet) throws MediaException {
         if (burnDecoder == null || done) {
             return;
         }
@@ -475,7 +476,7 @@ final class VideoEncodeStage implements Stage {
      *
      * @param frame the frame, with timestamps in the input time base
      */
-    void acceptFrame(VideoFrame frame) throws IOException, InterruptedException, Cancellation.Canceled {
+    void acceptFrame(VideoFrame frame) throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         if (done) {
             return;
         }
@@ -542,7 +543,7 @@ final class VideoEncodeStage implements Stage {
      * @param duration the display duration in the input time base
      * @param scan the scan of the frame
      */
-    private void show(Picture picture, long pts, long duration, FieldOrder scan) throws IOException,
+    private void show(Picture picture, long pts, long duration, FieldOrder scan) throws IOException, MediaException,
             InterruptedException {
         if (end >= 0) {
             duration = Math.min(duration, end - pts);
@@ -658,14 +659,15 @@ final class VideoEncodeStage implements Stage {
     /**
      * Writes the packets the encoder completed to the output track.
      */
-    private void writePackets() throws IOException, InterruptedException {
+    private void writePackets() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.write(packet.withTrackId(outputId));
         }
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException, Cancellation.Canceled {
+    public void finish() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         if (decoder != null && !done) {
             decoder.finish();
             acceptFrames();
@@ -737,7 +739,7 @@ final class VideoEncodeStage implements Stage {
          */
         @Override
         public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             if (ops == null) {
                 var aspect = VideoConfigs.sampleAspect(source);
                 ops = PictureOps.plan(picture.width(), picture.height(), source.orientation(), applyOrientation,
@@ -755,7 +757,7 @@ final class VideoEncodeStage implements Stage {
         }
 
         @Override
-        public void finish(long end) throws IOException, InterruptedException {
+        public void finish(long end) throws IOException, MediaException, InterruptedException {
             next.finish(end);
         }
     }
@@ -766,7 +768,7 @@ final class VideoEncodeStage implements Stage {
     private final class EncodeSink implements FrameSink {
         @Override
         public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             if (encoder == null) {
                 start(picture);
             }
@@ -791,7 +793,7 @@ final class VideoEncodeStage implements Stage {
          *
          * @param picture the first output picture
          */
-        private void start(Picture picture) throws IOException, InterruptedException {
+        private void start(Picture picture) throws IOException, MediaException, InterruptedException {
             var width = picture.width();
             var height = picture.height();
             ColorInfo pictureColor = null;
@@ -850,7 +852,8 @@ final class VideoEncodeStage implements Stage {
         }
 
         @Override
-        public void finish(long end) throws IOException, InterruptedException {
+        public void finish(long end) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             encoder.finish();
             writePackets();
         }

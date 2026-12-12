@@ -308,7 +308,7 @@ public final class NalConfigs {
      * @return the length prefix size and the sequence then picture parameter sets, or {@code null} when the record is
      * {@code null}, truncated or not version 1
      */
-    public static NalRecords.Parsed parseAvc(byte[] config) {
+    public static NalRecords.Parsed parseAvc(byte[] config) throws MediaException.Malformed {
         return NalRecords.parseAvc(config);
     }
 
@@ -320,7 +320,7 @@ public final class NalConfigs {
      * @return the length prefix size and the parameter sets of every array, or {@code null} when the record is
      * {@code null} or truncated
      */
-    public static NalRecords.Parsed parseHevc(byte[] config) {
+    public static NalRecords.Parsed parseHevc(byte[] config) throws MediaException.Malformed {
         return NalRecords.parseHevc(config);
     }
 
@@ -332,7 +332,7 @@ public final class NalConfigs {
      * @return the length prefix size and the parameter sets of every array, or {@code null} when the record is
      * {@code null} or truncated
      */
-    public static NalRecords.Parsed parseVvc(byte[] config) {
+    public static NalRecords.Parsed parseVvc(byte[] config) throws MediaException.Malformed {
         return NalRecords.parseVvc(config);
     }
 

@@ -104,7 +104,8 @@ public final class CencCipher {
      * @throws MediaException.Malformed if the subsamples do not cover the sample exactly
      */
     public void decrypt(CencScheme scheme, byte[] data, int offset, int length, byte[] iv, int ivOffset, int ivLength,
-                        int[] subsamples, int subsampleOffset, int subsampleCount, int crypt, int skip) {
+                        int[] subsamples, int subsampleOffset, int subsampleCount, int crypt, int skip)
+            throws MediaException.Malformed {
         transform(false, scheme, data, offset, length, iv, ivOffset, ivLength, subsamples, subsampleOffset,
                 subsampleCount, crypt, skip);
     }
@@ -128,7 +129,8 @@ public final class CencCipher {
      * @throws MediaException.Malformed if the subsamples do not cover the sample exactly
      */
     public void encrypt(CencScheme scheme, byte[] data, int offset, int length, byte[] iv, int ivOffset, int ivLength,
-                        int[] subsamples, int subsampleOffset, int subsampleCount, int crypt, int skip) {
+                        int[] subsamples, int subsampleOffset, int subsampleCount, int crypt, int skip)
+            throws MediaException.Malformed {
         transform(true, scheme, data, offset, length, iv, ivOffset, ivLength, subsamples, subsampleOffset,
                 subsampleCount, crypt, skip);
     }
@@ -166,7 +168,7 @@ public final class CencCipher {
      */
     private void transform(boolean encrypt, CencScheme scheme, byte[] data, int offset, int length, byte[] iv,
                            int ivOffset, int ivLength, int[] subsamples, int subsampleOffset, int subsampleCount,
-                           int crypt, int skip) {
+                           int crypt, int skip) throws MediaException.Malformed {
         if (ivLength != 8 && ivLength != BLOCK) {
             throw new MediaException.Malformed("initialization vector of " + ivLength + " bytes");
         }
@@ -273,7 +275,7 @@ public final class CencCipher {
     /**
      * Applies the AES-CTR key stream that starts at {@link #chain} to the spans.
      */
-    private void ctr(byte[] data) {
+    private void ctr(byte[] data) throws MediaException.Malformed {
         var total = 0L;
         for (var span = 0; span < spanCount; span++) {
             total += spans[3 * span + 1];

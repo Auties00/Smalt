@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -58,7 +59,8 @@ public final class MuxerTags {
      * atom, such as {@code tmpo}, is not an integer the atom holds, or a value of the {@code loci} key is not ISO 6709
      * coordinates
      */
-    public static byte[] mp4UserData(MediaTags tags, boolean quickTime) {
+    public static byte[] mp4UserData(MediaTags tags, boolean quickTime) throws MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         if (isGlobalEmpty(tags)) {
             return new byte[0];
         }
@@ -71,7 +73,7 @@ public final class MuxerTags {
      * @param tags the tags whose packet is encoded
      * @return the box, or an empty array without a packet
      */
-    public static byte[] mp4Xmp(MediaTags tags) {
+    public static byte[] mp4Xmp(MediaTags tags) throws MediaException.CapacityExceeded {
         return Mp4TagFile.xmpBox(tags);
     }
 
@@ -81,7 +83,7 @@ public final class MuxerTags {
      * @param tags the tags, pictures and chapters to store
      * @return the tag, or an empty array for empty tags
      */
-    public static byte[] id3v2(MediaTags tags) {
+    public static byte[] id3v2(MediaTags tags) throws MediaException {
         if (isId3Empty(tags)) {
             return new byte[0];
         }
@@ -135,7 +137,8 @@ public final class MuxerTags {
      * @throws com.github.auties00.smalt.exception.MediaException.CapacityExceeded if a block exceeds its 24-bit length
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] flacMetadata(byte[] header, MediaTags tags) throws IOException, InterruptedException {
+    public static byte[] flacMetadata(byte[] header, MediaTags tags) throws IOException,
+            MediaException.CapacityExceeded, MediaException.Malformed, InterruptedException {
         var blocks = new ArrayList<byte[]>();
         var padding = new ArrayList<byte[]>();
         var vendor = VorbisComment.DEFAULT_VENDOR;
@@ -191,7 +194,7 @@ public final class MuxerTags {
      * @return the block
      * @throws com.github.auties00.smalt.exception.MediaException.CapacityExceeded if the body exceeds 16 MiB
      */
-    private static byte[] withType(int type, byte[] body) {
+    private static byte[] withType(int type, byte[] body) throws MediaException.CapacityExceeded {
         if (body.length >= 1 << 24) {
             throw new com.github.auties00.smalt.exception.MediaException.CapacityExceeded("FLAC metadata block of "
                     + body.length
@@ -272,7 +275,8 @@ public final class MuxerTags {
      * @return the complete chunks, with headers and pad bytes
      * @throws IllegalArgumentException if a value of a key of a descriptive chunk is malformed
      */
-    public static List<byte[]> riffChunks(MediaTags tags, boolean aiff, int sampleRate) {
+    public static List<byte[]> riffChunks(MediaTags tags, boolean aiff, int sampleRate)
+            throws MediaException {
         return riffChunks(tags, aiff, aiff, sampleRate);
     }
 
@@ -287,7 +291,8 @@ public final class MuxerTags {
      * @return the complete chunks, with headers and pad bytes
      * @throws IllegalArgumentException if a value of a key of a descriptive chunk is malformed
      */
-    public static List<byte[]> riffChunks(MediaTags tags, boolean aiff, boolean bigEndian, int sampleRate) {
+    public static List<byte[]> riffChunks(MediaTags tags, boolean aiff, boolean bigEndian, int sampleRate)
+            throws MediaException {
         var result = new ArrayList<byte[]>();
         var plain = RiffMetadataChunks.withoutOwned(tags, aiff).toBuilder().noXmp().build();
         if (!plain.entries().isEmpty() || !plain.pictures().isEmpty()) {

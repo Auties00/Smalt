@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gif.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -31,7 +32,7 @@ public final class GifXmpExtension {
      * @param out the datastream
      * @param xmp the XMP packet in UTF-8, holding no zero byte
      */
-    public static void write(GifOutput out, byte[] xmp) {
+    public static void write(GifOutput out, byte[] xmp) throws MediaException.CapacityExceeded {
         out.write(0x21);
         out.write(0xFF);
         out.write(IDENTIFIER.length);

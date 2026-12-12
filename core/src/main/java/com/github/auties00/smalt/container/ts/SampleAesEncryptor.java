@@ -4,6 +4,7 @@
  * License. Modified for Smalt. */
 package com.github.auties00.smalt.container.ts;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -125,7 +126,7 @@ final class SampleAesEncryptor {
      * @return the encrypted access unit, its NAL units behind 4-byte lengths
      * @throws IllegalArgumentException if a NAL unit length overruns the access unit
      */
-    byte[] video(byte[] data, int lengthSize) {
+    byte[] video(byte[] data, int lengthSize) throws MediaException.Malformed {
         var out = new ByteWriter(data.length + data.length / 64 + 16);
         var position = 0;
         while (position < data.length) {

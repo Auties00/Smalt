@@ -92,7 +92,8 @@ final class Floor0 extends Floor {
      * Bark map size
      * @throws MediaException.LimitExceeded if the Bark maps exceed the allocation budget
      */
-    static Floor0 read(BitReader reader, Codebook[] books, int[] blocksizes, AllocationBudget budget) {
+    static Floor0 read(BitReader reader, Codebook[] books, int[] blocksizes, AllocationBudget budget)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var order = reader.read(8);
         var rate = reader.read(16);
         var barkMapSize = reader.read(16);

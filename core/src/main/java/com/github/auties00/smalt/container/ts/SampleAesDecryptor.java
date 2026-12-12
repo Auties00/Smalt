@@ -99,7 +99,8 @@ final class SampleAesDecryptor {
      * @return the length of the decrypted slice in {@link #slice()}
      * @throws MediaException.Unsupported if no key is known for the PES packet
      */
-    int slice(byte[] data, int offset, int length, long fileOffset) {
+    int slice(byte[] data, int offset, int length, long fileOffset) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         var cipher = cipher(fileOffset);
         if (slice.length < length) {
             slice = new byte[Math.max(length, 2 * slice.length)];
@@ -150,7 +151,8 @@ final class SampleAesDecryptor {
      * @param fileOffset the offset of the transport packet that started the PES packet holding the frame
      * @throws MediaException.Unsupported if no key is known for the PES packet
      */
-    void adts(byte[] data, int offset, int length, int header, long fileOffset) {
+    void adts(byte[] data, int offset, int length, int header, long fileOffset)
+            throws MediaException.Unsupported.Feature {
         var cipher = cipher(fileOffset);
         cipher.restartChain(current.ivBytes());
         if (length - header > AUDIO_LEADER) {
@@ -170,7 +172,8 @@ final class SampleAesDecryptor {
      * @throws MediaException.Unsupported if no key is known for the PES packet
      * @throws MediaException.Malformed if the first syncframe the key decrypts fails its CRC
      */
-    void ac3(byte[] data, int offset, int length, long fileOffset, boolean corrupt) {
+    void ac3(byte[] data, int offset, int length, long fileOffset, boolean corrupt) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var cipher = cipher(fileOffset);
         cipher.restartChain(current.ivBytes());
         var position = offset;
@@ -202,7 +205,7 @@ final class SampleAesDecryptor {
      * @param fileOffset the offset of the transport packet that started the PES packet
      * @return the cipher, whose key is {@link #current}
      */
-    private CencCipher cipher(long fileOffset) {
+    private CencCipher cipher(long fileOffset) throws MediaException.Unsupported.Feature {
         if (fileOffset == lastOffset && cipher != null) {
             return cipher;
         }

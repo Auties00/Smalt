@@ -2,6 +2,8 @@
    contributors; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.jpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Maps the symbols of a JPEG Huffman table to their canonical codes, for writing.
  *
@@ -79,7 +81,7 @@ final class HuffmanTable {
      * @return the length, 1 to 16
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the symbol has no code
      */
-    int length(int symbol) {
+    int length(int symbol) throws MediaException.Malformed {
         var length = lengths[symbol & 0xFF];
         if (length == 0) {
             throw JbrdHeader.malformed("symbol " + symbol + " missing from a Huffman table");

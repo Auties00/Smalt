@@ -47,7 +47,7 @@ final class ProvidedTagFile implements TagFile {
     }
 
     @Override
-    public MediaTags read() throws IOException, InterruptedException {
+    public MediaTags read() throws IOException, MediaException, InterruptedException {
         return Objects.requireNonNull(provider.readTags(source, limits), "the tags a provider reads");
     }
 
@@ -59,7 +59,8 @@ final class ProvidedTagFile implements TagFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, InterruptedException {
+    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException,
+            InterruptedException {
         var rewrite = Objects.requireNonNull(provider.planTags(source, tags, options), "the plan a provider makes");
         var size = source.size();
         var plan = EditPlan.builder();

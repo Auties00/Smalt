@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.heic.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -138,7 +139,8 @@ public final class HeicAnimationWriter implements AnimationWriter {
      * @param sink the output
      * @throws IllegalArgumentException if the canvas exceeds the HEVC or AVC picture size
      */
-    public HeicAnimationWriter(int width, int height, HeicEncoderOptions options, MediaSink sink) {
+    public HeicAnimationWriter(int width, int height, HeicEncoderOptions options, MediaSink sink)
+            throws MediaException.LimitExceeded {
         this.width = width;
         this.height = height;
         this.options = options;
@@ -164,7 +166,8 @@ public final class HeicAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void write(RgbaPicture picture, long durationMicros) {
+    public void write(RgbaPicture picture, long durationMicros)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         Objects.requireNonNull(picture, "picture");
         if (done) {
             throw new IllegalStateException("the writer is finished");
@@ -231,7 +234,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException.CapacityExceeded, InterruptedException {
         if (done) {
             throw new IllegalStateException("the writer is finished");
         }
@@ -263,7 +266,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
      * alpha
      * @return the file
      */
-    private byte[] build(byte[] colorConfig, byte[] alphaConfig) {
+    private byte[] build(byte[] colorConfig, byte[] alphaConfig) throws MediaException.CapacityExceeded {
         var samples = new ByteWriter(4096);
         for (var packet : colorPackets) {
             samples.bytes(packet.data());

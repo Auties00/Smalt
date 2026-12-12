@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.spi.VideoCodecProvider;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -67,7 +68,7 @@ public final class Vp8CodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) {
+    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) throws MediaException.LimitExceeded {
         var frameRate = options.frameRate();
         var builder = options.realtime()
                 ? Vp8EncoderOptions.forRealtime().toBuilder().maxKeyframeBitratePercent(

@@ -236,7 +236,7 @@ final class TiffRewriter {
      * TIFF offsets address
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    EditPlan plan() throws IOException, InterruptedException {
+    EditPlan plan() throws IOException, MediaException, InterruptedException {
         if (!file.ifd0Complete) {
             throw new MediaException.Malformed("IFD0 is truncated");
         }
@@ -326,7 +326,7 @@ final class TiffRewriter {
      * @return the new directory, at the offset of the old one since it is no larger, or {@code null}
      * when the page keeps everything
      */
-    private Table rewritePage(Ifd page) throws IOException, InterruptedException {
+    private Table rewritePage(Ifd page) throws IOException, MediaException.LimitExceeded, InterruptedException {
         var exifRemoved = target.exif() instanceof Change.Remove;
         var table = new Table(page, page.next());
         var keptIndexes = new HashSet<Integer>();
@@ -395,7 +395,8 @@ final class TiffRewriter {
      * @param index the index of its Photoshop entry
      * @return the resources, empty when they cannot be read
      */
-    private List<PhotoshopResources.Resource> photoshop(Ifd page, int index) throws IOException, InterruptedException {
+    private List<PhotoshopResources.Resource> photoshop(Ifd page, int index) throws IOException,
+            MediaException.LimitExceeded, InterruptedException {
         try {
             var bytes = page.value(index, file.limits);
             return PhotoshopResources.parse(bytes, 0, bytes.length);
@@ -411,7 +412,8 @@ final class TiffRewriter {
      * @param offset the offset of the directory
      * @param depth the nesting depth
      */
-    private void freeTree(long offset, int depth) throws IOException, InterruptedException {
+    private void freeTree(long offset, int depth) throws IOException, MediaException.LimitExceeded,
+            InterruptedException {
         if (depth > 2 || offset < file.headerSize() || offset >= size) {
             return;
         }
@@ -694,7 +696,7 @@ final class TiffRewriter {
      * allows
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void protect() throws IOException, InterruptedException {
+    private void protect() throws IOException, MediaException.LimitExceeded, InterruptedException {
         bridge();
         reference(0, file.headerSize());
         for (var range : kept) {
@@ -773,7 +775,7 @@ final class TiffRewriter {
      * @param work the offsets of the directories still to visit, updated
      */
     private void references(Ifd ifd, IntPredicate include, ArrayDeque<Long> work) throws IOException,
-            InterruptedException {
+            MediaException.LimitExceeded, InterruptedException {
         for (var index = 0; index < ifd.count(); index++) {
             if (!include.test(index)) {
                 continue;
@@ -883,7 +885,7 @@ final class TiffRewriter {
      * @throws MediaException.LimitExceeded if the values exceed the allocation limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long[] integers(Ifd ifd, int index) throws IOException, InterruptedException {
+    private long[] integers(Ifd ifd, int index) throws IOException, MediaException.LimitExceeded, InterruptedException {
         if (!TiffTypes.isInteger(ifd.type(index))) {
             return new long[0];
         }
@@ -925,7 +927,8 @@ final class TiffRewriter {
      * @throws MediaException.CapacityExceeded if the output exceeds what classic TIFF offsets address
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private EditPlan assemble(List<Table> tables) throws IOException, InterruptedException {
+    private EditPlan assemble(List<Table> tables) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
         var tail = freed.last();
         var end = tail != null && tail.getValue() == size ? tail.getKey() : size;
         for (var table : tables) {

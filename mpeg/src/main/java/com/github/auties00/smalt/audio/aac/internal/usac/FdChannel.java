@@ -163,7 +163,7 @@ final class FdChannel {
      * @param lastSequence the window sequence of the previous frame
      * @throws MediaException.Malformed if {@code max_sfb} exceeds the bands of the window
      */
-    void readInfo(AacBitReader reader, int lastSequence) {
+    void readInfo(AacBitReader reader, int lastSequence) throws MediaException.Malformed {
         var coded = reader.read(2);
         windowShape = reader.read(1);
         if (coded == EIGHT_SHORT) {
@@ -197,7 +197,7 @@ final class FdChannel {
      * @param other the first channel of the pair
      * @param sfb the {@code max_sfb} of this channel
      */
-    void copyInfo(FdChannel other, int sfb) {
+    void copyInfo(FdChannel other, int sfb) throws MediaException.Malformed {
         windowSequence = other.windowSequence;
         windowShape = other.windowShape;
         groupCount = other.groupCount;
@@ -250,7 +250,7 @@ final class FdChannel {
      * @param reader the bit source
      * @throws MediaException.Malformed if a scalefactor leaves its range
      */
-    void readScalefactors(AacBitReader reader) {
+    void readScalefactors(AacBitReader reader) throws MediaException.Malformed {
         Arrays.fill(scalefactors, 0);
         var factor = globalGain;
         var window = 0;
@@ -350,7 +350,7 @@ final class FdChannel {
      * @param seed the noise filling random state, updated
      */
     void readSpectrum(AacBitReader reader, ArithmeticDecoder coder, boolean independent, boolean noiseFilling,
-                      int[] seed) {
+                      int[] seed) throws MediaException.Malformed {
         var reset = independent || reader.readFlag();
         var window = windowLength();
         var windows = windowCount();

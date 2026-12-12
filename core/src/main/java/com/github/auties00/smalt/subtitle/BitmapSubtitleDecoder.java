@@ -154,7 +154,7 @@ public final class BitmapSubtitleDecoder {
      * @param packet the packet of the track to decode
      * @return the cues that ended
      */
-    private List<BitmapCue> decodePacket(Packet packet) throws IOException, InterruptedException {
+    private List<BitmapCue> decodePacket(Packet packet) throws IOException, MediaException, InterruptedException {
         var time = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         var micros = time == Packet.NO_TIMESTAMP ? Math.max(latest, 0) : micros(time);
         var cap = packet.duration() <= 0 ? BitmapStream.NO_DEADLINE : time == Packet.NO_TIMESTAMP

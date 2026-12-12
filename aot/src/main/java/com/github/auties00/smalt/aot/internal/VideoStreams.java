@@ -113,7 +113,7 @@ final class VideoStreams {
      * @param pictures the pictures, in presentation order
      * @return the packets, in decoding order
      */
-    static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures) {
+    static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures) throws MediaException {
         var packets = new ArrayList<Packet>();
         var pts = 0L;
         for (var picture : pictures) {
@@ -188,7 +188,8 @@ final class VideoStreams {
      * @return the workload
      */
     static TrainingWorkload session(String name, Codec codec, CheckedSupplier<VideoEncoder, MediaException> encoders,
-                                    CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders) {
+                                    CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders)
+            throws MediaException {
         var clips = new ArrayList<List<YuvPicture>>(SyntheticVideo.CONTENT_CLASSES);
         for (var kind = 0; kind < SyntheticVideo.CONTENT_CLASSES; kind++) {
             clips.add(SyntheticVideo.content(kind, WIDTH, HEIGHT, SESSION_FRAMES));
@@ -286,7 +287,8 @@ final class VideoStreams {
          * @param encoders creates the encoder
          * @param decoders creates the decoder of a track
          */
-        Session(Codec codec, CheckedSupplier<VideoEncoder, MediaException> encoders, CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders) {
+        Session(Codec codec, CheckedSupplier<VideoEncoder, MediaException> encoders, CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders)
+                throws MediaException {
             this.codec = codec;
             this.encoder = encoders.get();
             this.decoders = decoders;
@@ -297,7 +299,7 @@ final class VideoStreams {
          *
          * @param pictures the pictures of one round, in presentation order
          */
-        void code(List<YuvPicture> pictures) {
+        void code(List<YuvPicture> pictures) throws MediaException {
             for (var picture : pictures) {
                 packets.clear();
                 Codecs.encode(encoder, new VideoFrame(picture, pts++, 1, false), packets::add);

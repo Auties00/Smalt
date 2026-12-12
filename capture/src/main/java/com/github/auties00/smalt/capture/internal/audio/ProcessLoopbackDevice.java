@@ -39,7 +39,7 @@ public final class ProcessLoopbackDevice {
      * @param device the audio device to check
      * @throws CaptureException.Unsupported if it is the device of a process loopback
      */
-    public static void requireEndpoint(AudioDevice device) {
+    public static void requireEndpoint(AudioDevice device) throws CaptureException.Unsupported {
         if (device.id().startsWith(PREFIX)) {
             throw new CaptureException.Unsupported("audio device volume", "the device of a process loopback ("
                     + device.name() + ") is not an endpoint and has no volume or mute control");

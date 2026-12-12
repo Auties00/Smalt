@@ -254,7 +254,8 @@ final class HlsPlaylist {
      * @throws MediaException.Malformed if the first line is not {@code #EXTM3U}
      * @throws MediaException.LimitExceeded if the playlist has too many lines
      */
-    static List<String> lines(String text, MediaLimits limits) {
+    static List<String> lines(String text, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var lines = new ArrayList<String>();
         var start = 0;
         while (start <= text.length()) {
@@ -284,7 +285,8 @@ final class HlsPlaylist {
      * @throws MediaException.Unsupported if a session key has a method other than {@code AES-128},
      * {@code SAMPLE-AES} or {@code SAMPLE-AES-CTR}
      */
-    static Master master(List<String> lines, String base, Map<String, String> variables) {
+    static Master master(List<String> lines, String base, Map<String, String> variables)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var variants = new ArrayList<Variant>();
         var media = new ArrayList<Media>();
         var sessionKeys = new ArrayList<Key>();
@@ -339,7 +341,8 @@ final class HlsPlaylist {
      * defined before it
      * @throws MediaException.LimitExceeded if the playlist defines too many variables
      */
-    static Defined define(List<String> lines, String uri, Map<String, String> imported, MediaLimits limits) {
+    static Defined define(List<String> lines, String uri, Map<String, String> imported, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var defines = false;
         for (var line : lines) {
             if (line.startsWith("#EXT-X-DEFINE:") || line.contains("{$")) {
@@ -383,7 +386,8 @@ final class HlsPlaylist {
      * @param limits bounds the variables defined
      */
     private static void define(Map<String, String> attributes, String uri, Map<String, String> imported,
-                               Map<String, String> variables, MediaLimits limits) {
+                               Map<String, String> variables, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var forms = (attributes.containsKey("NAME") ? 1 : 0) + (attributes.containsKey("IMPORT") ? 1 : 0)
                 + (attributes.containsKey("QUERYPARAM") ? 1 : 0);
         if (forms != 1) {
@@ -434,7 +438,7 @@ final class HlsPlaylist {
      * @param name the parameter name
      * @return the value, empty for a parameter without one, or {@code null} when the query holds no such parameter
      */
-    private static String queryParameter(String uri, String name) {
+    private static String queryParameter(String uri, String name) throws MediaException.Malformed {
         var question = uri.indexOf('?');
         if (question < 0) {
             return null;
@@ -458,7 +462,7 @@ final class HlsPlaylist {
      * @return the decoded text
      * @throws MediaException.Malformed if an escape is incomplete
      */
-    private static String percentDecode(String text) {
+    private static String percentDecode(String text) throws MediaException.Malformed {
         if (text.indexOf('%') < 0) {
             return text;
         }
@@ -488,7 +492,7 @@ final class HlsPlaylist {
      * @return the text with each reference replaced
      * @throws MediaException.Malformed if a reference names an undefined variable
      */
-    private static String substitute(String text, Map<String, String> variables) {
+    private static String substitute(String text, Map<String, String> variables) throws MediaException.Malformed {
         var start = text.indexOf("{$");
         if (start < 0) {
             return text;
@@ -524,7 +528,8 @@ final class HlsPlaylist {
      * @return the list with each reference in those values replaced
      * @throws MediaException.Malformed if a reference names an undefined variable
      */
-    private static String substituteAttributes(String list, Map<String, String> variables) {
+    private static String substituteAttributes(String list, Map<String, String> variables)
+            throws MediaException.Malformed {
         var result = new StringBuilder(list.length());
         var position = 0;
         while (position < list.length()) {
@@ -564,7 +569,8 @@ final class HlsPlaylist {
      * @throws MediaException.Malformed if a tag or a byte range is malformed
      * @throws MediaException.LimitExceeded if the playlist lists too many segments or parts
      */
-    static MediaPlaylist media(List<String> lines, String base, MediaLimits limits) {
+    static MediaPlaylist media(List<String> lines, String base, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var segments = new ArrayList<Segment>();
         var ends = new HashMap<String, Long>();
         var sequence = 0L;
@@ -815,7 +821,7 @@ final class HlsPlaylist {
      * @return the start
      * @throws MediaException.Malformed if the offset is missing or malformed
      */
-    private static Start start(String list) {
+    private static Start start(String list) throws MediaException.Malformed {
         var attributes = attributes(list);
         var offset = attributes.get("TIME-OFFSET");
         if (offset == null) {
@@ -836,7 +842,8 @@ final class HlsPlaylist {
      * {@code SAMPLE-AES-CTR}
      * @throws MediaException.Malformed if the initialization vector is malformed
      */
-    private static Key key(Map<String, String> attributes, String base) {
+    private static Key key(Map<String, String> attributes, String base)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var method = attributes.getOrDefault("METHOD", "");
         if (method.equals("NONE")) {
             return null;
@@ -866,7 +873,7 @@ final class HlsPlaylist {
      * @return the microseconds
      * @throws MediaException.Malformed if it is not a non-negative number of at most a billion seconds
      */
-    private static long seconds(String text, String what) {
+    private static long seconds(String text, String what) throws MediaException.Malformed {
         try {
             var seconds = Double.parseDouble(text.strip());
             if (!(seconds >= 0) || seconds > 1e9) {
@@ -886,7 +893,7 @@ final class HlsPlaylist {
      * @return the sum
      * @throws MediaException.Malformed if it does not fit in a {@code long}
      */
-    private static long add(long left, long right) {
+    private static long add(long left, long right) throws MediaException.Malformed {
         try {
             return Math.addExact(left, right);
         } catch (ArithmeticException exception) {
@@ -922,7 +929,7 @@ final class HlsPlaylist {
      * @return the length and the offset, -1 when absent
      * @throws MediaException.Malformed if the range is malformed
      */
-    private static long[] byteRange(String text, boolean offsetRequired) {
+    private static long[] byteRange(String text, boolean offsetRequired) throws MediaException.Malformed {
         var at = text.indexOf('@');
         if (at < 0 && offsetRequired) {
             throw new MediaException.Malformed("a byte range without an offset: " + text);
@@ -940,7 +947,7 @@ final class HlsPlaylist {
      * @return the number
      * @throws MediaException.Malformed if it is not a non-negative decimal integer
      */
-    private static long number(String text, String what) {
+    private static long number(String text, String what) throws MediaException.Malformed {
         try {
             var value = Long.parseLong(text.strip());
             if (value < 0) {
@@ -959,7 +966,7 @@ final class HlsPlaylist {
      * @return the attributes, by name, in order
      * @throws MediaException.Malformed if the list is malformed
      */
-    static Map<String, String> attributes(String list) {
+    static Map<String, String> attributes(String list) throws MediaException.Malformed {
         var attributes = new LinkedHashMap<String, String>();
         var position = 0;
         while (position < list.length()) {

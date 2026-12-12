@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.matroska.WebmEncryption;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.track.Packet;
@@ -131,7 +132,7 @@ final class WebmSegmentMuxer implements Muxer {
      * @throws IllegalStateException if a track was already declared
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (this.track != null) {
             throw new IllegalStateException("a WebM segment stream carries one track");
@@ -147,7 +148,7 @@ final class WebmSegmentMuxer implements Muxer {
     }
 
     @Override
-    public void setTags(MediaTags tags) {
+    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         muxer.setTags(tags);
     }
 
@@ -161,7 +162,8 @@ final class WebmSegmentMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void writePacket(Packet packet) throws IOException, InterruptedException {
+    public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -300,7 +302,8 @@ final class WebmSegmentMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

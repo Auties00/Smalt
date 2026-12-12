@@ -239,13 +239,13 @@ public final class BmpDecoder {
             }
 
             @Override
-            public ImageInfo probe(int index) throws IOException, InterruptedException {
+            public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
                 return info(source, BmpHeader.read(source, entry.start()), entries.size());
             }
 
             @Override
-            public DecodedImage read(int index) throws IOException, InterruptedException {
+            public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
                 return decodeBitmap(source, BmpHeader.read(source, entry.start()), full);
             }
@@ -291,6 +291,7 @@ public final class BmpDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static List<Entry> entries(MediaSource source, MediaLimits limits) throws IOException,
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature,
             InterruptedException {
         var head = new byte[2];
         if (SourceBytes.readAvailable(source, 0, head, 0, 2) < 2) {
@@ -344,7 +345,8 @@ public final class BmpDecoder {
      * @throws MediaException.Malformed if the headers are truncated
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static Entry entry(MediaSource source, long start) throws IOException, InterruptedException {
+    private static Entry entry(MediaSource source, long start) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var fixed = new byte[BmpHeader.FILE_HEADER + 12];
         if (SourceBytes.readAvailable(source, start, fixed, 0, fixed.length) < fixed.length) {
             throw new MediaException.Malformed("input is too short to be a BMP file");
@@ -403,7 +405,7 @@ public final class BmpDecoder {
      * @param count the number of bitmaps of the file
      * @return the summary
      */
-    private static ImageInfo info(MediaSource source, BmpHeader header, int count) throws IOException,
+    private static ImageInfo info(MediaSource source, BmpHeader header, int count) throws IOException, MediaException,
             InterruptedException {
         if (header.compression() == BmpHeader.JPEG || header.compression() == BmpHeader.PNG) {
             var payload = payload(source, header);
@@ -424,7 +426,7 @@ public final class BmpDecoder {
      * @return the decoded image
      */
     private static DecodedImage decodeBitmap(MediaSource source, BmpHeader header, ImageDecoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var image = decodePixels(source, header, options);
         var x = header.horizontalPixelsPerMeter();
         var y = header.verticalPixelsPerMeter();
@@ -440,7 +442,7 @@ public final class BmpDecoder {
      * @return the decoded image, without the density of the headers
      */
     private static DecodedImage decodePixels(MediaSource source, BmpHeader header, ImageDecoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var limits = options.limits();
         if (header.compression() == BmpHeader.JPEG || header.compression() == BmpHeader.PNG) {
             return decodeEmbedded(source, header, options);
@@ -483,7 +485,7 @@ public final class BmpDecoder {
      * @return the decoded image
      */
     private static DecodedImage finish(Picture picture, BmpHeader header, byte[] icc,
-                                       ImageDecoderOptions options) {
+                                       ImageDecoderOptions options) throws MediaException {
         var width = header.width();
         var height = header.height();
         var profile = icc != null ? parse(icc) : calibrated(header);
@@ -506,7 +508,7 @@ public final class BmpDecoder {
      * @return the decoded image
      */
     private static DecodedImage finishCmyk(Channel8Picture picture, BmpHeader header, byte[] icc,
-                                           ImageDecoderOptions options) {
+                                           ImageDecoderOptions options) throws MediaException {
         var width = header.width();
         var height = header.height();
         var parsed = icc == null ? null : parse(icc);
@@ -548,7 +550,7 @@ public final class BmpDecoder {
      * @return the decoded image, reported as BMP
      */
     private static DecodedImage decodeEmbedded(MediaSource source, BmpHeader header, ImageDecoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var payload = payload(source, header);
         var limits = options.limits();
         var icc = readProfile(source, header, limits);
@@ -579,7 +581,7 @@ public final class BmpDecoder {
      * @return the embedded file, bounded by the stated image size when there is one
      * @throws MediaException.Malformed if the pixel data is missing
      */
-    private static MediaSource payload(MediaSource source, BmpHeader header) {
+    private static MediaSource payload(MediaSource source, BmpHeader header) throws MediaException.Malformed {
         var size = source.size();
         if (size >= 0 && header.dataOffset() >= size) {
             throw new MediaException.Malformed("BMP pixel data is missing");
@@ -603,7 +605,7 @@ public final class BmpDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static boolean decodeRows(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var width = header.width();
         var height = header.height();
         var stride = header.rowStride();
@@ -653,7 +655,7 @@ public final class BmpDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static boolean decodeWideRows(MediaSource source, BmpHeader header, short[] pixels, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var width = header.width();
         var height = header.height();
         var stride = header.rowStride();
@@ -720,7 +722,8 @@ public final class BmpDecoder {
      * @return the data, of which only the bytes read are valid; its length is at least 1
      * @throws MediaException.Malformed if no pixel data is present
      */
-    private static byte[] compressed(MediaSource source, BmpHeader header, MediaLimits limits, long useful) {
+    private static byte[] compressed(MediaSource source, BmpHeader header, MediaLimits limits, long useful)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var size = source.size();
         var available = size < 0 ? limits.maxBytes() : size - header.dataOffset();
         if (available <= 0) {
@@ -744,7 +747,7 @@ public final class BmpDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static boolean decodeRunLength(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         // one code per pixel (four bytes for RLE24) plus an end of line per row is the longest useful encoding
         var perPixel = header.compression() == BmpHeader.RLE24 ? 4L : 2L;
         var useful = (long) header.width() * header.height() * perPixel + (long) header.height() * 2 + 4096;
@@ -770,7 +773,7 @@ public final class BmpDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static boolean decodeHuffman(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var width = header.width();
         var height = header.height();
         var rowBytes = (width + 7) / 8;

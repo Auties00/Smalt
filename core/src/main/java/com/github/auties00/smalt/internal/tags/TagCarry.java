@@ -105,7 +105,7 @@ public final class TagCarry {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaTags read(MediaSource input, Demuxer demuxer, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         MediaTags file = null;
         if (TagFiles.isSupported(demuxer.format()) && LocalSource.isLocal(input)
                 && !ForwardOnlySource.isForwardOnly(input)) {
@@ -387,7 +387,7 @@ public final class TagCarry {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static void apply(Muxer muxer, MediaTags tags, TagMode mode, MediaTags given) throws IOException,
-            InterruptedException {
+            MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
         if (!muxer.supportsTags()) {
             return;
         }

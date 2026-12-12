@@ -166,7 +166,8 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @throws MediaException.Unsupported if the file uses an unknown compression
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static BmpHeader read(MediaSource source) throws IOException, InterruptedException {
+    public static BmpHeader read(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         return read(source, 0);
     }
 
@@ -181,7 +182,8 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @throws MediaException.Unsupported if the file uses an unknown compression
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static BmpHeader read(MediaSource source, long start) throws IOException, InterruptedException {
+    public static BmpHeader read(MediaSource source, long start) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         var fixed = new byte[FILE_HEADER + 4];
         if (SourceBytes.readAvailable(source, start, fixed, 0, fixed.length) < fixed.length) {
             throw new MediaException.Malformed("input is too short to be a BMP file");
@@ -346,7 +348,8 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @return the layout constant
      * @throws MediaException.Unsupported for an unknown value
      */
-    private static int compression(long compression, boolean os2, int bitCount) {
+    private static int compression(long compression, boolean os2, int bitCount)
+            throws MediaException.Unsupported.Feature {
         if (os2 && compression == 3 && bitCount == 1) {
             return HUFFMAN;
         }
@@ -376,7 +379,7 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @param bitCount the bits per pixel
      * @throws MediaException.Malformed if the combination is invalid
      */
-    private static void checkBitCount(int type, long compression, int bitCount) {
+    private static void checkBitCount(int type, long compression, int bitCount) throws MediaException.Malformed {
         var valid = switch (type) {
             case RGB -> bitCount == 1 || bitCount == 2 || bitCount == 4 || bitCount == 8 || bitCount == 16
                     || bitCount == 24 || bitCount == 32 || bitCount == 64;
@@ -403,7 +406,7 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @param masks the red, green, blue and alpha masks
      * @throws MediaException.Malformed if a mask is not contiguous or two masks overlap
      */
-    private static void validateMasks(int[] masks) {
+    private static void validateMasks(int[] masks) throws MediaException.Malformed {
         var seen = 0;
         for (var mask : masks) {
             if (mask == 0) {

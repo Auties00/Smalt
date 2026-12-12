@@ -232,7 +232,8 @@ public final class JpegReconstructor {
      * @param maxBytes the largest output accepted
      */
     private JpegReconstructor(JbrdHeader header, byte[] data, VarDctFrame frame, FrameHeader frameHeader, int width,
-                              int height, byte[] icc, byte[] exif, byte[] xmp, int[][] quantTables, long maxBytes) {
+                              int height, byte[] icc, byte[] exif, byte[] xmp, int[][] quantTables, long maxBytes)
+            throws MediaException.Malformed {
         this.header = header;
         this.data = data;
         this.frame = frame;
@@ -269,7 +270,8 @@ public final class JpegReconstructor {
      * hold
      * @throws MediaException.Malformed if the box header is invalid
      */
-    public static long[] metadataLengths(byte[] jbrd, MediaLimits limits) {
+    public static long[] metadataLengths(byte[] jbrd, MediaLimits limits) throws MediaException.LimitExceeded,
+            MediaException.Malformed {
         var header = new JbrdHeader(new JxlBitReader(jbrd, 0, jbrd.length), limits);
         return new long[]{header.expectedExifLength(), header.expectedXmpLength()};
     }
@@ -283,7 +285,7 @@ public final class JpegReconstructor {
      * @throws MediaException.Malformed if the box is invalid or does not match the codestream
      * @throws MediaException.LimitExceeded if the frame or the output exceeds the limits
      */
-    public static byte[] reconstruct(JxlCodestream codestream, MediaLimits limits) {
+    public static byte[] reconstruct(JxlCodestream codestream, MediaLimits limits) throws MediaException {
         var box = codestream.container().jbrd();
         var header = new JbrdHeader(new JxlBitReader(box, 0, box.length), limits);
         var expected = header.expectedDataLength();
@@ -345,7 +347,7 @@ public final class JpegReconstructor {
      * @param actual the available length
      * @throws MediaException.Malformed if the lengths differ
      */
-    private static void checkLength(String what, long expected, int actual) {
+    private static void checkLength(String what, long expected, int actual) throws MediaException.Malformed {
         if (expected > 0 && expected != actual) {
             throw JbrdHeader.malformed(what + " of " + actual + " bytes instead of " + expected);
         }
@@ -354,7 +356,7 @@ public final class JpegReconstructor {
     /**
      * Adds the integer chroma-from-luma prediction to the X and B coefficients of every group.
      */
-    private void integerChromaFromLuma() {
+    private void integerChromaFromLuma() throws MediaException.Malformed {
         var ratios = new int[2][64];
         var y = quantTables[1];
         for (var i = 0; i < 64; i++) {
@@ -405,7 +407,7 @@ public final class JpegReconstructor {
      *
      * @return the file
      */
-    private byte[] write() {
+    private byte[] write() throws MediaException.LimitExceeded, MediaException.Malformed {
         out.write(0xFF);
         out.write(0xD8);
         for (var marker : header.markers) {
@@ -423,7 +425,7 @@ public final class JpegReconstructor {
      *
      * @param marker the marker byte
      */
-    private void processMarker(int marker) {
+    private void processMarker(int marker) throws MediaException.Malformed, MediaException.LimitExceeded {
         switch (marker) {
             case 0xC0, 0xC1, 0xC2, 0xC9, 0xCA -> writeFrameHeader(marker);
             case 0xC4 -> writeHuffmanTables();
@@ -498,7 +500,7 @@ public final class JpegReconstructor {
      *
      * @param marker the marker byte
      */
-    private void writeFrameHeader(int marker) {
+    private void writeFrameHeader(int marker) throws MediaException.Malformed {
         progressive = marker == 0xC2 || marker == 0xCA;
         var components = header.componentIds.length;
         var length = 8 + components * 3;
@@ -525,7 +527,7 @@ public final class JpegReconstructor {
     /**
      * Writes a Huffman table segment and installs its tables.
      */
-    private void writeHuffmanTables() {
+    private void writeHuffmanTables() throws MediaException.Malformed {
         var codes = header.huffmanCodes;
         var end = huffmanIndex;
         while (end < codes.size() && !codes.get(end).last()) {
@@ -573,7 +575,7 @@ public final class JpegReconstructor {
     /**
      * Writes a quantization table segment from the frame's JPEG tables.
      */
-    private void writeQuantTables() {
+    private void writeQuantTables() throws MediaException.Malformed {
         var end = quantIndex;
         while (end < header.quantLast.length && !header.quantLast[end]) {
             end++;
@@ -626,7 +628,7 @@ public final class JpegReconstructor {
     /**
      * Writes an application segment.
      */
-    private void writeAppSegment() {
+    private void writeAppSegment() throws MediaException.Malformed {
         if (appIndex >= header.appTypes.length) {
             throw JbrdHeader.malformed("missing application segment");
         }
@@ -673,7 +675,7 @@ public final class JpegReconstructor {
     /**
      * Writes a start-of-scan segment and its entropy-coded data.
      */
-    private void writeScan() {
+    private void writeScan() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (scanIndex >= header.scans.size()) {
             throw JbrdHeader.malformed("missing scan");
         }
@@ -796,7 +798,7 @@ public final class JpegReconstructor {
      * @return the bits, the first stored one in the most significant position, as they are written
      * @throws MediaException.Malformed if the stored padding bits run out
      */
-    int paddingBits(int count) {
+    int paddingBits(int count) throws MediaException.Malformed {
         if (padding == null) {
             return -1;
         }
@@ -815,7 +817,7 @@ public final class JpegReconstructor {
      *
      * @param bytes the entropy-coded bytes
      */
-    void emit(byte[] bytes) {
+    void emit(byte[] bytes) throws MediaException.LimitExceeded {
         out.writeBytes(bytes);
         if (out.size() > maxBytes) {
             throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, out.size(), maxBytes,

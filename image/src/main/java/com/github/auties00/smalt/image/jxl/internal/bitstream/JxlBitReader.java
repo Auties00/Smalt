@@ -114,7 +114,7 @@ public final class JxlBitReader {
      * @param count the number of bits, from 0 to 32
      * @throws MediaException.Malformed if the range holds fewer bits
      */
-    public void consume(int count) {
+    public void consume(int count) throws MediaException.Malformed {
         if (bits < count) {
             refill();
             if (bits < count) {
@@ -132,7 +132,7 @@ public final class JxlBitReader {
      * @return the value; a 32-bit value may be negative as a Java {@code int}
      * @throws MediaException.Malformed if the range holds fewer bits
      */
-    public int readBits(int count) {
+    public int readBits(int count) throws MediaException.Malformed {
         if (bits < count) {
             refill();
             if (bits < count) {
@@ -151,7 +151,7 @@ public final class JxlBitReader {
      * @return whether the bit is set
      * @throws MediaException.Malformed if the range is exhausted
      */
-    public boolean readBool() {
+    public boolean readBool() throws MediaException.Malformed {
         return readBits(1) != 0;
     }
 
@@ -170,7 +170,7 @@ public final class JxlBitReader {
      * @return the value, wrapping modulo {@code 2^32} like the specification's unsigned arithmetic
      * @throws MediaException.Malformed if the range holds too few bits
      */
-    public int readU32(int c0, int u0, int c1, int u1, int c2, int u2, int c3, int u3) {
+    public int readU32(int c0, int u0, int c1, int u1, int c2, int u2, int c3, int u3) throws MediaException.Malformed {
         return switch (readBits(2)) {
             case 0 -> c0 + readBits(u0);
             case 1 -> c1 + readBits(u1);
@@ -185,7 +185,7 @@ public final class JxlBitReader {
      * @return the value as an unsigned 64-bit pattern
      * @throws MediaException.Malformed if the range holds too few bits
      */
-    public long readU64() {
+    public long readU64() throws MediaException.Malformed {
         var selector = readBits(2);
         return switch (selector) {
             case 0 -> 0;
@@ -213,7 +213,7 @@ public final class JxlBitReader {
      * @return the value as a {@code float}
      * @throws MediaException.Malformed if the range is exhausted or the value is infinite or NaN
      */
-    public float readF16() {
+    public float readF16() throws MediaException.Malformed {
         var v = readBits(16);
         var sign = (v & 0x8000) << 16;
         if ((v & 0x7FFF) == 0) {
@@ -237,7 +237,7 @@ public final class JxlBitReader {
      * @return the raw enumerator value, to be validated by the caller
      * @throws MediaException.Malformed if the range holds too few bits
      */
-    public int readEnum() {
+    public int readEnum() throws MediaException.Malformed {
         return readU32(0, 0, 1, 0, 2, 4, 18, 6);
     }
 
@@ -247,7 +247,7 @@ public final class JxlBitReader {
      *
      * @throws MediaException.Malformed if a padding bit is set or the range is exhausted
      */
-    public void zeroPadToByte() {
+    public void zeroPadToByte() throws MediaException.Malformed {
         var pad = (int) ((8 - (bitPosition() & 7)) & 7);
         if (pad != 0 && readBits(pad) != 0) {
             throw new MediaException.Malformed("non-zero padding bits in a JPEG XL codestream");
@@ -260,7 +260,7 @@ public final class JxlBitReader {
      * @param count the number of bits, non-negative
      * @throws MediaException.Malformed if the range holds fewer bits
      */
-    public void skipBits(long count) {
+    public void skipBits(long count) throws MediaException.Malformed {
         if (count <= bits) {
             buffer >>>= (int) count;
             bits -= (int) count;

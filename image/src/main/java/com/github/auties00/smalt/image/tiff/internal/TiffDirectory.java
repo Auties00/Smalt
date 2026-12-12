@@ -152,7 +152,8 @@ public final class TiffDirectory {
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] raw(int index) throws IOException, InterruptedException {
+    public byte[] raw(int index) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         return ifd.value(index, file.limits());
     }
 
@@ -166,7 +167,8 @@ public final class TiffDirectory {
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] bytes(int tag) throws IOException, InterruptedException {
+    public byte[] bytes(int tag) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var index = find(tag);
         return index < 0 ? null : raw(index);
     }
@@ -181,7 +183,8 @@ public final class TiffDirectory {
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long[] longs(int tag) throws IOException, InterruptedException {
+    public long[] longs(int tag) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var index = find(tag);
         if (index < 0) {
             return null;
@@ -200,7 +203,7 @@ public final class TiffDirectory {
      * @throws MediaException.Malformed if the tag has a non-integer type or truncated values
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long longValue(int tag, long fallback) throws IOException, InterruptedException {
+    public long longValue(int tag, long fallback) throws IOException, MediaException.Malformed, InterruptedException {
         var index = find(tag);
         if (index < 0 || valueCount(index) == 0) {
             return fallback;
@@ -218,7 +221,8 @@ public final class TiffDirectory {
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public double[] doubles(int tag) throws IOException, InterruptedException {
+    public double[] doubles(int tag) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var index = find(tag);
         if (index < 0) {
             return null;
@@ -248,7 +252,8 @@ public final class TiffDirectory {
      * @throws MediaException.Malformed if the tag has a non-numeric type or truncated values
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public double doubleValue(int tag, double fallback) throws IOException, InterruptedException {
+    public double doubleValue(int tag, double fallback) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var values = doubles(tag);
         return values == null || values.length == 0 ? fallback : values[0];
     }
@@ -262,7 +267,8 @@ public final class TiffDirectory {
      * @throws MediaException.Malformed if the values are truncated
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public String string(int tag) throws IOException, InterruptedException {
+    public String string(int tag) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var index = find(tag);
         if (index < 0 || (type(index) != TiffTypes.ASCII && type(index) != TiffTypes.BYTE
                 && type(index) != TiffTypes.UNDEFINED)) {
@@ -283,7 +289,7 @@ public final class TiffDirectory {
      * @throws MediaException.Malformed if the count is negative
      * @throws MediaException.LimitExceeded if the array would exceed the byte limit
      */
-    private void checkCount(int index) {
+    private void checkCount(int index) throws MediaException.Malformed, MediaException.LimitExceeded {
         var values = valueCount(index);
         if (values < 0) {
             throw new MediaException.Malformed("TIFF tag " + tag(index) + " has an invalid value count");

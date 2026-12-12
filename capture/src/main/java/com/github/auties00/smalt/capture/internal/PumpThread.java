@@ -77,7 +77,8 @@ public final class PumpThread {
      * {@link CaptureException.DeviceFailure} if the wait times out
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public void awaitOpen(Duration timeout, String device, Runnable abandon) throws InterruptedException {
+    public void awaitOpen(Duration timeout, String device, Runnable abandon) throws CaptureException,
+            InterruptedException {
         boolean done;
         try {
             done = opened.await(timeout.toNanos(), TimeUnit.NANOSECONDS);

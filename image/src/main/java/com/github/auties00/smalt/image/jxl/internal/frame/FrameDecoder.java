@@ -43,7 +43,7 @@ public final class FrameDecoder {
      * @throws MediaException.LimitExceeded if it exceeds the limits
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
-                                      int lfWidth, int lfHeight, MediaLimits limits) {
+                                      int lfWidth, int lfHeight, MediaLimits limits) throws MediaException {
         return decode(sections, image, frame, lfFrame, lfWidth, lfHeight, limits, false);
     }
 
@@ -67,7 +67,8 @@ public final class FrameDecoder {
      * @throws MediaException.LimitExceeded if it exceeds the limits
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
-                                      int lfWidth, int lfHeight, MediaLimits limits, boolean coefficientsOnly) {
+                                      int lfWidth, int lfHeight, MediaLimits limits, boolean coefficientsOnly)
+            throws MediaException {
         return decode(sections, image, frame, lfFrame, lfWidth, lfHeight, limits, coefficientsOnly, frame.numPasses);
     }
 
@@ -94,7 +95,7 @@ public final class FrameDecoder {
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
                                       int lfWidth, int lfHeight, MediaLimits limits, boolean coefficientsOnly,
-                                      int maxPasses) {
+                                      int maxPasses) throws MediaException {
         var lfGlobal = LfGlobal.read(sections.lfGlobal(), image, frame, limits);
         var tree = lfGlobal.globalTree();
         var bitDepth = image.bitDepth().bitsPerSample();

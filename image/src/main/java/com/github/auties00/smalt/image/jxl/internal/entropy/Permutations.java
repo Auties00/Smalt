@@ -31,7 +31,8 @@ public final class Permutations {
      * position {@code i}
      * @throws MediaException.Malformed if the Lehmer code is out of range
      */
-    public static int[] read(JxlBitReader br, EntropyDecoder decoder, int size, int skip) {
+    public static int[] read(JxlBitReader br, EntropyDecoder decoder, int size, int skip)
+            throws MediaException.Malformed {
         var end = decoder.readUint(br, context(size));
         if (Integer.compareUnsigned(end, size - skip) > 0) {
             throw new MediaException.Malformed("invalid permutation length");

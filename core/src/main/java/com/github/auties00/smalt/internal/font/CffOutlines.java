@@ -110,7 +110,7 @@ final class CffOutlines {
      * @throws MediaException.Malformed if the table is damaged
      */
     static CffOutlines read(byte[] data, int offset, int length, boolean cff2, int glyphCount, int unitsPerEm,
-                            MediaLimits limits) {
+                            MediaLimits limits) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var end = offset + length;
         if (length < 4) {
             throw new MediaException.Malformed("the CFF table is truncated");
@@ -211,7 +211,7 @@ final class CffOutlines {
      * @throws MediaException.Malformed if the charstring is damaged
      * @throws MediaException.LimitExceeded if it runs more than {@link MediaLimits#maxEntries()} operators and operands
      */
-    GlyphPath path(int glyph) {
+    GlyphPath path(int glyph) throws MediaException.Malformed, MediaException.LimitExceeded {
         var path = new GlyphPath();
         new Interpreter(path).run(glyph, 0, 0, 0);
         if (matrix == null) {
@@ -265,7 +265,8 @@ final class CffOutlines {
      * @param regionCounts the region counts of the variation store
      * @return the private values, or {@code null} without a private dictionary
      */
-    private static Private privateDict(byte[] data, int base, int end, Dict dict, boolean cff2, int[] regionCounts) {
+    private static Private privateDict(byte[] data, int base, int end, Dict dict, boolean cff2, int[] regionCounts)
+            throws MediaException.Malformed {
         var values = dict.operands(18);
         if (values == null || values.length < 2) {
             return null;
@@ -292,7 +293,7 @@ final class CffOutlines {
      * @param end the table end
      * @return the region counts
      */
-    private static int[] variationStore(byte[] data, int start, int end) {
+    private static int[] variationStore(byte[] data, int start, int end) throws MediaException.Malformed {
         var store = start + 2;
         var format = u16(data, store, end);
         if (format != 1) {
@@ -310,7 +311,8 @@ final class CffOutlines {
     /**
      * Reads a font dictionary select table.
      */
-    private static int[] fdSelect(byte[] data, int start, int end, int glyphCount, int fdCount) {
+    private static int[] fdSelect(byte[] data, int start, int end, int glyphCount, int fdCount)
+            throws MediaException.Malformed {
         var select = new int[glyphCount];
         var format = u8(data, start, end);
         switch (format) {
@@ -347,7 +349,8 @@ final class CffOutlines {
     /**
      * Reads the string identifier of each glyph.
      */
-    private static int[] charset(byte[] data, int base, int end, int offset, int glyphCount) {
+    private static int[] charset(byte[] data, int base, int end, int offset, int glyphCount)
+            throws MediaException.Malformed {
         var sids = new int[glyphCount];
         if (offset == 0) {
             for (var glyph = 0; glyph < glyphCount; glyph++) {
@@ -438,7 +441,8 @@ final class CffOutlines {
          * @param dy the y shift of the drawn outline
          * @param seacDepth the nesting of {@code seac} components
          */
-        void run(int glyph, double dx, double dy, int seacDepth) {
+        void run(int glyph, double dx, double dy, int seacDepth) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             if (glyph < 0 || glyph >= charStrings.count) {
                 throw new MediaException.Malformed("CFF glyph " + glyph + " does not exist");
             }
@@ -456,7 +460,8 @@ final class CffOutlines {
             execute(charStrings.start(glyph), charStrings.end(glyph), 0, seacDepth);
         }
 
-        private void execute(int start, int end, int nesting, int seacDepth) {
+        private void execute(int start, int end, int nesting, int seacDepth) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             var position = start;
             while (position < end && !ended) {
                 LimitChecks.checkEntries(limits, ++operations, "operators and operands run for a CFF glyph");
@@ -656,7 +661,7 @@ final class CffOutlines {
         /**
          * Runs a two-byte operator.
          */
-        private void escape(int b1) {
+        private void escape(int b1) throws MediaException.Malformed {
             switch (b1) {
                 case 0 -> depth = 0;
                 case 3 -> binary((a, b) -> a != 0 && b != 0 ? 1 : 0);
@@ -786,7 +791,7 @@ final class CffOutlines {
         /**
          * Applies a {@code CFF2} blend at the default instance: keeps the default values.
          */
-        private void blend() {
+        private void blend() throws MediaException.Malformed {
             if (!cff2) {
                 throw new MediaException.Malformed("a CFF charstring uses blend");
             }
@@ -803,7 +808,7 @@ final class CffOutlines {
         /**
          * Composes the base and accent of a {@code seac}.
          */
-        private void seac(int seacDepth) {
+        private void seac(int seacDepth) throws MediaException.Malformed, MediaException.LimitExceeded {
             var adx = stack[depth - 4];
             var ady = stack[depth - 3];
             var base = standardGlyph((int) stack[depth - 2]);
@@ -882,31 +887,31 @@ final class CffOutlines {
             open = false;
         }
 
-        private void push(double value) {
+        private void push(double value) throws MediaException.Malformed {
             if (depth == stack.length) {
                 throw new MediaException.Malformed("a CFF charstring overflows the operand stack");
             }
             stack[depth++] = value;
         }
 
-        private void need(int count) {
+        private void need(int count) throws MediaException.Malformed {
             if (depth < count) {
                 throw new MediaException.Malformed("a CFF operator lacks operands");
             }
         }
 
-        private void unary(java.util.function.DoubleUnaryOperator operator) {
+        private void unary(java.util.function.DoubleUnaryOperator operator) throws MediaException.Malformed {
             need(1);
             stack[depth - 1] = operator.applyAsDouble(stack[depth - 1]);
         }
 
-        private void binary(java.util.function.DoubleBinaryOperator operator) {
+        private void binary(java.util.function.DoubleBinaryOperator operator) throws MediaException.Malformed {
             need(2);
             stack[depth - 2] = operator.applyAsDouble(stack[depth - 2], stack[depth - 1]);
             depth--;
         }
 
-        private void check(int position, int end) {
+        private void check(int position, int end) throws MediaException.Malformed {
             if (position > end) {
                 throw new MediaException.Malformed("a CFF charstring is truncated");
             }
@@ -944,7 +949,7 @@ final class CffOutlines {
             this.limit = limit;
         }
 
-        static Index read(byte[] data, int position, int limit, boolean wideCount) {
+        static Index read(byte[] data, int position, int limit, boolean wideCount) throws MediaException.Malformed {
             var count = wideCount ? u32(data, position, limit) : u16(data, position, limit);
             var header = wideCount ? 4 : 2;
             if (count < 0) {
@@ -970,15 +975,15 @@ final class CffOutlines {
             return new Index(data, count, offSize, offsets, base, base + last, limit);
         }
 
-        int start(int index) {
+        int start(int index) throws MediaException.Malformed {
             return checked(index);
         }
 
-        int end(int index) {
+        int end(int index) throws MediaException.Malformed {
             return checked(index + 1);
         }
 
-        private int checked(int index) {
+        private int checked(int index) throws MediaException.Malformed {
             var value = base + (long) offset(index);
             if (offset(index) < 1 || value > limit || index > 0 && offset(index) < offset(index - 1)) {
                 throw new MediaException.Malformed("a CFF INDEX offset is out of order");
@@ -986,7 +991,7 @@ final class CffOutlines {
             return (int) value;
         }
 
-        private int offset(int index) {
+        private int offset(int index) throws MediaException.Malformed {
             var at = offsets + index * offSize;
             var value = 0;
             for (var b = 0; b < offSize; b++) {
@@ -1016,7 +1021,8 @@ final class CffOutlines {
          * deltas of {@code blend}
          * @return the dictionary
          */
-        static Dict parse(byte[] data, int start, int end, int limit, int[] regionCounts) {
+        static Dict parse(byte[] data, int start, int end, int limit, int[] regionCounts)
+                throws MediaException.Malformed {
             if (start < 0 || end > limit || end < start) {
                 throw new MediaException.Malformed("a CFF DICT lies outside the table");
             }
@@ -1113,7 +1119,7 @@ final class CffOutlines {
             return entries.get(key);
         }
 
-        int integer(int key, int fallback) {
+        int integer(int key, int fallback) throws MediaException.Malformed {
             var values = entries.get(key);
             if (values == null || values.length == 0) {
                 return fallback;
@@ -1129,7 +1135,7 @@ final class CffOutlines {
     /**
      * {@return an offset relative to a base, checked to lie within the table}
      */
-    private static int at(int base, int offset, int end) {
+    private static int at(int base, int offset, int end) throws MediaException.Malformed {
         var value = (long) base + offset;
         if (offset < 0 || value > end) {
             throw new MediaException.Malformed("a CFF offset lies outside the table");
@@ -1137,21 +1143,21 @@ final class CffOutlines {
         return (int) value;
     }
 
-    private static int u8(byte[] data, int offset, int end) {
+    private static int u8(byte[] data, int offset, int end) throws MediaException.Malformed {
         if (offset < 0 || offset >= end) {
             throw new MediaException.Malformed("the CFF table is truncated");
         }
         return data[offset] & 0xFF;
     }
 
-    private static int u16(byte[] data, int offset, int end) {
+    private static int u16(byte[] data, int offset, int end) throws MediaException.Malformed {
         if (offset < 0 || offset + 2 > end) {
             throw new MediaException.Malformed("the CFF table is truncated");
         }
         return (data[offset] & 0xFF) << 8 | data[offset + 1] & 0xFF;
     }
 
-    private static int u32(byte[] data, int offset, int end) {
+    private static int u32(byte[] data, int offset, int end) throws MediaException.Malformed {
         if (offset < 0 || offset + 4 > end) {
             throw new MediaException.Malformed("the CFF table is truncated");
         }

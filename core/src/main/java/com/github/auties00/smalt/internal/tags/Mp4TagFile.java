@@ -385,7 +385,7 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Malformed if the box structure is corrupt or {@code moov} is missing
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Mp4TagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    Mp4TagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -486,7 +486,7 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.LimitExceeded if the box is larger than the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean readXmpBox(long[] box) throws IOException, InterruptedException {
+    private boolean readXmpBox(long[] box) throws IOException, MediaException, InterruptedException {
         var start = box[0] + box[2] + 16;
         try {
             xmp = XmpPacket.parse(TagIo.read(source, start, box[0] + box[1] - start, limits), limits);
@@ -514,7 +514,8 @@ final class Mp4TagFile implements TagFile {
      * Collects the QuickTime timecode tracks (handler {@code tmcd}) and the timecode the first readable one gives,
      * as the demuxer reads it.
      */
-    private void findTimecodeTracks() throws IOException, InterruptedException {
+    private void findTimecodeTracks() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (!trak.type().equals("trak") || !handlerType(trak).equals(Mp4TimecodeTrack.TYPE)) {
                 continue;
@@ -575,7 +576,7 @@ final class Mp4TagFile implements TagFile {
      * @param item the item box
      * @return {@code true} for such an item
      */
-    private boolean isTimecodeItem(Mp4Boxes.Box item) {
+    private boolean isTimecodeItem(Mp4Boxes.Box item) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (!item.type().equals("----")) {
             return false;
         }
@@ -591,7 +592,8 @@ final class Mp4TagFile implements TagFile {
      * @return the file offset and the size of the sample, or {@code null} when no fragment names the track, the
      * sample lies in a compressed box or its offset falls outside the file
      */
-    private long[] fragmentSample(long trackId) throws IOException, InterruptedException {
+    private long[] fragmentSample(long trackId) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var virtual = 0L;
         for (var index = 0; index < topLevel.size(); index++) {
             var box = topLevel.get(index);
@@ -626,7 +628,8 @@ final class Mp4TagFile implements TagFile {
      * @return the offset of the sample in the file with its compressed boxes uncompressed and its size, or
      * {@code null} when the fragment holds no sample of the track
      */
-    private long[] firstFragmentSample(byte[] fragment, int from, long start, long trackId) {
+    private long[] firstFragmentSample(byte[] fragment, int from, long start, long trackId)
+            throws MediaException.LimitExceeded {
         for (var layout : trafLayouts(fragment, from, start)) {
             if (layout.trackId() == trackId && layout.firstOffset() >= 0) {
                 return new long[]{layout.firstOffset(), layout.firstSize()};
@@ -671,7 +674,7 @@ final class Mp4TagFile implements TagFile {
      * @return the layouts of its track fragments with a readable {@code tfhd}, in order, the last one ending at
      * {@code -1} when a track run is truncated
      */
-    private List<TrafLayout> trafLayouts(byte[] fragment, int from, long start) {
+    private List<TrafLayout> trafLayouts(byte[] fragment, int from, long start) throws MediaException.LimitExceeded {
         var result = new ArrayList<TrafLayout>();
         var previousEnd = -1L;
         for (var traf : Mp4Boxes.children(fragment, from, fragment.length, limits)) {
@@ -758,7 +761,7 @@ final class Mp4TagFile implements TagFile {
      * @param trackId the {@code track_ID}
      * @return the size, or {@code 0} without such a box
      */
-    private long trexDefaultSize(long trackId) {
+    private long trexDefaultSize(long trackId) throws MediaException.LimitExceeded {
         var mvex = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length, limits), "mvex");
         if (mvex == null) {
             return 0;
@@ -782,7 +785,8 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Malformed if a compressed box is not a gzip stream
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long virtualSize(int index) throws IOException, InterruptedException {
+    private long virtualSize(int index) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var box = topLevel.get(index);
         if (index == moovIndex) {
             return box[1] + movieSaved;
@@ -806,7 +810,8 @@ final class Mp4TagFile implements TagFile {
      * @param virtual the offset
      * @return the file offset, or {@code -1} when it falls inside a compressed box or past the last box
      */
-    private long realOffset(long virtual) throws IOException, InterruptedException {
+    private long realOffset(long virtual) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var position = 0L;
         for (var index = 0; index < topLevel.size(); index++) {
             var size = virtualSize(index);
@@ -823,7 +828,7 @@ final class Mp4TagFile implements TagFile {
      *
      * @param trak the {@code trak} box
      */
-    private Mp4Boxes.Box sampleTable(Mp4Boxes.Box trak) {
+    private Mp4Boxes.Box sampleTable(Mp4Boxes.Box trak) throws MediaException.LimitExceeded {
         var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end(), limits), "mdia");
         var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end(), limits),
                 "minf");
@@ -842,7 +847,7 @@ final class Mp4TagFile implements TagFile {
     /**
      * Decodes the track tags of every track but the chapter tracks.
      */
-    private void decodeTracks() {
+    private void decodeTracks() throws MediaException.Malformed, MediaException.LimitExceeded {
         var used = new HashSet<Long>();
         var traks = new ArrayList<Mp4Boxes.Box>();
         var ids = new ArrayList<Long>();
@@ -879,7 +884,8 @@ final class Mp4TagFile implements TagFile {
      * @param publicId the identifier the demuxer gives the track
      * @return the track
      */
-    private TrackInfo decodeTrack(Mp4Boxes.Box trak, int publicId) {
+    private TrackInfo decodeTrack(Mp4Boxes.Box trak, int publicId) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var children = Mp4Boxes.children(moov, trak.payload(), trak.end(), limits);
         var tkhd = Mp4Boxes.find(children, "tkhd");
         var enabled = tkhd == null || tkhd.size() < 12 || (moov[tkhd.payload() + 3] & Mp4TrackMetadata.ENABLED) != 0;
@@ -1020,7 +1026,8 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Unsupported if the movie is compressed with another algorithm than zlib
      * @throws MediaException.LimitExceeded if the uncompressed movie is larger than the byte limit
      */
-    private byte[] quickTimeMovie(byte[] movie) {
+    private byte[] quickTimeMovie(byte[] movie) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var header = ByteArrays.u32be(movie, 0) == 1 ? 16 : 8;
         var cmov = QuickTimeCompressedMovie.find(BoxCursor.of(Arrays.copyOfRange(movie, header, movie.length),
                 QuickTimeCompressedMovie.CMOV));
@@ -1040,7 +1047,8 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.LimitExceeded if the movie box is larger than the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] decompressMovie(long[] box) throws IOException, InterruptedException {
+    private byte[] decompressMovie(long[] box) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var payload = inflate(TagIo.read(source, box[0] + box[2], box[1] - box[2], limits));
         var wide = payload.length + 8L > U32_MAX;
         var header = wide ? 16 : 8;
@@ -1074,7 +1082,7 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Malformed if the payload is not a gzip stream
      * @throws MediaException.LimitExceeded if the decompressed payload exceeds the byte limit
      */
-    private byte[] inflate(byte[] compressed) {
+    private byte[] inflate(byte[] compressed) throws MediaException.Malformed, MediaException.LimitExceeded {
         var payload = new ByteArrayOutputStream((int) Math.min(compressed.length * 4L, 1 << 20));
         try (var input = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
             var buffer = new byte[8192];
@@ -1099,7 +1107,8 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Malformed if a moved offset is negative
      */
     private static void relocateChunks(byte[] movie, Mp4Boxes.Box trak, long shift, long threshold,
-                                       MediaLimits limits) {
+                                       MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var mdia = Mp4Boxes.find(Mp4Boxes.children(movie, trak.payload(), trak.end(), limits), "mdia");
         var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(movie, mdia.payload(), mdia.end(), limits),
                 "minf");
@@ -1158,7 +1167,7 @@ final class Mp4TagFile implements TagFile {
      * @param opaque receives the opaque items
      * @return the tags
      */
-    private MediaTags decode(List<byte[]> opaque) throws IOException, InterruptedException {
+    private MediaTags decode(List<byte[]> opaque) throws IOException, MediaException, InterruptedException {
         var builder = MediaTags.builder();
         var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
         var udta = Mp4Boxes.find(children, "udta");
@@ -1239,7 +1248,7 @@ final class Mp4TagFile implements TagFile {
      * @param keys the normalized keys in lower case read so far, which receives those added
      */
     private void decodeKeyed(List<Mp4Boxes.Box> children, List<Mp4Boxes.Box> udtaChildren, MediaTags.Builder builder,
-                             Set<String> keys) {
+                             Set<String> keys) throws MediaException.Malformed, MediaException.LimitExceeded {
         for (var level : List.of(children, udtaChildren)) {
             for (var child : level) {
                 if (child.type().equals("meta") && Mp4KeyedMetadata.isKeyed(moov, child, limits)) {
@@ -1260,7 +1269,7 @@ final class Mp4TagFile implements TagFile {
      * @param keys the normalized keys in lower case read so far, which receives those added
      */
     private static void mergeKeyed(List<KeyedSlot> slots, Map<String, Set<Integer>> keyedKeys,
-                                   MediaTags.Builder builder, Set<String> keys) {
+                                   MediaTags.Builder builder, Set<String> keys) throws MediaException.Malformed {
         for (var index = 0; index < slots.size(); index++) {
             var added = new HashSet<String>();
             for (var item : slots.get(index).metadata().items()) {
@@ -1362,7 +1371,7 @@ final class Mp4TagFile implements TagFile {
      * @param meta the box
      * @return {@code true} when its handler is {@code mdir} or it has no handler
      */
-    private boolean isItunesMeta(Mp4Boxes.Box meta) {
+    private boolean isItunesMeta(Mp4Boxes.Box meta) throws MediaException.LimitExceeded {
         var hdlr = Mp4Boxes.find(Mp4Boxes.children(moov, metaChildren(meta), meta.end(), limits), "hdlr");
         return hdlr == null || hdlr.size() < 20 || Mp4Boxes.type(moov, hdlr.payload() + 8).equals("mdir");
     }
@@ -1390,7 +1399,8 @@ final class Mp4TagFile implements TagFile {
      * @param keys the lower-case keys decoded so far
      * @return {@code true} when the item was decoded, {@code false} when it is opaque
      */
-    private boolean decodeItem(Mp4Boxes.Box item, MediaTags.Builder builder, Set<String> keys) {
+    private boolean decodeItem(Mp4Boxes.Box item, MediaTags.Builder builder, Set<String> keys)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var code = item.type();
         var parts = Mp4Boxes.children(moov, item.payload(), item.end(), limits);
         String mean = null;
@@ -1592,7 +1602,8 @@ final class Mp4TagFile implements TagFile {
      * @param chpl the box
      * @return the chapters, each ending where the next starts and the last at the movie end
      */
-    private List<Chapter> decodeChapters(Mp4Boxes.Box chpl) throws IOException, InterruptedException {
+    private List<Chapter> decodeChapters(Mp4Boxes.Box chpl) throws IOException, MediaException.LimitExceeded,
+            InterruptedException {
         var position = chpl.payload();
         var end = chpl.end();
         if (end - position < 5) {
@@ -1637,7 +1648,7 @@ final class Mp4TagFile implements TagFile {
     /**
      * {@return the movie duration from {@code mvhd}, in microseconds, or {@code -1} when unknown}
      */
-    private long durationMicros() {
+    private long durationMicros() throws MediaException.LimitExceeded {
         var duration = movieDurationUnits();
         if (duration < 0) {
             return -1;
@@ -1649,7 +1660,7 @@ final class Mp4TagFile implements TagFile {
     /**
      * {@return the movie duration from {@code mvhd}, in units of its timescale, or {@code -1} when unknown}
      */
-    private long movieDurationUnits() {
+    private long movieDurationUnits() throws MediaException.LimitExceeded {
         var mvhd = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length, limits), "mvhd");
         if (mvhd == null || mvhd.size() < 32) {
             return -1;
@@ -1677,7 +1688,9 @@ final class Mp4TagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, InterruptedException {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException,
+            MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var rewrite = new Rewrite(newTags, options);
         var moovBox = topLevel.get(moovIndex);
         var slotStart = moovBox[0];
@@ -1818,7 +1831,8 @@ final class Mp4TagFile implements TagFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private List<Splice> fragmentSplices(int from, int to, long delta, Set<Long> neutralized) throws IOException,
-            InterruptedException {
+            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var result = new ArrayList<Splice>();
         var virtual = 0L;
         if (!neutralized.isEmpty()) {
@@ -1898,7 +1912,8 @@ final class Mp4TagFile implements TagFile {
      * its data and its first track run states no data offset, or a data offset no longer fits 32 bits, or a truncated
      * track run hides where the track fragments after a turned one start
      */
-    private List<int[]> neutralizeFragments(byte[] fragment, int from, long start, Set<Long> tracks) {
+    private List<int[]> neutralizeFragments(byte[] fragment, int from, long start, Set<Long> tracks)
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var result = new ArrayList<int[]>();
         if (tracks.isEmpty()) {
             return result;
@@ -1953,7 +1968,8 @@ final class Mp4TagFile implements TagFile {
      * offset
      * @throws MediaException.CapacityExceeded if an offset no longer fits 32 bits
      */
-    private static List<int[]> shiftRuns(byte[] fragment, Mp4Boxes.Box traf, long shift, MediaLimits limits) {
+    private static List<int[]> shiftRuns(byte[] fragment, Mp4Boxes.Box traf, long shift, MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var result = new ArrayList<int[]>();
         var first = true;
         for (var trun : Mp4Boxes.children(fragment, traf.payload(), traf.end(), limits)) {
@@ -1993,7 +2009,8 @@ final class Mp4TagFile implements TagFile {
      * @param limits the bounds of the boxes
      * @return the offset in {@code mfra} and the size of each turned box
      */
-    private static List<int[]> neutralizeIndexes(byte[] mfra, int from, Set<Long> tracks, MediaLimits limits) {
+    private static List<int[]> neutralizeIndexes(byte[] mfra, int from, Set<Long> tracks, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var result = new ArrayList<int[]>();
         for (var child : Mp4Boxes.children(mfra, from, mfra.length, limits)) {
             if (child.type().equals("tfra") && child.end() - child.payload() >= 8
@@ -2024,7 +2041,8 @@ final class Mp4TagFile implements TagFile {
      * @param offset the offset of the fragment
      * @throws MediaException.Unsupported if a chunk offset points past the fragment
      */
-    private void checkNoChunksAfter(long offset) {
+    private void checkNoChunksAfter(long offset) throws MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (trak.type().equals("trak")) {
                 for (var chunk : chunkOffsets(trak)) {
@@ -2133,7 +2151,8 @@ final class Mp4TagFile implements TagFile {
      * @param limits the bounds of the boxes
      * @return whether a {@code tfhd} box states an explicit base data offset
      */
-    private static boolean patchFragment(byte[] box, int from, int to, int depth, long delta, MediaLimits limits) {
+    private static boolean patchFragment(byte[] box, int from, int to, int depth, long delta, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         if (depth > 2) {
             return false;
         }
@@ -2161,7 +2180,7 @@ final class Mp4TagFile implements TagFile {
      * @param removed the identifiers of the removed tracks
      * @return {@code true} for such a box
      */
-    private boolean reclaimable(int index, Set<Long> removed) {
+    private boolean reclaimable(int index, Set<Long> removed) throws MediaException.LimitExceeded {
         if (removed.isEmpty() || !topLevelTypes.get(index).equals("mdat")) {
             return false;
         }
@@ -2190,7 +2209,7 @@ final class Mp4TagFile implements TagFile {
      * @param trak the {@code trak} box
      * @return the offsets of every {@code stco} and {@code co64} box of its sample table
      */
-    private List<Long> chunkOffsets(Mp4Boxes.Box trak) {
+    private List<Long> chunkOffsets(Mp4Boxes.Box trak) throws MediaException.LimitExceeded {
         var result = new ArrayList<Long>();
         var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end(), limits), "mdia");
         var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end(), limits),
@@ -2233,7 +2252,7 @@ final class Mp4TagFile implements TagFile {
      * @return the four-character handler type, or an empty string when the track has no readable
      * {@code hdlr}
      */
-    private String handlerType(Mp4Boxes.Box trak) {
+    private String handlerType(Mp4Boxes.Box trak) throws MediaException.LimitExceeded {
         var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end(), limits), "mdia");
         var hdlr = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end(), limits),
                 "hdlr");
@@ -2379,7 +2398,9 @@ final class Mp4TagFile implements TagFile {
          * time address the file's timecode track or video can count
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        Rewrite(MediaTags newTags, TagWriteOptions options) throws IOException, InterruptedException {
+        Rewrite(MediaTags newTags, TagWriteOptions options) throws IOException, MediaException.Unsupported.Feature,
+                MediaException.CapacityExceeded, MediaException.LimitExceeded, MediaException.Malformed,
+                InterruptedException {
             this.keepOpaque = options.preserveUnknown();
             var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
             var fragmented = Mp4Boxes.find(children, "mvex") != null;
@@ -2549,7 +2570,7 @@ final class Mp4TagFile implements TagFile {
          * @throws MediaException.Unsupported if the value is no valid address at the track's rate, or the sample of
          * the track cannot be located
          */
-        private Timecode timecodeAt(String text, TimecodeInfo track) {
+        private Timecode timecodeAt(String text, TimecodeInfo track) throws MediaException.Unsupported.Feature {
             if (track.sampleOffset() < 0) {
                 throw new MediaException.Unsupported.Feature("mp4",
                         "the sample of the timecode track cannot be located");
@@ -2578,7 +2599,8 @@ final class Mp4TagFile implements TagFile {
          * track with a frame rate and the address is not a drop-frame one
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        private Mp4TimecodeTrack timecodeLayout(String text) throws IOException, InterruptedException {
+        private Mp4TimecodeTrack timecodeLayout(String text) throws IOException, MediaException.Unsupported.Feature,
+                InterruptedException {
             Rational rate = null;
             try (var demuxer = Containers.openDemuxer(source)) {
                 var video = TimecodeTags.firstVideo(demuxer.tracks());
@@ -2646,7 +2668,7 @@ final class Mp4TagFile implements TagFile {
          *
          * @param slotStart the file offset where the rewritten boxes start
          */
-        void place(long slotStart) {
+        void place(long slotStart) throws MediaException.CapacityExceeded {
             if (chapterTrack == null && timecodeTrack == null) {
                 return;
             }
@@ -2671,7 +2693,9 @@ final class Mp4TagFile implements TagFile {
          * @return the {@code mdat} of the new chapter and timecode samples, when there is one, and the new
          * {@code moov}
          */
-        byte[] build(long delta, long threshold) throws IOException, InterruptedException {
+        byte[] build(long delta, long threshold) throws IOException, MediaException.CapacityExceeded,
+                MediaException.LimitExceeded, MediaException.Malformed, MediaException.Unsupported.Feature,
+                InterruptedException {
             var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
             var lastTrak = -1;
             for (var index = 0; index < children.size(); index++) {
@@ -2737,7 +2761,8 @@ final class Mp4TagFile implements TagFile {
          * @param timescale the movie timescale
          * @return the box
          */
-        private byte[] timecodeTrak(Mp4Boxes.Box old, long timescale) throws IOException, InterruptedException {
+        private byte[] timecodeTrak(Mp4Boxes.Box old, long timescale) throws IOException, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, MediaException.Unsupported.Feature, InterruptedException {
             var trak = timecodeTrack.trak(timecodeId, timescale, movieDuration(timescale), timecodeOffset,
                     timecodeOffset + Mp4TimecodeTrack.SAMPLE_SIZE > U32_MAX);
             if (old == null) {
@@ -2777,7 +2802,8 @@ final class Mp4TagFile implements TagFile {
          *
          * @param timescale the movie timescale
          */
-        private long movieDuration(long timescale) throws IOException, InterruptedException {
+        private long movieDuration(long timescale) throws IOException, MediaException.LimitExceeded,
+                InterruptedException {
             var units = movieDurationUnits();
             if (units > 0) {
                 return units;
@@ -2831,7 +2857,8 @@ final class Mp4TagFile implements TagFile {
          * @param mvex the box
          * @return the box
          */
-        private byte[] withExtends(Mp4Boxes.Box mvex) {
+        private byte[] withExtends(Mp4Boxes.Box mvex)
+                throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var out = new ByteWriter(mvex.size() + 64);
             for (var child : Mp4Boxes.children(moov, mvex.payload(), mvex.end(), limits)) {
                 if (child.type().equals("trex") && child.payload() + 8 <= child.end()
@@ -2855,7 +2882,7 @@ final class Mp4TagFile implements TagFile {
          * @param out the destination
          * @param trackId the identifier of the track
          */
-        private static void trackExtends(ByteWriter out, long trackId) {
+        private static void trackExtends(ByteWriter out, long trackId) throws MediaException.CapacityExceeded {
             var trex = new ByteWriter(24);
             trex.u32be(0);
             trex.u32be(trackId);
@@ -2878,7 +2905,9 @@ final class Mp4TagFile implements TagFile {
          * @param timecode the identifier of the timecode track to reference, or {@code -1}
          * @return the box
          */
-        private byte[] rebuildTrack(Mp4Boxes.Box trak, long delta, long threshold, long reference, long timecode) {
+        private byte[] rebuildTrack(Mp4Boxes.Box trak, long delta, long threshold, long reference, long timecode)
+                throws MediaException.CapacityExceeded, MediaException.LimitExceeded, MediaException.Malformed,
+                       MediaException.Unsupported.Feature {
             var id = trackId(moov, trak, limits);
             var described = changedTracks.get(id);
             var patched = patchedTimecode != null && id == timecodeTracks.get(timecodeTarget).trackId();
@@ -2963,7 +2992,9 @@ final class Mp4TagFile implements TagFile {
          * @return the box, or an empty array when nothing remains in it
          */
         private byte[] trackUserData(Mp4Boxes.Box old, TrackTags described, List<byte[]> opaque, TrackInfo info,
-                                     TrackRouting routed) {
+                                     TrackRouting routed)
+                throws MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                       MediaException.Unsupported.Feature {
             var out = new ByteWriter(256);
             if (old != null) {
                 for (var child : Mp4Boxes.children(moov, old.payload(), old.end(), limits)) {
@@ -2997,7 +3028,8 @@ final class Mp4TagFile implements TagFile {
          * @param timecode the identifier of the timecode track to reference, or {@code -1}
          * @return the box, or an empty array when no reference remains
          */
-        private byte[] references(Mp4Boxes.Box tref, long reference, long timecode) {
+        private byte[] references(Mp4Boxes.Box tref, long reference, long timecode)
+                throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
             var out = new ByteWriter(tref.size() + 24);
             var timecodeWritten = false;
             for (var child : Mp4Boxes.children(moov, tref.payload(), tref.end(), limits)) {
@@ -3051,7 +3083,8 @@ final class Mp4TagFile implements TagFile {
      * @param keepOpaque whether the opaque keyed metadata items of keys whose values are unchanged are kept
      * @return where the tags go
      */
-    private TrackRouting routeTrack(TrackInfo info, TrackTags described, boolean keepOpaque) {
+    private TrackRouting routeTrack(TrackInfo info, TrackTags described, boolean keepOpaque)
+            throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var grouped = new LinkedHashMap<String, List<String>>();
         for (var entry : described.tags().entries()) {
             grouped.computeIfAbsent(entry.key(), _ -> new ArrayList<>()).add(entry.value());
@@ -3102,7 +3135,8 @@ final class Mp4TagFile implements TagFile {
      * @param dropFrame whether the timecode counts drop-frame
      * @param limits the bounds of the boxes
      */
-    private static void setDropFrame(byte[] mdia, boolean dropFrame, MediaLimits limits) {
+    private static void setDropFrame(byte[] mdia, boolean dropFrame, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var header = ByteArrays.u32be(mdia, 0) == 1 ? 16 : 8;
         var minf = Mp4Boxes.find(Mp4Boxes.children(mdia, header, mdia.length, limits), "minf");
         var stbl = minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(mdia, minf.payload(), minf.end(), limits),
@@ -3150,7 +3184,7 @@ final class Mp4TagFile implements TagFile {
     /**
      * {@return the movie timescale from {@code mvhd}, or 1000 when it has none}
      */
-    private long movieTimescale() {
+    private long movieTimescale() throws MediaException.LimitExceeded {
         var mvhd = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length, limits), "mvhd");
         if (mvhd == null || mvhd.size() < 32) {
             return 1000;
@@ -3168,7 +3202,8 @@ final class Mp4TagFile implements TagFile {
      * @param limits the bounds of the boxes
      * @return the track identifier, or {@code -1} when it has no readable {@code tkhd}
      */
-    private static long trackId(byte[] data, Mp4Boxes.Box trak, MediaLimits limits) {
+    private static long trackId(byte[] data, Mp4Boxes.Box trak, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var tkhd = Mp4Boxes.find(Mp4Boxes.children(data, trak.payload(), trak.end(), limits), "tkhd");
         if (tkhd == null || tkhd.size() < 24) {
             return -1;
@@ -3184,7 +3219,8 @@ final class Mp4TagFile implements TagFile {
      *
      * @return the identifiers
      */
-    private Set<Long> fragmentTracks() throws IOException, InterruptedException {
+    private Set<Long> fragmentTracks() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var ids = new HashSet<Long>();
         for (var index = 0; index < topLevel.size(); index++) {
             var box = topLevel.get(index);
@@ -3235,7 +3271,7 @@ final class Mp4TagFile implements TagFile {
      *
      * @return the referenced track identifiers
      */
-    private Set<Long> findChapterTracks() {
+    private Set<Long> findChapterTracks() throws MediaException.LimitExceeded {
         var result = new HashSet<Long>();
         for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (!trak.type().equals("trak")) {
@@ -3271,7 +3307,8 @@ final class Mp4TagFile implements TagFile {
      * @return the rebuilt children
      * @throws MediaException.Malformed if a shifted offset is negative
      */
-    static byte[] relocate(byte[] data, int start, int end, long delta, long threshold, int depth, MediaLimits limits) {
+    static byte[] relocate(byte[] data, int start, int end, long delta, long threshold, int depth, MediaLimits limits)
+            throws MediaException.CapacityExceeded, MediaException.Malformed, MediaException.LimitExceeded {
         var out = new ByteWriter(end - start + 64);
         for (var child : Mp4Boxes.children(data, start, end, limits)) {
             switch (child.type()) {
@@ -3300,7 +3337,8 @@ final class Mp4TagFile implements TagFile {
      * @return the shifted box, a {@code co64} box when a {@code stco} offset no longer fits 32 bits
      * @throws MediaException.Malformed if a shifted offset is negative
      */
-    private static byte[] relocateTable(byte[] data, Mp4Boxes.Box table, long delta, long threshold) {
+    private static byte[] relocateTable(byte[] data, Mp4Boxes.Box table, long delta, long threshold)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var wide = table.type().equals("co64");
         var position = table.payload() + 4;
         if (table.end() - position < 4) {
@@ -3343,7 +3381,7 @@ final class Mp4TagFile implements TagFile {
      * @return where each entry goes
      * @throws MediaException.Unsupported if a value of the {@code loci} key is not ISO 6709 coordinates in range
      */
-    private Routing route(MediaTags newTags) {
+    private Routing route(MediaTags newTags) throws MediaException.Unsupported.Feature {
         var grouped = new LinkedHashMap<String, List<String>>();
         for (var entry : newTags.entries()) {
             grouped.computeIfAbsent(entry.key(), _ -> new ArrayList<>()).add(entry.value());
@@ -3419,7 +3457,8 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Unsupported if an integer atom holds a value it cannot store
      */
     private byte[] buildUdta(Mp4Boxes.Box old, Routing routing, List<Chapter> chapters, byte[][] keyedBoxes,
-                             boolean xmpChanged, byte[] xmpData, List<byte[]> kept, TagWriteOptions options) {
+                             boolean xmpChanged, byte[] xmpData, List<byte[]> kept, TagWriteOptions options)
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var written = new HashSet<String>();
         var items = new ArrayList<byte[]>(options.preserveUnknown() ? opaqueItems : List.of());
         items.addAll(kept);
@@ -3498,7 +3537,7 @@ final class Mp4TagFile implements TagFile {
      * @param template the old box whose other fields the new boxes keep, or {@code null}
      * @return the boxes
      */
-    private byte[] lociBoxes(List<String> coordinates, Mp4Boxes.Box template) {
+    private byte[] lociBoxes(List<String> coordinates, Mp4Boxes.Box template) throws MediaException.CapacityExceeded {
         var out = new ByteWriter(64 * coordinates.size());
         for (var value : coordinates) {
             out.bytes(template == null ? LocationInformation.box(null, 0, 0, value)
@@ -3520,7 +3559,8 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Unsupported if a value of an iTunes integer atom is not an integer the atom holds, or a
      * value of the {@code loci} key is not ISO 6709 coordinates in range
      */
-    static byte[] movieBoxes(MediaTags tags, boolean quickTime) {
+    static byte[] movieBoxes(MediaTags tags, boolean quickTime) throws MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         var grouped = new LinkedHashMap<String, List<String>>();
         for (var entry : tags.entries()) {
             grouped.computeIfAbsent(entry.key(), _ -> new ArrayList<>()).add(entry.value());
@@ -3579,7 +3619,7 @@ final class Mp4TagFile implements TagFile {
      * @param tags the tags whose packet is encoded
      * @return the box, or an empty array without a packet
      */
-    static byte[] xmpBox(MediaTags tags) {
+    static byte[] xmpBox(MediaTags tags) throws MediaException.CapacityExceeded {
         var packet = tags.xmp().orElse(null);
         return packet == null ? new byte[0] : Mp4Boxes.box("uuid", concat(XMP_UUID, packet.toBytes()));
     }
@@ -3591,7 +3631,8 @@ final class Mp4TagFile implements TagFile {
      * @param ilst the new {@code ilst}
      * @return the box
      */
-    private byte[] buildMeta(Mp4Boxes.Box old, byte[] ilst) {
+    private byte[] buildMeta(Mp4Boxes.Box old, byte[] ilst)
+            throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
         var out = new ByteWriter(ilst.length + 64);
         if (old == null) {
             out.u32be(0);
@@ -3623,7 +3664,7 @@ final class Mp4TagFile implements TagFile {
     /**
      * {@return the {@code hdlr} box of an iTunes {@code meta}}
      */
-    static byte[] handler() {
+    static byte[] handler() throws MediaException.CapacityExceeded {
         var payload = new byte[25];
         payload[8] = 'm';
         payload[9] = 'd';
@@ -3653,7 +3694,8 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Unsupported if a value of an atom of {@link #INTEGER_ATOMS} the file
      * does not store as text is not an integer its form holds
      */
-    static byte[] ilst(MediaTags newTags, List<byte[]> opaque, Map<String, IntegerForm> forms, Set<String> written) {
+    static byte[] ilst(MediaTags newTags, List<byte[]> opaque, Map<String, IntegerForm> forms, Set<String> written)
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         var grouped = new LinkedHashMap<String, List<String>>();
         for (var entry : newTags.entries()) {
             grouped.computeIfAbsent(entry.key(), _ -> new ArrayList<>()).add(entry.value());
@@ -3839,7 +3881,7 @@ final class Mp4TagFile implements TagFile {
      * @param type the data type
      * @param payload the value
      */
-    private static void dataAtom(ByteWriter out, int type, byte[] payload) {
+    private static void dataAtom(ByteWriter out, int type, byte[] payload) throws MediaException.CapacityExceeded {
         var body = new byte[8 + payload.length];
         ByteArrays.put32be(body, 0, type);
         System.arraycopy(payload, 0, body, 8, payload.length);
@@ -3865,7 +3907,7 @@ final class Mp4TagFile implements TagFile {
      * @param chapters the chapters, at most {@value Mp4ChapterTrack#MAX_NERO_CHAPTERS} of which are kept
      * @return the box
      */
-    static byte[] chapterBox(List<Chapter> chapters) {
+    static byte[] chapterBox(List<Chapter> chapters) throws MediaException.CapacityExceeded {
         var out = new ByteWriter(16 + chapters.size() * 32);
         out.u8(1);
         out.u24be(0);
@@ -3965,7 +4007,7 @@ final class Mp4TagFile implements TagFile {
 
         @Override
         public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
-                InterruptedException {
+                MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
             var position = start;
             var end = start + length;
             while (position < end) {
@@ -4035,7 +4077,7 @@ final class Mp4TagFile implements TagFile {
          * @param buffer the copy buffer
          */
         private void copySpliced(MediaSource source, MediaSink sink, long from, long count, byte[] buffer)
-                throws IOException, InterruptedException {
+                throws IOException, MediaException.Malformed, InterruptedException {
             var position = from;
             for (var splice : splices) {
                 if (splice.offset() < position || splice.offset() + splice.length() > from + count) {
@@ -4053,7 +4095,7 @@ final class Mp4TagFile implements TagFile {
          *
          * @param box the {@code mfra} bytes
          */
-        private void patchIndex(byte[] box) {
+        private void patchIndex(byte[] box) throws MediaException.LimitExceeded {
             for (var child : Mp4Boxes.children(box, 8, box.length, limits)) {
                 if (!child.type().equals("tfra") || child.size() < 24) {
                     continue;

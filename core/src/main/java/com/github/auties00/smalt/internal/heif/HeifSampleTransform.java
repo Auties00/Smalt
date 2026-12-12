@@ -96,7 +96,8 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
      * the payload is truncated or has trailing bytes, the expression is empty, names an input the
      * item does not reference or does not leave exactly one value on the stack
      */
-    public static HeifSampleTransform parse(byte[] payload, int inputs) {
+    public static HeifSampleTransform parse(byte[] payload, int inputs)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (inputs < 1 || inputs > MAX_INPUTS) {
             throw new MediaException.Malformed("heif: a sample transform has " + inputs + " input images");
         }
@@ -365,7 +366,8 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
      * @throws MediaException.Malformed if the number of inputs is not {@link #inputs()}, or the
      * inputs differ in size or chroma layout
      */
-    public Picture apply(List<Picture> inputs, int depth, ColorInfo color, boolean limited) {
+    public Picture apply(List<Picture> inputs, int depth, ColorInfo color, boolean limited)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (inputs.size() != this.inputs) {
             throw new MediaException.Malformed("heif: a sample transform of " + this.inputs + " inputs got "
                     + inputs.size());
@@ -440,7 +442,7 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
      * @param picture the input
      * @throws MediaException.Unsupported if the picture is not planar
      */
-    private static ChromaFormat formatOf(Picture picture) {
+    private static ChromaFormat formatOf(Picture picture) throws MediaException.Unsupported.Feature {
         return switch (picture) {
             case YuvPicture yuv -> yuv.chromaFormat();
             case Yuv16Picture yuv -> yuv.chromaFormat();

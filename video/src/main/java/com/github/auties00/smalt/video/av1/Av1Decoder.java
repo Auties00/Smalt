@@ -578,7 +578,8 @@ public final class Av1Decoder implements VideoDecoder {
      * @param index the anchor frame index, for the messages
      * @return the copy, with unspecified samples
      */
-    private Av1Picture anchor(int width, int height, ChromaFormat format, int bitDepth, int index) {
+    private Av1Picture anchor(int width, int height, ChromaFormat format, int bitDepth, int index)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (format == ChromaFormat.YUV440) {
             throw new IllegalArgumentException("anchor frame " + index + " is 4:4:0, which AV1 cannot code");
         }

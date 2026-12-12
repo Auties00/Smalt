@@ -168,7 +168,7 @@ final class Displays {
      * @return the outputs, in adapter and output order
      * @throws CaptureException if an enumeration call fails
      */
-    static List<Output> outputs(MemorySegment factory, Arena arena) {
+    static List<Output> outputs(MemorySegment factory, Arena arena) throws CaptureException {
         var outputs = new ArrayList<Output>();
         var slot = arena.allocate(ADDRESS);
         var description = arena.allocate(Dxgi.OUTPUT_DESC_SIZE, 8);
@@ -226,7 +226,7 @@ final class Displays {
      *         that name
      * @throws CaptureException if an enumeration call fails
      */
-    static Output find(MemorySegment factory, String deviceName, Arena arena) {
+    static Output find(MemorySegment factory, String deviceName, Arena arena) throws CaptureException {
         Output found = null;
         for (var output : outputs(factory, arena)) {
             if (found == null && output.attached() && output.bounds().deviceName().equalsIgnoreCase(deviceName)) {

@@ -118,7 +118,8 @@ final class FragmentParser {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static void parse(BoxCursor moof, long moofStart, long segmentStart, List<Mp4Track> tracks,
-                      CencSamples.AuxSource aux) throws IOException, InterruptedException {
+                      CencSamples.AuxSource aux) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var previousEnd = moofStart;
         var firstTraf = true;
         while (moof.hasBox()) {
@@ -146,7 +147,7 @@ final class FragmentParser {
      */
     private static long parseTrackFragment(BoxCursor traf, long moofStart, long segmentStart, long implicitBase,
                                            List<Mp4Track> tracks, CencSamples.AuxSource aux) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         BoxCursor tfhd = null;
         BoxCursor tfdt = null;
         BoxCursor randomAccess = null;
@@ -273,7 +274,8 @@ final class FragmentParser {
      * @return the absolute offset just past the run's data
      */
     private static long parseRun(BoxCursor trun, Mp4Track track, long base, long position, long defaultDuration,
-                                 long defaultSize, int defaultFlags, int description) {
+                                 long defaultSize, int defaultFlags, int description) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var flags = trun.fullBoxHeader() & 0xFFFFFF;
         var count = trun.u32();
         if ((flags & TRUN_DATA_OFFSET) != 0) {

@@ -97,7 +97,7 @@ public final class ScalingList {
      * @return the parsed lists with their derived factors
      * @throws MediaException.Malformed if a prediction reference or a coefficient is invalid
      */
-    public static ScalingList parse(H264BitReader reader) {
+    public static ScalingList parse(H264BitReader reader) throws MediaException.Malformed {
         var list = new ScalingList();
         for (var sizeId = 0; sizeId < 4; sizeId++) {
             var step = sizeId == 3 ? 3 : 1;

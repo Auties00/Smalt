@@ -314,7 +314,7 @@ final class FrameJob {
      *
      * @throws MediaException.Malformed if a reference is corrupt or the tile sizes are inconsistent
      */
-    void initTiles() {
+    void initTiles() throws MediaException.Malformed {
         if (f.frameHdr.isInterOrSwitch()) {
             for (var i = 0; i < 7; i++) {
                 if (f.refp[i].progress.failed()) {

@@ -2,6 +2,7 @@
  * for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -90,7 +91,7 @@ abstract class ComplexShaper {
      *
      * @param builder the plan being built
      */
-    void collectFeatures(ShapePlan.Builder builder) {
+    void collectFeatures(ShapePlan.Builder builder) throws MediaException.Malformed {
     }
 
     /**
@@ -106,7 +107,7 @@ abstract class ComplexShaper {
      *
      * @param plan the compiled plan
      */
-    Object planData(ShapePlan plan) {
+    Object planData(ShapePlan plan) throws MediaException.Malformed {
         return null;
     }
 
@@ -116,7 +117,7 @@ abstract class ComplexShaper {
      * @param plan the plan the characters are shaped with
      * @param buffer the characters
      */
-    void preprocessText(ShapePlan plan, ShapeBuffer buffer) {
+    void preprocessText(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed {
     }
 
     /**

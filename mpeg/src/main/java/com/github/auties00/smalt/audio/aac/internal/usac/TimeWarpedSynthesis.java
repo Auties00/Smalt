@@ -150,7 +150,8 @@ final class TimeWarpedSynthesis {
      * domain frame
      * @param afterLpd whether the previous frame was coded in the linear prediction domain
      */
-    void prepare(State state, boolean present, int[] ratios, int sequence, int lastSequence, boolean afterLpd) {
+    void prepare(State state, boolean present, int[] ratios, int sequence, int lastSequence, boolean afterLpd)
+            throws MediaException.Malformed {
         if (afterLpd) {
             reset(state);
         }
@@ -349,7 +350,7 @@ final class TimeWarpedSynthesis {
      * Turns the warp contours of the previous, current and next frames into the sample positions, the transition
      * lengths and the window bounds of the frame ({@code tw_data_to_sp}).
      */
-    private void toSamplePositions(State state, int sequence, boolean afterLpd) {
+    private void toSamplePositions(State state, int sequence, boolean afterLpd) throws MediaException.Malformed {
         var n = length;
         var w = warpContour;
         System.arraycopy(state.contour, 0, w, 0, 2 * n);
@@ -417,7 +418,8 @@ final class TimeWarpedSynthesis {
     /**
      * Computes the unwarped positions of consecutive warped samples ({@code WarpInvVec}).
      */
-    private void inverseWarp(float[] contour, float start, int count, float[] positions) {
+    private void inverseWarp(float[] contour, float start, int count, float[] positions)
+            throws MediaException.Malformed {
         var time = start;
         var j = 0;
         int i;

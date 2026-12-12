@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -281,7 +282,7 @@ final class DuplicationGrabber implements ScreenGrabber {
      * @throws CaptureException if DXGI or Direct3D 11 fail, or no DXGI output has that name
      * @throws CaptureException.Unsupported if the system refuses to duplicate the monitor
      */
-    DuplicationGrabber(String deviceName, boolean hdr) {
+    DuplicationGrabber(String deviceName, boolean hdr) throws CaptureException {
         this.deviceName = deviceName;
         this.hdr = hdr;
         this.hdrConverter = hdr ? new HdrConverter() : null;
@@ -335,7 +336,7 @@ final class DuplicationGrabber implements ScreenGrabber {
      * @return the monitor's placement, or {@code null} when no attached output has its name
      * @throws CaptureException if a DXGI or Direct3D call fails
      */
-    private Displays.Bounds start() {
+    private Displays.Bounds start() throws CaptureException {
         factory = Dxgi.createFactory(slot);
         Displays.Output found;
         try (var temporary = Arena.ofConfined()) {
@@ -407,7 +408,8 @@ final class DuplicationGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grab(YuvPicture out) {
+    public Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException {
         return grab(out, null);
     }
 
@@ -417,7 +419,8 @@ final class DuplicationGrabber implements ScreenGrabber {
      * @throws IllegalStateException if the grabber was not opened for high dynamic range
      */
     @Override
-    public Result grabHdr(Yuv16Picture out) {
+    public Result grabHdr(Yuv16Picture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException {
         if (!hdr) {
             throw new IllegalStateException("the grabber duplicates in 8 bits");
         }
@@ -431,7 +434,8 @@ final class DuplicationGrabber implements ScreenGrabber {
      * @param hdr the high-dynamic-range picture receiving the image, when {@code sdr} is {@code null}
      * @return the outcome
      */
-    private Result grab(YuvPicture sdr, Yuv16Picture hdr) {
+    private Result grab(YuvPicture sdr, Yuv16Picture hdr) throws MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException {
         var now = System.nanoTime();
         if (duplication.equals(MemorySegment.NULL)) {
             if (now - retryAt < 0) {
@@ -561,7 +565,7 @@ final class DuplicationGrabber implements ScreenGrabber {
      * @return whether the image was copied; {@code false} when its format is neither 8-bit BGRA nor, for
      * a high-dynamic-range grabber, 16-bit floating-point RGBA
      */
-    private boolean copyImage(MemorySegment resource) {
+    private boolean copyImage(MemorySegment resource) throws CaptureException {
         var texture = Com.query(resource, Dxgi.IID_TEXTURE2D, slot2);
         if (texture.equals(MemorySegment.NULL)) {
             return false;
@@ -638,7 +642,8 @@ final class DuplicationGrabber implements ScreenGrabber {
      * @return {@link Result#CHANGED}, or {@link Result#UNCHANGED} while the duplication has not
      * delivered an image
      */
-    Result redraw(YuvPicture out) {
+    Result redraw(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return image ? convert(out, null) : Result.UNCHANGED;
     }
 
@@ -649,7 +654,8 @@ final class DuplicationGrabber implements ScreenGrabber {
      * @param hdr the high-dynamic-range picture receiving the image, when {@code sdr} is {@code null}
      * @return the outcome
      */
-    private Result convert(YuvPicture sdr, Yuv16Picture hdr) {
+    private Result convert(YuvPicture sdr, Yuv16Picture hdr) throws MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded {
         var hr = Com.call(context, Dxgi.CONTEXT_MAP, staging, 0, Dxgi.MAP_READ, 0, mapped);
         if (hr < 0) {
             lose(hr, System.nanoTime());
@@ -676,7 +682,8 @@ final class DuplicationGrabber implements ScreenGrabber {
      * @param hdr the high-dynamic-range picture receiving the image, when {@code sdr} is {@code null}
      * @return the outcome
      */
-    private Result seed(YuvPicture sdr, Yuv16Picture hdr) {
+    private Result seed(YuvPicture sdr, Yuv16Picture hdr) throws MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.DeviceFailure {
         seedPending = false;
         if (seed == null) {
             try {

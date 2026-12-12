@@ -55,7 +55,8 @@ public interface ForwardOnlySource {
      * @throws MediaException.Unsupported if {@code position} is below the watermark
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException;
+    int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, MediaException,
+            InterruptedException;
 
     /**
      * Returns whether reading up to {@code end} keeps every byte this source would hold in
@@ -111,7 +112,7 @@ public interface ForwardOnlySource {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static int readOnce(MediaSource source, long position, byte[] buffer, int offset, int length) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         if (source instanceof ForwardOnlySource forward) {
             return forward.readOnce(position, buffer, offset, length);
         }

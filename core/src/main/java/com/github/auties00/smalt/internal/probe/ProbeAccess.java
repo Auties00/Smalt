@@ -66,7 +66,8 @@ public final class ProbeAccess {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, InterruptedException {
+    public static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(options, "options");
         return probe.probe(source, options);
     }

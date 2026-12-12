@@ -254,7 +254,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @throws CaptureException.Unsupported if the share mode or format cannot be honored
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
+    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return start(new WasapiStream(Kind.CAPTURE, device, options, 0, false)).captureSession;
     }
 
@@ -268,7 +269,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @throws CaptureException.Unsupported if the share mode or format cannot be honored
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return start(new WasapiStream(Kind.PLAYBACK, device, options, 0, false)).playbackSession;
     }
 
@@ -282,7 +284,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @throws CaptureException.Unsupported if the options ask for the exclusive mode
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    static AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         if (options.shareMode() != AudioShareMode.SHARED) {
             throw new CaptureException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
@@ -305,7 +308,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * exclusive mode
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openProcessLoopback(long processId, boolean includeTree, AudioStreamOptions options) throws InterruptedException {
+    static AudioCaptureSession openProcessLoopback(long processId, boolean includeTree, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         if (options.shareMode() != AudioShareMode.SHARED) {
             throw new CaptureException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
@@ -320,7 +324,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @throws CaptureException if opening fails or times out
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    private static WasapiStream start(WasapiStream stream) throws InterruptedException {
+    private static WasapiStream start(WasapiStream stream) throws CaptureException, InterruptedException {
         stream.pump.start(stream);
         stream.pump.awaitOpen(OPEN_TIMEOUT, "the audio device " + stream.device.name(), stream::stop);
         return stream;
@@ -399,7 +403,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @throws CaptureException if a WASAPI call fails
      * @throws CaptureException.Unsupported if the share mode or format cannot be honored
      */
-    private void openEndpoint(Arena arena) {
+    private void openEndpoint(Arena arena) throws CaptureException {
         if (kind == Kind.PROCESS_LOOPBACK) {
             client = ProcessLoopback.activate(processId, includeTree, arena);
             var output = WasapiDevices.output(null).flatMap(found -> found.formats().stream().findFirst());
@@ -443,7 +447,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @param arena the arena of the stream thread
      * @throws CaptureException if a WASAPI call fails
      */
-    private void prepare(Arena arena) {
+    private void prepare(Arena arena) throws CaptureException {
         synchronized (eventLock) {
             event = Wasapi.createEvent();
         }
@@ -491,7 +495,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @param mixPointer the engine's mix format structure, or {@link MemorySegment#NULL}
      * @param defaultPeriod the engine's default period in 100-nanosecond units, or 0
      */
-    private void initializeShared(Arena arena, AudioDeviceFormat mix, MemorySegment mixPointer, long defaultPeriod) {
+    private void initializeShared(Arena arena, AudioDeviceFormat mix, MemorySegment mixPointer, long defaultPeriod)
+            throws CaptureException {
         sampleFormat = AudioSampleFormat.FLOAT32;
         var nativeFormat = mix != null && plan.sampleRate() == mix.sampleRate() && plan.channels() == mix.channels();
         var period = HNS_PER_SECOND * plan.periodFrames() / plan.sampleRate();
@@ -537,7 +542,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @param mixPointer the engine's mix format structure
      * @return whether the client was initialized
      */
-    private boolean initializeLowLatency(Arena arena, MemorySegment mixPointer) {
+    private boolean initializeLowLatency(Arena arena, MemorySegment mixPointer) throws CaptureException {
         var client3 = Com.query(client, Wasapi.IID_AUDIO_CLIENT3, arena.allocate(ADDRESS));
         if (client3.equals(MemorySegment.NULL)) {
             return false;
@@ -584,7 +589,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * or refuses the properties
      * @throws CaptureException if the call fails otherwise
      */
-    private void joinCommunications(Arena arena) {
+    private void joinCommunications(Arena arena) throws CaptureException {
         var client2 = Com.query(client, Wasapi.IID_AUDIO_CLIENT2, arena.allocate(ADDRESS));
         if (client2.equals(MemorySegment.NULL)) {
             throw new CaptureException.Unsupported("voice processing", "voice processing needs IAudioClient2, present from Windows 8");
@@ -612,7 +617,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @throws CaptureException.Unsupported if the device refuses the exclusive mode or every
      * encoding at the caller's format
      */
-    private void initializeExclusive(Arena arena, long minimumPeriod) {
+    private void initializeExclusive(Arena arena, long minimumPeriod) throws CaptureException {
         if (kind == Kind.LOOPBACK) {
             throw new CaptureException.Unsupported("exclusive loopback", "a loopback capture shares its device");
         }
@@ -657,7 +662,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      *
      * @param arena the arena of the stream thread
      */
-    private void capture(Arena arena) {
+    private void capture(Arena arena) throws CaptureException {
         var session = captureSession;
         var channels = plan.channels();
         var frameBytes = (long) channels * sampleFormat.bytes();
@@ -711,7 +716,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      *
      * @param arena the arena of the stream thread
      */
-    private void play(Arena arena) {
+    private void play(Arena arena) throws CaptureException {
         var session = playbackSession;
         var channels = plan.channels();
         var frameBytes = (long) channels * sampleFormat.bytes();

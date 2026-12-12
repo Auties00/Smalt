@@ -149,7 +149,8 @@ final class FlacTagFile implements TagFile {
      * file
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    FlacTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    FlacTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var size = source.size();
         this.source = source;
         this.limits = limits;
@@ -232,7 +233,8 @@ final class FlacTagFile implements TagFile {
      * @param bytes the whole tag
      * @param limits the resource bounds
      */
-    private static void addId3v2(List<Id3v2Tag> tags, byte[] bytes, MediaLimits limits) {
+    private static void addId3v2(List<Id3v2Tag> tags, byte[] bytes, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         try {
             tags.add(Id3v2Tag.parse(bytes, limits));
         } catch (MediaException.Malformed ignored) {
@@ -241,7 +243,7 @@ final class FlacTagFile implements TagFile {
     }
 
     @Override
-    public MediaTags read() {
+    public MediaTags read() throws MediaException.Malformed, MediaException.LimitExceeded {
         var duration = durationMicros();
         MediaTags comments = MediaTags.empty();
         for (var block : blocks) {
@@ -331,7 +333,7 @@ final class FlacTagFile implements TagFile {
     /**
      * {@return whether the {@code VORBIS_COMMENT} block holds chapters}
      */
-    private boolean commentHasChapters() {
+    private boolean commentHasChapters() throws MediaException.Malformed {
         for (var block : blocks) {
             if (block.type() == VORBIS_COMMENT) {
                 var parsed = VorbisComment.parse(block.body(), 0, block.body().length);
@@ -370,7 +372,8 @@ final class FlacTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, InterruptedException {
+    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException.CapacityExceeded,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var current = blockPictures();
         var vendor = VorbisComment.DEFAULT_VENDOR;
         var hadComment = false;
@@ -482,7 +485,7 @@ final class FlacTagFile implements TagFile {
      * {@return the pictures the Vorbis comment holds, as {@code METADATA_BLOCK_PICTURE} or legacy {@code COVERART}
      * fields}
      */
-    private List<AttachedPicture> commentPictures() {
+    private List<AttachedPicture> commentPictures() throws MediaException.Malformed {
         for (var block : blocks) {
             if (block.type() == VORBIS_COMMENT) {
                 return VorbisComment.decode(VorbisComment.parse(block.body(), 0, block.body().length).fields(), -1)
@@ -496,7 +499,7 @@ final class FlacTagFile implements TagFile {
      * {@return the pictures of the {@code PICTURE} blocks and the Vorbis comments, whose blocks a rewrite keeps
      * unchanged when the new tags hold the same pictures and the comment none}
      */
-    private List<AttachedPicture> blockPictures() {
+    private List<AttachedPicture> blockPictures() throws MediaException.Malformed {
         var pictures = new ArrayList<AttachedPicture>();
         for (var block : blocks) {
             if (block.type() == PICTURE) {
@@ -519,7 +522,8 @@ final class FlacTagFile implements TagFile {
      * @param tags the tags to write
      * @param options the write options
      */
-    private void writeTrailing(EditPlan.Builder plan, MediaTags tags, TagWriteOptions options) {
+    private void writeTrailing(EditPlan.Builder plan, MediaTags tags, TagWriteOptions options)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var preserved = ape != null && options.preserveUnknown() ? ape.decode().opaque() : List.<ApeTag.Item>of();
         var apeBytes = switch (options.apeMode()) {
             case REMOVE -> null;

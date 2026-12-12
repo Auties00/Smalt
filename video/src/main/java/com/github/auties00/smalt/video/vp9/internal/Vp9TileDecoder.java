@@ -309,7 +309,8 @@ final class Vp9TileDecoder {
      * @param tileCol the tile column
      * @throws MediaException.Malformed if the tile is corrupt
      */
-    void decodeTile(byte[] data, int offset, int size, int tileRow, int tileCol) throws Vp9Wavefront.Aborted {
+    void decodeTile(byte[] data, int offset, int size, int tileRow, int tileCol) throws MediaException.Malformed,
+            Vp9Wavefront.Aborted {
         startTile(data, offset, size, tileRow, tileCol);
         var rows = queue;
         for (var miRow = miRowStart; miRow < miRowEnd; miRow += 8) {
@@ -346,7 +347,7 @@ final class Vp9TileDecoder {
      *
      * @param rows the queue the parsing decoder fills
      */
-    void reconstructTile(Vp9ReconQueue rows) throws Vp9Wavefront.Aborted {
+    void reconstructTile(Vp9ReconQueue rows) throws MediaException.Malformed, Vp9Wavefront.Aborted {
         for (var miRow = miRowStart; miRow < miRowEnd; miRow += 8) {
             var slab = rows.awaitRow();
             reconstructRow(rows.blocks(slab), rows.blockLength(slab), rows.coefficients(slab));
@@ -367,7 +368,7 @@ final class Vp9TileDecoder {
      * @param tileCol the tile column
      * @throws MediaException.Malformed if the tile is empty or its marker bit is set
      */
-    void startTile(byte[] data, int offset, int size, int tileRow, int tileCol) {
+    void startTile(byte[] data, int offset, int size, int tileRow, int tileCol) throws MediaException.Malformed {
         this.tileCol = tileCol;
         miRowStart = fd.tileOffset(tileRow, fd.miRows, fd.log2TileRows);
         miRowEnd = fd.tileOffset(tileRow + 1, fd.miRows, fd.log2TileRows);
@@ -391,7 +392,7 @@ final class Vp9TileDecoder {
      * @param miRow the row's first unit row
      * @throws MediaException.Malformed if the tile data is corrupt
      */
-    void decodeRow(int miRow) {
+    void decodeRow(int miRow) throws MediaException.Malformed {
         for (var plane = 0; plane < 3; plane++) {
             Arrays.fill(leftContext[plane], (byte) 0);
         }
@@ -415,7 +416,7 @@ final class Vp9TileDecoder {
      * @param bsize the block size
      * @param n4x4l2 the base-2 logarithm of the block's width in 4x4 units
      */
-    private void decodePartition(int miRow, int miCol, int bsize, int n4x4l2) {
+    private void decodePartition(int miRow, int miCol, int bsize, int n4x4l2) throws MediaException.Malformed {
         var n8x8l2 = n4x4l2 - 1;
         var num8x8 = 1 << n8x8l2;
         var hbs = num8x8 >> 1;
@@ -551,7 +552,7 @@ final class Vp9TileDecoder {
      * @param bhl the base-2 logarithm of the block's height in 4x4 units, at least 1
      * @throws MediaException.Malformed if the block is invalid
      */
-    private void decodeBlock(int miRow, int miCol, int bsize, int bwl, int bhl) {
+    private void decodeBlock(int miRow, int miCol, int bsize, int bwl, int bhl) throws MediaException.Malformed {
         var less8x8 = bsize < BLOCK_8X8;
         var bw = 1 << (bwl - 1);
         var bh = 1 << (bhl - 1);
@@ -685,7 +686,7 @@ final class Vp9TileDecoder {
      * @param length the number of ints in use in {@code records}
      * @param coefficients the coefficients of the row
      */
-    private void reconstructRow(int[] records, int length, int[] coefficients) {
+    private void reconstructRow(int[] records, int length, int[] coefficients) throws MediaException.Malformed {
         var cursor = 0;
         var frame = fd.curFrame;
         for (var at = 0; at < length; at += 2) {
@@ -1309,7 +1310,7 @@ final class Vp9TileDecoder {
      * @param miCol the block's 8x8 unit column
      * @throws MediaException.Malformed if a reference has a size it cannot be predicted from
      */
-    private void buildInterPredictors(int miRow, int miCol) {
+    private void buildInterPredictors(int miRow, int miCol) throws MediaException.Malformed {
         var block = mi;
         var miX = miCol * 8;
         var miY = miRow * 8;
@@ -1423,7 +1424,8 @@ final class Vp9TileDecoder {
      * @param ref 0 for the first reference, 1 for the second, which averages
      */
     private void predictInter(Vp9Frame frame, Vp9Frame refFrame, int refFrameIndex, int plane, int bw, int bh, int x,
-                              int y, int w, int h, int miX, int miY, int kernelBase, int mv, boolean scaled, int ref) {
+                              int y, int w, int h, int miX, int miY, int kernelBase, int mv, boolean scaled, int ref)
+            throws MediaException.Malformed {
         var sx = plane == 0 ? 0 : fd.ssX;
         var sy = plane == 0 ? 0 : fd.ssY;
         var frameWidth = refFrame.cropWidths[plane];

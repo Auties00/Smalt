@@ -786,7 +786,8 @@ public final class TsDemuxer implements Demuxer {
          * @param versions receives every new mapping met, or {@code null}
          */
         Mapper(Tables tables, int programNumber, MapVersion version,
-               CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider, VersionListener versions) {
+               CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider, VersionListener versions)
+                throws MediaException {
             this.scanner = tables.scanner;
             this.tables = tables;
             this.provider = provider;
@@ -807,7 +808,8 @@ public final class TsDemuxer implements Demuxer {
          * @param offset the offset of the packet in which it started
          * @param sink the sink of the scan
          */
-        private void table(int pid, byte[] bytes, long offset, ElementaryParser.UnitSink sink) {
+        private void table(int pid, byte[] bytes, long offset, ElementaryParser.UnitSink sink)
+                throws MediaException {
             var table = bytes[0] & 0xFF;
             if (pid == 0 && table == Psi.PAT_TABLE) {
                 if (!Psi.isCurrent(bytes)) {
@@ -873,7 +875,8 @@ public final class TsDemuxer implements Demuxer {
          * @param entries its streams with their track identifiers
          * @param sink receives what the dropped parsers still held, or {@code null} at the start of the scan
          */
-        private void install(Psi.PmtSection pmt, List<Psi.StreamEntry> entries, ElementaryParser.UnitSink sink) {
+        private void install(Psi.PmtSection pmt, List<Psi.StreamEntry> entries, ElementaryParser.UnitSink sink)
+                throws MediaException {
             var kept = new HashSet<Integer>();
             var unchanged = new HashSet<Long>();
             for (var entry : entries) {
@@ -1067,7 +1070,7 @@ public final class TsDemuxer implements Demuxer {
          * @throws MediaException.Unsupported if the requested program does not exist
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        void run() throws IOException, InterruptedException {
+        void run() throws IOException, MediaException, InterruptedException {
             var end = geometry.first() + options.probeBytes();
             probeScanner = new TsScanner(source, geometry, geometry.first(), end, limits, new TsClock(0, TsClock.NONE));
             probeTables = new Tables(probeScanner);
@@ -1152,7 +1155,8 @@ public final class TsDemuxer implements Demuxer {
          * @param offset the offset of the packet in which it started
          * @param sink the sink of the scan
          */
-        private void section(int pid, byte[] section, long offset, ElementaryParser.UnitSink sink) {
+        private void section(int pid, byte[] section, long offset, ElementaryParser.UnitSink sink)
+                throws MediaException {
             if (!Psi.isCurrent(section)) {
                 return;
             }
@@ -1186,7 +1190,7 @@ public final class TsDemuxer implements Demuxer {
          * Selects the programs once their map tables are known: the requested program, every program with an
          * exposed stream once every map table was read, or the first program with an exposed stream.
          */
-        private void select() {
+        private void select() throws MediaException {
             if (!patSeen) {
                 return;
             }
@@ -1228,7 +1232,7 @@ public final class TsDemuxer implements Demuxer {
          *
          * @param tables the PSI PIDs of the scan whose parsers follow the programs
          */
-        private void chooseAll(Tables tables) {
+        private void chooseAll(Tables tables) throws MediaException {
             for (var number : pmtPids.keySet()) {
                 var pmt = pmts.get(number);
                 if (pmt != null && hasParsers(pmt)) {
@@ -1241,7 +1245,7 @@ public final class TsDemuxer implements Demuxer {
          * Selects, at the end of the probe window, the first program whose map table was read (every such program
          * when all are exposed), when the program the options ask for was not complete.
          */
-        private void selectFallback() throws IOException, InterruptedException {
+        private void selectFallback() throws IOException, MediaException, InterruptedException {
             if (options.program().isPresent()) {
                 return;
             }
@@ -1277,7 +1281,7 @@ public final class TsDemuxer implements Demuxer {
          * the first packets of its streams (a recording that starts before its tables): the read pass applies the
          * map from the start, so the parameter sets carried before the table configure the parsers.
          */
-        private void replay() throws IOException, InterruptedException {
+        private void replay() throws IOException, MediaException, InterruptedException {
             var numbers = new ArrayList<Integer>();
             for (var program : selected) {
                 numbers.add(program.number());
@@ -1324,7 +1328,7 @@ public final class TsDemuxer implements Demuxer {
          * @param number the program number
          * @param tables the PSI PIDs of the scan
          */
-        private void choose(int number, Tables tables) {
+        private void choose(int number, Tables tables) throws MediaException {
             var pmt = pmts.get(number);
             var pmtPid = pmtPids.get(number);
             var first = new MapVersion(geometry.first(), pmtPid, pmt, assign(List.of(), pmt, used));
@@ -1375,7 +1379,7 @@ public final class TsDemuxer implements Demuxer {
          * @param number the program number
          * @param from the offset where the probe window ended
          */
-        private void discover(int number, long from) throws IOException, InterruptedException {
+        private void discover(int number, long from) throws IOException, MediaException, InterruptedException {
             var size = MeasuredSource.measure(source).size();
             if (size < 0 || !ForwardOnlySource.isCheapToReach(source, size)) {
                 return;
@@ -1422,7 +1426,7 @@ public final class TsDemuxer implements Demuxer {
          * @param last the version in force at {@code low}
          * @return the first section that differs, with the offset of the packet in which it started
          */
-        private FoundMap locate(long low, long high, int number, MapVersion last) throws IOException,
+        private FoundMap locate(long low, long high, int number, MapVersion last) throws IOException, MediaException,
                 InterruptedException {
             while (high - low > geometry.packetSize()) {
                 var middle = alignedBefore(low + (high - low) / 2);
@@ -1449,7 +1453,7 @@ public final class TsDemuxer implements Demuxer {
          *
          * @param version the version, in force from its offset
          */
-        private void configureNew(MapVersion version) throws IOException, InterruptedException {
+        private void configureNew(MapVersion version) throws IOException, MediaException, InterruptedException {
             var scan = new TsScanner(source, geometry, version.offset(), version.offset() + options.probeBytes(), limits,
                     new TsClock(0, TsClock.NONE));
             var added = new ArrayList<ElementaryParser>();
@@ -1588,7 +1592,8 @@ public final class TsDemuxer implements Demuxer {
      * can move it
      * @return the section, or {@code null} when none is found within {@value #MAP_SAMPLE_BYTES} bytes
      */
-    private FoundMap mapAt(long offset, int number, int pmtPid) throws IOException, InterruptedException {
+    private FoundMap mapAt(long offset, int number, int pmtPid) throws IOException, MediaException,
+            InterruptedException {
         return map(offset, offset + MAP_SAMPLE_BYTES, number, pmtPid, false);
     }
 
@@ -1604,7 +1609,7 @@ public final class TsDemuxer implements Demuxer {
      * @return the section, or {@code null} when the range holds none
      */
     private FoundMap map(long offset, long end, int number, int pmtPid, boolean last) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var scan = new TsScanner(source, geometry, offset, end, limits, new TsClock(0, TsClock.NONE));
         var result = new FoundMap[1];
         var pid = new int[]{pmtPid};
@@ -1770,7 +1775,7 @@ public final class TsDemuxer implements Demuxer {
      * @param reference the absolute time the first timestamps are unwrapped against, or
      * {@link TsClock#NONE}
      */
-    private void restart(long position, long reference) {
+    private void restart(long position, long reference) throws MediaException {
         scanner = newScanner(position, Long.MAX_VALUE, reference);
         queue.clear();
         ended = false;
@@ -1785,7 +1790,7 @@ public final class TsDemuxer implements Demuxer {
      * {@link TsClock#NONE}
      * @return the scanner
      */
-    private TsScanner newScanner(long position, long end, long reference) {
+    private TsScanner newScanner(long position, long end, long reference) throws MediaException {
         return newScanner(position, end, reference, false);
     }
 
@@ -1799,7 +1804,7 @@ public final class TsDemuxer implements Demuxer {
      * @param search whether the parsers also emit the units before a stream's first key frame
      * @return the scanner
      */
-    private TsScanner newScanner(long position, long end, long reference, boolean search) {
+    private TsScanner newScanner(long position, long end, long reference, boolean search) throws MediaException {
         var created = new TsScanner(source, geometry, position, end, limits, new TsClock(origin, reference));
         var tables = new Tables(created);
         CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider = entry -> {
@@ -1825,7 +1830,7 @@ public final class TsDemuxer implements Demuxer {
      * @return the duration in microseconds, or {@code -1} when the size is unknown or no timestamp
      * is found
      */
-    private long measureDuration() throws IOException, InterruptedException {
+    private long measureDuration() throws IOException, MediaException, InterruptedException {
         var size = source.size();
         if (size < 0 || !ForwardOnlySource.isCheapToReach(source, size)) {
             return -1;
@@ -2045,7 +2050,8 @@ public final class TsDemuxer implements Demuxer {
      * @param probeBytes the length of the probe window
      * @return the service descriptor, or {@code null} when the window holds none for the program
      */
-    private TsDescriptors.Service readService(long probeBytes) throws IOException, InterruptedException {
+    private TsDescriptors.Service readService(long probeBytes) throws IOException, MediaException,
+            InterruptedException {
         var scan = new TsScanner(source, geometry, geometry.first(), geometry.first() + probeBytes, limits,
                 new TsClock(0, TsClock.NONE));
         var found = new TsDescriptors.Service[1];
@@ -2121,7 +2127,7 @@ public final class TsDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the input
      */
-    private Packet nextPacket() throws IOException, InterruptedException {
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         while (true) {
             var packet = queue.poll();
             if (packet != null) {
@@ -2201,7 +2207,7 @@ public final class TsDemuxer implements Demuxer {
      * @param targetTicks the target in 90 kHz ticks from the origin
      * @return the search outcome
      */
-    private Search search(long start, long targetTicks) throws IOException, InterruptedException {
+    private Search search(long start, long targetTicks) throws IOException, MediaException, InterruptedException {
         var candidates = new HashMap<Integer, Long>();
         var later = new HashMap<Integer, Long>();
         var seen = new HashSet<Integer>();

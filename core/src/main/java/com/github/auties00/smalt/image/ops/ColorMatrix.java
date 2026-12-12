@@ -206,7 +206,7 @@ final class ColorMatrix {
      * @return the coefficients
      * @throws MediaException.Unsupported if {@link CicpColor#handles} the matrix
      */
-    static ColorMatrix of(ColorInfo color) {
+    static ColorMatrix of(ColorInfo color) throws MediaException.Unsupported.Feature {
         return of(color.matrix(), color.range());
     }
 
@@ -218,7 +218,7 @@ final class ColorMatrix {
      * @return the coefficients
      * @throws MediaException.Unsupported if {@link CicpColor#handles} the matrix
      */
-    static ColorMatrix of(MatrixCoefficients matrix, ColorRange range) {
+    static ColorMatrix of(MatrixCoefficients matrix, ColorRange range) throws MediaException.Unsupported.Feature {
         var index = matrix.ordinal() * RANGES + range.ordinal();
         var built = BUILT[index];
         if (built == null) {
@@ -236,7 +236,8 @@ final class ColorMatrix {
      * @return the coefficients
      * @throws MediaException.Unsupported if {@link CicpColor#handles} the matrix
      */
-    private static ColorMatrix build(MatrixCoefficients matrix, ColorRange range) {
+    private static ColorMatrix build(MatrixCoefficients matrix, ColorRange range)
+            throws MediaException.Unsupported.Feature {
         var resolved = matrix.effective();
         var weights = LumaWeights.of(resolved);
         if (weights.isPresent()) {

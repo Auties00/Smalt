@@ -64,7 +64,7 @@ final class Wavefront {
      * @param x the column of the block
      * @throws MediaException.Malformed if a row of the batch failed
      */
-    void awaitAbove(int row, int x) {
+    void awaitAbove(int row, int x) throws MediaException.Malformed {
         if (row != firstRow && !progress.await(row - 1 - firstRow, Math.min(x + 2, width))) {
             throw new MediaException.Malformed("an earlier wavefront row of the slice segment is corrupt");
         }

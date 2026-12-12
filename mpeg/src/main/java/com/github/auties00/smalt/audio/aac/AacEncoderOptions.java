@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.aac;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.aac.internal.EncoderLayout;
 import com.github.auties00.smalt.audio.aac.internal.sbr.SbrEncoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.header.AacRates;
 
@@ -798,7 +799,7 @@ public final class AacEncoderOptions {
          * @return the options
          * @throws IllegalArgumentException if the settings do not fit HE-AAC
          */
-        private AacEncoderOptions buildHighEfficiency() {
+        private AacEncoderOptions buildHighEfficiency() throws MediaException.Malformed, MediaException.LimitExceeded {
             var coreRate = sampleRate / 2;
             if (sampleRate % 2 != 0 || AacRates.index(sampleRate) < 0 || AacRates.index(coreRate) < 0) {
                 throw new IllegalArgumentException("sampling rate " + sampleRate + " is not twice an AAC rate");

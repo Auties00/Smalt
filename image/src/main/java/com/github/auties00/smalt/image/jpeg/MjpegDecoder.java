@@ -358,7 +358,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * @return the cropped picture, or {@code picture} when the frame is not an Avid frame higher
      * than its track
      */
-    private Picture avidCrop(Picture picture, int frameHeight, byte[] data) {
+    private Picture avidCrop(Picture picture, int frameHeight, byte[] data) throws MediaException.CapacityExceeded {
         if (frameHeight <= 0 || picture.height() <= frameHeight || !avid(data)) {
             return picture;
         }
@@ -374,7 +374,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * @param end the index after the image
      * @return the picture, or {@code null}
      */
-    private Picture decodeSecondField(byte[] data, int start, int end) {
+    private Picture decodeSecondField(byte[] data, int start, int end) throws MediaException {
         try {
             return decodeField(data, start, end);
         } catch (MediaException.Malformed | MediaException.Unsupported ignored) {
@@ -390,7 +390,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * @param end the index after the image
      * @return the picture
      */
-    private Picture decodeField(byte[] data, int start, int end) {
+    private Picture decodeField(byte[] data, int start, int end) throws MediaException {
         var limits = options.limits();
         var complete = defaultTables == null ? null
                 : MotionJpegFields.withDefaultTables(data, start, end, defaultTables, limits);

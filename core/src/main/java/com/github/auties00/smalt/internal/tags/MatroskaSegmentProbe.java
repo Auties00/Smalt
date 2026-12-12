@@ -117,7 +117,7 @@ public final class MatroskaSegmentProbe {
      * @param limits the bounds of the elements
      * @return the identifiers
      */
-    private static Identifiers identifiers(byte[] info, MediaLimits limits) {
+    private static Identifiers identifiers(byte[] info, MediaLimits limits) throws MediaException.LimitExceeded {
         String segment = null;
         String previous = null;
         for (var child : Ebml.children(info, 0, info.length, limits)) {

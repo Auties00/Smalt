@@ -449,7 +449,8 @@ public final class TsDescriptors {
      * @return the descriptor, tag and length included
      * @throws MediaException.CapacityExceeded if the two strings take more than the 252 bytes the descriptor holds
      */
-    public static byte[] serviceDescriptor(int type, String provider, String name) {
+    public static byte[] serviceDescriptor(int type, String provider, String name)
+            throws MediaException.CapacityExceeded {
         var providerBytes = dvbText(provider);
         var nameBytes = dvbText(name);
         var length = 3 + providerBytes.length + nameBytes.length;
@@ -479,7 +480,8 @@ public final class TsDescriptors {
      * @return the whole section, its {@code CRC_32} included
      * @throws MediaException.CapacityExceeded if the section exceeds the 1021 bytes a section length allows
      */
-    public static byte[] sdt(int transportStreamId, int originalNetworkId, int[] services, byte[][] descriptors) {
+    public static byte[] sdt(int transportStreamId, int originalNetworkId, int[] services, byte[][] descriptors)
+            throws MediaException.CapacityExceeded {
         var body = new ByteWriter(64);
         body.u16be(transportStreamId);
         body.u8(0xC1);
@@ -509,7 +511,8 @@ public final class TsDescriptors {
      * @return the rebuilt section, its {@code CRC_32} included
      * @throws MediaException.CapacityExceeded if the strings outgrow the descriptor or the section its length field
      */
-    public static byte[] rebuildSdt(byte[] section, int serviceId, int type, String provider, String name) {
+    public static byte[] rebuildSdt(byte[] section, int serviceId, int type, String provider, String name)
+            throws MediaException.CapacityExceeded {
         var end = section.length - 4;
         var out = new ByteWriter(section.length + 256);
         out.bytes(section, 3, 8);
@@ -555,7 +558,8 @@ public final class TsDescriptors {
      * @param name the new name
      * @return the new loop
      */
-    private static byte[] replaceService(byte[] descriptors, int type, String provider, String name) {
+    private static byte[] replaceService(byte[] descriptors, int type, String provider, String name)
+            throws MediaException.CapacityExceeded {
         var out = new ByteWriter(descriptors.length + 64);
         var replaced = false;
         var position = 0;
@@ -589,7 +593,7 @@ public final class TsDescriptors {
      * @return the whole section
      * @throws MediaException.CapacityExceeded if the section exceeds the 1021 bytes a section length allows
      */
-    private static byte[] section(int table, byte[] body) {
+    private static byte[] section(int table, byte[] body) throws MediaException.CapacityExceeded {
         var length = body.length + 4;
         if (length > MAX_SDT_SECTION_LENGTH) {
             throw new MediaException.CapacityExceeded("a service description section of " + length

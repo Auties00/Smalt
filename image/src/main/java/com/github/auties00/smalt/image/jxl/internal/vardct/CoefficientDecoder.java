@@ -72,7 +72,8 @@ public final class CoefficientDecoder {
      */
     public static void decode(JxlBitReader br, HfPass pass, int numPresets, LfGlobalVarDct globals, int[] blocks,
                               int blockStride, int left, int top, int width, int height, int[] hshift, int[] vshift,
-                              int[][] lfQuant, int[] lfStride, int shift, int[][] coeff, int[] coeffStride) {
+                              int[][] lfQuant, int[] lfStride, int shift, int[][] coeff, int[] coeffStride)
+            throws MediaException.Malformed {
         var decoder = pass.decoder().copy();
         var qfThresholds = globals.qfThresholds();
         var lfThresholds = globals.lfThresholds();

@@ -126,7 +126,8 @@ final class BrotliDictionary {
      * @param transform the transform index
      * @return the number of bytes written
      */
-    static int transform(byte[] destination, int offset, byte[] dictionary, int wordOffset, int wordLength, int transform) {
+    static int transform(byte[] destination, int offset, byte[] dictionary, int wordOffset, int wordLength, int transform)
+            throws MediaException.Malformed {
         var out = offset;
         var prefix = TRANSFORMS.charAt(transform * 3) - 32;
         var type = TRANSFORMS.charAt(transform * 3 + 1) - 32;

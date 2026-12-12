@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -161,7 +162,7 @@ final class VideoColor {
      * @param picture the decoded picture
      * @return the converted picture, which is {@code picture} itself when nothing changes
      */
-    Picture apply(Picture picture) {
+    Picture apply(Picture picture) throws MediaException {
         var rgba = picture instanceof RgbaPicture || picture instanceof Rgba16Picture || picture instanceof ChannelPicture;
         if (rgba && keepsRgba()) {
             return picture;
@@ -195,7 +196,7 @@ final class VideoColor {
      * @param output the target color
      * @return the transform
      */
-    private ColorTransform transform(ColorInfo source, ColorInfo output) {
+    private ColorTransform transform(ColorInfo source, ColorInfo output) throws MediaException {
         if (transform == null || !source.equals(transformSource)) {
             transform = ColorTransform.create(ColorProfile.of(source), ColorProfile.of(output), conversion);
             transformSource = source;

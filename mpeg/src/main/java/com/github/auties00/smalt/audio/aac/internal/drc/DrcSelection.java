@@ -266,7 +266,7 @@ final class DrcSelection {
      * @param loudnessInfoSet the loudness information
      * @throws MediaException.Malformed if the metadata admits no selection
      */
-    void process(UniDrcConfig config, LoudnessInfoSet loudnessInfoSet) {
+    void process(UniDrcConfig config, LoudnessInfoSet loudnessInfoSet) throws MediaException.Malformed {
         this.config = config;
         this.loudnessInfoSet = loudnessInfoSet;
         if (params.baseChannelCount != config.channelLayout.baseChannelCount) {
@@ -343,7 +343,7 @@ final class DrcSelection {
                 ? config.uniDrcConfigExt.loudEqInstructions[loudEqInstructionsIndexSelected].loudEqSetId : 0;
     }
 
-    private void mapTargetConfigRequestToDownmixId() {
+    private void mapTargetConfigRequestToDownmixId() throws MediaException.Malformed {
         var targetChannelCountPrelim = params.baseChannelCount;
         params.numDownmixIdRequests = 0;
         switch (params.targetConfigRequestType) {
@@ -409,7 +409,7 @@ final class DrcSelection {
         return id >= 0 && id < table.length ? table[id] : 0;
     }
 
-    private static void validateDrcFeatureRequest(Params params) {
+    private static void validateDrcFeatureRequest(Params params) throws MediaException.Malformed {
         for (var i = 0; i < params.numDrcFeatureRequests; i++) {
             switch (params.drcFeatureRequestType[i]) {
                 case MATCH_EFFECT_TYPE -> {
@@ -427,7 +427,7 @@ final class DrcSelection {
         }
     }
 
-    private DrcInstructionsUniDrc findDrcInstructionsUniDrcForId(int drcSetId) {
+    private DrcInstructionsUniDrc findDrcInstructionsUniDrcForId(int drcSetId) throws MediaException.Malformed {
         for (var i = 0; i < config.drcInstructionsUniDrcCount; i++) {
             if (config.drcInstructionsUniDrc[i].drcSetId == drcSetId) {
                 return config.drcInstructionsUniDrc[i];
@@ -436,7 +436,7 @@ final class DrcSelection {
         throw new MediaException.Malformed("MPEG-D DRC set " + drcSetId + " is not defined");
     }
 
-    private EqInstructions findEqInstructionsForId(int eqSetId) {
+    private EqInstructions findEqInstructionsForId(int eqSetId) throws MediaException.Malformed {
         for (var i = 0; i < config.uniDrcConfigExt.eqInstructionsCount; i++) {
             if (config.uniDrcConfigExt.eqInstructions[i].eqSetId == eqSetId) {
                 return config.uniDrcConfigExt.eqInstructions[i];
@@ -445,7 +445,7 @@ final class DrcSelection {
         throw new MediaException.Malformed("MPEG-D DRC equalizer set " + eqSetId + " is not defined");
     }
 
-    private DownmixInstructions findDownmixForId(int downmixId) {
+    private DownmixInstructions findDownmixForId(int downmixId) throws MediaException.Malformed {
         for (var i = 0; i < config.downmixInstructionsCount; i++) {
             if (config.downmixInstructions[i].downmixId == downmixId) {
                 return config.downmixInstructions[i];
@@ -458,7 +458,7 @@ final class DrcSelection {
      * {@return the index of the loudness equalizer instructions of an identifier, or -1 for 0}
      * ({@code findLoudEqInstructionsIndexForId})
      */
-    static int findLoudEqInstructionsIndexForId(UniDrcConfig config, int loudEqSetId) {
+    static int findLoudEqInstructionsIndexForId(UniDrcConfig config, int loudEqSetId) throws MediaException.Malformed {
         if (loudEqSetId <= 0) {
             return -1;
         }
@@ -470,7 +470,7 @@ final class DrcSelection {
         throw new MediaException.Malformed("MPEG-D DRC loudness equalizer " + loudEqSetId + " is not defined");
     }
 
-    private static int mapRequestedEffectToBitIndex(int effectTypeRequested) {
+    private static int mapRequestedEffectToBitIndex(int effectTypeRequested) throws MediaException.Malformed {
         return switch (effectTypeRequested) {
             case EFFECT_TYPE_REQUESTED_NONE -> EFFECT_BIT_NONE;
             case EFFECT_TYPE_REQUESTED_NIGHT -> EFFECT_BIT_NIGHT;
@@ -486,7 +486,7 @@ final class DrcSelection {
         };
     }
 
-    private void getFadingDrcSet() {
+    private void getFadingDrcSet() throws MediaException.Malformed {
         subDrc[2] = -1;
         if (params.albumMode == 0) {
             for (var n = 0; n < config.drcInstructionsUniDrcCount; n++) {
@@ -524,7 +524,7 @@ final class DrcSelection {
         }
     }
 
-    private void getSelectedDrcSet(int drcSetIdSelected) {
+    private void getSelectedDrcSet(int drcSetIdSelected) throws MediaException.Malformed {
         var n = 0;
         for (; n < config.drcInstructionsCountPlus; n++) {
             if (config.drcInstructionsUniDrc[n].drcSetId == drcSetIdSelected) {
@@ -538,7 +538,7 @@ final class DrcSelection {
         subDrc[0] = n;
     }
 
-    private void getDependentDrcSet() {
+    private void getDependentDrcSet() throws MediaException.Malformed {
         var instructions = config.drcInstructionsUniDrc[drcInstructionsIndexSelected];
         if (instructions.dependsOnDrcSetPresent == 1) {
             var n = 0;
@@ -556,7 +556,8 @@ final class DrcSelection {
         }
     }
 
-    private DrcInstructionsUniDrc getDrcInstructionsDependent(DrcInstructionsUniDrc instructions) {
+    private DrcInstructionsUniDrc getDrcInstructionsDependent(DrcInstructionsUniDrc instructions)
+            throws MediaException.Malformed {
         for (var j = 0; j < config.drcInstructionsUniDrcCount; j++) {
             var dependent = config.drcInstructionsUniDrc[j];
             if (dependent.drcSetId == instructions.dependsOnDrcSet) {
@@ -569,7 +570,7 @@ final class DrcSelection {
         throw new MediaException.Malformed("MPEG-D DRC set depends on an undefined set");
     }
 
-    private void getSelectedEqSet(int eqSetIdSelected) {
+    private void getSelectedEqSet(int eqSetIdSelected) throws MediaException.Malformed {
         eqInstructionsIndexSelected = -1;
         if (eqSetIdSelected > 0) {
             var ext = config.uniDrcConfigExt;
@@ -587,7 +588,7 @@ final class DrcSelection {
         }
     }
 
-    private void getDependentEqSet() {
+    private void getDependentEqSet() throws MediaException.Malformed {
         if (eqInstructionsIndexSelected >= 0) {
             var ext = config.uniDrcConfigExt;
             var eq = ext.eqInstructions[eqInstructionsIndexSelected];
@@ -606,7 +607,7 @@ final class DrcSelection {
         }
     }
 
-    private void getSelectedLoudEqSet(int loudEqSetIdSelected) {
+    private void getSelectedLoudEqSet(int loudEqSetIdSelected) throws MediaException.Malformed {
         loudEqInstructionsIndexSelected = -1;
         if (loudEqSetIdSelected > 0) {
             var ext = config.uniDrcConfigExt;
@@ -734,7 +735,7 @@ final class DrcSelection {
         return -1;
     }
 
-    private int matchEffectTypeAttempt(int effectTypeRequested, int count) {
+    private int matchEffectTypeAttempt(int effectTypeRequested, int count) throws MediaException.Malformed {
         var effectBitIndex = mapRequestedEffectToBitIndex(effectTypeRequested);
         if (effectBitIndex == EFFECT_BIT_NONE) {
             return selectDrcsWithoutCompressionEffects(count);
@@ -759,7 +760,8 @@ final class DrcSelection {
         return -1;
     }
 
-    private int matchEffectTypes(int totalCount, int desiredCount, int[] effectTypeRequested, int count) {
+    private int matchEffectTypes(int totalCount, int desiredCount, int[] effectTypeRequested, int count)
+            throws MediaException.Malformed {
         var matchFound = false;
         var desiredFound = false;
         var k = 0;
@@ -786,7 +788,7 @@ final class DrcSelection {
     }
 
     private int matchDynamicRange(int measurementType, int requestedIsRange, float requested, float minRequested,
-                                  float maxRequested, int count) {
+                                  float maxRequested, int count) throws MediaException.Malformed {
         var deviationMin = 1000.0f;
         var k = 0;
         for (var i = 0; i < count; i++) {
@@ -819,7 +821,7 @@ final class DrcSelection {
         return count;
     }
 
-    private int matchDrcCharacteristicAttempt(int drcCharacteristicRequest, int count) {
+    private int matchDrcCharacteristicAttempt(int drcCharacteristicRequest, int count) throws MediaException.Malformed {
         if (drcCharacteristicRequest < 1) {
             throw new MediaException.Malformed("MPEG-D DRC characteristic request is invalid");
         }
@@ -888,7 +890,7 @@ final class DrcSelection {
         return n > 0 ? n : -1;
     }
 
-    private int matchDrcCharacteristic(int drcCharacteristicRequested, int count) {
+    private int matchDrcCharacteristic(int drcCharacteristicRequested, int count) throws MediaException.Malformed {
         if (drcCharacteristicRequested < 1 || drcCharacteristicRequested > DRC_CHARACTERISTIC_ORDER_DEFAULT.length) {
             throw new MediaException.Malformed("MPEG-D DRC characteristic request is invalid");
         }
@@ -910,7 +912,7 @@ final class DrcSelection {
         return (float) StrictMath.pow(2.0f, COMPLEXITY_LEVEL_SUPPORTED_TOTAL);
     }
 
-    private void manageDrcComplexity() {
+    private void manageDrcComplexity() throws MediaException.Malformed {
         var coefficients = DrcParser.selectDrcCoefficients(config, LOCATION_SELECTED);
         var supported = complexitySupportedTotal();
         for (var i = 0; i < config.drcInstructionsUniDrcCount; i++) {
@@ -982,7 +984,7 @@ final class DrcSelection {
         return count;
     }
 
-    private void manageEqComplexity() {
+    private void manageEqComplexity() throws MediaException.Malformed {
         var supported = complexitySupportedTotal();
         var ext = config.uniDrcConfigExt;
         for (var n = 0; n < ext.eqInstructionsCount; n++) {
@@ -1016,7 +1018,7 @@ final class DrcSelection {
         return complexity;
     }
 
-    private boolean manageComplexity() {
+    private boolean manageComplexity() throws MediaException.Malformed {
         var coefficients = DrcParser.selectDrcCoefficients(config, LOCATION_SELECTED);
         var supported = complexitySupportedTotal();
         var freqNorm = config.sampleRate / 48000.0f;
@@ -1123,14 +1125,14 @@ final class DrcSelection {
         }
     }
 
-    private Candidate candidate(int k) {
+    private Candidate candidate(int k) throws MediaException.Malformed {
         if (k >= CANDIDATE_CAPACITY) {
             throw new MediaException.Malformed("MPEG-D DRC has too many selection candidates");
         }
         return candidates[k];
     }
 
-    private int drcSetPreselection(boolean restrictToDrcWithAlbumLoudness) {
+    private int drcSetPreselection(boolean restrictToDrcWithAlbumLoudness) throws MediaException.Malformed {
         var outputPeakLevelMax = params.outputPeakLevelMax;
         var loudnessDeviationMax = params.loudnessDeviationMax;
         var outputPeakLevelMin = 1000.0f;
@@ -1340,14 +1342,14 @@ final class DrcSelection {
         return count;
     }
 
-    private Candidate step2(int n) {
+    private Candidate step2(int n) throws MediaException.Malformed {
         if (n >= CANDIDATE_CAPACITY) {
             throw new MediaException.Malformed("MPEG-D DRC has too many selection candidates");
         }
         return candidatesStep2[n];
     }
 
-    private int drcSetFinalSelection(int count) {
+    private int drcSetFinalSelection(int count) throws MediaException.Malformed {
         if (count <= 0) {
             throw new MediaException.Malformed("MPEG-D DRC has no selection candidate");
         }
@@ -1494,7 +1496,7 @@ final class DrcSelection {
                 && instructions.drcSetTargetLoudnessValueLower < params.targetLoudness;
     }
 
-    private int minimizeTargetLoudnessUpper(int step2Count) {
+    private int minimizeTargetLoudnessUpper(int step2Count) throws MediaException.Malformed {
         var upperMin = 100;
         var k = 0;
         for (var i = 0; i < step2Count; i++) {
@@ -1513,7 +1515,7 @@ final class DrcSelection {
         return k;
     }
 
-    private int[] selectDrcSet() {
+    private int[] selectDrcSet() throws MediaException.Malformed {
         var restrictToDrcWithAlbumLoudness = params.albumMode == 1;
         var count = 0;
         while (count == 0) {
@@ -1723,7 +1725,7 @@ final class DrcSelection {
     }
 
     private float getLoudnessPeakToAverageValue(DrcInstructionsUniDrc instructions, int downmixIdRequested,
-                                                int measurementType) {
+                                                int measurementType) throws MediaException.Malformed {
         var drcSetId = Math.max(0, instructions.drcSetId);
         var value = Float.NaN;
         if (params.albumMode == 1) {
@@ -1745,7 +1747,8 @@ final class DrcSelection {
         return value;
     }
 
-    private static float extractLoudnessPeakToAverageValue(LoudnessInfo info, int measurementType, float previous) {
+    private static float extractLoudnessPeakToAverageValue(LoudnessInfo info, int measurementType, float previous)
+            throws MediaException.Malformed {
         int[] systemBonusProgramLoudness = {0, 0, 1, 0, 0, 0, 0, 2, 3, 4, 0, 0};
         int[] systemBonusPeakLoudness = {0, 7, 0, 0, 0, 0, 6, 5, 4, 3, 2, 1};
         var programLoudnessPresent = false;
@@ -1903,7 +1906,7 @@ final class DrcSelection {
         return Float.isNaN(next) ? previous : next;
     }
 
-    private void initLoudnessControl(int downmixIdRequested, int drcSetIdRequested) {
+    private void initLoudnessControl(int downmixIdRequested, int drcSetIdRequested) throws MediaException.Malformed {
         var k = 0;
         if (drcSetIdRequested < 0) {
             for (k = 0; k < noCompressionEqCount; k++) {

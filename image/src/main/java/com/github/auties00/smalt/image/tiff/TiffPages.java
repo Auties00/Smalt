@@ -240,7 +240,7 @@ public final class TiffPages implements PageReader {
      * @param index the page index
      * @return the decoded image
      */
-    private DecodedImage decode(int index) throws IOException, InterruptedException {
+    private DecodedImage decode(int index) throws IOException, MediaException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             var directory = file.pages().get(index);
             var full = pageDecoder(directory);
@@ -302,7 +302,7 @@ public final class TiffPages implements PageReader {
      * @return the masked image, or {@code image} itself when no decodable mask applies
      */
     private DecodedImage masked(int index, DecodedImage image, Region area, int width, int height) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var mask = maskOf(index);
         if (mask == null) {
             return image;
@@ -332,7 +332,7 @@ public final class TiffPages implements PageReader {
      * @param index the page index
      * @return {@code true} when the page has a mask whose layout decodes
      */
-    private boolean hasMask(int index) throws IOException, InterruptedException {
+    private boolean hasMask(int index) throws IOException, MediaException.LimitExceeded, InterruptedException {
         var mask = maskOf(index);
         if (mask == null) {
             return false;
@@ -354,7 +354,7 @@ public final class TiffPages implements PageReader {
      * @return the directory of the mask, or {@code null} when the page is a mask, is reduced-resolution
      * or has none
      */
-    private TiffDirectory maskOf(int index) throws IOException, InterruptedException {
+    private TiffDirectory maskOf(int index) throws IOException, MediaException.LimitExceeded, InterruptedException {
         var directory = file.pages().get(index);
         if (photometric(directory) == MASK_PHOTOMETRIC || (subfileType(directory) & REDUCED_RESOLUTION) != 0) {
             return null;
@@ -449,7 +449,7 @@ public final class TiffPages implements PageReader {
      */
     private DecodedImage image(TiffDirectory directory, TiffPageDecoder decoder, TiffPageDecoder page,
                                Optional<byte[]> icc, Optional<byte[]> exif, Region area) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var orientation = page.orientation();
         var left = area.x();
         var top = area.y();
@@ -496,7 +496,8 @@ public final class TiffPages implements PageReader {
      * @param directory the image file directory to decode
      * @return the decoder
      */
-    private TiffPageDecoder pageDecoder(TiffDirectory directory) throws IOException, InterruptedException {
+    private TiffPageDecoder pageDecoder(TiffDirectory directory) throws IOException, MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         return keepsChannels() || namedInks(directory) ? TiffPageDecoder.ofChannels(directory)
                 : TiffPageDecoder.of(directory);
     }
@@ -523,7 +524,8 @@ public final class TiffPages implements PageReader {
      * @throws MediaException.Unsupported if the page has no such profile, or the profile does not convert
      * to sRGB
      */
-    private static DecodedImage inksToSrgb(DecodedImage image, int inks, boolean highBitDepth) {
+    private static DecodedImage inksToSrgb(DecodedImage image, int inks, boolean highBitDepth)
+            throws MediaException {
         if (image.colorProfile().isEmpty()) {
             throw new MediaException.Unsupported.Feature("tiff ink set", "the TIFF separated image of " + inks
                     + " inks has no embedded ICC profile with " + inks + " channels to convert it through");
@@ -559,7 +561,7 @@ public final class TiffPages implements PageReader {
      * the image has alpha
      */
     private static RgbaPicture cmykToSrgb(TiffDirectory directory, Optional<byte[]> icc, Region area)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         if (icc.isEmpty()) {
             return null;
         }
@@ -604,7 +606,8 @@ public final class TiffPages implements PageReader {
      * @param height the page height
      * @return the levels; damaged sub-directories are skipped
      */
-    private List<Level> levels(int index, int width, int height) throws IOException, InterruptedException {
+    private List<Level> levels(int index, int width, int height) throws IOException, MediaException.LimitExceeded,
+            InterruptedException {
         var candidates = new ArrayList<TiffDirectory>();
         var directory = file.pages().get(index);
         long[] subDirectories;

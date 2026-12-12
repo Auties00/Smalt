@@ -179,7 +179,7 @@ public final class PacketQueue {
      * @throws CaptureException the failure of {@link #fail(Throwable)}, once, after the queued frames
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    public Packet take() throws InterruptedException {
+    public Packet take() throws CaptureException, InterruptedException {
         lock.lockInterruptibly();
         try {
             while (true) {

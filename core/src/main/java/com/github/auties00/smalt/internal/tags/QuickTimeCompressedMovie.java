@@ -55,7 +55,8 @@ public final class QuickTimeCompressedMovie {
      * @throws MediaException.Unsupported if the movie is compressed with another algorithm than zlib
      * @throws MediaException.LimitExceeded if the uncompressed movie exceeds the byte limit
      */
-    public static byte[] inflate(BoxCursor cmov, MediaLimits limits) {
+    public static byte[] inflate(BoxCursor cmov, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var algorithm = -1;
         BoxCursor data = null;
         while (cmov.hasBox()) {
@@ -116,7 +117,7 @@ public final class QuickTimeCompressedMovie {
      * @return the payload of the {@code cmov} atom, or {@code null} when the movie is not compressed
      * @throws MediaException.Malformed if the first child is damaged
      */
-    public static BoxCursor find(BoxCursor moov) {
+    public static BoxCursor find(BoxCursor moov) throws MediaException.Malformed {
         var cursor = moov.duplicate();
         if (!cursor.hasBox()) {
             return null;

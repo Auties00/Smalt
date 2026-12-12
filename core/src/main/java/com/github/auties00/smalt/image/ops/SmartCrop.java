@@ -1,6 +1,7 @@
 /* Ports smartcrop.js 2.0.5 (smartcrop.js). Copyright Jonas Wagner; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 
@@ -115,7 +116,8 @@ final class SmartCrop {
      * @param strategy how to choose the region
      * @return the region
      */
-    static Region find(Picture picture, int aspectWidth, int aspectHeight, SmartCropStrategy strategy) {
+    static Region find(Picture picture, int aspectWidth, int aspectHeight, SmartCropStrategy strategy)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         var width = picture.width();
         var height = picture.height();
         var scale = Math.min((double) width / aspectWidth, (double) height / aspectHeight);
@@ -129,7 +131,13 @@ final class SmartCrop {
         var prescale = Math.min((double) ANALYSIS_SIDE / Math.min(width, height), 1);
         var analysisWidth = Math.max(1, (int) (width * prescale));
         var analysisHeight = Math.max(1, (int) (height * prescale));
-        var reduced = ImageOps.resize(ImageOps.toEightBit(picture), analysisWidth, analysisHeight, ResizeFilter.BILINEAR);
+        Picture reduced;
+        try {
+            reduced = ImageOps.resize(ImageOps.toEightBit(picture), analysisWidth, analysisHeight,
+                    ResizeFilter.BILINEAR);
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("the analysis picture is no larger than the input", exception);
+        }
         var rgba = ImageOps.toRgba(reduced);
         var pixels = tight(rgba);
         var analysisCropWidth = Math.max(1, (int) (cropWidth * prescale));

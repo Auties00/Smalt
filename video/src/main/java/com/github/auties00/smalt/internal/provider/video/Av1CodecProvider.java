@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.video;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.spi.VideoCodecProvider;
 import com.github.auties00.smalt.track.Codec;
@@ -68,7 +69,7 @@ public final class Av1CodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) {
+    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         return new Av1Decoder(track, Av1DecoderOptions.builder()
                 .limits(options.limits())
                 .threads(options.threads())
@@ -92,7 +93,7 @@ public final class Av1CodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) {
+    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) throws MediaException.LimitExceeded {
         Av1EncoderOptions.Builder builder;
         if (options.realtime()) {
             builder = Av1EncoderOptions.forRealtime().toBuilder().bitrate(options.bitrate());

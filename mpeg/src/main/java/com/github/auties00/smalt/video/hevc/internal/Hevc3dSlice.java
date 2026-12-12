@@ -272,7 +272,7 @@ public final class Hevc3dSlice {
      * @param bitDepth {@code BitDepthY}
      * @throws MediaException.Malformed if a parameter is out of range
      */
-    void parseCameraParameters(H264BitReader reader, HevcVps vps, int bitDepth) {
+    void parseCameraParameters(H264BitReader reader, HevcVps vps, int bitDepth) throws MediaException.Malformed {
         if (viewIdx >= 256) {
             return;
         }

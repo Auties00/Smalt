@@ -1072,7 +1072,7 @@ public final class Vp9RtEncoder {
      * @throws MediaException.LimitExceeded if the frame size exceeds {@code limits}
      */
     public Vp9RtEncoder(int width, int height, int temporalLayers, int tileColumnsLog2, int threads,
-                        MediaLimits limits) {
+                        MediaLimits limits) throws MediaException.LimitExceeded {
         this(width, height, 1, 1, 8, temporalLayers, tileColumnsLog2, threads, limits);
     }
 
@@ -1095,7 +1095,7 @@ public final class Vp9RtEncoder {
      * @throws MediaException.LimitExceeded if the frame size exceeds {@code limits}
      */
     public Vp9RtEncoder(int width, int height, int ssX, int ssY, int bitDepth, int temporalLayers,
-                        int tileColumnsLog2, int threads, MediaLimits limits) {
+                        int tileColumnsLog2, int threads, MediaLimits limits) throws MediaException.LimitExceeded {
         this(width, height, ssX, ssY, bitDepth, temporalLayers, tileColumnsLog2, 0, threads, limits);
     }
 
@@ -1119,8 +1119,9 @@ public final class Vp9RtEncoder {
      * @throws MediaException.LimitExceeded if the frame size exceeds {@code limits}
      */
     public Vp9RtEncoder(int width, int height, int ssX, int ssY, int bitDepth, int temporalLayers,
-                        int tileColumnsLog2, int tileRowsLog2, int threads, MediaLimits limits) {
-        LimitChecks.checkPicture(limits, width, height);
+                        int tileColumnsLog2, int tileRowsLog2, int threads, MediaLimits limits)
+            throws MediaException.LimitExceeded {
+        LimitChecks.checkPictureLimits(limits, width, height);
         this.width = width;
         this.height = height;
         this.ssX = ssX;

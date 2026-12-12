@@ -92,7 +92,8 @@ final class PngChunkWriter {
      * @param interlaced whether the image data is Adam7 interlaced
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void header(int width, int height, int bitDepth, int colorType, boolean interlaced) {
+    void header(int width, int height, int bitDepth, int colorType, boolean interlaced)
+            throws MediaException.CapacityExceeded {
         var ihdr = new byte[13];
         ByteArrays.put32be(ihdr, 0, width);
         ByteArrays.put32be(ihdr, 4, height);
@@ -115,7 +116,8 @@ final class PngChunkWriter {
      * @param chromaticities the values of a {@code cHRM} chunk, or {@code null} for none
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void colorSpace(ColorProfile profile, RenderingIntent srgbIntent, Double gamma, PngChromaticities chromaticities) {
+    void colorSpace(ColorProfile profile, RenderingIntent srgbIntent, Double gamma, PngChromaticities chromaticities)
+            throws MediaException.CapacityExceeded {
         if (profile != null && profile.isHighDynamicRange()) {
             var color = profile.colorInfo().orElseThrow();
             var cicp = new byte[]{(byte) color.primaries().code(), (byte) color.transfer().code(), 0, 1};
@@ -188,7 +190,7 @@ final class PngChunkWriter {
      * @param bits the significant bits of each channel the chunk holds for the color type
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void significantBits(byte[] bits) {
+    void significantBits(byte[] bits) throws MediaException.CapacityExceeded {
         chunk(PngChunks.SBIT, bits, 0, bits.length);
     }
 
@@ -198,7 +200,7 @@ final class PngChunkWriter {
      * @param density the pixel density, representable as {@link #physicalTerms(PixelDensity)} requires
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void physicalDimensions(PixelDensity density) {
+    void physicalDimensions(PixelDensity density) throws MediaException.CapacityExceeded {
         var terms = physicalTerms(density);
         var phys = new byte[9];
         ByteArrays.put32be(phys, 0, (int) terms[0]);
@@ -230,7 +232,7 @@ final class PngChunkWriter {
      * @param palette the ordered palette
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void palette(PngPalette palette) {
+    void palette(PngPalette palette) throws MediaException.CapacityExceeded {
         var plte = new byte[palette.size() * 3];
         for (var i = 0; i < palette.size(); i++) {
             var color = palette.color(i);
@@ -255,7 +257,7 @@ final class PngChunkWriter {
      * the image's bit depth
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void transparencyKey(int[] key) {
+    void transparencyKey(int[] key) throws MediaException.CapacityExceeded {
         var trns = new byte[key.length * 2];
         for (var i = 0; i < key.length; i++) {
             ByteArrays.put16be(trns, i * 2, key[i]);
@@ -272,7 +274,7 @@ final class PngChunkWriter {
      * @param length the number of data bytes
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void chunk(int type, byte[] data, int offset, int length) {
+    void chunk(int type, byte[] data, int offset, int length) throws MediaException.CapacityExceeded {
         chunk(type, -1, data, offset, length);
     }
 
@@ -287,7 +289,7 @@ final class PngChunkWriter {
      * @param length the number of data bytes
      * @throws MediaException.CapacityExceeded if the datastream would exceed the size limit
      */
-    void chunk(int type, int sequence, byte[] data, int offset, int length) {
+    void chunk(int type, int sequence, byte[] data, int offset, int length) throws MediaException.CapacityExceeded {
         var prefix = sequence >= 0 ? 4 : 0;
         var start = out.size();
         if (start + 12L + prefix + length > maxSize) {
@@ -314,7 +316,7 @@ final class PngChunkWriter {
      * @return the sequence number after the last chunk, or -1 for {@code IDAT}
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    int data(int type, byte[] data, int sequence, int chunkSize) {
+    int data(int type, byte[] data, int sequence, int chunkSize) throws MediaException.CapacityExceeded {
         var offset = 0;
         do {
             var length = Math.min(chunkSize, data.length - offset);
@@ -335,7 +337,7 @@ final class PngChunkWriter {
      * @param xmp the XMP packet in UTF-8, or {@code null} for none
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void metadata(byte[] exif, byte[] xmp) {
+    void metadata(byte[] exif, byte[] xmp) throws MediaException.CapacityExceeded {
         if (exif != null) {
             chunk(PngChunks.EXIF, exif, 0, exif.length);
         }
@@ -354,7 +356,7 @@ final class PngChunkWriter {
      *
      * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
      */
-    void end() {
+    void end() throws MediaException.CapacityExceeded {
         chunk(PngChunks.IEND, new byte[0], 0, 0);
     }
 

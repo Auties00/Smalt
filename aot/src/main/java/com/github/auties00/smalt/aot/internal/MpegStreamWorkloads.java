@@ -6,6 +6,7 @@ import com.github.auties00.smalt.aot.TrainingWorkload;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.aac.AacDecoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -71,7 +72,7 @@ final class MpegStreamWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload usacDecode() {
+    private static TrainingWorkload usacDecode() throws MediaException {
         var rounds = new ArrayList<TrainingRound>();
         for (var name : USAC_STREAMS) {
             var stream = usac(name);
@@ -160,7 +161,7 @@ final class MpegStreamWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264SeparatePlanes() {
+    private static TrainingWorkload h264SeparatePlanes() throws MediaException {
         var rounds = new ArrayList<TrainingRound>();
         for (var name : H264_SEPARATE_PLANE_STREAMS) {
             var stream = TrainingStreams.h264("h264/" + name + ".264");

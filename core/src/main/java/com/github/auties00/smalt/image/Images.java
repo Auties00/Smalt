@@ -603,7 +603,8 @@ public final class Images {
      *                                    decodes the recognized one
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static ImageCodecProvider provider(MediaSource source) throws IOException, InterruptedException {
+    private static ImageCodecProvider provider(MediaSource source) throws IOException,
+            MediaException.Unsupported.Feature, MediaException.Unsupported.MissingProvider, InterruptedException {
         return decoderOf(format(source));
     }
 
@@ -616,7 +617,8 @@ public final class Images {
      * @throws MediaException.Unsupported if the bytes match no known image format
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static ImageFormat format(MediaSource source) throws IOException, InterruptedException {
+    private static ImageFormat format(MediaSource source) throws IOException, MediaException.Unsupported.Feature,
+            InterruptedException {
         return detect(source).orElseThrow(() ->
                 new MediaException.Unsupported.Feature("unknown image", "the input is not a recognized image format"));
     }
@@ -628,7 +630,7 @@ public final class Images {
      * @return the first provider whose {@link ImageCodecProvider#decodes(ImageFormat)} accepts {@code format}
      * @throws MediaException.Unsupported if no provider decodes the format
      */
-    private static ImageCodecProvider decoderOf(ImageFormat format) {
+    private static ImageCodecProvider decoderOf(ImageFormat format) throws MediaException.Unsupported.MissingProvider {
         var provider = decoder(format);
         if (provider == null) {
             throw Artifacts.missingProvider(format, "decodable", Artifacts.imageDecoderOf(format));
@@ -647,7 +649,8 @@ public final class Images {
      * @return the decoded image
      */
     private static DecodedImage decode(ImageCodecProvider provider, ImageFormat format, MediaSource source,
-                                       ImageDecoderOptions options) throws IOException, InterruptedException {
+                                       ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         if (options.region().isEmpty() || provider.decodesRegions(format)) {
             return provider.decode(source, options);
         }
@@ -764,7 +767,7 @@ public final class Images {
         }
 
         @Override
-        public ImageInfo probe(int index) throws IOException, InterruptedException {
+        public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
             Objects.checkIndex(index, 1);
             var info = provider.probe(source);
             return new ImageInfo(info.format(), info.width(), info.height(), info.hasAlpha(), false, 1,
@@ -772,7 +775,7 @@ public final class Images {
         }
 
         @Override
-        public DecodedImage read(int index) throws IOException, InterruptedException {
+        public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
             Objects.checkIndex(index, 1);
             return decode(provider, format, source, options);
         }

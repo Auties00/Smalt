@@ -4,6 +4,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -74,7 +75,7 @@ public final class Vp9SvcEncoder {
      * @param limits the limits of the frame allocations
      */
     public Vp9SvcEncoder(int width, int height, int layers, int tileColumnsLog2, int tileRowsLog2, int threads,
-                         MediaLimits limits) {
+                         MediaLimits limits) throws MediaException.LimitExceeded {
         this.layers = new Vp9RtEncoder[layers];
         this.scaled = new YuvPicture[layers - 1];
         this.frames = new byte[layers][];

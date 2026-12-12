@@ -2,6 +2,7 @@
  * Fredrik Lundh and contributors, and Jeffrey A. Clark and contributors; MIT-CMU License. Modified for Smalt. */
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -35,7 +36,7 @@ final class ModeFilter {
      * @param radius the window radius, positive
      * @return the filtered picture, at the input's depth
      */
-    static Picture filter(Picture picture, int radius) {
+    static Picture filter(Picture picture, int radius) throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         OpChecks.checkArray(4L * width * height);

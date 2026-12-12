@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
 import com.github.auties00.smalt.image.Picture;
@@ -320,7 +321,8 @@ public final class BufferedImages {
      * {@code false} to stop early
      */
     static void copy(Picture picture, int fullWidth, int fullHeight, Rectangle region, int xStep, int yStep,
-                     BufferedImage destination, int destX, int destY, RowListener progress) {
+                     BufferedImage destination, int destX, int destY, RowListener progress)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (isSixteenBitComponent(destination)) {
             var model = destination.getColorModel();
             var grayDestination = model.getNumColorComponents() == 1;
@@ -432,7 +434,7 @@ public final class BufferedImages {
      */
     static void copyBands(Picture picture, int fullWidth, int fullHeight, Rectangle region, int xStep, int yStep,
                           int[] channels, int depth, int[] sourceBands, WritableRaster target, int destX, int destY,
-                          RowListener progress) {
+                          RowListener progress) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         short[] deep = null;
         byte[] narrow = null;
         int stride;
@@ -533,7 +535,7 @@ public final class BufferedImages {
      * @param picture the picture to inspect
      * @return {@code true} when the picture is gray
      */
-    static boolean isGray(Picture picture) {
+    static boolean isGray(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (isMonochrome(picture)) {
             return true;
         }
@@ -561,7 +563,8 @@ public final class BufferedImages {
      * @param picture the picture to convert
      * @return {@code picture} itself when it is an {@link RgbaPicture}, otherwise a new picture
      */
-    static RgbaPicture toEightBitRgba(Picture picture) {
+    static RgbaPicture toEightBitRgba(Picture picture)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         return picture instanceof RgbaPicture packed ? packed : ImageOps.toRgba(ImageOps.toEightBit(picture));
     }
 
@@ -660,7 +663,7 @@ public final class BufferedImages {
      * @param destY the destination row of the first sample
      */
     private static void copy(Picture picture, Rectangle region, int xStep, int yStep, BufferedImage destination,
-                             int destX, int destY) {
+                             int destX, int destY) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         copy(picture, picture.width(), picture.height(), region, xStep, yStep, destination, destX, destY, null);
     }
 

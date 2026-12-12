@@ -280,7 +280,7 @@ final class NalParser extends ElementaryParser {
     }
 
     @Override
-    ElementaryParser fresh() {
+    ElementaryParser fresh() throws MediaException.Malformed {
         var parser = new NalParser(entry, limits, codec, sampleAes);
         parser.track = track;
         parser.establish(track == null ? null : track.codecConfig().orElse(null));
@@ -293,7 +293,7 @@ final class NalParser extends ElementaryParser {
      *
      * @param config the record, or {@code null} when the track is not configured
      */
-    private void establish(byte[] config) {
+    private void establish(byte[] config) throws MediaException.Malformed {
         if (config == null) {
             return;
         }
@@ -315,7 +315,7 @@ final class NalParser extends ElementaryParser {
      * @param offset the index of the NAL unit header
      * @param length the NAL unit length
      */
-    private void activate(byte[] data, int offset, int length) {
+    private void activate(byte[] data, int offset, int length) throws MediaException.Malformed {
         if (length < 2 || length > 0xFFFF) {
             return;
         }
@@ -346,7 +346,7 @@ final class NalParser extends ElementaryParser {
      * @param length the NAL unit length
      * @return the identifier, or {@code -1} for a unit that is no parameter set or is truncated
      */
-    private int parameterSetId(int type, byte[] data, int offset, int length) {
+    private int parameterSetId(int type, byte[] data, int offset, int length) throws MediaException.Malformed {
         var header = hevc ? 2 : 1;
         var bits = new MsbBitReader(NalUnits.unescape(data, offset + header, Math.min(length - header, 192)));
         int id;
@@ -530,7 +530,8 @@ final class NalParser extends ElementaryParser {
     }
 
     @Override
-    void accept(Pes pes, TsClock clock, UnitSink sink) {
+    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var dts = pes.dts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.dts(), true);
         var pts = pes.pts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.pts(), dts == TsClock.NONE);
         if (dts == TsClock.NONE) {
@@ -547,7 +548,8 @@ final class NalParser extends ElementaryParser {
     }
 
     @Override
-    void flush(TsClock clock, UnitSink sink) {
+    void flush(TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         scan(sink);
         if (unitCode >= 0) {
             var end = buffer.position() + buffer.available();
@@ -566,7 +568,8 @@ final class NalParser extends ElementaryParser {
      *
      * @param sink receives the completed packets
      */
-    private void scan(UnitSink sink) {
+    private void scan(UnitSink sink) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         var data = buffer.array();
         var base = buffer.position();
         var start = buffer.start();
@@ -611,7 +614,8 @@ final class NalParser extends ElementaryParser {
      * @param end the stream position after the NAL unit
      * @param sink receives the completed packets
      */
-    private void completeUnit(long end, UnitSink sink) {
+    private void completeUnit(long end, UnitSink sink) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded {
         var base = buffer.position();
         var from = (int) (unitStart - base);
         var to = (int) (end - base);
@@ -642,7 +646,8 @@ final class NalParser extends ElementaryParser {
      * @param code the stream position of the unit's start code
      * @param sink receives the completed packets
      */
-    private void handleUnit(byte[] data, int offset, int length, long code, UnitSink sink) {
+    private void handleUnit(byte[] data, int offset, int length, long code, UnitSink sink)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if ((data[offset] & 0x80) != 0 || ((hevc || vvc) && length < 2)) {
             return;
         }
@@ -769,7 +774,7 @@ final class NalParser extends ElementaryParser {
      * @param length the NAL unit length
      * @return {@code true} for an intra slice
      */
-    private static boolean isIntraSlice(byte[] data, int offset, int length) {
+    private static boolean isIntraSlice(byte[] data, int offset, int length) throws MediaException.Malformed {
         var header = NalUnits.unescape(data, offset + 1, Math.min(length - 1, 16));
         var bits = new MsbBitReader(header);
         bits.readUe();
@@ -867,7 +872,8 @@ final class NalParser extends ElementaryParser {
      * @param offset the index of the NAL unit header
      * @param length the NAL unit length
      */
-    private void append(AccessUnit unit, byte[] data, int offset, int length) {
+    private void append(AccessUnit unit, byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var required = (long) unit.size + 4 + length;
         if (required > unit.data.length) {
             if (required > CAPACITY) {
@@ -892,7 +898,7 @@ final class NalParser extends ElementaryParser {
      *
      * @param sink receives the completed packets
      */
-    private void finishAccessUnit(UnitSink sink) {
+    private void finishAccessUnit(UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         var unit = current;
         current = null;
         if (unit == null || !unit.coded) {
@@ -958,7 +964,7 @@ final class NalParser extends ElementaryParser {
      * Builds the track from the parameter sets met so far, leaving it unset when they do not
      * suffice.
      */
-    private void configure() {
+    private void configure() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (sequenceSets.isEmpty() || pictureSets.isEmpty()) {
             return;
         }

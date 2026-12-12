@@ -217,7 +217,8 @@ public final class ApeTag {
      * @return the tag
      * @throws MediaException.Malformed if the footer is missing or declares a size larger than {@code tag}
      */
-    public static ApeTag parse(byte[] tag, MediaLimits limits) {
+    public static ApeTag parse(byte[] tag, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var footer = tag.length - FOOTER_SIZE;
         if (!isFooter(tag, footer)) {
             throw new MediaException.Malformed("APE tag footer missing");
@@ -284,7 +285,7 @@ public final class ApeTag {
      *
      * @return the decoded content
      */
-    public Content decode() {
+    public Content decode() throws MediaException.Malformed {
         var entries = new ArrayList<MediaTags.Entry>();
         var pictures = new ArrayList<AttachedPicture>();
         var opaque = new ArrayList<Item>();
@@ -325,7 +326,7 @@ public final class ApeTag {
      *
      * @return the fields in tag order
      */
-    public Map<String, String> fields() {
+    public Map<String, String> fields() throws MediaException.Malformed {
         var fields = new LinkedHashMap<String, String>();
         for (var entry : decode().entries()) {
             fields.merge(entry.key(), entry.value(), (previous, next) -> previous + "; " + next);
@@ -352,7 +353,7 @@ public final class ApeTag {
      * @return the encoded tag, or an empty array when there is no item to write
      * @throws MediaException.CapacityExceeded if the tag exceeds the 2 GiB a tag can hold
      */
-    public static byte[] encode(MediaTags tags, List<Item> preserved) {
+    public static byte[] encode(MediaTags tags, List<Item> preserved) throws MediaException.CapacityExceeded {
         var out = new ByteWriter(4096);
         var used = new HashSet<String>();
         var count = 0;

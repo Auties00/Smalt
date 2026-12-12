@@ -2,6 +2,7 @@
    MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.modular;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 
 /**
@@ -32,7 +33,7 @@ public record WpHeader(int p1, int p2, int p3a, int p3b, int p3c, int p3d, int p
      * @param br the bitstream
      * @return the parameters
      */
-    public static WpHeader read(JxlBitReader br) {
+    public static WpHeader read(JxlBitReader br) throws MediaException.Malformed {
         if (br.readBool()) {
             return DEFAULT;
         }

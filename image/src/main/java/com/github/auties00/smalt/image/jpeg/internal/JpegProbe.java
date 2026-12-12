@@ -37,7 +37,8 @@ public final class JpegProbe {
      * @throws MediaException.Unsupported if the input is a hierarchical or JPEG-LS image
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
+    public static ImageInfo probe(MediaSource source) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         var reader = new SourceReader(source);
         if (reader.u8() != 0xFF || reader.u8() != 0xD8) {
             throw new MediaException.Malformed("missing JPEG SOI marker");
@@ -129,7 +130,8 @@ public final class JpegProbe {
      * @param reader the input cursor
      * @return the marker code, or {@code -1} at the end of the input
      */
-    private static int nextMarker(SourceReader reader) throws IOException, InterruptedException {
+    private static int nextMarker(SourceReader reader) throws IOException, MediaException.Malformed,
+            InterruptedException {
         while (!reader.atEnd()) {
             if (reader.u8() != 0xFF) {
                 continue;
@@ -157,7 +159,7 @@ public final class JpegProbe {
      * @throws MediaException.Malformed if the scan is not followed by a valid DNL segment
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static int findDnl(SourceReader reader) throws IOException, InterruptedException {
+    private static int findDnl(SourceReader reader) throws IOException, MediaException.Malformed, InterruptedException {
         var length = reader.u16be();
         if (length < 2) {
             throw new MediaException.Malformed("JPEG segment length " + length + " below 2");

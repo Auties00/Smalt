@@ -58,7 +58,8 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @throws MediaException.Unsupported if the color description cannot be applied
      */
     public static EncodeImage of(String codec, Picture picture, ChromaFormat format, int bitDepth,
-                                 ColorInfo rgbColor, boolean lossless, boolean premultiplied) {
+                                 ColorInfo rgbColor, boolean lossless, boolean premultiplied)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var reversible = YcgcoR.applies(rgbColor.matrix());
         return switch (picture) {
             case RgbaPicture rgba -> fromRgba(codec, rgba.width(), rgba.height(), rgba.pixels(), null, rgba.stride(),
@@ -128,7 +129,8 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      */
     private static EncodeImage fromRgba(String codec, int width, int height, byte[] rgba8, short[] rgba16,
                                         int stride, boolean hasAlpha, ChromaFormat format, int depth,
-                                        ColorInfo color, boolean lossless, boolean premultiplied) {
+                                        ColorInfo color, boolean lossless, boolean premultiplied)
+            throws MediaException.Unsupported.Feature {
         if (format == null) {
             format = lossless ? ChromaFormat.YUV444 : ChromaFormat.YUV420;
         }
@@ -388,7 +390,8 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param depth the coded bit depth
      * @return the image
      */
-    private static EncodeImage fromYuv(YuvPicture yuv, ChromaFormat format, int depth) {
+    private static EncodeImage fromYuv(YuvPicture yuv, ChromaFormat format, int depth)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         if (format == null && yuv.chromaFormat() == ChromaFormat.YUV440) {
             format = ChromaFormat.YUV444;
         }
@@ -452,7 +455,8 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param depth the coded bit depth
      * @return the image
      */
-    private static EncodeImage fromYuv16(Yuv16Picture yuv, ChromaFormat format, int depth) {
+    private static EncodeImage fromYuv16(Yuv16Picture yuv, ChromaFormat format, int depth)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported {
         if (yuv.bitDepth() != depth) {
             yuv = ImageOps.toBitDepth(yuv, depth);
         }

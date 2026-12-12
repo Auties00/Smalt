@@ -331,7 +331,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws MediaException.Malformed if too many consecutive packets are corrupt, or the frames left at the end of
      * a stream are
      */
-    private VideoFrame poll() {
+    private VideoFrame poll() throws MediaException {
         try {
             var frame = decoder.poll();
             if (frame == null && decoding != null) {
@@ -352,7 +352,7 @@ public final class VideoReader implements AutoCloseable {
      * Reads the next packet and passes it to the decoder when it is one of the track, or finishes the decoder when the
      * input ended or the packet changes the codec configuration.
      */
-    private void advance() throws IOException, InterruptedException {
+    private void advance() throws IOException, MediaException, InterruptedException {
         var packet = demuxer.read();
         if (packet == null) {
             finishing = true;
@@ -375,7 +375,7 @@ public final class VideoReader implements AutoCloseable {
      * Continues with a decoder of the configuration {@link #switching} carries, starting with that packet; when none
      * can be created, the drained decoder leaves nothing more to read.
      */
-    private void replaceDecoder() {
+    private void replaceDecoder() throws MediaException {
         var packet = switching;
         switching = null;
         var newConfig = ConfigChanges.changed(packet, config);
@@ -392,7 +392,7 @@ public final class VideoReader implements AutoCloseable {
      *
      * @param packet the next packet of the track
      */
-    private void submit(Packet packet) {
+    private void submit(Packet packet) throws MediaException {
         discarded.note(packet);
         if (reordered != null) {
             reordered.note(packet);
@@ -411,7 +411,7 @@ public final class VideoReader implements AutoCloseable {
      * @param exception the decoder's failure
      * @throws MediaException.Malformed if too many consecutive packets were corrupt
      */
-    private void reject(MediaException.Malformed exception) {
+    private void reject(MediaException.Malformed exception) throws MediaException.Malformed {
         if (reordered != null) {
             reordered.discard(decoding.pts());
         }

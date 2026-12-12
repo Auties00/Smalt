@@ -604,7 +604,7 @@ public final class CafMuxer implements Muxer {
     /**
      * Writes the header up to the first byte of audio data.
      */
-    private void writeHeader() throws IOException, InterruptedException {
+    private void writeHeader() throws IOException, MediaException.Malformed, InterruptedException {
         started = true;
         var codec = track.codec();
         var channels = layout.channels();
@@ -694,7 +694,7 @@ public final class CafMuxer implements Muxer {
      * @param codec the codec of the track
      * @return the flags
      */
-    private long formatFlags(Codec codec) {
+    private long formatFlags(Codec codec) throws MediaException.Malformed {
         return switch (codec) {
             case PCM_S16LE, PCM_S24LE, PCM_S32LE, PCM_S64LE -> 2;
             case PCM_F32BE, PCM_F64BE -> 1;
@@ -728,7 +728,7 @@ public final class CafMuxer implements Muxer {
      * @param codec the codec of the track
      * @return the cookie, or {@code null} for a codec that has none
      */
-    private byte[] cookie(Codec codec) {
+    private byte[] cookie(Codec codec) throws MediaException.Malformed {
         var config = track.codecConfig().orElse(null);
         return switch (codec) {
             case AAC -> CafCookies.aacCookie(config, 0, 0, 0);
@@ -745,7 +745,7 @@ public final class CafMuxer implements Muxer {
      *
      * @return the body, or {@code null} for a track that is not HE-AAC
      */
-    private byte[] formatList() {
+    private byte[] formatList() throws MediaException.Malformed {
         if (track.codec() != Codec.AAC) {
             return null;
         }

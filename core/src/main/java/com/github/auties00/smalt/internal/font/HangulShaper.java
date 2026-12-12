@@ -2,6 +2,8 @@
  * Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Shapes Hangul as HarfBuzz's (MIT License) Hangul shaper does: a syllable whose precomposed character the
  * font has is set as that character (a leading, vowel and optional trailing jamo composed, a precomposed
@@ -100,13 +102,13 @@ final class HangulShaper extends ComplexShaper {
         return u == 0x302E || u == 0x302F;
     }
 
-    private static boolean isZeroWidth(TrueTypeFont font, int codePoint) {
+    private static boolean isZeroWidth(TrueTypeFont font, int codePoint) throws MediaException.Malformed {
         var glyph = font.glyph(codePoint);
         return glyph != 0 && font.advance(glyph) == 0;
     }
 
     @Override
-    void preprocessText(ShapePlan plan, ShapeBuffer buffer) {
+    void preprocessText(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed {
         var font = plan.layout.font();
         var out = new ShapeBuffer(new int[0], new int[0]);
         var count = buffer.length;

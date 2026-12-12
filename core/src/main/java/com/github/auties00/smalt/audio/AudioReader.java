@@ -190,7 +190,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static double replayGain(MediaSource source, ContainerFormat format, AudioReaderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var mode = options.replayGain();
         if (mode.isEmpty() || !TagEditor.isSupported(format)) {
             return 0;
@@ -389,7 +389,7 @@ public final class AudioReader implements AutoCloseable {
     /**
      * Decodes packets until a whole block is ready or the audio ends.
      */
-    private void fill() throws IOException, InterruptedException {
+    private void fill() throws IOException, MediaException, InterruptedException {
         var trackId = track.id();
         while (decoder.available() < blockFrames && !decoder.isDrained()) {
             var packet = demuxer.read();
@@ -464,7 +464,7 @@ public final class AudioReader implements AutoCloseable {
      *
      * @return the timing
      */
-    private AudioStreamDecoder.Timing timing() throws IOException, InterruptedException {
+    private AudioStreamDecoder.Timing timing() throws IOException, MediaException, InterruptedException {
         if (timing == null) {
             timing = AudioStreamDecoder.measure(demuxer, track, decoderOptions);
         }

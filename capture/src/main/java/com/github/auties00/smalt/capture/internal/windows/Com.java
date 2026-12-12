@@ -298,7 +298,7 @@ final class Com {
      * objects this package uses equally well
      * @throws CaptureException if COM cannot be initialized
      */
-    static boolean initialize() {
+    static boolean initialize() throws CaptureException {
         if (OLE32 == null) {
             throw new CaptureException.Unsupported("com", "COM is not available on this system");
         }
@@ -451,7 +451,7 @@ final class Com {
      * @param operation the name of the failed call, reported in the message
      * @throws CaptureException if {@code result} is negative
      */
-    static void check(int result, String operation) {
+    static void check(int result, String operation) throws CaptureException {
         if (result < 0) {
             throw failure(operation, operation + " failed", result);
         }

@@ -57,7 +57,8 @@ final class OpusMapping extends OggMapping {
     }
 
     @Override
-    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata) {
+    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (index == 0) {
             var header = OpusHeader.parse(packet, limits);
             head = packet;

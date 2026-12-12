@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -173,7 +174,8 @@ final class GdiGrabber implements ScreenGrabber {
      * @throws CaptureException if GDI is unavailable, the device has no readable mode and no
      * fallback is given, or the bitmap cannot be created
      */
-    GdiGrabber(String deviceName, Displays.Bounds fallback) {
+    GdiGrabber(String deviceName, Displays.Bounds fallback)
+            throws CaptureException.Unsupported, CaptureException.DeviceUnavailable, CaptureException.DeviceFailure {
         if (!Gdi.available()) {
             throw new CaptureException.Unsupported("gdi", "GDI is not available on this system");
         }
@@ -219,7 +221,7 @@ final class GdiGrabber implements ScreenGrabber {
      *
      * @throws CaptureException if the bitmap cannot be created
      */
-    private void createBitmap(int width, int height) {
+    private void createBitmap(int width, int height) throws CaptureException.DeviceFailure {
         releaseBitmap();
         bitmapInfo.fill((byte) 0);
         bitmapInfo.set(JAVA_INT, 0, 40);
@@ -268,7 +270,8 @@ final class GdiGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grab(YuvPicture out) {
+    public Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException.DeviceFailure {
         var missed = copy();
         if (missed != null) {
             return missed;
@@ -277,7 +280,8 @@ final class GdiGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grabHdr(Yuv16Picture out) {
+    public Result grabHdr(Yuv16Picture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException.DeviceFailure {
         var missed = copy();
         if (missed != null) {
             return missed;
@@ -297,7 +301,7 @@ final class GdiGrabber implements ScreenGrabber {
      * {@link Result#ENDED} once the monitor has been missing for {@link #MISSING_LIMIT_NANOS},
      * {@link Result#UNCHANGED} while it is missing or when the copy failed
      */
-    private Result copy() {
+    private Result copy() throws CaptureException.DeviceFailure {
         var now = System.nanoTime();
         if (now - nextBoundsCheck >= 0) {
             nextBoundsCheck = now + BOUNDS_INTERVAL_NANOS;

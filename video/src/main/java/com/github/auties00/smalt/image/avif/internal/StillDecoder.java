@@ -61,7 +61,8 @@ final class StillDecoder {
          * @throws MediaException.LimitExceeded if the data exceeds the limits
          */
         void accept(int index, Av1Picture frame)
-                throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded;
+                throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                       MediaException.CapacityExceeded;
     }
 
     /**
@@ -86,7 +87,7 @@ final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static HeifStill decode(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
-                            boolean highBitDepth) throws IOException, InterruptedException {
+                            boolean highBitDepth) throws IOException, MediaException, InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, true, null);
     }
 
@@ -111,7 +112,8 @@ final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static HeifStill decode(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
-                            boolean highBitDepth, Region region) throws IOException, InterruptedException {
+                            boolean highBitDepth, Region region) throws IOException, MediaException,
+            InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, true, region);
     }
 
@@ -131,7 +133,7 @@ final class StillDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Picture reconstruct(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
-                               boolean highBitDepth) throws IOException, InterruptedException {
+                               boolean highBitDepth) throws IOException, MediaException, InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, false, null).picture();
     }
 
@@ -150,7 +152,7 @@ final class StillDecoder {
      */
     private static HeifStill decode(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
                                     boolean highBitDepth, boolean crop, Region region) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         Canvas canvas;
         HeifRegions.Window window = null;
         var fullWidth = 0;
@@ -268,7 +270,7 @@ final class StillDecoder {
     private static Canvas decodeGrid(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
                                      ChromaFormat format, int width, int height, int tileWidth, int tileHeight,
                                      boolean wide, SequenceHeader[] first, Object[] hdr, HeifRegions.Window window)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var grid = plan.grid();
         var target = new Canvas(limits, window.width(), window.height(), format, plan.config().bitDepth(), wide,
                 plan.hasAlpha());
@@ -319,7 +321,7 @@ final class StillDecoder {
      * @param frame the decoded picture
      * @throws MediaException.Malformed if the sizes differ
      */
-    private static void checkExtent(HeifItem item, Av1Picture frame) {
+    private static void checkExtent(HeifItem item, Av1Picture frame) throws MediaException.Malformed {
         var extent = item.property(HeifProperty.SpatialExtent.class);
         if (extent == null || item.property(HeifProperty.OperatingPointSelector.class) != null
                 || item.property(HeifProperty.LayerSelector.class) != null) {
@@ -340,7 +342,7 @@ final class StillDecoder {
      * @param canvas the picture
      */
     private static void checkTile(Av1Picture frame, int tileWidth, int tileHeight,
-                                  Canvas canvas) {
+                                  Canvas canvas) throws MediaException.Malformed {
         if (frame.w != tileWidth || frame.h != tileHeight || frame.bpc != canvas.bitDepth
                 || SequenceHeader.chromaFormat(frame.layout) != canvas.format) {
             throw new MediaException.Malformed("avif: a grid tile decodes to " + frame.w + "x" + frame.h + " at "
@@ -371,7 +373,7 @@ final class StillDecoder {
      */
     private static void decodeAlpha(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
                                     Canvas canvas, HeifRegions.Window window, int width, int height)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var partial = window != null && (window.width() != width || window.height() != height);
         var alphaGrid = plan.alphaGrid();
         if (alphaGrid == null) {
@@ -473,7 +475,8 @@ final class StillDecoder {
      * @param height the height of the whole image
      * @throws MediaException.LimitExceeded if the plane exceeds the limits
      */
-    private static void checkResampled(MediaLimits limits, int width, int height) {
+    private static void checkResampled(MediaLimits limits, int width, int height) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         LimitChecks.checkPicture(limits, width, height);
         LimitChecks.checkAllocation(limits, (long) width * height * 2);
     }
@@ -491,7 +494,8 @@ final class StillDecoder {
      * @throws MediaException.LimitExceeded if the alpha plane resampled to the whole image exceeds the limits
      */
     private static void writeAlphaWindow(Canvas canvas, Av1Picture frame, HeifRegions.Window window, int width,
-                                         int height, MediaLimits limits) {
+                                         int height, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
         var limited = !frame.seqHdr.colorRange;
         if (frame.w == width && frame.h == height) {
             canvas.writeAlpha(frame, window.x(), window.y(), 0, 0, canvas.width, canvas.height, limited);
@@ -515,7 +519,9 @@ final class StillDecoder {
      * @param width the region width before the picture edge crops it
      * @param height the region height before the picture edge crops it
      */
-    private static void writeAlpha(Canvas canvas, Av1Picture frame, int x, int y, int width, int height) {
+    private static void writeAlpha(Canvas canvas, Av1Picture frame, int x, int y, int width, int height)
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                   MediaException.CapacityExceeded {
         var w = Math.min(width, canvas.width - x);
         var h = Math.min(height, canvas.height - y);
         var limited = !frame.seqHdr.colorRange;
@@ -537,7 +543,7 @@ final class StillDecoder {
      * @return the decoded frame, which the caller releases
      */
     private static Av1Picture decodeSingle(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var payload = file.readItem(source, item, limits);
         return new ItemDecoder(limits, true).decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
                 StillPlan.operatingPoint(item), StillPlan.layer(item));
@@ -551,7 +557,7 @@ final class StillDecoder {
      * @param height the tile height
      * @throws MediaException.Malformed if the sizes differ
      */
-    private static void checkAlphaTile(Av1Picture frame, int width, int height) {
+    private static void checkAlphaTile(Av1Picture frame, int width, int height) throws MediaException.Malformed {
         if (frame.w != width || frame.h != height) {
             throw new MediaException.Malformed("avif: an alpha grid tile decodes to " + frame.w + "x" + frame.h
                     + ", not the " + width + "x" + height + " tile its grid declares");
@@ -571,7 +577,7 @@ final class StillDecoder {
      * first tile, at indexes 0 and 1
      */
     private static void decodeTiles(MediaSource source, HeifFile file, List<HeifItem> tiles, List<Integer> indices,
-                                    MediaLimits limits, TileSink sink, Object[] hdr) throws IOException,
+                                    MediaLimits limits, TileSink sink, Object[] hdr) throws IOException, MediaException,
             InterruptedException {
         var count = indices.size();
         var workers = Math.min(count, ParallelBands.enabled() ? 1 + ParallelBands.available() : 1);

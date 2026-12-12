@@ -42,7 +42,7 @@ final class AllocationBudget {
      * @throws MediaException.LimitExceeded if the running total exceeds the limits
      * @throws MediaException.Malformed     if {@code count} is negative
      */
-    void charge(long count, int elementBytes) {
+    void charge(long count, int elementBytes) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (count < 0) {
             throw new MediaException.Malformed("negative Vorbis allocation of " + count + " elements");
         }

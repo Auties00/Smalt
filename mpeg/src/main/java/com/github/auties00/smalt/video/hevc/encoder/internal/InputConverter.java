@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -9,6 +10,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import java.util.Arrays;
 
 /**
@@ -52,18 +54,24 @@ final class InputConverter {
      */
     void convert(Picture picture, PictureData d) {
         var depth = s.bitDepth;
-        switch (picture) {
-            case YuvPicture yuv when yuv.chromaFormat() == format
-                    && (depth == 8 || yuv.color().range() == ColorRange.LIMITED) -> copy8(yuv, d, depth - 8);
-            case Yuv16Picture yuv when yuv.chromaFormat() == format && (yuv.bitDepth() == depth
-                    || (yuv.color().range() == ColorRange.LIMITED && yuv.bitDepth() <= depth)) ->
-                    copy16(yuv, d, depth - yuv.bitDepth());
-            case YuvPicture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), d, 0);
-            case Yuv16Picture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), d, 0);
-            case RgbaPicture rgba when depth == 8 && format == ChromaFormat.YUV444
-                    && s.color.matrix() == MatrixCoefficients.IDENTITY && s.color.range() == ColorRange.FULL ->
-                    identity(rgba, d);
-            default -> copy16(ImageOps.toYuv16(picture, format, s.color, depth), d, 0);
+        try {
+            switch (picture) {
+                case YuvPicture yuv when yuv.chromaFormat() == format
+                        && (depth == 8 || yuv.color().range() == ColorRange.LIMITED) -> copy8(yuv, d, depth - 8);
+                case Yuv16Picture yuv when yuv.chromaFormat() == format && (yuv.bitDepth() == depth
+                        || (yuv.color().range() == ColorRange.LIMITED && yuv.bitDepth() <= depth)) ->
+                        copy16(yuv, d, depth - yuv.bitDepth());
+                case YuvPicture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), d, 0);
+                case Yuv16Picture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), d, 0);
+                case RgbaPicture rgba when depth == 8 && format == ChromaFormat.YUV444
+                        && s.color.matrix() == MatrixCoefficients.IDENTITY && s.color.range() == ColorRange.FULL ->
+                        identity(rgba, d);
+                default -> copy16(ImageOps.toYuv16(picture, format, s.color, depth), d, 0);
+            }
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
         }
         extend(d.sourceY, s.codedWidth, s.codedHeight, s.inputWidth, s.inputHeight);
         if (!format.hasChroma()) {

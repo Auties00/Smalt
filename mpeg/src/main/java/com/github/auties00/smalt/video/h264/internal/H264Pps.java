@@ -170,7 +170,7 @@ public final class H264Pps {
      * @return {@code ppsId << 8 | spsId}
      * @throws MediaException.Malformed if an id is out of range
      */
-    public static int peekIds(byte[] rbsp, int offset, int length) {
+    public static int peekIds(byte[] rbsp, int offset, int length) throws MediaException.Malformed {
         var reader = new H264BitReader();
         reader.init(rbsp, offset, length);
         var ppsId = reader.readUe();
@@ -192,7 +192,7 @@ public final class H264Pps {
      * @return the parsed set
      * @throws MediaException.Malformed if a field is out of range or the payload is truncated
      */
-    public static H264Pps parse(byte[] rbsp, int offset, int length, H264Sps sps) {
+    public static H264Pps parse(byte[] rbsp, int offset, int length, H264Sps sps) throws MediaException.Malformed {
         var reader = new H264BitReader();
         reader.init(rbsp, offset, length);
         var stopBit = NalUnits.stopBitPosition(rbsp, offset, length);

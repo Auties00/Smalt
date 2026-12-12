@@ -155,7 +155,7 @@ final class JbrdHeader {
      * @throws MediaException.Malformed if the header is invalid or truncated
      * @throws MediaException.LimitExceeded if it lists more than {@link MediaLimits#maxEntries()} markers
      */
-    JbrdHeader(JxlBitReader br, MediaLimits limits) {
+    JbrdHeader(JxlBitReader br, MediaLimits limits) throws MediaException.LimitExceeded, MediaException.Malformed {
         this.gray = br.readBool();
         var markerList = new ArrayList<Integer>();
         var apps = 0;
@@ -287,7 +287,7 @@ final class JbrdHeader {
      * @param br the reader
      * @return the table
      */
-    private static HuffmanCode readHuffmanCode(JxlBitReader br) {
+    private static HuffmanCode readHuffmanCode(JxlBitReader br) throws MediaException.Malformed {
         var ac = br.readBool();
         var id = br.readBits(2);
         var last = br.readBool();
@@ -312,7 +312,7 @@ final class JbrdHeader {
      * @return the index
      * @throws MediaException.Malformed if the index is too large
      */
-    private static long blockIndex(long last, long diff) {
+    private static long blockIndex(long last, long diff) throws MediaException.Malformed {
         var index = last < 0 ? diff : last + diff + 1;
         if (index > MAX_BLOCK_INDEX) {
             throw malformed("JPEG block index too large");

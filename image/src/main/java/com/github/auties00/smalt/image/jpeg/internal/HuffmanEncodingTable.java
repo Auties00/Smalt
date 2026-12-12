@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Maps the symbols of one Huffman table to their codes, for the encoder.
  *
@@ -22,13 +24,28 @@ public final class HuffmanEncodingTable {
     final HuffmanSpec spec;
 
     /**
+     * Returns the encoding table of a table Smalt built itself, a T.81 Annex K table or an
+     * {@linkplain #optimal(long[]) optimal} one, which is always a valid prefix code.
+     *
+     * @param spec the table
+     * @return the encoding table
+     */
+    public static HuffmanEncodingTable built(HuffmanSpec spec) {
+        try {
+            return new HuffmanEncodingTable(spec);
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("a table Smalt builds is a valid prefix code", exception);
+        }
+    }
+
+    /**
      * Derives the codes of a table (T.81 Annex C).
      *
      * @param spec the table
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the table is not a valid
      *                                                                  prefix code
      */
-    public HuffmanEncodingTable(HuffmanSpec spec) {
+    public HuffmanEncodingTable(HuffmanSpec spec) throws MediaException.Malformed {
         this.spec = spec;
         var codes = spec.codes();
         var lengths = spec.lengths();

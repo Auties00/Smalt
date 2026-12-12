@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -74,7 +75,7 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
      * duration cannot be stored
      */
     @Override
-    public void write(AnimationFrame frame) {
+    public void write(AnimationFrame frame) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(frame, "frame");
         writePicture(frame.picture(), frame.durationMicros());
     }
@@ -88,13 +89,15 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
      * @throws IllegalArgumentException if the frame size differs from the canvas size, or the
      * duration is negative or cannot be stored
      */
-    public void writePacked(Picture picture, long durationMicros) {
+    public void writePacked(Picture picture, long durationMicros) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         writePicture(picture instanceof Rgba16Picture ? picture : ImageOps.toRgba(picture), durationMicros);
     }
 
     @Override
-    void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros) {
+    void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (durationMicros > MAX_TERM * MICROS) {
             throw new IllegalArgumentException("frame duration " + durationMicros + " exceeds what APNG stores");
         }
@@ -120,7 +123,7 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException.CapacityExceeded, InterruptedException {
         encoder.finish(sink);
     }
 

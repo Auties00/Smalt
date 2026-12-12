@@ -2,6 +2,7 @@
  * Modified for Smalt. */
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
@@ -235,14 +236,19 @@ final class VirtualProfiles {
      * @param link the transform to sample
      * @return the profile bytes
      */
-    static byte[] deviceLink(ColorTransform link) {
+    static byte[] deviceLink(ColorTransform link) throws MediaException {
         var transform = withoutGamutCheck(link);
         var entry = IccReader.name(transform.entrySpace());
         var exit = IccReader.name(transform.exitSpace());
         var intent = transform.lastIntent().code();
         var source = transform.source();
         if (transform.isNamed()) {
-            var named = source.icc().namedColors();
+            IccReader.NamedColors named;
+            try {
+                named = source.icc().namedColors();
+            } catch (MediaException.Malformed exception) {
+                throw new AssertionError("linking the transform read the named colors", exception);
+            }
             var count = named.roots().length;
             var outputs = transform.outputChannels();
             var indexes = new short[count];
@@ -301,7 +307,11 @@ final class VirtualProfiles {
         if (proofing == null || !proofing.gamutCheck()) {
             return transform;
         }
-        return ColorTransform.createProofing(transform.source(), transform.proof().orElseThrow(), transform.target(),
-                transform.options(), proofing.toBuilder().gamutCheck(false).build());
+        try {
+            return ColorTransform.createProofing(transform.source(), transform.proof().orElseThrow(),
+                    transform.target(), transform.options(), proofing.toBuilder().gamutCheck(false).build());
+        } catch (MediaException exception) {
+            throw new AssertionError("the profiles linked with the gamut check link without it", exception);
+        }
     }
 }

@@ -48,7 +48,8 @@ public final class PictureSource {
      * @throws MediaException.Unsupported if the picture is YUV of more than 16 bits
      */
     public static JxlImageEncoder.Source of(Picture picture, ColorProfile profile, int orientation,
-                                            boolean lossless) {
+                                            boolean lossless) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return of(picture, profile, orientation, lossless, true);
     }
 
@@ -63,7 +64,8 @@ public final class PictureSource {
      * @return the source
      */
     public static JxlImageEncoder.Source of(Picture picture, ColorProfile profile, int orientation,
-                                            boolean lossless, boolean allowGray) {
+                                            boolean lossless, boolean allowGray) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var p = switch (picture) {
             case RgbaPicture r -> r;
             case Rgba16Picture r -> r;
@@ -347,7 +349,8 @@ public final class PictureSource {
      * @param profile the embedded color profile of the source
      * @return a source of 16-bit linear BT.2020 planes described by an enumerated encoding
      */
-    public static JxlImageEncoder.Source linearized(JxlImageEncoder.Source s, ColorProfile profile) {
+    public static JxlImageEncoder.Source linearized(JxlImageEncoder.Source s, ColorProfile profile)
+            throws MediaException {
         var target = ColorProfile.rgb(new com.github.auties00.smalt.image.Chromaticity(0.708, 0.292),
                 new com.github.auties00.smalt.image.Chromaticity(0.170, 0.797),
                 new com.github.auties00.smalt.image.Chromaticity(0.131, 0.046),

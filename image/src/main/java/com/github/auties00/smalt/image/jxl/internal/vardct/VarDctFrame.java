@@ -168,7 +168,7 @@ public final class VarDctFrame {
      * @throws MediaException.LimitExceeded if the planes exceed the limits
      */
     public VarDctFrame(ImageHeader image, FrameHeader frame, LfGlobalVarDct globals, float[] lfDequant,
-                       MediaLimits limits) {
+                       MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
         this.image = image;
         this.frame = frame;
         this.globals = globals;
@@ -240,7 +240,8 @@ public final class VarDctFrame {
      * @param globalTree the global MA tree, or {@code null}
      * @throws MediaException.Malformed if the data is invalid
      */
-    public void readLfCoefficients(JxlBitReader br, int lfGroup, MaTree globalTree) {
+    public void readLfCoefficients(JxlBitReader br, int lfGroup, MaTree globalTree) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var rect = lfGroupRect(lfGroup);
         var extraPrecision = br.readBits(2);
         var w = (rect[2] + 7) / 8;
@@ -297,7 +298,8 @@ public final class VarDctFrame {
      * @param globalTree the global MA tree, or {@code null}
      * @throws MediaException.Malformed if the metadata is invalid
      */
-    public void readHfMetadata(JxlBitReader br, int lfGroup, MaTree globalTree) {
+    public void readHfMetadata(JxlBitReader br, int lfGroup, MaTree globalTree) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var rect = lfGroupRect(lfGroup);
         hfMeta[lfGroup] = HfMetadata.read(br, frame, lfGroup, rect[2], rect[3], globals.globalScale(),
                 image.bitDepth().bitsPerSample(), globalTree, limits);
@@ -516,7 +518,8 @@ public final class VarDctFrame {
      * @param globalTree the global MA tree, or {@code null}
      * @throws MediaException.Malformed if the section is invalid
      */
-    public void readHfGlobal(JxlBitReader br, MaTree globalTree) {
+    public void readHfGlobal(JxlBitReader br, MaTree globalTree) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         matrices = DequantMatrices.read(br, image.bitDepth().bitsPerSample(), frame.numLfGroups(), globalTree, limits);
         var numGroups = frame.numGroups();
         var bits = 32 - Integer.numberOfLeadingZeros(numGroups - 1);
@@ -556,7 +559,7 @@ public final class VarDctFrame {
      * @param group the group index
      * @throws MediaException.Malformed if the coefficients are invalid
      */
-    public void readPassGroup(JxlBitReader br, int pass, int group) {
+    public void readPassGroup(JxlBitReader br, int pass, int group) throws MediaException.Malformed {
         var lfGroup = frame.lfGroupOfGroup(group);
         var meta = hfMeta[lfGroup];
         if (meta == null) {

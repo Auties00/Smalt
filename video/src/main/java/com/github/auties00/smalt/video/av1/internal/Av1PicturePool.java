@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.ArrayDeque;
@@ -46,11 +47,12 @@ public final class Av1PicturePool {
      * @param layout the pixel layout, a {@code SequenceHeader.LAYOUT_} constant
      * @param bpc the bits per sample
      * @return the picture, with one holder and unspecified samples
+     * @throws IllegalArgumentException if a dimension is not positive
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * limits
      */
-    public Av1Picture obtain(int w, int h, int layout, int bpc) {
-        LimitChecks.checkPicture(limits, w, h);
+    public Av1Picture obtain(int w, int h, int layout, int bpc) throws MediaException.LimitExceeded {
+        LimitChecks.checkPictureLimits(limits, w, h);
         for (var it = free.iterator(); it.hasNext(); ) {
             var picture = it.next();
             if (picture.fits(w, h, layout)) {
@@ -60,8 +62,24 @@ public final class Av1PicturePool {
             }
         }
         free.clear();
-        LimitChecks.checkAllocation(limits, Av1Picture.samples(w, h, layout) * 2);
+        LimitChecks.checkAllocationLimits(limits, Av1Picture.samples(w, h, layout) * 2);
         return new Av1Picture(this, w, h, layout, bpc);
+    }
+
+    /**
+     * Checks a geometry against limits as {@link #obtain(int, int, int, int)} checks it before it allocates, so
+     * that an encoder can reject at construction a size whose pictures it would allocate later.
+     *
+     * @param limits the resource limits
+     * @param w the frame width, positive
+     * @param h the frame height, positive
+     * @param layout the pixel layout, a {@code SequenceHeader.LAYOUT_} constant
+     * @throws IllegalArgumentException if a dimension is not positive
+     * @throws MediaException.LimitExceeded if a picture of the geometry exceeds the limits
+     */
+    public static void checkLimits(MediaLimits limits, int w, int h, int layout) throws MediaException.LimitExceeded {
+        LimitChecks.checkPictureLimits(limits, w, h);
+        LimitChecks.checkAllocationLimits(limits, Av1Picture.samples(w, h, layout) * 2);
     }
 
     /**

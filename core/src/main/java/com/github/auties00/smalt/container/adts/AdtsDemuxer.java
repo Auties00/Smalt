@@ -330,7 +330,8 @@ public final class AdtsDemuxer implements Demuxer {
         this(source, options.limits());
     }
 
-    private AdtsDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private AdtsDemuxer(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.headerBytes = new byte[9];
@@ -648,7 +649,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @return the configuration bytes
      */
     private byte[] audioSpecificConfig(Header header, long offset, int outputRate, boolean stereo) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, InterruptedException {
         var writer = new MsbBitWriter(64);
         writer.write(header.profile + 1, 5);
         writer.write(header.frequencyIndex, 4);
@@ -688,7 +689,7 @@ public final class AdtsDemuxer implements Demuxer {
      * extensions, or {@code track} when none is detected
      */
     private AudioTrack detectExtensions(AudioTrack track, Header header, long first) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, InterruptedException {
         var headerSize = headerSize(reference);
         var payload = new byte[header.frameLength - headerSize];
         if (cache.readUpTo(first + headerSize, payload, 0, payload.length) < payload.length) {
@@ -719,7 +720,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @param writer the configuration writer, positioned after the {@code GASpecificConfig} flags
      */
     private void copyProgramConfig(Header header, long offset, MsbBitWriter writer) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, InterruptedException {
         var frame = new byte[header.frameLength];
         source.readFully(offset, frame, 0, frame.length);
         var start = header.size();
@@ -824,7 +825,8 @@ public final class AdtsDemuxer implements Demuxer {
      * @param budget the bytes of packets that may be kept, {@code 0} to keep none
      * @return the number of samples
      */
-    private long countSamples(long first, long budget) throws IOException, InterruptedException {
+    private long countSamples(long first, long budget) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var offset = first;
         var samples = 0L;
         var used = budget > 0 ? 0L : -1L;
@@ -858,7 +860,8 @@ public final class AdtsDemuxer implements Demuxer {
      * @param budget the bytes of packets that may be kept, {@code 0} to keep none
      * @return the estimate in microseconds, or {@code -1} when the source size is unknown
      */
-    private long estimateMicros(long first, int sampleRate, long budget) throws IOException, InterruptedException {
+    private long estimateMicros(long first, int sampleRate, long budget) throws IOException, MediaException.Malformed,
+            InterruptedException {
         if (audioEnd < 0) {
             return -1;
         }
@@ -946,7 +949,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @param offset the expected offset of the next frame
      * @return {@code false} at the end of the audio
      */
-    private boolean frameAt(long offset) throws IOException, InterruptedException {
+    private boolean frameAt(long offset) throws IOException, MediaException.Malformed, InterruptedException {
         if (audioEnd >= 0 && audioEnd - offset < 7) {
             return false;
         }
@@ -975,7 +978,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @return {@code true}
      * @throws MediaException.Malformed if the header cannot be read again
      */
-    private boolean locate(long start, int word) {
+    private boolean locate(long start, int word) throws MediaException.Malformed {
         if (word == 0) {
             throw new MediaException.Malformed("ADTS header at offset " + start + " vanished");
         }
@@ -1098,7 +1101,7 @@ public final class AdtsDemuxer implements Demuxer {
     /**
      * Walks every frame header from the first frame, indexing every sixteenth one.
      */
-    private void buildIndex() throws IOException, InterruptedException {
+    private void buildIndex() throws IOException, MediaException.Malformed, InterruptedException {
         var built = new SeekIndex();
         var offset = firstFrame;
         var samples = 0L;
@@ -1126,7 +1129,7 @@ public final class AdtsDemuxer implements Demuxer {
      *
      * @return the average frame size in bytes, at least one
      */
-    private double averageFrameBytes() throws IOException, InterruptedException {
+    private double averageFrameBytes() throws IOException, MediaException.Malformed, InterruptedException {
         var offset = firstFrame;
         var frames = 0;
         while (frames < ESTIMATE_FRAMES && frameAt(offset)) {
@@ -1152,7 +1155,7 @@ public final class AdtsDemuxer implements Demuxer {
      *
      * @return {@code false} at the end of the audio
      */
-    private boolean readFrame() throws IOException, InterruptedException {
+    private boolean readFrame() throws IOException, MediaException.Malformed, InterruptedException {
         if (!frameAt(position)) {
             return false;
         }
@@ -1184,7 +1187,8 @@ public final class AdtsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if a raw data block position is invalid
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean split(long start, int word, ArrayDeque<Packet> out) throws IOException, InterruptedException {
+    private boolean split(long start, int word, ArrayDeque<Packet> out) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var frameLength = frameLength(word);
         var blocks = blocks(word);
         var headerSize = headerSize(word);

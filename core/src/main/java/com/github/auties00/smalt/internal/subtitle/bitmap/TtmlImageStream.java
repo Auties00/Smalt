@@ -62,7 +62,7 @@ public final class TtmlImageStream implements BitmapStream {
     }
 
     @Override
-    public void decode(byte[] data, long micros, Sink sink) throws IOException, InterruptedException {
+    public void decode(byte[] data, long micros, Sink sink) throws IOException, MediaException, InterruptedException {
         var document = TtmlDocument.parse(data, limits);
         var images = document.images();
         if (images.isEmpty()) {
@@ -123,7 +123,8 @@ public final class TtmlImageStream implements BitmapStream {
      * @param height the canvas height in pixels
      * @return the region
      */
-    private static BitmapRegion region(TtmlDocument.Image image, RgbaPicture picture, int width, int height) {
+    private static BitmapRegion region(TtmlDocument.Image image, RgbaPicture picture, int width, int height)
+            throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded {
         var x = (int) Math.max(0, Math.round(image.x() * width));
         var y = (int) Math.max(0, Math.round(image.y() * height));
         var areaWidth = (int) Math.max(1, Math.round(image.width() * width));
@@ -143,7 +144,7 @@ public final class TtmlImageStream implements BitmapStream {
      * @return the picture, 8-bit RGBA with alpha
      */
     private RgbaPicture picture(TtmlDocument.Image image, List<byte[]> resources, Map<String, RgbaPicture> cache)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         if (image.data() != null) {
             return decodePicture(image.data());
         }
@@ -178,7 +179,8 @@ public final class TtmlImageStream implements BitmapStream {
      * @return the picture
      * @throws MediaException.Unsupported if the image is not a PNG datastream
      */
-    private RgbaPicture decodePicture(byte[] bytes) {
+    private RgbaPicture decodePicture(byte[] bytes) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (!SubtitlePng.isPng(bytes)) {
             throw new MediaException.Unsupported.Feature("subtitles",
                     "a TTML subtitle image that is not a PNG datastream");

@@ -236,7 +236,7 @@ public final class TtmlMuxer implements Muxer {
      * @param document the document bytes
      * @return the document with the tags as its metadata, or {@code document} itself without tags
      */
-    private byte[] withTags(byte[] document) {
+    private byte[] withTags(byte[] document) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (tags == null) {
             return document;
         }

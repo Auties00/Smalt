@@ -116,7 +116,7 @@ public final class AudioConfigs {
      * @return the parsed fields
      * @throws MediaException.Malformed if the configuration is truncated or uses a reserved sampling frequency index
      */
-    public static AacConfig parseAac(byte[] config) {
+    public static AacConfig parseAac(byte[] config) throws MediaException.Malformed {
         if (config.length < 2) {
             throw new MediaException.Malformed("AudioSpecificConfig of " + config.length + " bytes is too short");
         }
@@ -182,7 +182,7 @@ public final class AudioConfigs {
      * @return the parsed fields; {@code sampleRate} and {@code frameLength} describe the core coder
      * @throws MediaException.Malformed if the configuration is truncated or reserved
      */
-    private static AacConfig parseUsac(MsbBitReader reader) {
+    private static AacConfig parseUsac(MsbBitReader reader) throws MediaException.Malformed {
         var index = reader.read(5);
         var outputRate = index == 0x1F ? reader.read(24) : USAC_RATES[index];
         if (outputRate <= 0) {
@@ -239,7 +239,7 @@ public final class AudioConfigs {
      * @return the sampling rate in hertz
      * @throws MediaException.Malformed if the index is reserved or the rate is zero
      */
-    private static int readSampleRate(MsbBitReader reader) {
+    private static int readSampleRate(MsbBitReader reader) throws MediaException.Malformed {
         var index = reader.read(4);
         var rate = index == AacRates.ESCAPE ? reader.read(24) : AacRates.rate(index);
         if (rate <= 0) {
@@ -645,7 +645,8 @@ public final class AudioConfigs {
      * @return the parsed fields
      * @throws MediaException.Malformed if the magic, version or length is invalid
      */
-    public static OpusConfig parseOpusHead(byte[] head) {
+    public static OpusConfig parseOpusHead(byte[] head) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var header = OpusHeader.parseLenient(head);
         var mapping = header.family() == 0 ? new byte[0] : Arrays.copyOfRange(head, OpusHeader.BASE_SIZE,
                 OpusHeader.BASE_SIZE + 2 + OpusHeader.tableSize(header.family(), header.channels(),
@@ -718,7 +719,8 @@ public final class AudioConfigs {
      * @return the {@code OpusHead} bytes
      * @throws MediaException.Malformed if the box is truncated
      */
-    public static byte[] opusHeadFromDops(byte[] dops) {
+    public static byte[] opusHeadFromDops(byte[] dops)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         if (dops.length < 11) {
             throw new MediaException.Malformed("dOps box of " + dops.length + " bytes is too short");
         }
@@ -755,7 +757,8 @@ public final class AudioConfigs {
      * @return the {@code dOps} payload
      * @throws MediaException.Malformed if the header is invalid
      */
-    public static byte[] dopsFromOpusHead(byte[] head) {
+    public static byte[] dopsFromOpusHead(byte[] head) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var config = parseOpusHead(head);
         var dops = new byte[11 + config.mapping().length];
         dops[0] = 0;
@@ -790,7 +793,7 @@ public final class AudioConfigs {
      * @return the 24-byte configuration
      * @throws MediaException.Malformed if no configuration can be located
      */
-    public static byte[] alacConfig(byte[] cookie) {
+    public static byte[] alacConfig(byte[] cookie) throws MediaException.Malformed {
         if (cookie.length >= 12 + ALAC_CONFIG_LENGTH && cookie[4] == 'a' && cookie[5] == 'l' && cookie[6] == 'a' && cookie[7] == 'c') {
             return Arrays.copyOfRange(cookie, 12, 12 + ALAC_CONFIG_LENGTH);
         }
@@ -810,7 +813,7 @@ public final class AudioConfigs {
      * @return the parsed fields
      * @throws MediaException.Malformed if the configuration is too short
      */
-    public static AlacConfig parseAlac(byte[] config) {
+    public static AlacConfig parseAlac(byte[] config) throws MediaException.Malformed {
         if (config.length < ALAC_CONFIG_LENGTH) {
             throw new MediaException.Malformed("ALAC configuration of " + config.length + " bytes is too short");
         }
@@ -835,7 +838,7 @@ public final class AudioConfigs {
      * @return the parsed fields
      * @throws MediaException.Malformed if the configuration does not start with a complete {@code STREAMINFO} block
      */
-    public static FlacConfig parseFlac(byte[] config) {
+    public static FlacConfig parseFlac(byte[] config) throws MediaException.Malformed {
         if (config.length < 42 || !Arrays.equals(config, 0, 4, FLAC_MARKER, 0, 4) || (config[4] & 0x7F) != 0) {
             throw new MediaException.Malformed("FLAC configuration does not start with STREAMINFO");
         }
@@ -855,7 +858,7 @@ public final class AudioConfigs {
      * @return the configuration, the input itself when nothing is dropped
      * @throws MediaException.Malformed if the configuration does not start with a complete {@code STREAMINFO} block
      */
-    public static byte[] flacContainerConfig(byte[] config) {
+    public static byte[] flacContainerConfig(byte[] config) throws MediaException.Malformed {
         parseFlac(config);
         var out = new byte[config.length];
         System.arraycopy(config, 0, out, 0, 4);

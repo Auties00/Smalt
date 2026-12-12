@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.ts;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.internal.AacExtensions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -164,7 +165,8 @@ final class AdtsParser extends FrameParser {
     }
 
     @Override
-    void decrypt(byte[] data, int offset, int length, long fileOffset, boolean corrupt) {
+    void decrypt(byte[] data, int offset, int length, long fileOffset, boolean corrupt)
+            throws MediaException.Unsupported.Feature {
         if (length >= 7) {
             // protection_absent, the last bit of the second header byte: a CRC makes the header 9 bytes
             sampleAes.adts(data, offset, length, (data[offset + 1] & 0x01) == 0 ? 9 : 7, fileOffset);

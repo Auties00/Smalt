@@ -89,7 +89,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public List<CaptureDevice.Camera> cameras() throws InterruptedException {
+    public List<CaptureDevice.Camera> cameras() throws CaptureException.DeviceFailure, InterruptedException {
         var v4l2 = V4l2Cameras.list();
         var all = new ArrayList<>(v4l2);
         all.addAll(PipeWireCameras.list(nodes(v4l2.stream().map(CaptureDevice.Camera::id).toList())));
@@ -104,7 +104,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Optional<CaptureDevice.Camera> defaultCamera() throws InterruptedException {
+    public Optional<CaptureDevice.Camera> defaultCamera() throws CaptureException.DeviceFailure, InterruptedException {
         var first = V4l2Cameras.first();
         if (first.isPresent()) {
             return first;
@@ -125,7 +125,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public List<String> cameraIds() throws InterruptedException {
+    public List<String> cameraIds() throws CaptureException.DeviceFailure, InterruptedException {
         var v4l2 = V4l2Cameras.ids();
         var all = new ArrayList<>(v4l2);
         all.addAll(PipeWireCameras.ids(nodes(v4l2)));
@@ -157,7 +157,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * session ({@code WAYLAND_DISPLAY} set), else the RandR monitors of the X11 display.
      */
     @Override
-    public List<CaptureDevice.Screen> screens() {
+    public List<CaptureDevice.Screen> screens() throws CaptureException.DeviceFailure {
         return screens(WaylandOutputs.socket());
     }
 
@@ -167,7 +167,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @param wayland the compositor's socket, or {@code null} outside a Wayland session
      * @return the compositor's outputs when it answers with at least one, else the RandR monitors
      */
-    List<CaptureDevice.Screen> screens(Path wayland) {
+    List<CaptureDevice.Screen> screens(Path wayland) throws CaptureException.DeviceFailure {
         if (wayland != null) {
             var outputs = WaylandOutputs.list(wayland);
             if (!outputs.isEmpty()) {
@@ -178,12 +178,12 @@ public final class LinuxCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public List<CaptureDevice.Window> windows() {
+    public List<CaptureDevice.Window> windows() throws CaptureException.DeviceFailure {
         return X11Windows.list();
     }
 
     @Override
-    public Optional<CaptureDevice.Window> window(String id) {
+    public Optional<CaptureDevice.Window> window(String id) throws CaptureException.DeviceFailure {
         return X11Windows.find(id);
     }
 
@@ -214,7 +214,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         if (camera.id().startsWith(PipeWireCameras.PREFIX)) {
             return PipeWireCameraSession.open(camera, mode);
         }
@@ -229,7 +230,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         if (camera.id().startsWith(PipeWireCameras.PREFIX)) {
             return PipeWireCameraSession.openCompressed(camera, mode);
         }
@@ -243,7 +245,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * ({@link V4l2VirtualCameras}).
      */
     @Override
-    public List<VirtualCamera> virtualCameras() {
+    public List<VirtualCamera> virtualCameras() throws CaptureException.DeviceFailure {
         return V4l2VirtualCameras.list();
     }
 
@@ -254,7 +256,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * each picture as one frame ({@link V4l2VirtualCameraSession}).
      */
     @Override
-    public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate) {
+    public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate)
+            throws CaptureException {
         return V4l2VirtualCameras.open(camera, width, height, frameRate);
     }
 
@@ -269,7 +272,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         if (!options.excludedWindows().isEmpty()) {
             throw new CaptureException.Unsupported("excluded windows",
                     "neither X11 nor the screen cast portal can"
@@ -293,7 +297,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @param originNanos the {@link System#nanoTime()} reading at which the video's timestamp zero falls
      * @return the audio session
      */
-    private static AudioCaptureSession screenSound(ScreenCaptureOptions options, long originNanos) throws InterruptedException {
+    private static AudioCaptureSession screenSound(ScreenCaptureOptions options, long originNanos)
+            throws CaptureException, InterruptedException {
         if (!options.excludesCurrentProcessAudio()) {
             return ScreenAudio.defaultLoopback(options, originNanos);
         }
@@ -311,7 +316,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) throws InterruptedException {
+    public VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) throws CaptureException,
+            InterruptedException {
         if (options.capturesAudio()) {
             throw new CaptureException.Unsupported("window sound",
                     "the screen cast portal does not say which application"
@@ -328,7 +334,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
+    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         requireDisplay("window capture");
         var windowing = X11Windowing.instance();
         if (windowing == null) {
@@ -349,7 +356,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @param what the capture, named in the failure
      * @throws CaptureException.Unsupported without {@code DISPLAY} or {@code libX11.so.6}
      */
-    private static X11 requireDisplay(String what) {
+    private static X11 requireDisplay(String what) throws CaptureException.Unsupported {
         var display = System.getenv("DISPLAY");
         var x11 = X11.instance();
         if (display == null || display.isEmpty() || x11 == null) {

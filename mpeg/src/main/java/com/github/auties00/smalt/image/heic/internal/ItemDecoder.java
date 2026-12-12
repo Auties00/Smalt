@@ -81,7 +81,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @throws MediaException.Unsupported if the item uses a coding tool the engine lacks
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
-    CodedFrame decodeItem(List<byte[]> configurations, List<byte[]> payloads) {
+    CodedFrame decodeItem(List<byte[]> configurations, List<byte[]> payloads) throws MediaException {
         CodedFrame last = null;
         decodingItem = true;
         open();
@@ -140,7 +140,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * parameter sets
      * @throws MediaException.Malformed if the record is corrupt
      */
-    abstract void configure(byte[] record);
+    abstract void configure(byte[] record) throws MediaException.Malformed, MediaException;
 
     /**
      * Decodes one payload of length-prefixed NAL units as one access unit.
@@ -151,12 +151,12 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @throws MediaException.Malformed if a length prefix runs past the payload or a NAL unit is
      * corrupt
      */
-    abstract void feed(byte[] data, long pts, long duration);
+    abstract void feed(byte[] data, long pts, long duration) throws MediaException, MediaException.Malformed;
 
     /**
      * Makes every picture still waiting in the engine due.
      */
-    abstract void flush();
+    abstract void flush() throws MediaException;
 
     /**
      * Discards the decoding state, waiting for the pictures in flight.
@@ -170,7 +170,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @param consumer receives each NAL unit as an array, an offset and a length
      * @throws MediaException.Malformed if a length prefix runs past the payload
      */
-    final void forEachNal(byte[] data, NalUnits.Sink consumer) {
+    final void forEachNal(byte[] data, NalUnits.Sink consumer) throws MediaException {
         var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, consumer);
         if (broken < data.length) {
             if (broken + lengthSize > data.length) {

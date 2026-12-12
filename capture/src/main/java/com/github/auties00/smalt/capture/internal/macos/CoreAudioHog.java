@@ -194,7 +194,8 @@ final class CoreAudioHog {
      * @throws CaptureException.Unsupported if the device refuses the hog mode or the rate
      * @throws InterruptedException if the thread is interrupted while it waits for the device to apply the rate
      */
-    Hold acquire(int object, String name, boolean playback, int rate) throws InterruptedException {
+    Hold acquire(int object, String name, boolean playback, int rate) throws CaptureException.DeviceBusy,
+            CaptureException.Unsupported, InterruptedException {
         synchronized (lock) {
             var ownership = owned.get(object);
             if (ownership == null) {
@@ -254,7 +255,8 @@ final class CoreAudioHog {
      * @param rate the rate to run it at, in hertz
      * @return the record of the device
      */
-    private Ownership take(int object, String name, int rate) throws InterruptedException {
+    private Ownership take(int object, String name, int rate) throws CaptureException.DeviceBusy,
+            CaptureException.Unsupported, InterruptedException {
         var owner = hardware.owner(object);
         if (owner == pid) {
             throw new CaptureException.DeviceBusy("the audio device " + name + " is already owned exclusively by code of this process outside this session");

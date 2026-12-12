@@ -77,7 +77,7 @@ final class EbmlCursor {
      * @return the element
      * @throws MediaException.Malformed if the header is invalid or the size runs past the end of this cursor's range
      */
-    Element next() {
+    Element next() throws MediaException.Malformed {
         var header = Ebml.header(data, position, limit);
         if (header == null) {
             throw new MediaException.Malformed("invalid or truncated EBML element header");
@@ -117,7 +117,7 @@ final class EbmlCursor {
      * @return the value, from 0 to 255
      * @throws MediaException.Malformed if no byte remains
      */
-    int u8() {
+    int u8() throws MediaException.Malformed {
         if (position >= limit) {
             throw new MediaException.Malformed("EBML element truncated");
         }
@@ -130,7 +130,7 @@ final class EbmlCursor {
      * @return the value
      * @throws MediaException.Malformed if the integer is longer than eight bytes
      */
-    long unsigned() {
+    long unsigned() throws MediaException.Malformed {
         if (remaining() > 8) {
             throw new MediaException.Malformed("EBML integer of " + remaining() + " bytes");
         }
@@ -147,7 +147,7 @@ final class EbmlCursor {
      * @return the value
      * @throws MediaException.Malformed if the integer is longer than eight bytes
      */
-    long signed() {
+    long signed() throws MediaException.Malformed {
         var length = remaining();
         if (length == 0) {
             return 0;
@@ -162,7 +162,7 @@ final class EbmlCursor {
      * @return the value
      * @throws MediaException.Malformed if the length is not 0, 4 or 8
      */
-    double floating() {
+    double floating() throws MediaException.Malformed {
         return switch (remaining()) {
             case 0 -> 0;
             case 4 -> Float.intBitsToFloat((int) unsigned());

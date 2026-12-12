@@ -669,7 +669,7 @@ public final class Av1Context {
      * @param config the record
      * @throws MediaException.Malformed if the configuration OBUs are corrupt
      */
-    public void decodeConfig(byte[] config) {
+    public void decodeConfig(byte[] config) throws MediaException {
         if (config.length <= 4 || (config[0] & 0x80) == 0) {
             return;
         }
@@ -682,7 +682,7 @@ public final class Av1Context {
     /**
      * Releases the frames due and raises the failure that follows them, if any.
      */
-    private void releaseDue() {
+    private void releaseDue() throws MediaException {
         for (var picture = next(); picture != null; picture = next()) {
             picture.release();
         }
@@ -702,7 +702,8 @@ public final class Av1Context {
      * would be returned now is
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      */
-    public void decode(byte[] data, int offset, int length, long pts, long duration, List<Av1Picture> out) {
+    public void decode(byte[] data, int offset, int length, long pts, long duration, List<Av1Picture> out)
+            throws MediaException {
         submit(data, offset, length, pts, duration, annexB);
         for (var picture = next(); picture != null; picture = next()) {
             out.add(picture);
@@ -773,7 +774,7 @@ public final class Av1Context {
      * @throws MediaException.LimitExceeded once the frames due are returned, if a frame of the last unit exceeds the
      * limits
      */
-    public Av1Picture next() {
+    public Av1Picture next() throws MediaException {
         var picture = shown.poll();
         if (picture != null) {
             return applyGrain(picture);
@@ -804,7 +805,7 @@ public final class Av1Context {
      * @param out receives the shown pictures, which the caller releases, also those received before a failure
      * @throws MediaException.Malformed if a frame in flight is corrupt
      */
-    public void flush(List<Av1Picture> out) {
+    public void flush(List<Av1Picture> out) throws MediaException {
         finish();
         for (var picture = next(); picture != null; picture = next()) {
             out.add(picture);
@@ -1087,7 +1088,7 @@ public final class Av1Context {
      * @param offset the first byte of the {@code temporal_unit_size} field
      * @param end the end of the unit's bytes
      */
-    private void parseAnnexB(byte[] data, int offset, int end) {
+    private void parseAnnexB(byte[] data, int offset, int end) throws MediaException {
         if (offset == end) {
             return;
         }
@@ -1126,7 +1127,7 @@ public final class Av1Context {
      * @param end the end of the readable bytes
      * @return the value, at most {@code 2^32 - 1}
      */
-    private long annexBSize(byte[] data, int offset, int end) {
+    private long annexBSize(byte[] data, int offset, int end) throws MediaException.Malformed {
         long value = 0;
         for (var i = 0; i < 8; i++) {
             if (offset + i >= end) {
@@ -1153,7 +1154,7 @@ public final class Av1Context {
      * @param length the bytes left in the unit
      * @return the size of the OBU
      */
-    private int parseObu(byte[] data, int offset, int length) {
+    private int parseObu(byte[] data, int offset, int length) throws MediaException {
         gb.init(data, offset, length);
         gb.bit();
         var type = gb.bits(4);
@@ -1401,7 +1402,7 @@ public final class Av1Context {
     /**
      * Parses a sequence header OBU and resets the references when a new sequence starts.
      */
-    private void parseSequenceHeader() {
+    private void parseSequenceHeader() throws MediaException.Malformed {
         var seq = new SequenceHeader();
         if (!seq.parse(gb, false)) {
             throw malformed("invalid sequence header");
@@ -1430,7 +1431,8 @@ public final class Av1Context {
      * @param spatialId the spatial layer of the OBU
      * @param frameObu whether the header is the start of a frame OBU
      */
-    private void parseFrameHeader(int temporalId, int spatialId, boolean frameObu) {
+    private void parseFrameHeader(int temporalId, int spatialId, boolean frameObu) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (seqHdr == null) {
             throw malformed("frame header before sequence header");
         }
@@ -1462,7 +1464,8 @@ public final class Av1Context {
      * @param spatialId the spatial layer of the OBU
      * @param frameObu whether the header starts a frame OBU, whose tile data is skipped
      */
-    private void parseCameraHeader(int temporalId, int spatialId, boolean frameObu) {
+    private void parseCameraHeader(int temporalId, int spatialId, boolean frameObu) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (seqHdr == null) {
             throw malformed("frame header before sequence header");
         }
@@ -1528,7 +1531,7 @@ public final class Av1Context {
      *
      * @param data the buffer of the packet, the reader being positioned at the OBU payload
      */
-    private void decodeTileList(byte[] data) {
+    private void decodeTileList(byte[] data) throws MediaException {
         var hdr = cameraHdr;
         if (hdr == null) {
             throw malformed("tile list without a camera frame header");
@@ -1659,7 +1662,8 @@ public final class Av1Context {
      * @param bpc the bits per sample
      * @return the picture, with unspecified samples
      */
-    private Av1Picture cameraPicture(Av1Picture cur, int w, int h, int layout, int bpc) {
+    private Av1Picture cameraPicture(Av1Picture cur, int w, int h, int layout, int bpc)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (cur != null && cur.fits(w, h, layout)) {
             cur.reset(w, h, bpc);
             return cur;
@@ -1678,7 +1682,8 @@ public final class Av1Context {
      * @param seq the sequence header of the camera frame header
      * @param bpc the bits per sample
      */
-    private void setupCameraFrame(CameraBand camera, FrameHeader hdr, SequenceHeader seq, int bpc) {
+    private void setupCameraFrame(CameraBand camera, FrameHeader hdr, SequenceHeader seq, int bpc)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var f = camera.job.f;
         var cur = camera.cur;
         f.seqHdr = seq;
@@ -1771,7 +1776,8 @@ public final class Av1Context {
      * @param offset the first byte of the coded tile
      * @param size the size of the coded tile
      */
-    private static void decodeCameraTile(FrameJob job, int row, int col, byte[] data, int offset, int size) {
+    private static void decodeCameraTile(FrameJob job, int row, int col, byte[] data, int offset, int size)
+            throws MediaException.Malformed {
         var f = job.f;
         var t = job.t;
         var hdr = f.frameHdr;
@@ -1830,7 +1836,7 @@ public final class Av1Context {
      *
      * @param data the buffer of the packet
      */
-    private void parseTileGroup(byte[] data) {
+    private void parseTileGroup(byte[] data) throws MediaException.Malformed {
         var hdr = frameHdr;
         var c = collected;
         var n = hdr.tilingCols * hdr.tilingRows;
@@ -1907,7 +1913,7 @@ public final class Av1Context {
     /**
      * Shows a previously decoded frame ({@code show_existing_frame}).
      */
-    private void showExisting() {
+    private void showExisting() throws MediaException.Malformed {
         var idx = frameHdr.existingFrameIdx;
         var picture = refPic[idx];
         if (picture == null) {
@@ -1962,7 +1968,7 @@ public final class Av1Context {
      *
      * @param hdr the frame header
      */
-    private void submitFrame(FrameHeader hdr) {
+    private void submitFrame(FrameHeader hdr) throws MediaException {
         var async = asynchronous();
         if (!async) {
             while (!inFlight.isEmpty()) {
@@ -2139,7 +2145,7 @@ public final class Av1Context {
      *
      * @throws MediaException.Malformed if the frame is corrupt or predicts from a corrupt frame
      */
-    private void retireOldest() {
+    private void retireOldest() throws MediaException {
         var job = inFlight.pollFirst();
         scheduler.await(job);
         MediaException error = job.error;
@@ -2261,7 +2267,8 @@ public final class Av1Context {
      * @param f the frame
      * @param hdr the frame header
      */
-    private void setupMotion(FrameContext f, FrameHeader hdr) {
+    private void setupMotion(FrameContext f, FrameHeader hdr) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (hdr.isInterOrSwitch() || hdr.allowIntrabc) {
             var size = f.sb128h * 16 * (f.b4Stride >> 1);
             f.mvs = takeMvs(size);
@@ -2294,7 +2301,8 @@ public final class Av1Context {
      * @param f the frame
      * @param hdr the frame header
      */
-    private void setupSegmap(FrameContext f, FrameHeader hdr) {
+    private void setupSegmap(FrameContext f, FrameHeader hdr) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (!hdr.segmentationEnabled) {
             f.curSegmap = null;
             f.prevSegmap = null;
@@ -2323,7 +2331,7 @@ public final class Av1Context {
      * @param size the number of 8x8 blocks
      * @return the buffer
      */
-    private RefMvs.Temporal takeMvs(int size) {
+    private RefMvs.Temporal takeMvs(int size) throws MediaException.Malformed, MediaException.LimitExceeded {
         for (var it = freeMvs.iterator(); it.hasNext(); ) {
             var mvs = it.next();
             if (mvs.size() == size) {
@@ -2344,7 +2352,7 @@ public final class Av1Context {
      * @param size the number of 4x4 blocks
      * @return the map
      */
-    private byte[] takeSegmap(int size) {
+    private byte[] takeSegmap(int size) throws MediaException.Malformed, MediaException.LimitExceeded {
         for (var it = freeSegmap.iterator(); it.hasNext(); ) {
             var segmap = it.next();
             if (segmap.length == size) {
@@ -2365,7 +2373,7 @@ public final class Av1Context {
      * @param picture the shown picture, released by this method when a grained copy is returned
      * @return the picture to output
      */
-    private Av1Picture applyGrain(Av1Picture picture) {
+    private Av1Picture applyGrain(Av1Picture picture) throws MediaException.LimitExceeded {
         var hdr = picture.frameHdr;
         if (hdr == null) {
             return picture;

@@ -237,7 +237,7 @@ final class ArithmeticScanDecoder {
      * @return the number of MCUs decoded while data of the scan remained
      */
     long decode(JpegScan scan, int[] dcLower, int[] dcUpper, int[] acThreshold, int restartInterval,
-                DecodeTarget target, boolean progressive) {
+                DecodeTarget target, boolean progressive) throws MediaException.Malformed {
         var components = scan.components.length;
         this.dcSlots = scan.dcSelectors;
         this.acSlots = scan.acSelectors;

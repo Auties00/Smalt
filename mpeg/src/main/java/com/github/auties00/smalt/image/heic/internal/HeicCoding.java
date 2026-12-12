@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.heic.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.heic.HeicCodec;
@@ -170,7 +171,7 @@ final class HeicCoding {
      * @return the encoder, emitting length-prefixed packets
      */
     static VideoEncoder still(int width, int height, int depth, ChromaFormat format, int quality, ColorInfo color,
-                              int threads, HeicEncoderOptions options) {
+                              int threads, HeicEncoderOptions options) throws MediaException.LimitExceeded {
         var quantizer = HeicStillEncoder.quantizer(quality);
         if (options.codec() == HeicCodec.AVC) {
             return new H264Encoder(width, height, avc(depth, format, quantizer, color, threads, options)
@@ -195,7 +196,7 @@ final class HeicCoding {
      * @return the encoder, emitting length-prefixed packets
      */
     static VideoEncoder sequence(int width, int height, int depth, ChromaFormat format, int quality, ColorInfo color,
-                                 HeicEncoderOptions options) {
+                                 HeicEncoderOptions options) throws MediaException.LimitExceeded {
         var quantizer = HeicStillEncoder.quantizer(quality);
         var threads = HeicStillEncoder.threads(options);
         if (options.codec() == HeicCodec.AVC) {

@@ -18,7 +18,7 @@ final class PropertyParser {
      * @return the property; boxes this parser does not understand become {@link HeifProperty.Unknown}
      * @throws MediaException.Malformed if a known property is truncated or holds reserved values
      */
-    static HeifProperty parse(BoxCursor box) {
+    static HeifProperty parse(BoxCursor box) throws MediaException.Malformed {
         var type = FourCc.toString(box.type());
         return switch (type) {
             case "ispe" -> {
@@ -115,7 +115,7 @@ final class PropertyParser {
      * @return the property
      * @throws MediaException.Malformed if a child box runs past the property
      */
-    private static HeifProperty parseJpeg2000Header(BoxCursor box) {
+    private static HeifProperty parseJpeg2000Header(BoxCursor box) throws MediaException.Malformed {
         var start = box.position();
         if (box.remaining() >= 12 && !plausibleBox(box.data(), start, box.remaining())) {
             box.skip(4);
@@ -159,7 +159,7 @@ final class PropertyParser {
      * @return the nclx description, the ICC profile, or {@link HeifProperty.ColorOther} for other
      * color types
      */
-    private static HeifProperty parseColor(BoxCursor box) {
+    private static HeifProperty parseColor(BoxCursor box) throws MediaException.Malformed {
         var colorType = FourCc.toString(box.fourCc());
         return switch (colorType) {
             case "nclx" -> {

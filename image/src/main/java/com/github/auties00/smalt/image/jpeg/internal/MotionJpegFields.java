@@ -85,7 +85,8 @@ public final class MotionJpegFields {
      * @throws MediaException.Malformed if a header or a segment it points to is invalid
      * @throws MediaException.LimitExceeded if the converted frame exceeds the limits
      */
-    public static byte[] toInterchange(byte[] data, int offset, int length, MediaLimits limits) {
+    public static byte[] toInterchange(byte[] data, int offset, int length, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var end = offset + length;
         var starts = new int[2];
         var ends = new int[2];
@@ -133,7 +134,7 @@ public final class MotionJpegFields {
      * @param end the index after the field
      * @return the stream length
      */
-    private static long interchangeLength(byte[] data, int start, int end) {
+    private static long interchangeLength(byte[] data, int start, int end) throws MediaException.Malformed {
         var length = 4L;
         for (var slot = 0; slot < 4; slot++) {
             var segment = segment(data, start, end, slot);
@@ -158,7 +159,8 @@ public final class MotionJpegFields {
      * @param at the index in {@code out} to write at
      * @return the index after the stream
      */
-    private static int writeInterchange(byte[] data, int start, int end, byte[] out, int at) {
+    private static int writeInterchange(byte[] data, int start, int end, byte[] out, int at)
+            throws MediaException.Malformed {
         out[at++] = (byte) 0xFF;
         out[at++] = (byte) 0xD8;
         for (var slot = 0; slot < 4; slot++) {
@@ -193,7 +195,7 @@ public final class MotionJpegFields {
      * @return the index, or {@code -1} for tables the field does not carry
      * @throws MediaException.Malformed if the offset or the segment is out of the field
      */
-    private static int segment(byte[] data, int start, int end, int slot) {
+    private static int segment(byte[] data, int start, int end, int slot) throws MediaException.Malformed {
         var offset = u32(data, start + 20 + 4 * slot);
         if (offset == 0) {
             if (slot < 2) {
@@ -223,7 +225,7 @@ public final class MotionJpegFields {
      * @return the index of the first entropy-coded byte
      * @throws MediaException.Malformed if the offset is out of the field
      */
-    private static int entropyStart(byte[] data, int start, int end) {
+    private static int entropyStart(byte[] data, int start, int end) throws MediaException.Malformed {
         var offset = u32(data, start + 36);
         if (offset == 0) {
             var scan = segment(data, start, end, 3);
@@ -282,7 +284,8 @@ public final class MotionJpegFields {
      * @return the image with the missing segments inserted after SOI, or {@code null} when it needs none
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
-    public static byte[] withDefaultTables(byte[] data, int start, int end, DefaultTables tables, MediaLimits limits) {
+    public static byte[] withDefaultTables(byte[] data, int start, int end, DefaultTables tables, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var quantization = tables.quantization();
         var huffman = tables.huffman();
         var at = start + 2;
@@ -517,7 +520,8 @@ public final class MotionJpegFields {
      * @throws MediaException.Malformed if the fields do not {@linkplain #pairs pair}
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public static Picture weave(Picture top, Picture bottom, int height, MediaLimits limits) {
+    public static Picture weave(Picture top, Picture bottom, int height, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (!pairs(top, bottom)) {
             throw new MediaException.Malformed("Motion-JPEG fields of " + top.width() + "x" + top.height() + " and "
                     + bottom.width() + "x" + bottom.height() + " do not form one frame");

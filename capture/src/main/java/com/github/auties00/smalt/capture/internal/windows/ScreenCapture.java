@@ -147,7 +147,8 @@ final class ScreenCapture<P extends Picture, F> {
                                                             ScreenCaptureOptions options,
                                                             CaptureTask<ScreenGrabber, RuntimeException> primary,
                                                             CaptureTask<ScreenGrabber, RuntimeException> fallback, Grab<P> grab,
-                                                            Exchanges<P, F> exchanges) throws InterruptedException {
+                                                            Exchanges<P, F> exchanges)
+            throws CaptureException, InterruptedException {
         var what = (device instanceof CaptureDevice.Window ? "the window " : "the screen ") + device.name();
         if (options.capturesAudio() && !Wasapi.available()) {
             throw new CaptureException.Unsupported("screen sound", "WASAPI is not available on this system");
@@ -185,7 +186,8 @@ final class ScreenCapture<P extends Picture, F> {
      * @param origin the {@link System#nanoTime()} reading at which the frames' timestamp zero falls
      * @return the audio session, on the clock of the frames
      */
-    private static AudioCaptureSession openAudio(MemorySegment window, ScreenCaptureOptions options, long origin) throws InterruptedException {
+    private static AudioCaptureSession openAudio(MemorySegment window, ScreenCaptureOptions options, long origin)
+            throws CaptureException, InterruptedException {
         if (!window.equals(MemorySegment.NULL)) {
             var process = TopWindows.processId(window);
             if (process == 0) {
@@ -220,7 +222,7 @@ final class ScreenCapture<P extends Picture, F> {
      * @return the frame, or {@code null} at the end
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    F take() throws InterruptedException {
+    F take() throws CaptureException, InterruptedException {
         return worker.exchange.take();
     }
 
@@ -417,7 +419,7 @@ final class ScreenCapture<P extends Picture, F> {
          * @throws CaptureException if the fallback cannot capture the source either, or the preferred grabber
          * fails without a fallback
          */
-        private ScreenGrabber openGrabber() {
+        private ScreenGrabber openGrabber() throws CaptureException {
             if (primary != null) {
                 try {
                     return primary.run();
@@ -436,7 +438,7 @@ final class ScreenCapture<P extends Picture, F> {
          *
          * @param start the {@link System#nanoTime()} of the first tick
          */
-        private void capture(long start) {
+        private void capture(long start) throws MediaException, CaptureException {
             var tick = 0L;
             while (exchange.sleepUntil(tickTime(start, tick))) {
                 var picture = exchange.acquire();

@@ -41,7 +41,8 @@ public record TiffHeader(boolean little, boolean big, long firstIfd) {
      * @throws MediaException.Unsupported if the header is a BigTIFF whose offsets are not 8 bytes
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffHeader read(TiffInput input, long position) throws IOException, InterruptedException {
+    public static TiffHeader read(TiffInput input, long position) throws IOException,
+            MediaException.Unsupported.Feature, InterruptedException {
         var header = new byte[BIG_SIZE];
         var available = input.readAvailable(position, header, 0, BIG_SIZE);
         return available < SIZE ? null : parse(header, 0, available);
@@ -56,7 +57,7 @@ public record TiffHeader(boolean little, boolean big, long firstIfd) {
      * @return the header, or {@code null} when the bytes are not a TIFF header
      * @throws MediaException.Unsupported if the header is a BigTIFF whose offsets are not 8 bytes
      */
-    public static TiffHeader parse(byte[] data, int offset, int length) {
+    public static TiffHeader parse(byte[] data, int offset, int length) throws MediaException.Unsupported.Feature {
         if (offset < 0 || length < SIZE || offset + SIZE > data.length) {
             return null;
         }

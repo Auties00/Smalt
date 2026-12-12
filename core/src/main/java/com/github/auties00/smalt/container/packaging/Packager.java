@@ -303,7 +303,8 @@ public final class Packager {
      */
     private static Presentation.Member resolve(int index, String name, Rendition rendition, List<Track> tracks,
                                                IntFunction<Set<TrackDisposition>> dispositions, MediaTags tags,
-                                               PackagingOptions options, boolean alternateAudio) {
+                                               PackagingOptions options, boolean alternateAudio)
+            throws MediaException.Unsupported.Feature {
         var segments = options.segmentFormat();
         var format = switch (segments) {
             case MPEG_TS -> "a transport stream";
@@ -373,7 +374,8 @@ public final class Packager {
      * the first text subtitle track of a subtitle rendition, or {@code null}
      * @throws MediaException.Unsupported if the rendition names a track that does not exist
      */
-    private static Track select(Rendition rendition, List<Track> tracks, String name, String kind) {
+    private static Track select(Rendition rendition, List<Track> tracks, String name, String kind)
+            throws MediaException.Unsupported.Feature {
         if (rendition.trackId().isPresent()) {
             var id = rendition.trackId().getAsInt();
             for (var track : tracks) {
@@ -426,7 +428,8 @@ public final class Packager {
      * @param sources the sources, each with the renditions that read it
      * @param presentation the presentation the packets go to
      */
-    private static void pump(List<Source> sources, Presentation presentation) throws IOException, InterruptedException {
+    private static void pump(List<Source> sources, Presentation presentation) throws IOException, MediaException,
+            InterruptedException {
         for (var source : sources) {
             source.advance();
         }
@@ -506,7 +509,7 @@ public final class Packager {
         /**
          * Reads the next packet; a packet without a timestamp keeps the time of the previous one.
          */
-        void advance() throws IOException, InterruptedException {
+        void advance() throws IOException, MediaException, InterruptedException {
             next = demuxer.read();
             if (next == null) {
                 return;

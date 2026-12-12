@@ -129,7 +129,8 @@ final class ProcessLoopback {
      * @throws CaptureException.Unsupported if the system has no process loopback
      * @throws CaptureException if the activation fails
      */
-    static MemorySegment activate(long processId, boolean include, Arena arena) {
+    static MemorySegment activate(long processId, boolean include, Arena arena)
+            throws CaptureException {
         if (ACTIVATE == null) {
             throw unsupported("ActivateAudioInterfaceAsync is missing");
         }
@@ -183,7 +184,7 @@ final class ProcessLoopback {
      * @param operation the {@code IActivateAudioInterfaceAsyncOperation}
      * @throws CaptureException if it does not complete in time
      */
-    private static void await(MemorySegment operation) {
+    private static void await(MemorySegment operation) throws CaptureException.DeviceFailure {
         var latch = PENDING.computeIfAbsent(operation.address(), _ -> new CountDownLatch(1));
         var interrupted = false;
         try {

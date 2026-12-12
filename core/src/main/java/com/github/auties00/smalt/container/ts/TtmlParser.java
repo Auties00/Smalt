@@ -62,7 +62,7 @@ final class TtmlParser extends ElementaryParser {
     }
 
     @Override
-    void accept(Pes pes, TsClock clock, UnitSink sink) {
+    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         var data = pes.data();
         var position = pes.offset();
         var end = pes.offset() + pes.length();
@@ -110,7 +110,8 @@ final class TtmlParser extends ElementaryParser {
     /**
      * Decompresses a gzip compressed TTML segment within the byte limit.
      */
-    private byte[] inflate(byte[] data, int offset, int length) {
+    private byte[] inflate(byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         try (var input = new GZIPInputStream(new ByteArrayInputStream(data, offset, length))) {
             var output = new ByteArrayOutputStream(Math.min(length * 4, 1 << 20));
             var buffer = new byte[8192];

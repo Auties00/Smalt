@@ -149,11 +149,6 @@ public final class ColorTransform {
     private final RenderingIntent lastIntent;
 
     /**
-     * The source node of a proofing chain whose colors are checked against the proofing gamut, or {@code null}.
-     */
-    private final Linker.Node gamutSource;
-
-    /**
      * The linked and simplified pipeline, or {@code null} when a profile is high-dynamic-range.
      */
     private final Pipeline pipeline;
@@ -207,9 +202,10 @@ public final class ColorTransform {
     private volatile FloatEngine engineFloat;
 
     /**
-     * The gamut check of a proofing transform that asks for one, built on first use.
+     * The gamut check of a proofing transform that asks for one, or {@code null}. It is built with the transform,
+     * so that a damaged or unsupported tag of the proofing profile fails {@code create}, never a conversion.
      */
-    private volatile GamutCheck gamut;
+    private final GamutCheck gamut;
 
     /**
      * Guards the construction of the engines.
@@ -228,7 +224,7 @@ public final class ColorTransform {
      * proofing transform
      */
     private ColorTransform(List<ColorProfile> profiles, ColorProfile proof, ColorTransformOptions options,
-                           ProofingOptions proofing) {
+                           ProofingOptions proofing) throws MediaException {
         this.profiles = profiles;
         this.source = profiles.getFirst();
         this.target = profiles.getLast();
@@ -239,7 +235,7 @@ public final class ColorTransform {
         var hdr = source.hdr();
         var into = target.hdr();
         if (proof == null && profiles.size() == 2 && (hdr != null || into != null)) {
-            this.gamutSource = null;
+            this.gamut = null;
             this.named = false;
             this.pipeline = null;
             if (hdr != null && into != null) {
@@ -296,8 +292,9 @@ public final class ColorTransform {
             nodes.add(Linker.Node.of(proof.icc(), Linker.RELATIVE, false));
             nodes.add(Linker.Node.of(target.icc(), proofing.intent().code(), false));
         }
-        this.gamutSource = proofing != null && proofing.gamutCheck() ? nodes.getFirst() : null;
         var linked = Linker.link(nodes);
+        // the source node of the proofing chain, whose colors are checked against the proofing gamut
+        this.gamut = proofing != null && proofing.gamutCheck() ? GamutCheck.of(nodes.getFirst(), proof.icc()) : null;
         this.named = source.icc().deviceClass == IccReader.signature("nmcl");
         if (!named) {
             linked.simplify();
@@ -357,7 +354,7 @@ public final class ColorTransform {
      * @param profile the profile of a source-target pair
      * @throws MediaException.Unsupported if the profile is a device link, abstract or named color profile
      */
-    private static void requireDeviceProfile(ColorProfile profile) {
+    private static void requireDeviceProfile(ColorProfile profile) throws MediaException.Unsupported.Feature {
         switch (profile.deviceClass()) {
             case DEVICE_LINK, ABSTRACT, NAMED_COLOR -> throw new MediaException.Unsupported.Feature("icc",
                     "ICC profile class "
@@ -488,8 +485,8 @@ public final class ColorTransform {
      * @return the transform
      * @throws X if {@code factory} throws it
      */
-    private static <X extends Exception> ColorTransform cached(List<Object> key, CheckedSupplier<ColorTransform, X> factory)
-            throws X {
+    private static <X extends Exception> ColorTransform cached(List<Object> key,
+                                                               CheckedSupplier<ColorTransform, X> factory) throws X {
         synchronized (CACHE) {
             var cached = CACHE.get(key);
             if (cached != null) {
@@ -850,30 +847,17 @@ public final class ColorTransform {
     }
 
     /**
-     * Returns the gamut check of a proofing transform that asks for one, building it on first use; called with
-     * {@link #lock} held.
-     *
-     * @return the gamut check, or {@code null}
+     * {@return the gamut check of a proofing transform that asks for one, or {@code null}}
      */
     private GamutCheck gamutCheck() {
-        if (gamutSource == null) {
-            return null;
-        }
-        var check = gamut;
-        if (check == null) {
-            check = GamutCheck.of(gamutSource, proof.icc());
-            gamut = check;
-        }
-        return check;
+        return gamut;
     }
 
     /**
-     * {@return the gamut check of a proofing transform that asks for one, building it on first use, or {@code null}}
+     * {@return the gamut check of a proofing transform that asks for one, or {@code null}}
      */
     GamutCheck proofingGamutCheck() {
-        synchronized (lock) {
-            return gamutCheck();
-        }
+        return gamut;
     }
 
     /**

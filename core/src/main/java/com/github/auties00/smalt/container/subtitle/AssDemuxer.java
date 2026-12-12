@@ -135,7 +135,7 @@ public final class AssDemuxer extends CueFileDemuxer {
      * @return the parsed script
      * @throws MediaException.Malformed if the text does not start with a {@code [Script Info]} section
      */
-    private static AssFile.Parsed parse(String text) {
+    private static AssFile.Parsed parse(String text) throws MediaException.Malformed {
         if (!AssFile.isSignature(text)) {
             throw new MediaException.Malformed("not an SSA or ASS script: it does not start with [Script Info]");
         }

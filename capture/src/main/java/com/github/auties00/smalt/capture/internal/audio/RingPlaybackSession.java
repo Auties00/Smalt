@@ -198,7 +198,7 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
     }
 
     @Override
-    public int write(AudioBuffer buffer) throws InterruptedException {
+    public int write(AudioBuffer buffer) throws CaptureException, InterruptedException {
         Objects.requireNonNull(buffer, "buffer");
         if (buffer.sampleRate() != plan.sampleRate() || buffer.channels() != plan.channels()) {
             throw new IllegalArgumentException("expected " + plan.sampleRate() + " Hz " + plan.channels() + "-channel audio, got "
@@ -218,14 +218,14 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
     }
 
     @Override
-    public int write(float[] samples, int offset, int frames) throws InterruptedException {
+    public int write(float[] samples, int offset, int frames) throws CaptureException, InterruptedException {
         checkRange(samples.length, offset, frames);
         started = true;
         return ring.write(samples, offset, frames);
     }
 
     @Override
-    public int write(short[] samples, int offset, int frames) throws InterruptedException {
+    public int write(short[] samples, int offset, int frames) throws CaptureException, InterruptedException {
         checkRange(samples.length, offset, frames);
         var total = frames * plan.channels();
         var interleaved = scratch(frames);
@@ -257,7 +257,7 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
     }
 
     @Override
-    public void drain() throws InterruptedException {
+    public void drain() throws CaptureException, InterruptedException {
         ring.awaitEmpty();
         var remaining = deviceDelayNanos();
         var deadline = System.nanoTime() + remaining;

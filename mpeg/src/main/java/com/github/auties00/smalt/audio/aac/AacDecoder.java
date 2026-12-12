@@ -280,7 +280,7 @@ public final class AacDecoder implements AudioDecoder {
      * @return a Low Complexity configuration at the declared rate and layout
      * @throws MediaException.Malformed if the track declares no sampling rate
      */
-    private static AudioSpecificConfig implicitConfig(AudioTrack track) {
+    private static AudioSpecificConfig implicitConfig(AudioTrack track) throws MediaException.Malformed {
         if (track.sampleRate() <= 0) {
             throw new MediaException.Malformed("AAC track carries neither an AudioSpecificConfig nor a sampling rate");
         }
@@ -433,7 +433,8 @@ public final class AacDecoder implements AudioDecoder {
      *
      * @return the block, or {@code null} when none is left
      */
-    private AudioBuffer next() {
+    private AudioBuffer next() throws MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported.Feature {
         while (true) {
             AudioBuffer block;
             if (replacement != null) {

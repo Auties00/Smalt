@@ -212,7 +212,7 @@ final class PaletteCoding {
      * {@code delta_qp()} and {@code chroma_qp_offset()}
      * @throws MediaException.Malformed if a value is out of range
      */
-    boolean parseHeader(CabacDecoder cabac, HevcSps sps, int log2Size) {
+    boolean parseHeader(CabacDecoder cabac, HevcSps sps, int log2Size) throws MediaException.Malformed {
         log2BlockSize = log2Size;
         blockSize = 1 << log2Size;
         components = sps.chromaArrayType == 0 ? 1 : 3;
@@ -280,7 +280,7 @@ final class PaletteCoding {
      * @param cabac the arithmetic decoder
      * @throws MediaException.Malformed if the runs do not fit the block
      */
-    void parseIndices(CabacDecoder cabac) {
+    void parseIndices(CabacDecoder cabac) throws MediaException.Malformed {
         var n = blockSize;
         var total = n * n;
         var remaining = numIndices;
@@ -342,7 +342,7 @@ final class PaletteCoding {
      * @param bypass {@code cu_transquant_bypass_flag}, for which the values are fixed-length samples
      * @throws MediaException.Malformed if an Exp-Golomb code is too long
      */
-    void parseEscapes(CabacDecoder cabac, HevcSps sps, boolean bypass) {
+    void parseEscapes(CabacDecoder cabac, HevcSps sps, boolean bypass) throws MediaException.Malformed {
         if (!escape) {
             return;
         }
@@ -467,7 +467,7 @@ final class PaletteCoding {
      * @return the value
      * @throws MediaException.Malformed if the code is too long
      */
-    private int numPaletteIndices(CabacDecoder cabac) {
+    private int numPaletteIndices(CabacDecoder cabac) throws MediaException.Malformed {
         var rice = 3 + ((maxIndex + 1) >> 3);
         var prefix = cabac.decodeBypassOnes(32);
         if (prefix <= 3) {
@@ -544,7 +544,7 @@ final class PaletteCoding {
      * @return the value
      * @throws MediaException.Malformed if the prefix exceeds the longest valid one
      */
-    private static int expGolomb(CabacDecoder cabac, int k) {
+    private static int expGolomb(CabacDecoder cabac, int k) throws MediaException.Malformed {
         var ones = cabac.decodeBypassOnes(30 - k);
         if (ones > 30 - k) {
             throw new MediaException.Malformed("Exp-Golomb bypass code too long");

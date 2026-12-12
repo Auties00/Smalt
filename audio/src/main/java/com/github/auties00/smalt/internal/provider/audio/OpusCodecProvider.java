@@ -11,6 +11,7 @@ import com.github.auties00.smalt.audio.opus.OpusDecoder;
 import com.github.auties00.smalt.audio.opus.OpusDecoderOptions;
 import com.github.auties00.smalt.audio.opus.OpusEncoder;
 import com.github.auties00.smalt.audio.opus.OpusEncoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.spi.AudioCodecProvider;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -59,7 +60,7 @@ public final class OpusCodecProvider implements AudioCodecProvider {
     }
 
     @Override
-    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         var builder = OpusDecoderOptions.builder().limits(options.limits());
         var rate = options.preferredSampleRate().orElse(0);
         if (rate == 8_000 || rate == 12_000 || rate == 16_000 || rate == 24_000 || rate == 48_000) {

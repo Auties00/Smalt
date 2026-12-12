@@ -382,7 +382,7 @@ final class SegmentedStream {
      * Ends the media segment being written, if any, so that the next part opens a new one; the segment is recorded
      * and reported as a completed segment.
      */
-    void startSegment() throws IOException, InterruptedException {
+    void startSegment() throws IOException, MediaException.Unsupported, InterruptedException {
         if (openSegment != null) {
             var segment = openSegment;
             openSegment = null;
@@ -971,7 +971,7 @@ final class SegmentedStream {
          *
          * @param size the number of bytes written
          */
-        void completed(long size) throws IOException, InterruptedException;
+        void completed(long size) throws IOException, MediaException.Unsupported, InterruptedException;
     }
 
     /**
@@ -1064,7 +1064,7 @@ final class SegmentedStream {
          * Finishes the target when this sink owns it, and reports the count.
          */
         @Override
-        public void finish() throws IOException, InterruptedException {
+        public void finish() throws IOException, MediaException.Unsupported, InterruptedException {
             if (finished || closed) {
                 return;
             }
@@ -1233,7 +1233,7 @@ final class SegmentedStream {
          * size of the part.
          */
         @Override
-        public void finish() throws IOException, InterruptedException {
+        public void finish() throws IOException, MediaException.Unsupported, InterruptedException {
             if (finished || closed) {
                 return;
             }

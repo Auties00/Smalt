@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
@@ -120,7 +121,7 @@ final class ContentEncoder {
      * the clear lead
      * @return the bytes the block stores, a new array
      */
-    byte[] encode(byte[] frame, int length, long micros) {
+    byte[] encode(byte[] frame, int length, long micros) throws MediaException.Malformed {
         var data = compression == null ? Arrays.copyOf(frame, length) : compress(frame, length);
         if (cipher == null) {
             return data;

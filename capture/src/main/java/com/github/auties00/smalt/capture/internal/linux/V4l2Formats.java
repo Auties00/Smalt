@@ -85,7 +85,7 @@ final class V4l2Formats {
      * @return the capability summary
      * @throws CaptureException if the node does not answer {@code VIDIOC_QUERYCAP}
      */
-    static Capability query(V4l2Device device) {
+    static Capability query(V4l2Device device) throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var capability = arena.allocate(V4l2.CAPABILITY);
             var error = device.ioctl(V4l2.VIDIOC_QUERYCAP, capability);
@@ -110,7 +110,7 @@ final class V4l2Formats {
      * @return the formats in the order of preference of {@link V4l2PixelFormat}
      * @throws CaptureException if the enumeration fails
      */
-    static List<V4l2PixelFormat> pixelFormats(V4l2Device device) {
+    static List<V4l2PixelFormat> pixelFormats(V4l2Device device) throws CaptureException {
         var found = EnumSet.noneOf(V4l2PixelFormat.class);
         try (var arena = Arena.ofConfined()) {
             var description = arena.allocate(V4l2.FMTDESC);
@@ -141,7 +141,7 @@ final class V4l2Formats {
      * @return the sizes; unknown when the driver does not enumerate them
      * @throws CaptureException if the enumeration fails
      */
-    static Sizes frameSizes(V4l2Device device, V4l2PixelFormat format) {
+    static Sizes frameSizes(V4l2Device device, V4l2PixelFormat format) throws CaptureException {
         var discrete = new ArrayList<Size>();
         try (var arena = Arena.ofConfined()) {
             var entry = arena.allocate(V4l2.FRMSIZEENUM);
@@ -187,7 +187,7 @@ final class V4l2Formats {
      * @return the rates; unknown when the driver does not enumerate them
      * @throws CaptureException if the enumeration fails
      */
-    static Rates frameRates(V4l2Device device, V4l2PixelFormat format, int width, int height) {
+    static Rates frameRates(V4l2Device device, V4l2PixelFormat format, int width, int height) throws CaptureException {
         var discrete = new ArrayList<Rational>();
         try (var arena = Arena.ofConfined()) {
             var entry = arena.allocate(V4l2.FRMIVALENUM);
@@ -231,7 +231,7 @@ final class V4l2Formats {
      * @return the offers, in the order of preference of {@link V4l2PixelFormat}
      * @throws CaptureException if an enumeration fails
      */
-    static List<Offer> offers(V4l2Device device) {
+    static List<Offer> offers(V4l2Device device) throws CaptureException {
         var offers = new ArrayList<Offer>();
         for (var format : pixelFormats(device)) {
             for (var size : frameSizes(device, format).candidates()) {
@@ -280,7 +280,7 @@ final class V4l2Formats {
      * pixel format this backend converts
      * @throws CaptureException if an enumeration fails
      */
-    static Offer select(V4l2Device device, CaptureMode mode) {
+    static Offer select(V4l2Device device, CaptureMode mode) throws CaptureException {
         if (mode == null) {
             var offers = offers(device).stream().filter(offer -> offer.format().family().decodable()).toList();
             if (offers.isEmpty()) {
@@ -316,7 +316,7 @@ final class V4l2Formats {
      * @throws CaptureException if the request fails, for example because another
      * process is capturing
      */
-    static Negotiated negotiate(V4l2Device device, Offer offer, ConversionKernel kernel) {
+    static Negotiated negotiate(V4l2Device device, Offer offer, ConversionKernel kernel) throws CaptureException {
         return negotiate(device, offer, kernel, V4l2.FIELD_ANY);
     }
 
@@ -340,7 +340,8 @@ final class V4l2Formats {
      * @throws CaptureException if the request fails, for example because another
      * process is capturing
      */
-    static Negotiated negotiate(V4l2Device device, Offer offer, ConversionKernel kernel, int field) {
+    static Negotiated negotiate(V4l2Device device, Offer offer, ConversionKernel kernel, int field)
+            throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var format = arena.allocate(V4l2.FORMAT);
             var pix = V4l2.FORMAT_PIX;
@@ -425,7 +426,7 @@ final class V4l2Formats {
      * @param rate the frame rate
      * @throws CaptureException if the device is busy
      */
-    static void requestRate(V4l2Device device, Rational rate) {
+    static void requestRate(V4l2Device device, Rational rate) throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var parameters = arena.allocate(V4l2.STREAMPARM);
             parameters.set(JAVA_INT, V4l2.STREAMPARM_TYPE, device.bufferType());
@@ -467,7 +468,7 @@ final class V4l2Formats {
      * @throws CaptureException.Unsupported if the current pixel format is not converted
      * @throws CaptureException if the format cannot be read
      */
-    private static Offer current(V4l2Device device) {
+    private static Offer current(V4l2Device device) throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var format = arena.allocate(V4l2.FORMAT);
             format.set(JAVA_INT, V4l2.FORMAT_TYPE, device.bufferType());

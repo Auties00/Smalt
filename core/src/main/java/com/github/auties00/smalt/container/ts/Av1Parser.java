@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.CodecConfigs;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -187,7 +188,7 @@ final class Av1Parser extends ElementaryParser {
     }
 
     @Override
-    void accept(Pes pes, TsClock clock, UnitSink sink) {
+    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         var dts = pes.dts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.dts(), true);
         var pts = pes.pts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.pts(), dts == TsClock.NONE);
         if (dts == TsClock.NONE) {
@@ -214,7 +215,7 @@ final class Av1Parser extends ElementaryParser {
     }
 
     @Override
-    void flush(TsClock clock, UnitSink sink) {
+    void flush(TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         finish(sink);
         if (held != null) {
             emit(held, lastDuration, sink);
@@ -248,7 +249,7 @@ final class Av1Parser extends ElementaryParser {
      * @param to the index after the OBU
      * @return the OBU length
      */
-    private int unescape(byte[] data, int from, int to) {
+    private int unescape(byte[] data, int from, int to) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (scratch.length < to - from) {
             LimitChecks.checkAllocation(limits, to - from);
             scratch = new byte[Math.max(to - from, scratch.length * 2)];
@@ -277,7 +278,8 @@ final class Av1Parser extends ElementaryParser {
      * @param first whether this is the first OBU of the PES packet
      * @param sink receives the completed packets
      */
-    private void obu(int length, long pts, long dts, Pes pes, boolean first, UnitSink sink) {
+    private void obu(int length, long pts, long dts, Pes pes, boolean first, UnitSink sink)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (length < 1 || (scratch[0] & 0x80) != 0) {
             return;
         }
@@ -389,7 +391,7 @@ final class Av1Parser extends ElementaryParser {
      *
      * @param value the byte
      */
-    private void append(int value) {
+    private void append(int value) throws MediaException.Malformed, MediaException.LimitExceeded {
         reserve(1);
         current.data[current.size++] = (byte) value;
     }
@@ -400,7 +402,7 @@ final class Av1Parser extends ElementaryParser {
      * @param from the index of the first byte
      * @param count the number of bytes
      */
-    private void appendScratch(int from, int count) {
+    private void appendScratch(int from, int count) throws MediaException.Malformed, MediaException.LimitExceeded {
         reserve(count);
         System.arraycopy(scratch, from, current.data, current.size, count);
         current.size += count;
@@ -411,7 +413,7 @@ final class Av1Parser extends ElementaryParser {
      *
      * @param count the number of bytes to add
      */
-    private void reserve(int count) {
+    private void reserve(int count) throws MediaException.Malformed, MediaException.LimitExceeded {
         var needed = (long) current.size + count;
         if (needed > current.data.length) {
             LimitChecks.checkAllocation(limits, needed);
@@ -427,7 +429,7 @@ final class Av1Parser extends ElementaryParser {
      *
      * @param sink receives the completed packets
      */
-    private void finish(UnitSink sink) {
+    private void finish(UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded {
         var unit = current;
         current = null;
         if (unit == null || !unit.shown) {
@@ -495,7 +497,7 @@ final class Av1Parser extends ElementaryParser {
     /**
      * Builds the track from the last sequence header, leaving it unset when the header does not parse.
      */
-    private void configure() {
+    private void configure() throws MediaException.Malformed, MediaException.LimitExceeded {
         var config = CodecConfigs.av1Config(sequenceHeader);
         if (config == null) {
             return;

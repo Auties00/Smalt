@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle.render;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.font.GlyphPath;
 
 import java.util.ArrayList;
@@ -29,7 +30,8 @@ final class Stroker {
      * @param tolerance the largest error of the flattened curves and ellipses, in the outline's units
      * @return the border as polygons, the outline included
      */
-    static GlyphPath stroke(GlyphPath outline, double radiusX, double radiusY, double tolerance) {
+    static GlyphPath stroke(GlyphPath outline, double radiusX, double radiusY, double tolerance)
+            throws MediaException.LimitExceeded {
         var polygons = polygons(outline, tolerance);
         var result = new GlyphPath();
         if (polygons.isEmpty()) {
@@ -131,7 +133,7 @@ final class Stroker {
      * @param tolerance the largest distance between a curve and its lines
      * @return the polygons of three or more points, x then y
      */
-    static List<double[]> polygons(GlyphPath outline, double tolerance) {
+    static List<double[]> polygons(GlyphPath outline, double tolerance) throws MediaException.LimitExceeded {
         var collector = new Collector();
         outline.flatten(new double[]{1, 0, 0, 0, 1, 0, 0, 0, 1}, tolerance, collector);
         collector.finish();

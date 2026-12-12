@@ -146,7 +146,7 @@ public final class HeifSequence {
      * would be held back
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet nextColor() throws IOException, InterruptedException {
+    public Packet nextColor() throws IOException, MediaException, InterruptedException {
         return next(colorPackets);
     }
 
@@ -159,7 +159,7 @@ public final class HeifSequence {
      * would be held back
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet nextAlpha() throws IOException, InterruptedException {
+    public Packet nextAlpha() throws IOException, MediaException, InterruptedException {
         return alphaTrack < 0 ? null : next(alphaPackets);
     }
 
@@ -171,7 +171,7 @@ public final class HeifSequence {
      * would be held back
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet peekColor() throws IOException, InterruptedException {
+    public Packet peekColor() throws IOException, MediaException, InterruptedException {
         var packet = next(colorPackets);
         if (packet != null) {
             colorPackets.addFirst(packet);
@@ -188,7 +188,7 @@ public final class HeifSequence {
      * would be held back
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Packet peekAlpha() throws IOException, InterruptedException {
+    public Packet peekAlpha() throws IOException, MediaException, InterruptedException {
         if (alphaTrack < 0) {
             return null;
         }
@@ -216,7 +216,7 @@ public final class HeifSequence {
      * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         demuxer.seek(micros);
         clear();
         drained = false;
@@ -228,7 +228,7 @@ public final class HeifSequence {
      * @param queue the samples held back for the track
      * @return the sample, or {@code null} at the end of the file
      */
-    private Packet next(ArrayDeque<Packet> queue) throws IOException, InterruptedException {
+    private Packet next(ArrayDeque<Packet> queue) throws IOException, MediaException, InterruptedException {
         while (queue.isEmpty() && !drained) {
             var packet = demuxer.read();
             if (packet == null) {

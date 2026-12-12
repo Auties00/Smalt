@@ -48,7 +48,7 @@ final class WebpFile implements ImageFile {
      * @throws MediaException.Malformed if the RIFF structure is invalid
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    WebpFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    WebpFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
         this.limits = limits;
         this.file = ImageFiles.read(source, 0, source.size(), limits);
         WebpContainer.parse(file);
@@ -60,7 +60,7 @@ final class WebpFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() {
+    public ImageMetadata metadata() throws MediaException {
         var exif = WebpContainer.exif(file).orElse(null);
         if (exif != null && exif.length >= 6 && exif[0] == 'E' && exif[1] == 'x' && exif[2] == 'i' && exif[3] == 'f'
                 && exif[4] == 0 && exif[5] == 0) {
@@ -92,7 +92,7 @@ final class WebpFile implements ImageFile {
      * @param store the superbox of the new store, or {@code null} to remove it
      * @return the new file
      */
-    private static byte[] withC2pa(byte[] webp, byte[] store) {
+    private static byte[] withC2pa(byte[] webp, byte[] store) throws MediaException {
         var out = new ByteArrayOutputStream(webp.length + (store != null ? store.length + 9 : 0));
         out.write(webp, 0, 12);
         for (var chunk : WebpContainer.parse(webp)) {
@@ -122,7 +122,7 @@ final class WebpFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) {
+    public EditPlan plan(Resolved target) throws MediaException {
         if (target.iptc() instanceof ImageMetadataEdit.Change.Replace && target.iptcData() != null && !target.iptcData().isEmpty()) {
             throw ImageFiles.unsupported(ImageFormat.WEBP, "IPTC-IIM data");
         }

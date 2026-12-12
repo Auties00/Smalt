@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -8,6 +9,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import java.util.Arrays;
 
 /**
@@ -46,15 +48,21 @@ final class WideInput {
         var depth = settings.bitDepth();
         var width = settings.width();
         var height = settings.height();
-        switch (picture) {
-            case YuvPicture yuv when fits(yuv.chromaFormat(), format) && (depth == 8
-                    || yuv.color().range() == ColorRange.LIMITED) -> copy8(yuv, frame, depth - 8);
-            case Yuv16Picture yuv when fits(yuv.chromaFormat(), format) && (yuv.bitDepth() == depth
-                    || (yuv.color().range() == ColorRange.LIMITED && yuv.bitDepth() <= depth)) ->
-                    copy16(yuv, frame, depth - yuv.bitDepth());
-            case YuvPicture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), frame, 0);
-            case Yuv16Picture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), frame, 0);
-            default -> copy16(ImageOps.toYuv16(picture, format, settings.color(), depth), frame, 0);
+        try {
+            switch (picture) {
+                case YuvPicture yuv when fits(yuv.chromaFormat(), format) && (depth == 8
+                        || yuv.color().range() == ColorRange.LIMITED) -> copy8(yuv, frame, depth - 8);
+                case Yuv16Picture yuv when fits(yuv.chromaFormat(), format) && (yuv.bitDepth() == depth
+                        || (yuv.color().range() == ColorRange.LIMITED && yuv.bitDepth() <= depth)) ->
+                        copy16(yuv, frame, depth - yuv.bitDepth());
+                case YuvPicture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), frame, 0);
+                case Yuv16Picture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), frame, 0);
+                default -> copy16(ImageOps.toYuv16(picture, format, settings.color(), depth), frame, 0);
+            }
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
         }
         for (var c = 0; c < 3; c++) {
             var plane = frame.planes[c];

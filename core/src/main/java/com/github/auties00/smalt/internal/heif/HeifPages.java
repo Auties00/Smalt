@@ -115,7 +115,7 @@ public final class HeifPages implements PageReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static PageReader open(MediaSource source, ImageDecoderOptions options, ImageFormat family)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var format = HeifImageCodec.formatOf(source, file, limits);
@@ -210,7 +210,7 @@ public final class HeifPages implements PageReader {
     private static int choose(MediaSource source, HeifFile file, HeifFile.EntityGroup group,
                               Map<Integer, HeifFile.EntityGroup> alternatives, Set<Integer> masters,
                               Map<Integer, Integer> page, Map<Integer, Boolean> decodable,
-                              ImageDecoderOptions options) throws IOException, InterruptedException {
+                              ImageDecoderOptions options) throws IOException, MediaException, InterruptedException {
         var first = -1;
         for (var entity : group.entities()) {
             if (!masters.contains(entity) || page.containsKey(entity) || alternatives.get(entity) != group) {
@@ -244,7 +244,7 @@ public final class HeifPages implements PageReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static boolean decodable(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var format = HeifImageCodec.formatOf(file, item);
         var codec = format == null ? null : HeifImageCodec.find(format);
         if (codec == null) {
@@ -293,7 +293,7 @@ public final class HeifPages implements PageReader {
     }
 
     @Override
-    public ImageInfo probe(int index) throws IOException, InterruptedException {
+    public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pageCount());
         var info = index == 0 ? shown.probe(source, options.limits())
                 : codecOf(index).probe(source, file, items.get(index - 1), options.limits());
@@ -302,7 +302,7 @@ public final class HeifPages implements PageReader {
     }
 
     @Override
-    public DecodedImage read(int index) throws IOException, InterruptedException {
+    public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pageCount());
         if (index == 0) {
             return shown.decode(source, options);
@@ -322,7 +322,8 @@ public final class HeifPages implements PageReader {
      * @return the codec of the family of its item
      * @throws MediaException.Unsupported if the item is of no known coding or its family has no codec at hand
      */
-    private HeifImageCodec codecOf(int index) {
+    private HeifImageCodec codecOf(int index) throws MediaException.Unsupported.Feature,
+            MediaException.Unsupported.MissingProvider {
         var item = items.get(index - 1);
         var format = HeifImageCodec.formatOf(file, item);
         if (format == null) {

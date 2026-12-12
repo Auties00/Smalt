@@ -33,7 +33,7 @@ final class CameraPortal {
      * @throws CaptureException.AccessDenied if the user denies the camera
      * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static int open() throws InterruptedException {
+    static int open() throws CaptureException, InterruptedException {
         return open(DBusConnection.session(PortalClient.CALL_TIMEOUT));
     }
 
@@ -48,7 +48,7 @@ final class CameraPortal {
      * @throws CaptureException.AccessDenied if the user denies the camera
      * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static int open(PortalBus bus) throws InterruptedException {
+    static int open(PortalBus bus) throws CaptureException, InterruptedException {
         try (var portal = new PortalClient(bus, CAMERA, "camera")) {
             if (!(portal.property("IsCameraPresent") instanceof Boolean present)) {
                 throw new CaptureException.Unsupported("camera",

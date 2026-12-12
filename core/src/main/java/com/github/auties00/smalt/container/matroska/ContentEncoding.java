@@ -81,7 +81,8 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
      * @throws MediaException.Unsupported if the encoding encrypts other than with WebM's AES-CTR, encrypts the codec
      * private data, or uses an unsupported compression algorithm
      */
-    static ContentEncoding parse(EbmlCursor encoding) {
+    static ContentEncoding parse(EbmlCursor encoding)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var order = 0L;
         var scope = 1L;
         var type = 0L;
@@ -190,7 +191,8 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
      * @throws MediaException.Malformed if the compressed stream is corrupt or truncated
      * @throws MediaException.LimitExceeded if the decoded size exceeds the allocation limit
      */
-    byte[] decode(byte[] data, int offset, int length, MediaLimits limits) {
+    byte[] decode(byte[] data, int offset, int length, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         return switch ((int) algorithm) {
             case HEADER_STRIPPING -> {
                 LimitChecks.checkAllocation(limits, (long) settings.length + length);
@@ -221,7 +223,8 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
      * @param limits the limits bounding the inflated size
      * @return the inflated bytes
      */
-    private static byte[] inflate(byte[] data, int offset, int length, MediaLimits limits) {
+    private static byte[] inflate(byte[] data, int offset, int length, MediaLimits limits)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         var inflater = new Inflater();
         try {
             inflater.setInput(data, offset, length);

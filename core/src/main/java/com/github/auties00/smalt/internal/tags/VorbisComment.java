@@ -73,7 +73,7 @@ public final class VorbisComment {
      * @return the parsed block
      * @throws MediaException.Malformed if a length runs past the block
      */
-    public static Parsed parse(byte[] data, int offset, int length) {
+    public static Parsed parse(byte[] data, int offset, int length) throws MediaException.Malformed {
         var end = offset + length;
         var position = offset;
         var vendorLength = lengthAt(data, position, end);
@@ -112,7 +112,7 @@ public final class VorbisComment {
      * @param durationMicros the duration of the media, which ends the last chapter, or {@code -1} when unknown
      * @return the tags
      */
-    public static MediaTags decode(List<String[]> fields, long durationMicros) {
+    public static MediaTags decode(List<String[]> fields, long durationMicros) throws MediaException.Malformed {
         var builder = MediaTags.builder();
         var chapters = new TreeMap<Integer, String[]>();
         var coverTypes = coverArtTypes(fields);
@@ -458,7 +458,7 @@ public final class VorbisComment {
      * @return the length
      * @throws MediaException.Malformed if the length field runs past the block
      */
-    private static long lengthAt(byte[] data, int position, int end) {
+    private static long lengthAt(byte[] data, int position, int end) throws MediaException.Malformed {
         if (end - position < 4) {
             throw new MediaException.Malformed("Vorbis comment block truncated at a length field");
         }

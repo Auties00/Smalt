@@ -135,7 +135,7 @@ final class StreamBuffer {
      * @param dts the decoding time on the continuous timeline, or {@link TsClock#NONE}
      * @return {@code true} when buffered bytes were discarded to make room
      */
-    boolean append(ElementaryParser.Pes pes, long pts, long dts) {
+    boolean append(ElementaryParser.Pes pes, long pts, long dts) throws MediaException.Malformed {
         var discarded = false;
         if ((long) end - start + pes.length() > capacity) {
             skip(end - start);
@@ -203,7 +203,7 @@ final class StreamBuffer {
      *
      * @param count the number of bytes, at most {@link #available()}
      */
-    void skip(int count) {
+    void skip(int count) throws MediaException.Malformed {
         if (count < 0 || count > end - start) {
             throw new MediaException.Malformed("invalid stream buffer skip of " + count + " bytes");
         }

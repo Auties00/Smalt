@@ -267,7 +267,7 @@ final class OggPages {
 
         @Override
         public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
-                InterruptedException {
+                MediaException.Malformed, InterruptedException {
             var position = start;
             var end = start + length;
             var renumbering = true;

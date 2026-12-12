@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.mp4;
 import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 
 import java.util.ArrayList;
@@ -36,7 +37,7 @@ final class SpatialAudioBox {
      * @return the layout, or {@code null} when the box declares a version, type, ordering or normalization this
      * parser does not know or an inconsistent channel map
      */
-    static ChannelLayout parse(BoxCursor body) {
+    static ChannelLayout parse(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 12 || body.u8() != 0) {
             return null;
         }

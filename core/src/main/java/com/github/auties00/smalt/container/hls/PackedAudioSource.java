@@ -145,7 +145,7 @@ final class PackedAudioSource implements MediaSource {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     PackedAudioSource(SegmentSource joined, List<String> uris, List<SampleAesKey> keys, MediaLimits limits)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, InterruptedException {
         this.joined = Objects.requireNonNull(joined, "joined");
         this.limits = Objects.requireNonNull(limits, "limits");
         var count = uris.size();
@@ -184,7 +184,8 @@ final class PackedAudioSource implements MediaSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, MediaException,
+            InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("position " + position);
@@ -226,7 +227,7 @@ final class PackedAudioSource implements MediaSource {
      * @throws MediaException.Malformed if the tag runs past the segment
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long tagSize(long start, long end) throws IOException, InterruptedException {
+    private long tagSize(long start, long end) throws IOException, MediaException.Malformed, InterruptedException {
         if (end - start < 10) {
             return 0;
         }
@@ -352,7 +353,8 @@ final class PackedAudioSource implements MediaSource {
      * first syncframe a key decrypts fails its CRC check
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] decrypt(int index) throws IOException, InterruptedException {
+    private byte[] decrypt(int index) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         if (decryptedSegment == index) {
             return decrypted;
         }
@@ -385,7 +387,8 @@ final class PackedAudioSource implements MediaSource {
      * @param data its payload
      * @return the framing
      */
-    private Framing framing(int index, byte[] data) throws IOException, InterruptedException {
+    private Framing framing(int index, byte[] data) throws IOException, MediaException.Unsupported.Feature,
+            MediaException.Malformed, InterruptedException {
         Framing found = null;
         if (data.length >= 2 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xF6) == 0xF0) {
             found = Framing.ADTS;
@@ -459,7 +462,7 @@ final class PackedAudioSource implements MediaSource {
      * @param index the index of the segment, for messages
      * @throws MediaException.Malformed if the first syncframe the key decrypts fails its CRC check
      */
-    private void ac3(byte[] data, byte[] iv, int index) {
+    private void ac3(byte[] data, byte[] iv, int index) throws MediaException.Malformed {
         for (var position = 0; data.length - position >= 6; ) {
             var size = Ac3Configs.frameLength(data, position, data.length - position);
             if (size <= 0 || size > data.length - position) {

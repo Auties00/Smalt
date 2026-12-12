@@ -77,7 +77,7 @@ public final class OpenTypeLayout {
     private final int kernEnd;
     private final Map<Object, ShapePlan> plans = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private OpenTypeLayout(TrueTypeFont font) {
+    private OpenTypeLayout(TrueTypeFont font) throws MediaException.Malformed {
         this.font = font;
         this.data = font.data();
         this.gsub = Table.of(data, font.layoutTable(0));
@@ -107,7 +107,7 @@ public final class OpenTypeLayout {
      * @param base the font's own layout
      * @param table the synthesized {@code GSUB} table
      */
-    private OpenTypeLayout(OpenTypeLayout base, byte[] table) {
+    private OpenTypeLayout(OpenTypeLayout base, byte[] table) throws MediaException.Malformed {
         this.font = base.font;
         this.data = Arrays.copyOf(base.data, base.data.length + table.length);
         System.arraycopy(table, 0, data, base.data.length, table.length);
@@ -127,7 +127,7 @@ public final class OpenTypeLayout {
      * @param table the {@code GSUB} table, whose lookup list holds the lookups
      * @return the layout
      */
-    OpenTypeLayout withSubstitutions(byte[] table) {
+    OpenTypeLayout withSubstitutions(byte[] table) throws MediaException.Malformed {
         return new OpenTypeLayout(this, table);
     }
 
@@ -140,7 +140,8 @@ public final class OpenTypeLayout {
      * @param masks the mask of each lookup
      * @param rightToLeft whether the run is right-to-left
      */
-    void substitute(ShapeBuffer buffer, int[] lookups, int[] masks, boolean rightToLeft) {
+    void substitute(ShapeBuffer buffer, int[] lookups, int[] masks, boolean rightToLeft)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         if (gsub == null) {
             return;
         }
@@ -157,7 +158,7 @@ public final class OpenTypeLayout {
      * @return the layout
      * @throws MediaException.Malformed if a layout table header is damaged
      */
-    public static OpenTypeLayout of(TrueTypeFont font) {
+    public static OpenTypeLayout of(TrueTypeFont font) throws MediaException.Malformed {
         return new OpenTypeLayout(font);
     }
 
@@ -209,7 +210,7 @@ public final class OpenTypeLayout {
     /**
      * {@return whether the font's {@code kern} table has a cross-stream subtable}
      */
-    boolean hasCrossKerning() {
+    boolean hasCrossKerning() throws MediaException.Malformed {
         if (kern < 0 || kern + 4 > kernEnd || u16(data, kern) != 0) {
             return false;
         }
@@ -229,7 +230,7 @@ public final class OpenTypeLayout {
      *
      * @param glyph the glyph index
      */
-    int glyphProps(int glyph) {
+    int glyphProps(int glyph) throws MediaException.Malformed {
         return switch (classOf(glyphClassDef, glyph)) {
             case 1 -> ShapeBuffer.BASE_GLYPH;
             case 2 -> ShapeBuffer.LIGATURE;
@@ -255,7 +256,7 @@ public final class OpenTypeLayout {
      * @param tags the tags to try, most specific first
      * @return the selected script
      */
-    Selected selectScript(int table, String[] tags) {
+    Selected selectScript(int table, String[] tags) throws MediaException.Malformed {
         var layout = table(table);
         if (layout == null) {
             return new Selected(-1, null);
@@ -281,7 +282,7 @@ public final class OpenTypeLayout {
      * @param table 0 for {@code GSUB}, 1 for {@code GPOS}
      * @param system the language system table, or -1
      */
-    Map<String, Integer> featureMap(int table, int system) {
+    Map<String, Integer> featureMap(int table, int system) throws MediaException.Malformed {
         var layout = table(table);
         var map = new HashMap<String, Integer>();
         if (layout == null || system < 0) {
@@ -303,7 +304,7 @@ public final class OpenTypeLayout {
      * @param table 0 for {@code GSUB}, 1 for {@code GPOS}
      * @param system the language system table, or -1
      */
-    int requiredFeature(int table, int system) {
+    int requiredFeature(int table, int system) throws MediaException.Malformed {
         var layout = table(table);
         if (layout == null || system < 0) {
             return -1;
@@ -318,7 +319,7 @@ public final class OpenTypeLayout {
      * @param table 0 for {@code GSUB}, 1 for {@code GPOS}
      * @param feature the feature index
      */
-    String featureTag(int table, int feature) {
+    String featureTag(int table, int feature) throws MediaException.Malformed {
         return table(table).featureTag(feature);
     }
 
@@ -328,7 +329,7 @@ public final class OpenTypeLayout {
      * @param table 0 for {@code GSUB}, 1 for {@code GPOS}
      * @param tag the feature tag
      */
-    int findFeature(int table, String tag) {
+    int findFeature(int table, String tag) throws MediaException.Malformed {
         var layout = table(table);
         if (layout == null) {
             return -1;
@@ -347,7 +348,7 @@ public final class OpenTypeLayout {
      * @param table 0 for {@code GSUB}, 1 for {@code GPOS}
      * @param feature the feature index
      */
-    int[] featureLookups(int table, int feature) {
+    int[] featureLookups(int table, int feature) throws MediaException.Malformed {
         return table(table).featureLookups(feature);
     }
 
@@ -362,7 +363,7 @@ public final class OpenTypeLayout {
      * @param buffer the glyphs
      * @throws MediaException.Malformed if a layout table is damaged
      */
-    void substitute(ShapePlan plan, ShapeBuffer buffer) {
+    void substitute(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed, MediaException.LimitExceeded {
         var context = new Context(buffer, 0, plan.rightToLeft);
         for (var stage : plan.stages[0]) {
             if (gsub != null) {
@@ -383,7 +384,7 @@ public final class OpenTypeLayout {
      * @param buffer the glyphs, with their advances
      * @throws MediaException.Malformed if a layout table is damaged
      */
-    void position(ShapePlan plan, ShapeBuffer buffer) {
+    void position(ShapePlan plan, ShapeBuffer buffer) throws MediaException.LimitExceeded, MediaException.Malformed {
         if (gpos == null) {
             return;
         }
@@ -406,7 +407,8 @@ public final class OpenTypeLayout {
      * @param zeroContext whether contextual rules with a backtrack or lookahead are left out
      * @return whether one of the lookups would apply
      */
-    boolean wouldSubstitute(ShapePlan.LookupMap[] lookups, int[] glyphs, boolean zeroContext) {
+    boolean wouldSubstitute(ShapePlan.LookupMap[] lookups, int[] glyphs, boolean zeroContext)
+            throws MediaException.Malformed {
         if (gsub == null || glyphs.length == 0) {
             return false;
         }
@@ -449,7 +451,7 @@ public final class OpenTypeLayout {
      * @param type the subtable's lookup type
      * @param at the subtable
      */
-    private int firstCoverage(int type, int at) {
+    private int firstCoverage(int type, int at) throws MediaException.Malformed {
         return switch (type) {
             case 1, 2, 3, 4, 8 -> at + u16(data, at + 2);
             case 5 -> u16(data, at) == 3 ? at + u16(data, at + 6) : at + u16(data, at + 2);
@@ -464,7 +466,7 @@ public final class OpenTypeLayout {
         };
     }
 
-    private boolean wouldApply(int type, int at, int[] glyphs, boolean zeroContext) {
+    private boolean wouldApply(int type, int at, int[] glyphs, boolean zeroContext) throws MediaException.Malformed {
         switch (type) {
             case 1, 2, 3, 8 -> {
                 return glyphs.length == 1 && coverageIndex(at + u16(data, at + 2), glyphs[0]) >= 0;
@@ -500,7 +502,8 @@ public final class OpenTypeLayout {
         }
     }
 
-    private boolean wouldApplyContext(boolean chained, int at, int[] glyphs, boolean zeroContext) {
+    private boolean wouldApplyContext(boolean chained, int at, int[] glyphs, boolean zeroContext)
+            throws MediaException.Malformed {
         var format = u16(data, at);
         if (format == 3) {
             int backtrack = 0, inputAt, inputCount, lookahead = 0;
@@ -597,7 +600,7 @@ public final class OpenTypeLayout {
      *
      * @param buffer the positioned glyphs
      */
-    void kernTable(ShapeBuffer buffer) {
+    void kernTable(ShapeBuffer buffer) throws MediaException.Malformed {
         if (kern < 0 || kern + 4 > kernEnd || u16(data, kern) != 0) {
             return;
         }
@@ -739,7 +742,7 @@ public final class OpenTypeLayout {
                     * Math.max(1, font.limits().maxEntries() >> OPERATIONS_SHIFT);
         }
 
-        private void spend() {
+        private void spend() throws MediaException.LimitExceeded {
             if (++operations > budget) {
                 throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.ENTRIES, operations, budget,
                         "the layout of a run applies more than " + budget + " of the font's lookups");
@@ -758,7 +761,7 @@ public final class OpenTypeLayout {
         /**
          * Applies a substitution lookup over the run.
          */
-        void applySubstitution(ShapePlan.LookupMap map) {
+        void applySubstitution(ShapePlan.LookupMap map) throws MediaException.LimitExceeded, MediaException.Malformed {
             var info = gsub.lookup(map.index());
             if (info == null) {
                 return;
@@ -789,7 +792,7 @@ public final class OpenTypeLayout {
         /**
          * Applies a positioning lookup over the run.
          */
-        void applyPositioning(ShapePlan.LookupMap map) {
+        void applyPositioning(ShapePlan.LookupMap map) throws MediaException.LimitExceeded, MediaException.Malformed {
             var info = gpos.lookup(map.index());
             if (info == null) {
                 return;
@@ -813,7 +816,7 @@ public final class OpenTypeLayout {
         /**
          * {@return whether a lookup with some properties considers a glyph}
          */
-        private boolean checkProperty(int index, int props) {
+        private boolean checkProperty(int index, int props) throws MediaException.Malformed {
             var glyphProps = buffer.props[index];
             if ((glyphProps & props & IGNORE_FLAGS) != 0) {
                 return false;
@@ -839,7 +842,7 @@ public final class OpenTypeLayout {
                     table == 0 && perSyllable ? buffer.syllables[index] : 0);
         }
 
-        private int skip(int index, Matcher matcher) {
+        private int skip(int index, Matcher matcher) throws MediaException.Malformed {
             if (!checkProperty(index, matcher.props())) {
                 return SKIP_YES;
             }
@@ -860,7 +863,7 @@ public final class OpenTypeLayout {
         /**
          * Returns whether a glyph matches: 1 yes, 0 no, 2 maybe (no test).
          */
-        private int mayMatch(int index, Matcher matcher, GlyphTest test) {
+        private int mayMatch(int index, Matcher matcher, GlyphTest test) throws MediaException.Malformed {
             if ((buffer.masks[index] & matcher.mask()) == 0
                     || matcher.syllable() != 0 && matcher.syllable() != buffer.syllables[index]) {
                 return 0;
@@ -876,7 +879,7 @@ public final class OpenTypeLayout {
          *
          * @return 0 match, 1 no match, 2 skip
          */
-        private int match(int index, Matcher matcher, GlyphTest test) {
+        private int match(int index, Matcher matcher, GlyphTest test) throws MediaException.Malformed {
             var skip = skip(index, matcher);
             if (skip == SKIP_YES) {
                 return 2;
@@ -888,7 +891,7 @@ public final class OpenTypeLayout {
             return skip == SKIP_NO ? 1 : 2;
         }
 
-        private int next(int index, Matcher matcher, GlyphTest test) {
+        private int next(int index, Matcher matcher, GlyphTest test) throws MediaException.Malformed {
             for (var at = index + 1; at < buffer.length; at++) {
                 var result = match(at, matcher, test);
                 if (result == 0) {
@@ -901,7 +904,7 @@ public final class OpenTypeLayout {
             return -1;
         }
 
-        private int previous(int index, Matcher matcher, GlyphTest test) {
+        private int previous(int index, Matcher matcher, GlyphTest test) throws MediaException.Malformed {
             for (var at = index - 1; at >= 0; at--) {
                 var result = match(at, matcher, test);
                 if (result == 0) {
@@ -921,7 +924,7 @@ public final class OpenTypeLayout {
          *
          * @return the position to continue at, -1 when the lookup did not apply
          */
-        private int substituteAt(Lookup info, int index) {
+        private int substituteAt(Lookup info, int index) throws MediaException.Malformed, MediaException.LimitExceeded {
             for (var subtable : info.subtables()) {
                 var type = info.type();
                 var at = subtable;
@@ -938,7 +941,8 @@ public final class OpenTypeLayout {
             return -1;
         }
 
-        private int substitute(int type, int at, int index) {
+        private int substitute(int type, int at, int index) throws MediaException.LimitExceeded,
+                MediaException.Malformed {
             var glyph = buffer.glyphs[index];
             switch (type) {
                 case 1 -> {
@@ -1028,7 +1032,8 @@ public final class OpenTypeLayout {
          * @param ligature whether a ligature substitution formed it
          * @param component whether a multiple substitution formed it
          */
-        private void replace(int index, int glyph, int classGuess, boolean ligature, boolean component) {
+        private void replace(int index, int glyph, int classGuess, boolean ligature, boolean component)
+                throws MediaException.Malformed {
             var props = buffer.props[index] | ShapeBuffer.SUBSTITUTED;
             if (ligature) {
                 props |= ShapeBuffer.LIGATED;
@@ -1046,7 +1051,7 @@ public final class OpenTypeLayout {
             buffer.glyphs[index] = glyph;
         }
 
-        private int ligature(int at, int index) {
+        private int ligature(int at, int index) throws MediaException.Malformed {
             var coverage = coverageIndex(at + u16(data, at + 2), buffer.glyphs[index]);
             if (coverage < 0 || coverage >= u16(data, at + 4)) {
                 return -1;
@@ -1084,7 +1089,7 @@ public final class OpenTypeLayout {
          * @param test the test of the glyph at each step after the first
          * @return the positions of the matched glyphs, or {@code null}
          */
-        private int[] matchInput(int index, int count, StepTest test) {
+        private int[] matchInput(int index, int count, StepTest test) throws MediaException.Malformed {
             if (count > MAX_CONTEXT) {
                 return null;
             }
@@ -1132,7 +1137,7 @@ public final class OpenTypeLayout {
          *
          * @return the position after the ligature's last component
          */
-        private int ligate(int[] positions, int ligatureGlyph) {
+        private int ligate(int[] positions, int ligatureGlyph) throws MediaException.Malformed {
             var count = positions.length;
             var first = positions[0];
             var end = positions[count - 1] + 1;
@@ -1202,7 +1207,7 @@ public final class OpenTypeLayout {
             return at;
         }
 
-        private int reverseChain(int at, int index) {
+        private int reverseChain(int at, int index) throws MediaException.Malformed {
             var coverage = coverageIndex(at + u16(data, at + 2), buffer.glyphs[index]);
             if (coverage < 0) {
                 return -1;
@@ -1242,7 +1247,8 @@ public final class OpenTypeLayout {
          *
          * @return the position after the match, -1 when the lookup did not apply
          */
-        private int contextual(boolean chained, int at, int index) {
+        private int contextual(boolean chained, int at, int index) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             var format = u16(data, at);
             var glyph = buffer.glyphs[index];
             if (format == 1 || format == 2) {
@@ -1345,7 +1351,7 @@ public final class OpenTypeLayout {
          * @return the position after the match, -1 when the rule does not match
          */
         private int applyRule(boolean chained, int rule, int index, boolean classes, int backtrackDef, int inputDef,
-                              int lookaheadDef) {
+                              int lookaheadDef) throws MediaException.Malformed, MediaException.LimitExceeded {
             var position = rule;
             var backtrack = 0;
             var backtrackAt = 0;
@@ -1402,7 +1408,7 @@ public final class OpenTypeLayout {
             return applyRecords(positions, records, recordCount);
         }
 
-        private boolean matches(int glyph, int value, boolean classes, int classDef) {
+        private boolean matches(int glyph, int value, boolean classes, int classDef) throws MediaException.Malformed {
             return classes ? classOf(classDef, glyph) == value : glyph == value;
         }
 
@@ -1411,7 +1417,8 @@ public final class OpenTypeLayout {
          *
          * @return the position after the match
          */
-        private int applyRecords(int[] matched, int records, int recordCount) {
+        private int applyRecords(int[] matched, int records, int recordCount)
+                throws MediaException.Malformed, MediaException.LimitExceeded {
             var positions = Arrays.copyOf(matched, Math.max(matched.length, 8));
             var count = matched.length;
             var end = matched[matched.length - 1] + 1;
@@ -1481,7 +1488,7 @@ public final class OpenTypeLayout {
          *
          * @return the position to continue at, -1 when the lookup did not apply
          */
-        private int positionAt(Lookup info, int index) {
+        private int positionAt(Lookup info, int index) throws MediaException.Malformed, MediaException.LimitExceeded {
             for (var subtable : info.subtables()) {
                 var type = info.type();
                 var at = subtable;
@@ -1498,7 +1505,8 @@ public final class OpenTypeLayout {
             return -1;
         }
 
-        private int position(int type, int at, int index) {
+        private int position(int type, int at, int index) throws MediaException.Malformed,
+                MediaException.LimitExceeded {
             var glyph = buffer.glyphs[index];
             switch (type) {
                 case 1 -> {
@@ -1542,7 +1550,7 @@ public final class OpenTypeLayout {
             }
         }
 
-        private int pair(int at, int index) {
+        private int pair(int at, int index) throws MediaException.Malformed {
             var coverage = coverageIndex(at + u16(data, at + 2), buffer.glyphs[index]);
             if (coverage < 0) {
                 return -1;
@@ -1598,7 +1606,7 @@ public final class OpenTypeLayout {
             return format2 != 0 ? next + 1 : next;
         }
 
-        private int cursive(int at, int index) {
+        private int cursive(int at, int index) throws MediaException.Malformed {
             var coverageAt = at + u16(data, at + 2);
             var count = u16(data, at + 4);
             var current = coverageIndex(coverageAt, buffer.glyphs[index]);
@@ -1678,7 +1686,7 @@ public final class OpenTypeLayout {
         /**
          * Finds the glyph a mark attaches to: the closest earlier glyph that is not a mark.
          */
-        private int findBase(int index, boolean firstOfMultiple, int baseCoverage) {
+        private int findBase(int index, boolean firstOfMultiple, int baseCoverage) throws MediaException.Malformed {
             var matcher = inputMatcher(index).withProps(0x08);
             for (var at = index - 1; at >= 0; at--) {
                 var result = match(at, matcher, null);
@@ -1703,7 +1711,7 @@ public final class OpenTypeLayout {
                     || buffer.ligatureComponent(index) != buffer.ligatureComponent(index - 1) + 1;
         }
 
-        private int markToBase(int at, int index) {
+        private int markToBase(int at, int index) throws MediaException.Malformed {
             var markIndex = coverageIndex(at + u16(data, at + 2), buffer.glyphs[index]);
             if (markIndex < 0) {
                 return -1;
@@ -1720,7 +1728,7 @@ public final class OpenTypeLayout {
             return attachMark(at, markIndex, baseIndex, at + u16(data, at + 10), base, index, -1);
         }
 
-        private int markToLigature(int at, int index) {
+        private int markToLigature(int at, int index) throws MediaException.Malformed {
             var markIndex = coverageIndex(at + u16(data, at + 2), buffer.glyphs[index]);
             if (markIndex < 0) {
                 return -1;
@@ -1750,7 +1758,7 @@ public final class OpenTypeLayout {
             return attachMark(at, markIndex, component, attachment, base, index, 0);
         }
 
-        private int markToMark(int at, int index) {
+        private int markToMark(int at, int index) throws MediaException.Malformed {
             var markIndex = coverageIndex(at + u16(data, at + 2), buffer.glyphs[index]);
             if (markIndex < 0) {
                 return -1;
@@ -1788,7 +1796,8 @@ public final class OpenTypeLayout {
          * @param kind -1 for a base or mark array, 0 for a ligature attachment
          * @return the position after the mark, -1 when it does not attach
          */
-        private int attachMark(int at, int markIndex, int row, int anchors, int base, int mark, int kind) {
+        private int attachMark(int at, int markIndex, int row, int anchors, int base, int mark, int kind)
+                throws MediaException.Malformed {
             var classCount = u16(data, at + 6);
             var marks = at + u16(data, at + 8);
             if (markIndex >= u16(data, marks) || kind < 0 && row >= u16(data, anchors)) {
@@ -1812,11 +1821,11 @@ public final class OpenTypeLayout {
             return mark + 1;
         }
 
-        private double[] anchor(int at) {
+        private double[] anchor(int at) throws MediaException.Malformed {
             return new double[]{s16(data, at + 2), s16(data, at + 4)};
         }
 
-        private void applyValue(int at, int format, int index) {
+        private void applyValue(int at, int format, int index) throws MediaException.Malformed {
             var position = at;
             if ((format & 1) != 0) {
                 buffer.xOffsets[index] += s16(data, position);
@@ -1844,7 +1853,7 @@ public final class OpenTypeLayout {
         boolean test(int step, int glyph) throws MediaException.Malformed;
     }
 
-    private boolean inMarkSet(int set, int glyph) {
+    private boolean inMarkSet(int set, int glyph) throws MediaException.Malformed {
         if (markGlyphSets < 0 || u16(data, markGlyphSets) != 1 || set >= u16(data, markGlyphSets + 2)) {
             return false;
         }
@@ -1869,7 +1878,7 @@ public final class OpenTypeLayout {
      * @param glyph the glyph index looked up
      * @return the coverage index, or {@code -1}
      */
-    private int coverageIndex(int at, int glyph) {
+    private int coverageIndex(int at, int glyph) throws MediaException.Malformed {
         var format = u16(data, at);
         var count = u16(data, at + 2);
         if (format == 1) {
@@ -1915,7 +1924,7 @@ public final class OpenTypeLayout {
      * @param glyph the glyph index looked up
      * @return the class, 0 when the glyph is not listed
      */
-    private int classOf(int at, int glyph) {
+    private int classOf(int at, int glyph) throws MediaException.Malformed {
         if (at < 0) {
             return 0;
         }
@@ -1947,7 +1956,7 @@ public final class OpenTypeLayout {
         return 0;
     }
 
-    private void checkOffset(int at) {
+    private void checkOffset(int at) throws MediaException.Malformed {
         if (at < 0 || at >= data.length) {
             throw new MediaException.Malformed("a layout table offset lies past the end of the font");
         }
@@ -1957,7 +1966,7 @@ public final class OpenTypeLayout {
      * A lookup: its type, flags, mark filtering set and subtable offsets.
      */
     private record Lookup(int type, int flag, int markSet, int[] subtables) {
-        int extensionType(byte[] data) {
+        int extensionType(byte[] data) throws MediaException.Malformed {
             return subtables.length == 0 ? 0 : u16(data, subtables[0] + 2);
         }
 
@@ -1979,7 +1988,7 @@ public final class OpenTypeLayout {
         private final int lookups;
         private final Lookup[] cache;
 
-        private Table(byte[] data, int scripts, int features, int lookups) {
+        private Table(byte[] data, int scripts, int features, int lookups) throws MediaException.Malformed {
             this.data = data;
             this.scripts = scripts;
             this.features = features;
@@ -1987,7 +1996,7 @@ public final class OpenTypeLayout {
             this.cache = new Lookup[lookups < 0 ? 0 : u16(data, lookups)];
         }
 
-        static Table of(byte[] data, int[] location) {
+        static Table of(byte[] data, int[] location) throws MediaException.Malformed {
             if (location[0] < 0 || location[1] < 10) {
                 return null;
             }
@@ -2013,7 +2022,7 @@ public final class OpenTypeLayout {
          * @return the offset of the language system table, -1 when the script has none, or
          * {@link Integer#MIN_VALUE} when the table lacks the script
          */
-        int languageSystem(String tag) {
+        int languageSystem(String tag) throws MediaException.Malformed {
             var count = u16(data, scripts);
             var value = tagValue(tag);
             for (var index = 0; index < count; index++) {
@@ -2037,15 +2046,15 @@ public final class OpenTypeLayout {
             return Integer.MIN_VALUE;
         }
 
-        int featureCount() {
+        int featureCount() throws MediaException.Malformed {
             return u16(data, features);
         }
 
-        String featureTag(int feature) {
+        String featureTag(int feature) throws MediaException.Malformed {
             return tagName(u32(data, features + 2 + 6 * feature));
         }
 
-        int[] featureLookups(int feature) {
+        int[] featureLookups(int feature) throws MediaException.Malformed {
             var at = features + u16(data, features + 2 + 6 * feature + 4);
             var count = u16(data, at + 2);
             var result = new int[count];
@@ -2065,7 +2074,7 @@ public final class OpenTypeLayout {
          * @param index the lookup index
          * @return the lookup, or {@code null} when the list has no such lookup
          */
-        Lookup lookup(int index) {
+        Lookup lookup(int index) throws MediaException.Malformed {
             if (index >= cache.length) {
                 return null;
             }
@@ -2097,7 +2106,7 @@ public final class OpenTypeLayout {
                 (char) (value & 0xFF)});
     }
 
-    private static int offset(int base, int value, int end) {
+    private static int offset(int base, int value, int end) throws MediaException.Malformed {
         if (value == 0) {
             return -1;
         }
@@ -2108,18 +2117,18 @@ public final class OpenTypeLayout {
         return (int) at;
     }
 
-    private static int u16(byte[] data, int offset) {
+    private static int u16(byte[] data, int offset) throws MediaException.Malformed {
         if (offset < 0 || offset + 2 > data.length) {
             throw new MediaException.Malformed("a layout table is truncated");
         }
         return (data[offset] & 0xFF) << 8 | data[offset + 1] & 0xFF;
     }
 
-    private static int s16(byte[] data, int offset) {
+    private static int s16(byte[] data, int offset) throws MediaException.Malformed {
         return (short) u16(data, offset);
     }
 
-    private static int u32(byte[] data, int offset) {
+    private static int u32(byte[] data, int offset) throws MediaException.Malformed {
         if (offset < 0 || offset + 4 > data.length) {
             throw new MediaException.Malformed("a layout table is truncated");
         }

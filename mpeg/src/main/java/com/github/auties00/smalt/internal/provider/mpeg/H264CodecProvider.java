@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.mpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.internal.codec.SampleAspects;
 import com.github.auties00.smalt.spi.VideoCodecProvider;
@@ -101,7 +102,7 @@ public final class H264CodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) {
+    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         return new H264Decoder(track, H264DecoderOptions.builder()
                 .limits(options.limits())
                 .threads(options.threads())
@@ -130,7 +131,7 @@ public final class H264CodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) {
+    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) throws MediaException.LimitExceeded {
         var frameRate = options.frameRate();
         var builder = options.realtime()
                 ? H264EncoderOptions.forRealtime().toBuilder()

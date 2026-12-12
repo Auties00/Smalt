@@ -107,7 +107,8 @@ final class DrcGainDecoder {
      * @param delayMode {@link DrcModel#DELAY_MODE_REGULAR_DELAY} or {@link DrcModel#DELAY_MODE_LOW_DELAY}
      * @throws MediaException.Malformed if the parameters are out of range
      */
-    DrcGainDecoder(int audioFrameSize, int audioSampleRate, int gainDelaySamples, int delayMode) {
+    DrcGainDecoder(int audioFrameSize, int audioSampleRate, int gainDelaySamples, int delayMode)
+            throws MediaException.Malformed {
         if (audioFrameSize < 1 || audioFrameSize > AUDIO_CODEC_FRAME_SIZE_MAX || audioSampleRate < 1000
                 || audioFrameSize < 0.001f * audioSampleRate
                 || DrcParser.deltaTmin(audioSampleRate) > audioFrameSize) {
@@ -153,7 +154,7 @@ final class DrcGainDecoder {
      * @throws MediaException.Malformed if the configuration does not match the selection
      */
     void initAfterConfig(int audioChannelCount, int[] drcSetIds, int[] downmixIds, int numSets, int eqSetId,
-                         UniDrcConfig config, LoudnessInfoSet loudnessInfoSet) {
+                         UniDrcConfig config, LoudnessInfoSet loudnessInfoSet) throws MediaException.Malformed {
         for (var k = 0; k < numSets; k++) {
             initSelectedDrcSet(config, audioChannelCount, drcSetIds[k], downmixIds[k]);
         }
@@ -200,7 +201,7 @@ final class DrcGainDecoder {
     }
 
     private void initSelectedDrcSet(UniDrcConfig config, int audioChannelCount, int drcSetIdSelected,
-                                    int downmixIdSelected) {
+                                    int downmixIdSelected) throws MediaException.Malformed {
         parametric.parametricDrcInstanceCount = 0;
         if (config.drcCoefficientsUniDrcCount != 0 && config.drcCoefficientsUniDrc[0].drcFrameSizePresent != 0
                 && config.drcCoefficientsUniDrc[0].drcFrameSize != drcFrameSize) {
@@ -373,7 +374,7 @@ final class DrcGainDecoder {
      * @throws MediaException.Malformed if the gains cannot be interpolated
      */
     void process(float[][] audio, UniDrcConfig config, UniDrcGain gain, float loudnessNormalizationGainDb, float boost,
-                 float compress) {
+                 float compress) throws MediaException.Malformed {
         if (equalizer != null) {
             for (var c = 0; c < equalizer.audioChannelCount(); c++) {
                 equalizer.process(c, audio[c], drcFrameSize);
@@ -419,7 +420,7 @@ final class DrcGainDecoder {
         }
     }
 
-    private void applyGains(DrcInstructionsUniDrc instructions, int sel) {
+    private void applyGains(DrcInstructionsUniDrc instructions, int sel) throws MediaException.Malformed {
         if (instructions.drcSetId <= 0) {
             return;
         }
@@ -510,7 +511,8 @@ final class DrcGainDecoder {
     }
 
     private void getDrcGain(UniDrcConfig config, UniDrcGain gain, float compress, float boost,
-                            float loudnessNormalizationGainDb, int sel, float[][] input, int inputBase) {
+                            float loudnessNormalizationGainDb, int sel, float[][] input, int inputBase)
+            throws MediaException.Malformed {
         var instructionsIndex = selDrcInstructionsIndex[sel];
         if (instructionsIndex < 0) {
             return;
@@ -591,7 +593,8 @@ final class DrcGainDecoder {
         }
     }
 
-    private static SplitDrcCharacteristic characteristic(SplitDrcCharacteristic[] characteristics, int index) {
+    private static SplitDrcCharacteristic characteristic(SplitDrcCharacteristic[] characteristics, int index)
+            throws MediaException.Malformed {
         if (index < 0 || index >= characteristics.length) {
             throw new MediaException.Malformed("MPEG-D DRC characteristic index is out of range");
         }
@@ -633,7 +636,8 @@ final class DrcGainDecoder {
         }
     }
 
-    private void concatenateSegments(int drcBand, SplineNodes nodes, GainBuffer buffer) {
+    private void concatenateSegments(int drcBand, SplineNodes nodes, GainBuffer buffer)
+            throws MediaException.Malformed {
         var timePrev = buffer.previousTime;
         var gainDbPrev = buffer.previousGainDb;
         var slopePrev = buffer.previousSlope;
@@ -663,7 +667,7 @@ final class DrcGainDecoder {
     }
 
     private void interpolateDrcGain(int drcBand, int tGainStep, float gain0, float gain1, float slope0, float slope1,
-                                    float[] result, int r) {
+                                    float[] result, int r) throws MediaException.Malformed {
         if (tGainStep <= 0) {
             throw new MediaException.Malformed("MPEG-D DRC gain nodes are not increasing in time");
         }
@@ -744,7 +748,7 @@ final class DrcGainDecoder {
     private float linearGain;
     private float linearSlope;
 
-    private void toLinear(int drcBand, float gainDbIn, float slopeDb) {
+    private void toLinear(int drcBand, float gainDbIn, float slopeDb) throws MediaException.Malformed {
         var params = interpolation;
         var gainDb = gainDbIn;
         var gainRatio = 1.0f;
@@ -803,7 +807,8 @@ final class DrcGainDecoder {
         linearSlope = slopeLin;
     }
 
-    private static float mapGain(SplitDrcCharacteristic source, SplitDrcCharacteristic target, float gainInDb) {
+    private static float mapGain(SplitDrcCharacteristic source, SplitDrcCharacteristic target, float gainInDb)
+            throws MediaException.Malformed {
         float inLevel = switch (source.characteristicFormat) {
             case CHARACTERISTIC_SIGMOID -> sigmoidInverse(source, gainInDb);
             case CHARACTERISTIC_NODES -> nodesInverse(source, gainInDb);
@@ -819,7 +824,8 @@ final class DrcGainDecoder {
         };
     }
 
-    private static float sigmoid(SplitDrcCharacteristic characteristic, float inLevelDb) {
+    private static float sigmoid(SplitDrcCharacteristic characteristic, float inLevelDb)
+            throws MediaException.Malformed {
         var tmp = (DRC_INPUT_LOUDNESS_TARGET - inLevelDb) * characteristic.ioRatio;
         float out;
         if (characteristic.exp < 1000.0f) {
@@ -835,7 +841,8 @@ final class DrcGainDecoder {
         return characteristic.flipSign == 1 ? -out : out;
     }
 
-    private static float sigmoidInverse(SplitDrcCharacteristic characteristic, float gainDb) {
+    private static float sigmoidInverse(SplitDrcCharacteristic characteristic, float gainDb)
+            throws MediaException.Malformed {
         var tmp = characteristic.flipSign == 1 ? -gainDb : gainDb;
         if (characteristic.exp < 1000.0f) {
             var x = tmp / characteristic.gain;
@@ -851,7 +858,8 @@ final class DrcGainDecoder {
         return DRC_INPUT_LOUDNESS_TARGET - tmp / characteristic.ioRatio;
     }
 
-    private static float nodesLeft(SplitDrcCharacteristic characteristic, float inLevelDb) {
+    private static float nodesLeft(SplitDrcCharacteristic characteristic, float inLevelDb)
+            throws MediaException.Malformed {
         if (inLevelDb > DRC_INPUT_LOUDNESS_TARGET) {
             throw new MediaException.Malformed("MPEG-D DRC characteristic level is out of range");
         }
@@ -866,7 +874,8 @@ final class DrcGainDecoder {
         return gain[characteristic.characteristicNodeCount];
     }
 
-    private static float nodesRight(SplitDrcCharacteristic characteristic, float inLevelDb) {
+    private static float nodesRight(SplitDrcCharacteristic characteristic, float inLevelDb)
+            throws MediaException.Malformed {
         if (inLevelDb < DRC_INPUT_LOUDNESS_TARGET) {
             throw new MediaException.Malformed("MPEG-D DRC characteristic level is out of range");
         }

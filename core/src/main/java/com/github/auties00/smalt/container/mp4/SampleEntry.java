@@ -224,7 +224,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
     static SampleEntry[] parseAll(BoxCursor stsd, int handler, MediaLimits limits,
                                   List<DataReferences.Entry> references, DataReferences external,
                                   List<MediaException> errors, List<MediaSource> sources) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         stsd.fullBoxHeader();
         var count = stsd.u32();
         if (count == 0 || !stsd.hasBox()) {
@@ -286,7 +286,8 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static MediaSource dataSource(BoxCursor entry, List<DataReferences.Entry> references,
-                                          DataReferences external) throws IOException, InterruptedException {
+                                          DataReferences external) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, InterruptedException {
         if (references == null || entry.remaining() < 8) {
             return null;
         }
@@ -374,7 +375,8 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param payload the entry payload
      * @return the description
      */
-    private static SampleEntry parseVisual(int format, BoxCursor payload) {
+    private static SampleEntry parseVisual(int format, BoxCursor payload) throws MediaException.Malformed,
+            MediaException.Unsupported {
         if (payload.remaining() < VISUAL_HEADER) {
             throw new MediaException.Malformed("visual sample entry '" + FourCc.printable(format) + "' is truncated");
         }
@@ -689,7 +691,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @return the projection, or {@code null} when the box has no {@code proj} box with a known projection, or a
      * pose out of range
      */
-    private static SphericalVideo parseSpherical(BoxCursor body) {
+    private static SphericalVideo parseSpherical(BoxCursor body) throws MediaException.Malformed {
         var source = "";
         SphericalVideo.Projection projection = null;
         var pose = new int[3];
@@ -732,7 +734,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param payload the entry payload, positioned at the table; left after it
      * @return the palette as {@code 0xAARRGGBB}, opaque, indexed by position, or {@code null} for a truncated table
      */
-    private static int[] parseColorTable(BoxCursor payload) {
+    private static int[] parseColorTable(BoxCursor payload) throws MediaException.Malformed {
         if (payload.remaining() < 8) {
             return null;
         }
@@ -867,7 +869,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the box payload
      * @return {@code hSpacing / vSpacing} in lowest terms, or {@code null} for a truncated box or a zero spacing
      */
-    private static Rational parseAspect(BoxCursor body) {
+    private static Rational parseAspect(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 8) {
             return null;
         }
@@ -883,7 +885,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the box payload
      * @return the scan, or {@code null} for a truncated box or another field count
      */
-    private static Interlacing parseFields(BoxCursor body) {
+    private static Interlacing parseFields(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 2) {
             return null;
         }
@@ -902,7 +904,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the box payload
      * @return the color description, or {@code null} for an ICC profile or a truncated box
      */
-    private static ColorInfo parseColor(BoxCursor body) {
+    private static ColorInfo parseColor(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 10) {
             return null;
         }
@@ -926,7 +928,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the box payload
      * @return the mastering display, or {@code null} for a truncated box
      */
-    private static MasteringDisplay parseMastering(BoxCursor body) {
+    private static MasteringDisplay parseMastering(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 24) {
             return null;
         }
@@ -947,7 +949,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the box payload
      * @return the mastering display, or {@code null} for a truncated box or an unknown version
      */
-    private static MasteringDisplay parseSmpteMastering(BoxCursor body) {
+    private static MasteringDisplay parseSmpteMastering(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 28 || body.fullBoxHeader() >>> 24 != 0) {
             return null;
         }
@@ -967,7 +969,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the box payload
      * @return the eight fields, the sizes unsigned and the offsets signed, or {@code null} for a truncated box
      */
-    private static long[] parseCleanAperture(BoxCursor body) {
+    private static long[] parseCleanAperture(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 32) {
             return null;
         }
@@ -1012,7 +1014,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the box payload
      * @return the content light level, or {@code null} for a truncated box
      */
-    private static ContentLightLevel parseLightLevel(BoxCursor body) {
+    private static ContentLightLevel parseLightLevel(BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 4) {
             return null;
         }
@@ -1027,7 +1029,8 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param limits the limits bounding the channel count
      * @return the description
      */
-    private static SampleEntry parseAudio(int format, BoxCursor payload, MediaLimits limits) {
+    private static SampleEntry parseAudio(int format, BoxCursor payload, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded {
         if (payload.remaining() < AUDIO_HEADER) {
             throw new MediaException.Malformed("audio sample entry '" + FourCc.printable(format) + "' is truncated");
         }
@@ -1377,7 +1380,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @return the description, whose configuration is the entry payload after the common sample
      * entry fields (the WebVTT header for a WebVTT entry)
      */
-    private static SampleEntry parseData(int format, BoxCursor payload) {
+    private static SampleEntry parseData(int format, BoxCursor payload) throws MediaException.Malformed {
         byte[] config = null;
         var codec = switch (format) {
             case TX3G, TEXT -> Codec.MOV_TEXT;
@@ -1622,7 +1625,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the atom payload
      * @return the layout, or {@code null} when it is not one this parser maps
      */
-    private static ChannelLayout parseChan(BoxCursor body) {
+    private static ChannelLayout parseChan(BoxCursor body) throws MediaException.Malformed {
         body.fullBoxHeader();
         var tag = body.s32();
         var bitmap = body.s32();
@@ -1715,7 +1718,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param body the box payload
      * @return the layout, or {@code null} when it is not one this parser maps
      */
-    private static ChannelLayout parseChnl(BoxCursor body) {
+    private static ChannelLayout parseChnl(BoxCursor body) throws MediaException.Malformed {
         var version = body.fullBoxHeader() >>> 24;
         if (version != 0) {
             return null;

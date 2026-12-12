@@ -400,7 +400,9 @@ public final class Mp3Decoder implements AudioDecoder {
      * @throws MediaException.Malformed if the payload does not start with a valid frame header
      * @throws MediaException.Unsupported if the payload starts with a Layer I or Layer II frame
      */
-    private AudioBuffer nextFrame() {
+    private AudioBuffer nextFrame()
+            throws MediaException.Malformed, MediaException.Unsupported.MissingProvider,
+                   MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var data = coded;
         if (data == null) {
             return null;
@@ -505,7 +507,8 @@ public final class Mp3Decoder implements AudioDecoder {
      * @return the frame's samples
      * @throws MediaException.LimitExceeded if the frame has more channels than the limits allow
      */
-    private AudioBuffer decodeFrame(int header, byte[] data, int offset, int length, boolean corrupt) {
+    private AudioBuffer decodeFrame(int header, byte[] data, int offset, int length, boolean corrupt)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (previousHeader != 0 && !MpegAudioHeader.isCompatible(previousHeader, header)) {
             reset();
         }

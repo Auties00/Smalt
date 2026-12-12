@@ -9,6 +9,7 @@ import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.flac.FlacDecoder;
 import com.github.auties00.smalt.audio.flac.FlacEncoder;
 import com.github.auties00.smalt.audio.flac.FlacEncoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.spi.AudioCodecProvider;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -52,7 +53,7 @@ public final class FlacCodecProvider implements AudioCodecProvider {
     }
 
     @Override
-    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         return new FlacDecoder(track, options);
     }
 

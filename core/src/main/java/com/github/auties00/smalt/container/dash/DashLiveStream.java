@@ -132,7 +132,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
      * @param segments its segments to read first, at least one
      */
     DashLiveStream(Live live, DashManifest.Period period, DashManifest.Representation representation,
-                   List<DashManifest.Segment> segments) throws IOException, InterruptedException {
+                   List<DashManifest.Segment> segments) throws IOException, MediaException, InterruptedException {
         this.live = live;
         this.period = period;
         this.representation = representation;
@@ -194,7 +194,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         if (chunk == null) {
             return null;
         }
@@ -323,7 +323,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
     }
 
     @Override
-    public boolean refill() throws IOException, InterruptedException {
+    public boolean refill() throws IOException, MediaException, InterruptedException {
         closeChunk();
         while (true) {
             var manifest = live.manifest();
@@ -440,7 +440,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
      *
      * @param segments its segments
      */
-    private void open(List<DashManifest.Segment> segments) throws IOException, InterruptedException {
+    private void open(List<DashManifest.Segment> segments) throws IOException, MediaException, InterruptedException {
         var opened = live.open(representation, segments);
         var inner = opened.demuxer().tracks();
         var map = new int[inner.size()];
@@ -544,7 +544,8 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
         /**
          * {@return the manifest last loaded, its segments listed at the current time}
          */
-        DashManifest.Manifest manifest() throws InterruptedException;
+        DashManifest.Manifest manifest() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, MediaException, InterruptedException;
 
         /**
          * Reloads the manifest when it is due: when its {@code minimumUpdatePeriod} has passed since it was loaded,
@@ -552,7 +553,8 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
          *
          * @return whether the manifest was reloaded
          */
-        boolean reloadIfDue() throws IOException, InterruptedException;
+        boolean reloadIfDue() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported.Feature, MediaException.Unsupported, MediaException, InterruptedException;
 
         /**
          * Marks the manifest expired, to be reloaded at once.
@@ -592,7 +594,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
          * @return the opened demuxer
          */
         DashDemuxer.Opened open(DashManifest.Representation representation, List<DashManifest.Segment> segments)
-                throws IOException, InterruptedException;
+                throws IOException, MediaException, InterruptedException;
 
         /**
          * Chooses the representation of a period that continues one of the period before.

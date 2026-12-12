@@ -42,7 +42,7 @@ final class MacWindows {
      * @throws CaptureException if the Screen Recording permission is missing or the content cannot be listed
      * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    static List<CaptureDevice.Window> list(ObjcBridge bridge) throws InterruptedException {
+    static List<CaptureDevice.Window> list(ObjcBridge bridge) throws CaptureException, InterruptedException {
         MacDisplays.requireCapturePermission();
         var content = content(bridge);
         try {
@@ -70,7 +70,7 @@ final class MacWindows {
      * @throws CaptureException if it cannot be listed
      * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    static MemorySegment content(ObjcBridge bridge) throws InterruptedException {
+    static MemorySegment content(ObjcBridge bridge) throws CaptureException, InterruptedException {
         var listed = bridge.await(ObjcBridge.Handler.OBJECT_ERROR, CONTENT_TIMEOUT_MILLIS, "listing the windows",
                 block -> ObjC.call(ScreenCaptureKit.SHAREABLE_CONTENT, ScreenCaptureKit.GET_SHAREABLE_CONTENT, block));
         if (listed.error() != null || ObjC.isNull(listed.object())) {
@@ -132,7 +132,7 @@ final class MacWindows {
      *
      * @return one {@code {x, y, width, height, scale}} per display
      */
-    static List<double[]> displays() {
+    static List<double[]> displays() throws CaptureException {
         var displays = new ArrayList<double[]>();
         for (var id : CoreGraphics.activeDisplays()) {
             var bounds = CoreGraphics.bounds(id);

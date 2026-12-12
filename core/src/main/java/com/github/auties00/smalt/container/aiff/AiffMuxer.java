@@ -305,7 +305,7 @@ public final class AiffMuxer implements Muxer {
     /**
      * Writes the header up to the {@code SSND} chunk's samples.
      */
-    private void writeHeader() throws IOException, InterruptedException {
+    private void writeHeader() throws IOException, MediaException, InterruptedException {
         started = true;
         var compression = compression(track.codec());
         var plain = compression.equals("NONE");

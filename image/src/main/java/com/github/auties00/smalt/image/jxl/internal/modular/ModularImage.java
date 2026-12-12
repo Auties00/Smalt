@@ -104,7 +104,8 @@ public final class ModularImage {
      * @throws MediaException.LimitExceeded if the channels exceed the limits
      */
     public static ModularImage read(JxlBitReader br, List<ModularChannel> original, MaTree globalTree, int bitDepth,
-                                    MediaLimits limits, boolean allocate) {
+                                    MediaLimits limits, boolean allocate) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var useGlobal = br.readBool();
         var wp = WpHeader.read(br);
         var count = br.readU32(0, 0, 1, 0, 2, 4, 18, 8);
@@ -184,7 +185,7 @@ public final class ModularImage {
      * @param end the number of leading channels to decode
      * @throws MediaException.Malformed if the stream is invalid
      */
-    public void decode(JxlBitReader br, int streamIndex, int end) {
+    public void decode(JxlBitReader br, int streamIndex, int end) throws MediaException.Malformed {
         var distMultiplier = 0;
         for (var i = 0; i < end; i++) {
             distMultiplier = Math.max(distMultiplier, channels.get(i).width);

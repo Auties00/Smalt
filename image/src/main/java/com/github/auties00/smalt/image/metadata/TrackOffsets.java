@@ -42,7 +42,8 @@ final class TrackOffsets {
      * {@code meta} box with an {@code iloc} box)
      * @throws MediaException.LimitExceeded if a moved offset does not fit its field
      */
-    static void shift(byte[] box, long from, long delta) {
+    static void shift(byte[] box, long from, long delta) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         walk(box, 0, box.length, from, delta, 0, false);
     }
 
@@ -57,7 +58,8 @@ final class TrackOffsets {
      * @param depth the nesting depth
      * @param inSampleTable whether the range is the content of a {@code stbl} box
      */
-    private static void walk(byte[] data, int start, int end, long from, long delta, int depth, boolean inSampleTable) {
+    private static void walk(byte[] data, int start, int end, long from, long delta, int depth, boolean inSampleTable)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         if (depth > MAX_DEPTH) {
             throw new MediaException.Malformed("ISO-BMFF boxes nested more than " + MAX_DEPTH + " deep");
         }
@@ -112,7 +114,8 @@ final class TrackOffsets {
      * @param from the first original offset that moves
      * @param delta the shift
      */
-    private static void table(byte[] data, int payload, int end, int width, long from, long delta) {
+    private static void table(byte[] data, int payload, int end, int width, long from, long delta)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (end - payload < 8) {
             throw new MediaException.Malformed("truncated chunk offset box");
         }
@@ -134,7 +137,8 @@ final class TrackOffsets {
      * @param from the first original offset that moves
      * @param delta the shift
      */
-    private static void saio(byte[] data, int payload, int end, long from, long delta) {
+    private static void saio(byte[] data, int payload, int end, long from, long delta) throws MediaException.Malformed,
+            MediaException.CapacityExceeded {
         if (end - payload < 8) {
             throw new MediaException.Malformed("truncated saio box");
         }
@@ -163,7 +167,8 @@ final class TrackOffsets {
      * @param from the first original offset that moves
      * @param delta the shift
      */
-    private static void tfhd(byte[] data, int payload, int end, long from, long delta) {
+    private static void tfhd(byte[] data, int payload, int end, long from, long delta) throws MediaException.Malformed,
+            MediaException.CapacityExceeded {
         if (end - payload < 8) {
             throw new MediaException.Malformed("truncated tfhd box");
         }
@@ -185,7 +190,8 @@ final class TrackOffsets {
      * @param from the first original offset that moves
      * @param delta the shift
      */
-    private static void tfra(byte[] data, int payload, int end, long from, long delta) {
+    private static void tfra(byte[] data, int payload, int end, long from, long delta) throws MediaException.Malformed,
+            MediaException.CapacityExceeded {
         if (end - payload < 16) {
             throw new MediaException.Malformed("truncated tfra box");
         }
@@ -210,7 +216,7 @@ final class TrackOffsets {
      * @param end the end of {@code meta}
      * @throws MediaException.Unsupported if {@code meta} holds an {@code iloc} box
      */
-    private static void checkMeta(byte[] data, int start, int end) {
+    private static void checkMeta(byte[] data, int start, int end) throws MediaException.Unsupported.Feature {
         var at = start;
         while (end - at >= 8) {
             var size = ByteArrays.u32be(data, at);
@@ -235,7 +241,8 @@ final class TrackOffsets {
      * @param delta the shift
      * @throws MediaException.CapacityExceeded if the moved offset does not fit the field
      */
-    private static void move(byte[] data, int at, int width, long from, long delta) {
+    private static void move(byte[] data, int at, int width, long from, long delta)
+            throws MediaException.CapacityExceeded {
         var value = width == 4 ? ByteArrays.u32be(data, at) : ByteArrays.i64be(data, at);
         if (value < from) {
             return;

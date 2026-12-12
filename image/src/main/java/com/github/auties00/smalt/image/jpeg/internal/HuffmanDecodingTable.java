@@ -75,7 +75,7 @@ public final class HuffmanDecodingTable {
      * @throws MediaException.Malformed if the code lengths oversubscribe the code space, or a DC
      *                                  table holds a symbol above 15
      */
-    public HuffmanDecodingTable(HuffmanSpec spec, boolean dc) {
+    public HuffmanDecodingTable(HuffmanSpec spec, boolean dc) throws MediaException.Malformed {
         this.dc = dc;
         var codes = spec.codes();
         var lengths = spec.lengths();

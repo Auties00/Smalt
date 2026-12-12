@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.mpeg;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -103,7 +104,7 @@ public final class HevcCodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) {
+    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         var hevcOptions = HevcDecoderOptions.builder()
                 .limits(options.limits())
                 .threads(options.threads())
@@ -134,7 +135,7 @@ public final class HevcCodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) {
+    public VideoEncoder createEncoder(Codec codec, VideoEncoderOptions options) throws MediaException.LimitExceeded {
         var frameRate = options.frameRate();
         var builder = options.realtime()
                 ? HevcEncoderOptions.forRealtime().toBuilder()

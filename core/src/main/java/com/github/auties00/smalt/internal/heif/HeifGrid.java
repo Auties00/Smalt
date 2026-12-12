@@ -24,7 +24,7 @@ public record HeifGrid(int rows, int columns, long outputWidth, long outputHeigh
      * @throws MediaException.Malformed if the payload is truncated, has trailing bytes or declares
      * an empty output
      */
-    public static HeifGrid parse(byte[] payload) {
+    public static HeifGrid parse(byte[] payload) throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var box = BoxCursor.strict(payload, FourCc.of("grid"));
         var version = box.u8();
         if (version != 0) {
@@ -74,7 +74,8 @@ public record HeifGrid(int rows, int columns, long outputWidth, long outputHeigh
      * @param subsampledY whether chroma is subsampled vertically
      * @throws MediaException.Malformed if the tiles do not form a valid grid
      */
-    public void validate(int tileWidth, int tileHeight, boolean subsampledX, boolean subsampledY) {
+    public void validate(int tileWidth, int tileHeight, boolean subsampledX, boolean subsampledY)
+            throws MediaException.Malformed {
         validateCoverage(tileWidth, tileHeight);
         if (tileWidth < 64 || tileHeight < 64) {
             throw new MediaException.Malformed("heif: grid tiles of " + tileWidth + "x" + tileHeight
@@ -97,7 +98,7 @@ public record HeifGrid(int rows, int columns, long outputWidth, long outputHeigh
      * @param tileHeight the height of every tile, positive
      * @throws MediaException.Malformed if the tiles do not cover the output exactly once
      */
-    public void validateCoverage(int tileWidth, int tileHeight) {
+    public void validateCoverage(int tileWidth, int tileHeight) throws MediaException.Malformed {
         if ((long) tileWidth * columns < outputWidth || (long) tileHeight * rows < outputHeight) {
             throw new MediaException.Malformed("heif: " + columns + "x" + rows + " tiles of " + tileWidth + "x" + tileHeight
                     + " do not cover the " + outputWidth + "x" + outputHeight + " grid");

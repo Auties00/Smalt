@@ -209,7 +209,8 @@ final class PngRowConverter {
      * @param targetStep the byte distance between consecutive destination pixels, a multiple of 4
      * @throws MediaException.Malformed if an indexed-color pixel refers past the palette
      */
-    void convert(byte[] source, int sourceOffset, int count, byte[] target, int targetOffset, int targetStep) {
+    void convert(byte[] source, int sourceOffset, int count, byte[] target, int targetOffset, int targetStep)
+            throws MediaException.Malformed {
         switch (kind) {
             case TABLE -> convertTable(source, sourceOffset, count, target, targetOffset, targetStep);
             case RGB8 -> {
@@ -304,7 +305,7 @@ final class PngRowConverter {
      * @throws MediaException.Malformed if an index is at or above {@link #tableSize}
      */
     private void convertTable(byte[] source, int sourceOffset, int count, byte[] target, int targetOffset,
-                              int targetStep) {
+                              int targetStep) throws MediaException.Malformed {
         var lookup = table;
         var limit = tableSize - 1;
         var invalid = 0;

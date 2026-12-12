@@ -31,7 +31,7 @@ final class Apartment {
      * @return the task's result
      * @throws CaptureException the capture failure of the task, or if COM cannot be initialized
      */
-    static <T> T call(String name, CaptureTask<T, RuntimeException> task) {
+    static <T> T call(String name, CaptureTask<T, RuntimeException> task) throws CaptureException {
         return Native.callOnPlatformThread(name, () -> {
             Gdi.usePhysicalPixels();
             var initialized = Com.initialize();

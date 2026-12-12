@@ -193,7 +193,7 @@ public final class JxlAnimationEncoder {
         return (micros * TICKS_PER_SECOND + 500_000) / 1_000_000;
     }
 
-    private void add(Picture frame, long ticks) {
+    private void add(Picture frame, long ticks) throws MediaException {
         var frameLossless = JxlEncoder.isLossless(frame, options);
         if (header == null) {
             lossless = frameLossless;
@@ -271,7 +271,7 @@ public final class JxlAnimationEncoder {
         return new int[]{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
     }
 
-    private void flush(boolean last) {
+    private void flush(boolean last) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (pendingTicks > 0xFFFF_FFFFL) {
             throw new IllegalArgumentException("frame duration of " + pendingTicks
                     + " milliseconds exceeds what JPEG XL stores");

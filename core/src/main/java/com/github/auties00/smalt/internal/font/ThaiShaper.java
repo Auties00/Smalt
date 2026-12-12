@@ -2,6 +2,8 @@
  * Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Shapes Thai and Lao as HarfBuzz's (MIT License) Thai shaper does: each SARA AM is decomposed into
  * NIKHAHIT and SARA AA, and the NIKHAHIT moves back over the above-base marks before it to sit right after
@@ -106,7 +108,7 @@ final class ThaiShaper extends ComplexShaper {
     /**
      * {@return the private-use form of a character for an action the font has, or the character}
      */
-    private static int puaForm(TrueTypeFont font, int codePoint, int action) {
+    private static int puaForm(TrueTypeFont font, int codePoint, int action) throws MediaException.Malformed {
         var forms = switch (action) {
             case SD -> SD_FORMS;
             case SDL -> SDL_FORMS;
@@ -135,7 +137,7 @@ final class ThaiShaper extends ComplexShaper {
      * Replaces the marks (and bases losing their descender) by the private-use forms their positions call
      * for, keeping their Unicode properties.
      */
-    private static void puaShaping(TrueTypeFont font, ShapeBuffer buffer) {
+    private static void puaShaping(TrueTypeFont font, ShapeBuffer buffer) throws MediaException.Malformed {
         var above = ABOVE_START[NOT_CONSONANT];
         var below = BELOW_START[NOT_CONSONANT];
         var base = 0;
@@ -172,7 +174,7 @@ final class ThaiShaper extends ComplexShaper {
     }
 
     @Override
-    void preprocessText(ShapePlan plan, ShapeBuffer buffer) {
+    void preprocessText(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed {
         for (var index = 0; index < buffer.length; index++) {
             var codePoint = buffer.codePoints[index];
             if (!isSaraAm(codePoint)) {

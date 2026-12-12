@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
@@ -189,7 +190,8 @@ abstract class FrameParser extends ElementaryParser {
      * @param fileOffset the offset of the transport packet that started the PES packet holding the frame
      * @param corrupt whether a damaged PES packet contributed to the frame
      */
-    void decrypt(byte[] data, int offset, int length, long fileOffset, boolean corrupt) {
+    void decrypt(byte[] data, int offset, int length, long fileOffset, boolean corrupt)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
     }
 
     /**
@@ -245,7 +247,8 @@ abstract class FrameParser extends ElementaryParser {
     }
 
     @Override
-    final void accept(Pes pes, TsClock clock, UnitSink sink) {
+    final void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         origin = clock.origin();
         var pts = pes.pts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.pts(), true);
         if (buffer.append(pes, pts, TsClock.NONE)) {
@@ -255,7 +258,7 @@ abstract class FrameParser extends ElementaryParser {
     }
 
     @Override
-    final void flush(TsClock clock, UnitSink sink) {
+    final void flush(TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         process(sink, true);
     }
 
@@ -266,7 +269,8 @@ abstract class FrameParser extends ElementaryParser {
      * @param flushing whether the input ended, so that an incomplete frame is discarded and a frame
      * at the end needs no successor
      */
-    private void process(UnitSink sink, boolean flushing) {
+    private void process(UnitSink sink, boolean flushing) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         this.flushing = flushing;
         while (buffer.available() > 0) {
             var data = buffer.array();
@@ -309,7 +313,7 @@ abstract class FrameParser extends ElementaryParser {
     /**
      * Discards bytes up to the next one that can start a header.
      */
-    private void skipToSync() {
+    private void skipToSync() throws MediaException.Malformed {
         var data = buffer.array();
         var start = buffer.start();
         var available = buffer.available();
@@ -329,7 +333,8 @@ abstract class FrameParser extends ElementaryParser {
      * @param first whether this is the first frame since the stream was located
      * @param sink receives the packets
      */
-    private void emit(byte[] data, int start, int length, boolean first, UnitSink sink) {
+    private void emit(byte[] data, int start, int length, boolean first, UnitSink sink)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var position = buffer.position();
         var marker = buffer.markerAt(position);
         if (marker == null) {

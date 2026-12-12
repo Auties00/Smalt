@@ -45,7 +45,8 @@ public final class TtmlMetadata {
      * @throws MediaException.Malformed if the bytes are not a well-formed TTML document
      * @throws MediaException.LimitExceeded if the document nests too deeply or holds too many elements
      */
-    public static byte[] apply(byte[] data, Map<String, String> values, MediaLimits limits) {
+    public static byte[] apply(byte[] data, Map<String, String> values, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var length = TtmlDocument.documentLength(data);
         var text = TtmlDocument.decode(length == data.length ? data : Arrays.copyOf(data, length));
         var edited = apply(text, values, limits).getBytes(StandardCharsets.UTF_8);
@@ -68,7 +69,8 @@ public final class TtmlMetadata {
      * @throws MediaException.Malformed if the text is not a well-formed TTML document
      * @throws MediaException.LimitExceeded if the document nests too deeply or holds too many elements
      */
-    static String apply(String text, Map<String, String> values, MediaLimits limits) {
+    static String apply(String text, Map<String, String> values, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (text.startsWith("﻿")) {
             text = text.substring(1);
         }
@@ -248,7 +250,7 @@ public final class TtmlMetadata {
      * @param text the document text
      * @return the span of every element
      */
-    private static List<Span> spans(String text) {
+    private static List<Span> spans(String text) throws MediaException.Malformed {
         var spans = new ArrayList<Span>();
         var open = new ArrayList<Integer>();
         var position = 0;
@@ -293,7 +295,7 @@ public final class TtmlMetadata {
      * @param from the index after the {@code <}
      * @return the index after the {@code >}
      */
-    private static int tagEnd(String text, int from) {
+    private static int tagEnd(String text, int from) throws MediaException.Malformed {
         var quote = (char) 0;
         for (var index = from; index < text.length(); index++) {
             var c = text.charAt(index);
@@ -318,7 +320,7 @@ public final class TtmlMetadata {
      * @param from the index the search starts at
      * @return the index after the terminator
      */
-    private static int after(String text, String terminator, int from) {
+    private static int after(String text, String terminator, int from) throws MediaException.Malformed {
         var index = text.indexOf(terminator, from);
         if (index < 0) {
             throw new MediaException.Malformed("TTML markup is not closed");

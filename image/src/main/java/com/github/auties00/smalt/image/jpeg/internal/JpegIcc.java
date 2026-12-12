@@ -69,7 +69,7 @@ public final class JpegIcc {
      * @return the segments, in order
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
-    public static List<byte[]> segments(byte[] profile) {
+    public static List<byte[]> segments(byte[] profile) throws MediaException.CapacityExceeded {
         var count = Math.max(1, Math.ceilDiv(profile.length, MAX_CHUNK));
         if (count > MAX_SEGMENTS) {
             throw new MediaException.CapacityExceeded("ICC profile of " + profile.length + " bytes exceeds "

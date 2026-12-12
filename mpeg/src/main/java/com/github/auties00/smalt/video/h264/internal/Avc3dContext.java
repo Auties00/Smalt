@@ -225,7 +225,7 @@ final class Avc3dContext {
      * @param size the payload size
      * @throws MediaException.Malformed if the set is malformed
      */
-    void parseDepthParameterSet(byte[] rbsp, int size) {
+    void parseDepthParameterSet(byte[] rbsp, int size) throws MediaException.Malformed {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var set = H264Avc3dExtension.DepthParameterSet.parse(reader, sequence, depthParameterSets);

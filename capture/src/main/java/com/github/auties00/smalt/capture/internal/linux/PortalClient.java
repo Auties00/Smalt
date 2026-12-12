@@ -90,7 +90,7 @@ final class PortalClient implements AutoCloseable {
      * @throws CaptureException.Unsupported if no portal answers on the bus
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    Object property(String name) throws InterruptedException {
+    Object property(String name) throws CaptureException.Unsupported, InterruptedException {
         var call = DBusMessage.call(PORTAL, PORTAL_PATH, "org.freedesktop.DBus.Properties", "Get", "ss", iface, name);
         DBusMessage reply;
         try {
@@ -126,7 +126,7 @@ final class PortalClient implements AutoCloseable {
      * @throws CaptureException.Unsupported if no portal answers on the bus
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    long unsignedProperty(String name) throws InterruptedException {
+    long unsignedProperty(String name) throws CaptureException.Unsupported, InterruptedException {
         return property(name) instanceof Long number ? number : 0;
     }
 
@@ -144,7 +144,8 @@ final class PortalClient implements AutoCloseable {
      * @throws CaptureException.AccessDenied if the user refuses the request or dismisses its dialog
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    Map<?, ?> request(String method, String signature, String session, Options options) throws InterruptedException {
+    Map<?, ?> request(String method, String signature, String session, Options options)
+            throws CaptureException, InterruptedException {
         var token = token();
         var expected = PORTAL_PATH + "/request/" + bus.uniqueName().substring(1).replace('.', '_') + "/" + token;
         bus.addMatch(responseRule(expected), CALL_TIMEOUT);
@@ -189,7 +190,8 @@ final class PortalClient implements AutoCloseable {
      * @throws CaptureException if the call fails
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    DBusMessage call(String method, String signature, Object... arguments) throws InterruptedException {
+    DBusMessage call(String method, String signature, Object... arguments) throws CaptureException,
+            InterruptedException {
         return bus.call(DBusMessage.call(PORTAL, PORTAL_PATH, iface, method, signature, arguments), CALL_TIMEOUT);
     }
 
@@ -202,7 +204,7 @@ final class PortalClient implements AutoCloseable {
      * @throws CaptureException if the call fails or returns no descriptor
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    int openPipeWireRemote(String session) throws InterruptedException {
+    int openPipeWireRemote(String session) throws CaptureException, InterruptedException {
         var options = new LinkedHashMap<String, DBusMessage.Variant>();
         var reply = session == null ? call("OpenPipeWireRemote", "a{sv}", options)
                 : call("OpenPipeWireRemote", "oa{sv}", session, options);
@@ -218,7 +220,7 @@ final class PortalClient implements AutoCloseable {
      * @param session the session's object path
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    void closeSession(String session) throws InterruptedException {
+    void closeSession(String session) throws CaptureException, InterruptedException {
         bus.call(DBusMessage.call(PORTAL, session, "org.freedesktop.portal.Session", "Close", ""), CALL_TIMEOUT);
     }
 
@@ -230,7 +232,7 @@ final class PortalClient implements AutoCloseable {
      * @return the value
      * @throws CaptureException if the result is missing
      */
-    Object value(Map<?, ?> results, String key) {
+    Object value(Map<?, ?> results, String key) throws CaptureException.DeviceFailure {
         if (results.get(key) instanceof DBusMessage.Variant variant) {
             return variant.value();
         }
@@ -277,7 +279,7 @@ final class PortalClient implements AutoCloseable {
      * Closes the bus connection.
      */
     @Override
-    public void close() {
+    public void close() throws CaptureException.DeviceFailure {
         bus.close();
     }
 }

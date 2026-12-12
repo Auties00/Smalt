@@ -59,7 +59,8 @@ public final class FrameRenderer {
      * @throws MediaException.Malformed if a patch references a missing frame
      * @throws MediaException.LimitExceeded if the planes exceed the limits
      */
-    public static FrameImage render(DecodedFrame decoded, ImageHeader image, Context context, MediaLimits limits) {
+    public static FrameImage render(DecodedFrame decoded, ImageHeader image, Context context, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var frame = decoded.header();
         var colorWidth = frame.colorWidth();
         var colorHeight = frame.colorHeight();

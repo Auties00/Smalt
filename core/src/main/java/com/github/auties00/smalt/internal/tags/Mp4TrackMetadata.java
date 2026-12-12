@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.metadata.TrackTags;
@@ -91,7 +92,8 @@ public final class Mp4TrackMetadata {
      * @param track the tags of the track
      * @return the boxes, possibly none
      */
-    static byte[] userDataChildren(TrackTags track) {
+    static byte[] userDataChildren(TrackTags track) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported.Feature {
         return userDataChildren(track, List.of());
     }
 
@@ -102,7 +104,8 @@ public final class Mp4TrackMetadata {
      * @param opaque the opaque {@code ilst} items to keep, each a complete box
      * @return the boxes, possibly none
      */
-    static byte[] userDataChildren(TrackTags track, List<byte[]> opaque) {
+    static byte[] userDataChildren(TrackTags track, List<byte[]> opaque)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
         var out = new ByteWriter(256);
         var name = track.name().orElse("");
         if (!name.isEmpty()) {
@@ -134,7 +137,8 @@ public final class Mp4TrackMetadata {
      * @param track the tags of the track
      * @return the box, or an empty array when the track has no name, roles or other tags
      */
-    public static byte[] userData(TrackTags track) {
+    public static byte[] userData(TrackTags track) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported.Feature {
         var children = userDataChildren(track);
         return children.length == 0 ? children : Mp4Boxes.box("udta", children);
     }

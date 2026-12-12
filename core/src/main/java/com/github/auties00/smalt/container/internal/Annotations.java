@@ -182,7 +182,7 @@ public final class Annotations {
      * @throws MediaException.Malformed if a length or the comment count exceeds the block
      */
     public static int readVorbisComments(byte[] data, int offset, int length, Map<String, String> metadata,
-                                         Annotations annotations) {
+                                         Annotations annotations) throws MediaException.Malformed {
         var parsed = VorbisComment.parse(data, offset, length);
         var coverTypes = VorbisComment.coverArtTypes(parsed.fields());
         var covers = 0;

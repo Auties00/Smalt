@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.avif.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -129,7 +130,7 @@ final class Colors {
      * @param picture the picture decoded at its own depth, or already 8-bit
      * @return the 8-bit picture
      */
-    static Picture toEightBit(Picture picture) {
+    static Picture toEightBit(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return switch (picture) {
             case Yuv16Picture yuv when YcgcoR.applies(yuv.color().matrix()) -> ImageOps.toRgba(yuv);
             default -> ImageOps.toEightBit(picture);

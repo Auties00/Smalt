@@ -44,7 +44,7 @@ final class WasapiDevices {
      * @return the inputs, the default one first
      * @throws CaptureException if the enumeration fails
      */
-    static List<AudioDevice.Input> inputs() {
+    static List<AudioDevice.Input> inputs() throws CaptureException {
         return Apartment.call("smalt-audio-enumeration",
                 () -> list(Wasapi.E_CAPTURE, (id, defaultDevice) -> true).stream().map(Endpoint::input).toList());
     }
@@ -55,7 +55,7 @@ final class WasapiDevices {
      * @return the outputs, the default one first
      * @throws CaptureException if the enumeration fails
      */
-    static List<AudioDevice.Output> outputs() {
+    static List<AudioDevice.Output> outputs() throws CaptureException {
         return Apartment.call("smalt-audio-enumeration",
                 () -> list(Wasapi.E_RENDER, (id, defaultDevice) -> true).stream().map(Endpoint::output).toList());
     }
@@ -67,7 +67,7 @@ final class WasapiDevices {
      * @return the input, or empty when none matches
      * @throws CaptureException if the enumeration fails
      */
-    static Optional<AudioDevice.Input> input(String id) {
+    static Optional<AudioDevice.Input> input(String id) throws CaptureException {
         return Apartment.call("smalt-audio-enumeration",
                 () -> list(Wasapi.E_CAPTURE, matcher(id)).stream().findFirst().map(Endpoint::input));
     }
@@ -79,7 +79,7 @@ final class WasapiDevices {
      * @return the output, or empty when none matches
      * @throws CaptureException if the enumeration fails
      */
-    static Optional<AudioDevice.Output> output(String id) {
+    static Optional<AudioDevice.Output> output(String id) throws CaptureException {
         return Apartment.call("smalt-audio-enumeration",
                 () -> list(Wasapi.E_RENDER, matcher(id)).stream().findFirst().map(Endpoint::output));
     }
@@ -99,7 +99,7 @@ final class WasapiDevices {
      * @param keep receives an endpoint's identifier and whether it is the default one
      * @return the kept endpoints, the default one first
      */
-    private static List<Endpoint> list(int flow, BiPredicate<String, Boolean> keep) {
+    private static List<Endpoint> list(int flow, BiPredicate<String, Boolean> keep) throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var enumerator = Wasapi.createEnumerator(arena);
             var collection = MemorySegment.NULL;
@@ -147,7 +147,7 @@ final class WasapiDevices {
      * @param arena the arena of the calling thread
      * @return the identifier, or {@code null} when the flow has no default endpoint
      */
-    static String defaultId(MemorySegment enumerator, int flow, Arena arena) {
+    static String defaultId(MemorySegment enumerator, int flow, Arena arena) throws CaptureException {
         var slot = arena.allocate(ADDRESS);
         var result = Com.call(enumerator, Wasapi.GET_DEFAULT_AUDIO_ENDPOINT, flow, Wasapi.E_CONSOLE, slot);
         if (result < 0) {
@@ -170,7 +170,8 @@ final class WasapiDevices {
      * @return the {@code IMMDevice}, which the caller releases
      * @throws CaptureException if no active endpoint has the identifier
      */
-    static MemorySegment open(String id, String name, Arena arena) {
+    static MemorySegment open(String id, String name, Arena arena)
+            throws CaptureException {
         var enumerator = Wasapi.createEnumerator(arena);
         try {
             var slot = arena.allocate(ADDRESS);
@@ -201,7 +202,7 @@ final class WasapiDevices {
      * @param arena the arena of the calling thread
      * @return the identifier
      */
-    static String id(MemorySegment device, Arena arena) {
+    static String id(MemorySegment device, Arena arena) throws CaptureException {
         var slot = arena.allocate(ADDRESS);
         Wasapi.check(Com.call(device, Wasapi.DEVICE_GET_ID, slot), "IMMDevice::GetId");
         var pointer = slot.get(ADDRESS, 0);
@@ -253,7 +254,7 @@ final class WasapiDevices {
      * @param arena the arena of the calling thread
      * @return the formats; empty when the endpoint cannot be activated
      */
-    private static List<AudioDeviceFormat> formats(MemorySegment device, Arena arena) {
+    private static List<AudioDeviceFormat> formats(MemorySegment device, Arena arena) throws CaptureException {
         MemorySegment client;
         try {
             client = Wasapi.activate(device, Wasapi.IID_AUDIO_CLIENT, arena);
@@ -294,7 +295,7 @@ final class WasapiDevices {
      * @return the format, or {@code null} when it is not linear PCM or float
      * @throws CaptureException if the format cannot be read
      */
-    static AudioDeviceFormat mixFormat(MemorySegment client, Arena arena) {
+    static AudioDeviceFormat mixFormat(MemorySegment client, Arena arena) throws CaptureException {
         var slot = arena.allocate(ADDRESS);
         Wasapi.check(Com.call(client, Wasapi.CLIENT_GET_MIX_FORMAT, slot), "IAudioClient::GetMixFormat");
         var pointer = slot.get(ADDRESS, 0);

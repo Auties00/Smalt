@@ -49,7 +49,7 @@ public final class FrameEncoder {
          *
          * @return the chunks
          */
-        public List<byte[]> chunks() {
+        public List<byte[]> chunks() throws MediaException.CapacityExceeded {
             var chunks = new ArrayList<byte[]>(2);
             if (alph != null) {
                 chunks.add(WebpWriter.chunk(FourCc.ALPH, alph));
@@ -75,7 +75,7 @@ public final class FrameEncoder {
      * @param height the image height in pixels
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels
      */
-    public static void checkDimensions(int width, int height) {
+    public static void checkDimensions(int width, int height) throws MediaException.CapacityExceeded {
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new MediaException.CapacityExceeded("WebP images are at most " + MAX_DIMENSION
                     + " pixels per side, got " + width + "x" + height);
@@ -157,7 +157,8 @@ public final class FrameEncoder {
      * @return the picture, with an alpha plane when some pixel is not opaque
      */
     public static YuvPicture prepareLossy(byte[] rgba, int stride, int width, int height, boolean useAlpha,
-                                          boolean exact, MediaLimits limits) {
+                                          boolean exact, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return prepareLossy(rgba, stride, width, height, useAlpha, exact, false, 0, limits);
     }
 
@@ -179,7 +180,8 @@ public final class FrameEncoder {
      * @return the picture, with an alpha plane when some pixel is not opaque
      */
     public static YuvPicture prepareLossy(byte[] rgba, int stride, int width, int height, boolean useAlpha,
-                                          boolean exact, boolean sharpYuv, float dithering, MediaLimits limits) {
+                                          boolean exact, boolean sharpYuv, float dithering, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var yuv = sharpYuv ? SharpYuv.fromRgba(rgba, stride, width, height, useAlpha, limits)
                 : YuvConverter.fromRgbaDithered(rgba, stride, width, height, useAlpha, dithering, limits);
         if (!exact) {
@@ -243,7 +245,8 @@ public final class FrameEncoder {
      * @param disableFilter whether the loop filter is turned off (for blended animation frames)
      * @return the {@code VP8 } payload, of even length
      */
-    public static byte[] encodeVp8(YuvPicture picture, float quality, int method, boolean disableFilter) {
+    public static byte[] encodeVp8(YuvPicture picture, float quality, int method, boolean disableFilter)
+            throws MediaException.CapacityExceeded {
         var base = Vp8KeyFrameSettings.quality(quality);
         var settings = new Vp8KeyFrameSettings(quality, method, base.segments(),
                 disableFilter ? 0 : base.filterStrength(), base.sharpness(), base.partitionCount(), base.snsStrength());
@@ -260,7 +263,8 @@ public final class FrameEncoder {
      * @param settings the coding settings
      * @return the {@code VP8 } payload, of even length
      */
-    public static byte[] encodeVp8(YuvPicture picture, Vp8KeyFrameSettings settings) {
+    public static byte[] encodeVp8(YuvPicture picture, Vp8KeyFrameSettings settings)
+            throws MediaException.CapacityExceeded {
         var opaque = YuvPicture.builder().size(picture.width(), picture.height()).chromaFormat(picture.chromaFormat())
                 .color(picture.color())
                 .luma(picture.y(), picture.yStride())

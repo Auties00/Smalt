@@ -2,6 +2,7 @@
  * (COPYING); "Old MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Map;
 
 /**
@@ -177,7 +178,7 @@ final class IndicShaper extends ComplexShaper {
     }
 
     @Override
-    Object planData(ShapePlan plan) {
+    Object planData(ShapePlan plan) throws MediaException.Malformed {
         var config = DEFAULT_CONFIG;
         for (var candidate : CONFIGS) {
             if (candidate.script() == plan.script) {
@@ -267,7 +268,7 @@ final class IndicShaper extends ComplexShaper {
     /**
      * {@return the position a consonant takes from the forms the font has for it with a virama}
      */
-    private static int consonantPosition(ShapePlan plan, Plan data, int consonant) {
+    private static int consonantPosition(ShapePlan plan, Plan data, int consonant) throws MediaException.Malformed {
         var layout = plan.layout;
         var virama = data.viramaGlyph();
         int[] before = {virama, consonant};
@@ -287,7 +288,7 @@ final class IndicShaper extends ComplexShaper {
         return POS_BASE_C;
     }
 
-    private static void initialReordering(ShapePlan plan, ShapeBuffer buffer) {
+    private static void initialReordering(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed {
         var data = (Plan) plan.data;
         if (data.viramaGlyph() != 0) {
             for (var index = 0; index < buffer.length; index++) {
@@ -308,7 +309,8 @@ final class IndicShaper extends ComplexShaper {
         }
     }
 
-    private static void reorderConsonantSyllable(ShapePlan plan, Plan data, ShapeBuffer buffer, int start, int end) {
+    private static void reorderConsonantSyllable(ShapePlan plan, Plan data, ShapeBuffer buffer, int start, int end)
+            throws MediaException.Malformed {
         var config = data.config();
         var layout = plan.layout;
         var categories = buffer.categories;

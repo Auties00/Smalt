@@ -10,6 +10,7 @@ import com.github.auties00.smalt.audio.vorbis.VorbisDecoder;
 import com.github.auties00.smalt.audio.vorbis.VorbisEncoder;
 import com.github.auties00.smalt.audio.vorbis.VorbisEncoderOptions;
 import com.github.auties00.smalt.audio.vorbis.internal.CodecSetup;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.spi.AudioCodecProvider;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -39,7 +40,7 @@ public final class VorbisCodecProvider implements AudioCodecProvider {
     }
 
     @Override
-    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         return new VorbisDecoder(track, options);
     }
 

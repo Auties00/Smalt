@@ -148,7 +148,8 @@ public final class JpegOutput {
      * @param limits the resource bounds checked before every allocation
      * @return a {@link YuvPicture} for gray and YCbCr frames, an {@link RgbaPicture} otherwise
      */
-    public static Picture toPicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits) {
+    public static Picture toPicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         return switch (colorSpace) {
             case GRAY, YCBCR -> toYuv(planes, colorSpace, limits);
             case RGB -> toRgba(planes, false, limits);
@@ -170,7 +171,8 @@ public final class JpegOutput {
      * @return one sample per pixel for a gray frame, three otherwise, rows top first with a tight stride
      * @throws MediaException.Unsupported if the color space is another one
      */
-    public static byte[] interleaved(JpegPlanes planes, JpegColorSpace colorSpace, boolean rgb, MediaLimits limits) {
+    public static byte[] interleaved(JpegPlanes planes, JpegColorSpace colorSpace, boolean rgb, MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var width = planes.width();
         var height = planes.height();
         if (colorSpace == JpegColorSpace.GRAY) {
@@ -242,7 +244,8 @@ public final class JpegOutput {
      * @return the picture
      * @throws IllegalArgumentException if the layout's channel count is not the component count
      */
-    public static Channel8Picture toChannels(JpegPlanes planes, PixelLayout layout, MediaLimits limits) {
+    public static Channel8Picture toChannels(JpegPlanes planes, PixelLayout layout, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var count = planes.frame().components.length;
         if (layout.count() != count) {
             throw new IllegalArgumentException(layout + " does not have " + count + " channels");
@@ -277,7 +280,8 @@ public final class JpegOutput {
      * @return the picture
      * @throws IllegalArgumentException if the layout's channel count is not the component count
      */
-    public static Channel16Picture toWideChannels(JpegPlanes planes, PixelLayout layout, MediaLimits limits) {
+    public static Channel16Picture toWideChannels(JpegPlanes planes, PixelLayout layout, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var frame = planes.frame();
         var count = frame.components.length;
         if (layout.count() != count) {
@@ -320,7 +324,8 @@ public final class JpegOutput {
      * @return the picture
      * @throws MediaException.Unsupported if the color space is CMYK or YCCK
      */
-    public static Picture toWidePicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits) {
+    public static Picture toWidePicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var width = planes.width();
         var height = planes.height();
         var frame = planes.frame();
@@ -407,7 +412,8 @@ public final class JpegOutput {
      * @return the picture
      * @throws MediaException.Unsupported if the color space is neither gray nor YCbCr
      */
-    public static YuvPicture toYuv(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits) {
+    public static YuvPicture toYuv(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var width = planes.width();
         var height = planes.height();
         if (colorSpace == JpegColorSpace.GRAY) {
@@ -545,7 +551,8 @@ public final class JpegOutput {
      * @param limits the resource bounds checked before every allocation
      * @return the opaque picture
      */
-    private static RgbaPicture toRgba(JpegPlanes planes, boolean cmyk, MediaLimits limits) {
+    private static RgbaPicture toRgba(JpegPlanes planes, boolean cmyk, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var width = planes.width();
         var height = planes.height();
         LimitChecks.checkAllocation(limits, (long) width * height * 4);
@@ -588,7 +595,8 @@ public final class JpegOutput {
      * @param limits the resource bounds checked before every allocation
      * @return the opaque picture
      */
-    private static RgbaPicture ycckToRgba(JpegPlanes planes, MediaLimits limits) {
+    private static RgbaPicture ycckToRgba(JpegPlanes planes, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var width = planes.width();
         var height = planes.height();
         LimitChecks.checkAllocation(limits, (long) width * height * 4);
@@ -631,7 +639,8 @@ public final class JpegOutput {
      * @return the samples
      * @throws MediaException.Unsupported if the frame is neither CMYK nor YCCK
      */
-    public static byte[] toCmyk(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits) {
+    public static byte[] toCmyk(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         if (colorSpace != JpegColorSpace.CMYK && colorSpace != JpegColorSpace.YCCK) {
             throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase() + " color space",
                     "a JPEG coded as " + colorSpace + " has no CMYK form");

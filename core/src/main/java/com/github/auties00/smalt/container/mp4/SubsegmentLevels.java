@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 
 import java.util.ArrayList;
@@ -52,7 +53,7 @@ public record SubsegmentLevels(List<Range> ranges) {
      * @param limit the largest number of ranges to read, which bounds the memory a damaged count takes
      * @return the subsegments, in box order
      */
-    static List<SubsegmentLevels> parseAll(BoxCursor ssix, long limit) {
+    static List<SubsegmentLevels> parseAll(BoxCursor ssix, long limit) throws MediaException.Malformed {
         var subsegments = new ArrayList<SubsegmentLevels>();
         if (ssix.remaining() < 8) {
             return subsegments;

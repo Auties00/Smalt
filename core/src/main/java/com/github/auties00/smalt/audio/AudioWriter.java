@@ -127,7 +127,7 @@ public final class AudioWriter implements AutoCloseable {
      * @param options the settings
      */
     private AudioWriter(Muxer muxer, AudioEncoder encoder, AudioWriterOptions options) throws IOException,
-            InterruptedException {
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         this.muxer = muxer;
         this.encoder = encoder;
         this.sampleRate = options.sampleRate();
@@ -245,7 +245,7 @@ public final class AudioWriter implements AutoCloseable {
      * @return the encoder
      * @throws IllegalArgumentException if the codec rejects every candidate format
      */
-    private static AudioEncoder openEncoder(Codec codec, AudioWriterOptions options) {
+    private static AudioEncoder openEncoder(Codec codec, AudioWriterOptions options) throws MediaException.Unsupported {
         var rate = options.outputSampleRate().orElse(options.sampleRate());
         var codedLayout = options.outputLayout().orElse(options.layout());
         return EncoderTail.open(codec, rate, codedLayout, options.outputSampleRate().isPresent(),
@@ -454,7 +454,8 @@ public final class AudioWriter implements AutoCloseable {
      * @param planes the input planes, in the input layout
      * @param frames the number of samples per plane
      */
-    private void encodeFloats(float[][] planes, int frames) throws IOException, InterruptedException {
+    private void encodeFloats(float[][] planes, int frames) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var current = planes;
         var count = frames;
         if (mixer != null && mixFirst) {
@@ -491,7 +492,8 @@ public final class AudioWriter implements AutoCloseable {
      * @param planes the planes, one of the writer's own arrays
      * @param frames the number of samples per plane
      */
-    private void encode(float[][] planes, int frames) throws IOException, InterruptedException {
+    private void encode(float[][] planes, int frames) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (frames == 0) {
             return;
         }
@@ -508,7 +510,8 @@ public final class AudioWriter implements AutoCloseable {
     /**
      * Writes the packets the encoder completed, one behind.
      */
-    private void writePackets() throws IOException, InterruptedException {
+    private void writePackets() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             write(tail.hold(packet));
         }
@@ -519,7 +522,8 @@ public final class AudioWriter implements AutoCloseable {
      *
      * @param packet the packet, or {@code null} for none
      */
-    private void write(Packet packet) throws IOException, InterruptedException {
+    private void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         if (packet != null) {
             muxer.writePacket(packet);
         }

@@ -205,7 +205,8 @@ final class TiffFile implements ImageFile {
      * @throws MediaException.LimitExceeded if the metadata values exceed the allocation limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    TiffFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    TiffFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.limits = limits;
         this.input = TiffInput.of(source);
@@ -277,7 +278,7 @@ final class TiffFile implements ImageFile {
      * @param tag the tag number looked up
      * @return the value bytes, or {@code null} when the directory has no readable entry of the tag
      */
-    private byte[] value(Ifd ifd, int tag) throws IOException, InterruptedException {
+    private byte[] value(Ifd ifd, int tag) throws IOException, MediaException.LimitExceeded, InterruptedException {
         var index = first(ifd, tag);
         if (index < 0 || ifd.byteLength(index) < 0) {
             return null;
@@ -335,7 +336,7 @@ final class TiffFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() {
+    public ImageMetadata metadata() throws MediaException {
         var ifd0 = directory(ExifData.Directory.IFD0).values();
         var exifData = new ExifData(ifd0, directory(ExifData.Directory.EXIF).values(),
                 directory(ExifData.Directory.GPS).values(), directory(ExifData.Directory.INTEROP).values(), Map.of(),
@@ -378,7 +379,7 @@ final class TiffFile implements ImageFile {
      * @throws MediaException.Unsupported if the text names a key that is not one of {@link #TEXT}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Resolved foldText(Resolved target) throws IOException, InterruptedException {
+    private Resolved foldText(Resolved target) throws IOException, MediaException, InterruptedException {
         var comments = target.comments();
         var text = target.text();
         if (comments instanceof ImageMetadataEdit.Change.Keep && text instanceof ImageMetadataEdit.Change.Keep) {
@@ -437,7 +438,7 @@ final class TiffFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) throws IOException, InterruptedException {
+    public EditPlan plan(Resolved target) throws IOException, MediaException, InterruptedException {
         if (target.keepsAll() && !(target.removeLocation() && pagesHaveLocation())) {
             return EditPlan.builder().copy(0, source.size()).build();
         }
@@ -551,7 +552,8 @@ final class TiffFile implements ImageFile {
      * @return the directory, or {@code null} when the pointer is absent, invalid, points at a
      * directory already read or at one that cannot be read
      */
-    private Ifd child(Ifd parent, int tag, Set<Long> visited) throws IOException, InterruptedException {
+    private Ifd child(Ifd parent, int tag, Set<Long> visited) throws IOException, MediaException.LimitExceeded,
+            InterruptedException {
         var offset = pointer(parent, tag);
         if (offset < headerSize() || offset >= source.size() || !visited.add(offset)) {
             return null;
@@ -597,7 +599,8 @@ final class TiffFile implements ImageFile {
      * @throws MediaException.LimitExceeded if the values read exceed the allocation limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Directory read(ExifData.Directory kind, Ifd ifd, long[] budget) throws IOException, InterruptedException {
+    private Directory read(ExifData.Directory kind, Ifd ifd, long[] budget) throws IOException,
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var values = new LinkedHashMap<Integer, ExifValue>();
         var stored = new HashMap<Integer, byte[]>();
         var owned = new HashMap<Integer, byte[]>();

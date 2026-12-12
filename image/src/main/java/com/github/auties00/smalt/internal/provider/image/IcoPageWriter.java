@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.PageWriter;
@@ -85,7 +86,7 @@ public final class IcoPageWriter implements PageWriter {
     }
 
     @Override
-    public void write(Picture picture) {
+    public void write(Picture picture) throws MediaException {
         Objects.requireNonNull(picture, "picture");
         add(picture, options);
     }
@@ -96,7 +97,7 @@ public final class IcoPageWriter implements PageWriter {
      * <p>The page is converted to sRGB through its color profile and turned upright by its orientation.
      */
     @Override
-    public void write(DecodedImage page) {
+    public void write(DecodedImage page) throws MediaException {
         Objects.requireNonNull(page, "page");
         add(page.picture(), options.toBuilder().metadataOf(page).build());
     }
@@ -107,7 +108,8 @@ public final class IcoPageWriter implements PageWriter {
      * @param picture the stored pixels of the page
      * @param metadata the options holding its profile and orientation
      */
-    private void add(Picture picture, ImageEncoderOptions metadata) {
+    private void add(Picture picture, ImageEncoderOptions metadata)
+            throws MediaException {
         if (finished) {
             throw new IllegalStateException("the icon file is finished");
         }
@@ -132,7 +134,8 @@ public final class IcoPageWriter implements PageWriter {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         if (finished) {
             throw new IllegalStateException("the icon file is already finished");
         }

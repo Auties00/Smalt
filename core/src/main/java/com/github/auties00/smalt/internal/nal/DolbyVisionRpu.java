@@ -176,7 +176,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
      * @return the RPU
      * @throws MediaException.Malformed if the unit is not a NAL unit of type 62 or its RPU is corrupt
      */
-    public static DolbyVisionRpu parseHevcNal(byte[] data, int offset, int length) {
+    public static DolbyVisionRpu parseHevcNal(byte[] data, int offset, int length) throws MediaException.Malformed {
         if (length < 3 || NalUnits.type(data[offset], true) != HEVC_NAL_TYPE) {
             throw new MediaException.Malformed("not a Dolby Vision RPU NAL unit");
         }
@@ -209,7 +209,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
      * @return the RPU
      * @throws MediaException.Malformed if the RPU is truncated, fails its CRC or breaks a constraint of its syntax
      */
-    public static DolbyVisionRpu parse(byte[] data, int offset, int length) {
+    public static DolbyVisionRpu parse(byte[] data, int offset, int length) throws MediaException.Malformed {
         var end = offset + length;
         while (end > offset && data[end - 1] == 0) {
             end--;
@@ -274,7 +274,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
          *
          * @return the RPU
          */
-        private DolbyVisionRpu parse() {
+        private DolbyVisionRpu parse() throws MediaException.Malformed {
             var rpuType = reader.read(6);
             if (rpuType != 2) {
                 throw new MediaException.Malformed("Dolby Vision RPU type " + rpuType + " is not 2");
@@ -350,7 +350,8 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
          * @param quantized whether the mapping carries nonlinear quantization parameters
          * @return the kind of enhancement layer
          */
-        private EnhancementLayer mapping(int baseDepth, int enhancementDepth, boolean quantized) {
+        private EnhancementLayer mapping(int baseDepth, int enhancementDepth, boolean quantized)
+                throws MediaException.Malformed {
             var rpuId = reader.readUe();
             if (reader.readUe() != 0 || reader.readUe() != 0) {
                 throw new MediaException.Malformed("Dolby Vision mapping color space or chroma format is not 0");
@@ -398,7 +399,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
          *
          * @return the piece
          */
-        private Piece polynomial() {
+        private Piece polynomial() throws MediaException.Malformed {
             var orderMinus1 = reader.readUe();
             if (orderMinus1 > 1) {
                 throw new MediaException.Malformed("Dolby Vision polynomial of order " + (orderMinus1 + 1));
@@ -419,7 +420,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
          *
          * @return the piece
          */
-        private Piece mmr() {
+        private Piece mmr() throws MediaException.Malformed {
             var orderMinus1 = reader.read(2);
             if (orderMinus1 > 2) {
                 throw new MediaException.Malformed("Dolby Vision MMR of order 4");
@@ -436,7 +437,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
          *
          * @return the coefficient with {@link #denominatorBits} fractional bits
          */
-        private long coefficient() {
+        private long coefficient() throws MediaException.Malformed {
             if (integerParts) {
                 var integer = (long) reader.readSe();
                 return (integer << denominatorBits) + reader.readLong(denominatorBits);
@@ -450,7 +451,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
          * @param enhancementDepth the enhancement layer bit depth
          * @return the kind of enhancement layer
          */
-        private EnhancementLayer quantization(int enhancementDepth) {
+        private EnhancementLayer quantization(int enhancementDepth) throws MediaException.Malformed {
             // a minimal layer has vdr_in_max_int 1, which coefficients without integer parts cannot carry
             var minimal = integerParts;
             for (var component = 0; component < 3; component++) {
@@ -471,7 +472,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
          * @param compressed whether the data is in its compressed form
          * @return the display management data
          */
-        private DisplayManagement displayManagement(boolean compressed) {
+        private DisplayManagement displayManagement(boolean compressed) throws MediaException.Malformed {
             var affectedId = reader.readUe();
             var currentId = reader.readUe();
             reader.readUe();
@@ -522,7 +523,7 @@ public record DolbyVisionRpu(int rpuFormat, int vdrRpuProfile, boolean baseLayer
          * @param maxBlocks the largest number of blocks the version allows
          * @return the levels of the blocks, in order
          */
-        private List<Integer> extensionBlocks(int maxBlocks) {
+        private List<Integer> extensionBlocks(int maxBlocks) throws MediaException.Malformed {
             var count = reader.readUe();
             if (count > maxBlocks) {
                 throw new MediaException.Malformed("Dolby Vision display management data with " + count + " blocks");

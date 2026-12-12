@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.packaging;
 
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
@@ -244,7 +245,8 @@ final class PackedAudioMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void writePacket(Packet packet) throws IOException, InterruptedException {
+    public void writePacket(Packet packet) throws IOException, MediaException.Unsupported.Feature,
+            InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -288,7 +290,7 @@ final class PackedAudioMuxer implements Muxer {
      * @param packet the packet of the track
      * @return the frame
      */
-    private byte[] frame(Packet packet) {
+    private byte[] frame(Packet packet) throws MediaException.Unsupported.Feature {
         if (adts == null) {
             return packet.data().clone();
         }

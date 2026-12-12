@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -8,6 +9,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -142,27 +144,33 @@ public final class RawVideoEncoder implements VideoEncoder {
         }
         var data = new byte[(int) frameSize];
         var pixelFormat = format.pixelFormat();
-        switch (pixelFormat.kind()) {
-            case PLANAR, SEMI_PLANAR, PACKED_422 -> {
-                if (format.bitDepth() > 8) {
-                    planar16(data, yuv16(picture));
-                } else if (pixelFormat.kind() == RawPixelFormat.Kind.PLANAR) {
-                    planar8(data, yuv8(picture));
-                } else if (pixelFormat.kind() == RawPixelFormat.Kind.SEMI_PLANAR) {
-                    semiPlanar(data, yuv8(picture));
-                } else {
-                    packed422(data, yuv8(picture));
+        try {
+            switch (pixelFormat.kind()) {
+                case PLANAR, SEMI_PLANAR, PACKED_422 -> {
+                    if (format.bitDepth() > 8) {
+                        planar16(data, yuv16(picture));
+                    } else if (pixelFormat.kind() == RawPixelFormat.Kind.PLANAR) {
+                        planar8(data, yuv8(picture));
+                    } else if (pixelFormat.kind() == RawPixelFormat.Kind.SEMI_PLANAR) {
+                        semiPlanar(data, yuv8(picture));
+                    } else {
+                        packed422(data, yuv8(picture));
+                    }
                 }
-            }
-            case V210 -> v210(data, yuv16(picture));
-            case RGB -> {
-                if (format.bitDepth() > 8) {
-                    rgb16(data, picture instanceof Rgba16Picture deep ? deep : ImageOps.toRgba16(picture));
-                } else {
-                    rgb8(data, picture instanceof RgbaPicture rgba ? rgba : ImageOps.toRgba(picture));
+                case V210 -> v210(data, yuv16(picture));
+                case RGB -> {
+                    if (format.bitDepth() > 8) {
+                        rgb16(data, picture instanceof Rgba16Picture deep ? deep : ImageOps.toRgba16(picture));
+                    } else {
+                        rgb8(data, picture instanceof RgbaPicture rgba ? rgba : ImageOps.toRgba(picture));
+                    }
                 }
+                case PALETTE -> throw new IllegalStateException("palette frames cannot be encoded");
             }
-            case PALETTE -> throw new IllegalStateException("palette frames cannot be encoded");
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
         }
         var duration = frame.duration() >= 0 ? frame.duration() : Track.UNKNOWN_DURATION;
         packets.add(new Packet(0, data, frame.pts(), frame.pts(), duration, true));
@@ -188,7 +196,7 @@ public final class RawVideoEncoder implements VideoEncoder {
      * @param picture the picture to encode, of any type
      * @return the YUV picture
      */
-    private YuvPicture yuv8(Picture picture) {
+    private YuvPicture yuv8(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var chroma = format.pixelFormat().chromaFormat();
         if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == chroma) {
             return yuv;
@@ -205,7 +213,7 @@ public final class RawVideoEncoder implements VideoEncoder {
      * @param picture the picture to encode, of any type
      * @return the YUV picture
      */
-    private Yuv16Picture yuv16(Picture picture) {
+    private Yuv16Picture yuv16(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var chroma = format.pixelFormat().chromaFormat();
         var depth = format.bitDepth();
         if (picture instanceof Yuv16Picture deep && deep.chromaFormat() == chroma) {

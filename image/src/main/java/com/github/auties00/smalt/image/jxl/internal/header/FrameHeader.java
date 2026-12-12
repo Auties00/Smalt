@@ -556,7 +556,8 @@ public final class FrameHeader {
      * @return the header
      * @throws MediaException.Malformed if a field is invalid
      */
-    public static FrameHeader read(JxlBitReader br, ImageHeader image, boolean preview) {
+    public static FrameHeader read(JxlBitReader br, ImageHeader image, boolean preview)
+            throws MediaException.Malformed {
         var b = new Builder();
         b.preview = preview;
         var numEc = image.extraChannels().size();
@@ -676,7 +677,7 @@ public final class FrameHeader {
      * @param image the image header
      * @throws MediaException.Malformed if a constraint is violated
      */
-    private static void validate(Builder b, ImageHeader image) {
+    private static void validate(Builder b, ImageHeader image) throws MediaException.Malformed {
         if (b.width <= 0 || b.height <= 0 || b.width > 1 << 30 || b.height > 1 << 30
                 || (long) b.width * b.height > 1L << 40) {
             throw new MediaException.Malformed("invalid JPEG XL frame size " + b.width + "x" + b.height);
@@ -715,7 +716,7 @@ public final class FrameHeader {
      * @param b the fields
      * @throws MediaException.Malformed if the sequences are not monotonic
      */
-    private static void readPasses(JxlBitReader br, Builder b) {
+    private static void readPasses(JxlBitReader br, Builder b) throws MediaException.Malformed {
         b.numPasses = br.readU32(1, 0, 2, 0, 3, 0, 4, 3);
         b.passShift = new int[b.numPasses];
         if (b.numPasses == 1) {
@@ -756,7 +757,8 @@ public final class FrameHeader {
      * @return the blending
      * @throws MediaException.Malformed if the mode is unknown
      */
-    private static BlendingInfo readBlending(JxlBitReader br, int numEc, boolean partial) {
+    private static BlendingInfo readBlending(JxlBitReader br, int numEc, boolean partial)
+            throws MediaException.Malformed {
         var mode = br.readU32(0, 0, 1, 0, 2, 0, 3, 2);
         if (mode > BLEND_MUL) {
             throw new MediaException.Malformed("invalid blend mode " + mode);
@@ -784,7 +786,7 @@ public final class FrameHeader {
      * @param b the fields
      * @throws MediaException.Malformed if a weight is degenerate
      */
-    private static void readRestorationFilter(JxlBitReader br, Builder b) {
+    private static void readRestorationFilter(JxlBitReader br, Builder b) throws MediaException.Malformed {
         var modular = b.encoding == MODULAR;
         if (br.readBool()) {
             b.gaborWeights = defaultGabor();

@@ -296,7 +296,7 @@ final class SvcSlice {
      * @param nalRefIdc the {@code nal_ref_idc} of the prefix NAL unit
      * @throws MediaException.Malformed if the payload is truncated
      */
-    void parsePrefix(byte[] rbsp, int size, int nalRefIdc) {
+    void parsePrefix(byte[] rbsp, int size, int nalRefIdc) throws MediaException.Malformed {
         storeRefBasePic = false;
         adaptiveRefBasePicMarking = false;
         baseMmcoCount = 0;
@@ -319,7 +319,7 @@ final class SvcSlice {
      *
      * @param reader the reader positioned at the structure
      */
-    private void parseBaseMarking(H264BitReader reader) {
+    private void parseBaseMarking(H264BitReader reader) throws MediaException.Malformed {
         adaptiveRefBasePicMarking = reader.readFlag();
         baseMmcoCount = 0;
         if (!adaptiveRefBasePicMarking) {
@@ -348,7 +348,7 @@ final class SvcSlice {
      * @return the bit position of the first bit of the slice data
      * @throws MediaException.Malformed if a field is out of range or the header is truncated
      */
-    long parseScalable(H264Pps pps) {
+    long parseScalable(H264Pps pps) throws MediaException.Malformed {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var h = header;

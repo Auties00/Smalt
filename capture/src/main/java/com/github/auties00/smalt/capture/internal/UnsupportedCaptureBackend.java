@@ -44,7 +44,8 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) {
+    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -54,7 +55,8 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
+    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -64,7 +66,8 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException.Unsupported {
         throw unsupported();
     }
 
@@ -74,7 +77,8 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
      * @throws CaptureException.Unsupported always
      */
     @Override
-    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) {
+    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options)
+            throws CaptureException.Unsupported {
         throw unsupported();
     }
 

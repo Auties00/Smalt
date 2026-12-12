@@ -489,7 +489,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * output
      */
     private AudioStreamDecoder(AudioTrack track, AudioDecoder decoder, AudioDecoderOptions decoderOptions,
-                               AudioStreamDecoderOptions options) {
+                               AudioStreamDecoderOptions options) throws MediaException.Unsupported.Feature {
         this.track = track;
         this.decoder = decoder;
         this.decoderOptions = decoderOptions;
@@ -656,7 +656,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Unsupported if the output is integer and the codec has no integer
      * output
      */
-    private void requireIntegers(AudioDecoder codec) {
+    private void requireIntegers(AudioDecoder codec) throws MediaException.Unsupported.Feature {
         if (format == SampleFormat.INTEGER && !codec.supportsIntegerOutput()) {
             throw new MediaException.Unsupported.Feature(track.codec().toString(),
                     track.codec() + " has no integer samples to output");
@@ -1028,7 +1028,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * {@link #origin} from the second producing packet of a decode from the start (and checking
      * it against every later one) and aligning the held samples after a seek.
      */
-    private void packetProduced() {
+    private void packetProduced() throws MediaException.LimitExceeded {
         currentProduced = true;
         producingPackets++;
         var timestamp = timestamp(current);
@@ -1056,7 +1056,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @param shift the index, in a decode from the start of the track, of the first sample
      *              produced after the seek
      */
-    private void align(long shift) {
+    private void align(long shift) throws MediaException.LimitExceeded {
         aligning = false;
         if (shift - alignTime > (restartExact ? gapTolerance : jitterTolerance) && !held.isEmpty()) {
             // nothing presents at the target, which falls in a gap that a decode from the start fills
@@ -1254,7 +1254,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      *
      * @param last whether it is the track's last packet, whose declared duration trims it
      */
-    private void decodeHeld(boolean last) {
+    private void decodeHeld(boolean last) throws MediaException {
         var packet = pending;
         pending = null;
         ConfigChanges.rejectSwitch(packet);
@@ -1295,7 +1295,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Unsupported if the codec cannot be created for the configuration, or
      * has no integer output when the output is integer
      */
-    private void reconfigure(byte[] newConfig) {
+    private void reconfigure(byte[] newConfig) throws MediaException {
         var builder = track.toBuilder().codecConfig(newConfig);
         if (track.codec() == Codec.AAC) {
             try {
@@ -1394,7 +1394,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @param frames the number of samples per channel of {@code buffer}
      * @throws MediaException.LimitExceeded if the silence filling a gap exceeds the byte limit
      */
-    private void produce(Object buffer, int frames) {
+    private void produce(Object buffer, int frames) throws MediaException.LimitExceeded {
         if (current != null && !currentProduced && frames > 0) {
             if (!packetDiscarded) {
                 present(buffer);
@@ -1425,7 +1425,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @param buffer the packet's first decoded block, whose form the silence takes
      * @throws MediaException.LimitExceeded if the silence exceeds the byte limit
      */
-    private void present(Object buffer) {
+    private void present(Object buffer) throws MediaException.LimitExceeded {
         var timestamp = timestamp(current);
         var index = timestamp == Packet.NO_TIMESTAMP ? UNKNOWN
                 : track.timeBase().rescale(timestamp, Rational.timeBaseOf(decoder.sampleRate()));
@@ -1479,7 +1479,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @param frames the number of samples per channel at the codec rate
      * @throws MediaException.LimitExceeded if the silence the output queues exceeds the byte limit
      */
-    private void fillSilence(Object like, long frames) {
+    private void fillSilence(Object like, long frames) throws MediaException.LimitExceeded {
         var queued = aligning || keepRemaining == Long.MAX_VALUE ? frames
                 : Math.min(frames, Math.max(0, skipRemaining) + keepRemaining);
         var outputFrames = (double) queued * outputRate / decoder.sampleRate();

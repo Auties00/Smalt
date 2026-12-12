@@ -602,7 +602,7 @@ public final class HevcSps implements Cloneable {
      * @return the sequence parameter set
      * @throws MediaException.Malformed if a field is out of range or the payload is truncated
      */
-    public static HevcSps parse(H264BitReader reader) {
+    public static HevcSps parse(H264BitReader reader) throws MediaException.Malformed {
         return parse(reader, 0, null);
     }
 
@@ -620,7 +620,8 @@ public final class HevcSps implements Cloneable {
      * @return the sequence parameter set
      * @throws MediaException.Malformed if a field is out of range or the payload is truncated
      */
-    public static HevcSps parse(H264BitReader reader, int nuhLayerId, HevcVps[] vpsTable) {
+    public static HevcSps parse(H264BitReader reader, int nuhLayerId, HevcVps[] vpsTable)
+            throws MediaException.Malformed {
         var sps = new HevcSps();
         sps.nuhLayerId = nuhLayerId;
         sps.vpsId = reader.readBits(4);
@@ -808,7 +809,7 @@ public final class HevcSps implements Cloneable {
      * @param sps the set being parsed
      * @throws MediaException.Malformed if a sub-block size is out of range
      */
-    private static void parse3dExtension(H264BitReader reader, HevcSps sps) {
+    private static void parse3dExtension(H264BitReader reader, HevcSps sps) throws MediaException.Malformed {
         for (var d = 0; d <= 1; d++) {
             sps.ivDiMcEnabled[d] = reader.readFlag();
             sps.ivMvScalEnabled[d] = reader.readFlag();
@@ -872,7 +873,7 @@ public final class HevcSps implements Cloneable {
      * @throws MediaException.Malformed if the representation format is missing or does not fit
      * the coding block sizes
      */
-    public HevcSps forLayer(HevcVps vps, int layerId, int olsIdx, HevcSps[] activeSps) {
+    public HevcSps forLayer(HevcVps vps, int layerId, int olsIdx, HevcSps[] activeSps) throws MediaException.Malformed {
         if (layerId == 0 || vps == null || !vps.extension || vps.layerIndex(layerId) < 0) {
             if (multiLayerExt || width == 0) {
                 throw new MediaException.Malformed("multi-layer sequence parameter set without its video parameter set");
@@ -940,7 +941,7 @@ public final class HevcSps implements Cloneable {
      * @return the set
      * @throws MediaException.Malformed if the picture size is not a multiple of 8
      */
-    public static HevcSps external(HevcVps.RepFormat format) {
+    public static HevcSps external(HevcVps.RepFormat format) throws MediaException.Malformed {
         var sps = new HevcSps();
         sps.applyRepFormat(format);
         sps.maxSubLayers = 1;
@@ -999,7 +1000,7 @@ public final class HevcSps implements Cloneable {
      * @throws MediaException.Malformed if the picture size is not a multiple of the minimum coding
      * block size
      */
-    private void derive() {
+    private void derive() throws MediaException.Malformed {
         if (pcmEnabled && (pcmBitDepthLuma > bitDepthLuma || pcmBitDepthChroma > bitDepthChroma)) {
             throw new MediaException.Malformed("PCM bit depth above the sample bit depth");
         }
@@ -1032,7 +1033,7 @@ public final class HevcSps implements Cloneable {
      * @param sps the sequence parameter set being parsed, with its chroma format and bit depths known
      * @throws MediaException.Malformed if a field is out of range
      */
-    private static void parseSccExtension(H264BitReader reader, HevcSps sps) {
+    private static void parseSccExtension(H264BitReader reader, HevcSps sps) throws MediaException.Malformed {
         sps.currPicRefEnabled = reader.readFlag();
         sps.paletteModeEnabled = reader.readFlag();
         if (sps.paletteModeEnabled) {
@@ -1125,7 +1126,7 @@ public final class HevcSps implements Cloneable {
      * @param reader the reader, positioned at the syntax structure
      * @param sps the sequence parameter set being parsed, with its chroma format known
      */
-    private static void parseVui(H264BitReader reader, HevcSps sps) {
+    private static void parseVui(H264BitReader reader, HevcSps sps) throws MediaException.Malformed {
         if (reader.readFlag()) {
             var idc = reader.readBits(8);
             if (idc == 255) {
@@ -1204,7 +1205,8 @@ public final class HevcSps implements Cloneable {
      * @param maxNumSubLayersMinus1 the number of sub-layers minus 1
      * @throws MediaException.Malformed if a count is out of range
      */
-    static void skipHrdParameters(H264BitReader reader, boolean commonInfPresent, int maxNumSubLayersMinus1) {
+    static void skipHrdParameters(H264BitReader reader, boolean commonInfPresent, int maxNumSubLayersMinus1)
+            throws MediaException.Malformed {
         var nal = false;
         var vcl = false;
         var subPic = false;

@@ -150,7 +150,7 @@ final class FlacBitReader {
      * @return the number of zero bits
      * @throws MediaException.Malformed if the range ends before a one bit
      */
-    int readUnary() {
+    int readUnary() throws MediaException.Malformed {
         var zeros = 0;
         while (true) {
             if (count == 0) {
@@ -184,7 +184,7 @@ final class FlacBitReader {
      * @param parameter the Rice parameter, from 0 to 30
      * @throws MediaException.Malformed if a unary code runs past the end of the range
      */
-    void readRice(int[] out, int from, int to, int parameter) {
+    void readRice(int[] out, int from, int to, int parameter) throws MediaException.Malformed {
         var cache = this.cache;
         var count = this.count;
         var next = this.next;

@@ -70,7 +70,8 @@ final class SkeletonMapping extends OggMapping {
     }
 
     @Override
-    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata) {
+    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed {
         if (packet.length < FISHEAD_SIZE) {
             throw new MediaException.Malformed("Ogg Skeleton fishead truncated");
         }

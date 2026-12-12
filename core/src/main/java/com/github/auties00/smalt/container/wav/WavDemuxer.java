@@ -388,7 +388,8 @@ public final class WavDemuxer implements Demuxer {
         this(source, options.limits());
     }
 
-    private WavDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private WavDemuxer(MediaSource source, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         var header = new Header();
@@ -651,7 +652,8 @@ public final class WavDemuxer implements Demuxer {
      * @param reader the reader positioned at offset zero
      * @param header receives the parsed values
      */
-    private void parse(SourceReader reader, Header header) throws IOException, InterruptedException {
+    private void parse(SourceReader reader, Header header) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
         switch (reader.fourCc()) {
             case 0x52494646 -> {
             }
@@ -790,7 +792,7 @@ public final class WavDemuxer implements Demuxer {
      * @param chunkSize the chunk body size
      */
     private static void parseDs64(SourceReader reader, Header header, long chunkSize) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, InterruptedException {
         if (chunkSize < 24) {
             throw new MediaException.Malformed("ds64 chunk of " + chunkSize + " bytes is too small");
         }
@@ -811,6 +813,7 @@ public final class WavDemuxer implements Demuxer {
      * @param chunkSize the chunk body size
      */
     private void parseFormat(SourceReader reader, Header header, long chunkSize) throws IOException,
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature,
             InterruptedException {
         if (header.hasFormat) {
             return;
@@ -892,7 +895,8 @@ public final class WavDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the format declares no average byte rate, without which the data cannot
      * be timed
      */
-    private static void parseOpaque(WaveFormat format, byte[] bytes, Header header) {
+    private static void parseOpaque(WaveFormat format, byte[] bytes, Header header)
+            throws MediaException.Unsupported.Feature {
         var name = format.subFormat() == WaveFormat.SubFormat.IEC61937
                 ? "wav iec61937 type " + format.tag() : format.subFormat() == WaveFormat.SubFormat.UNKNOWN
                 ? "wav subformat" : String.format("wav format 0x%04x", format.tag());
@@ -917,7 +921,7 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the codec, the rate, the channels, the superframe layout and the configuration
      * @throws MediaException.Malformed if the format lacks the configuration word or holds an invalid one
      */
-    private static void parseAtrac9(WaveFormat format, Header header) {
+    private static void parseAtrac9(WaveFormat format, Header header) throws MediaException.Malformed {
         var word = WaveFormat.atrac9Config(format.extra());
         if (word == null) {
             throw new MediaException.Malformed("ATRAC9 format without its configuration word");
@@ -947,7 +951,7 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the codec, the configuration and the frame layout
      * @throws MediaException.Malformed if the format declares no block alignment, the size of a frame
      */
-    private static void parseAtrac(WaveFormat format, byte[] bytes, Header header) {
+    private static void parseAtrac(WaveFormat format, byte[] bytes, Header header) throws MediaException.Malformed {
         var codec = format.codec();
         if (format.blockAlign() == 0) {
             throw new MediaException.Malformed(codec.displayName() + " format without a block alignment");
@@ -970,7 +974,8 @@ public final class WavDemuxer implements Demuxer {
      * to 5 bits per sample, Microsoft or Yamaha ADPCM of other than 4, GSM 06.10 in blocks of other than 65 bytes,
      * G.722, G.726 or GSM 06.10 of more than one channel, Yamaha ADPCM of more than two
      */
-    private static void parseAdpcm(WaveFormat format, Header header) {
+    private static void parseAdpcm(WaveFormat format, Header header)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var tag = format.tag();
         var channels = format.channels();
         var bits = format.bitsPerSample();
@@ -1147,7 +1152,7 @@ public final class WavDemuxer implements Demuxer {
      * @param header the parsed values
      * @return the demuxer
      */
-    private Demuxer openPayload(Header header) throws IOException, InterruptedException {
+    private Demuxer openPayload(Header header) throws IOException, MediaException, InterruptedException {
         var start = header.dataStart;
         var length = header.dataEnd < 0 ? -1 : header.dataEnd - start;
         var options = DemuxerOptions.builder().limits(limits).build();
@@ -1317,7 +1322,7 @@ public final class WavDemuxer implements Demuxer {
      * @param bits the declared bits per sample
      * @return the container size, from the block alignment when it is consistent, otherwise from the bit depth
      */
-    private static int containerBytes(int channels, int blockAlign, int bits) {
+    private static int containerBytes(int channels, int blockAlign, int bits) throws MediaException.Malformed {
         var fromBits = (bits + 7) / 8;
         if (blockAlign > 0 && blockAlign % channels == 0) {
             var fromAlign = blockAlign / channels;
@@ -1339,7 +1344,8 @@ public final class WavDemuxer implements Demuxer {
      * @return the codec
      * @throws MediaException.Unsupported if the combination is not decodable
      */
-    private static Codec codec(int tag, int containerBytes) {
+    private static Codec codec(int tag, int containerBytes) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed {
         return switch (tag) {
             case WaveFormat.PCM -> switch (containerBytes) {
                 case 1 -> Codec.PCM_U8;
@@ -1371,7 +1377,7 @@ public final class WavDemuxer implements Demuxer {
      * @return {@code codec}
      * @throws MediaException.Malformed if the container is not one byte
      */
-    private static Codec requireByte(Codec codec, int containerBytes) {
+    private static Codec requireByte(Codec codec, int containerBytes) throws MediaException.Malformed {
         if (containerBytes != 1) {
             throw new MediaException.Malformed(codec.displayName() + " with " + containerBytes + "-byte samples");
         }
@@ -1386,7 +1392,7 @@ public final class WavDemuxer implements Demuxer {
      * @param chunkSize the chunk body size
      */
     private void parseList(SourceReader reader, Header header, long chunkSize) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (chunkSize < 4 || chunkSize > MAX_LIST_SIZE || chunkSize > reader.remaining()) {
             return;
         }
@@ -1432,7 +1438,7 @@ public final class WavDemuxer implements Demuxer {
      * @param chunkSize the chunk body size
      */
     private void parseDescriptive(SourceReader reader, Header header, int id, long chunkSize) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (chunkSize > MAX_LIST_SIZE || chunkSize > reader.remaining()) {
             return;
         }

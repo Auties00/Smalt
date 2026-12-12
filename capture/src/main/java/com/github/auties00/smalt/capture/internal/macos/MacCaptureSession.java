@@ -99,7 +99,8 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @throws IllegalArgumentException if a dimension is odd or not positive
      * @throws CaptureException.Unsupported if the pictures would exceed {@link MediaLimits#DEFAULT}
      */
-    static FrameExchange exchange(int width, int height, long repeatNanos, long originNanos) {
+    static FrameExchange exchange(int width, int height, long repeatNanos, long originNanos)
+            throws CaptureException.Unsupported {
         checkSize(width, height, 1);
         return new FrameExchange(width, height, ColorInfo.BT709_LIMITED, repeatNanos, System::nanoTime, originNanos);
     }
@@ -115,7 +116,8 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @throws IllegalArgumentException if a dimension is odd or not positive
      * @throws CaptureException.Unsupported if the pictures would exceed {@link MediaLimits#DEFAULT}
      */
-    static HdrFrameExchange hdrExchange(int width, int height, long repeatNanos, long originNanos) {
+    static HdrFrameExchange hdrExchange(int width, int height, long repeatNanos, long originNanos)
+            throws CaptureException.Unsupported {
         checkSize(width, height, 2);
         return new HdrFrameExchange(width, height, repeatNanos, originNanos);
     }
@@ -129,7 +131,7 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @throws IllegalArgumentException if a dimension is odd or not positive
      * @throws CaptureException.Unsupported if the three pictures would exceed {@link MediaLimits#DEFAULT}
      */
-    private static void checkSize(int width, int height, int sampleBytes) {
+    private static void checkSize(int width, int height, int sampleBytes) throws CaptureException.Unsupported {
         if (width <= 0 || height <= 0 || (width & 1) != 0 || (height & 1) != 0) {
             throw new IllegalArgumentException("invalid capture size " + width + "x" + height);
         }
@@ -164,7 +166,7 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @return the frame, or {@code null} once the session is closed or the device stopped
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    public F read() throws InterruptedException {
+    public F read() throws CaptureException, InterruptedException {
         while (true) {
             var frame = exchange.poll(HEALTH_CHECK_NANOS);
             if (frame != null || exchange.isDone()) {
@@ -191,7 +193,7 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
     /**
      * Closes the exchange and releases the native resources once.
      */
-    public void close() {
+    public void close() throws CaptureException {
         exchange.close();
         state.lock();
         try {

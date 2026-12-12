@@ -1382,7 +1382,7 @@ public final class H264DecoderEngine {
      *
      * @throws MediaException the first failure raised while processing the packet
      */
-    public void endPacket() {
+    public void endPacket() throws MediaException {
         try {
             if (lowDelay) {
                 finishPicture();
@@ -1465,7 +1465,8 @@ public final class H264DecoderEngine {
      * @param length the NAL unit length in bytes
      * @throws MediaException.Unsupported if the NAL unit uses an unsupported coding tool
      */
-    public void decodeNal(byte[] data, int offset, int length) {
+    public void decodeNal(byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (length <= 0) {
             return;
         }
@@ -1498,7 +1499,8 @@ public final class H264DecoderEngine {
      * @param length the NAL unit length in bytes
      * @param nalRefIdc the {@code nal_ref_idc}
      */
-    private void decodeDepthSlice(byte[] data, int offset, int length, int nalRefIdc) {
+    private void decodeDepthSlice(byte[] data, int offset, int length, int nalRefIdc) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (length < 3 || length < 4 && (data[offset + 1] & 0x80) == 0) {
             noteDamage();
             recordError(new MediaException.Malformed("truncated NAL unit header extension"));
@@ -1596,7 +1598,8 @@ public final class H264DecoderEngine {
      * @param length the NAL unit length in bytes, at least 4
      * @param nalRefIdc the {@code nal_ref_idc}
      */
-    private void decodeDepthUnit(byte[] data, int offset, int length, int nalRefIdc) {
+    private void decodeDepthUnit(byte[] data, int offset, int length, int nalRefIdc) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var threeDimensional = (data[offset + 1] & 0x80) != 0;
         if (threeDimensional) {
             read3dHeader(data, offset + 1);
@@ -1644,7 +1647,8 @@ public final class H264DecoderEngine {
      * @param length the NAL unit length in bytes
      * @param nalRefIdc the {@code nal_ref_idc}
      */
-    private void decodeAuxiliarySlice(byte[] data, int offset, int length, int nalRefIdc) {
+    private void decodeAuxiliarySlice(byte[] data, int offset, int length, int nalRefIdc)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (auxEngine == null || auxOpenKey < 0) {
             return;
         }
@@ -1662,7 +1666,8 @@ public final class H264DecoderEngine {
      * @param type the {@code nal_unit_type} the unit is decoded as
      * @param nalRefIdc the {@code nal_ref_idc}
      */
-    private void decodeUnit(byte[] data, int offset, int length, int type, int nalRefIdc) {
+    private void decodeUnit(byte[] data, int offset, int length, int type, int nalRefIdc)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (type == H264Nal.PREFIX) {
             readPrefix(data, offset, length);
             return;
@@ -1782,7 +1787,7 @@ public final class H264DecoderEngine {
      *
      * @param size the payload size in {@link #rbsp}
      */
-    private void handleSpsExtension(int size) {
+    private void handleSpsExtension(int size) throws MediaException.Malformed {
         var extension = H264SpsExtension.parse(rbsp, size);
         spsExtensions[extension.id()] = extension;
     }
@@ -1793,7 +1798,7 @@ public final class H264DecoderEngine {
      *
      * @param size the payload size in {@link #rbsp}
      */
-    private void handleSubsetSps(int size) {
+    private void handleSubsetSps(int size) throws MediaException.Malformed {
         var sps = H264Sps.parseSubset(rbsp, 0, size);
         if (sps.svc != null) {
             svcAvailable = true;
@@ -1905,7 +1910,7 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @return the state, or {@code null} outside the texture views of 3D-AVC streams
      */
-    private Avc3dTexture prepareAvc3d(H264SliceHeader slice) {
+    private Avc3dTexture prepareAvc3d(H264SliceHeader slice) throws MediaException.Malformed {
         if (!avc3dContext.active || depth) {
             return null;
         }
@@ -1994,7 +1999,7 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @throws MediaException.Malformed if the slice names a missing depth parameter set
      */
-    private void startAvc3dSlice(H264SliceHeader slice) {
+    private void startAvc3dSlice(H264SliceHeader slice) throws MediaException.Malformed {
         var first = avc3dPicture != current.decodeIndex;
         avc3dPicture = current.decodeIndex;
         var activationPoc = first ? avc3dContext.currentPoc : currentPoc;
@@ -2085,7 +2090,7 @@ public final class H264DecoderEngine {
      * reference picture lists built
      * @throws MediaException.Malformed if the camera parameters give an empty depth range
      */
-    private void prepareDepthRange(H264SliceHeader slice) {
+    private void prepareDepthRange(H264SliceHeader slice) throws MediaException.Malformed {
         var nearCurrent = (int) current.depthNear;
         var farCurrent = (int) current.depthFar;
         var listCount = slice.sliceType == H264SliceHeader.B ? 2 : 1;
@@ -2156,7 +2161,8 @@ public final class H264DecoderEngine {
      * @return the weight, from -127 to 128, for a denominator of 32
      * @throws MediaException.Malformed if a depth range is empty
      */
-    private static int depthRangeWeight(int nearCurrent, int farCurrent, int nearRef, int farRef) {
+    private static int depthRangeWeight(int nearCurrent, int farCurrent, int nearRef, int farRef)
+            throws MediaException.Malformed {
         if (farRef == 0 || farCurrent == nearCurrent || nearRef == 0) {
             throw new MediaException.Malformed("empty depth range for depth-range-based weighted prediction");
         }
@@ -2275,7 +2281,7 @@ public final class H264DecoderEngine {
      * @throws MediaException.Malformed if the depth picture has more than 8 bits per sample, which profile 139
      * does not allow
      */
-    private void copyDepth(Avc3dTexture t, DecoderFrame source, int sourceView) {
+    private void copyDepth(Avc3dTexture t, DecoderFrame source, int sourceView) throws MediaException.Malformed {
         if (source.luma == null) {
             throw new MediaException.Malformed("3D-AVC depth view above 8 bits sampled by the texture coding tools");
         }
@@ -2492,7 +2498,8 @@ public final class H264DecoderEngine {
      * @param data the buffer holding the escaped NAL unit
      * @param offset the index of its header byte
      */
-    private void handleScalableSlice(int size, int nalType, int nalRefIdc, byte[] data, int offset) {
+    private void handleScalableSlice(int size, int nalType, int nalRefIdc, byte[] data, int offset)
+            throws MediaException.Malformed {
         var slice = svc.obtainSlice();
         var header = slice.header;
         if (nalType == H264Nal.SLICE_EXTENSION) {
@@ -2610,7 +2617,7 @@ public final class H264DecoderEngine {
      * @param slice the slice header, with its view fields set
      * @return the view, or {@code null}
      */
-    private View viewOf(H264SliceHeader slice) {
+    private View viewOf(H264SliceHeader slice) throws MediaException.Unsupported.Feature {
         if (!slice.mvc) {
             baseView.viewId = slice.viewId;
             return baseView;
@@ -2736,7 +2743,7 @@ public final class H264DecoderEngine {
      *
      * @param size the payload size in {@link #rbsp}
      */
-    private void handleSps(int size) {
+    private void handleSps(int size) throws MediaException.Malformed {
         var sps = H264Sps.parse(rbsp, 0, size);
         var previous = spsTable[sps.id];
         if (previous != null && Arrays.equals(previous.raw, sps.raw)) {
@@ -2757,7 +2764,7 @@ public final class H264DecoderEngine {
      *
      * @param size the payload size in {@link #rbsp}
      */
-    private void handlePps(int size) {
+    private void handlePps(int size) throws MediaException.Malformed {
         var ids = H264Pps.peekIds(rbsp, 0, size);
         var id = ids >> 8;
         var raw = Arrays.copyOf(rbsp, size);
@@ -2775,7 +2782,7 @@ public final class H264DecoderEngine {
      * @return the set
      * @throws MediaException.Malformed if the set or its sequence parameter set is missing
      */
-    private H264Pps activatePps(int id) {
+    private H264Pps activatePps(int id) throws MediaException.Malformed {
         var raw = ppsRaw[id];
         if (raw == null) {
             throw new MediaException.Malformed("missing picture parameter set " + id);
@@ -2809,7 +2816,7 @@ public final class H264DecoderEngine {
      * @return the set
      * @throws MediaException.Malformed if the set or its subset sequence parameter set is missing
      */
-    private H264Pps activateExtensionPps(int id) {
+    private H264Pps activateExtensionPps(int id) throws MediaException.Malformed {
         var raw = ppsRaw[id];
         if (raw == null) {
             throw new MediaException.Malformed("missing picture parameter set " + id);
@@ -2897,7 +2904,7 @@ public final class H264DecoderEngine {
      *
      * @param size the payload size in {@link #rbsp}
      */
-    private void handleSei(int size) {
+    private void handleSei(int size) throws MediaException.Malformed {
         finishPicture();
         var position = 0;
         while (position < size - 1) {
@@ -3066,7 +3073,8 @@ public final class H264DecoderEngine {
      * @param nalType the {@code nal_unit_type}
      * @param nalRefIdc the {@code nal_ref_idc}
      */
-    private void handleSlice(int size, int nalType, int nalRefIdc) {
+    private void handleSlice(int size, int nalType, int nalRefIdc) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var slice = header;
@@ -3323,7 +3331,8 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @throws MediaException.Malformed if an SP or SI slice uses another configuration
      */
-    private static void checkSwitching(H264Sps sps, H264Pps pps, H264SliceHeader slice) {
+    private static void checkSwitching(H264Sps sps, H264Pps pps, H264SliceHeader slice)
+            throws MediaException.Malformed {
         if (slice.sliceType != H264SliceHeader.SP && slice.sliceType != H264SliceHeader.SI) {
             return;
         }
@@ -3347,7 +3356,7 @@ public final class H264DecoderEngine {
      * @param nalType {@link H264Nal#SLICE_PARTITION_B} or {@link H264Nal#SLICE_PARTITION_C}
      * @throws MediaException.Malformed if the partition header is corrupt
      */
-    private void handlePartition(int size, int nalType) {
+    private void handlePartition(int size, int nalType) throws MediaException.Malformed {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var sliceId = reader.readUe();
@@ -3470,7 +3479,8 @@ public final class H264DecoderEngine {
      * @param slice the first slice header of the picture
      * @param sps the sequence parameter set
      */
-    private void startPicture(H264SliceHeader slice, H264Sps sps) {
+    private void startPicture(H264SliceHeader slice, H264Sps sps) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         clearDroppedPartitions();
         activateSps(sps, slice.idr);
         var structure = slice.fieldPic ? (slice.bottomField ? DecoderFrame.BOTTOM : DecoderFrame.TOP)
@@ -3860,7 +3870,7 @@ public final class H264DecoderEngine {
      * @param idr whether the new picture is an IDR picture
      * @throws MediaException.LimitExceeded if the pictures exceed the limits
      */
-    private void activateSps(H264Sps sps, boolean idr) {
+    private void activateSps(H264Sps sps, boolean idr) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (view != baseView) {
             // checked for every picture: the base view may have changed its format since the last one
             var base = baseView.activeSps;
@@ -4211,7 +4221,7 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @param size the payload size in {@link #rbsp}
      */
-    private void decodeSliceData(H264SliceHeader slice, int size) {
+    private void decodeSliceData(H264SliceHeader slice, int size) throws MediaException.Malformed {
         var sps = view.activeSps;
         var pps = slice.pps;
         if (pps.sps.widthInMbs != sps.widthInMbs || pps.sps.frameHeightInMbs != sps.frameHeightInMbs) {
@@ -5089,7 +5099,7 @@ public final class H264DecoderEngine {
      *
      * @throws MediaException the first failure recorded since the last packet ended
      */
-    public void flush() {
+    public void flush() throws MediaException {
         if (svc != null) {
             endScalableAccessUnit();
             if (svc != null) {
@@ -5164,7 +5174,7 @@ public final class H264DecoderEngine {
      *
      * @param slice the slice header
      */
-    private void buildLists(H264SliceHeader slice) {
+    private void buildLists(H264SliceHeader slice) throws MediaException.Malformed {
         var maxFrameNum = 1 << view.activeSps.log2MaxFrameNum;
         updateFrameNumWrap(slice.frameNum, maxFrameNum);
         Arrays.fill(listStructures[0], (byte) currentStructure);
@@ -5433,7 +5443,7 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @param maxFrameNum the {@code MaxFrameNum}
      */
-    private void modifyList(int list, H264SliceHeader slice, int maxFrameNum) {
+    private void modifyList(int list, H264SliceHeader slice, int maxFrameNum) throws MediaException.Malformed {
         var target = lists[list];
         var structures = listStructures[list];
         var active = slice.numRefIdxActive[list];

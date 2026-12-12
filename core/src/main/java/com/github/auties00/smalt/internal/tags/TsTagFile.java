@@ -138,7 +138,7 @@ final class TsTagFile implements TagFile {
      * @throws MediaException.Malformed if the stream has no program or packet layout
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    TsTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    TsTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
         this.source = source;
         var builder = MediaTags.builder();
         try (var demuxer = new TsDemuxer(source, DemuxerOptions.builder().limits(limits).build())) {
@@ -172,7 +172,7 @@ final class TsTagFile implements TagFile {
      * @throws MediaException.Malformed if no packet is found
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long firstPacket() throws IOException, InterruptedException {
+    private long firstPacket() throws IOException, MediaException.Malformed, InterruptedException {
         var size = source.size();
         var window = TagIo.readAvailable(source, 0, (int) Math.min(size, MAX_LEADING + 2L * packetSize));
         for (var start = 0; start + syncOffset < window.length && start < MAX_LEADING; start++) {
@@ -193,7 +193,8 @@ final class TsTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, InterruptedException {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, MediaException,
+            InterruptedException {
         if (!newTags.pictures().isEmpty() || !newTags.chapters().isEmpty() || newTags.xmp().isPresent()) {
             throw new MediaException.Unsupported.Feature("mpeg-ts",
                     "transport streams store no pictures, chapters or XMP:"
@@ -297,7 +298,7 @@ final class TsTagFile implements TagFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private List<Rewrite> serviceRewrites(String name, String provider, List<byte[]> rebuilt) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         if (usedPids.contains(TsDescriptors.SDT_PID)) {
             throw new MediaException.Unsupported.Feature("mpeg-ts",
                     "PID 0x11 carries a program's stream rather than the"
@@ -395,7 +396,7 @@ final class TsTagFile implements TagFile {
      * @return the rebuilt section, its CRC included
      * @throws MediaException.CapacityExceeded if the descriptors of a stream or the section outgrow their length fields
      */
-    private byte[] rebuild(byte[] section, Map<Integer, TrackTags> changed) {
+    private byte[] rebuild(byte[] section, Map<Integer, TrackTags> changed) throws MediaException.CapacityExceeded {
         var end = section.length - 4;
         var infoLength = (section[10] & 0x0F) << 8 | (section[11] & 0xFF);
         var position = Math.min(end, 12 + infoLength);
@@ -502,7 +503,7 @@ final class TsTagFile implements TagFile {
      * start of a packet payload, or is cut by the end of the stream or a damaged packet
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private List<Occurrence> scan(int tablePid) throws IOException, InterruptedException {
+    private List<Occurrence> scan(int tablePid) throws IOException, MediaException, InterruptedException {
         var size = source.size();
         var result = new ArrayList<Occurrence>();
         var buffer = new byte[packetSize * BLOCK_PACKETS];
@@ -588,7 +589,7 @@ final class TsTagFile implements TagFile {
      * @param packet the index of the packet
      * @throws MediaException.Unsupported if the parity bytes hold a code
      */
-    private void checkParity(byte[] buffer, int packet) {
+    private void checkParity(byte[] buffer, int packet) throws MediaException.Unsupported.Feature {
         if (packetSize != 204) {
             return;
         }

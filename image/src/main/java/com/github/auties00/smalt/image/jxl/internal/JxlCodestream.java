@@ -169,7 +169,8 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if the headers are invalid
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
-    public static JxlCodestream open(byte[] file, MediaLimits limits) {
+    public static JxlCodestream open(byte[] file, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return open(JxlContainer.parse(file, limits), limits);
     }
 
@@ -183,7 +184,8 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if the headers are invalid
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
-    public static JxlCodestream open(JxlContainer container, MediaLimits limits) {
+    public static JxlCodestream open(JxlContainer container, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var br = new JxlBitReader(container.codestream(), container.codestreamOffset(), container.codestreamLength());
         var header = ImageHeader.read(br);
         LimitChecks.checkPicture(limits, header.width(), header.height());
@@ -301,7 +303,7 @@ public final class JxlCodestream {
      *
      * @return the skipped frame's header, or {@code null} after the last frame
      */
-    public FrameHeader skipFrame() {
+    public FrameHeader skipFrame() throws MediaException.Malformed, MediaException.LimitExceeded {
         var start = skipFrameStart();
         return start == null ? null : start.header();
     }
@@ -311,7 +313,7 @@ public final class JxlCodestream {
      *
      * @return where the skipped frame started, with its header, or {@code null} after the last frame
      */
-    public FrameStart skipFrameStart() {
+    public FrameStart skipFrameStart() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (finished) {
             return null;
         }
@@ -339,7 +341,7 @@ public final class JxlCodestream {
      * @return the reader
      * @throws MediaException.Malformed if the offset is past the codestream
      */
-    private JxlBitReader readerAt(long offset) {
+    private JxlBitReader readerAt(long offset) throws MediaException.Malformed {
         var length = container.codestreamLength();
         if (offset > length) {
             throw new MediaException.Malformed("truncated JPEG XL codestream");
@@ -355,7 +357,7 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if the frame is invalid or uses an LF frame
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public DecodedFrame decodeFirstFrameCoefficients() {
+    public DecodedFrame decodeFirstFrameCoefficients() throws MediaException {
         var br = readerAt(firstFrame);
         var frame = FrameHeader.read(br, header, false);
         var toc = Toc.read(br, frame, firstFrame, limits);
@@ -375,7 +377,7 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if the preview frame is invalid, blended or cropped
      * @throws MediaException.LimitExceeded if the preview exceeds the limits
      */
-    public Keyframe decodePreview() {
+    public Keyframe decodePreview() throws MediaException {
         if (previewFrame < 0) {
             throw new IllegalStateException("the codestream has no preview frame");
         }
@@ -416,7 +418,7 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame header is invalid
      * @throws MediaException.LimitExceeded if more frames than the limits allow come before it
      */
-    public int reductionPasses(int factor) {
+    public int reductionPasses(int factor) throws MediaException.LimitExceeded, MediaException.Malformed {
         var frame = firstDisplayedFrame();
         if (frame == null) {
             return -1;
@@ -435,7 +437,7 @@ public final class JxlCodestream {
      * @return the header, or {@code null} when the frames before it or the frame itself do not qualify
      * @throws MediaException.LimitExceeded if more frames than the limits allow come before it
      */
-    private FrameHeader firstDisplayedFrame() {
+    private FrameHeader firstDisplayedFrame() throws MediaException.LimitExceeded, MediaException.Malformed {
         var saved = position();
         var savedFinished = finished;
         try {
@@ -530,7 +532,7 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      */
-    public Reduced decodeReduced(int factor) {
+    public Reduced decodeReduced(int factor) throws MediaException {
         var passes = reductionPasses(factor);
         if (passes < 0) {
             throw new IllegalArgumentException("the first frame cannot be reduced by " + factor);
@@ -698,7 +700,7 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      */
-    public Keyframe nextKeyframe() {
+    public Keyframe nextKeyframe() throws MediaException {
         while (!finished) {
             var br = readerAt(nextFrame);
             var frame = FrameHeader.read(br, header, false);
@@ -757,7 +759,7 @@ public final class JxlCodestream {
      * @return the LF frame, or {@code null} when the frame uses none
      * @throws MediaException.Malformed if the frame uses an LF frame that was not decoded
      */
-    private LfFrame lfPlanes(FrameHeader frame) {
+    private LfFrame lfPlanes(FrameHeader frame) throws MediaException.Malformed {
         if (!frame.hasFlag(FrameHeader.FLAG_USE_LF_FRAME)) {
             return null;
         }
@@ -823,7 +825,7 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame header is invalid
      * @throws MediaException.LimitExceeded if the codestream has more than {@code maxFrames} frames
      */
-    public List<FrameStart> scanFrames(long maxFrames) {
+    public List<FrameStart> scanFrames(long maxFrames) throws MediaException.LimitExceeded, MediaException.Malformed {
         rewind();
         var frames = new ArrayList<FrameStart>();
         while (!finished) {

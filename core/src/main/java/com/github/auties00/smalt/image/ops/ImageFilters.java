@@ -63,9 +63,12 @@ public final class ImageFilters {
      * @param sigma the standard deviation in pixels, from {@code 0} to {@link #MAX_RADIUS}
      * @return the blurred picture, as {@link #gaussianBlur(Picture, double, BlurMethod)} describes
      * @throws IllegalArgumentException if {@code sigma} is out of range or not finite
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture gaussianBlur(Picture picture, double sigma) throws MediaException.CapacityExceeded {
+    public static Picture gaussianBlur(Picture picture, double sigma) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return gaussianBlur(picture, sigma, BlurMethod.AUTO);
     }
 
@@ -82,10 +85,12 @@ public final class ImageFilters {
      * @param method how to compute the blur
      * @return the blurred picture
      * @throws IllegalArgumentException if {@code sigma} is out of range or not finite
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture gaussianBlur(Picture picture, double sigma, BlurMethod method)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(method, "method");
@@ -107,9 +112,12 @@ public final class ImageFilters {
      * @param radius the radius in pixels, from {@code 0} to {@link #MAX_RADIUS}
      * @return the blurred picture
      * @throws IllegalArgumentException if {@code radius} is out of range or not finite
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture boxBlur(Picture picture, double radius) throws MediaException.CapacityExceeded {
+    public static Picture boxBlur(Picture picture, double radius) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireRadius(radius, "radius");
@@ -131,10 +139,12 @@ public final class ImageFilters {
      * @param threshold the difference, in 8-bit units, at or below which a sample is left alone
      * @return the sharpened picture, as {@link #unsharpMask(Picture, double, double, int, BlurMethod)} describes
      * @throws IllegalArgumentException if an argument is out of range
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture unsharpMask(Picture picture, double sigma, double amount, int threshold)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return unsharpMask(picture, sigma, amount, threshold, BlurMethod.AUTO);
     }
 
@@ -157,10 +167,12 @@ public final class ImageFilters {
      * @param method how to compute the blur
      * @return the sharpened picture
      * @throws IllegalArgumentException if an argument is out of range
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture unsharpMask(Picture picture, double sigma, double amount, int threshold, BlurMethod method)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(method, "method");
@@ -182,10 +194,12 @@ public final class ImageFilters {
      *
      * @param picture the picture to sharpen
      * @return the sharpened picture, as {@link #convolve} describes
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see ConvolutionKernel#sharpen()
      */
-    public static Picture sharpen(Picture picture) throws MediaException.CapacityExceeded {
+    public static Picture sharpen(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return convolve(picture, ConvolutionKernel.sharpen());
     }
 
@@ -202,9 +216,12 @@ public final class ImageFilters {
      * @param picture the picture to filter
      * @param kernel the convolution weights
      * @return the filtered picture
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture convolve(Picture picture, ConvolutionKernel kernel) throws MediaException.CapacityExceeded {
+    public static Picture convolve(Picture picture, ConvolutionKernel kernel) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(kernel, "kernel");
@@ -224,9 +241,12 @@ public final class ImageFilters {
      * @param radius the window radius, from {@code 1} to {@link #MAX_MEDIAN_RADIUS}
      * @return the filtered picture
      * @throws IllegalArgumentException if {@code radius} is out of range
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture median(Picture picture, int radius) throws MediaException.CapacityExceeded {
+    public static Picture median(Picture picture, int radius) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             if (radius < 1 || radius > MAX_MEDIAN_RADIUS) {
@@ -248,9 +268,12 @@ public final class ImageFilters {
      * @param radius the window radius, from {@code 1} to {@link #MAX_MEDIAN_RADIUS}
      * @return the filtered picture
      * @throws IllegalArgumentException if {@code radius} is out of range
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture minimum(Picture picture, int radius) throws MediaException.CapacityExceeded {
+    public static Picture minimum(Picture picture, int radius) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return rank(picture, radius, 0);
     }
 
@@ -266,9 +289,12 @@ public final class ImageFilters {
      * @param radius the window radius, from {@code 1} to {@link #MAX_MEDIAN_RADIUS}
      * @return the filtered picture
      * @throws IllegalArgumentException if {@code radius} is out of range
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture maximum(Picture picture, int radius) throws MediaException.CapacityExceeded {
+    public static Picture maximum(Picture picture, int radius) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         // an out-of-range radius is rejected by rank before the rank is checked
         var side = 2 * radius + 1;
         return rank(picture, radius, side * side - 1);
@@ -289,9 +315,12 @@ public final class ImageFilters {
      * @param rank the zero-based rank, from {@code 0} to {@code (2 * radius + 1)^2 - 1}
      * @return the filtered picture
      * @throws IllegalArgumentException if {@code radius} or {@code rank} is out of range
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture rank(Picture picture, int radius, int rank) throws MediaException.CapacityExceeded {
+    public static Picture rank(Picture picture, int radius, int rank) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireWindow(radius);
@@ -317,9 +346,12 @@ public final class ImageFilters {
      * @param radius the window radius, from {@code 1} to {@link #MAX_MEDIAN_RADIUS}
      * @return the filtered picture
      * @throws IllegalArgumentException if {@code radius} is out of range
+     * @throws MediaException.Unsupported if the picture is a {@link com.github.auties00.smalt.image.ChannelPicture}, or
+     * a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture mode(Picture picture, int radius) throws MediaException.CapacityExceeded {
+    public static Picture mode(Picture picture, int radius) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireWindow(radius);
@@ -347,7 +379,8 @@ public final class ImageFilters {
      * @param method the blur algorithm
      * @return the blurred picture
      */
-    private static Picture blur(Picture packed, double sigma, BlurMethod method) {
+    private static Picture blur(Picture packed, double sigma, BlurMethod method)
+            throws MediaException.CapacityExceeded {
         if (sigma == 0) {
             return PictureCopy.copy(packed, null);
         }

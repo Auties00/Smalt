@@ -198,7 +198,8 @@ final class Vp9HighRecon {
      */
     void predictInter(Vp9TileDecoder td, short[] src, int srcStride, int frameWidth, int frameHeight, short[] dst,
                       int dstOff, int dstStride, int x0, int y0, int x016, int y016, int subX, int subY, int xs,
-                      int ys, int w, int h, boolean checkBorder, int kernelBase, boolean average, int bitDepth) {
+                      int ys, int w, int h, boolean checkBorder, int kernelBase, boolean average, int bitDepth)
+            throws MediaException.Malformed {
         var srcOffset = y0 * srcStride + x0;
         if (checkBorder) {
             var y1 = ((y016 + (h - 1) * ys) >> 4) + 1;

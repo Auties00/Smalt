@@ -4,6 +4,7 @@ import com.github.auties00.smalt.capture.HdrCaptureSession;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -48,7 +49,7 @@ final class PixelBufferReader {
      * buffer's color description; {@code null} when the buffer could not be locked
      * @throws CaptureException if the buffer has a pixel format or layout this reader cannot read
      */
-    YuvPicture read(MemorySegment pixelBuffer, YuvPicture target) {
+    YuvPicture read(MemorySegment pixelBuffer, YuvPicture target) throws CaptureException.DeviceFailure {
         if (!CoreVideo.lock(pixelBuffer)) {
             return null;
         }
@@ -102,7 +103,8 @@ final class PixelBufferReader {
      * @throws CaptureException if the buffer is not a 10-bit biplanar buffer whose attachments describe
      * BT.2020 primaries and matrix with the PQ transfer
      */
-    Yuv16Picture readHdr(MemorySegment pixelBuffer, Yuv16Picture target) {
+    Yuv16Picture readHdr(MemorySegment pixelBuffer, Yuv16Picture target) throws MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.DeviceFailure {
         if (!CoreVideo.lock(pixelBuffer)) {
             return null;
         }

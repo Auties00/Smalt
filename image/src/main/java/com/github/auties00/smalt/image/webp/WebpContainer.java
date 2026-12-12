@@ -279,7 +279,7 @@ public final class WebpContainer {
      * @param fourCc the chunk type
      * @return the payload, or {@code null} when absent
      */
-    private static byte[] payload(byte[] file, String fourCc) {
+    private static byte[] payload(byte[] file, String fourCc) throws MediaException {
         for (var chunk : parse(file)) {
             if (chunk.fourCc().equals(fourCc)) {
                 return Arrays.copyOfRange(file, chunk.payloadOffset(), chunk.payloadOffset() + chunk.size());
@@ -302,7 +302,7 @@ public final class WebpContainer {
      * @return the new file
      */
     static byte[] rebuild(byte[] file, boolean replaceExif, byte[] exifPayload, boolean replaceIcc, byte[] icc,
-                          boolean replaceXmp, byte[] xmpPayload) {
+                          boolean replaceXmp, byte[] xmpPayload) throws MediaException {
         var chunks = parse(file);
         if (chunks.isEmpty()) {
             throw new MediaException.Malformed("WebP file holds no chunk");
@@ -418,7 +418,7 @@ public final class WebpContainer {
      * @param file the complete WebP file
      * @return the offset one past the declared RIFF payload
      */
-    private static int riffEnd(byte[] file) {
+    private static int riffEnd(byte[] file) throws MediaException.Malformed {
         if (file.length < 12) {
             throw new MediaException.Malformed("WebP file of " + file.length + " bytes is shorter than its RIFF header");
         }

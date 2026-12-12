@@ -215,7 +215,7 @@ final class CafCookies {
      * @return the 24-byte configuration
      * @throws MediaException.Malformed if no configuration can be located
      */
-    static byte[] alacConfig(byte[] cookie) {
+    static byte[] alacConfig(byte[] cookie) throws MediaException.Malformed {
         if (cookie.length >= 12 && cookie[4] == 'f' && cookie[5] == 'r' && cookie[6] == 'm' && cookie[7] == 'a') {
             return AudioConfigs.alacConfig(Arrays.copyOfRange(cookie, 12, cookie.length));
         }
@@ -233,7 +233,7 @@ final class CafCookies {
      * @return the configuration
      * @throws MediaException.Malformed if the cookie holds no {@code STREAMINFO} block
      */
-    static byte[] flacConfig(byte[] cookie) {
+    static byte[] flacConfig(byte[] cookie) throws MediaException.Malformed {
         int start;
         if (cookie.length >= 12 && cookie[4] == 'd' && cookie[5] == 'f' && cookie[6] == 'L' && cookie[7] == 'a') {
             start = 12;
@@ -262,7 +262,7 @@ final class CafCookies {
      * @param config the {@code fLaC} marker followed by the metadata blocks
      * @return the cookie
      */
-    static byte[] flacCookie(byte[] config) {
+    static byte[] flacCookie(byte[] config) throws MediaException.Malformed {
         var blocks = AudioConfigs.flacContainerConfig(config);
         // the box: its size and type, its version and flags, and the blocks after the fLaC marker
         var writer = new ByteWriter(8 + blocks.length);

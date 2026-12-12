@@ -51,7 +51,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void configure(byte[] record) {
+    void configure(byte[] record) throws MediaException {
         if (record == null || Arrays.equals(record, configuration)) {
             return;
         }
@@ -69,7 +69,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void feed(byte[] data, long pts, long duration) {
+    void feed(byte[] data, long pts, long duration) throws MediaException {
         engine.beginPacket(pts, duration);
         try {
             forEachNal(data, engine::decodeNal);
@@ -81,7 +81,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void flush() {
+    void flush() throws MediaException {
         engine.flush();
     }
 

@@ -4,6 +4,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
@@ -74,7 +75,7 @@ public final class Av1SvcEncoder implements Av1Engine {
      * @param limits the allocation limits
      */
     public Av1SvcEncoder(int width, int height, StreamFormat format, int spatialLayers, int temporalLayers,
-                         MediaLimits limits) {
+                         MediaLimits limits) throws MediaException.LimitExceeded {
         temporalLayers = Math.clamp(temporalLayers, 1, 3);
         var widths = new int[spatialLayers];
         var heights = new int[spatialLayers];
@@ -158,7 +159,8 @@ public final class Av1SvcEncoder implements Av1Engine {
      * @param pts the timestamp of the picture, in time base units
      * @return the temporal unit, or {@code null} when the rate control dropped the whole unit
      */
-    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) {
+    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts)
+            throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded {
         var out = new ByteArrayOutputStream();
         var base = layers[0];
         var interLayerSlot = -1;

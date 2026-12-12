@@ -132,7 +132,8 @@ final class V4l2FrameLayout {
      * the number of strides does not match the format's memory planes, or the frame is smaller than
      * 2x2 or exceeds the default limits
      */
-    V4l2FrameLayout(V4l2PixelFormat format, int width, int bufferRows, int field, int... strides) {
+    V4l2FrameLayout(V4l2PixelFormat format, int width, int bufferRows, int field, int... strides)
+            throws CaptureException.Unsupported {
         this.format = Objects.requireNonNull(format, "format");
         if (strides.length != format.memoryPlanes()) {
             throw new CaptureException.Unsupported("v4l2 planes", format + " has " + format.memoryPlanes()

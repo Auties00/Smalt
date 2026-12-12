@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.heif.EncodeImage;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.YuvConverter;
@@ -283,7 +284,8 @@ public final class Av1Encoder implements VideoEncoder {
      * @param options the options, with a quality
      * @return the encoder
      */
-    private static StillFrameEncoder newStill(int width, int height, Av1EncoderOptions options) {
+    private static StillFrameEncoder newStill(int width, int height, Av1EncoderOptions options)
+            throws MediaException.LimitExceeded {
         checkSize(width, height, options);
         var settings = StillSettings.of(DequantTables.qualityToQindex(options.quality().orElseThrow()),
                 options.speed().level(Av1EncoderUsage.ALL_INTRA)).tiles(options.tileColumnsLog2(),
@@ -303,7 +305,8 @@ public final class Av1Encoder implements VideoEncoder {
      * @param options the encoder settings
      * @return the loop
      */
-    private static Av1GoodEncoder newGood(int width, int height, Av1EncoderOptions options) {
+    private static Av1GoodEncoder newGood(int width, int height, Av1EncoderOptions options)
+            throws MediaException.LimitExceeded {
         checkSize(width, height, options);
         var good = new Av1GoodEncoder(width, height, streamFormat(options), options.limits());
         var statistics = options.firstPassStatistics().orElse(null);
@@ -328,7 +331,8 @@ public final class Av1Encoder implements VideoEncoder {
      * @param options the encoder settings
      * @return the loop
      */
-    private static Av1Engine newRealtime(int width, int height, Av1EncoderOptions options) {
+    private static Av1Engine newRealtime(int width, int height, Av1EncoderOptions options)
+            throws MediaException.LimitExceeded {
         checkSize(width, height, options);
         if (options.spatialLayers() > 1) {
             return new Av1SvcEncoder(width, height, streamFormat(options), options.spatialLayers(),
@@ -390,12 +394,13 @@ public final class Av1Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
-    private static void checkSize(int width, int height, Av1EncoderOptions options) {
+    private static void checkSize(int width, int height, Av1EncoderOptions options)
+            throws MediaException.LimitExceeded {
         if (width < 1 || height < 1) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
         LimitChecks.checkEncoderSize(width, height);
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
     }
 
     /**
@@ -516,7 +521,7 @@ public final class Av1Encoder implements VideoEncoder {
      * @param good the good-quality loop
      * @param frame the picture and its timestamp
      */
-    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) {
+    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) throws MediaException.LimitExceeded {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
@@ -666,8 +671,15 @@ public final class Av1Encoder implements VideoEncoder {
             still.filmGrain(data);
             intraGrainSeed = FilmGrains.nextSeed(seed);
         }
-        var image = EncodeImage.of("av1", picture, options.chromaFormat(), options.bitDepth(), options.color(), false,
-                false);
+        EncodeImage image;
+        try {
+            image = EncodeImage.of("av1", picture, options.chromaFormat(), options.bitDepth(), options.color(), false,
+                    false);
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
+        }
         var chromaWidth = image.chromaWidth();
         var obus = still.encode(image.planes(), new int[]{image.width(), chromaWidth, chromaWidth});
         var data = new byte[obus.length + 2];
@@ -692,17 +704,24 @@ public final class Av1Encoder implements VideoEncoder {
         var color = options.color();
         var format = options.chromaFormat();
         var depth = options.bitDepth();
-        if (depth == 8) {
-            if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == format && sameSamples(yuv.color(), color)) {
+        try {
+            if (depth == 8) {
+                if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == format
+                        && sameSamples(yuv.color(), color)) {
+                    return yuv;
+                }
+                return converter != null ? converter.convert(picture) : ImageOps.toYuv(picture, format, color);
+            }
+            if (picture instanceof Yuv16Picture yuv && yuv.chromaFormat() == format && yuv.bitDepth() == depth
+                    && sameSamples(yuv.color(), color)) {
                 return yuv;
             }
-            return converter != null ? converter.convert(picture) : ImageOps.toYuv(picture, format, color);
+            return ImageOps.toYuv16(picture, format, color, depth);
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
         }
-        if (picture instanceof Yuv16Picture yuv && yuv.chromaFormat() == format && yuv.bitDepth() == depth
-                && sameSamples(yuv.color(), color)) {
-            return yuv;
-        }
-        return ImageOps.toYuv16(picture, format, color, depth);
     }
 
     /**
@@ -774,8 +793,9 @@ public final class Av1Encoder implements VideoEncoder {
      * {@linkplain Av1EncoderOptions#screenContent() screen content tools} differ outside the
      * intra-only usage
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.LimitExceeded if the picture exceeds the new options' limits
      */
-    public void reconfigure(Av1EncoderOptions options) {
+    public void reconfigure(Av1EncoderOptions options) throws MediaException.LimitExceeded {
         Objects.requireNonNull(options, "options");
         checkOpen();
         var current = this.options;

@@ -72,7 +72,8 @@ public final class TagFiles {
      * @throws MediaException.Malformed if the container structure is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TagFile open(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    public static TagFile open(MediaSource source, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         var name = Containers.detectName(source).orElseThrow(() -> new MediaException.Unsupported.Feature("unknown",
                 "the input is not a recognized audio or video container"));
         var format = ContainerFormat.ofShortName(name).orElse(ContainerFormat.OTHER);

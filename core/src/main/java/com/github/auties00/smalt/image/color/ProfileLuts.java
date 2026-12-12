@@ -76,7 +76,7 @@ final class ProfileLuts {
      * @param profile the parsed ICC profile
      * @return the white point, XYZ
      */
-    static double[] mediaWhite(IccReader profile) {
+    static double[] mediaWhite(IccReader profile) throws MediaException.Malformed {
         var white = profile.xyz(IccReader.signature("wtpt"));
         if (white == null) {
             return ColorMath.d50();
@@ -139,7 +139,8 @@ final class ProfileLuts {
      * @throws MediaException.Malformed if a needed tag is missing or invalid
      * @throws MediaException.Unsupported if the profile class cannot be used as input
      */
-    static Pipeline input(IccReader profile, int intent) {
+    static Pipeline input(IccReader profile, int intent)
+            throws MediaException {
         checkClass(profile, true);
         if (profile.deviceClass == IccReader.signature("nmcl")) {
             return namedColors(profile, true);
@@ -182,7 +183,8 @@ final class ProfileLuts {
      * @throws MediaException.Malformed if a needed tag is missing or invalid
      * @throws MediaException.Unsupported if the profile class cannot be used as output
      */
-    static Pipeline output(IccReader profile, int intent) {
+    static Pipeline output(IccReader profile, int intent)
+            throws MediaException {
         checkClass(profile, false);
         var channels = IccReader.channels(profile.colorSpace);
         var floating = IccReader.signature(PCS_TO_DEVICE_FLOAT[intent]);
@@ -232,7 +234,7 @@ final class ProfileLuts {
      * @return the pipeline
      * @throws MediaException.Malformed if the profile has no table or a tag is invalid
      */
-    static Pipeline deviceLink(IccReader profile, int intent) {
+    static Pipeline deviceLink(IccReader profile, int intent) throws MediaException {
         if (profile.deviceClass == IccReader.signature("nmcl")) {
             return namedColors(profile, false);
         }
@@ -293,7 +295,7 @@ final class ProfileLuts {
      * @throws MediaException.Malformed if the {@code ncl2} tag is missing or invalid, or holds no device
      * coordinates matching the data color space when they are asked for
      */
-    private static Pipeline namedColors(IccReader profile, boolean connectionSpace) {
+    private static Pipeline namedColors(IccReader profile, boolean connectionSpace) throws MediaException.Malformed {
         var colors = profile.namedColors();
         if (colors == null) {
             throw new MediaException.Malformed("ICC named color profile lacks the ncl2 tag");
@@ -328,7 +330,8 @@ final class ProfileLuts {
      * @return the pipeline, on natural XYZ and L*a*b* values
      * @throws MediaException.Malformed if the tag is not a {@code multiProcessElementType} or its channels differ
      */
-    private static Pipeline floatLut(IccReader profile, int tag, int inputs, int outputs) {
+    private static Pipeline floatLut(IccReader profile, int tag, int inputs, int outputs)
+            throws MediaException {
         if (profile.typeOf(tag) != IccReader.signature("mpet")) {
             throw new MediaException.Malformed("ICC tag " + IccReader.name(tag) + " has type "
                     + IccReader.name(profile.typeOf(tag)) + ", expected mpet");
@@ -374,7 +377,7 @@ final class ProfileLuts {
      * @param input {@code true} for the input direction
      * @throws MediaException.Unsupported for those classes
      */
-    private static void checkClass(IccReader profile, boolean input) {
+    private static void checkClass(IccReader profile, boolean input) throws MediaException.Unsupported.Feature {
         var deviceClass = profile.deviceClass;
         if (deviceClass == IccReader.signature("link") || deviceClass == IccReader.signature("abst")
                 || (!input && deviceClass == IccReader.signature("nmcl"))) {
@@ -392,7 +395,7 @@ final class ProfileLuts {
      * @param tag the tag signature, for the message
      * @throws MediaException.Malformed if they differ
      */
-    private static void checkChannels(Pipeline lut, int inputs, int outputs, int tag) {
+    private static void checkChannels(Pipeline lut, int inputs, int outputs, int tag) throws MediaException.Malformed {
         if (lut.inputs() != inputs || lut.outputs() != outputs) {
             throw new MediaException.Malformed("ICC tag " + IccReader.name(tag) + " maps " + lut.inputs() + " to "
                     + lut.outputs() + " channels, expected " + inputs + " to " + outputs);
@@ -416,7 +419,7 @@ final class ProfileLuts {
      * @return the curve
      * @throws MediaException.Malformed if the tag is missing
      */
-    private static ToneCurve requiredCurve(IccReader profile, String tag) {
+    private static ToneCurve requiredCurve(IccReader profile, String tag) throws MediaException.Malformed {
         var curve = profile.curve(IccReader.signature(tag));
         if (curve == null) {
             throw new MediaException.Malformed("ICC profile without a lookup table lacks the " + tag + " curve");
@@ -431,7 +434,7 @@ final class ProfileLuts {
      * @return the matrix
      * @throws MediaException.Malformed if a colorant is missing
      */
-    static double[] colorants(IccReader profile) {
+    static double[] colorants(IccReader profile) throws MediaException.Malformed {
         var red = profile.xyz(IccReader.signature("rXYZ"));
         var green = profile.xyz(IccReader.signature("gXYZ"));
         var blue = profile.xyz(IccReader.signature("bXYZ"));
@@ -451,7 +454,7 @@ final class ProfileLuts {
      * @param profile the parsed ICC profile
      * @return the pipeline
      */
-    private static Pipeline grayInput(IccReader profile) {
+    private static Pipeline grayInput(IccReader profile) throws MediaException.Malformed {
         var trc = requiredCurve(profile, "kTRC");
         var pipeline = new Pipeline(1, 3);
         if (profile.pcs == IccReader.signature("Lab ")) {
@@ -473,7 +476,7 @@ final class ProfileLuts {
      * @param profile the parsed ICC profile
      * @return the pipeline
      */
-    private static Pipeline rgbInput(IccReader profile) {
+    private static Pipeline rgbInput(IccReader profile) throws MediaException.Malformed {
         var matrix = colorants(profile);
         for (var i = 0; i < 9; i++) {
             matrix[i] *= INPUT_ADJUST;
@@ -494,7 +497,7 @@ final class ProfileLuts {
      * @param profile the parsed ICC profile
      * @return the pipeline
      */
-    private static Pipeline grayOutput(IccReader profile) {
+    private static Pipeline grayOutput(IccReader profile) throws MediaException.Malformed {
         var reversed = requiredCurve(profile, "kTRC").reverse();
         var pipeline = new Pipeline(3, 1);
         var pick = profile.pcs == IccReader.signature("Lab ")
@@ -512,7 +515,7 @@ final class ProfileLuts {
      * @return the pipeline
      * @throws MediaException.Malformed if the colorant matrix is singular
      */
-    private static Pipeline rgbOutput(IccReader profile) {
+    private static Pipeline rgbOutput(IccReader profile) throws MediaException.Malformed {
         var inverse = ColorMath.invert(colorants(profile));
         if (inverse == null) {
             throw new MediaException.Malformed("ICC profile has a singular colorant matrix");

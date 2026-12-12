@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -66,7 +68,8 @@ sealed interface ScreenGrabber extends AutoCloseable permits DuplicationGrabber,
      * @param out the picture receiving the captured area, of the session's size
      * @return the outcome; {@code out} was written only for {@link Result#CHANGED}
      */
-    Result grab(YuvPicture out);
+    Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException.DeviceFailure, CaptureException;
 
     /**
      * Captures the source in high dynamic range if its image changed since the last call: into a 10-bit
@@ -78,7 +81,8 @@ sealed interface ScreenGrabber extends AutoCloseable permits DuplicationGrabber,
      * @param out the picture receiving the captured area, of the session's size
      * @return the outcome; {@code out} was written only for {@link Result#CHANGED}
      */
-    default Result grabHdr(Yuv16Picture out) {
+    default Result grabHdr(Yuv16Picture out) throws MediaException.CapacityExceeded, MediaException.Unsupported,
+            MediaException.LimitExceeded, CaptureException, CaptureException.DeviceFailure {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " does not capture in high dynamic range");
     }
 

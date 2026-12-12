@@ -638,7 +638,7 @@ public final class MatroskaDemuxer implements Demuxer {
     }
 
     private MatroskaDemuxer(MediaSource source, DemuxerOptions options, MediaSource ownedSource) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(options.limits(), "limits");
         var keys = options.decryptionKeys();
@@ -846,7 +846,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param trackId the track
      * @return the frame's payload, or {@code null} when none is found within {@value #MAX_PEEKED_FRAMES} frames
      */
-    private byte[] peekFirstFrame(int trackId) throws IOException, InterruptedException {
+    private byte[] peekFirstFrame(int trackId) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.MissingKey, InterruptedException {
         var index = 0;
         while (true) {
             for (; index < queue.size(); index++) {
@@ -989,7 +990,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the {@code DocType}
      */
-    private MatroskaDocType readEbmlHeader() throws IOException, InterruptedException {
+    private MatroskaDocType readEbmlHeader() throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (reader.atEnd()) {
             throw new MediaException.Malformed("empty input is not a Matroska file");
         }
@@ -1039,7 +1041,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the segment data size, or {@link EbmlCursor#UNKNOWN_SIZE}
      */
-    private long enterSegment() throws IOException, InterruptedException {
+    private long enterSegment() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         for (var skipped = 1; ; skipped++) {
             LimitChecks.checkEntries(limits, skipped, "elements before the Matroska Segment");
             if (reader.atEnd()) {
@@ -1063,7 +1066,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param header the collected header
      * @return the absolute offset of the first cluster, or {@code -1} when the segment has none
      */
-    private long readSegmentHeader(SegmentHeader header) throws IOException, InterruptedException {
+    private long readSegmentHeader(SegmentHeader header) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
         for (var count = 1; ; count++) {
             LimitChecks.checkEntries(limits, count, "elements before the first Matroska Cluster");
             var position = reader.position();
@@ -1116,6 +1120,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param expected the expected element identifier
      */
     private void readSeekTarget(SegmentHeader header, long position, int expected) throws IOException,
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature,
             InterruptedException {
         if (position < 0 || (sourceSize >= 0 && position >= sourceSize)) {
             return;
@@ -1142,7 +1147,9 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param id the element identifier
      * @param size the element data size
      */
-    private void readHeaderElement(SegmentHeader header, int id, long size) throws IOException, InterruptedException {
+    private void readHeaderElement(SegmentHeader header, int id, long size) throws IOException,
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature,
+            InterruptedException {
         var bound = Math.min(limits.maxBytes(), MAX_HEADER_ELEMENT);
         var body = new EbmlCursor(reader.bytes(size, bound));
         switch (id) {
@@ -1188,7 +1195,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param header the collected header
      * @param body the element data
      */
-    private static void parseSeekHead(SegmentHeader header, EbmlCursor body) {
+    private static void parseSeekHead(SegmentHeader header, EbmlCursor body) throws MediaException.Malformed {
         while (body.hasMore()) {
             var seek = body.next();
             if (seek.id() != EbmlIds.SEEK) {
@@ -1217,7 +1224,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param header the collected header
      * @param body the element data
      */
-    private static void parseInfo(SegmentHeader header, EbmlCursor body) {
+    private static void parseInfo(SegmentHeader header, EbmlCursor body) throws MediaException.Malformed {
         header.infoParsed = true;
         while (body.hasMore()) {
             var element = body.next();
@@ -1276,7 +1283,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param body the element data
      * @return the entries, in file order, without duplicate track numbers
      */
-    private List<MatroskaTrackEntry> parseTracks(EbmlCursor body) {
+    private List<MatroskaTrackEntry> parseTracks(EbmlCursor body) throws MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature {
         var entries = new ArrayList<MatroskaTrackEntry>();
         var numbers = new java.util.HashSet<Long>();
         while (body.hasMore()) {
@@ -1303,7 +1311,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param header the collected header
      * @param body the element data
      */
-    private void parseTags(SegmentHeader header, EbmlCursor body) {
+    private void parseTags(SegmentHeader header, EbmlCursor body) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         while (body.hasMore()) {
             var tag = body.next();
             if (tag.id() != EbmlIds.TAG) {
@@ -1344,7 +1353,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param depth the current nesting
      */
     private static void parseSimpleTag(SegmentHeader header, EbmlCursor body, String prefix, boolean global, long trackUid,
-                                       long typeValue, int depth) {
+                                       long typeValue, int depth) throws MediaException.Malformed {
         if (depth > MAX_TAG_DEPTH) {
             return;
         }
@@ -1430,7 +1439,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the identifier, or {@code -1} when the bytes are not a valid identifier
      */
-    private long readId() throws IOException, InterruptedException {
+    private long readId() throws IOException, MediaException.Malformed, InterruptedException {
         return readId(reader);
     }
 
@@ -1440,7 +1449,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param reader the reader, positioned at the element ID
      * @return the identifier with its marker bits, or {@code -1} when it is longer than four bytes
      */
-    private static long readId(SourceReader reader) throws IOException, InterruptedException {
+    private static long readId(SourceReader reader) throws IOException, MediaException.Malformed, InterruptedException {
         var first = reader.u8();
         var length = Integer.numberOfLeadingZeros(first) - 23;
         if (first == 0 || length > 4) {
@@ -1459,7 +1468,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the size, {@link EbmlCursor#UNKNOWN_SIZE} for an unknown size, or {@code -2} when the bytes are not a
      * valid size
      */
-    private long readSize() throws IOException, InterruptedException {
+    private long readSize() throws IOException, MediaException.Malformed, InterruptedException {
         return readSize(reader);
     }
 
@@ -1470,7 +1479,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the size, {@link EbmlCursor#UNKNOWN_SIZE} for the reserved all-ones value, or {@code -2} for an invalid
      * zero lead byte
      */
-    private static long readSize(SourceReader reader) throws IOException, InterruptedException {
+    private static long readSize(SourceReader reader) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var first = reader.u8();
         if (first == 0) {
             return -2;
@@ -1797,7 +1807,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the segment
      */
-    Packet rawRead() throws IOException, InterruptedException {
+    Packet rawRead() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.MissingKey, InterruptedException {
         if (filter != null) {
             while (true) {
                 var packet = filter.poll();
@@ -1824,7 +1835,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the frame, or {@code null} at the end of the segment
      */
-    private Packet nextPacket() throws IOException, InterruptedException {
+    private Packet nextPacket() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.MissingKey, InterruptedException {
         while (true) {
             if (queueIndex < queue.size()) {
                 var packet = queue.get(queueIndex++);
@@ -1910,7 +1922,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @param micros the time in microseconds
      */
-    void rawSeek(long micros) throws IOException, InterruptedException {
+    void rawSeek(long micros) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         rawSeek(micros, track -> 0);
     }
 
@@ -1925,7 +1938,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param leadMicros the lead of each track in microseconds, as {@link SeekFilter} takes it
      */
     void rawSeek(long micros, java.util.function.ToLongFunction<Track> leadMicros) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var target = SeekTimes.floor(micros, segmentBase);
         var position = firstCluster < 0 ? -1 : locateCluster(target);
         var replacement = new SeekFilter(tracks, micros, leadMicros);
@@ -1950,7 +1963,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param target the target in segment ticks
      * @return the absolute offset of the cluster
      */
-    private long locateCluster(long target) throws IOException, InterruptedException {
+    private long locateCluster(long target) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         loadCues();
         if (cueTimes != null) {
             var low = 0;
@@ -2144,7 +2158,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the absolute offset of the cluster holding the last key frame of {@link #referenceTrack} at or before the
      * target, of the last cluster starting at or before it when there is no reference track, or of the first cluster
      */
-    private long scanClusters(long target) throws IOException, InterruptedException {
+    private long scanClusters(long target) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         if (clusterIndex == null) {
             clusterIndex = new SeekIndex();
         }
@@ -2195,7 +2210,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param position the absolute offset where the scan resumes
      * @return the offset after the indexed cluster, or {@code -1} at the end of the segment
      */
-    private long scanCluster(long position) throws IOException, InterruptedException {
+    private long scanCluster(long position) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var cursor = scanner();
         var limit = sourceSize >= 0 ? Math.min(sourceSize, segmentEnd) : segmentEnd;
         for (var skipped = 0; skipped < MAX_SCANNED_ELEMENTS; skipped++) {
@@ -2276,7 +2292,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * the reference track
      */
     private int keyFrameOffset(SourceReader cursor, long id, long body, long size) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, InterruptedException {
         if (id == EbmlIds.SIMPLE_BLOCK) {
             return blockKeyOffset(cursor, body, size, true);
         }
@@ -2318,7 +2334,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the relative timestamp, or {@link Integer#MIN_VALUE}
      */
     private int blockKeyOffset(SourceReader cursor, long start, long size, boolean simple) throws IOException,
-            InterruptedException {
+            MediaException.Malformed, InterruptedException {
         if (size < 4) {
             return Integer.MIN_VALUE;
         }
@@ -2358,7 +2374,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param header receives the pictures and attachments
      * @param body the element data
      */
-    private void parseAttachments(SegmentHeader header, EbmlCursor body) {
+    private void parseAttachments(SegmentHeader header, EbmlCursor body) throws MediaException.LimitExceeded {
         var pictures = new ArrayList<AttachedPicture>();
         var files = new ArrayList<Attachment>();
         MatroskaTags.decodeAttachments(body.array(), body.asElement(EbmlIds.ATTACHMENTS), pictures, files, null,
@@ -2373,7 +2389,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return {@code false} at the end of the segment
      */
-    private boolean step() throws IOException, InterruptedException {
+    private boolean step() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.MissingKey, InterruptedException {
         var position = reader.position();
         if (inCluster && clusterEnd >= 0 && position >= clusterEnd) {
             inCluster = false;
@@ -2442,7 +2459,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @param group the element data
      */
-    private void readBlockGroup(EbmlCursor group) {
+    private void readBlockGroup(EbmlCursor group) throws MediaException.Malformed, MediaException.MissingKey,
+            MediaException.LimitExceeded {
         byte[] block = null;
         var duration = -1L;
         var referenced = false;
@@ -2496,7 +2514,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param additions the element data
      * @return the side data
      */
-    private static PacketSideData parseAdditions(EbmlCursor additions) {
+    private static PacketSideData parseAdditions(EbmlCursor additions) throws MediaException.Malformed {
         var builder = PacketSideData.builder();
         while (additions.hasMore()) {
             var more = additions.next();
@@ -2602,7 +2620,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param referenced whether the enclosing {@code BlockGroup} has a {@code ReferenceBlock}
      * @param blockDuration the {@code BlockDuration}, or {@code -1}
      */
-    private void readBlock(byte[] block, boolean simple, boolean referenced, long blockDuration) {
+    private void readBlock(byte[] block, boolean simple, boolean referenced, long blockDuration)
+            throws MediaException.Malformed, MediaException.MissingKey, MediaException.LimitExceeded {
         var layout = BlockLayout.parse(block);
         if (layout == null) {
             return;
@@ -2637,7 +2656,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param dataStart the absolute offset of the block data
      * @param size the block size
      */
-    private void readSimpleBlock(long dataStart, long size) throws IOException, InterruptedException {
+    private void readSimpleBlock(long dataStart, long size) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.MissingKey, InterruptedException {
         LimitChecks.checkAllocation(limits, size);
         var first = size >= 4 ? reader.u8() : 0;
         var length = Integer.numberOfLeadingZeros(first) - 23;

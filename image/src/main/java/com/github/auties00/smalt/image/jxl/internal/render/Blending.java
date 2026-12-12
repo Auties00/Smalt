@@ -145,7 +145,8 @@ public final class Blending {
      * @throws MediaException.Malformed if a patch references an empty slot or a slot of another
      * channel layout
      */
-    public static void applyPatches(FrameImage frame, Patches patches, FrameImage[] references, ImageHeader image) {
+    public static void applyPatches(FrameImage frame, Patches patches, FrameImage[] references, ImageHeader image)
+            throws MediaException.Malformed {
         var colorChannels = frame.colorChannels;
         for (var ref : patches.refs()) {
             var source = references[ref.refIndex()];

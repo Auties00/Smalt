@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -205,7 +206,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * 10 or 12
      */
     public StillFrameEncoder(int width, int height, int layout, int bitDepth, ColorInfo color, StillSettings settings,
-                             MediaLimits limits) {
+                             MediaLimits limits) throws MediaException.LimitExceeded {
         this(width, height, layout, bitDepth, sequenceHeader(width, height, layout, bitDepth, color, settings),
                 settings, limits);
     }
@@ -223,7 +224,8 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param limits the allocation limits
      * @throws IllegalArgumentException if a dimension is out of range
      */
-    public StillFrameEncoder(int width, int height, SequenceHeader seq, StillSettings settings, MediaLimits limits) {
+    public StillFrameEncoder(int width, int height, SequenceHeader seq, StillSettings settings, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         this(width, height, seq.layout, 8 + 2 * seq.hbd, checkFits(width, height, seq), settings, limits);
     }
 
@@ -258,7 +260,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * 10 or 12
      */
     private StillFrameEncoder(int width, int height, int layout, int bitDepth, SequenceHeader seq,
-                              StillSettings settings, MediaLimits limits) {
+                              StillSettings settings, MediaLimits limits) throws MediaException.LimitExceeded {
         if (width < 1 || height < 1 || width > 65536 || height > 65536) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
@@ -280,6 +282,9 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
         this.seq = seq;
         this.seqObu = StillHeaderWriter.sequenceHeader(seq);
         this.source = pool.obtain(width, height, layout, bitDepth);
+        if (settings.intrabc) {
+            IntraBcHash.checkLimits(width, height, limits);
+        }
         this.sbCols = (width + 63) >> 6;
         this.sbRows = (height + 63) >> 6;
         this.logs = new SymbolLog[sbCols * sbRows];
@@ -549,7 +554,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
             hdr = buildHeader();
             setupFrame();
             if (hdr.allowIntrabc) {
-                intrabcHash.build(source.data[0], source.stride[0], width, height, limits);
+                intrabcHash.build(source.data[0], source.stride[0], width, height);
             }
             encodeTiles();
             if (hdr.allowIntrabc && !intrabcUsed()) {
@@ -801,7 +806,12 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
             recon.release();
             recon = null;
         }
-        var cur = pool.obtain(width, height, layout, bitDepth);
+        Av1Picture cur;
+        try {
+            cur = pool.obtain(width, height, layout, bitDepth);
+        } catch (MediaException.LimitExceeded exception) {
+            throw new AssertionError("the constructor allocated this geometry under the same limits", exception);
+        }
         cur.frameHdr = hdr;
         cur.seqHdr = seq;
         f.cur = cur;
@@ -824,7 +834,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
         Cdf.loadDefaults(cdf, Cdf.qcat(hdr.quantYac));
         f.inCdf = cdf;
         f.outCdf = null;
-        EncoderBridge.initFrame(f, limits);
+        EncoderBridge.initFrame(f);
         for (var n = 0; n < f.sb128w * hdr.tilingRows; n++) {
             f.a[n].reset(true);
         }

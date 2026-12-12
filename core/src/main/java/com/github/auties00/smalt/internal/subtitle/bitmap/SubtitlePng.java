@@ -64,7 +64,8 @@ public final class SubtitlePng {
      * @throws MediaException.Malformed if the datastream is not a valid PNG image
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
-    public static RgbaPicture decode(byte[] data, MediaLimits limits) {
+    public static RgbaPicture decode(byte[] data, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (!isPng(data)) {
             throw new MediaException.Malformed("the subtitle image is not a PNG datastream");
         }
@@ -199,7 +200,8 @@ public final class SubtitlePng {
      * @param limits the bounds of the picture
      * @return the header
      */
-    private static Header header(byte[] data, int offset, MediaLimits limits) {
+    private static Header header(byte[] data, int offset, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var width = u32(data, offset);
         var height = u32(data, offset + 4);
         if (width == 0 || height == 0 || width > Integer.MAX_VALUE || height > Integer.MAX_VALUE) {
@@ -228,7 +230,8 @@ public final class SubtitlePng {
      * @param limits the bounds of the allocation
      * @return the decompressed bytes, exactly {@code size} of them
      */
-    private static byte[] inflate(byte[] compressed, long size, MediaLimits limits) {
+    private static byte[] inflate(byte[] compressed, long size, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         LimitChecks.checkAllocation(limits, size);
         var raw = new byte[(int) size];
         var inflater = new Inflater();
@@ -265,7 +268,8 @@ public final class SubtitlePng {
      * @return the end of the pass
      */
     private static int unfilter(byte[] raw, int offset, Header header, int columns, int rows, int[] pass,
-                                byte[] palette, byte[] transparency, RgbaPicture picture) {
+                                byte[] palette, byte[] transparency, RgbaPicture picture)
+            throws MediaException.Malformed {
         var rowBytes = header.rowBytes(columns);
         var bpp = Math.max(1, header.channels() * header.depth / 8);
         var previous = new byte[rowBytes];
@@ -325,7 +329,7 @@ public final class SubtitlePng {
      * @param picture receives the pixels
      */
     private static void store(byte[] line, Header header, int columns, int y, int[] pass, byte[] palette,
-                              byte[] transparency, RgbaPicture picture) {
+                              byte[] transparency, RgbaPicture picture) throws MediaException.Malformed {
         var pixels = picture.pixels();
         var stride = picture.stride();
         var depth = header.depth;

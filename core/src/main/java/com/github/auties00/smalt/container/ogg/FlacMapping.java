@@ -90,7 +90,8 @@ final class FlacMapping extends OggMapping {
     }
 
     @Override
-    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata) {
+    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (index == 0) {
             if (packet.length < 51 || (packet[5] & 0xFF) != 1 || !startsWith(packet, 9, "fLaC")
                     || (packet[13] & 0x7F) != 0 || blockLength(packet, 13) != 34) {

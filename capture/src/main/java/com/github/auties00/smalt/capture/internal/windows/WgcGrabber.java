@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 
 import java.lang.foreign.Arena;
@@ -87,7 +88,7 @@ final class WgcGrabber implements ScreenGrabber {
      * @throws CaptureException.Unsupported if the system does not support Windows Graphics Capture
      * @throws CaptureException if a step of the setup fails
      */
-    WgcGrabber(MemorySegment window) {
+    WgcGrabber(MemorySegment window) throws CaptureException {
         if (!GraphicsCapture.supported()) {
             throw new CaptureException.Unsupported("window capture", "Windows Graphics Capture is not supported on this system");
         }
@@ -131,7 +132,7 @@ final class WgcGrabber implements ScreenGrabber {
     /**
      * Creates the Direct3D device and its WinRT wrapper.
      */
-    private void createDevice() {
+    private void createDevice() throws CaptureException {
         var featureLevel = arena.allocate(JAVA_INT);
         Com.check(Dxgi.createDefaultDevice(slot, featureLevel, slot2), "D3D11CreateDevice");
         device = slot.get(ADDRESS, 0);
@@ -161,7 +162,7 @@ final class WgcGrabber implements ScreenGrabber {
     /**
      * Creates the capture item of the window.
      */
-    private void createItem() {
+    private void createItem() throws CaptureException {
         Com.check(GraphicsCapture.factory(GraphicsCapture.ITEM_CLASS, GraphicsCapture.IID_ITEM_INTEROP, slot),
                 "RoGetActivationFactory(GraphicsCaptureItem)");
         var interop = slot.get(ADDRESS, 0);
@@ -177,7 +178,7 @@ final class WgcGrabber implements ScreenGrabber {
     /**
      * Creates the free-threaded frame pool.
      */
-    private void createPool(int width, int height) {
+    private void createPool(int width, int height) throws CaptureException {
         Com.check(GraphicsCapture.factory(GraphicsCapture.POOL_CLASS, GraphicsCapture.IID_POOL_STATICS2, slot),
                 "RoGetActivationFactory(Direct3D11CaptureFramePool)");
         var statics = slot.get(ADDRESS, 0);
@@ -214,7 +215,8 @@ final class WgcGrabber implements ScreenGrabber {
     }
 
     @Override
-    public Result grab(YuvPicture out) {
+    public Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException {
         if (!TopWindows.exists(window)) {
             return Result.ENDED;
         }
@@ -252,7 +254,9 @@ final class WgcGrabber implements ScreenGrabber {
     /**
      * Copies a frame's surface through a staging texture and converts its visible part.
      */
-    private Result copy(MemorySegment frame, int contentWidth, int contentHeight, YuvPicture out) {
+    private Result copy(MemorySegment frame, int contentWidth, int contentHeight, YuvPicture out)
+            throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   CaptureException {
         if (Com.call(frame, GraphicsCapture.FRAME_GET_SURFACE, slot) < 0) {
             return Result.UNCHANGED;
         }
@@ -301,7 +305,7 @@ final class WgcGrabber implements ScreenGrabber {
     /**
      * Creates the staging texture of a size, keeping the current one when it matches.
      */
-    private void prepareStaging(int width, int height) {
+    private void prepareStaging(int width, int height) throws CaptureException {
         if (!staging.equals(MemorySegment.NULL) && width == stagingWidth && height == stagingHeight) {
             return;
         }

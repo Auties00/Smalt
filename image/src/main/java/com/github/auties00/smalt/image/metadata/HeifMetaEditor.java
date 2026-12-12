@@ -135,7 +135,7 @@ final class HeifMetaEditor {
      * box
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    HeifMetaEditor(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    HeifMetaEditor(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
         this.source = source;
         this.limits = limits;
         this.tracks = new ArrayList<>();
@@ -215,7 +215,7 @@ final class HeifMetaEditor {
      * {@code manifest} holding a well-formed store
      */
     static JumbfBox c2paStore(MediaSource source, long offset, long size, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var head = ImageFiles.readAvailable(source, offset, 16);
         var header = head.length >= 8 && u32(head, 0) == 1 ? 16 : 8;
         var purposeStart = header + 16 + 4;
@@ -277,7 +277,9 @@ final class HeifMetaEditor {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     EditPlan plan(boolean replaceExif, byte[] exif, boolean replaceXmp, byte[] xmp, boolean replaceIcc, byte[] icc,
-                  boolean replaceC2pa, byte[] store) throws IOException, InterruptedException {
+                  boolean replaceC2pa, byte[] store) throws IOException, MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var iloc = Iloc.parse(child("iloc"), limits);
         var infos = parseInfos(child("iinf"), limits);
         var pitm = child("pitm");
@@ -398,7 +400,8 @@ final class HeifMetaEditor {
      * @param from the first original offset that moves
      * @param delta the shift
      */
-    private static void shift(byte[] box, long from, long delta) {
+    private static void shift(byte[] box, long from, long delta) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         if (delta != 0) {
             TrackOffsets.shift(box, from, delta);
         }
@@ -470,7 +473,9 @@ final class HeifMetaEditor {
      * @return the box
      */
     private byte[] buildMeta(Iloc iloc, List<Info> infos, Set<Long> removed, List<Object[]> added, long primary, boolean wide,
-                             LongUnaryOperator moved, long dataStart, List<long[]> idatZeros, IccChange colors) {
+                             LongUnaryOperator moved, long dataStart, List<long[]> idatZeros, IccChange colors)
+            throws MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+                   MediaException.Unsupported.Feature {
         var body = new ByteWriter(meta.length + 256);
         var headerSize = u32(meta, 0) == 1 ? 16 : 8;
         body.begin(FourCc.of("meta"));
@@ -538,7 +543,8 @@ final class HeifMetaEditor {
      * @return the entries
      * @throws MediaException.Malformed if the box is missing or corrupt
      */
-    private static List<Info> parseInfos(byte[] iinf, MediaLimits limits) {
+    private static List<Info> parseInfos(byte[] iinf, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (iinf == null || iinf.length < 14) {
             throw new MediaException.Malformed("HEIF file without an iinf box");
         }
@@ -637,7 +643,8 @@ final class HeifMetaEditor {
      * @throws MediaException.Malformed if the old box is corrupt
      */
     private static void encodeReferences(ByteWriter out, byte[] iref, Set<Long> removed, List<Object[]> added,
-                                         long primary, boolean wide, MediaLimits limits) {
+                                         long primary, boolean wide, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var references = new ArrayList<Object[]>();
         var version = 0;
         if (iref != null) {
@@ -751,7 +758,7 @@ final class HeifMetaEditor {
      * @param size the size in bytes, 0, 4 or 8
      * @return the value, {@code 0} for size 0
      */
-    private static long uint(byte[] data, int offset, int size) {
+    private static long uint(byte[] data, int offset, int size) throws MediaException.Malformed {
         return switch (size) {
             case 0 -> 0;
             case 4 -> u32(data, offset);
@@ -800,7 +807,8 @@ final class HeifMetaEditor {
          * @return the parsed box
          * @throws MediaException.Malformed if the box is missing or corrupt
          */
-        static Iloc parse(byte[] iloc, MediaLimits limits) {
+        static Iloc parse(byte[] iloc, MediaLimits limits)
+                throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             if (iloc == null || iloc.length < 16) {
                 throw new MediaException.Malformed("HEIF file without an iloc box");
             }
@@ -874,7 +882,7 @@ final class HeifMetaEditor {
          * @throws MediaException.LimitExceeded if a shifted offset does not fit its field
          */
         void encode(ByteWriter out, Set<Long> removed, List<Object[]> added, LongUnaryOperator moved,
-                    long dataStart) {
+                    long dataStart) throws MediaException.CapacityExceeded {
             var wideIds = version == 2;
             for (var item : added) {
                 wideIds |= (long) item[0] > 0xFFFF;
@@ -938,7 +946,7 @@ final class HeifMetaEditor {
          * @param extentCount the number of extents
          */
         private void writeItemHeader(ByteWriter out, long id, int version, int method, int reference, long base,
-                                     int extentCount) {
+                                     int extentCount) throws MediaException.CapacityExceeded {
             uint(out, id, version < 2 ? 2 : 4);
             if (version >= 1) {
                 out.u16be(method);
@@ -958,7 +966,7 @@ final class HeifMetaEditor {
          * @param size the field size, 4 or 8
          * @throws MediaException.CapacityExceeded if the value does not fit
          */
-        private static void writeChecked(ByteWriter out, long value, int size) {
+        private static void writeChecked(ByteWriter out, long value, int size) throws MediaException.CapacityExceeded {
             if (size == 4 && (value < 0 || value > 0xFFFFFFFFL)) {
                 throw new MediaException.CapacityExceeded("HEIF offset " + value + " does not fit 32 bits");
             }

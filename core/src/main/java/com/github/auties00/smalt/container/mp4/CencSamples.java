@@ -142,7 +142,7 @@ final class CencSamples {
      * @param groupIndex the group, or {@link #NO_GROUP}
      * @return the index of the record
      */
-    int addRecord(int groupIndex) {
+    int addRecord(int groupIndex) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (count == ivOffset.length) {
             var capacity = count * 2;
             LimitChecks.checkAllocation(limits, (long) capacity * 18);
@@ -168,7 +168,8 @@ final class CencSamples {
      * @param withSubsamples whether a subsample map follows the initialization vector
      * @throws MediaException.Malformed if the information is truncated
      */
-    void readInfo(int record, BoxCursor info, int ivSize, boolean withSubsamples) {
+    void readInfo(int record, BoxCursor info, int ivSize, boolean withSubsamples) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (ivSize > 0) {
             if (info.remaining() < ivSize) {
                 throw info.truncated();
@@ -206,7 +207,8 @@ final class CencSamples {
      * @param params the sample's multi-key protection
      * @throws MediaException.Malformed if the information is truncated or names a key the group does not have
      */
-    void readMultiKeyIvs(int record, BoxCursor info, CencParams params) {
+    void readMultiKeyIvs(int record, BoxCursor info, CencParams params) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var keys = params.keys();
         var count = info.u16();
         ivOffset[record] = ivBytes;
@@ -242,7 +244,8 @@ final class CencSamples {
      * @param withSubsamples whether a subsample map follows, {@code false} for a sample protected whole
      * @throws MediaException.Malformed if the map is truncated or names a key the group does not have
      */
-    void readMultiKeySubsamples(int record, BoxCursor info, CencParams params, boolean withSubsamples) {
+    void readMultiKeySubsamples(int record, BoxCursor info, CencParams params, boolean withSubsamples)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var keys = params.keys();
         if (!withSubsamples) {
             subsampleCount[record] = 0;
@@ -266,7 +269,7 @@ final class CencSamples {
         subsampleCount[record] = (int) pairs;
     }
 
-    private void ensureIvs(int extra) {
+    private void ensureIvs(int extra) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (ivBytes + extra > ivs.length) {
             var capacity = Math.max(ivBytes + extra, ivs.length * 2);
             LimitChecks.checkAllocation(limits, capacity);
@@ -274,7 +277,7 @@ final class CencSamples {
         }
     }
 
-    private void ensureSubsamples(int extra) {
+    private void ensureSubsamples(int extra) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (subsampleInts + extra > subsamples.length) {
             var capacity = Math.max(subsampleInts + extra, subsamples.length * 2);
             LimitChecks.checkAllocation(limits, (long) capacity * 6);
@@ -304,7 +307,7 @@ final class CencSamples {
      * @return the number of entries appended, or -1 when the box describes another grouping type
      * @throws MediaException.Malformed if an entry is truncated
      */
-    int addGroups(BoxCursor sgpd) {
+    int addGroups(BoxCursor sgpd) throws MediaException.Malformed {
         var version = sgpd.fullBoxHeader() >>> 24;
         if (sgpd.s32() != BoxTypes.SEIG) {
             return -1;
@@ -343,7 +346,8 @@ final class CencSamples {
      * {@code -1} in a {@code moov}
      * @throws MediaException.Malformed if the box names a group that does not exist
      */
-    void assignGroups(BoxCursor sbgp, SampleTable table, int first, int end, int fragmentGroups) {
+    void assignGroups(BoxCursor sbgp, SampleTable table, int first, int end, int fragmentGroups)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var version = sbgp.fullBoxHeader() >>> 24;
         sbgp.s32();
         if (version == 1) {
@@ -388,7 +392,8 @@ final class CencSamples {
      * @param end the index after the last such sample
      * @throws MediaException.Malformed if the box is truncated or describes more samples than the run holds
      */
-    void readSampleEncryption(BoxCursor senc, Mp4Track track, int first, int end) {
+    void readSampleEncryption(BoxCursor senc, Mp4Track track, int first, int end) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var flags = senc.fullBoxHeader() & 0xFFFFFF;
         var entries = senc.u32();
         if (entries > end - first) {
@@ -429,7 +434,8 @@ final class CencSamples {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void readAuxiliaryInfo(BoxCursor saiz, BoxCursor saio, Mp4Track track, int[] runs, long base, AuxSource source,
-                           CencScheme scheme) throws IOException, InterruptedException {
+                           CencScheme scheme) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
         var sizeFlags = saiz.fullBoxHeader() & 0xFFFFFF;
         if ((sizeFlags & 1) != 0 && !isCencInfo(saiz.s32(), scheme, saiz)) {
             return;
@@ -515,7 +521,8 @@ final class CencSamples {
      *
      * @throws MediaException.Unsupported if the parameter has another value
      */
-    private static boolean isCencInfo(int type, CencScheme scheme, BoxCursor box) {
+    private static boolean isCencInfo(int type, CencScheme scheme, BoxCursor box)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var parameter = box.u32();
         var cenc = type == 0 || type == scheme.fourCc() || CencScheme.of(type) != null || type == 0x70696666;
         if (cenc && parameter != 0 && parameter != 1) {

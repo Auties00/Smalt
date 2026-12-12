@@ -473,7 +473,8 @@ public final class TiffEncoder {
      * @param pageOptions the settings of the page
      * @return the page, then its levels from the largest to the smallest
      */
-    private List<Encoded> encodeLevels(Picture picture, TiffEncoderOptions pageOptions) {
+    private List<Encoded> encodeLevels(Picture picture, TiffEncoderOptions pageOptions)
+            throws MediaException {
         var levels = new ArrayList<Encoded>();
         var page = Samples.of(picture, pageOptions, little);
         levels.add(new Encoded(page, compress(page, pageOptions), false));
@@ -523,7 +524,7 @@ public final class TiffEncoder {
      * @param pageOptions the settings of the page
      */
     private void writeLevels(List<Encoded> levels, TiffEncoderOptions pageOptions) throws IOException,
-            InterruptedException {
+            MediaException.CapacityExceeded, InterruptedException {
         var count = levels.size();
         var at = pending == null ? (big ? 16L : 8L) : pendingOffset + pending.size();
         var offsets = new long[count][];
@@ -589,7 +590,7 @@ public final class TiffEncoder {
      * @param pageOptions the settings of the page
      */
     private void writeCloudOptimized(List<Encoded> levels, TiffEncoderOptions pageOptions) throws IOException,
-            InterruptedException {
+            MediaException.CapacityExceeded, InterruptedException {
         var count = levels.size();
         var header = big ? 16 : 8;
         var start = (header + COG_STRUCTURAL_METADATA.length + 1) & ~1L;
@@ -732,7 +733,8 @@ public final class TiffEncoder {
          * @param little whether multi-byte samples are little-endian
          * @return the samples
          */
-        static Samples of(Picture picture, TiffEncoderOptions options, boolean little) {
+        static Samples of(Picture picture, TiffEncoderOptions options, boolean little)
+                throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var compression = options.compression();
             var layout = options.layout();
             var planar = options.isPlanar();
@@ -972,7 +974,8 @@ public final class TiffEncoder {
          * @param dithering how luma becomes black or white
          * @return the samples
          */
-        private static Samples bilevel(Picture picture, Dithering dithering) {
+        private static Samples bilevel(Picture picture, Dithering dithering) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var rgba = ImageOps.toRgba(picture);
             var width = rgba.width();
             var height = rgba.height();
@@ -1066,7 +1069,8 @@ public final class TiffEncoder {
          * @param settings the palette settings
          * @return the samples
          */
-        private static Samples palette(Picture picture, QuantizeOptions settings) {
+        private static Samples palette(Picture picture, QuantizeOptions settings) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var rgba = ImageOps.toRgba(picture);
             var width = rgba.width();
             var height = rgba.height();
@@ -1113,7 +1117,8 @@ public final class TiffEncoder {
          * @param planar whether the planes are written separately
          * @return the samples
          */
-        private static Samples ycbcr(Picture picture, ChromaFormat format, boolean planar) {
+        private static Samples ycbcr(Picture picture, ChromaFormat format, boolean planar)
+                throws MediaException.CapacityExceeded, MediaException.Unsupported {
             var color = ColorInfo.JPEG;
             if (picture instanceof YuvPicture source && source.color().matrix().effective().kr().isPresent()) {
                 color = source.color().withMatrix(source.color().matrix().effective());
@@ -1176,7 +1181,8 @@ public final class TiffEncoder {
          * @param options the encoder settings
          * @return the samples
          */
-        private static Samples jpeg(Picture picture, TiffEncoderOptions options) {
+        private static Samples jpeg(Picture picture, TiffEncoderOptions options) throws MediaException.Unsupported,
+                MediaException.CapacityExceeded {
             var format = options.jpegOptions().chromaFormat();
             var layout = options.layout();
             var rgba = ImageOps.toRgba(picture);
@@ -1350,7 +1356,8 @@ public final class TiffEncoder {
          * @param planar whether each sample is written as its own plane
          * @return the samples
          */
-        private static Samples lab(Picture picture, boolean wide, boolean little, boolean planar) {
+        private static Samples lab(Picture picture, boolean wide, boolean little, boolean planar)
+                throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var width = picture.width();
             var height = picture.height();
             var count = Math.multiplyExact(width, height);
@@ -1456,7 +1463,8 @@ public final class TiffEncoder {
          * @param little whether 16-bit samples are little-endian
          * @return the samples, of 16 bits for 12-bit streams
          */
-        private static Samples generalJpeg(Picture picture, TiffEncoderOptions options, boolean little) {
+        private static Samples generalJpeg(Picture picture, TiffEncoderOptions options, boolean little)
+                throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var jpeg = options.jpegOptions();
             var precision = jpeg.precision().orElse(8);
             var wide = precision == 12;
@@ -1694,7 +1702,7 @@ public final class TiffEncoder {
      * @param pageOptions the settings of the page
      * @return the compressed chunks
      */
-    private Chunks compress(Samples page, TiffEncoderOptions pageOptions) {
+    private Chunks compress(Samples page, TiffEncoderOptions pageOptions) throws MediaException {
         var compression = pageOptions.compression();
         var tiled = pageOptions.tileWidth().isPresent();
         var codec = compression == TiffCompression.JPEG;
@@ -1815,7 +1823,8 @@ public final class TiffEncoder {
      * @param options the settings of the streams
      * @return the stream
      */
-    private byte[] jpegStream(byte[] chunk, int width, int rows, Samples page, JpegEncoderOptions options) {
+    private byte[] jpegStream(byte[] chunk, int width, int rows, Samples page, JpegEncoderOptions options)
+            throws MediaException {
         var channels = page.channels();
         var count = width * rows * channels;
         var cmyk = page.photometric() == 5;
@@ -2186,7 +2195,7 @@ public final class TiffEncoder {
      * @param end the offset of the end of the data
      * @throws MediaException.CapacityExceeded if a classic file cannot address it
      */
-    private void checkOffset(long end) {
+    private void checkOffset(long end) throws MediaException.CapacityExceeded {
         if (!big && end > 0xFFFF_FFFFL) {
             throw new MediaException.CapacityExceeded("the TIFF file exceeds 4 GiB; write a BigTIFF instead");
         }

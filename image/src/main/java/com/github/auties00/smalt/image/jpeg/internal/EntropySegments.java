@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -144,7 +145,7 @@ public final class EntropySegments {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the extracted data needs a
      * buffer beyond the limits
      */
-    public void load(byte[] input, int from, int to) {
+    public void load(byte[] input, int from, int to) throws MediaException.Malformed, MediaException.LimitExceeded {
         var needed = (long) EMPTY_LENGTH + (to - from) + 16;
         if (data.length < needed) {
             LimitChecks.checkAllocation(limits, needed);
@@ -195,7 +196,8 @@ public final class EntropySegments {
      * @return {@code true} when the scan ended, {@code false} when extraction stopped at
      * {@code stop} with the scan still going
      */
-    private boolean extract(byte[] input, int from, int stop, int to) {
+    private boolean extract(byte[] input, int from, int stop, int to) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var data = this.data;
         var out = extracted;
         var segmentStart = this.segmentStart;
@@ -255,7 +257,8 @@ public final class EntropySegments {
      * {@code 0xFF}
      * @param to the index one past the last byte of the stream
      */
-    private void extractChunks(byte[] input, int from, int to) {
+    private void extractChunks(byte[] input, int from, int to) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var remaining = to - from;
         var chunkCount = ParallelBands.bands(Math.max(1, remaining / MIN_CHUNK), remaining);
         if (chunkCount <= 1) {
@@ -302,7 +305,8 @@ public final class EntropySegments {
      * @param end the index one past the segment's last byte
      * @param marker the terminating marker code
      */
-    private void addSegment(int start, int end, int marker) {
+    private void addSegment(int start, int end, int marker) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (count == starts.length) {
             var grown = (long) count * 2;
             LimitChecks.checkAllocation(limits, grown * 12);

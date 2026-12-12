@@ -32,7 +32,7 @@ public record BitDepth(boolean floatSample, int bitsPerSample, int expBits) {
      * @return the depth
      * @throws MediaException.Malformed if the depth is outside the ranges the specification allows
      */
-    public static BitDepth read(JxlBitReader br) {
+    public static BitDepth read(JxlBitReader br) throws MediaException.Malformed {
         if (br.readBool()) {
             var bits = br.readU32(32, 0, 16, 0, 24, 0, 1, 6);
             var exp = br.readBits(4) + 1;

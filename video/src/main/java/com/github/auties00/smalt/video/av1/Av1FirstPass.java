@@ -1,12 +1,14 @@
 package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.MediaRuntime;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.video.av1.internal.encoder.FirstPassAnalyzer;
 
 import java.util.Arrays;
@@ -100,7 +102,13 @@ public final class Av1FirstPass {
         } else if (picture instanceof Yuv16Picture p && sameSamples(p.color())) {
             yuv = p;
         } else {
-            yuv = ImageOps.toYuv(picture, ChromaFormat.YUV420, color);
+            try {
+                yuv = ImageOps.toYuv(picture, ChromaFormat.YUV420, color);
+            } catch (MediaException.Unsupported exception) {
+                throw EncoderInput.unconvertible(exception);
+            } catch (MediaException.CapacityExceeded exception) {
+                throw EncoderInput.oversized(exception);
+            }
         }
         if ((frames + 1) * FirstPassAnalyzer.VALUES > values.length) {
             values = Arrays.copyOf(values, values.length * 2);

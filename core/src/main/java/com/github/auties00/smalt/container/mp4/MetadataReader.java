@@ -159,7 +159,7 @@ final class MetadataReader {
      * @param meta the box payload
      * @param depth the current nesting
      */
-    void readMeta(BoxCursor meta, int depth) {
+    void readMeta(BoxCursor meta, int depth) throws MediaException.Malformed {
         if (depth > MAX_DEPTH || meta.remaining() < 8) {
             return;
         }
@@ -189,7 +189,7 @@ final class MetadataReader {
      * @param keys the atom payload
      * @return the keys, indexed from zero
      */
-    private static List<String> readKeys(BoxCursor keys) {
+    private static List<String> readKeys(BoxCursor keys) throws MediaException.Malformed {
         keys.fullBoxHeader();
         var count = keys.u32();
         var result = new ArrayList<String>();
@@ -226,7 +226,7 @@ final class MetadataReader {
      * @param item the item box
      * @param keys the keys of keyed metadata, or {@code null}
      */
-    private void readItem(BoxCursor item, List<String> keys) {
+    private void readItem(BoxCursor item, List<String> keys) throws MediaException.Malformed {
         if (item.type() == FourCc.of("covr")) {
             readCover(item);
             return;
@@ -278,7 +278,7 @@ final class MetadataReader {
      *
      * @param item the item payload
      */
-    private void readCover(BoxCursor item) {
+    private void readCover(BoxCursor item) throws MediaException.Malformed {
         for (var child : children(item)) {
             if (child.type() != BoxTypes.DATA) {
                 continue;
@@ -309,7 +309,7 @@ final class MetadataReader {
      *
      * @param chpl the box payload
      */
-    private void readNeroChapters(BoxCursor chpl) {
+    private void readNeroChapters(BoxCursor chpl) throws MediaException.Malformed {
         if (chpl.remaining() < 5) {
             return;
         }
@@ -347,7 +347,7 @@ final class MetadataReader {
      * @param keyed whether the item is keyed metadata
      * @return the value as text, or {@code null} when it is binary
      */
-    private static String readData(int itemType, BoxCursor body, boolean keyed) {
+    private static String readData(int itemType, BoxCursor body, boolean keyed) throws MediaException.Malformed {
         var type = body.s32() & 0xFFFFFF;
         body.s32();
         var length = body.remaining();
@@ -411,7 +411,7 @@ final class MetadataReader {
      * @param type the atom type
      * @param body the atom payload
      */
-    private void readQuickTimeText(int type, BoxCursor body) {
+    private void readQuickTimeText(int type, BoxCursor body) throws MediaException.Malformed {
         if (body.remaining() < 4) {
             return;
         }
@@ -430,7 +430,7 @@ final class MetadataReader {
      * @param type the box type
      * @param body the box payload
      */
-    private void readAsset(int type, BoxCursor body) {
+    private void readAsset(int type, BoxCursor body) throws MediaException.Malformed {
         var key = switch (FourCc.printable(type)) {
             case "titl" -> "title";
             case "auth" -> "author";

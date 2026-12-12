@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 import java.io.IOException;
 
@@ -17,7 +18,8 @@ sealed interface Stage extends TrackReceiver, AutoCloseable
     /**
      * Drains the stage once the input ended or every stage is done.
      */
-    void finish() throws IOException, Cancellation.Canceled, InterruptedException;
+    void finish() throws IOException, MediaException.Malformed, MediaException, Cancellation.Canceled,
+            InterruptedException;
 
     /**
      * Returns how much of the output timeline the stage wrote.

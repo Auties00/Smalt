@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.plane.Narrow;
 
 /**
@@ -21,28 +22,32 @@ public interface DecodedTile {
      *
      * @param plane the plane, from 0 to 2
      */
-    byte[] plane8(int plane);
+    byte[] plane8(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded;
 
     /**
      * {@return the {@code short} samples of a plane, when not {@link #eightBit()}}
      *
      * @param plane the plane, from 0 to 2
      */
-    short[] plane16(int plane);
+    short[] plane16(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded;
 
     /**
      * {@return the index of the first visible sample of a plane, after any cropping}
      *
      * @param plane the plane, from 0 to 2
      */
-    int offset(int plane);
+    int offset(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded;
 
     /**
      * {@return the row stride of a plane, in samples}
      *
      * @param plane the plane, from 0 to 2
      */
-    int stride(int plane);
+    int stride(int plane) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded;
 
     /**
      * {@return the bit depth of the samples of a plane, from 8 to 16}

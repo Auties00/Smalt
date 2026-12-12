@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -61,7 +62,8 @@ abstract class TimedAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public final void write(RgbaPicture picture, long durationMicros) {
+    public final void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         writePicture(picture, durationMicros);
     }
 
@@ -74,7 +76,8 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * @throws IllegalArgumentException if the duration is negative, overflows the animation time or
      * cannot be stored by the encoder
      */
-    final void writePicture(Picture picture, long durationMicros) {
+    final void writePicture(Picture picture, long durationMicros) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         if (durationMicros < 0) {
             throw new IllegalArgumentException("negative frame duration " + durationMicros);
@@ -101,7 +104,8 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * @param endMicros {@code startMicros + durationMicros}
      * @throws IllegalArgumentException if the encoder cannot store the frame's delay
      */
-    abstract void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros);
+    abstract void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded;
 
     /**
      * Does nothing: the encoder holds no resource beyond memory, and an unfinished animation has

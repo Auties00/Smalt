@@ -2,6 +2,7 @@
  * Google LLC; BSD 2-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.image.gainmap;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -48,7 +49,8 @@ final class GainMapComputer {
      * @param options the layout and encoding of the gain map
      * @return the gain map
      */
-    static GainMap compute(DecodedImage base, DecodedImage alternate, GainMapComputeOptions options) {
+    static GainMap compute(DecodedImage base, DecodedImage alternate, GainMapComputeOptions options)
+            throws MediaException {
         var referenceWhite = options.referenceWhite();
         var baseSource = LinearSource.of(base, referenceWhite);
         var alternateSource = LinearSource.of(alternate, referenceWhite);

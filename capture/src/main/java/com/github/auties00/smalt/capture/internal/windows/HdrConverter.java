@@ -4,6 +4,7 @@ import com.github.auties00.smalt.capture.HdrCaptureSession;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
 import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.PqEncoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 
 import java.lang.foreign.MemorySegment;
@@ -104,7 +105,8 @@ final class HdrConverter {
      * @throws IndexOutOfBoundsException if the image does not fit in {@code memory}
      */
     boolean convert(MemorySegment memory, long origin, long pitch, int width, int height, int rotation,
-                    boolean halfFloat, PointerOverlay pointer, float white, CaptureArea area, Yuv16Picture out) {
+                    boolean halfFloat, PointerOverlay pointer, float white, CaptureArea area, Yuv16Picture out)
+            throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded {
         var turned = rotation == Dxgi.ROTATE_90 || rotation == Dxgi.ROTATE_270;
         var uprightWidth = turned ? height : width;
         var uprightHeight = turned ? width : height;

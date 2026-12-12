@@ -3,6 +3,7 @@
 package com.github.auties00.smalt.image.webp.internal.color;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -117,7 +118,8 @@ public final class SharpYuv {
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                      MediaLimits limits) {
+                                      MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (width < MIN_DIMENSION || height < MIN_DIMENSION) {
             return YuvConverter.fromRgba(rgba, stride, width, height, considerAlpha, limits);
         }

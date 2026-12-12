@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -31,7 +32,7 @@ final class Geometry {
      * @param height the rectangle's height
      * @return the cropped picture
      */
-    static Picture crop(Picture picture, int x, int y, int width, int height) {
+    static Picture crop(Picture picture, int x, int y, int width, int height) throws MediaException.CapacityExceeded {
         return switch (picture) {
             case RgbaPicture rgba -> {
                 var out = RgbaPicture.allocate(width, height, rgba.hasAlpha());
@@ -70,7 +71,8 @@ final class Geometry {
      * @param argbBackground the background as {@code 0xAARRGGBB}
      * @return the canvas
      */
-    static Picture pad(Picture picture, int canvasWidth, int canvasHeight, int x, int y, int argbBackground) {
+    static Picture pad(Picture picture, int canvasWidth, int canvasHeight, int x, int y, int argbBackground)
+            throws MediaException.CapacityExceeded {
         return switch (picture) {
             case RgbaPicture rgba -> pad(rgba, canvasWidth, canvasHeight, x, y, argbBackground);
             case Rgba16Picture rgba -> pad(rgba, canvasWidth, canvasHeight, x, y, argbBackground);
@@ -89,7 +91,8 @@ final class Geometry {
      * @param argbBackground the background as {@code 0xAARRGGBB}
      * @return the canvas
      */
-    private static RgbaPicture pad(RgbaPicture rgba, int canvasWidth, int canvasHeight, int x, int y, int argbBackground) {
+    private static RgbaPicture pad(RgbaPicture rgba, int canvasWidth, int canvasHeight, int x, int y, int argbBackground)
+            throws MediaException.CapacityExceeded {
         OpChecks.checkArray(4L * canvasWidth * canvasHeight);
         var backgroundAlpha = argbBackground >>> 24;
         var out = RgbaPicture.allocate(canvasWidth, canvasHeight, backgroundAlpha != 255 || rgba.hasAlpha());
@@ -129,7 +132,7 @@ final class Geometry {
      * @return the canvas
      */
     private static Rgba16Picture pad(Rgba16Picture rgba, int canvasWidth, int canvasHeight, int x, int y,
-                                     int argbBackground) {
+                                     int argbBackground) throws MediaException.CapacityExceeded {
         OpChecks.checkArray(4L * canvasWidth * canvasHeight);
         var backgroundAlpha = argbBackground >>> 24;
         var out = Rgba16Picture.allocate(canvasWidth, canvasHeight, backgroundAlpha != 255 || rgba.hasAlpha());
@@ -195,7 +198,8 @@ final class Geometry {
      * @param rgb the background as {@code 0xRRGGBB}
      * @return the opaque picture
      */
-    static Picture flatten(Picture picture, int rgb) {
+    static Picture flatten(Picture picture, int rgb) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var kernel = PixelKernel.INSTANCE;
         return switch (picture) {
             case RgbaPicture rgba -> {
@@ -226,7 +230,7 @@ final class Geometry {
      * @param rgb the background as {@code 0xRRGGBB}
      * @return the opaque picture
      */
-    private static Rgba16Picture flattenRgba16(Rgba16Picture rgba, int rgb) {
+    private static Rgba16Picture flattenRgba16(Rgba16Picture rgba, int rgb) throws MediaException.CapacityExceeded {
         var width = rgba.width();
         var height = rgba.height();
         OpChecks.checkArray(4L * width * height);
@@ -260,7 +264,8 @@ final class Geometry {
      * @param rgb the background as {@code 0xRRGGBB}
      * @return the opaque picture
      */
-    private static Yuv16Picture flattenYuv16(Yuv16Picture yuv, int rgb) {
+    private static Yuv16Picture flattenYuv16(Yuv16Picture yuv, int rgb) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported.Feature {
         var width = yuv.width();
         var height = yuv.height();
         var format = yuv.chromaFormat();
@@ -331,7 +336,7 @@ final class Geometry {
      * @param rgb the background as {@code 0xRRGGBB}
      * @return the opaque picture
      */
-    private static YuvPicture flattenYuv(YuvPicture yuv, int rgb) {
+    private static YuvPicture flattenYuv(YuvPicture yuv, int rgb) throws MediaException.Unsupported.Feature {
         var red = (rgb >>> 16) & 0xFF;
         var green = (rgb >>> 8) & 0xFF;
         var blue = rgb & 0xFF;

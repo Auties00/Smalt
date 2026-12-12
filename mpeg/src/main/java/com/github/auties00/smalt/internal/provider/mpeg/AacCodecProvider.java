@@ -10,6 +10,7 @@ import com.github.auties00.smalt.audio.aac.AacDecoder;
 import com.github.auties00.smalt.audio.aac.AacDecoderOptions;
 import com.github.auties00.smalt.audio.aac.AacEncoder;
 import com.github.auties00.smalt.audio.aac.AacEncoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.spi.AudioCodecProvider;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -54,7 +55,7 @@ public final class AacCodecProvider implements AudioCodecProvider {
     }
 
     @Override
-    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         return new AacDecoder(track, AacDecoderOptions.builder().limits(options.limits()).build());
     }
 

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.CueMerger;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;
 import com.github.auties00.smalt.subtitle.CaptionService;
@@ -144,7 +145,7 @@ final class SubtitleStage implements Stage {
      */
     SubtitleStage(Track source, Codec codec, boolean convert, CaptionService service, int outputId,
                   OutputMuxer output, long startMicros, long endMicros, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         this.source = source;
         this.copy = !convert && codec == source.codec();
         this.output = output;
@@ -181,7 +182,7 @@ final class SubtitleStage implements Stage {
     }
 
     @Override
-    public void accept(Packet packet) throws IOException, InterruptedException {
+    public void accept(Packet packet) throws IOException, MediaException, InterruptedException {
         if (!primed.isEmpty() && startsBeforeRange(packet)) {
             var key = PrimedPacket.of(packet);
             var count = primed.get(key);
@@ -213,7 +214,7 @@ final class SubtitleStage implements Stage {
      *
      * @param packet a packet of the input track
      */
-    void prime(Packet packet) throws IOException, InterruptedException {
+    void prime(Packet packet) throws IOException, MediaException, InterruptedException {
         primed.merge(PrimedPacket.of(packet), 1, Integer::sum);
         process(packet);
     }
@@ -233,7 +234,7 @@ final class SubtitleStage implements Stage {
      *
      * @param packet a packet of the input track
      */
-    private void process(Packet packet) throws IOException, InterruptedException {
+    private void process(Packet packet) throws IOException, MediaException, InterruptedException {
         if (done) {
             return;
         }
@@ -255,7 +256,8 @@ final class SubtitleStage implements Stage {
      *
      * @param packet a packet of the input track
      */
-    private void copyPacket(Packet packet) throws IOException, InterruptedException {
+    private void copyPacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var timeBase = source.timeBase();
         var time = time(packet);
         if (time == Packet.NO_TIMESTAMP) {
@@ -284,7 +286,8 @@ final class SubtitleStage implements Stage {
      *
      * @param cue the cue on the input timeline
      */
-    private void writeCue(SubtitleCue cue) throws IOException, InterruptedException {
+    private void writeCue(SubtitleCue cue) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var end = endMicros >= 0 ? Math.min(cue.endMicros(), endMicros) : cue.endMicros();
         if (end <= startMicros && cue.durationMicros() > 0 || endMicros >= 0 && cue.startMicros() >= endMicros) {
             return;
@@ -300,7 +303,7 @@ final class SubtitleStage implements Stage {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException, InterruptedException {
         if (decoder != null && !done) {
             for (var cue : decoder.flush(markup)) {
                 if (endMicros < 0 || cue.startMicros() < endMicros) {

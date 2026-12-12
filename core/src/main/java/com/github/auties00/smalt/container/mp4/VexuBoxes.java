@@ -108,7 +108,7 @@ final class VexuBoxes {
      *
      * @param eyes the payload
      */
-    private void parseEyes(BoxCursor eyes) {
+    private void parseEyes(BoxCursor eyes) throws MediaException.Malformed {
         while (eyes.hasBox()) {
             var box = eyes.nextBox();
             switch (box.type()) {
@@ -152,7 +152,7 @@ final class VexuBoxes {
      * @param type the type of the child
      * @return the payload, or {@code null} without such a child of version 0
      */
-    private static BoxCursor child(BoxCursor parent, int type) {
+    private static BoxCursor child(BoxCursor parent, int type) throws MediaException.Malformed {
         while (parent.hasBox()) {
             var box = parent.nextBox();
             if (box.type() == type && box.remaining() >= 4 && box.fullBoxHeader() >>> 24 == 0) {
@@ -169,7 +169,7 @@ final class VexuBoxes {
      * @param type {@link BoxTypes#PRJI} or {@link BoxTypes#PKIN}
      * @return the kind, or {@code 0} without one
      */
-    private static int kind(BoxCursor parent, int type) {
+    private static int kind(BoxCursor parent, int type) throws MediaException.Malformed {
         var box = child(parent, type);
         return box != null && box.remaining() >= 4 ? box.s32() : 0;
     }

@@ -54,7 +54,9 @@ final class HeifImageFile implements ImageFile {
      * @throws MediaException.Malformed if the boxes are corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    HeifImageFile(MediaSource source, MediaLimits limits, ImageFormat format) throws IOException, InterruptedException {
+    HeifImageFile(MediaSource source, MediaLimits limits, ImageFormat format) throws IOException,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         this.source = source;
         this.limits = limits;
         this.format = format;
@@ -72,7 +74,7 @@ final class HeifImageFile implements ImageFile {
      *
      * @return the superbox in a list, or an empty list when the file has none
      */
-    private List<JumbfBox> jumbf() throws IOException, InterruptedException {
+    private List<JumbfBox> jumbf() throws IOException, MediaException, InterruptedException {
         var size = source.size();
         var position = 0L;
         for (var count = 0; count < limits.maxEntries() && size - position >= 8; count++) {
@@ -98,7 +100,7 @@ final class HeifImageFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() throws IOException, InterruptedException {
+    public ImageMetadata metadata() throws IOException, MediaException, InterruptedException {
         var primary = file.hasMeta() ? file.primaryItem() : null;
         if (primary == null) {
             return new ImageMetadata(format, null, null, null, null, List.of(), Map.of(), jumbf());
@@ -126,7 +128,7 @@ final class HeifImageFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) throws IOException, InterruptedException {
+    public EditPlan plan(Resolved target) throws IOException, MediaException, InterruptedException {
         if ((target.iptc() instanceof ImageMetadataEdit.Change.Replace && target.iptcData() != null && !target.iptcData().isEmpty())
                 || (target.comments() instanceof ImageMetadataEdit.Change.Replace && !target.commentList().isEmpty())
                 || (target.text() instanceof ImageMetadataEdit.Change.Replace && !target.textEntries().isEmpty())) {

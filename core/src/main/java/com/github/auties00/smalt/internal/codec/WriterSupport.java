@@ -49,7 +49,8 @@ public final class WriterSupport {
      * @throws MediaException.Unsupported if no encoder is available for the codec
      */
     public static Codec codec(Optional<Codec> requested, OutputContainer container, List<Codec> defaults,
-                              Predicate<Codec> encodable, String kind) {
+                              Predicate<Codec> encodable, String kind)
+            throws MediaException.Unsupported.MissingProvider {
         if (requested.isPresent()) {
             var codec = requested.get();
             if (!container.supports(codec)) {
@@ -81,7 +82,8 @@ public final class WriterSupport {
      * @throws IllegalArgumentException if no codec was requested
      * @throws MediaException.Unsupported if no encoder is available for the codec
      */
-    public static Codec codec(Optional<Codec> requested, Predicate<Codec> encodable) {
+    public static Codec codec(Optional<Codec> requested, Predicate<Codec> encodable)
+            throws MediaException.Unsupported.MissingProvider {
         var codec = requested.orElseThrow(() -> new IllegalArgumentException("a writer over a muxer needs a codec"));
         if (!encodable.test(codec)) {
             throw Artifacts.missingProvider(codec, "encodable", Artifacts.encoderOf(codec));
@@ -96,7 +98,7 @@ public final class WriterSupport {
      * @param tags the tags, which need no support when empty
      * @throws MediaException.Unsupported if the tags are not empty and the muxer cannot store tags
      */
-    public static void requireTags(Muxer muxer, MediaTags tags) {
+    public static void requireTags(Muxer muxer, MediaTags tags) throws MediaException.Unsupported.Feature {
         if (!tags.isEmpty() && !muxer.supportsTags()) {
             throw new MediaException.Unsupported.Feature("tags", muxer.getClass().getSimpleName()
                     + " cannot store tags");
@@ -111,7 +113,8 @@ public final class WriterSupport {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static void writeTags(Muxer muxer, MediaTags tags) throws IOException, InterruptedException {
+    public static void writeTags(Muxer muxer, MediaTags tags) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         if (!tags.isEmpty()) {
             muxer.setTags(tags);
         }

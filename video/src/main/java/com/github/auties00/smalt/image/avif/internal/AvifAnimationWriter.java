@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.avif.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
@@ -149,7 +150,8 @@ public final class AvifAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void write(RgbaPicture picture, long durationMicros) {
+    public void write(RgbaPicture picture, long durationMicros) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded {
         Objects.requireNonNull(picture, "picture");
         if (done) {
             throw new IllegalStateException("the writer is finished");
@@ -247,7 +249,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
      *
      * @return the frame
      */
-    private AvifStillEncoder.Coded opaque() {
+    private AvifStillEncoder.Coded opaque() throws MediaException.LimitExceeded {
         if (opaque == null) {
             var depth = first.bitDepth();
             var plane = new short[width * height];
@@ -260,7 +262,8 @@ public final class AvifAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         if (done) {
             return;
         }
@@ -285,7 +288,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
      *
      * @return the file
      */
-    private byte[] build() {
+    private byte[] build() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var samples = new ByteWriter(4096);
         var colorSizes = new int[color.size()];
         for (var i = 0; i < color.size(); i++) {

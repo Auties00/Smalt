@@ -165,7 +165,8 @@ final class ApngAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if the APNG chunks before {@code IDAT} are invalid
      * @throws MediaException.LimitExceeded if the canvas or frame count exceeds the limits
      */
-    ApngAnimationReader(PngReader reader, MediaLimits limits, boolean highBitDepth) {
+    ApngAnimationReader(PngReader reader, MediaLimits limits, boolean highBitDepth) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var header = reader.header();
         this.reader = reader;
         this.width = header.width();
@@ -236,7 +237,7 @@ final class ApngAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws IOException, InterruptedException {
+    public AnimationFrame read() throws IOException, MediaException, InterruptedException {
         if (!advance()) {
             return null;
         }
@@ -251,7 +252,7 @@ final class ApngAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
-    private boolean advance() throws IOException, InterruptedException {
+    private boolean advance() throws IOException, MediaException, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (ended) {
                 return false;
@@ -274,7 +275,7 @@ final class ApngAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end
      */
-    private boolean renderNext() throws IOException, InterruptedException {
+    private boolean renderNext() throws IOException, MediaException, InterruptedException {
         if (!animated) {
             if (index == 1) {
                 return false;
@@ -356,7 +357,8 @@ final class ApngAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a chunk is misplaced, corrupt or out of sequence
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private ApngFrameControl nextFrameControl() throws IOException, InterruptedException {
+    private ApngFrameControl nextFrameControl() throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         while (reader.nextChunk()) {
             switch (reader.chunkType()) {
                 case PngChunks.FCTL -> {

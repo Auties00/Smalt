@@ -108,7 +108,7 @@ public final class Id3v2 {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static long skip(MediaSource source, long position, long end, Map<String, String> metadata)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         return read(source, position, end, metadata, null).end();
     }
 
@@ -127,7 +127,8 @@ public final class Id3v2 {
      * @see #read(MediaSource, long, long, Map, Annotations)
      */
     public static long skip(MediaSource source, long position, long end, Map<String, String> metadata,
-                            Annotations annotations) throws IOException, InterruptedException {
+                            Annotations annotations) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         return read(source, position, end, metadata, annotations).end();
     }
 
@@ -152,7 +153,8 @@ public final class Id3v2 {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Leading read(MediaSource source, long position, long end, Map<String, String> metadata,
-                               Annotations annotations) throws IOException, InterruptedException {
+                               Annotations annotations) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var header = new byte[Id3v2Tag.HEADER_SIZE];
         var seekTarget = -1L;
         for (var count = 0; count < MAX_CONSECUTIVE_TAGS && end - position >= Id3v2Tag.HEADER_SIZE; count++) {
@@ -186,7 +188,8 @@ public final class Id3v2 {
      * @return the parsed tag, or {@code null} when it was skipped
      */
     private static Id3v2Tag decode(MediaSource source, long position, long size, Map<String, String> metadata,
-                                   Annotations annotations) throws IOException, InterruptedException {
+                                   Annotations annotations) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var bodySize = size - Id3v2Tag.HEADER_SIZE;
         if (bodySize <= 0 || bodySize > (annotations != null ? MAX_PARSED_PICTURE_TAG : MAX_PARSED_TAG)) {
             return null;
@@ -207,7 +210,8 @@ public final class Id3v2 {
      * @param merge how the frames combine with those collected before
      * @return the parsed tag, or {@code null} when it was skipped
      */
-    static Id3v2Tag decode(byte[] bytes, Map<String, String> metadata, Annotations annotations, Merge merge) {
+    static Id3v2Tag decode(byte[] bytes, Map<String, String> metadata, Annotations annotations, Merge merge)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         Id3v2Tag tag;
         try {
             tag = Id3v2Tag.parse(bytes, MediaLimits.DEFAULT, annotations != null ? ALL_FRAMES : TEXT_FRAMES);

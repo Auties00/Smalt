@@ -95,7 +95,7 @@ public record ImageHeader(int width, int height, int orientation, int intrinsicW
      * @return the header
      * @throws MediaException.Malformed if the signature or a field is invalid
      */
-    public static ImageHeader read(JxlBitReader br) {
+    public static ImageHeader read(JxlBitReader br) throws MediaException.Malformed {
         if (br.readBits(16) != SIGNATURE) {
             throw new MediaException.Malformed("JPEG XL codestream signature mismatch");
         }
@@ -194,7 +194,7 @@ public record ImageHeader(int width, int height, int orientation, int intrinsicW
      * @param br the bitstream
      * @return {@code {width, height}}
      */
-    private static int[] readSize(JxlBitReader br) {
+    private static int[] readSize(JxlBitReader br) throws MediaException.Malformed {
         var div8 = br.readBool();
         int height;
         if (div8) {
@@ -220,7 +220,7 @@ public record ImageHeader(int width, int height, int orientation, int intrinsicW
      * @param br the bitstream
      * @return {@code {width, height}}
      */
-    private static int[] readPreviewSize(JxlBitReader br) {
+    private static int[] readPreviewSize(JxlBitReader br) throws MediaException.Malformed {
         var div8 = br.readBool();
         int height;
         if (div8) {
@@ -247,7 +247,7 @@ public record ImageHeader(int width, int height, int orientation, int intrinsicW
      * @param height the image height in pixels
      * @return the width
      */
-    private static int ratioWidth(int ratio, int height) {
+    private static int ratioWidth(int ratio, int height) throws MediaException.Malformed {
         var h = height & 0xFFFF_FFFFL;
         var w = switch (ratio) {
             case 1 -> h;
@@ -270,7 +270,7 @@ public record ImageHeader(int width, int height, int orientation, int intrinsicW
      * @param br the bitstream
      * @return the metadata
      */
-    private static ToneMapping readToneMapping(JxlBitReader br) {
+    private static ToneMapping readToneMapping(JxlBitReader br) throws MediaException.Malformed {
         if (br.readBool()) {
             return ToneMapping.DEFAULT;
         }
@@ -287,7 +287,7 @@ public record ImageHeader(int width, int height, int orientation, int intrinsicW
      * @param br the bitstream
      * @return the parameters
      */
-    private static OpsinInverse readOpsinInverse(JxlBitReader br) {
+    private static OpsinInverse readOpsinInverse(JxlBitReader br) throws MediaException.Malformed {
         if (br.readBool()) {
             return OpsinInverse.DEFAULT;
         }
@@ -305,7 +305,7 @@ public record ImageHeader(int width, int height, int orientation, int intrinsicW
      * @param count the number of values
      * @return the values
      */
-    private static float[] readF16Array(JxlBitReader br, int count) {
+    private static float[] readF16Array(JxlBitReader br, int count) throws MediaException.Malformed {
         var values = new float[count];
         for (var i = 0; i < count; i++) {
             values[i] = br.readF16();

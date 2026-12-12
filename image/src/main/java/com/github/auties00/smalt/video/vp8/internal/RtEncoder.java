@@ -1085,7 +1085,7 @@ public final class RtEncoder {
      * are fixed for the encoder's lifetime
      * @throws MediaException.LimitExceeded if a frame buffer exceeds the options' limits
      */
-    public RtEncoder(int width, int height, Vp8EncoderOptions options) {
+    public RtEncoder(int width, int height, Vp8EncoderOptions options) throws MediaException.LimitExceeded {
         this.width = width;
         this.height = height;
         this.mbCols = (width + 15) >> 4;
@@ -1300,7 +1300,8 @@ public final class RtEncoder {
      * @param forceKey whether the frame must be a key frame
      * @return the coded frame, or {@code null} when the frame was dropped
      */
-    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) {
+    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey)
+            throws MediaException.CapacityExceeded {
         loadSource(picture);
         updateFramerate(start, end);
         var forcedKey = forceKey || frameCount == 0
@@ -1499,7 +1500,7 @@ public final class RtEncoder {
      * @param forced whether the frame is a key frame the caller requested
      * @return the coded frame, or {@code null} when the frame was dropped
      */
-    private byte[] encodeFrame(boolean forced) {
+    private byte[] encodeFrame(boolean forced) throws MediaException.CapacityExceeded {
         copyToAlt = 0;
         if (keyFrame) {
             refFrameFlags = 0;
@@ -2476,7 +2477,7 @@ public final class RtEncoder {
      * borders. With more than one thread the other threads filter rows in a wavefront while the
      * calling thread packs.
      */
-    private void finishFrame() {
+    private void finishFrame() throws MediaException.CapacityExceeded {
         var updatesReference = refreshLast || refreshGolden || refreshAlt || copyToAlt != 0;
         var filter = filterLevel > 0 && (updatesReference || keepReconstruction);
         if (filter) {
@@ -2849,7 +2850,7 @@ public final class RtEncoder {
      * @param zbinOverQuant the zero-bin over-quantization, {@link #goodZbinOverQuant}
      * @return the size of the packed frame in bytes
      */
-    int codeGoodFrame(int q, int zbinOverQuant) {
+    int codeGoodFrame(int q, int zbinOverQuant) throws MediaException.CapacityExceeded {
         goodZbinOverQuant = zbinOverQuant;
         System.arraycopy(goodCoefProbs, 0, coefProbs, 0, 1056);
         System.arraycopy(goodYmodeProbs, 0, ymodeProbs, 0, 4);

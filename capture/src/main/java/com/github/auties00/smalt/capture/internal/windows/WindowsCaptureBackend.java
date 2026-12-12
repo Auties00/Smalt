@@ -51,7 +51,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * (the N editions of Windows without the Media Feature Pack).
      */
     @Override
-    public List<CaptureDevice.Camera> cameras() {
+    public List<CaptureDevice.Camera> cameras() throws CaptureException {
         if (!MediaFoundation.available()) {
             return List.of();
         }
@@ -71,7 +71,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @implNote This implementation reads the modes of the first camera only.
      */
     @Override
-    public Optional<CaptureDevice.Camera> defaultCamera() {
+    public Optional<CaptureDevice.Camera> defaultCamera() throws CaptureException {
         return findCamera(null);
     }
 
@@ -81,14 +81,14 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @implNote This implementation reads the modes of the matching camera only.
      */
     @Override
-    public Optional<CaptureDevice.Camera> camera(String id) {
+    public Optional<CaptureDevice.Camera> camera(String id) throws CaptureException {
         return findCamera(id);
     }
 
     /**
      * Finds a camera by its symbolic link, or the first one when {@code id} is {@code null}.
      */
-    private static Optional<CaptureDevice.Camera> findCamera(String id) {
+    private static Optional<CaptureDevice.Camera> findCamera(String id) throws CaptureException {
         if (!MediaFoundation.available()) {
             return Optional.empty();
         }
@@ -108,7 +108,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @implNote This implementation reads the symbolic links of the cameras without activating them.
      */
     @Override
-    public List<String> cameraIds() {
+    public List<String> cameraIds() throws CaptureException {
         if (!MediaFoundation.available()) {
             return List.of();
         }
@@ -123,7 +123,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public List<CaptureDevice.Window> windows() {
+    public List<CaptureDevice.Window> windows() throws CaptureException {
         if (!TopWindows.available()) {
             return List.of();
         }
@@ -131,7 +131,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public Optional<CaptureDevice.Window> window(String id) {
+    public Optional<CaptureDevice.Window> window(String id) throws CaptureException {
         if (!TopWindows.available()) {
             return Optional.empty();
         }
@@ -159,7 +159,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public List<CaptureDevice.Screen> screens() {
+    public List<CaptureDevice.Screen> screens() throws CaptureException {
         if (!Dxgi.available() && !Gdi.available()) {
             return List.of();
         }
@@ -175,7 +175,8 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException,
+            InterruptedException {
         return CameraSession.open(camera, mode);
     }
 
@@ -187,12 +188,14 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         return CameraSession.openCompressed(camera, mode);
     }
 
     @Override
-    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         return ScreenSession.open(screen, options);
     }
 
@@ -205,12 +208,14 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         return HdrScreenSession.open(screen, options, false);
     }
 
     @Override
-    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
+    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         if (!TopWindows.available() || !Gdi.available()) {
             throw new CaptureException.Unsupported("window capture", "the window functions of user32.dll are not available");
         }
@@ -226,7 +231,8 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * the frames, and this library bundles no native library to register.
      */
     @Override
-    public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate) {
+    public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate)
+            throws CaptureException.Unsupported {
         throw new CaptureException.Unsupported("virtual camera",
                 "Windows virtual cameras (MFCreateVirtualCamera) need a"
                 + " media source registered as a COM library that the Frame Server service loads; Smalt bundles no"

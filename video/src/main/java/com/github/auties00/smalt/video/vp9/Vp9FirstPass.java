@@ -56,7 +56,7 @@ public final class Vp9FirstPass {
         if (width < 1 || height < 1 || width > 16_384 || height > 16_384) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         this.width = width;
         this.height = height;
         this.pictures = new Vp9Pictures(options);

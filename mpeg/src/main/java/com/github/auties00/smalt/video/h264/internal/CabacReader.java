@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Decodes bins with the H.264 binary arithmetic decoding engine (ITU-T H.264 9.3.3.2).
  *
@@ -377,7 +379,8 @@ public final class CabacReader {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a level is out of
      * range
      */
-    public int residualBlock(int category, int maxCoeff, boolean field, int[] indices, int[] levels) {
+    public int residualBlock(int category, int maxCoeff, boolean field, int[] indices, int[] levels)
+            throws MediaException.Malformed {
         var count = significanceMap((field ? SIGNIFICANCE_FIELD : SIGNIFICANCE)[category], 0, maxCoeff - 1, indices);
         decodeLevels(LEVEL_CONTEXTS[category], count, levels);
         return count;
@@ -403,7 +406,8 @@ public final class CabacReader {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a level is out of
      * range
      */
-    public int residualBlock(int category, int startIdx, int endIdx, boolean field, int[] indices, int[] levels) {
+    public int residualBlock(int category, int startIdx, int endIdx, boolean field, int[] indices, int[] levels)
+            throws MediaException.Malformed {
         var count = significanceMap((field ? SIGNIFICANCE_FIELD : SIGNIFICANCE)[category], startIdx, endIdx, indices);
         decodeLevels(LEVEL_CONTEXTS[category], count, levels);
         return count;
@@ -502,7 +506,7 @@ public final class CabacReader {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a level is out of
      * range
      */
-    private void decodeLevels(int[] contexts, int count, int[] levels) {
+    private void decodeLevels(int[] contexts, int count, int[] levels) throws MediaException.Malformed {
         var st = states;
         var nwin = inverted;
         var b = bits;
@@ -604,7 +608,7 @@ public final class CabacReader {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the suffix is out of
      * range
      */
-    private int levelSuffix() {
+    private int levelSuffix() throws MediaException.Malformed {
         var nwin = inverted;
         var b = bits;
         long rng = range;

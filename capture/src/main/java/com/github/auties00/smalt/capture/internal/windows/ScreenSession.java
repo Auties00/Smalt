@@ -44,7 +44,8 @@ final class ScreenSession implements VideoCaptureSession {
      * leave out windows or ask for sound the system cannot honor
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    static VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         return open(screen, options, false);
     }
 
@@ -60,7 +61,8 @@ final class ScreenSession implements VideoCaptureSession {
      * leave out windows or ask for sound the system cannot honor
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ScreenSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean gdi) throws InterruptedException {
+    static ScreenSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean gdi)
+            throws CaptureException, InterruptedException {
         CaptureTask<ScreenGrabber, RuntimeException> primary = gdi || !Dxgi.available() ? null : () -> new DuplicationGrabber(screen.id(), false);
         return start(screen, MemorySegment.NULL, options, primary, () -> new GdiGrabber(screen.id(), null));
     }
@@ -77,7 +79,8 @@ final class ScreenSession implements VideoCaptureSession {
      * cannot capture the window's sound
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ScreenSession open(CaptureDevice.Window window, ScreenCaptureOptions options, boolean print) throws InterruptedException {
+    static ScreenSession open(CaptureDevice.Window window, ScreenCaptureOptions options, boolean print)
+            throws CaptureException, InterruptedException {
         var handle = TopWindows.handle(window.id());
         if (handle.equals(MemorySegment.NULL) || !TopWindows.exists(handle)) {
             throw new CaptureException.DeviceUnavailable("the window " + window.name() + " no longer exists");
@@ -94,7 +97,8 @@ final class ScreenSession implements VideoCaptureSession {
      * @param fallback opens the fallback grabber
      */
     private static ScreenSession start(CaptureDevice device, MemorySegment window, ScreenCaptureOptions options,
-                                       CaptureTask<ScreenGrabber, RuntimeException> primary, CaptureTask<ScreenGrabber, RuntimeException> fallback) throws InterruptedException {
+                                       CaptureTask<ScreenGrabber, RuntimeException> primary, CaptureTask<ScreenGrabber, RuntimeException> fallback)
+            throws CaptureException, InterruptedException {
         var color = YuvCoefficients.BT709_LIMITED.color();
         return new ScreenSession(device, ScreenCapture.start(device, window, options, primary, fallback,
                 ScreenGrabber::grab, (width, height) -> new FrameExchange(width, height, color)));
@@ -116,7 +120,7 @@ final class ScreenSession implements VideoCaptureSession {
     }
 
     @Override
-    public Frame read() throws InterruptedException {
+    public Frame read() throws CaptureException, InterruptedException {
         return capture.take();
     }
 

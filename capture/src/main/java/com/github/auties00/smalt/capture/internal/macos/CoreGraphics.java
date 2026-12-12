@@ -206,7 +206,7 @@ final class CoreGraphics {
      * @return their identifiers, the main display first
      * @throws CaptureException if CoreGraphics reports an error
      */
-    static int[] activeDisplays() {
+    static int[] activeDisplays() throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var count = arena.allocate(JAVA_INT);
             var error = (int) ACTIVE_DISPLAYS.invokeExact(0, MemorySegment.NULL, count);

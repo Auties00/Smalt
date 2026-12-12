@@ -89,7 +89,7 @@ final class PlatformThreads {
     /**
      * Runs work that returns nothing, like {@link #call(CaptureTask)}.
      */
-    static void run(Runnable work) {
+    static void run(Runnable work) throws CaptureException {
         Objects.requireNonNull(work, "work");
         call(() -> {
             work.run();

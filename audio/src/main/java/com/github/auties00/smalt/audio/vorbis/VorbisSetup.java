@@ -116,7 +116,8 @@ final class VorbisSetup {
      * @throws MediaException.Unsupported   if a header uses a reserved type
      * @throws MediaException.LimitExceeded if the stream exceeds the limits
      */
-    static VorbisSetup parse(byte[] config, AllocationBudget budget) {
+    static VorbisSetup parse(byte[] config, AllocationBudget budget)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var packets = splitXiphLacing(config);
         return parse(packets[0], packets[1], packets[2], budget);
     }
@@ -128,7 +129,7 @@ final class VorbisSetup {
      * @return the identification, comment and setup packets
      * @throws MediaException.Malformed if the lacing is invalid or does not hold three packets
      */
-    static byte[][] splitXiphLacing(byte[] config) {
+    static byte[][] splitXiphLacing(byte[] config) throws MediaException.Malformed {
         if (config.length == 0) {
             throw new MediaException.Malformed("empty Vorbis codec configuration");
         }
@@ -155,7 +156,8 @@ final class VorbisSetup {
      * @throws MediaException.Unsupported if a header uses a reserved type
      * @throws MediaException.LimitExceeded if the stream exceeds the limits
      */
-    static VorbisSetup parse(byte[] identification, byte[] comment, byte[] setup, AllocationBudget budget) {
+    static VorbisSetup parse(byte[] identification, byte[] comment, byte[] setup, AllocationBudget budget)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var reader = header(identification, 1, "identification");
         var version = reader.read(32);
         var channels = reader.read(8);
@@ -257,7 +259,8 @@ final class VorbisSetup {
      * @throws MediaException.Malformed if the mapping is invalid
      * @throws MediaException.Unsupported if the mapping type is reserved
      */
-    private static Mapping readMapping(BitReader reader, int channels, int floors, int residues) {
+    private static Mapping readMapping(BitReader reader, int channels, int floors, int residues)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed {
         var type = reader.read(16);
         if (type != 0) {
             throw new MediaException.Unsupported.Feature("vorbis mapping type " + type, "Vorbis mapping type " + type + " is reserved");
@@ -309,7 +312,7 @@ final class VorbisSetup {
      * @return a reader positioned after the {@code "vorbis"} signature
      * @throws MediaException.Malformed if the type or signature does not match
      */
-    private static BitReader header(byte[] packet, int type, String name) {
+    private static BitReader header(byte[] packet, int type, String name) throws MediaException.Malformed {
         if (packet.length < 7 || packet[0] != type || packet[1] != 'v' || packet[2] != 'o' || packet[3] != 'r'
                 || packet[4] != 'b' || packet[5] != 'i' || packet[6] != 's') {
             throw new MediaException.Malformed("invalid Vorbis " + name + " header");
@@ -323,7 +326,7 @@ final class VorbisSetup {
      * @param reader the header reader
      * @throws MediaException.Malformed if end-of-packet was reached
      */
-    static void checkNotTruncated(BitReader reader) {
+    static void checkNotTruncated(BitReader reader) throws MediaException.Malformed {
         if (reader.overrun()) {
             throw new MediaException.Malformed("truncated Vorbis header");
         }

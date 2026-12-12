@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal;
 
-import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 /**
  * Exposes the decoder's frame setup and in-loop filters to the AV1 encoder, so the encoder's
@@ -23,11 +24,17 @@ public final class EncoderBridge {
      * CDEF and restoration buffers, derives the loop filter levels, the dequantizers and, for
      * inter frames, the motion vector reference state.
      *
+     * <p>The buffers are sized for the encoder's own frame, whose size its constructor checked against its
+     * limits, so they are allocated under no limit of their own.
+     *
      * @param f the frame context with its headers, geometry, pictures and references set
-     * @param limits the allocation limits
      */
-    public static void initFrame(FrameContext f, MediaLimits limits) {
-        FrameDecoder.init(f, limits);
+    public static void initFrame(FrameContext f) {
+        try {
+            FrameDecoder.init(f, LimitChecks.UNLIMITED);
+        } catch (MediaException exception) {
+            throw new AssertionError("an encoder's own frame geometry sizes its buffers", exception);
+        }
     }
 
     /**

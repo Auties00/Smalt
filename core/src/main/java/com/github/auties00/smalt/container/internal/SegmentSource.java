@@ -164,7 +164,7 @@ public final class SegmentSource implements MediaSource {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SegmentSource(List<Part> parts, DataReferenceResolver resolver, MediaLimits limits) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         this.parts = List.copyOf(parts);
         this.resolver = Objects.requireNonNull(resolver, "resolver");
         this.limits = Objects.requireNonNull(limits, "limits");
@@ -186,7 +186,7 @@ public final class SegmentSource implements MediaSource {
      * @param index the index of the part to measure
      * @return the size, after decryption
      */
-    private long sizeOf(int index) throws IOException, InterruptedException {
+    private long sizeOf(int index) throws IOException, MediaException, InterruptedException {
         var part = parts.get(index);
         var file = file(index);
         var fileSize = file.size();
@@ -222,7 +222,7 @@ public final class SegmentSource implements MediaSource {
      * @throws MediaException.LimitExceeded if a file of unknown length exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private synchronized MediaSource file(int index) throws IOException, InterruptedException {
+    private synchronized MediaSource file(int index) throws IOException, MediaException, InterruptedException {
         if (locations[index] != null) {
             return file(locations[index]);
         }
@@ -260,7 +260,7 @@ public final class SegmentSource implements MediaSource {
      * @throws MediaException.LimitExceeded if a file of unknown length exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private synchronized MediaSource file(String uri) throws IOException, InterruptedException {
+    private synchronized MediaSource file(String uri) throws IOException, MediaException, InterruptedException {
         if (closed) {
             throw new IllegalStateException("the segment source is closed");
         }
@@ -297,7 +297,7 @@ public final class SegmentSource implements MediaSource {
 
     @Override
     public synchronized int read(long position, byte[] buffer, int offset, int length) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("position " + position);
@@ -337,7 +337,7 @@ public final class SegmentSource implements MediaSource {
      * @param index the index of the part
      * @return the plaintext
      */
-    private byte[] decrypt(int index) throws IOException, InterruptedException {
+    private byte[] decrypt(int index) throws IOException, MediaException, InterruptedException {
         if (decryptedPart == index) {
             return decrypted;
         }
@@ -364,7 +364,8 @@ public final class SegmentSource implements MediaSource {
      * @return the plaintext
      * @throws MediaException.Malformed if the padding is invalid
      */
-    private static byte[] cipher(byte[] key, byte[] iv, boolean padded, byte[] data, int offset, int length) {
+    private static byte[] cipher(byte[] key, byte[] iv, boolean padded, byte[] data, int offset, int length)
+            throws MediaException.Malformed {
         try {
             var cipher = Cipher.getInstance(padded ? "AES/CBC/PKCS5Padding" : "AES/CBC/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));

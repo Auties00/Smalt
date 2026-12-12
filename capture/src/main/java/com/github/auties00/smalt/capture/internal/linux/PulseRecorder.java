@@ -248,7 +248,8 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * @throws CaptureException.Unsupported if no server answers or the library lacks the stream API
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openVoice(AudioDevice.Input device, String source, int rate, int channels, AudioStreamOptions options) throws InterruptedException {
+    static AudioCaptureSession openVoice(AudioDevice.Input device, String source, int rate, int channels, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return start(new PulseRecorder(device, options, source, rate, channels, -1, false));
     }
 
@@ -264,14 +265,15 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * @throws CaptureException.Unsupported if no server answers or the library lacks the stream API
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openProcesses(AudioDevice.Output device, long processId, boolean includeTree, AudioStreamOptions options) throws InterruptedException {
+    static AudioCaptureSession openProcesses(AudioDevice.Output device, long processId, boolean includeTree, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         return start(new PulseRecorder(device, options, null, 0, 0, processId, includeTree));
     }
 
     /**
      * Starts the thread and waits until the recording is open.
      */
-    private static AudioCaptureSession start(PulseRecorder recorder) throws InterruptedException {
+    private static AudioCaptureSession start(PulseRecorder recorder) throws CaptureException, InterruptedException {
         if (!Pulse.available() || !Pulse.streamsAvailable()) {
             throw new CaptureException.Unsupported("pulseaudio", "this capture needs libpulse.so.0 with its asynchronous stream API");
         }
@@ -323,7 +325,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     /**
      * Connects, resolves the geometry, creates the session and, for a voice capture, its stream.
      */
-    private void open() {
+    private void open() throws CaptureException {
         var connection = PulseServer.connect();
         if (connection == null) {
             throw new CaptureException.Unsupported("pulseaudio", "this capture needs a PulseAudio or PipeWire sound server, and none answers");
@@ -369,7 +371,8 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * @return the stream
      * @throws CaptureException if the server refuses the stream
      */
-    private Source connect(Map<String, String> properties, int sinkInput, int sink, String target) {
+    private Source connect(Map<String, String> properties, int sinkInput, int sink, String target)
+            throws CaptureException {
         var mainloop = server.mainloop();
         var stream = Pulse.streamNew(server.context(), sinkInput < 0 ? "capture" : "loopback", plan.sampleRate(), plan.channels(), properties);
         if (stream.equals(MemorySegment.NULL)) {
@@ -410,7 +413,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     /**
      * Records until the session stops.
      */
-    private void record() {
+    private void record() throws CaptureException {
         var mainloop = server.mainloop();
         var frameBytes = (long) plan.channels() * AudioSampleFormat.FLOAT32.bytes();
         var stallNanos = Math.max(MIN_STALL_NANOS, 4 * plan.nanos(plan.periodFrames()));
@@ -446,7 +449,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * Records the sink inputs that belong to the loopback and stops recording the others; called
      * without the loop's lock.
      */
-    private void follow() {
+    private void follow() throws CaptureException.DeviceFailure {
         var inputs = server.sinkInputs();
         var monitors = server.sinkMonitors();
         if (inputs == null || monitors == null) {
@@ -519,7 +522,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * Moves every readable fragment of every stream into the stream's queue; called with the loop's
      * lock held.
      */
-    private void drain(MemorySegment data, MemorySegment size, long frameBytes) {
+    private void drain(MemorySegment data, MemorySegment size, long frameBytes) throws CaptureException {
         var channels = plan.channels();
         for (var entry : sources.entrySet()) {
             var source = entry.getValue();

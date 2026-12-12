@@ -496,7 +496,7 @@ final class MatroskaTimeline implements AutoCloseable {
          * @param fileName the file name the referencing segment records, or empty
          * @return the segment, or {@code null} when it cannot be opened
          */
-        private Segment segment(String uuid, String fileName) throws IOException, InterruptedException {
+        private Segment segment(String uuid, String fileName) throws IOException, MediaException, InterruptedException {
             if (byUuid.containsKey(uuid)) {
                 return byUuid.get(uuid);
             }
@@ -518,7 +518,7 @@ final class MatroskaTimeline implements AutoCloseable {
          * @param uuid the identifier of the segment before it, as hexadecimal digits
          * @return the segment, or {@code null} when it cannot be opened
          */
-        private Segment next(String uuid) throws IOException, InterruptedException {
+        private Segment next(String uuid) throws IOException, MediaException, InterruptedException {
             var segment = open(new DataReference(DataReference.Kind.MATROSKA_NEXT_SEGMENT, uuid, ""));
             if (segment == null) {
                 return null;
@@ -539,7 +539,7 @@ final class MatroskaTimeline implements AutoCloseable {
          * @return the segment, or {@code null} when the resolver does not supply it, too many segments are open, or
          * it is not a usable Matroska file
          */
-        private Segment open(DataReference reference) throws IOException, InterruptedException {
+        private Segment open(DataReference reference) throws IOException, MediaException, InterruptedException {
             if (segments.size() >= MAX_SEGMENTS) {
                 return null;
             }
@@ -611,7 +611,8 @@ final class MatroskaTimeline implements AutoCloseable {
          * @return the visible chapters
          */
         private List<Chapter> expand(List<MatroskaTags.AtomEntry> atoms, Segment edition, Segment inherited,
-                                     Set<String> links, int depth) throws IOException, InterruptedException {
+                                     Set<String> links, int depth) throws IOException, MediaException,
+                InterruptedException {
             var chapters = new ArrayList<Chapter>();
             for (var atom : atoms) {
                 if (++visits > MAX_VISITS || parts.size() >= MAX_PARTS) {
@@ -660,7 +661,7 @@ final class MatroskaTimeline implements AutoCloseable {
          * @param depth the number of linked editions being expanded
          */
         private void linkedEdition(Segment segment, long editionUid, Set<String> links, int depth) throws IOException,
-                InterruptedException {
+                MediaException, InterruptedException {
             var key = segment.uuid + "/" + Long.toUnsignedString(editionUid);
             if (depth >= MAX_LINK_DEPTH || links.contains(key)) {
                 return;
@@ -690,7 +691,7 @@ final class MatroskaTimeline implements AutoCloseable {
          *
          * @return {@code true} when the chain holds another segment
          */
-        private boolean chain() throws IOException, InterruptedException {
+        private boolean chain() throws IOException, MediaException, InterruptedException {
             var own = own();
             if (own.uuid == null || own.demuxer.prevUuid() == null && own.demuxer.nextUuid() == null) {
                 return false;
@@ -747,7 +748,8 @@ final class MatroskaTimeline implements AutoCloseable {
          * @return the time in nanoseconds, {@link Long#MIN_VALUE} when the segment has no video track that feeds the
          * timeline, or {@link Long#MAX_VALUE} when none of its first {@value #MAX_KEY_SEARCH} frames is a key frame
          */
-        private static long firstKey(Segment segment) throws IOException, InterruptedException {
+        private static long firstKey(Segment segment) throws IOException, MediaException.Malformed,
+                MediaException.LimitExceeded, MediaException.MissingKey, InterruptedException {
             Track video = null;
             for (var track : segment.demuxer.rawTracks()) {
                 if (track instanceof VideoTrack && segment.trackMap.containsKey(track.id())) {
@@ -785,7 +787,7 @@ final class MatroskaTimeline implements AutoCloseable {
      * and the segment is not hard-linked to another the resolver supplies, or none of the ordered chapters can be
      * played
      */
-    static MatroskaTimeline build(MatroskaDemuxer main, DemuxerOptions options) throws IOException,
+    static MatroskaTimeline build(MatroskaDemuxer main, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
         var entries = main.editionEntries();
         var visible = new ArrayList<MatroskaTags.EditionEntry>();
@@ -907,7 +909,8 @@ final class MatroskaTimeline implements AutoCloseable {
      * segments, or {@link MediaLimits#maxBytes()} bytes when that is more, since the start or the last seek
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Packet read() throws IOException, InterruptedException {
+    Packet read() throws IOException, MediaException.LimitExceeded, MediaException.Malformed, MediaException.MissingKey,
+            InterruptedException {
         if (filter == null) {
             return next();
         }
@@ -934,7 +937,8 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @return the packet, or {@code null} after the last part
      */
-    private Packet next() throws IOException, InterruptedException {
+    private Packet next() throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
+            MediaException.MissingKey, InterruptedException {
         while (true) {
             var ready = out.poll();
             if (ready != null) {
@@ -975,7 +979,8 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @param micros the time on the timeline, in microseconds
      */
-    void seek(long micros) throws IOException, InterruptedException {
+    void seek(long micros) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var target = micros <= Long.MIN_VALUE / 1000 ? Long.MIN_VALUE : micros >= Long.MAX_VALUE / 1000
                 ? Long.MAX_VALUE : micros * 1000;
         if (target < parts.getFirst().offsetNanos()) {
@@ -1042,7 +1047,8 @@ final class MatroskaTimeline implements AutoCloseable {
      * @param index the index of the part
      * @return {@code false} when there is no such part
      */
-    private boolean startPart(int index) throws IOException, InterruptedException {
+    private boolean startPart(int index) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         if (index >= parts.size()) {
             return false;
         }

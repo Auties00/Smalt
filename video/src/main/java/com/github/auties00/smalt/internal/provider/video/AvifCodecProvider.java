@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.video;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -46,12 +47,12 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
+    public ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return AvifDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return AvifDecoder.decode(source, options);
     }
@@ -63,13 +64,13 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Optional.of(AvifDecoder.openAnimation(source, options));
     }
 
     @Override
     public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Optional.of(AvifDecoder.openPages(source, options));
     }
 
@@ -80,7 +81,7 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var page = page(picture, options);
         AvifEncoder.encode(page.picture(), page.options(), sink);
     }
@@ -103,7 +104,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
      * @param options the generic options
      * @return the page that encodes the picture
      */
-    private static AvifStillEncoder.Page page(Picture picture, ImageEncoderOptions options) {
+    private static AvifStillEncoder.Page page(Picture picture, ImageEncoderOptions options)
+            throws MediaException {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = prepared.picture();
         if (options.isLossless()) {
@@ -123,7 +125,7 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) {
+                                               MediaSink sink) throws MediaException {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = metadata(settings(options).toBuilder().loopCount(options.loopCount()), options);
         if (color.profile() != null) {
@@ -141,7 +143,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
      * @return {@code builder}
      */
     private static AvifEncoderOptions.Builder metadata(AvifEncoderOptions.Builder builder,
-                                                       ImageEncoderOptions options) {
+                                                       ImageEncoderOptions options)
+            throws MediaException.Unsupported.Feature {
         builder.orientation(EncodeMetadata.displayOrientation(options));
         EncodeMetadata.exif(options).ifPresent(builder::exif);
         EncodeMetadata.xmp(options).ifPresent(builder::xmp);

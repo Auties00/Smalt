@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -73,7 +74,7 @@ final class HighDepth {
      * @param picture the picture to reduce
      * @return a new 8-bit picture
      */
-    static RgbaPicture toEightBit(Rgba16Picture picture) {
+    static RgbaPicture toEightBit(Rgba16Picture picture) throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         OpChecks.checkArray(4L * width * height);
@@ -101,7 +102,7 @@ final class HighDepth {
      * @param picture the picture to widen
      * @return a new 16-bit picture
      */
-    static Rgba16Picture toSixteenBit(RgbaPicture picture) {
+    static Rgba16Picture toSixteenBit(RgbaPicture picture) throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         OpChecks.checkArray(4L * width * height);
@@ -126,7 +127,7 @@ final class HighDepth {
      * @param bitDepth the target depth, 8 to 16
      * @return a new picture
      */
-    static Yuv16Picture toBitDepth(YuvPicture picture, int bitDepth) {
+    static Yuv16Picture toBitDepth(YuvPicture picture, int bitDepth) throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var format = picture.chromaFormat();
@@ -161,7 +162,7 @@ final class HighDepth {
      * @param bitDepth the target depth, 8 to 16
      * @return a new picture
      */
-    static Yuv16Picture toBitDepth(Yuv16Picture picture, int bitDepth) {
+    static Yuv16Picture toBitDepth(Yuv16Picture picture, int bitDepth) throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var format = picture.chromaFormat();
@@ -300,7 +301,8 @@ final class HighDepth {
      * @param height the rectangle's height
      * @return the cropped picture
      */
-    static Yuv16Picture crop(Yuv16Picture picture, int x, int y, int width, int height) {
+    static Yuv16Picture crop(Yuv16Picture picture, int x, int y, int width, int height)
+            throws MediaException.CapacityExceeded {
         OpChecks.checkArray((long) width * height);
         var format = picture.chromaFormat();
         var out = Yuv16Picture.allocate(width, height, format, picture.bitDepth(), picture.hasAlpha(), picture.color());
@@ -329,7 +331,8 @@ final class HighDepth {
      * @param height the rectangle's height
      * @return the cropped picture
      */
-    static Rgba16Picture crop(Rgba16Picture picture, int x, int y, int width, int height) {
+    static Rgba16Picture crop(Rgba16Picture picture, int x, int y, int width, int height)
+            throws MediaException.CapacityExceeded {
         OpChecks.checkArray(4L * width * height);
         var out = Rgba16Picture.allocate(width, height, picture.hasAlpha());
         Planes.copy(picture.pixels(), y * picture.stride() + 4 * x, picture.stride(), out.pixels(), 0, out.stride(),
@@ -345,7 +348,7 @@ final class HighDepth {
      * @param orientation the transform
      * @return the transformed picture
      */
-    static Yuv16Picture orient(Yuv16Picture picture, Orientation orientation) {
+    static Yuv16Picture orient(Yuv16Picture picture, Orientation orientation) throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var swap = orientation.swapsDimensions();
@@ -378,7 +381,7 @@ final class HighDepth {
      * @param orientation the transform
      * @return the transformed picture
      */
-    static Rgba16Picture orient(Rgba16Picture picture, Orientation orientation) {
+    static Rgba16Picture orient(Rgba16Picture picture, Orientation orientation) throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var swap = orientation.swapsDimensions();

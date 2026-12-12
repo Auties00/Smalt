@@ -121,9 +121,11 @@ public final class YuvConverter {
      * @param picture the picture to convert
      * @return {@code picture} itself if it already has the layout and color description, otherwise
      * a picture this converter owns, valid until the next call
+     * @throws MediaException.Unsupported if the picture holds ink separations, which convert to RGB only through a
+     * color profile, or is a Y'CbCr picture whose matrix coefficients have no fixed-point form
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public YuvPicture convert(Picture picture) throws MediaException.CapacityExceeded {
+    public YuvPicture convert(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return ImageOps.toYuv(picture, chromaFormat, color, downsampling, buffers);
     }
 

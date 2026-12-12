@@ -96,7 +96,7 @@ public final class AvifEncoder {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
+            LimitChecks.checkPictureLimits(options.limits(), picture.width(), picture.height());
             return AvifStillEncoder.encode(picture, options);
         }
     }
@@ -146,9 +146,9 @@ public final class AvifEncoder {
         Objects.requireNonNull(auxiliaryImages, "auxiliaryImages");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
+            LimitChecks.checkPictureLimits(options.limits(), picture.width(), picture.height());
             for (var auxiliary : auxiliaryImages) {
-                LimitChecks.checkPicture(options.limits(), auxiliary.picture().width(), auxiliary.picture().height());
+                LimitChecks.checkPictureLimits(options.limits(), auxiliary.picture().width(), auxiliary.picture().height());
             }
             return AvifStillEncoder.encode(List.of(new AvifStillEncoder.Page(picture, options, auxiliaryImages)),
                     null, null);
@@ -284,8 +284,8 @@ public final class AvifEncoder {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(gainMapOptions, "gainMapOptions");
         try (var _ = ParallelBands.operation()) {
-            LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
-            LimitChecks.checkPicture(gainMapOptions.limits(), gainMap.image().width(), gainMap.image().height());
+            LimitChecks.checkPictureLimits(options.limits(), picture.width(), picture.height());
+            LimitChecks.checkPictureLimits(gainMapOptions.limits(), gainMap.image().width(), gainMap.image().height());
             return AvifStillEncoder.encode(picture, options, gainMap, gainMapOptions);
         }
     }
@@ -342,7 +342,7 @@ public final class AvifEncoder {
         if (width < 1 || height < 1) {
             throw new IllegalArgumentException("invalid canvas size " + width + "x" + height);
         }
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         return new AvifAnimationWriter(width, height, options, sink);
     }
 }

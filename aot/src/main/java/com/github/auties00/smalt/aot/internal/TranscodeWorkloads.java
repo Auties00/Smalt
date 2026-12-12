@@ -27,6 +27,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
 import com.github.auties00.smalt.container.mp4.RemuxOptions;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -138,7 +139,7 @@ final class TranscodeWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload transcode() throws IOException, InterruptedException {
+    private static TrainingWorkload transcode() throws IOException, MediaException, InterruptedException {
         var source = SyntheticFiles.mp4(640, 360, 3);
         var outputs = List.of(
                 TranscodeOptions.of(OutputContainer.WEBM),
@@ -165,7 +166,7 @@ final class TranscodeWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload videoProcessing() throws IOException, InterruptedException {
+    private static TrainingWorkload videoProcessing() throws IOException, MediaException, InterruptedException {
         var source = SyntheticFiles.mp4(320, 180, 2);
         var hdr = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ);
@@ -207,7 +208,7 @@ final class TranscodeWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload containers() throws IOException, InterruptedException {
+    private static TrainingWorkload containers() throws IOException, MediaException, InterruptedException {
         var source = SyntheticFiles.mp4(320, 180, 2);
         var tracks = new ArrayList<Track>();
         var packets = new ArrayList<Packet>();
@@ -356,7 +357,7 @@ final class TranscodeWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload imageDeep() {
+    private static TrainingWorkload imageDeep() throws MediaException {
         var yuv = SyntheticVideo.natural(640, 360, 1).getFirst();
         var rgba = SyntheticImages.rgba(yuv, true);
         var deep = ImageOps.toSixteenBit(rgba);
@@ -447,7 +448,7 @@ final class TranscodeWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload colorManagement() {
+    private static TrainingWorkload colorManagement() throws MediaException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(640, 360, 1).getFirst(), false);
         var deep = SyntheticImages.deep(picture);
         var toSrgb = ColorTransform.create(ColorProfile.displayP3(), ColorProfile.srgb());

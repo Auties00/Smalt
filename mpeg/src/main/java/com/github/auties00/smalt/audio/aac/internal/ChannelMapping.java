@@ -108,7 +108,8 @@ public final class ChannelMapping {
      * @param limits the resource limits
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      */
-    private ChannelMapping(int[] slotTypes, int[] slotTags, Speaker[] speakers, MediaLimits limits) {
+    private ChannelMapping(int[] slotTypes, int[] slotTags, Speaker[] speakers, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         LimitChecks.checkChannels(limits, speakers.length);
         this.slotTypes = slotTypes;
         this.slotTags = slotTags;
@@ -142,7 +143,8 @@ public final class ChannelMapping {
      * @param limits the resource limits
      * @return the mapping
      */
-    public static ChannelMapping ofConfiguration(int configuration, MediaLimits limits) {
+    public static ChannelMapping ofConfiguration(int configuration, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var types = CONFIGURATION_ELEMENTS[configuration];
         var tags = new int[types.length];
         Arrays.fill(tags, -1);
@@ -169,7 +171,8 @@ public final class ChannelMapping {
      * @return the mapping
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      */
-    public static ChannelMapping ofProgram(ProgramConfig config, MediaLimits limits) {
+    public static ChannelMapping ofProgram(ProgramConfig config, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         LimitChecks.checkChannels(limits, config.channels());
         var types = new ArrayList<Integer>();
         var tags = new ArrayList<Integer>();
@@ -351,7 +354,8 @@ public final class ChannelMapping {
      * @return the mapping
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      */
-    public static ChannelMapping infer(int[] types, MediaLimits limits) {
+    public static ChannelMapping infer(int[] types, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         for (var configuration : new int[]{1, 2, 3, 4, 5, 6, 12, 11, 14}) {
             if (Arrays.equals(CONFIGURATION_ELEMENTS[configuration], types)) {
                 return ofConfiguration(configuration, limits);

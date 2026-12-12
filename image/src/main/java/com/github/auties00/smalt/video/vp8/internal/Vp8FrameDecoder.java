@@ -684,7 +684,8 @@ public final class Vp8FrameDecoder {
      * @throws MediaException.LimitExceeded if the frame exceeds {@code limits}
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
-                                            boolean parallel) {
+                                            boolean parallel) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         return decodeKeyFrame(data, offset, length, limits, parallel, Integer.MAX_VALUE);
     }
 
@@ -709,7 +710,8 @@ public final class Vp8FrameDecoder {
      * @throws MediaException.LimitExceeded if the rows exceed {@code limits}
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
-                                            boolean parallel, int rows) {
+                                            boolean parallel, int rows) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         return decodeKeyFrame(data, offset, length, limits, parallel, rows, true);
     }
 
@@ -733,7 +735,8 @@ public final class Vp8FrameDecoder {
      * @throws MediaException.LimitExceeded if the rows exceed {@code limits}
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
-                                            boolean parallel, int rows, boolean loopFilter) {
+                                            boolean parallel, int rows, boolean loopFilter)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (length == 0) {
             throw new MediaException.Malformed("empty vp8 frame");
         }
@@ -808,7 +811,8 @@ public final class Vp8FrameDecoder {
      *                                      without valid references
      * @throws MediaException.LimitExceeded if a key frame's size exceeds the limits
      */
-    public void decode(byte[] data, int offset, int length) {
+    public void decode(byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         Objects.checkFromIndexSize(offset, length, data.length);
         ParallelBands.checkpoint();
         showFrame = false;
@@ -835,7 +839,7 @@ public final class Vp8FrameDecoder {
      *
      * @param show whether the frame is displayed
      */
-    private void beginOutput(boolean show) {
+    private void beginOutput(boolean show) throws MediaException.Malformed, MediaException.LimitExceeded {
         output = null;
         if (!outputRequested || !show || keyFramesOnly) {
             return;
@@ -931,7 +935,7 @@ public final class Vp8FrameDecoder {
      * @return the picture holding the frame, in limited-range BT.601
      * @throws IllegalStateException if no frame has been decoded
      */
-    public YuvPicture copyPicture(YuvPicture reuse) {
+    public YuvPicture copyPicture(YuvPicture reuse) throws MediaException.Malformed, MediaException.LimitExceeded {
         var frame = buffers[refIndex[0]];
         if (frame == null || width == 0) {
             throw new IllegalStateException("no decoded frame");
@@ -959,7 +963,8 @@ public final class Vp8FrameDecoder {
      * @param length the frame size in bytes
      * @return the index of the buffer holding the reconstructed frame
      */
-    private int decodeFrame(byte[] data, int offset, int length) {
+    private int decodeFrame(byte[] data, int offset, int length)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (length < 3) {
             throw new MediaException.Malformed("vp8 frame tag truncated");
         }
@@ -1036,7 +1041,7 @@ public final class Vp8FrameDecoder {
      * @param w the new width
      * @param h the new height
      */
-    private void resize(int w, int h) {
+    private void resize(int w, int h) throws MediaException.Malformed, MediaException.LimitExceeded {
         var cols = (w + 15) >> 4;
         var rows = (h + 15) >> 4;
         if (cols == mbCols && rows == mbRows && buffers[0] != null) {
@@ -1210,7 +1215,7 @@ public final class Vp8FrameDecoder {
      * @param partitionPos the index of the first byte after the first partition
      * @param end          the index one past the frame's last byte
      */
-    private void parseHeader(BoolDecoder br, byte[] data, int partitionPos, int end) {
+    private void parseHeader(BoolDecoder br, byte[] data, int partitionPos, int end) throws MediaException.Malformed {
         if (keyFrame) {
             System.arraycopy(Vp8Tables.MV_PROBS_DEFAULT, 0, mvProbs, 0, 38);
             System.arraycopy(Vp8Tables.YMODE_PROBS_DEFAULT, 0, ymodeProbs, 0, 4);
@@ -1366,7 +1371,7 @@ public final class Vp8FrameDecoder {
      * @param start the index of the first byte after the first partition
      * @param end   the index one past the frame's last byte
      */
-    private void setupPartitions(BoolDecoder br, byte[] data, int start, int end) {
+    private void setupPartitions(BoolDecoder br, byte[] data, int start, int end) throws MediaException.Malformed {
         var count = 1 << br.readLiteral(2);
         numPartitions = count;
         var sizesLength = 3 * (count - 1);
@@ -1490,7 +1495,7 @@ public final class Vp8FrameDecoder {
      *
      * @param frame the frame being decoded
      */
-    private void decodeMacroblocks(FrameBuffer frame) {
+    private void decodeMacroblocks(FrameBuffer frame) throws MediaException.Malformed {
         var filtering = loopFilter && filterLevel != 0;
         if (filtering) {
             setupFilterLevels();
@@ -1537,7 +1542,7 @@ public final class Vp8FrameDecoder {
      * @param row   the macroblock row
      * @throws MediaException.Malformed if a partition ends before the row does
      */
-    private void decodeRow(FrameBuffer frame, BoolDecoder br, int row) {
+    private void decodeRow(FrameBuffer frame, BoolDecoder br, int row) throws MediaException.Malformed {
         var tokens = partitions[row & (numPartitions - 1)];
         Arrays.fill(leftContext, (byte) 0);
         frame.setupIntraLeftBorder(row);
@@ -1568,7 +1573,7 @@ public final class Vp8FrameDecoder {
      * @param tokens the row's token partition decoder
      * @throws MediaException.Malformed if either partition of a WebP image is overrun
      */
-    private void checkRowEnd(BoolDecoder br, BoolDecoder tokens) {
+    private void checkRowEnd(BoolDecoder br, BoolDecoder tokens) throws MediaException.Malformed {
         if (!keyFramesOnly) {
             return;
         }

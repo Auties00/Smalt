@@ -428,7 +428,7 @@ public final class H264Sps implements Cloneable {
      * @throws MediaException.Malformed if a field is out of its range or the payload is
      * truncated
      */
-    public static H264Sps parse(byte[] rbsp, int offset, int length) {
+    public static H264Sps parse(byte[] rbsp, int offset, int length) throws MediaException.Malformed {
         return parse(rbsp, offset, length, false);
     }
 
@@ -445,7 +445,7 @@ public final class H264Sps implements Cloneable {
      * @throws MediaException.Malformed if a field is out of its range or the payload is
      * truncated
      */
-    public static H264Sps parseSubset(byte[] rbsp, int offset, int length) {
+    public static H264Sps parseSubset(byte[] rbsp, int offset, int length) throws MediaException.Malformed {
         return parse(rbsp, offset, length, true);
     }
 
@@ -460,7 +460,7 @@ public final class H264Sps implements Cloneable {
      * @throws MediaException.Malformed if a field is out of its range or the payload is
      * truncated
      */
-    private static H264Sps parse(byte[] rbsp, int offset, int length, boolean subset) {
+    private static H264Sps parse(byte[] rbsp, int offset, int length, boolean subset) throws MediaException.Malformed {
         var reader = new H264BitReader();
         reader.init(rbsp, offset, length);
         var sps = new H264Sps();
@@ -630,7 +630,7 @@ public final class H264Sps implements Cloneable {
      * @param reader the reader positioned at the start of {@code vui_parameters()}
      * @param sps the set being filled
      */
-    private static void parseVui(H264BitReader reader, H264Sps sps) {
+    private static void parseVui(H264BitReader reader, H264Sps sps) throws MediaException.Malformed {
         if (reader.readFlag()) {
             var aspectRatioIdc = reader.readBits(8);
             if (aspectRatioIdc == 255) {
@@ -701,7 +701,7 @@ public final class H264Sps implements Cloneable {
      * @param reader the reader positioned at the start of the structure
      * @param sps the set being filled
      */
-    private static void parseHrd(H264BitReader reader, H264Sps sps) {
+    private static void parseHrd(H264BitReader reader, H264Sps sps) throws MediaException.Malformed {
         var count = reader.readUe() + 1;
         if (count > 32) {
             throw new MediaException.Malformed("cpb_cnt_minus1 out of range");

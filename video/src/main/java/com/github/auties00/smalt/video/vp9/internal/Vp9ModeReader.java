@@ -106,7 +106,7 @@ final class Vp9ModeReader {
      * @param yMis the number of the block's unit rows inside the frame
      * @throws MediaException.Malformed if the block's modes are invalid
      */
-    void read(int miRow, int miCol, int xMis, int yMis) {
+    void read(int miRow, int miCol, int xMis, int yMis) throws MediaException.Malformed {
         var mi = td.mi;
         if (fd.intraOnlyFrame()) {
             readIntraFrameModeInfo(mi, miRow, miCol, xMis, yMis);
@@ -364,7 +364,8 @@ final class Vp9ModeReader {
      * @param xMis the number of the block's unit columns inside the frame
      * @param yMis the number of the block's unit rows inside the frame
      */
-    private void readInterFrameModeInfo(ModeInfo mi, int miRow, int miCol, int xMis, int yMis) {
+    private void readInterFrameModeInfo(ModeInfo mi, int miRow, int miCol, int xMis, int yMis)
+            throws MediaException.Malformed {
         mi.segmentId = readInterSegmentId(mi, miRow * fd.miCols + miCol, xMis, yMis);
         mi.skip = readSkip(mi.segmentId);
         var inter = readIsInterBlock(mi.segmentId);
@@ -508,7 +509,7 @@ final class Vp9ModeReader {
      * @throws MediaException.Malformed if a motion vector is out of range or a segment skips a
      * block smaller than 8x8
      */
-    private void readInterBlockModeInfo(ModeInfo mi, int miRow, int miCol) {
+    private void readInterBlockModeInfo(ModeInfo mi, int miRow, int miCol) throws MediaException.Malformed {
         var bsize = mi.sbType;
         var allowHp = fd.allowHighPrecisionMv;
         bestRefMvs[0] = 0;
@@ -596,7 +597,8 @@ final class Vp9ModeReader {
      * @param allowHp whether the frame allows high precision vectors
      * @throws MediaException.Malformed if a new vector is out of range
      */
-    private void assignMv(int mode, int[] refMvs, int[] nearNearest, boolean compound, boolean allowHp) {
+    private void assignMv(int mode, int[] refMvs, int[] nearNearest, boolean compound, boolean allowHp)
+            throws MediaException.Malformed {
         switch (mode) {
             case NEWMV -> {
                 var valid = true;

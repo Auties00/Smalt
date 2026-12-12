@@ -29,7 +29,7 @@ final class DrcParser {
      * @param delayMode {@link DrcModel#DELAY_MODE_REGULAR_DELAY} or {@link DrcModel#DELAY_MODE_LOW_DELAY}
      * @throws MediaException.Malformed if the parameters are out of range
      */
-    DrcParser(int audioSampleRate, int audioFrameSize, int delayMode) {
+    DrcParser(int audioSampleRate, int audioFrameSize, int delayMode) throws MediaException.Malformed {
         if (audioFrameSize < 1 || audioFrameSize > AUDIO_CODEC_FRAME_SIZE_MAX) {
             throw new MediaException.Malformed("MPEG-D DRC frame size " + audioFrameSize + " is out of range");
         }
@@ -65,7 +65,7 @@ final class DrcParser {
         return result;
     }
 
-    static int bits(AacBitReader reader, int count) {
+    static int bits(AacBitReader reader, int count) throws MediaException.Malformed {
         if (count == 0) {
             return 0;
         }
@@ -75,7 +75,7 @@ final class DrcParser {
         return reader.read(count);
     }
 
-    private static void skipBits(AacBitReader reader, long count) {
+    private static void skipBits(AacBitReader reader, long count) throws MediaException.Malformed {
         if (reader.bitsLeft() < count) {
             throw new MediaException.Malformed("MPEG-D DRC payload is truncated");
         }
@@ -114,7 +114,7 @@ final class DrcParser {
         }
     }
 
-    private static void decDuckingScaling(AacBitReader reader, DuckingModifiers out) {
+    private static void decDuckingScaling(AacBitReader reader, DuckingModifiers out) throws MediaException.Malformed {
         if (bits(reader, 1) == 0) {
             out.duckingScalingPresent = 0;
             out.duckingScaling = 1.0f;
@@ -131,7 +131,8 @@ final class DrcParser {
         }
     }
 
-    private static void decGainModifiers(AacBitReader reader, int version, int bandCount, GainModifiers gm) {
+    private static void decGainModifiers(AacBitReader reader, int version, int bandCount, GainModifiers gm)
+            throws MediaException.Malformed {
         if (version > 0) {
             for (var b = 0; b < bandCount; b++) {
                 gm.targetCharacteristicLeftPresent[b] = bits(reader, 1);
@@ -190,7 +191,7 @@ final class DrcParser {
         }
     }
 
-    private static float decMethodValue(AacBitReader reader, int methodDefinition) {
+    private static float decMethodValue(AacBitReader reader, int methodDefinition) throws MediaException.Malformed {
         return switch (methodDefinition) {
             case METHOD_DEFINITION_UNKNOWN_OTHER, METHOD_DEFINITION_PROGRAM_LOUDNESS, METHOD_DEFINITION_ANCHOR_LOUDNESS,
                  METHOD_DEFINITION_MAX_OF_LOUDNESS_RANGE, METHOD_DEFINITION_MOMENTARY_LOUDNESS_MAX,
@@ -215,7 +216,8 @@ final class DrcParser {
         };
     }
 
-    private static void parseLoudnessInfo(AacBitReader reader, int version, LoudnessInfo info) {
+    private static void parseLoudnessInfo(AacBitReader reader, int version, LoudnessInfo info)
+            throws MediaException.Malformed {
         info.drcSetId = bits(reader, 6);
         info.eqSetId = version >= 1 ? bits(reader, 6) : 0;
         info.downmixId = bits(reader, 7);
@@ -251,7 +253,8 @@ final class DrcParser {
         }
     }
 
-    private static void parseLoudnessInfoSetExtEq(AacBitReader reader, LoudnessInfoSet set) {
+    private static void parseLoudnessInfoSetExtEq(AacBitReader reader, LoudnessInfoSet set)
+            throws MediaException.Malformed {
         var albumCount = bits(reader, 6);
         var count = bits(reader, 6);
         var offset = set.loudnessInfoAlbumCount;
@@ -268,7 +271,8 @@ final class DrcParser {
         }
     }
 
-    private static void parseLoudnessInfoSetExtension(AacBitReader reader, LoudnessInfoSet set) {
+    private static void parseLoudnessInfoSetExtension(AacBitReader reader, LoudnessInfoSet set)
+            throws MediaException.Malformed {
         var k = 0;
         set.loudnessInfoSetExtType[k] = bits(reader, 4);
         while (set.loudnessInfoSetExtType[k] != UNIDRCLOUDEXT_TERM) {
@@ -285,7 +289,7 @@ final class DrcParser {
         }
     }
 
-    private static void checkCount(int count, int max, String what) {
+    private static void checkCount(int count, int max, String what) throws MediaException.Malformed {
         if (count > max) {
             throw new MediaException.Malformed("MPEG-D DRC declares more " + what + " entries than supported");
         }
@@ -317,7 +321,8 @@ final class DrcParser {
         return null;
     }
 
-    private void generateDrcInstructionsDerivedData(UniDrcConfig config, DrcInstructionsUniDrc instructions) {
+    private void generateDrcInstructionsDerivedData(UniDrcConfig config, DrcInstructionsUniDrc instructions)
+            throws MediaException.Malformed {
         var n = 0;
         for (; n < config.drcCoefficientsUniDrcCount; n++) {
             if (config.drcCoefficientsUniDrc[n].drcLocation == instructions.drcLocation) {
@@ -384,7 +389,7 @@ final class DrcParser {
      * Appends the pseudo instructions of the DRC off configuration of the base layout and of each downmix
      * ({@code generateDrcInstructionsForDrcOff}).
      */
-    static void generateDrcInstructionsForDrcOff(UniDrcConfig config) {
+    static void generateDrcInstructionsForDrcOff(UniDrcConfig config) throws MediaException.Malformed {
         var s = -1;
         var k = config.drcInstructionsUniDrcCount;
         var nMixes = config.downmixInstructionsCount + 1;
@@ -406,7 +411,8 @@ final class DrcParser {
         config.drcInstructionsCountPlus = config.drcInstructionsUniDrcCount + nMixes;
     }
 
-    private static void parseDrcInstructionsBasic(AacBitReader reader, DrcInstructionsBasic instructions) {
+    private static void parseDrcInstructionsBasic(AacBitReader reader, DrcInstructionsBasic instructions)
+            throws MediaException.Malformed {
         instructions.drcSetId = bits(reader, 6);
         instructions.drcLocation = bits(reader, 4);
         instructions.downmixId[0] = bits(reader, 7);
@@ -438,7 +444,7 @@ final class DrcParser {
     }
 
     private void parseDrcInstructionsUniDrc(AacBitReader reader, int version, UniDrcConfig config,
-                                            DrcInstructionsUniDrc instructions) {
+                                            DrcInstructionsUniDrc instructions) throws MediaException.Malformed {
         instructions.drcSetId = bits(reader, 6);
         instructions.drcSetComplexityLevel = version == 0 ? DRC_COMPLEXITY_LEVEL_MAX : bits(reader, 4);
         instructions.drcLocation = bits(reader, 4);
@@ -666,7 +672,8 @@ final class DrcParser {
         }
     }
 
-    private static void parseGainSetParamsCharacteristics(AacBitReader reader, int version, GainParams params) {
+    private static void parseGainSetParamsCharacteristics(AacBitReader reader, int version, GainParams params)
+            throws MediaException.Malformed {
         if (version == 0) {
             params.drcCharacteristic = bits(reader, 7);
             if (params.drcCharacteristic > 0) {
@@ -690,7 +697,7 @@ final class DrcParser {
     }
 
     private static int parseGainSetParams(AacBitReader reader, int version, int gainSequenceIndex,
-                                          GainSetParams set) {
+                                          GainSetParams set) throws MediaException.Malformed {
         set.gainCodingProfile = bits(reader, 2);
         set.gainInterpolationType = bits(reader, 1);
         set.fullFrame = bits(reader, 1);
@@ -738,7 +745,8 @@ final class DrcParser {
         return gainSequenceIndex;
     }
 
-    private static void parseSplitDrcCharacteristic(AacBitReader reader, int side, SplitDrcCharacteristic out) {
+    private static void parseSplitDrcCharacteristic(AacBitReader reader, int side, SplitDrcCharacteristic out)
+            throws MediaException.Malformed {
         out.characteristicFormat = bits(reader, 1);
         if (out.characteristicFormat == 0) {
             var bsGain = bits(reader, 6);
@@ -763,12 +771,13 @@ final class DrcParser {
         }
     }
 
-    private static void parseShapeFilterParams(AacBitReader reader, ShapeFilterParams params) {
+    private static void parseShapeFilterParams(AacBitReader reader, ShapeFilterParams params)
+            throws MediaException.Malformed {
         params.cornerFreqIndex = bits(reader, 3);
         params.filterStrengthIndex = bits(reader, 2);
     }
 
-    private void initGainSetTables(GainSetParams set) {
+    private void initGainSetTables(GainSetParams set) throws MediaException.Malformed {
         if (set.timeDeltaMinPresent != 0) {
             if (set.timeDeltaMin > drcParams.drcFrameSize) {
                 throw new MediaException.Malformed("MPEG-D DRC time interval exceeds the frame size");
@@ -779,7 +788,8 @@ final class DrcParser {
         }
     }
 
-    private void parseDrcCoefficientsUniDrc(AacBitReader reader, int version, DrcCoefficientsUniDrc coefficients) {
+    private void parseDrcCoefficientsUniDrc(AacBitReader reader, int version, DrcCoefficientsUniDrc coefficients)
+            throws MediaException.Malformed {
         var gainSequenceIndex = -1;
         coefficients.version = version;
         if (version == 0) {
@@ -869,7 +879,8 @@ final class DrcParser {
         }
     }
 
-    private static SplitDrcCharacteristic characteristic(SplitDrcCharacteristic[] array, int index) {
+    private static SplitDrcCharacteristic characteristic(SplitDrcCharacteristic[] array, int index)
+            throws MediaException.Malformed {
         if (index >= array.length) {
             throw new MediaException.Malformed("MPEG-D DRC declares more characteristics than supported");
         }
@@ -877,7 +888,7 @@ final class DrcParser {
     }
 
     private void parseDownmixInstructions(AacBitReader reader, int version, ChannelLayout layout,
-                                          DownmixInstructions instructions) {
+                                          DownmixInstructions instructions) throws MediaException.Malformed {
         instructions.downmixId = bits(reader, 7);
         instructions.targetChannelCount = bits(reader, 7);
         instructions.targetLayout = bits(reader, 8);
@@ -944,7 +955,7 @@ final class DrcParser {
         }
     }
 
-    private void parseChannelLayout(AacBitReader reader, ChannelLayout layout) {
+    private void parseChannelLayout(AacBitReader reader, ChannelLayout layout) throws MediaException.Malformed {
         layout.baseChannelCount = bits(reader, 7);
         if (drcParams.lfeChannelMapCount != -1 && layout.baseChannelCount != drcParams.lfeChannelMapCount) {
             throw new MediaException.Malformed("MPEG-D DRC channel count does not match the low frequency map");
@@ -1015,7 +1026,8 @@ final class DrcParser {
     }
 
     private static void parseParametricDrcTypeFeedForward(AacBitReader reader, int frameSize,
-                                                          ParametricDrcTypeFeedForward ff) {
+                                                          ParametricDrcTypeFeedForward ff)
+            throws MediaException.Malformed {
         ff.disableParamtricDrc = 0;
         ff.levelEstimKWeightingType = bits(reader, 2);
         ff.levelEstimIntegrationTimePresent = bits(reader, 1);
@@ -1071,7 +1083,8 @@ final class DrcParser {
         }
     }
 
-    private static void parseParametricDrcTypeLim(AacBitReader reader, ParametricDrcTypeLim lim) {
+    private static void parseParametricDrcTypeLim(AacBitReader reader, ParametricDrcTypeLim lim)
+            throws MediaException.Malformed {
         lim.disableParamtricDrc = 0;
         lim.parametricLimThresholdPresent = bits(reader, 1);
         if (lim.parametricLimThresholdPresent != 0) {
@@ -1090,7 +1103,8 @@ final class DrcParser {
     }
 
     private static void parseParametricDrcInstructions(AacBitReader reader, int frameSize,
-                                                       ParametricDrcInstructions instructions) {
+                                                       ParametricDrcInstructions instructions)
+            throws MediaException.Malformed {
         instructions.drcCharacteristic = 0;
         instructions.disableParamtricDrc = 0;
         instructions.parametricDrcId = bits(reader, 4);
@@ -1133,7 +1147,8 @@ final class DrcParser {
     }
 
     private static void parseParametricDrcGainSetParams(AacBitReader reader, UniDrcConfig config,
-                                                        ParametricDrcGainSetParams params) {
+                                                        ParametricDrcGainSetParams params)
+            throws MediaException.Malformed {
         params.parametricDrcId = bits(reader, 4);
         params.sideChainConfigType = bits(reader, 3);
         if (params.sideChainConfigType != 0) {
@@ -1174,7 +1189,8 @@ final class DrcParser {
     }
 
     private static void parseDrcCoefficientsParametricDrc(AacBitReader reader, UniDrcConfig config,
-                                                          DrcCoefficientsParametricDrc coefficients) {
+                                                          DrcCoefficientsParametricDrc coefficients)
+            throws MediaException.Malformed {
         coefficients.drcLocation = bits(reader, 4);
         coefficients.parametricDrcFrameSizeFormat = bits(reader, 1);
         if (coefficients.parametricDrcFrameSizeFormat == 1) {
@@ -1196,7 +1212,7 @@ final class DrcParser {
         }
     }
 
-    private static void generateVirtualGainSetsForParametricDrc(UniDrcConfig config) {
+    private static void generateVirtualGainSetsForParametricDrc(UniDrcConfig config) throws MediaException.Malformed {
         var parametric = config.uniDrcConfigExt.drcCoefficientsParametricDrc;
         var cV1 = -1;
         var cV0 = -1;
@@ -1264,7 +1280,7 @@ final class DrcParser {
         }
     }
 
-    private static void parseFilterBlock(AacBitReader reader, FilterBlock block) {
+    private static void parseFilterBlock(AacBitReader reader, FilterBlock block) throws MediaException.Malformed {
         block.filterElementCount = bits(reader, 6);
         checkCount(block.filterElementCount, FILTER_ELEMENT_COUNT_MAX, "filter elements");
         for (var k = 0; k < block.filterElementCount; k++) {
@@ -1277,7 +1293,8 @@ final class DrcParser {
         }
     }
 
-    private static void parseUniqueTdFilterElement(AacBitReader reader, UniqueTdFilterElement element) {
+    private static void parseUniqueTdFilterElement(AacBitReader reader, UniqueTdFilterElement element)
+            throws MediaException.Malformed {
         element.eqFilterFormat = bits(reader, 1);
         if (element.eqFilterFormat == 0) {
             element.realZeroRadiusOneCount = 2 * bits(reader, 3);
@@ -1319,7 +1336,7 @@ final class DrcParser {
         }
     }
 
-    private static float decodeGainInitialCode(AacBitReader reader) {
+    private static float decodeGainInitialCode(AacBitReader reader) throws MediaException.Malformed {
         return switch (bits(reader, 2)) {
             case 0 -> 0.5f * bits(reader, 5) - 8.0f;
             case 1 -> {
@@ -1334,7 +1351,7 @@ final class DrcParser {
         };
     }
 
-    private static void parseEqCoefficients(AacBitReader reader, EqCoefficients eq) {
+    private static void parseEqCoefficients(AacBitReader reader, EqCoefficients eq) throws MediaException.Malformed {
         eq.eqDelayMaxPresent = bits(reader, 1);
         if (eq.eqDelayMaxPresent != 0) {
             var mu = bits(reader, 5);
@@ -1392,7 +1409,8 @@ final class DrcParser {
         }
     }
 
-    private static void parseTdFilterCascade(AacBitReader reader, EqInstructions eq, TdFilterCascade cascade) {
+    private static void parseTdFilterCascade(AacBitReader reader, EqInstructions eq, TdFilterCascade cascade)
+            throws MediaException.Malformed {
         for (var i = 0; i < eq.eqChannelGroupCount; i++) {
             cascade.eqCascadeGainPresent[i] = bits(reader, 1);
             if (cascade.eqCascadeGainPresent[i] != 0) {
@@ -1415,7 +1433,8 @@ final class DrcParser {
         }
     }
 
-    private static void parseEqInstructions(AacBitReader reader, UniDrcConfig config, EqInstructions eq) {
+    private static void parseEqInstructions(AacBitReader reader, UniDrcConfig config, EqInstructions eq)
+            throws MediaException.Malformed {
         var additionalDownmixIdCount = 0;
         eq.eqSetId = bits(reader, 6);
         eq.eqSetComplexityLevel = bits(reader, 4);
@@ -1499,7 +1518,8 @@ final class DrcParser {
         }
     }
 
-    private static int idList(AacBitReader reader, int[] ids, int bitsPerId, int countBits, int max) {
+    private static int idList(AacBitReader reader, int[] ids, int bitsPerId, int countBits, int max)
+            throws MediaException.Malformed {
         var count = 0;
         ids[0] = bits(reader, bitsPerId);
         if (bits(reader, 1) != 0) {
@@ -1512,7 +1532,8 @@ final class DrcParser {
         return 1 + count;
     }
 
-    private static void parseLoudEqInstructions(AacBitReader reader, LoudEqInstructions loudEq) {
+    private static void parseLoudEqInstructions(AacBitReader reader, LoudEqInstructions loudEq)
+            throws MediaException.Malformed {
         loudEq.loudEqSetId = bits(reader, 4);
         loudEq.drcLocation = bits(reader, 4);
         if (bits(reader, 1) != 0) {
@@ -1552,7 +1573,8 @@ final class DrcParser {
         }
     }
 
-    private void parseDrcExtensionV1(AacBitReader reader, UniDrcConfig config, UniDrcConfigExt ext) {
+    private void parseDrcExtensionV1(AacBitReader reader, UniDrcConfig config, UniDrcConfigExt ext)
+            throws MediaException.Malformed {
         var version = 1;
         if (bits(reader, 1) == 1) {
             var count = bits(reader, 7);
@@ -1601,7 +1623,8 @@ final class DrcParser {
         }
     }
 
-    private void parseUniDrcConfigExtension(AacBitReader reader, UniDrcConfig config, UniDrcConfigExt ext) {
+    private void parseUniDrcConfigExtension(AacBitReader reader, UniDrcConfig config, UniDrcConfigExt ext)
+            throws MediaException.Malformed {
         var k = 0;
         ext.uniDrcConfigExtType[k] = bits(reader, 4);
         while (ext.uniDrcConfigExtType[k] != UNIDRCCONFEXT_TERM) {
@@ -1638,7 +1661,7 @@ final class DrcParser {
      * @param config receives the configuration
      * @throws MediaException.Malformed if the configuration is invalid
      */
-    void parseUniDrcConfig(AacBitReader reader, UniDrcConfig config) {
+    void parseUniDrcConfig(AacBitReader reader, UniDrcConfig config) throws MediaException.Malformed {
         var version = 0;
         config.sampleRatePresent = bits(reader, 1);
         if (config.sampleRatePresent == 1) {
@@ -1697,7 +1720,7 @@ final class DrcParser {
      * @param set receives the loudness information; its counts must be 0
      * @throws MediaException.Malformed if the loudness information is invalid
      */
-    void parseLoudnessInfoSet(AacBitReader reader, LoudnessInfoSet set) {
+    void parseLoudnessInfoSet(AacBitReader reader, LoudnessInfoSet set) throws MediaException.Malformed {
         var albumCount = bits(reader, 6);
         var count = bits(reader, 6);
         checkCount(set.loudnessInfoAlbumCount + albumCount, LOUDNESS_INFO_COUNT_MAX, "loudness information");
@@ -1728,7 +1751,7 @@ final class DrcParser {
      * @return whether the wrapper carried a configuration or loudness information
      * @throws MediaException.Malformed if the payload is invalid
      */
-    boolean parseUniDrc(AacBitReader reader, UniDrcConfig config, LoudnessInfoSet set) {
+    boolean parseUniDrc(AacBitReader reader, UniDrcConfig config, LoudnessInfoSet set) throws MediaException.Malformed {
         if (reader.bitsLeft() <= 0 || bits(reader, 1) == 0) {
             return false;
         }
@@ -1744,7 +1767,7 @@ final class DrcParser {
         return true;
     }
 
-    private static float decInitialGain(AacBitReader reader, int gainCodingProfile) {
+    private static float decInitialGain(AacBitReader reader, int gainCodingProfile) throws MediaException.Malformed {
         return switch (gainCodingProfile) {
             case GAIN_CODING_PROFILE_REGULAR -> {
                 var sign = bits(reader, 1);
@@ -1757,7 +1780,8 @@ final class DrcParser {
         };
     }
 
-    private static void decGains(AacBitReader reader, int nNodes, int gainCodingProfile, Node[] node) {
+    private static void decGains(AacBitReader reader, int nNodes, int gainCodingProfile, Node[] node)
+            throws MediaException.Malformed {
         node[0].gainDb = decInitialGain(reader, gainCodingProfile);
         int[] sizes;
         int[] codes;
@@ -1785,7 +1809,8 @@ final class DrcParser {
      *
      * @return the index of the matching entry, or -1
      */
-    private static int huffman(AacBitReader reader, int[] sizes, int[] codes, int first) {
+    private static int huffman(AacBitReader reader, int[] sizes, int[] codes, int first)
+            throws MediaException.Malformed {
         var bitsRead = 0;
         var code = 0;
         var e = first;
@@ -1804,7 +1829,7 @@ final class DrcParser {
         return -1;
     }
 
-    private static int huffman(AacBitReader reader, Tables table) {
+    private static int huffman(AacBitReader reader, Tables table) throws MediaException.Malformed {
         var bitsRead = 0;
         var code = 0;
         var e = 1;
@@ -1823,7 +1848,8 @@ final class DrcParser {
         throw new MediaException.Malformed("MPEG-D DRC time delta code is invalid");
     }
 
-    private static int decSlopes(AacBitReader reader, int gainInterpolationType, Node[] node) {
+    private static int decSlopes(AacBitReader reader, int gainInterpolationType, Node[] node)
+            throws MediaException.Malformed {
         var k = 0;
         var endMarker = 0;
         while (endMarker != 1) {
@@ -1851,7 +1877,7 @@ final class DrcParser {
     }
 
     private static void decTimes(AacBitReader reader, Tables table, int nNodes, int deltaTmin, int drcFrameSize,
-                                 int fullFrame, int timeOffset, Node[] node) {
+                                 int fullFrame, int timeOffset, Node[] node) throws MediaException.Malformed {
         var timeOffs = timeOffset;
         var frameEndFlag = fullFrame == 0 ? bits(reader, 1) : 1;
         if (frameEndFlag == 1) {
@@ -1883,7 +1909,8 @@ final class DrcParser {
         }
     }
 
-    private void parseSplineNodes(AacBitReader reader, GainSetParams set, SplineNodes nodes) {
+    private void parseSplineNodes(AacBitReader reader, GainSetParams set, SplineNodes nodes)
+            throws MediaException.Malformed {
         int timeOffset;
         if (set.timeAlignment == 0) {
             timeOffset = -1;
@@ -1920,7 +1947,8 @@ final class DrcParser {
         }
     }
 
-    private void parseDrcGainSequence(AacBitReader reader, GainSetParams set, SplineNodes nodes) {
+    private void parseDrcGainSequence(AacBitReader reader, GainSetParams set, SplineNodes nodes)
+            throws MediaException.Malformed {
         if (drcParams.delayMode == DELAY_MODE_LOW_DELAY && set.fullFrame == 0) {
             throw new MediaException.Malformed("MPEG-D DRC low delay mode needs full frame gain sequences");
         }
@@ -1952,7 +1980,7 @@ final class DrcParser {
      * @param gain receives the gain sequences
      * @throws MediaException.Malformed if the payload is invalid
      */
-    void parseUniDrcGain(AacBitReader reader, UniDrcConfig config, UniDrcGain gain) {
+    void parseUniDrcGain(AacBitReader reader, UniDrcConfig config, UniDrcGain gain) throws MediaException.Malformed {
         var coefficients = config.drcCoefficientsUniDrc[0];
         var gainSequenceCount = config.drcCoefficientsUniDrcCount > 0 ? coefficients.gainSequenceCount : 0;
         for (var seq = 0; seq < gainSequenceCount; seq++) {

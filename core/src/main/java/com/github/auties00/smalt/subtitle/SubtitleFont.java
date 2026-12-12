@@ -34,7 +34,7 @@ public final class SubtitleFont {
     private final TrueTypeFont font;
     private final FontFace face;
 
-    private SubtitleFont(TrueTypeFont font) {
+    private SubtitleFont(TrueTypeFont font) throws MediaException.Malformed {
         this.font = font;
         this.face = new FontFace(font);
     }

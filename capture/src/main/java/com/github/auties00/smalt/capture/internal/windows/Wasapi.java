@@ -583,7 +583,7 @@ final class Wasapi {
      * @return the {@code IMMDeviceEnumerator}, which the caller releases
      * @throws CaptureException if the enumerator cannot be created
      */
-    static MemorySegment createEnumerator(Arena arena) {
+    static MemorySegment createEnumerator(Arena arena) throws CaptureException {
         var slot = arena.allocate(ADDRESS);
         int result;
         try {
@@ -664,7 +664,7 @@ final class Wasapi {
      * @return the interface, which the caller releases
      * @throws CaptureException if the activation fails
      */
-    static MemorySegment activate(MemorySegment device, MemorySegment iid, Arena arena) {
+    static MemorySegment activate(MemorySegment device, MemorySegment iid, Arena arena) throws CaptureException {
         var slot = arena.allocate(ADDRESS);
         int result;
         try {
@@ -682,7 +682,7 @@ final class Wasapi {
      * @return the event handle, which the caller closes
      * @throws CaptureException if the event cannot be created
      */
-    static MemorySegment createEvent() {
+    static MemorySegment createEvent() throws CaptureException.DeviceFailure {
         MemorySegment handle;
         try {
             handle = (MemorySegment) FUNCTIONS.createEvent().invokeExact(MemorySegment.NULL, 0, 0, MemorySegment.NULL);
@@ -929,7 +929,7 @@ final class Wasapi {
      * @param operation the name of the failed call
      * @throws CaptureException if {@code result} is negative
      */
-    static void check(int result, String operation) {
+    static void check(int result, String operation) throws CaptureException {
         if (result < 0) {
             throw Com.failure(operation, operation + " failed" + describe(result), result);
         }

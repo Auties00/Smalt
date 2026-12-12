@@ -34,7 +34,7 @@ final class Coverage {
      * @param limits the bounds of this mask and of those it grows into
      * @throws MediaException.LimitExceeded if the mask has more than {@link MediaLimits#maxPixels()} pixels
      */
-    Coverage(int left, int top, int width, int height, MediaLimits limits) {
+    Coverage(int left, int top, int width, int height, MediaLimits limits) throws MediaException.LimitExceeded {
         LimitChecks.checkArea(limits, width, height, "a subtitle mask");
         this.limits = limits;
         this.left = left;
@@ -47,7 +47,7 @@ final class Coverage {
     /**
      * {@return a copy}
      */
-    Coverage copy() {
+    Coverage copy() throws MediaException.LimitExceeded {
         var copy = new Coverage(left, top, width, height, limits);
         System.arraycopy(data, 0, copy.data, 0, data.length);
         return copy;
@@ -85,7 +85,7 @@ final class Coverage {
         }
 
         @Override
-        public void line(double x0, double y0, double x1, double y1) {
+        public void line(double x0, double y0, double x1, double y1) throws MediaException.LimitExceeded {
             if (!Double.isFinite(x0) || !Double.isFinite(y0) || !Double.isFinite(x1) || !Double.isFinite(y1)) {
                 return;
             }
@@ -116,7 +116,7 @@ final class Coverage {
          * @param clipBottom the bottom edge of the box
          * @return the mask, with a pixel of margin for later shifts, or {@code null} when nothing is covered
          */
-        Coverage fill(int clipLeft, int clipTop, int clipRight, int clipBottom) {
+        Coverage fill(int clipLeft, int clipTop, int clipRight, int clipBottom) throws MediaException.LimitExceeded {
             if (count == 0) {
                 return null;
             }
@@ -146,7 +146,8 @@ final class Coverage {
      * @param limits the bounds of the sum
      * @return the sum, or {@code null} without masks
      */
-    static Coverage sum(Coverage[] masks, int count, int margin, MediaLimits limits) {
+    static Coverage sum(Coverage[] masks, int count, int margin, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE, right = Integer.MIN_VALUE, bottom = Integer.MIN_VALUE;
         for (var index = 0; index < count; index++) {
             var mask = masks[index];
@@ -185,7 +186,7 @@ final class Coverage {
      *
      * @param margin the pixels added on each side
      */
-    void pad(int margin) {
+    void pad(int margin) throws MediaException.LimitExceeded {
         if (margin <= 0) {
             return;
         }
@@ -215,7 +216,7 @@ final class Coverage {
      * @param varianceX the variance in x, in squared pixels
      * @param varianceY the variance in y, in squared pixels
      */
-    void gaussian(double varianceX, double varianceY) {
+    void gaussian(double varianceX, double varianceY) throws MediaException.LimitExceeded {
         var radiusX = radius(varianceX);
         var radiusY = radius(varianceY);
         if (radiusX == 0 && radiusY == 0) {
@@ -277,7 +278,7 @@ final class Coverage {
      *
      * @param passes the number of passes
      */
-    void boxBlur(int passes) {
+    void boxBlur(int passes) throws MediaException.LimitExceeded {
         if (passes <= 0) {
             return;
         }
@@ -339,7 +340,7 @@ final class Coverage {
      * @param dx the x shift, from 0 to 1
      * @param dy the y shift, from 0 to 1
      */
-    void shift(double dx, double dy) {
+    void shift(double dx, double dy) throws MediaException.LimitExceeded {
         if (dx == 0 && dy == 0) {
             return;
         }

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxerOptions;
 import com.github.auties00.smalt.desktop.internal.Interruptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.transcode.OutputContainer;
@@ -264,7 +265,7 @@ final class EncodedFiles {
          * @param sink the output, not closed by the encoder
          * @return the encoder, which the caller finishes and closes
          */
-        PcmEncoder open(AudioFormat input, MediaSink sink) throws IOException {
+        PcmEncoder open(AudioFormat input, MediaSink sink) throws IOException, MediaException.Unsupported {
             return open(input, AudioSystem.NOT_SPECIFIED, AudioSystem.NOT_SPECIFIED, sink);
         }
 
@@ -282,7 +283,8 @@ final class EncodedFiles {
          * @throws IllegalArgumentException if the codec cannot code the input, or the coded format asked for
          * @throws IOException if writing the sink fails
          */
-        PcmEncoder open(AudioFormat input, int outputRate, int outputChannels, MediaSink sink) throws IOException {
+        PcmEncoder open(AudioFormat input, int outputRate, int outputChannels, MediaSink sink) throws IOException,
+                MediaException.Unsupported {
             try {
                 var rate = Math.round(input.getSampleRate());
                 var layout = SampledAudio.layoutOf(input);
@@ -399,7 +401,7 @@ final class EncodedFiles {
          * @param offset the index of the first byte
          * @param frames the number of frames, at most {@link #BLOCK_FRAMES}
          */
-        void write(byte[] data, int offset, int frames) throws IOException {
+        void write(byte[] data, int offset, int frames) throws IOException, MediaException.Unsupported {
             try {
                 if (frames == 0) {
                     return;
@@ -425,7 +427,7 @@ final class EncodedFiles {
         /**
          * Encodes the rest and completes the file.
          */
-        void finish() throws IOException {
+        void finish() throws IOException, MediaException.CapacityExceeded {
             try {
                 writer.finish();
             } catch (InterruptedException exception) {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -7,6 +8,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 
 /**
  * Splits an interlaced frame into its two fields: the top field holds the frame's rows 0, 2, 4 and so on, the
@@ -87,7 +89,15 @@ final class FieldSplitter {
                 }
                 yield fields;
             }
-            case ChannelPicture channels -> split(ImageOps.toRgba16(channels));
+            case ChannelPicture channels -> {
+                try {
+                    yield split(ImageOps.toRgba16(channels));
+                } catch (MediaException.Unsupported exception) {
+                    throw EncoderInput.unconvertible(exception);
+                } catch (MediaException.CapacityExceeded exception) {
+                    throw EncoderInput.oversized(exception);
+                }
+            }
         };
     }
 

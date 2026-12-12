@@ -9,6 +9,7 @@ import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -141,7 +142,8 @@ final class X11WindowGrabber implements ScreenGrabber {
      * @throws CaptureException if the X server cannot be reached or the window no longer exists
      * @throws CaptureException.Unsupported if the window or the part of the region on it is smaller than 2x2
      */
-    static X11WindowGrabber open(X11Windowing windowing, CaptureDevice.Window window, ScreenCaptureOptions options) {
+    static X11WindowGrabber open(X11Windowing windowing, CaptureDevice.Window window, ScreenCaptureOptions options)
+            throws CaptureException.DeviceUnavailable, CaptureException.DeviceFailure, CaptureException.Unsupported {
         long id;
         try {
             id = Long.parseUnsignedLong(window.id());
@@ -220,7 +222,8 @@ final class X11WindowGrabber implements ScreenGrabber {
     }
 
     @Override
-    public YuvPicture grab() {
+    public YuvPicture grab() throws MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.CapacityExceeded, CaptureException.Unsupported, CaptureException.DeviceFailure {
         if (closed || X11ErrorTrap.broken(display)) {
             return null;
         }

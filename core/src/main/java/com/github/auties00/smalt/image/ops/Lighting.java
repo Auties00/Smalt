@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -58,7 +59,7 @@ final class Lighting {
      * @param radius the normalized distance at which the falloff starts, {@code [0, 1)}
      * @return the adjusted picture
      */
-    static Picture vignette(Picture packed, double amount, double radius) {
+    static Picture vignette(Picture packed, double amount, double radius) throws MediaException.CapacityExceeded {
         var width = packed.width();
         var height = packed.height();
         var halfWidth = width / 2.0;
@@ -89,7 +90,7 @@ final class Lighting {
      * @param matrix the matrix from linear source RGB to linear result RGB, row by row
      * @return the adjusted picture
      */
-    static Picture whiteBalance(Picture packed, double[] matrix) {
+    static Picture whiteBalance(Picture packed, double[] matrix) throws MediaException.CapacityExceeded {
         return rows(packed, (y, linear, count) -> {
             for (var x = 0; x < count; x++) {
                 var r = linear[3 * x];
@@ -240,7 +241,7 @@ final class Lighting {
      * @param function the transform of each row
      * @return the new picture
      */
-    private static Picture rows(Picture packed, RowFunction function) {
+    private static Picture rows(Picture packed, RowFunction function) throws MediaException.CapacityExceeded {
         var out = Tone.allocate(packed);
         var width = packed.width();
         var height = packed.height();

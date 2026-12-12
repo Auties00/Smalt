@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Arrays;
 
 /**
@@ -70,7 +71,7 @@ final class SvcLayerDecoder {
          *
          * @return the frame
          */
-        DecoderFrame missingFrame();
+        DecoderFrame missingFrame() throws MediaException.Malformed, MediaException.LimitExceeded;
     }
 
     /**
@@ -297,7 +298,7 @@ final class SvcLayerDecoder {
      * @param cur the arrays, holding those of the reference layer representation when the
      * representation has one
      */
-    void decodeWithoutResolutionChange(SvcRepresentation rep, SvcLayer cur) {
+    void decodeWithoutResolutionChange(SvcRepresentation rep, SvcLayer cur) throws MediaException.Malformed {
         if (!rep.minNoInterLayerPred && !rep.maxTcoeffLevelPred) {
             var refDq = rep.maxRefLayerDqId;
             var all = context.representation(refDq).maxTcoeffLevelPred;
@@ -369,7 +370,7 @@ final class SvcLayerDecoder {
      * @param ref the arrays of the reference layer representation
      * @param cur the arrays of the representation, initialized
      */
-    void decodeWithResolutionChange(SvcRepresentation rep, SvcLayer ref, SvcLayer cur) {
+    void decodeWithResolutionChange(SvcRepresentation rep, SvcLayer ref, SvcLayer cur) throws MediaException.Malformed {
         for (var slice : rep.slices) {
             parser.begin(slice, cur, rep);
             while (parser.next()) {
@@ -400,7 +401,8 @@ final class SvcLayerDecoder {
      * @param slice the slice holding the macroblock
      * @param mb the macroblock address
      */
-    private void baseWithoutResolutionChange(SvcRepresentation rep, SvcLayer cur, SvcSlice slice, int mb) {
+    private void baseWithoutResolutionChange(SvcRepresentation rep, SvcLayer cur, SvcSlice slice, int mb)
+            throws MediaException.Malformed {
         var tcoeff = slice.tcoeffLevelPrediction;
         int refQpY = cur.qpY[mb];
         int refQpCb = cur.qpCb[mb];
@@ -451,7 +453,7 @@ final class SvcLayerDecoder {
      * @param mb the macroblock address
      */
     private void baseWithResolutionChange(SvcRepresentation rep, SvcLayer ref, SvcLayer cur, SvcSlice slice,
-                                          int mb) {
+                                          int mb) throws MediaException.Malformed {
         initMacroblock(rep, ref, cur, slice, mb);
         deriveMotion(rep, cur, slice, mb);
         var type = cur.mbType[mb];
@@ -479,7 +481,8 @@ final class SvcLayerDecoder {
      * @param slice the slice holding the macroblock
      * @param mb the macroblock address
      */
-    private void initMacroblock(SvcRepresentation rep, SvcLayer ref, SvcLayer cur, SvcSlice slice, int mb) {
+    private void initMacroblock(SvcRepresentation rep, SvcLayer ref, SvcLayer cur, SvcSlice slice, int mb)
+            throws MediaException.Malformed {
         var resolutionChange = rep.spatialResolutionChange;
         var sliceType = slice.header.sliceType % 5;
         var predictMotion = parser.baseMode;
@@ -1175,7 +1178,8 @@ final class SvcLayerDecoder {
      * @param ref the arrays of the reference layer representation with resolution change, or
      * {@code null}
      */
-    void decodeTarget(SvcRepresentation rep, SvcLayer vars, SvcLayer ref) {
+    void decodeTarget(SvcRepresentation rep, SvcLayer vars, SvcLayer ref) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var currDq = rep.dqId;
         var targetQ = currDq & 15;
         for (var mb = 0; mb < vars.mbCount; mb++) {
@@ -1222,7 +1226,8 @@ final class SvcLayerDecoder {
      * @param mb the macroblock address
      * @param targetQ the {@code quality_id} of the target
      */
-    private void predictInter(SvcRepresentation rep, SvcLayer vars, SvcLayer ref, int mb, int targetQ) {
+    private void predictInter(SvcRepresentation rep, SvcLayer vars, SvcLayer ref, int mb, int targetQ)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var sliceIdc = vars.sliceIdc[mb];
         var listSlice = context.listSlice(sliceIdc);
         var weightSlice = context.slice(sliceIdc);
@@ -1350,7 +1355,8 @@ final class SvcLayerDecoder {
      */
     private void predictBlock(SvcSlice slice, H264SliceHeader header, H264Pps pps, boolean b, int ref0, int ref1,
                               int mv0x, int mv0y, int mv1x, int mv1y, int px, int py, int bx, int by, int size, int mb,
-                              boolean fieldInFrame, int parity) {
+                              boolean fieldInFrame, int parity) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var lumaAt = by * 16 + bx;
         var chromaAt = (by / 2) * 8 + bx / 2;
         var chromaSize = size / 2;
@@ -1477,7 +1483,8 @@ final class SvcLayerDecoder {
      * @param fieldInFrame whether the macroblock is a field macroblock of a frame
      * @return the frame, a gray frame when the reference is missing
      */
-    private DecoderFrame frameOf(SvcSlice slice, int list, int refIdx, boolean fieldInFrame) {
+    private DecoderFrame frameOf(SvcSlice slice, int list, int refIdx, boolean fieldInFrame)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var index = fieldInFrame ? refIdx >> 1 : refIdx;
         var lists = slice.refLists;
         if (lists != null && index < lists[list].length) {

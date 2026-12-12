@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.video.hevc.encoder.HevcEncoderSpeed;
 import com.github.auties00.smalt.video.hevc.internal.CabacTables;
 import com.github.auties00.smalt.video.hevc.internal.HevcDsp;
@@ -393,7 +394,11 @@ final class CtuEncoder implements NeighborAvailability {
         }
         search.configure(sqrtLambda, s.bitDepth);
         if (!intraSlice) {
-            motion.setSlice(data.frame, pic, header, data.refList, sliceIndex);
+            try {
+                motion.setSlice(data.frame, pic, header, data.refList, sliceIndex);
+            } catch (MediaException.Malformed exception) {
+                throw new AssertionError("the encoder's own slice has consistent references", exception);
+            }
             inter.setSlice(header, data.refList, pic.dsp);
         }
     }
@@ -409,7 +414,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param ctbAddr the raster address of the coding tree block
      * @param row the counter that follows the context states of the coding tree block's row
      */
-    void encode(int ctbAddr, CabacCounter row) {
+    void encode(int ctbAddr, CabacCounter row) throws MediaException.Malformed {
         row.storeStates(ctuStates, 0);
         var x0 = (ctbAddr % sps.widthInCtbs) << sps.log2CtbSize;
         var ry = ctbAddr / sps.widthInCtbs;
@@ -433,7 +438,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param depth the coding tree depth
      * @return the rate-distortion cost of the node
      */
-    private double compress(int x0, int y0, int log2Size, int depth) {
+    private double compress(int x0, int y0, int log2Size, int depth) throws MediaException.Malformed {
         var size = 1 << log2Size;
         var inside = x0 + size <= s.codedWidth && y0 + size <= s.codedHeight;
         var canSplit = log2Size > sps.log2MinCbSize;
@@ -502,7 +507,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param coded whether {@code split_cu_flag} is coded
      * @return the cost of the split, with the split flag
      */
-    private double split(int x0, int y0, int log2Size, int depth, boolean coded) {
+    private double split(int x0, int y0, int log2Size, int depth, boolean coded) throws MediaException.Malformed {
         var half = 1 << (log2Size - 1);
         var cost = coded ? lambda * splitBits(x0, y0, depth, 1) : 0;
         for (var i = 0; i < 4; i++) {
@@ -1309,7 +1314,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param depth the coding tree depth
      * @return the cost of the best choice, which is left reconstructed in place
      */
-    private double interCu(int x0, int y0, int log2Size, int depth) {
+    private double interCu(int x0, int y0, int log2Size, int depth) throws MediaException.Malformed {
         var size = 1 << log2Size;
         var trafoDepth = log2Size > sps.log2MaxTbSize ? 1 : 0;
         var count = mergeCandidates(x0, y0, size);
@@ -1367,7 +1372,7 @@ final class CtuEncoder implements NeighborAvailability {
             m.merge = true;
             m.mergeIdx = index;
             m.partMode = SyntaxCoder.PART_2Nx2N;
-            motion.derive(x0, y0, size, x0, y0, size, size, 0, m, this);
+            derive(x0, y0, size, x0, y0, size, size, 0, m);
             candDir[index] = (m.predFlag[0] ? 1 : 0) | (m.predFlag[1] ? 2 : 0);
             for (var list = 0; list < 2; list++) {
                 candRef[list][index] = m.predFlag[list] ? m.refIdx[list] : -1;
@@ -1478,7 +1483,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param size the coding block size
      * @param index the merge index
      */
-    private void applyMerge(int x0, int y0, int size, int index) {
+    private void applyMerge(int x0, int y0, int size, int index) throws MediaException.Malformed {
         pu.clear();
         pu.merge = true;
         pu.mergeIdx = index;
@@ -1534,7 +1539,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param trafoDepth the transform tree depth of every leaf
      * @return the cost, the coding unit left reconstructed in place
      */
-    private double amvpCu(int x0, int y0, int log2Size, int depth, int trafoDepth) {
+    private double amvpCu(int x0, int y0, int log2Size, int depth, int trafoDepth) throws MediaException.Malformed {
         var size = 1 << log2Size;
         var lists = bSlice ? 2 : 1;
         var bestMv = this.bestMv;
@@ -1632,7 +1637,8 @@ final class CtuEncoder implements NeighborAvailability {
      * @param partMode the partitioning mode
      * @return the cost, the coding unit left reconstructed in place
      */
-    private double partitionedCu(int x0, int y0, int log2Size, int depth, int partMode) {
+    private double partitionedCu(int x0, int y0, int log2Size, int depth, int partMode)
+            throws MediaException.Malformed {
         var size = 1 << log2Size;
         var trafoDepth = log2Size > sps.log2MaxTbSize ? 1 : 0;
         markCu(x0, y0, size, depth, 0, partMode, trafoDepth);
@@ -1662,7 +1668,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param partMode the partitioning mode
      */
     private void decidePart(int x0, int y0, int size, int xP, int yP, int width, int height, int partIdx,
-                            int partMode) {
+                            int partMode) throws MediaException.Malformed {
         var count = header.maxNumMergeCand;
         var m = probe;
         var bestMerge = -1;
@@ -1672,7 +1678,7 @@ final class CtuEncoder implements NeighborAvailability {
             m.merge = true;
             m.mergeIdx = index;
             m.partMode = partMode;
-            motion.derive(x0, y0, size, xP, yP, width, height, partIdx, m, this);
+            derive(x0, y0, size, xP, yP, width, height, partIdx, m);
             candDir[index] = (m.predFlag[0] ? 1 : 0) | (m.predFlag[1] ? 2 : 0);
             for (var list = 0; list < 2; list++) {
                 candRef[list][index] = m.predFlag[list] ? m.refIdx[list] : -1;
@@ -1802,8 +1808,31 @@ final class CtuEncoder implements NeighborAvailability {
         m.predFlag[list] = true;
         m.refIdx[list] = ref;
         m.mvpFlag[list] = flag;
-        motion.derive(x0, y0, size, xP, yP, width, height, partIdx, m, this);
+        derive(x0, y0, size, xP, yP, width, height, partIdx, m);
         return (m.mvY[list] << 16) | (m.mvX[list] & 0xFFFF);
+    }
+
+    /**
+     * Derives the motion of a prediction unit of the picture being coded, as {@link MotionPredictor#derive} does
+     * for a decoder; the encoder's own slices and references are consistent, so the derivation never fails.
+     *
+     * @param xCb the coding block column
+     * @param yCb the coding block row
+     * @param nCbS the coding block size
+     * @param xPb the prediction block column
+     * @param yPb the prediction block row
+     * @param nPbW the prediction block width
+     * @param nPbH the prediction block height
+     * @param partIdx the partition index
+     * @param m the motion record
+     */
+    private void derive(int xCb, int yCb, int nCbS, int xPb, int yPb, int nPbW, int nPbH, int partIdx,
+                        MotionPredictor.PuMotion m) {
+        try {
+            motion.derive(xCb, yCb, nCbS, xPb, yPb, nPbW, nPbH, partIdx, m, this);
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the motion of the encoder's own slices derives", exception);
+        }
     }
 
     /**
@@ -1824,7 +1853,7 @@ final class CtuEncoder implements NeighborAvailability {
         m.predFlag[list] = true;
         m.refIdx[list] = ref;
         m.mvpFlag[list] = flag;
-        motion.derive(x0, y0, size, x0, y0, size, size, 0, m, this);
+        derive(x0, y0, size, x0, y0, size, size, 0, m);
         return (m.mvY[list] << 16) | (m.mvX[list] & 0xFFFF);
     }
 

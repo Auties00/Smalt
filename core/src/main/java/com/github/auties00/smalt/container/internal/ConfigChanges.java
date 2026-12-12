@@ -27,7 +27,7 @@ public final class ConfigChanges {
      * ({@link com.github.auties00.smalt.track.PacketSideData#newTrack()}), which a consumer of one configuration
      * cannot follow
      */
-    public static byte[] changed(Packet packet, byte[] current) {
+    public static byte[] changed(Packet packet, byte[] current) throws MediaException.Unsupported.Feature {
         rejectSwitch(packet);
         var next = packet.sideData().newCodecConfig().orElse(null);
         return next == null || Arrays.equals(next, current) ? null : next;
@@ -40,7 +40,7 @@ public final class ConfigChanges {
      * @param packet the packet about to be consumed
      * @throws MediaException.Unsupported if the packet carries a new track description
      */
-    public static void rejectSwitch(Packet packet) {
+    public static void rejectSwitch(Packet packet) throws MediaException.Unsupported.Feature {
         var track = packet.sideData().newTrack().orElse(null);
         if (track != null) {
             throw new MediaException.Unsupported.Feature("codec switch", "track " + packet.trackId() + " switches to "
@@ -58,7 +58,7 @@ public final class ConfigChanges {
      * @param container the name of the container, for the message
      * @throws MediaException.Unsupported if the packet changes the configuration
      */
-    public static void reject(Packet packet, byte[] current, String container) {
+    public static void reject(Packet packet, byte[] current, String container) throws MediaException.Unsupported {
         if (changed(packet, current) != null) {
             throw unsupported(container, packet.trackId());
         }

@@ -118,7 +118,7 @@ public final class CouplingChannel {
      * @param tag    the element instance tag, already read
      * @throws MediaException.Malformed if the element is invalid
      */
-    public void parse(AacBitReader reader, int tag) {
+    public void parse(AacBitReader reader, int tag) throws MediaException.Malformed {
         this.tag = tag;
         independent = reader.readFlag();
         targetCount = reader.read(3) + 1;

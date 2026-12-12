@@ -97,7 +97,8 @@ final class KateMapping extends OggMapping {
     }
 
     @Override
-    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata) {
+    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed {
         if (packet.length < HEADER_PREFIX || (packet[0] & 0xFF) != 0x80 + index || !startsWith(packet, 1, "kate\0\0\0")) {
             throw new MediaException.Malformed("Kate header " + (index + 1) + " is invalid");
         }
@@ -120,7 +121,7 @@ final class KateMapping extends OggMapping {
      * @param packet the header, type 0x80
      * @throws MediaException.Malformed if it is truncated, declares no header packets, or has no granule rate
      */
-    private void identification(byte[] packet) {
+    private void identification(byte[] packet) throws MediaException.Malformed {
         if (packet.length < ID_HEADER_SIZE) {
             throw new MediaException.Malformed("Kate identification header truncated");
         }

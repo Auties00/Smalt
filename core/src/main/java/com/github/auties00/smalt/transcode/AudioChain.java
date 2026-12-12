@@ -137,7 +137,8 @@ final class AudioChain {
      * @param frames the number of frames
      * @param receiver receives the output
      */
-    void process(float[][] planes, int frames, Receiver receiver) throws IOException, InterruptedException {
+    void process(float[][] planes, int frames, Receiver receiver) throws IOException, MediaException,
+            InterruptedException {
         frames = removeCuts(planes, frames);
         if (frames == 0) {
             return;
@@ -155,7 +156,7 @@ final class AudioChain {
      *
      * @param receiver receives the output
      */
-    void finish(Receiver receiver) throws IOException, InterruptedException {
+    void finish(Receiver receiver) throws IOException, MediaException, InterruptedException {
         if (stretcher != null) {
             stretcher.finish();
             drain(receiver);
@@ -167,7 +168,7 @@ final class AudioChain {
      *
      * @param receiver receives the output
      */
-    private void drain(Receiver receiver) throws IOException, InterruptedException {
+    private void drain(Receiver receiver) throws IOException, MediaException, InterruptedException {
         int count;
         while ((count = stretcher.read(stretched, 0, stretched[0].length)) > 0) {
             deliver(stretched, count, receiver);
@@ -224,7 +225,8 @@ final class AudioChain {
      * @param frames the number of frames
      * @param receiver receives the output
      */
-    private void deliver(float[][] planes, int frames, Receiver receiver) throws IOException, InterruptedException {
+    private void deliver(float[][] planes, int frames, Receiver receiver) throws IOException, MediaException,
+            InterruptedException {
         if (filter != null) {
             filter.process(planes, 0, frames);
         }

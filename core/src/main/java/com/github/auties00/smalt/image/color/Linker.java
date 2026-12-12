@@ -187,7 +187,7 @@ final class Linker {
      * start the chain
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
      */
-    static Pipeline link(List<Node> chain) {
+    static Pipeline link(List<Node> chain) throws MediaException {
         var nodes = chain.toArray(Node[]::new);
         var bpc = new boolean[nodes.length];
         for (var i = 0; i < nodes.length; i++) {
@@ -223,7 +223,7 @@ final class Linker {
      * start the chain
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
      */
-    static Pipeline link(Node[] nodes) {
+    static Pipeline link(Node[] nodes) throws MediaException {
         var bpc = new boolean[nodes.length];
         for (var i = 0; i < nodes.length; i++) {
             bpc[i] = nodes[i].bpc();
@@ -336,7 +336,8 @@ final class Linker {
      * @param bpc whether black point compensation applies
      * @return the matrix and the offset
      */
-    private static double[][] conversion(Node[] nodes, int i, boolean bpc) {
+    private static double[][] conversion(Node[] nodes, int i, boolean bpc)
+            throws MediaException {
         var matrix = ColorMath.identity();
         var offset = new double[3];
         var intent = nodes[i].intent();
@@ -372,7 +373,7 @@ final class Linker {
      * @param node the link node: a profile with its intent and direction
      * @return the white point, D50 for the L*a*b* identity
      */
-    private static double[] mediaWhite(Node node) {
+    private static double[] mediaWhite(Node node) throws MediaException.Malformed {
         return node.isLab() ? ColorMath.d50() : ProfileLuts.mediaWhite(node.profile());
     }
 
@@ -387,7 +388,8 @@ final class Linker {
      * @param offset the XYZ offset in the XYZ encoding
      * @throws MediaException.Unsupported if the spaces do not match
      */
-    private static void addConversion(Pipeline result, int from, int to, double[] matrix, double[] offset) {
+    private static void addConversion(Pipeline result, int from, int to, double[] matrix, double[] offset)
+            throws MediaException.Unsupported.Feature {
         var lab = IccReader.signature("Lab ");
         var xyz = IccReader.signature("XYZ ");
         var empty = isEmptyLayer(matrix, offset);
@@ -503,7 +505,7 @@ final class Linker {
      * @param intent the intent code
      * @return the black point, D50 XYZ, zero when it cannot be detected
      */
-    static double[] detectDestinationBlackPoint(Node node, int intent) {
+    static double[] detectDestinationBlackPoint(Node node, int intent) throws MediaException {
         if (node.isLab() || !isDeviceProfile(node.profile())) {
             return new double[3];
         }
@@ -656,7 +658,7 @@ final class Linker {
      * @param intent the intent of the output direction
      * @return the pipeline
      */
-    private static Pipeline roundTrip(IccReader profile, int intent) {
+    private static Pipeline roundTrip(IccReader profile, int intent) throws MediaException {
         return link(List.of(Node.lab(4, RELATIVE), Node.of(profile, intent, false), Node.of(profile, RELATIVE, false),
                 Node.lab(4, RELATIVE)));
     }

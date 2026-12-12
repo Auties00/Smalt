@@ -79,7 +79,8 @@ public final class MpsLossless {
      * @throws MediaException.Malformed if the data is invalid
      */
     public void read(AacBitReader reader, Modes modes, int[][] data, int[] history, int type, int startBand, int stopBand,
-              int defaultValue, int sets, boolean residual, boolean independent) {
+              int defaultValue, int sets, boolean residual, boolean independent) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         for (var i = 0; i < sets; i++) {
             var mode = reader.read(2);
             modes.dataMode[i] = mode;
@@ -215,7 +216,8 @@ public final class MpsLossless {
     }
 
     private void decodePair(AacBitReader reader, int[][] out, int[] history, int type, int setIndex, int startBand,
-                            int bands, boolean paired, boolean coarse, boolean independent) {
+                            int bands, boolean paired, boolean coarse, boolean independent)
+            throws MediaException.Unsupported.Feature {
         if (pilotCoding) {
             throw new MediaException.Unsupported.Feature("MPEG Surround pilot-based coding",
                     "neither ISO/IEC 23003-1 nor the ISO/IEC 23003-3 reference software defines the pilot-based "
@@ -547,7 +549,7 @@ public final class MpsLossless {
      * @return the coding scheme, the dimension in bit 4 and the pairing in the low bits
      */
     private int huffman(AacBitReader reader, int[] out1, int[] out2, int type, int diff1, int diff2, int count,
-                        boolean pilotCoded) {
+                        boolean pilotCoded) throws MediaException.Unsupported.Feature {
         if (pilotCoded) {
             throw new MediaException.Unsupported.Feature("MPEG Surround pilot-based coding",
                     "pilot-based Huffman coding of MPEG Surround parameters is not supported");
@@ -639,7 +641,7 @@ public final class MpsLossless {
      * @param count the number of values
      * @throws MediaException.Malformed if the runs exceed the count
      */
-    public void readReshape(AacBitReader reader, int[] out, int count) {
+    public void readReshape(AacBitReader reader, int[] out, int count) throws MediaException.Malformed {
         var received = 0;
         while (received < count) {
             read2D(reader, MpsTables.RESHAPE, symbol);

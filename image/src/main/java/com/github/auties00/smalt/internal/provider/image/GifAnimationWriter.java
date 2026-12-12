@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.gif.GifAnimationEncoder;
@@ -38,7 +39,8 @@ public final class GifAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros) {
+    void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var centiseconds = roundToCentiseconds(endMicros) - roundToCentiseconds(startMicros);
         if (centiseconds > MAX_DELAY) {
             throw new IllegalArgumentException("frame duration " + durationMicros + " exceeds what GIF stores");
@@ -47,7 +49,7 @@ public final class GifAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    public void finish() throws IOException, InterruptedException {
+    public void finish() throws IOException, MediaException.Unsupported, InterruptedException {
         encoder.finish(sink);
     }
 

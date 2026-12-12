@@ -87,7 +87,7 @@ public final class MaTree {
      * @return the tree
      * @throws MediaException.Malformed if the tree is invalid, too large or too deep
      */
-    public static MaTree read(JxlBitReader br, long nodeLimit) {
+    public static MaTree read(JxlBitReader br, long nodeLimit) throws MediaException.Malformed {
         var treeDecoder = EntropyDecoder.read(br, 6);
         var leafCluster = treeDecoder.cluster(1);
         var single = treeDecoder.singleToken(leafCluster);
@@ -171,7 +171,7 @@ public final class MaTree {
      * @param size the node count
      * @throws MediaException.Malformed if the tree is too deep
      */
-    private static void checkDepth(int[] property, int[] left, int[] right, int size) {
+    private static void checkDepth(int[] property, int[] left, int[] right, int size) throws MediaException.Malformed {
         var depth = new int[size];
         for (var i = 0; i < size; i++) {
             if (property[i] >= 0) {

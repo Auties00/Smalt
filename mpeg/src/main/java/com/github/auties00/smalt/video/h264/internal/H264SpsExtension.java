@@ -79,7 +79,7 @@ public final class H264SpsExtension {
      * @return the parsed extension
      * @throws MediaException.Malformed if a field is out of its range or the payload is truncated
      */
-    public static H264SpsExtension parse(byte[] rbsp, int length) {
+    public static H264SpsExtension parse(byte[] rbsp, int length) throws MediaException.Malformed {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, length);
         var id = reader.readUe();

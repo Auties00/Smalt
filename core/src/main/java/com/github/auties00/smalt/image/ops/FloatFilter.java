@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -63,7 +64,8 @@ final class FloatFilter {
      * @param premultiplied whether to filter in premultiplied alpha
      * @return the filtered picture, at the input's depth
      */
-    static Picture separable(Picture picture, float[] horizontal, float[] vertical, boolean premultiplied) {
+    static Picture separable(Picture picture, float[] horizontal, float[] vertical, boolean premultiplied)
+            throws MediaException.CapacityExceeded {
         var out = allocate(picture);
         var height = picture.height();
         var work = 4L * picture.width() * height * (horizontal.length + vertical.length);
@@ -80,7 +82,7 @@ final class FloatFilter {
      * @param kernel the convolution weights
      * @return the filtered picture, at the input's depth
      */
-    static Picture convolve(Picture picture, ConvolutionKernel kernel) {
+    static Picture convolve(Picture picture, ConvolutionKernel kernel) throws MediaException.CapacityExceeded {
         var out = allocate(picture);
         var height = picture.height();
         var work = 4L * picture.width() * height * kernel.width() * kernel.height();
@@ -96,7 +98,7 @@ final class FloatFilter {
      * @param picture the packed input
      * @return a picture of the same size, depth and alpha flag
      */
-    private static Picture allocate(Picture picture) {
+    private static Picture allocate(Picture picture) throws MediaException.CapacityExceeded {
         return switch (picture) {
             case RgbaPicture _ -> {
                 OpChecks.checkArray(4L * picture.width() * picture.height());

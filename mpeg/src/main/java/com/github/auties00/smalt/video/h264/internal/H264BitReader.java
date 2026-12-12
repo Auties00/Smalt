@@ -210,7 +210,7 @@ public final class H264BitReader {
      * @throws MediaException.Malformed if the code has more than 31 leading zeros or its value
      * exceeds {@link Integer#MAX_VALUE}
      */
-    public int readUe() {
+    public int readUe() throws MediaException.Malformed {
         if (count < 32) {
             refill();
         }
@@ -241,7 +241,7 @@ public final class H264BitReader {
      * @return the decoded value, from 0 to {@code max}
      * @throws MediaException.Malformed if the code is invalid or its value exceeds {@code max}
      */
-    public int readUe(int max, String name) {
+    public int readUe(int max, String name) throws MediaException.Malformed {
         var value = readUe();
         if (value > max) {
             throw new MediaException.Malformed(name + " out of range: " + value);
@@ -255,7 +255,7 @@ public final class H264BitReader {
      * @return the decoded value
      * @throws MediaException.Malformed if the code is invalid
      */
-    public int readSe() {
+    public int readSe() throws MediaException.Malformed {
         var code = readUe();
         return (code & 1) != 0 ? (code >>> 1) + 1 : -(code >>> 1);
     }
@@ -269,7 +269,7 @@ public final class H264BitReader {
      * @return the decoded value, from {@code min} to {@code max}
      * @throws MediaException.Malformed if the code is invalid or its value is outside the range
      */
-    public int readSe(int min, int max, String name) {
+    public int readSe(int min, int max, String name) throws MediaException.Malformed {
         var value = readSe();
         if (value < min || value > max) {
             throw new MediaException.Malformed(name + " out of range: " + value);
@@ -284,7 +284,7 @@ public final class H264BitReader {
      * @return the decoded value
      * @throws MediaException.Malformed if the code is invalid
      */
-    public int readTe(int max) {
+    public int readTe(int max) throws MediaException.Malformed {
         if (max == 1) {
             return readBit() ^ 1;
         }

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.desktop.imageio;
 
 import com.github.auties00.smalt.desktop.internal.Interruptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Picture;
@@ -45,7 +46,7 @@ sealed interface ImageThumbnail {
          * @throws IOException if reading the source fails
          * @throws com.github.auties00.smalt.exception.MediaException if the thumbnail cannot be decoded
          */
-        Picture decode() throws IOException;
+        Picture decode() throws IOException, MediaException;
     }
 
     /**
@@ -57,7 +58,7 @@ sealed interface ImageThumbnail {
      */
     record Jpeg(byte[] jpeg, int width, int height) implements Embedded {
         @Override
-        public Picture decode() throws IOException {
+        public Picture decode() throws IOException, MediaException {
             try {
                 return Images.decode(MediaSource.of(jpeg)).picture();
             } catch (InterruptedException exception) {

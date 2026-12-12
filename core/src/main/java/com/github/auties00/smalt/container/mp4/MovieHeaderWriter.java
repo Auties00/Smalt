@@ -54,7 +54,7 @@ final class MovieHeaderWriter {
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an AAC, Opus or FLAC
      * configuration is invalid
      */
-    static void validateConfig(Track track) {
+    static void validateConfig(Track track) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var codec = track.codec();
         switch (codec) {
             case H264, HEVC, VVC, AAC, OPUS, ALAC, FLAC -> {

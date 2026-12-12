@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -53,7 +54,8 @@ final class Ac3Parser extends FrameParser {
     }
 
     @Override
-    void decrypt(byte[] data, int offset, int length, long fileOffset, boolean corrupt) {
+    void decrypt(byte[] data, int offset, int length, long fileOffset, boolean corrupt)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         sampleAes.ac3(data, offset, length, fileOffset, corrupt);
     }
 

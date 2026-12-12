@@ -44,12 +44,12 @@ public final class HeicCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
+    public ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return HeicDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return HeicDecoder.decode(source, options);
     }
@@ -61,13 +61,13 @@ public final class HeicCodecProvider implements ImageCodecProvider {
 
     @Override
     public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Optional.of(HeicDecoder.openAnimation(source, options));
     }
 
     @Override
     public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Optional.of(HeicDecoder.openPages(source, options));
     }
 
@@ -78,7 +78,7 @@ public final class HeicCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = prepared.picture();
         var builder = metadata(settings(options).toBuilder(), options);
@@ -101,7 +101,7 @@ public final class HeicCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) {
+                                               MediaSink sink) throws MediaException {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = metadata(settings(options).toBuilder().loopCount(options.loopCount()), options);
         if (color.profile() != null) {
@@ -119,7 +119,8 @@ public final class HeicCodecProvider implements ImageCodecProvider {
      * @return {@code builder}
      */
     private static HeicEncoderOptions.Builder metadata(HeicEncoderOptions.Builder builder,
-                                                       ImageEncoderOptions options) {
+                                                       ImageEncoderOptions options)
+            throws MediaException.Unsupported.Feature {
         builder.orientation(EncodeMetadata.displayOrientation(options));
         EncodeMetadata.exif(options).ifPresent(builder::exif);
         EncodeMetadata.xmp(options).ifPresent(builder::xmp);

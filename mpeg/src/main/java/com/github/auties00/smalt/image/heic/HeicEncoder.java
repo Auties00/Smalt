@@ -93,7 +93,7 @@ public final class HeicEncoder {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
+            LimitChecks.checkPictureLimits(options.limits(), picture.width(), picture.height());
             return HeicStillEncoder.encode(picture, options);
         }
     }
@@ -144,9 +144,9 @@ public final class HeicEncoder {
         Objects.requireNonNull(options, "options");
         var auxiliary = List.copyOf(auxiliaryImages);
         try (var _ = ParallelBands.operation()) {
-            LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
+            LimitChecks.checkPictureLimits(options.limits(), picture.width(), picture.height());
             for (var entry : auxiliary) {
-                LimitChecks.checkPicture(options.limits(), entry.picture().width(), entry.picture().height());
+                LimitChecks.checkPictureLimits(options.limits(), entry.picture().width(), entry.picture().height());
             }
             return HeicStillEncoder.encode(picture, options, auxiliary, null, null);
         }
@@ -208,8 +208,8 @@ public final class HeicEncoder {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(gainMapOptions, "gainMapOptions");
         try (var _ = ParallelBands.operation()) {
-            LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
-            LimitChecks.checkPicture(gainMapOptions.limits(), gainMap.image().width(), gainMap.image().height());
+            LimitChecks.checkPictureLimits(options.limits(), picture.width(), picture.height());
+            LimitChecks.checkPictureLimits(gainMapOptions.limits(), gainMap.image().width(), gainMap.image().height());
             return HeicStillEncoder.encode(picture, options, List.of(), gainMap, gainMapOptions);
         }
     }
@@ -269,7 +269,7 @@ public final class HeicEncoder {
         if (width < 1 || height < 1) {
             throw new IllegalArgumentException("invalid canvas size " + width + "x" + height);
         }
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         return new HeicAnimationWriter(width, height, options, sink);
     }
 }

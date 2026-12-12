@@ -71,7 +71,8 @@ public final class SeekableAnimationReader implements AnimationReader {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader of(IoSupplier<AnimationReader, MediaException> opener) throws IOException, InterruptedException {
+    public static AnimationReader of(IoSupplier<AnimationReader, MediaException> opener) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(opener, "opener");
         return new SeekableAnimationReader(opener, Objects.requireNonNull(opener.get(), "reader"));
     }
@@ -97,7 +98,7 @@ public final class SeekableAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws IOException, InterruptedException {
+    public AnimationFrame read() throws IOException, MediaException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -134,7 +135,7 @@ public final class SeekableAnimationReader implements AnimationReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         pending = null;
         if (micros < nextTimestamp || exhausted) {
             AnimationReader reopened;

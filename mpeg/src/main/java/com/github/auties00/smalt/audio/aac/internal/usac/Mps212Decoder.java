@@ -252,7 +252,7 @@ public final class Mps212Decoder {
      * @param slots the number of QMF slots per frame, 32 or 64
      * @throws MediaException.Malformed if the configuration is reserved
      */
-    Mps212Decoder(UsacConfig.Mps212Config config, int stereoConfigIndex, int slots) {
+    Mps212Decoder(UsacConfig.Mps212Config config, int stereoConfigIndex, int slots) throws MediaException.Malformed {
         this.slots = slots;
         this.lossless = new MpsLossless(false);
         var freqRes = config.frequencyResolution();
@@ -350,7 +350,8 @@ public final class Mps212Decoder {
      * @param usacIndependent the frame's {@code usacIndependencyFlag}
      * @throws MediaException.Malformed if the data is invalid
      */
-    void read(AacBitReader reader, boolean usacIndependent) {
+    void read(AacBitReader reader, boolean usacIndependent) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         setsPrevious = decodedSets;
         var framing = false;
         if (highRate) {
@@ -453,7 +454,7 @@ public final class Mps212Decoder {
         decodeFrame();
     }
 
-    private void readTsd(AacBitReader reader) {
+    private void readTsd(AacBitReader reader) throws MediaException.Malformed {
         int slotBits;
         if (slots < 7) {
             slotBits = 1;
@@ -728,7 +729,8 @@ public final class Mps212Decoder {
      * @param highBand the high band decoders of the two output channels, or {@code null} when the high band is
      *                 already in the input
      */
-    void apply(float[][][] inputReal, float[][][] inputImag, EsbrQmf qmf, float[][] outputs, EsbrChannel[] highBand) {
+    void apply(float[][][] inputReal, float[][][] inputImag, EsbrQmf qmf, float[][] outputs, EsbrChannel[] highBand)
+            throws MediaException.Malformed {
         for (var ch = 0; ch < analysis.length; ch++) {
             for (var ts = 0; ts < slots; ts++) {
                 var r = inputReal[ch][ts];

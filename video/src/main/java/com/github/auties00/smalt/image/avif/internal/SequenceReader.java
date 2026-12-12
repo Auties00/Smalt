@@ -155,7 +155,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SequenceReader(MediaSource source, HeifFile file, MediaLimits limits, boolean highBitDepth)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var movie = HeifMovie.parse(source, file, limits);
         var color = colorTrack(movie);
         if (color == null) {
@@ -230,7 +230,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the track
      * @throws MediaException.Malformed if the demuxer has no such AV1 track
      */
-    private VideoTrack videoTrack(int id) {
+    private VideoTrack videoTrack(int id) throws MediaException.Malformed {
         for (var track : demuxer.tracks()) {
             if (track.id() == id && track instanceof VideoTrack video && video.codec() == Codec.AV1) {
                 return video;
@@ -278,7 +278,7 @@ public final class SequenceReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws IOException, InterruptedException {
+    public AnimationFrame read() throws IOException, MediaException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -311,7 +311,7 @@ public final class SequenceReader implements AnimationReader {
      * @param alpha the alpha sample, or {@code null} without an alpha track
      * @return the frame
      */
-    private AnimationFrame frame(Packet color, Packet alpha) {
+    private AnimationFrame frame(Packet color, Packet alpha) throws MediaException {
         var picture = decode(color, alpha, highBitDepth);
         var start = relative(color.pts());
         var end = relative(color.pts() + Math.max(0, color.duration()));
@@ -334,7 +334,7 @@ public final class SequenceReader implements AnimationReader {
     /**
      * {@return the next color sample, or {@code null} at the end of the track}
      */
-    private Packet nextColor() throws IOException, InterruptedException {
+    private Packet nextColor() throws IOException, MediaException, InterruptedException {
         var packet = samples.nextColor();
         if (packet != null && colorBase == Packet.NO_TIMESTAMP) {
             colorBase = packet.pts();
@@ -345,7 +345,7 @@ public final class SequenceReader implements AnimationReader {
     /**
      * {@return the next alpha sample, or {@code null} at the end of the track}
      */
-    private Packet nextAlpha() throws IOException, InterruptedException {
+    private Packet nextAlpha() throws IOException, MediaException, InterruptedException {
         return samples.nextAlpha();
     }
 
@@ -372,7 +372,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         seekFrom(Math.max(0, micros));
     }
 
@@ -386,7 +386,7 @@ public final class SequenceReader implements AnimationReader {
      *
      * @param target the time relative to the first color sample, in microseconds, at least zero
      */
-    private void seekFrom(long target) throws IOException, InterruptedException {
+    private void seekFrom(long target) throws IOException, MediaException, InterruptedException {
         pending = null;
         exhausted = false;
         if (colorBase == Packet.NO_TIMESTAMP) {
@@ -437,7 +437,7 @@ public final class SequenceReader implements AnimationReader {
      *
      * @param micros the presentation time the demuxer seeks to, in microseconds
      */
-    private void restart(long micros) throws IOException, InterruptedException {
+    private void restart(long micros) throws IOException, MediaException, InterruptedException {
         samples.seek(micros);
         colorDecoder.close();
         if (alphaDecoder != null) {
@@ -451,7 +451,7 @@ public final class SequenceReader implements AnimationReader {
      *
      * @param index the index of the sample
      */
-    private boolean alphaRestartsBy(long index) throws IOException, InterruptedException {
+    private boolean alphaRestartsBy(long index) throws IOException, MediaException, InterruptedException {
         var first = samples.peekAlpha();
         return first != null && first.sampleIndex() <= index;
     }
@@ -465,7 +465,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Malformed if the color track has no such sample after where it restarted
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Packet colorSample(long index) throws IOException, InterruptedException {
+    private Packet colorSample(long index) throws IOException, MediaException, InterruptedException {
         while (true) {
             var color = nextColor();
             if (color == null || color.sampleIndex() > index) {
@@ -487,7 +487,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Malformed if the alpha track has no such sample
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Packet alphaSample(long index) throws IOException, InterruptedException {
+    private Packet alphaSample(long index) throws IOException, MediaException, InterruptedException {
         while (true) {
             var alpha = nextAlpha();
             if (alpha == null || alpha.sampleIndex() > index) {
@@ -507,7 +507,7 @@ public final class SequenceReader implements AnimationReader {
      * @param track the track the sample belongs to
      * @param sample the sample decoded and dropped
      */
-    private static void skip(ItemDecoder decoder, VideoTrack track, Packet sample) {
+    private static void skip(ItemDecoder decoder, VideoTrack track, Packet sample) throws MediaException {
         var picture = decoder.decodeSample(track.codecConfig().orElse(null), sample.data());
         if (picture != null) {
             picture.release();
@@ -526,7 +526,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Malformed if the sequence has no frame
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Picture readFirstPicture(boolean highBitDepth) throws IOException, InterruptedException {
+    public Picture readFirstPicture(boolean highBitDepth) throws IOException, MediaException, InterruptedException {
         var color = nextColor();
         if (color == null) {
             throw new MediaException.Malformed("avif: the sequence has no frame");
@@ -549,7 +549,7 @@ public final class SequenceReader implements AnimationReader {
      * regardless (see {@link Colors#reducesToRgb})
      * @return the picture
      */
-    private Picture decode(Packet color, Packet alpha, boolean wide) {
+    private Picture decode(Packet color, Packet alpha, boolean wide) throws MediaException {
         var colorFrame = colorDecoder.decodeSample(colorTrack.codecConfig().orElse(null), color.data());
         if (colorFrame == null) {
             throw new MediaException.Malformed("avif: a color sample shows no frame");

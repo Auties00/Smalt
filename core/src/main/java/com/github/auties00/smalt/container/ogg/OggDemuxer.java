@@ -396,7 +396,8 @@ public final class OggDemuxer implements Demuxer {
         this(source, options.limits());
     }
 
-    private OggDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private OggDemuxer(MediaSource source, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.limits = limits;
@@ -769,7 +770,7 @@ public final class OggDemuxer implements Demuxer {
      * @return an in-memory source over the file's bytes, or {@code source} itself when it is in
      *         memory, larger than {@value #MAX_BUFFERED_BYTES} bytes, or of unknown size
      */
-    private static MediaSource buffered(MediaSource source) throws IOException, InterruptedException {
+    private static MediaSource buffered(MediaSource source) throws IOException, MediaException, InterruptedException {
         var size = source.size();
         if (size < 0 || size > MAX_BUFFERED_BYTES || SegmentBacked.isInMemory(source)) {
             return source;
@@ -804,7 +805,9 @@ public final class OggDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @return the scanner, whose links are every link of the file
      */
-    private static OggParser scan(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    private static OggParser scan(MediaSource source, MediaLimits limits) throws IOException,
+            MediaException.LimitExceeded, MediaException.Malformed, MediaException.Unsupported.Feature,
+            InterruptedException {
         var scanner = new OggParser(source, limits, true);
         scanner.recordPages();
         while (scanner.pump()) {
@@ -827,6 +830,7 @@ public final class OggDemuxer implements Demuxer {
      * @return every link found, in file order
      */
     private List<Span> discover(MediaSource source, long size, OggParser.Link first) throws IOException,
+            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature,
             InterruptedException {
         var found = new ArrayList<Span>();
         var link = first;
@@ -1156,7 +1160,8 @@ public final class OggDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the input
      */
-    private Packet nextPacket() throws IOException, InterruptedException {
+    private Packet nextPacket() throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         while (true) {
             var packet = parser.output.poll();
             if (packet != null) {
@@ -1278,7 +1283,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the source reads its input once and the target precedes
      *                                    the end of the packets read
      */
-    private void seekByReading(long micros) {
+    private void seekByReading(long micros) throws MediaException.Unsupported.Feature {
         if (forwardOnly && producedMicros != Long.MIN_VALUE && hasKeyFrameVideo()) {
             throw new MediaException.Unsupported.Feature("seek",
                     "an Ogg stream with Theora or VP8 video that is read once"
@@ -1352,7 +1357,8 @@ public final class OggDemuxer implements Demuxer {
      * @param span the link
      * @return the parser
      */
-    private OggParser parserAt(Span span) throws IOException, InterruptedException {
+    private OggParser parserAt(Span span) throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         var created = newParser(span);
         while (created.position() < span.link().dataStart && created.pump()) {
             // the link's header packets are consumed again, which resets every mapping

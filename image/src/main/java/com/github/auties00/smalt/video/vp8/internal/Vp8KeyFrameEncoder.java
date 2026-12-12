@@ -776,7 +776,7 @@ public final class Vp8KeyFrameEncoder {
      *         partitions
      * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
      */
-    public byte[] encode() {
+    public byte[] encode() throws MediaException.CapacityExceeded {
         analyze();
         var averageBytes = AVERAGE_BYTES_PER_MB[Math.min(7, baseQuantEstimate() >> 4)];
         var bytesPerPart = (int) Math.min(1 << 24, (long) mbW * mbH * averageBytes / numParts);
@@ -3027,7 +3027,7 @@ public final class Vp8KeyFrameEncoder {
      *
      * @return the frame bytes
      */
-    private byte[] write() {
+    private byte[] write() throws MediaException.CapacityExceeded {
         var bw = new BoolEncoder(mbW * mbH * 7 / 8);
         bw.putBitUniform(0);
         bw.putBitUniform(0);

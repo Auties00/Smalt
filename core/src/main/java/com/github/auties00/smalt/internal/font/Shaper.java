@@ -2,6 +2,7 @@
  * License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -65,7 +66,8 @@ public final class Shaper {
      */
     public static ShapeBuffer shape(TrueTypeFont font, OpenTypeLayout layout, int[] codePoints, int first,
                                     Character.UnicodeScript script, boolean rightToLeft, boolean ligatures,
-                                    boolean kerning, GlyphAdvances advances) {
+                                    boolean kerning, GlyphAdvances advances) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return shape(font, layout, codePoints, first, script, rightToLeft, ligatures, kerning, false, advances);
     }
 
@@ -87,7 +89,8 @@ public final class Shaper {
      */
     public static ShapeBuffer shape(TrueTypeFont font, OpenTypeLayout layout, int[] codePoints, int first,
                                     Character.UnicodeScript script, boolean rightToLeft, boolean ligatures,
-                                    boolean kerning, boolean vertical, GlyphAdvances advances) {
+                                    boolean kerning, boolean vertical, GlyphAdvances advances)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var clusters = new int[codePoints.length];
         for (var index = 0; index < clusters.length; index++) {
             clusters[index] = first + index;
@@ -141,7 +144,8 @@ public final class Shaper {
      * Builds the plan of a run.
      */
     private static ShapePlan plan(OpenTypeLayout layout, Character.UnicodeScript script, boolean rightToLeft,
-                                  boolean ligatures, boolean kerning, boolean vertical) {
+                                  boolean ligatures, boolean kerning, boolean vertical)
+            throws MediaException.Malformed {
         var builder = new ShapePlan.Builder(layout, script, rightToLeft);
         builder.enable("rvrn", 0);
         builder.addGsubPause(null);
@@ -228,7 +232,8 @@ public final class Shaper {
      * Positions the glyphs: advances (with the widths of fallback spaces), mark zeroing, {@code GPOS} or
      * the {@code kern} table, attachments, and the fallback placement of marks.
      */
-    private static void position(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances) {
+    private static void position(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var layout = plan.layout;
         for (var index = 0; index < buffer.length; index++) {
             buffer.xAdvances[index] = advances.advance(buffer.glyphs[index]);

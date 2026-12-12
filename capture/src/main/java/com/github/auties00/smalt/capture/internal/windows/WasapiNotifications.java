@@ -101,7 +101,8 @@ final class WasapiNotifications implements AudioBackend.DeviceWatch, Runnable {
      * @return the watch
      * @throws CaptureException if the notification client cannot be registered
      */
-    static WasapiNotifications start(Consumer<AudioDeviceEvent> sink) {
+    static WasapiNotifications start(Consumer<AudioDeviceEvent> sink)
+            throws CaptureException {
         var watch = new WasapiNotifications(sink);
         SINKS.put(watch.object.address(), sink);
         watch.thread.start();

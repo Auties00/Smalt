@@ -487,7 +487,8 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @return the block, or {@code null} when none is left
      */
-    private AudioBuffer next() {
+    private AudioBuffer next() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         while (true) {
             var block = holdback != null ? holdback.next() : null;
             if (block == null) {
@@ -533,7 +534,8 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @return the block, or {@code null} when none is left
      */
-    private AudioBuffer nextUnit() {
+    private AudioBuffer nextUnit() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         var data = unitData;
         while (position + 6 <= data.length) {
             if (data[position] != 0x0B || data[position + 1] != 0x77) {
@@ -579,7 +581,8 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @return the first block that is due with it, or {@code null} when none is
      */
-    private AudioBuffer finishUnit() {
+    private AudioBuffer finishUnit() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded {
         var offset = unitOffset;
         unitOffset = -1;
         var checkCrc = options.crcCheck();
@@ -663,7 +666,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * @param extensions whether the dependent substreams of {@link #pendingDependents} were synthesized
      * @return the first block that is due, or {@code null} when none is; {@link #holdback} has the others
      */
-    private AudioBuffer output(AudioBuffer buffer, boolean extensions) {
+    private AudioBuffer output(AudioBuffer buffer, boolean extensions) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded {
         if (objects != null) {
             return objects.process(buffer);
         }
@@ -738,7 +742,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * @param extensions whether dependent substreams take part
      * @return the buffer
      */
-    private AudioBuffer render(FrameHeader header, FrameDecoder lastDependent, boolean extensions) {
+    private AudioBuffer render(FrameHeader header, FrameDecoder lastDependent, boolean extensions)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var samples = 256 * header.blocks;
         for (var row : planeMap) {
             Arrays.fill(row, -1);
@@ -801,7 +806,8 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @return the first block that is due with it, or {@code null} when none is
      */
-    private AudioBuffer concealUnit() {
+    private AudioBuffer concealUnit() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         if (objects != null) {
             objects.beginUnit();
             objects.damaged();
@@ -1016,7 +1022,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * @param extensions whether dependent substreams were decoded
      * @return the buffer
      */
-    private AudioBuffer nativeOutput(FrameHeader header, int samples, float scale, boolean extensions) {
+    private AudioBuffer nativeOutput(FrameHeader header, int samples, float scale, boolean extensions)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (!extensions) {
             return plainOutput(header, samples, scale);
         }
@@ -1091,7 +1098,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * @param scale the gain applied to every channel
      * @return the buffer
      */
-    private AudioBuffer plainOutput(FrameHeader header, int samples, float scale) {
+    private AudioBuffer plainOutput(FrameHeader header, int samples, float scale) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var mode = header.acmod * 2 + (header.lfe ? 1 : 0);
         if (mode != cachedMode) {
             var speakers = ChannelMap.speakers(header);
@@ -1151,7 +1159,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * @param scale the gain applied to every channel
      * @return the buffer
      */
-    private AudioBuffer downmixOutput(FrameHeader header, int samples, float scale) {
+    private AudioBuffer downmixOutput(FrameHeader header, int samples, float scale) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var coded = header.channels + (header.lfe ? 1 : 0);
         independent.synthesize(gains, scale, scratch, 0);
         var mode = switch (options.downmix()) {
@@ -1184,7 +1193,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * @param scale the gain applied to every channel
      * @return the buffer
      */
-    private AudioBuffer karaokeOutput(FrameHeader header, int samples, float scale) {
+    private AudioBuffer karaokeOutput(FrameHeader header, int samples, float scale) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var coded = header.channels + (header.lfe ? 1 : 0);
         independent.synthesize(gains, scale, scratch, 0);
         var outputs = switch (options.downmix()) {
@@ -1234,7 +1244,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * @param samples the samples per channel needed
      * @return the buffer
      */
-    private AudioBuffer buffer(ChannelLayout layout, int sampleRate, int samples) {
+    private AudioBuffer buffer(ChannelLayout layout, int sampleRate, int samples) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var buffer = buffers.get(layout);
         if (buffer == null || buffer.sampleRate() != sampleRate || buffer.capacity() < samples) {
             LimitChecks.checkChannels(options.limits(), layout.channels());

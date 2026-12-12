@@ -72,7 +72,7 @@ public final class ClosedCaptions {
      * @param packet the video packet carrying the captions
      * @return the constructs
      */
-    private static byte[] read(Track track, Packet packet) {
+    private static byte[] read(Track track, Packet packet) throws MediaException {
         var data = packet.data();
         var out = new ByteArrayOutputStream();
         switch (track.codec()) {

@@ -180,7 +180,7 @@ final class GifAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws IOException, InterruptedException {
+    public AnimationFrame read() throws IOException, MediaException, InterruptedException {
         if (!advance()) {
             return null;
         }
@@ -195,7 +195,7 @@ final class GifAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
-    private boolean advance() throws IOException, InterruptedException {
+    private boolean advance() throws IOException, MediaException, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (ended) {
                 return false;
@@ -241,7 +241,8 @@ final class GifAnimationReader implements AnimationReader {
      *
      * @return {@code false} when the animation has ended
      */
-    private boolean nextAlone() throws IOException, InterruptedException {
+    private boolean nextAlone() throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
+            InterruptedException {
         var frame = slots[0].frame;
         if (!reader.nextFrame(frame, true)) {
             ended = true;

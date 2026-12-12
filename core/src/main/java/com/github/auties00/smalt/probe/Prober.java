@@ -75,7 +75,8 @@ final class Prober {
      * recognized container
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, InterruptedException {
+    static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var size = source.size();
@@ -105,7 +106,7 @@ final class Prober {
      * @return the description
      */
     private static MediaInfo describe(Demuxer demuxer, long size, ProbeOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         var tracks = demuxer.tracks();
         var firstFrames = options.readFirstFrames() ? firstKeyFrames(demuxer, tracks) : Map.<Integer, byte[]>of();
         var statistics = TrackStatistics.of(demuxer);
@@ -194,7 +195,7 @@ final class Prober {
      * @return the first key frame of each such track, by track identifier
      */
     private static Map<Integer, byte[]> firstKeyFrames(Demuxer demuxer, List<Track> tracks)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var wanted = new HashMap<Integer, Codec>();
         for (var track : tracks) {
             if (track instanceof VideoTrack video && needsKeyFrame(video)
@@ -450,7 +451,8 @@ final class Prober {
      * @param firstFrame the first packet of an AC-3 or E-AC-3 track, or {@code null} when none was read
      * @return the description
      */
-    private static AudioStreamInfo audio(StreamFields fields, AudioTrack track, byte[] firstFrame) {
+    private static AudioStreamInfo audio(StreamFields fields, AudioTrack track, byte[] firstFrame)
+            throws MediaException.Unsupported.Feature {
         var config = track.codecConfig().orElse(null);
         var channels = track.layout().map(ChannelLayout::channels).orElse(0);
         var layout = track.layout().orElse(null);

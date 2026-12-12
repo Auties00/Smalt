@@ -135,7 +135,7 @@ final class DolbyVisionRpuReader {
      * @param data the access unit
      * @return the last valid RPU in it, or {@code null} when it has none
      */
-    DolbyVisionRpu read(byte[] data) {
+    DolbyVisionRpu read(byte[] data) throws MediaException {
         found = null;
         if (av1) {
             readObus(data);

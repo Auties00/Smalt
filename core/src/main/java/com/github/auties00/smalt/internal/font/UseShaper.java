@@ -2,6 +2,7 @@
  * (COPYING); "Old MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Set;
@@ -350,7 +351,7 @@ final class UseShaper extends ComplexShaper {
         return (category == H || category == HVM || category == IS) && !buffer.isLigated(index);
     }
 
-    private static void reorder(ShapePlan plan, ShapeBuffer buffer) {
+    private static void reorder(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed {
         Syllabic.insertDottedCircles(plan, buffer, BROKEN_CLUSTER, B, R, -1);
         for (var start = 0; start < buffer.length; ) {
             var end = Syllabic.syllableEnd(buffer, start);

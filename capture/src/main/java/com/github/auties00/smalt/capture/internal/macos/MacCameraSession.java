@@ -116,7 +116,7 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @param packets the queue of the passed-through samples, or {@code null} for a picture session
      */
     private MacCameraSession(ObjcBridge bridge, CaptureDevice.Camera camera, MemorySegment device, int width, int height,
-                             CaptureMode mode, PacketQueue packets) {
+                             CaptureMode mode, PacketQueue packets) throws CaptureException.Unsupported {
         var origin = System.nanoTime();
         super(camera, exchange(width, height, 0, origin), origin);
         this.mode = mode;
@@ -143,7 +143,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @throws CaptureException.Unsupported if the camera cannot capture in {@code mode}
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         return open(bridge, camera, mode, false);
     }
 
@@ -162,7 +163,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @throws CaptureException.Unsupported if the camera cannot capture in {@code mode}
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static MacCameraSession openCompressed(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    static MacCameraSession openCompressed(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         return open(bridge, camera, mode, true);
     }
 
@@ -173,7 +175,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @param compressed whether the samples are passed through undecoded
      * @return the session
      */
-    private static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) throws InterruptedException {
+    private static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode, boolean compressed)
+            throws CaptureException, InterruptedException {
         authorize(bridge);
         var id = CoreFoundation.createString(camera.id());
         MemorySegment device;
@@ -225,7 +228,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @throws CaptureException if access is denied or restricted, or the prompt is not answered
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    private static void authorize(ObjcBridge bridge) throws InterruptedException {
+    private static void authorize(ObjcBridge bridge) throws CaptureException.AccessDenied,
+            CaptureException.DeviceFailure, InterruptedException {
         var status = ObjC.integer(AvFoundation.CAPTURE_DEVICE, AvFoundation.AUTHORIZATION_STATUS, AvFoundation.MEDIA_TYPE_VIDEO);
         if (status == AvFoundation.AUTHORIZATION_NOT_DETERMINED) {
             var completion = bridge.await(ObjcBridge.Handler.FLAG, ACCESS_TIMEOUT_MILLIS, "the camera permission prompt",
@@ -261,7 +265,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @throws CaptureException.Unsupported if the device reports no usable format
      */
     private static CameraFormats.Selection activeSelection(CaptureDevice.Camera camera, MemorySegment device,
-                                                           MemorySegment formatArray, List<CameraFormats.Format> formats) {
+                                                           MemorySegment formatArray, List<CameraFormats.Format> formats)
+            throws CaptureException.Unsupported {
         var active = ObjC.id(device, AvFoundation.ACTIVE_FORMAT);
         var index = ObjC.isNull(active) ? -1 : MacCameras.indexOf(formatArray, active);
         var duration = ObjC.time(device, AvFoundation.ACTIVE_MIN_FRAME_DURATION);
@@ -283,7 +288,7 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @param duration the frame duration to configure
      * @throws CaptureException if a step fails or the session does not start
      */
-    private void start(MemorySegment format, CmTime duration) {
+    private void start(MemorySegment format, CmTime duration) throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var error = arena.allocate(ADDRESS);
             input = ObjC.retain(ObjC.id(AvFoundation.DEVICE_INPUT, AvFoundation.INPUT_WITH_DEVICE, device, error));
@@ -358,7 +363,7 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
     /**
      * Configures the video data output's late frame policy, delegate and queue.
      */
-    private void configureOutput() {
+    private void configureOutput() throws CaptureException.DeviceFailure {
         ObjC.callWithBool(output, AvFoundation.SET_DISCARDS_LATE_FRAMES, true);
         queue = Dispatch.createSerialQueue();
         delegate = bridge.newDelegate(key);
@@ -489,7 +494,7 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
     }
 
     @Override
-    public void sampleBuffer(MemorySegment sampleBuffer) {
+    public void sampleBuffer(MemorySegment sampleBuffer) throws CaptureException.DeviceFailure {
         var mapping = clock;
         if (mapping == null || exchange.isClosed()) {
             return;

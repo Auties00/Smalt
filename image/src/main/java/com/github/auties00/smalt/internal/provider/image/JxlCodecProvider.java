@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider.image;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -44,19 +45,19 @@ public final class JxlCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
+    public ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return JxlDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
         return JxlDecoder.decode(source, options);
     }
 
     @Override
     public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            InterruptedException {
+            MediaException, InterruptedException {
         return Optional.of(JxlDecoder.openAnimation(source, options));
     }
 
@@ -67,7 +68,7 @@ public final class JxlCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options,
                 (profile, p) -> EncodeMetadata.describes(profile, EncodeMetadata.codedModel(p)));
         var builder = settings(options).toBuilder();
@@ -87,7 +88,7 @@ public final class JxlCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) {
+                                               MediaSink sink) throws MediaException {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = settings(options).toBuilder().loopCount(options.loopCount())
                 .orientation(EncodeMetadata.displayOrientation(options));

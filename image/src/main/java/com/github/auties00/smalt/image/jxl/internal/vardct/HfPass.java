@@ -75,7 +75,8 @@ public final class HfPass {
      * @throws MediaException.Malformed if a permutation is invalid
      * @throws MediaException.LimitExceeded if the context map exceeds the byte limit
      */
-    public static HfPass read(JxlBitReader br, int numPresets, int numBlockClusters, MediaLimits limits) {
+    public static HfPass read(JxlBitReader br, int numPresets, int numBlockClusters, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var used = br.readU32(0x5F, 0, 0x13, 0, 0, 0, 0, 13);
         var orders = new int[13][][];
         if (used != 0) {

@@ -165,7 +165,7 @@ public final class H264StreamInfo {
      * @param length the NAL unit length
      * @return the parsed set
      */
-    private static H264Sps parseSps(byte[] data, int offset, int length) {
+    private static H264Sps parseSps(byte[] data, int offset, int length) throws MediaException.Malformed {
         var rbsp = new byte[length + H264BitReader.PADDING];
         var size = NalUnits.unescape(data, offset + 1, length - 1, rbsp);
         return H264Sps.parse(Arrays.copyOf(rbsp, size + H264BitReader.PADDING), 0, size);

@@ -48,7 +48,8 @@ final class ChannelOps {
      * alpha channel
      * @throws MediaException.Unsupported if the layout's color model is {@link ColorModel#INK}
      */
-    static Picture toPacked(ChannelPicture picture, boolean sixteen) {
+    static Picture toPacked(ChannelPicture picture, boolean sixteen) throws MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         var layout = picture.layout();
         var model = layout.colorModel();
         if (model == ColorModel.INK) {
@@ -123,7 +124,8 @@ final class ChannelOps {
      * @param picture the picture to convert, of any representation
      * @return the picture itself if it is a {@link Channel8Picture}, otherwise a new one
      */
-    static Channel8Picture toChannel8(Picture picture) {
+    static Channel8Picture toChannel8(Picture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return switch (picture) {
             case Channel8Picture channels -> channels;
             case Channel16Picture channels -> {
@@ -149,7 +151,8 @@ final class ChannelOps {
      * @param picture the picture to convert, of any representation
      * @return the picture itself if it is a {@link Channel16Picture}, otherwise a new one
      */
-    static Channel16Picture toChannel16(Picture picture) {
+    static Channel16Picture toChannel16(Picture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return switch (picture) {
             case Channel16Picture channels -> channels;
             case Channel8Picture channels -> {
@@ -175,7 +178,8 @@ final class ChannelOps {
      * @param picture the picture to convert, of any representation
      * @return the picture itself if it is a {@link ChannelFloatPicture}, otherwise a new one
      */
-    static ChannelFloatPicture toChannelFloat(Picture picture) {
+    static ChannelFloatPicture toChannelFloat(Picture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return switch (picture) {
             case ChannelFloatPicture channels -> channels;
             case Channel8Picture channels -> {
@@ -205,7 +209,8 @@ final class ChannelOps {
      * @param height the rectangle's height
      * @return the cropped picture, of the same type and layout
      */
-    static ChannelPicture crop(ChannelPicture picture, int x, int y, int width, int height) {
+    static ChannelPicture crop(ChannelPicture picture, int x, int y, int width, int height)
+            throws MediaException.CapacityExceeded {
         var channels = picture.channelCount();
         OpChecks.checkArray((long) width * height * channels);
         var out = allocateLike(picture, width, height, picture.layout());
@@ -228,7 +233,8 @@ final class ChannelOps {
      * @param orientation the transform, not {@link Orientation#NORMAL}
      * @return the oriented picture, of the same type and layout
      */
-    static ChannelPicture orient(ChannelPicture picture, Orientation orientation) {
+    static ChannelPicture orient(ChannelPicture picture, Orientation orientation)
+            throws MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         var channels = picture.channelCount();
@@ -321,7 +327,8 @@ final class ChannelOps {
      * @param layout the channels of every pixel
      * @return the zero-filled picture
      */
-    static ChannelPicture allocateLike(ChannelPicture like, int width, int height, PixelLayout layout) {
+    static ChannelPicture allocateLike(ChannelPicture like, int width, int height, PixelLayout layout)
+            throws MediaException.CapacityExceeded {
         return switch (like) {
             case Channel8Picture _ -> allocate8(width, height, layout);
             case Channel16Picture _ -> allocate16(width, height, layout);
@@ -567,7 +574,7 @@ final class ChannelOps {
      * @param rgba the picture
      * @return the channel picture
      */
-    private static Channel8Picture fromRgba(RgbaPicture rgba) {
+    private static Channel8Picture fromRgba(RgbaPicture rgba) throws MediaException.CapacityExceeded {
         var width = rgba.width();
         var height = rgba.height();
         var alpha = rgba.hasAlpha();
@@ -598,7 +605,7 @@ final class ChannelOps {
      * @param rgba the picture
      * @return the channel picture
      */
-    private static Channel16Picture fromRgba16(Rgba16Picture rgba) {
+    private static Channel16Picture fromRgba16(Rgba16Picture rgba) throws MediaException.CapacityExceeded {
         var width = rgba.width();
         var height = rgba.height();
         var alpha = rgba.hasAlpha();
@@ -631,7 +638,8 @@ final class ChannelOps {
      * @param layout the channels of every pixel
      * @return the picture
      */
-    private static Channel8Picture allocate8(int width, int height, PixelLayout layout) {
+    private static Channel8Picture allocate8(int width, int height, PixelLayout layout)
+            throws MediaException.CapacityExceeded {
         OpChecks.checkArray((long) width * height * layout.count());
         return Channel8Picture.allocate(width, height, layout);
     }
@@ -644,7 +652,8 @@ final class ChannelOps {
      * @param layout the channels of every pixel
      * @return the picture
      */
-    private static Channel16Picture allocate16(int width, int height, PixelLayout layout) {
+    private static Channel16Picture allocate16(int width, int height, PixelLayout layout)
+            throws MediaException.CapacityExceeded {
         OpChecks.checkArray((long) width * height * layout.count());
         return Channel16Picture.allocate(width, height, layout);
     }
@@ -657,7 +666,8 @@ final class ChannelOps {
      * @param layout the channels of every pixel
      * @return the picture
      */
-    private static ChannelFloatPicture allocateFloat(int width, int height, PixelLayout layout) {
+    private static ChannelFloatPicture allocateFloat(int width, int height, PixelLayout layout)
+            throws MediaException.CapacityExceeded {
         OpChecks.checkArray((long) width * height * layout.count());
         return ChannelFloatPicture.allocate(width, height, layout);
     }

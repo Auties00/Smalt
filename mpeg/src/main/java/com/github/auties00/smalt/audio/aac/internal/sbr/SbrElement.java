@@ -244,7 +244,7 @@ public final class SbrElement {
      * @return {@code true} when the payload holds valid frame data
      * @throws MediaException.Malformed if the payload is corrupt
      */
-    private boolean read(AacBitReader reader, long bits, boolean crc) {
+    private boolean read(AacBitReader reader, long bits, boolean crc) throws MediaException.Malformed {
         if (crc) {
             reader.read(10);
         }
@@ -282,7 +282,7 @@ public final class SbrElement {
      *
      * @param reader the payload reader
      */
-    private void readSingle(AacBitReader reader) {
+    private void readSingle(AacBitReader reader) throws MediaException.Malformed {
         if (reader.readFlag()) {
             reader.read(4);
         }
@@ -301,7 +301,7 @@ public final class SbrElement {
      *
      * @param reader the payload reader
      */
-    private void readPair(AacBitReader reader) {
+    private void readPair(AacBitReader reader) throws MediaException.Malformed {
         if (reader.readFlag()) {
             reader.read(8);
         }
@@ -341,7 +341,7 @@ public final class SbrElement {
      * @param channel the channel's frame data
      * @param reader the payload reader
      */
-    private void readGrid(SbrFrameData channel, AacBitReader reader) {
+    private void readGrid(SbrFrameData channel, AacBitReader reader) throws MediaException.Malformed {
         channel.readGrid(reader, timeSlots);
     }
 
@@ -351,7 +351,7 @@ public final class SbrElement {
      *
      * @param reader the payload reader
      */
-    private void readExtended(AacBitReader reader) {
+    private void readExtended(AacBitReader reader) throws MediaException.Malformed {
         if (!reader.readFlag()) {
             return;
         }

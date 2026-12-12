@@ -387,7 +387,7 @@ final class Iec61937Demuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     Iec61937Demuxer(MediaSource source, long dataStart, long dataEnd, MediaLimits limits, Start start)
-            throws IOException, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.limits = limits;
         this.dataStart = dataStart;
@@ -451,7 +451,8 @@ final class Iec61937Demuxer implements Demuxer {
      * @throws MediaException.Malformed if the first bursts do not carry a valid access unit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Description describe() throws IOException, InterruptedException {
+    private Description describe() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var invalid = "IEC 61937 burst without a valid " + family.name() + " access unit";
         if (!nextBurst() || unitCount == 0) {
             throw new MediaException.Malformed(invalid);
@@ -501,7 +502,8 @@ final class Iec61937Demuxer implements Demuxer {
      * @return the configuration, of channel configuration 0 without a program configuration when the block does not
      * open with one
      */
-    private static byte[] programConfig(AdtsHeader header, byte[] data, int offset, int length) {
+    private static byte[] programConfig(AdtsHeader header, byte[] data, int offset, int length)
+            throws MediaException.Malformed {
         var writer = new MsbBitWriter(64);
         writer.write(header.profile() + 1, 5);
         writer.write(header.frequencyIndex(), 4);
@@ -737,7 +739,8 @@ final class Iec61937Demuxer implements Demuxer {
      *
      * @return {@code false} at the end of the bursts
      */
-    private boolean nextBurst() throws IOException, InterruptedException {
+    private boolean nextBurst() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         unitCount = 0;
         unitIndex = 0;
         while (true) {
@@ -798,7 +801,7 @@ final class Iec61937Demuxer implements Demuxer {
      * @param corrupt whether the burst's error flag is set
      * @return the number of samples the payload carries
      */
-    private int split(int length, long time, boolean corrupt) {
+    private int split(int length, long time, boolean corrupt) throws MediaException.Malformed {
         units = payload;
         return switch (family) {
             case AC3 -> splitAc3(length, time, corrupt);
@@ -926,7 +929,7 @@ final class Iec61937Demuxer implements Demuxer {
      * @param corrupt whether the burst's error flag is set
      * @return the number of samples the payload carries
      */
-    private int splitAac(int length, long time, boolean corrupt) {
+    private int splitAac(int length, long time, boolean corrupt) throws MediaException.Malformed {
         var position = 0;
         var total = 0;
         while (position + AdtsHeader.SIZE <= length) {
@@ -1060,7 +1063,8 @@ final class Iec61937Demuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         while (true) {
             var packet = nextUnit();
             if (packet == null || packet.pts() + packet.duration() > skipBefore) {
@@ -1074,7 +1078,8 @@ final class Iec61937Demuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the bursts
      */
-    private Packet nextUnit() throws IOException, InterruptedException {
+    private Packet nextUnit() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         while (!finished) {
             if (unitIndex < unitCount) {
                 var index = unitIndex++;

@@ -94,7 +94,8 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a frame header is invalid
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      */
-    public JxlAnimationReader(JxlCodestream codestream, int frameCount, MediaLimits limits) {
+    public JxlAnimationReader(JxlCodestream codestream, int frameCount, MediaLimits limits)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         this.codestream = codestream;
         this.frameCount = frameCount;
         this.limits = limits;
@@ -130,7 +131,7 @@ public final class JxlAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() {
+    public AnimationFrame read() throws MediaException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -155,7 +156,7 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      */
-    private AnimationFrame decodeNext() {
+    private AnimationFrame decodeNext() throws MediaException {
         var keyframe = codestream.nextKeyframe();
         if (keyframe == null) {
             return null;
@@ -199,7 +200,7 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         pending = null;
         try (var _ = ParallelBands.operation(operation)) {
             Restart restart = null;
@@ -256,7 +257,8 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a frame header is invalid
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      */
-    private static List<Restart> findRestarts(JxlCodestream codestream, MediaLimits limits) {
+    private static List<Restart> findRestarts(JxlCodestream codestream, MediaLimits limits)
+            throws MediaException.LimitExceeded, MediaException.Malformed {
         var index = codestream.container().frameIndex();
         if (index == null || index.entries().size() < 2) {
             return List.of();
@@ -366,7 +368,8 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a frame header is invalid
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      */
-    public static int countKeyframes(JxlCodestream codestream, MediaLimits limits) {
+    public static int countKeyframes(JxlCodestream codestream, MediaLimits limits) throws MediaException.LimitExceeded,
+            MediaException.Malformed {
         var count = 0;
         var frames = 0L;
         while (!codestream.finished()) {

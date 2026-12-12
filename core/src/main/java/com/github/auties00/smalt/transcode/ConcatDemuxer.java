@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.Timecode;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -125,7 +126,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    ConcatDemuxer(List<Demuxer> files) throws IOException, InterruptedException {
+    ConcatDemuxer(List<Demuxer> files) throws IOException, MediaException, InterruptedException {
         this.files = List.copyOf(files);
         var first = this.files.getFirst().tracks();
         this.fileTracks = new ArrayList<>();
@@ -220,7 +221,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
     /**
      * Reads the start of the current file ahead to find its earliest timestamp.
      */
-    private void startFile() throws IOException, InterruptedException {
+    private void startFile() throws IOException, MediaException, InterruptedException {
         var demuxer = files.get(file);
         var own = demuxer.tracks();
         var origin = Long.MAX_VALUE;
@@ -359,7 +360,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         while (true) {
             var packet = ahead.isEmpty() ? files.get(file).read() : ahead.poll();
             if (packet != null) {
@@ -384,7 +385,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * @param packet a packet of the current file
      * @return the moved packet, or {@code null} for a packet of a track the file does not match
      */
-    private Packet map(Packet packet) throws IOException, InterruptedException {
+    private Packet map(Packet packet) throws IOException, MediaException, InterruptedException {
         var position = positions.get(file).get(packet.trackId());
         if (position == null) {
             return null;

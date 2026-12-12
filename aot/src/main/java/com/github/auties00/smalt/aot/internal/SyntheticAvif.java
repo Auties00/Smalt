@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
@@ -32,7 +33,8 @@ final class SyntheticAvif {
          *
          * @param avif the file
          */
-        static Coded of(byte[] avif) throws IOException, InterruptedException {
+        static Coded of(byte[] avif) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.Unsupported, InterruptedException {
             var source = MediaSource.of(avif);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             var primary = file.primaryItem();

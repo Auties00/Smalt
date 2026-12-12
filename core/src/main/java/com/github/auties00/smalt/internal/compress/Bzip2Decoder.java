@@ -145,7 +145,8 @@ public final class Bzip2Decoder {
      * @throws MediaException.Malformed if the data is not a bzip2 stream, is truncated or fails its CRC
      * @throws MediaException.LimitExceeded if the decompressed bytes exceed the allocation limit
      */
-    public static byte[] decode(byte[] data, int offset, int length, MediaLimits limits) {
+    public static byte[] decode(byte[] data, int offset, int length, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (offset < 0 || length < 0 || offset > data.length - length) {
             throw new IndexOutOfBoundsException("range [" + offset + ", " + offset + " + " + length + ") out of "
                     + data.length);
@@ -168,7 +169,7 @@ public final class Bzip2Decoder {
                 && data[offset + 3] >= '1' && data[offset + 3] <= '9';
     }
 
-    private void decodeStreams() {
+    private void decodeStreams() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (!isStream(input, position, end - position)) {
             throw new MediaException.Malformed("bzip2: no stream header");
         }
@@ -205,7 +206,7 @@ public final class Bzip2Decoder {
      * @param maxBlock the largest block the stream header allows
      * @return the CRC of the decoded bytes
      */
-    private int decodeBlock(int maxBlock) {
+    private int decodeBlock(int maxBlock) throws MediaException.Malformed, MediaException.LimitExceeded {
         var randomized = bits(1) != 0;
         var origin = (int) bits(24);
         if (origin > 10 + maxBlock) {
@@ -375,7 +376,8 @@ public final class Bzip2Decoder {
      * @param randomized whether the block is in the randomized form
      * @return the CRC of the appended bytes
      */
-    private int unpack(int blockLength, int start, boolean randomized) {
+    private int unpack(int blockLength, int start, boolean randomized) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var crc = -1;
         var link = start;
         var randomLeft = 0;
@@ -458,7 +460,7 @@ public final class Bzip2Decoder {
      * @return the bits
      * @throws MediaException.Malformed if the input ends first
      */
-    private long bits(int count) {
+    private long bits(int count) throws MediaException.Malformed {
         while (bitCount < count) {
             if (position >= end) {
                 throw new MediaException.Malformed("bzip2: stream is truncated");
@@ -475,7 +477,7 @@ public final class Bzip2Decoder {
      *
      * @param size the number of bytes
      */
-    private void ensureBlock(int size) {
+    private void ensureBlock(int size) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (size > tt.length) {
             var grown = (int) Math.max(size, Math.min(Math.max(4096L, tt.length * 2L), 900000));
             LimitChecks.checkAllocation(limits, grown * 4L);
@@ -489,7 +491,7 @@ public final class Bzip2Decoder {
      * @param more the number of bytes to add
      * @throws MediaException.LimitExceeded if the output would exceed the allocation limit
      */
-    private void ensureOutput(int more) {
+    private void ensureOutput(int more) throws MediaException.Malformed, MediaException.LimitExceeded {
         var needed = (long) outputSize + more;
         if (needed > output.length) {
             LimitChecks.checkAllocation(limits, needed);

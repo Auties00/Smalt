@@ -38,7 +38,8 @@ record GifSummary(int width, int height, int frames, int loopCount, boolean hasA
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static GifSummary scan(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    static GifSummary scan(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var reader = new GifReader(source, limits);
         reader.readHeader();
         var frame = new GifFrame();

@@ -74,7 +74,7 @@ public final class ModularGroups {
      * @throws MediaException.Malformed if a channel cannot be split into groups
      */
     public ModularGroups(ModularImage image, int start, FrameHeader frame, MaTree globalTree, int bitDepth,
-                         MediaLimits limits) {
+                         MediaLimits limits) throws MediaException.Malformed {
         this.image = image;
         this.frame = frame;
         this.globalTree = globalTree;
@@ -122,7 +122,8 @@ public final class ModularGroups {
      * @param lfGroup the LF group index
      * @throws MediaException.Malformed if the data is invalid
      */
-    public void decodeLfGroup(JxlBitReader br, int lfGroup) {
+    public void decodeLfGroup(JxlBitReader br, int lfGroup) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var perRow = frame.lfGroupsPerRow();
         var gx = lfGroup % perRow;
         var gy = lfGroup / perRow;
@@ -138,7 +139,8 @@ public final class ModularGroups {
      * @param group the group index
      * @throws MediaException.Malformed if the data is invalid
      */
-    public void decodePassGroup(JxlBitReader br, int pass, int group) {
+    public void decodePassGroup(JxlBitReader br, int pass, int group) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var perRow = frame.groupsPerRow();
         var gx = group % perRow;
         var gy = group / perRow;
@@ -158,7 +160,7 @@ public final class ModularGroups {
      * @param streamIndex the stream index of the group
      */
     private void decodeRegion(JxlBitReader br, int pass, int gx, int gy, int groupDim, int extraShift,
-                              int streamIndex) {
+                              int streamIndex) throws MediaException.Malformed, MediaException.LimitExceeded {
         var channels = image.channels();
         var indices = new ArrayList<Integer>();
         var rects = new ArrayList<int[]>();

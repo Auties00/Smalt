@@ -109,7 +109,8 @@ final class PngFile implements ImageFile {
      * @throws MediaException.Malformed if the signature is missing or a chunk runs past the file
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    PngFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    PngFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -154,7 +155,7 @@ final class PngFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() {
+    public ImageMetadata metadata() throws MediaException {
         byte[] exif = null;
         XmpPacket xmp = null;
         IptcData iptc = null;
@@ -301,7 +302,8 @@ final class PngFile implements ImageFile {
      * @param data the chunk data
      * @return the keyword and the text, or {@code null} when the chunk is malformed
      */
-    private String[] decodeText(String type, byte[] data) {
+    private String[] decodeText(String type, byte[] data) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var keywordEnd = terminator(data, 0);
         if (keywordEnd <= 0) {
             return null;
@@ -367,7 +369,8 @@ final class PngFile implements ImageFile {
      * @return the decompressed bytes, or {@code null} when they are corrupt
      * @throws MediaException.LimitExceeded if the output exceeds the allocation limit
      */
-    static byte[] inflate(byte[] data, int offset, int length, MediaLimits limits) {
+    static byte[] inflate(byte[] data, int offset, int length, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         if (length < 0) {
             return null;
         }
@@ -393,7 +396,7 @@ final class PngFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) {
+    public EditPlan plan(Resolved target) throws MediaException.Malformed, MediaException.LimitExceeded {
         var iccChunk = target.icc() instanceof ImageMetadataEdit.Change.Replace ? iccChunk(target.iccProfile()) : null;
         var hdrChunks = iccChunk != null && target.hdrColor() != null ? hdrChunks(target.hdrColor()) : List.<byte[]>of();
         if (!hdrChunks.isEmpty() && grayscale()) {
@@ -473,7 +476,8 @@ final class PngFile implements ImageFile {
      * @param target the resolved metadata
      * @return {@code true} when the chunk's kind changes
      */
-    private boolean dropped(Chunk chunk, Resolved target) {
+    private boolean dropped(Chunk chunk, Resolved target) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         return switch (chunk.type()) {
             case "eXIf" -> !(target.exif() instanceof ImageMetadataEdit.Change.Keep);
             case "iCCP" -> !(target.icc() instanceof ImageMetadataEdit.Change.Keep);

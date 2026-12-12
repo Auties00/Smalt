@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.gainmap;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -34,7 +35,8 @@ final class GainMapRenderer {
      * @param options the rendering options
      * @return the rendered image
      */
-    static DecodedImage render(DecodedImage base, GainMap gainMap, GainMapOptions options) {
+    static DecodedImage render(DecodedImage base, GainMap gainMap, GainMapOptions options)
+            throws MediaException {
         var metadata = gainMap.metadata();
         var referenceWhite = options.referenceWhite();
         var source = LinearSource.of(base, referenceWhite);

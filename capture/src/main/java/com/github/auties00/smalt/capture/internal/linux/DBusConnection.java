@@ -137,7 +137,7 @@ final class DBusConnection implements PortalBus {
      * @throws CaptureException if the bus refuses the connection or descriptor passing
      * @throws InterruptedException if the thread is interrupted while it waits for the bus
      */
-    static DBusConnection session(Duration timeout) throws InterruptedException {
+    static DBusConnection session(Duration timeout) throws CaptureException, InterruptedException {
         var address = System.getenv("DBUS_SESSION_BUS_ADDRESS");
         if (address == null || address.isBlank()) {
             var runtime = System.getenv("XDG_RUNTIME_DIR");
@@ -238,7 +238,7 @@ final class DBusConnection implements PortalBus {
     /**
      * Authenticates with {@code EXTERNAL} and negotiates descriptor passing.
      */
-    private void authenticate(Duration timeout) throws InterruptedException {
+    private void authenticate(Duration timeout) throws CaptureException.DeviceFailure, InterruptedException {
         var uid = Long.toString(posix.uid());
         var hex = HexFormat.of().formatHex(uid.getBytes(StandardCharsets.US_ASCII));
         sendRaw(("\0AUTH EXTERNAL " + hex + "\r\n").getBytes(StandardCharsets.US_ASCII));
@@ -258,7 +258,7 @@ final class DBusConnection implements PortalBus {
     /**
      * Reads one line of the authentication exchange.
      */
-    private String readLine(long deadline) throws InterruptedException {
+    private String readLine(long deadline) throws CaptureException.DeviceFailure, InterruptedException {
         while (true) {
             for (var index = 0; index + 1 < pendingLength; index++) {
                 if (pending[index] == '\r' && pending[index + 1] == '\n') {
@@ -277,7 +277,7 @@ final class DBusConnection implements PortalBus {
     }
 
     @Override
-    public DBusMessage exchange(DBusMessage call, Duration timeout) throws InterruptedException {
+    public DBusMessage exchange(DBusMessage call, Duration timeout) throws CaptureException, InterruptedException {
         var sent = send(call);
         var deadline = System.nanoTime() + timeout.toNanos();
         while (true) {
@@ -303,7 +303,7 @@ final class DBusConnection implements PortalBus {
      * @param message the message to send, without a serial
      * @return the serial it was sent with
      */
-    long send(DBusMessage message) {
+    long send(DBusMessage message) throws CaptureException.DeviceFailure {
         var current = serial++;
         sendRaw(message.encode(current));
         return current;
@@ -316,7 +316,7 @@ final class DBusConnection implements PortalBus {
      * @param timeout how long the bus may take to accept it
      */
     @Override
-    public void addMatch(String rule, Duration timeout) throws InterruptedException {
+    public void addMatch(String rule, Duration timeout) throws CaptureException, InterruptedException {
         call(DBusMessage.call(BUS_NAME, BUS_PATH, BUS_NAME, "AddMatch", "s", rule), timeout);
     }
 
@@ -330,7 +330,8 @@ final class DBusConnection implements PortalBus {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout) throws InterruptedException {
+    public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout)
+            throws CaptureException, InterruptedException {
         while (!signals.isEmpty()) {
             var queued = signals.poll();
             if (wanted.test(queued)) {
@@ -354,14 +355,14 @@ final class DBusConnection implements PortalBus {
     /**
      * Closes the descriptors a message carries, which nobody will use.
      */
-    private void closeDescriptors(DBusMessage message) {
+    private void closeDescriptors(DBusMessage message) throws CaptureException.DeviceFailure {
         closeDescriptors(message.signature(), message.body());
     }
 
     /**
      * Closes the descriptors among values.
      */
-    private void closeDescriptors(String signature, List<Object> values) {
+    private void closeDescriptors(String signature, List<Object> values) throws CaptureException.DeviceFailure {
         if (signature.indexOf('h') < 0 && signature.indexOf('v') < 0) {
             return;
         }
@@ -376,7 +377,7 @@ final class DBusConnection implements PortalBus {
     /**
      * Closes the descriptors of one value.
      */
-    private void closeDescriptor(String type, Object value) {
+    private void closeDescriptor(String type, Object value) throws CaptureException.DeviceFailure {
         switch (type.charAt(0)) {
             case 'h' -> posix.close((Integer) value);
             case 'v' -> closeDescriptor(((DBusMessage.Variant) value).signature(), ((DBusMessage.Variant) value).value());
@@ -410,7 +411,7 @@ final class DBusConnection implements PortalBus {
      * @param deadline the {@link System#nanoTime()} to give up at
      * @return the message, or {@code null} when none arrived before the deadline
      */
-    private DBusMessage next(long deadline) throws InterruptedException {
+    private DBusMessage next(long deadline) throws CaptureException, InterruptedException {
         while (true) {
             var length = DBusMessage.length(pending, 0, pendingLength);
             if (length >= 0 && pendingLength >= length) {
@@ -431,7 +432,7 @@ final class DBusConnection implements PortalBus {
      * @return the descriptors
      * @throws CaptureException if fewer arrived
      */
-    private int[] takeDescriptors(int count) {
+    private int[] takeDescriptors(int count) throws CaptureException.DeviceFailure {
         if (count > pendingFds.size()) {
             throw failure("a D-Bus message names " + count + " descriptors, " + pendingFds.size() + " arrived");
         }
@@ -456,7 +457,7 @@ final class DBusConnection implements PortalBus {
      * @param deadline the {@link System#nanoTime()} to give up at
      * @return whether bytes arrived before the deadline
      */
-    private boolean fill(long deadline) throws InterruptedException {
+    private boolean fill(long deadline) throws CaptureException.DeviceFailure, InterruptedException {
         try (var scratch = Arena.ofConfined()) {
             var poll = scratch.allocate(Posix.POLLFD);
             while (true) {
@@ -533,7 +534,7 @@ final class DBusConnection implements PortalBus {
     /**
      * Sends bytes, all of them.
      */
-    private void sendRaw(byte[] bytes) {
+    private void sendRaw(byte[] bytes) throws CaptureException.DeviceFailure {
         try (var scratch = Arena.ofConfined()) {
             var native_ = scratch.allocate(bytes.length);
             MemorySegment.copy(bytes, 0, native_, JAVA_BYTE, 0, bytes.length);
@@ -564,7 +565,7 @@ final class DBusConnection implements PortalBus {
     }
 
     @Override
-    public void close() {
+    public void close() throws CaptureException.DeviceFailure {
         if (closed) {
             return;
         }

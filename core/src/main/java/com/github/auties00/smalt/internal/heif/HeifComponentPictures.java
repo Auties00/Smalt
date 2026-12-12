@@ -94,7 +94,8 @@ public final class HeifComponentPictures {
      * unsupported subsampling
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
-    public static Picture toPicture(String name, HeifComponents components, ColorInfo color, MediaLimits limits) {
+    public static Picture toPicture(String name, HeifComponents components, ColorInfo color, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var shape = shape(name, components, color, limits);
         var width = components.width();
         var height = components.height();
@@ -141,7 +142,8 @@ public final class HeifComponentPictures {
      * unsupported subsampling
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
-    public static Picture allocate(String name, HeifComponents components, ColorInfo color, MediaLimits limits) {
+    public static Picture allocate(String name, HeifComponents components, ColorInfo color, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var shape = shape(name, components, color, limits);
         var alpha = shape.alpha() != null;
         return shape.depth() > 8
@@ -158,7 +160,8 @@ public final class HeifComponentPictures {
      * @param components the decoded planes
      * @param picture the picture, of the layout of {@code components}
      */
-    public static void fill(String name, HeifComponents components, Picture picture) {
+    public static void fill(String name, HeifComponents components, Picture picture) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var shape = shape(name, components, ColorInfo.BT601_LIMITED, null);
         var width = components.width();
         var height = components.height();
@@ -201,7 +204,8 @@ public final class HeifComponentPictures {
      * @param limits the bounds of the picture, or {@code null} to skip their checks
      * @return the shape of the picture
      */
-    private static Shape shape(String name, HeifComponents components, ColorInfo color, MediaLimits limits) {
+    private static Shape shape(String name, HeifComponents components, ColorInfo color, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         for (var plane : components.planes()) {
             if (plane.deep()) {
                 throw new IllegalArgumentException("the components need a channel picture");
@@ -306,7 +310,8 @@ public final class HeifComponentPictures {
      * @throws MediaException.Malformed if an ink lacks the other two or a plane does not cover
      * the image
      */
-    private static HeifComponents.Plane[] inks(String name, HeifComponents components, MediaLimits limits) {
+    private static HeifComponents.Plane[] inks(String name, HeifComponents components, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var width = components.width();
         var height = components.height();
         var inks = new HeifComponents.Plane[]{components.plane(HeifComponents.CYAN),
@@ -362,7 +367,7 @@ public final class HeifComponentPictures {
      * @throws MediaException.Malformed if the plane has another size or subsampling
      */
     private static void check(String name, HeifComponents.Plane plane, int width, int height, int subsamplingX,
-                              int subsamplingY) {
+                              int subsamplingY) throws MediaException.Malformed {
         var w = (width + subsamplingX - 1) / subsamplingX;
         var h = (height + subsamplingY - 1) / subsamplingY;
         if (plane.subsamplingX() != subsamplingX || plane.subsamplingY() != subsamplingY || plane.width() != w
@@ -482,7 +487,8 @@ public final class HeifComponentPictures {
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
     public static ChannelPicture toChannels(String name, HeifComponents components, boolean wide, ColorInfo color,
-                                            MediaLimits limits) {
+                                            MediaLimits limits)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         var width = components.width();
         var height = components.height();
         LimitChecks.checkPicture(limits, width, height);

@@ -65,7 +65,7 @@ public final class MpegDrcDecoder {
      */
     public MpegDrcDecoder(int sampleRate, int channels, int frameSize, int gainDelaySamples, byte[] uniDrcConfig,
                           byte[] loudnessInfo, float targetLoudness, long effectRequest, float boost, float compress,
-                          boolean peakLimiter) {
+                          boolean peakLimiter) throws MediaException.Malformed {
         this(sampleRate, channels, frameSize, gainDelaySamples, DELAY_MODE_REGULAR_DELAY, uniDrcConfig != null,
                 uniDrcConfig != null);
         if (uniDrcConfig != null) {
@@ -91,7 +91,7 @@ public final class MpegDrcDecoder {
     }
 
     private MpegDrcDecoder(int sampleRate, int channels, int frameSize, int gainDelaySamples, int delayMode,
-                           boolean configPresent, boolean gainsPresent) {
+                           boolean configPresent, boolean gainsPresent) throws MediaException.Malformed {
         if (channels < 1 || channels > CHANNEL_COUNT_MAX) {
             throw new MediaException.Malformed("MPEG-D DRC does not support " + channels + " channels");
         }
@@ -118,7 +118,8 @@ public final class MpegDrcDecoder {
      * @return the decoder
      * @throws MediaException.Malformed if the interface payload is invalid or the parameters are out of range
      */
-    static MpegDrcDecoder inBand(int sampleRate, int channels, int frameSize, int delayMode, byte[] uniDrcInterface) {
+    static MpegDrcDecoder inBand(int sampleRate, int channels, int frameSize, int delayMode, byte[] uniDrcInterface)
+            throws MediaException.Malformed {
         var decoder = new MpegDrcDecoder(sampleRate, channels, frameSize, 0, delayMode, false, true);
         decoder.applyInterface(uniDrcInterface);
         return decoder;
@@ -140,7 +141,8 @@ public final class MpegDrcDecoder {
      * @throws MediaException.Malformed if a payload is invalid or the parameters are out of range
      */
     static MpegDrcDecoder split(int sampleRate, int channels, int frameSize, int delayMode, byte[] uniDrcConfig,
-                                byte[] loudnessInfo, boolean gainsPresent, byte[] uniDrcInterface) {
+                                byte[] loudnessInfo, boolean gainsPresent, byte[] uniDrcInterface)
+            throws MediaException.Malformed {
         var decoder = new MpegDrcDecoder(sampleRate, channels, frameSize, 0, delayMode, uniDrcConfig != null,
                 gainsPresent);
         if (uniDrcConfig != null) {
@@ -172,7 +174,8 @@ public final class MpegDrcDecoder {
      * @throws MediaException.Malformed if the parameters are out of range
      */
     public static MpegDrcDecoder aacInBand(int sampleRate, int channels, int frameSize, float targetLoudness,
-                                           long effectRequest, float boost, float compress) {
+                                           long effectRequest, float boost, float compress)
+            throws MediaException.Malformed {
         var decoder = new MpegDrcDecoder(sampleRate, channels, frameSize, 0, DELAY_MODE_REGULAR_DELAY, false, true);
         if (!Float.isNaN(targetLoudness)) {
             decoder.params.loudnessNormalizationOn = 1;
@@ -200,7 +203,7 @@ public final class MpegDrcDecoder {
      * @param bits the number of payload bits
      * @throws MediaException.Malformed if the payload is invalid
      */
-    public void processInBand(float[][] audio, byte[] payload, int bits) {
+    public void processInBand(float[][] audio, byte[] payload, int bits) throws MediaException.Malformed {
         if (payload == null) {
             processInBand(audio, null);
             return;
@@ -226,7 +229,7 @@ public final class MpegDrcDecoder {
      * @return the bits, or {@code null} when the payload carries neither
      * @throws MediaException.Malformed if the payload is invalid
      */
-    private byte[] header(byte[] payload, int bits) {
+    private byte[] header(byte[] payload, int bits) throws MediaException.Malformed {
         var reader = new AacBitReader(payload, 0, (bits + 7) >> 3);
         if (DrcParser.bits(reader, 1) == 0) {
             return null;
@@ -262,7 +265,7 @@ public final class MpegDrcDecoder {
      * Forgets the configuration, loudness information, gains and selection, so that the frame being processed starts
      * the decoder over from its own payload.
      */
-    private void restart() {
+    private void restart() throws MediaException.Malformed {
         selection = null;
         config = new UniDrcConfig();
         loudnessInfoSet = new LoudnessInfoSet();
@@ -272,7 +275,7 @@ public final class MpegDrcDecoder {
         limiter = null;
     }
 
-    private void applyInterface(byte[] uniDrcInterface) {
+    private void applyInterface(byte[] uniDrcInterface) throws MediaException.Malformed {
         if (uniDrcInterface != null) {
             peakLimiterPresent = DrcInterface.apply(new AacBitReader(uniDrcInterface), params);
         }
@@ -285,7 +288,7 @@ public final class MpegDrcDecoder {
      * @param reader the bit stream, or {@code null} to repeat the previous gains
      * @throws MediaException.Malformed if the payload is invalid
      */
-    void processGain(float[][] audio, AacBitReader reader) {
+    void processGain(float[][] audio, AacBitReader reader) throws MediaException.Malformed {
         initialize();
         if (gainsPresent && reader != null) {
             parser.parseUniDrcGain(reader, config, gain);
@@ -306,7 +309,7 @@ public final class MpegDrcDecoder {
      * @return the delay of the output in samples
      * @throws MediaException.Malformed if the selection fails
      */
-    public int prepare() {
+    public int prepare() throws MediaException.Malformed {
         initialize();
         return flushingSamples;
     }
@@ -330,7 +333,7 @@ public final class MpegDrcDecoder {
      * @param length the length of the payload
      * @throws MediaException.Malformed if the payload is invalid
      */
-    public void process(float[][] audio, byte[] payload, int offset, int length) {
+    public void process(float[][] audio, byte[] payload, int offset, int length) throws MediaException.Malformed {
         initialize();
         if (gainsPresent && payload != null) {
             gainReader.reset(payload, offset, length);
@@ -347,7 +350,7 @@ public final class MpegDrcDecoder {
      * @param reader the bit stream, or {@code null} once it is exhausted, which repeats the previous gains
      * @throws MediaException.Malformed if the payload is invalid
      */
-    void processInBand(float[][] audio, AacBitReader reader) {
+    void processInBand(float[][] audio, AacBitReader reader) throws MediaException.Malformed {
         if (reader != null && reader.bitsLeft() > 0) {
             if (DrcParser.bits(reader, 1) != 0) {
                 if (DrcParser.bits(reader, 1) != 0) {
@@ -368,7 +371,7 @@ public final class MpegDrcDecoder {
         apply(audio);
     }
 
-    private void initialize() {
+    private void initialize() throws MediaException.Malformed {
         if (selection != null) {
             return;
         }
@@ -381,7 +384,7 @@ public final class MpegDrcDecoder {
         }
     }
 
-    private void select() {
+    private void select() throws MediaException.Malformed {
         if (config.channelLayout.baseChannelCount < 0 || !configPresent) {
             config.channelLayout.baseChannelCount = inputChannels;
         }
@@ -442,7 +445,7 @@ public final class MpegDrcDecoder {
         };
     }
 
-    private void apply(float[][] audio) {
+    private void apply(float[][] audio) throws MediaException.Malformed {
         var output = selection.output;
         decoders[0].process(audio, config, gain, output.loudnessNormalizationGainDb, output.boost, output.compress);
         if (output.downmixMatrixPresent != 0) {

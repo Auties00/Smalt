@@ -50,7 +50,7 @@ public final class MpsDecorrelator {
      * @param config {@code bsDecorrConfig}, 0 to 2
      * @throws MediaException.Malformed if the configuration is reserved
      */
-    public MpsDecorrelator(int slots, int config) {
+    public MpsDecorrelator(int slots, int config) throws MediaException.Malformed {
         if (config < 0 || config > 2) {
             throw new MediaException.Malformed("MPEG Surround decorrelator configuration " + config + " is reserved");
         }

@@ -366,7 +366,7 @@ public final class JxlEncoder {
         }
     }
 
-    private static void checkSize(int width, int height) {
+    private static void checkSize(int width, int height) throws MediaException.CapacityExceeded {
         if (width > MAX_SIDE || height > MAX_SIDE) {
             throw new MediaException.CapacityExceeded("JPEG XL image of " + width + "x" + height
                     + " exceeds 2^30 pixels per side");
@@ -380,7 +380,8 @@ public final class JxlEncoder {
      * @param options the settings
      * @return the codestream
      */
-    static byte[] codestream(Picture picture, JxlEncoderOptions options) {
+    static byte[] codestream(Picture picture, JxlEncoderOptions options)
+            throws MediaException {
         var lossless = isLossless(picture, options);
         if (lossless && !options.splines().isEmpty()) {
             throw new IllegalArgumentException("splines need lossy coding");
@@ -410,7 +411,8 @@ public final class JxlEncoder {
      * Converts a preview picture to the channels and depth of the image.
      */
     private static JxlImageEncoder.Source previewSource(Picture preview, JxlEncoderOptions options, boolean lossless,
-                                                        JxlImageEncoder.Source image) {
+                                                        JxlImageEncoder.Source image)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var source = source(preview, options, lossless, image.color().size() == 1);
         if (!source.depth().floatSample() && !image.depth().floatSample()) {
             source = PictureSource.withBitDepth(source, image.depth().bitsPerSample());
@@ -529,7 +531,8 @@ public final class JxlEncoder {
      * @return the source
      */
     static JxlImageEncoder.Source source(Picture picture, JxlEncoderOptions options, boolean lossless,
-                                         boolean allowGray) {
+                                         boolean allowGray) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var profile = options.colorProfile().orElse(null);
         var hdr = profile != null ? hdrEncoding(profile) : null;
         var source = PictureSource.of(picture, hdr != null ? null : profile, options.orientation().exifCode(),
@@ -546,7 +549,8 @@ public final class JxlEncoder {
      * @param lossless whether the color channels are coded losslessly
      * @return the samples to code
      */
-    static JxlImageEncoder.Source coded(JxlImageEncoder.Source source, JxlEncoderOptions options, boolean lossless) {
+    static JxlImageEncoder.Source coded(JxlImageEncoder.Source source, JxlEncoderOptions options, boolean lossless)
+            throws MediaException {
         if (lossless || source.icc() == null) {
             return source;
         }
@@ -561,7 +565,7 @@ public final class JxlEncoder {
      * @param jbrd the JPEG reconstruction box, or {@code null}
      * @return the file
      */
-    static byte[] wrap(byte[] codestream, JxlEncoderOptions options, byte[] jbrd) {
+    static byte[] wrap(byte[] codestream, JxlEncoderOptions options, byte[] jbrd) throws MediaException.Malformed {
         var exif = options.exif().orElse(null);
         var xmp = options.xmp().orElse(null);
         var level = CodestreamWriter.level(codestream, iccSize(options));

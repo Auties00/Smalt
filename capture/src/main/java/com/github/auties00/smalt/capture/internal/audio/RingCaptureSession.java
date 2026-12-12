@@ -239,7 +239,7 @@ public final class RingCaptureSession implements AudioCaptureSession {
     }
 
     @Override
-    public AudioBuffer read() throws InterruptedException {
+    public AudioBuffer read() throws CaptureException, InterruptedException {
         var count = readFrames(plan.periodFrames());
         if (count < 0) {
             return null;
@@ -257,7 +257,7 @@ public final class RingCaptureSession implements AudioCaptureSession {
     }
 
     @Override
-    public int read(float[] samples, int offset, int frames) throws InterruptedException {
+    public int read(float[] samples, int offset, int frames) throws CaptureException, InterruptedException {
         checkRange(samples.length, offset, frames);
         var count = readFrames(frames);
         if (count > 0) {
@@ -267,7 +267,7 @@ public final class RingCaptureSession implements AudioCaptureSession {
     }
 
     @Override
-    public int read(short[] samples, int offset, int frames) throws InterruptedException {
+    public int read(short[] samples, int offset, int frames) throws CaptureException, InterruptedException {
         checkRange(samples.length, offset, frames);
         var count = readFrames(frames);
         var interleaved = scratch;
@@ -319,7 +319,7 @@ public final class RingCaptureSession implements AudioCaptureSession {
      * @return the frames read, or {@code -1} at the end
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    private int readFrames(int frames) throws InterruptedException {
+    private int readFrames(int frames) throws CaptureException, InterruptedException {
         var needed = frames * plan.channels();
         if (scratch.length < needed) {
             scratch = new float[needed];

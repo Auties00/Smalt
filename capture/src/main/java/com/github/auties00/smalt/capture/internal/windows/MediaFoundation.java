@@ -372,7 +372,7 @@ final class MediaFoundation {
      *
      * @throws CaptureException if Media Foundation cannot start
      */
-    static void startup() {
+    static void startup() throws CaptureException {
         int result;
         try {
             result = (int) functions().startup().invokeExact(MF_VERSION, MFSTARTUP_LITE);
@@ -401,7 +401,7 @@ final class MediaFoundation {
      * @return the {@code IMFAttributes} pointer
      * @throws CaptureException if the store cannot be created
      */
-    static MemorySegment createAttributes(int capacity, MemorySegment result) {
+    static MemorySegment createAttributes(int capacity, MemorySegment result) throws CaptureException {
         int hr;
         try {
             hr = (int) functions().createAttributes().invokeExact(result, capacity);
@@ -421,7 +421,8 @@ final class MediaFoundation {
      * @param count a 32-bit slot receiving the number of devices
      * @throws CaptureException if the enumeration fails
      */
-    static void enumDeviceSources(MemorySegment attributes, MemorySegment array, MemorySegment count) {
+    static void enumDeviceSources(MemorySegment attributes, MemorySegment array, MemorySegment count)
+            throws CaptureException {
         int hr;
         try {
             hr = (int) functions().enumDeviceSources().invokeExact(attributes, array, count);
@@ -455,7 +456,8 @@ final class MediaFoundation {
      * @return the reader
      * @throws CaptureException if the reader cannot be created
      */
-    static MemorySegment createSourceReader(MemorySegment source, MemorySegment attributes, MemorySegment result) {
+    static MemorySegment createSourceReader(MemorySegment source, MemorySegment attributes, MemorySegment result)
+            throws CaptureException {
         int hr;
         try {
             hr = (int) functions().createSourceReader().invokeExact(source, attributes, result);

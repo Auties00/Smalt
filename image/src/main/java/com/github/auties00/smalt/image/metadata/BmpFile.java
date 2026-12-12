@@ -59,7 +59,8 @@ final class BmpFile implements ImageFile {
      * @throws MediaException.Unsupported if the file uses an unknown compression
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    BmpFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
+    BmpFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         this.source = source;
         this.limits = limits;
         var head = ImageFiles.readAvailable(source, 0, 2);
@@ -68,14 +69,16 @@ final class BmpFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() throws IOException, InterruptedException {
+    public ImageMetadata metadata() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         return new ImageMetadata(ImageFormat.BMP, null, null, null, embeddedProfile(), List.of(), Map.of());
     }
 
     /**
      * {@return the embedded ICC profile, or {@code null} when there is none or it lies outside the file}
      */
-    private byte[] embeddedProfile() throws IOException, InterruptedException {
+    private byte[] embeddedProfile() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         if (header.colorSpace() != BmpHeader.EMBEDDED || header.iccSize() <= 0
                 || header.iccOffset() + header.iccSize() > source.size()) {
             return null;
@@ -84,7 +87,9 @@ final class BmpFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) throws IOException, InterruptedException {
+    public EditPlan plan(Resolved target) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         if (target.exif() instanceof ImageMetadataEdit.Change.Replace || target.xmp() instanceof ImageMetadataEdit.Change.Replace
                 || target.iptc() instanceof ImageMetadataEdit.Change.Replace
                 || target.comments() instanceof ImageMetadataEdit.Change.Replace
@@ -181,7 +186,8 @@ final class BmpFile implements ImageFile {
      * @param infoSize the size of the stored header
      * @return the header bytes, at least 124
      */
-    private byte[] copyInfo(long infoSize) throws IOException, InterruptedException {
+    private byte[] copyInfo(long infoSize) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var stored = ImageFiles.read(source, header.infoOffset(), infoSize, limits);
         if (stored.length >= V5) {
             return stored;
@@ -242,7 +248,8 @@ final class BmpFile implements ImageFile {
      * @param entrySize the stored entry size, 3 or 4
      * @return the table
      */
-    private byte[] paletteBytes(long start, int entrySize) throws IOException, InterruptedException {
+    private byte[] paletteBytes(long start, int entrySize) throws IOException, MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
         var count = header.bitCount() <= 8 ? header.paletteSize() : 0;
         var stored = ImageFiles.read(source, start, (long) count * entrySize, limits);
         if (entrySize == 4) {

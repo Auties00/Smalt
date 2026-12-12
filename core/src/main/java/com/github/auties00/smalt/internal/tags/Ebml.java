@@ -82,7 +82,8 @@ public final class Ebml {
      * @return the children in order
      * @throws MediaException.LimitExceeded if the element has more than {@link MediaLimits#maxEntries()} children
      */
-    public static List<Element> children(byte[] data, int start, int end, MediaLimits limits) {
+    public static List<Element> children(byte[] data, int start, int end, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         var result = new ArrayList<Element>();
         var position = start;
         while (position < end) {

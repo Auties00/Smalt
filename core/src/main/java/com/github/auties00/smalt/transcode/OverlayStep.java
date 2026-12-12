@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Picture;
@@ -142,7 +143,7 @@ final class OverlayStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException, MediaException,
             InterruptedException {
         if (watermark != null && mark == null) {
             mark = prepareWatermark(picture);
@@ -170,7 +171,7 @@ final class OverlayStep implements FrameSink {
      * @param template a frame of the size and color the cues are drawn for
      * @return the overlays to apply, in order
      */
-    private List<VideoOverlay> active(long micros, Picture template) {
+    private List<VideoOverlay> active(long micros, Picture template) throws MediaException {
         if (cues == null || cues.isEmpty()) {
             shown.clear();
             return shown;
@@ -320,7 +321,7 @@ final class OverlayStep implements FrameSink {
      * @param template the first frame
      * @return the prepared watermark
      */
-    private VideoOverlay prepareWatermark(Picture template) {
+    private VideoOverlay prepareWatermark(Picture template) throws MediaException {
         var overlay = watermark;
         if (watermarkOptions.scale() > 0) {
             var width = (int) Math.max(1, Math.round(template.width() * watermarkOptions.scale()));
@@ -350,7 +351,7 @@ final class OverlayStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) throws IOException, InterruptedException {
+    public void finish(long end) throws IOException, MediaException, InterruptedException {
         next.finish(end);
     }
 }

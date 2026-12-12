@@ -56,7 +56,7 @@ final class TextSamples {
          */
         void sample(int trackId, byte[] data, long time, long duration, int[] subsamples)
                 throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                       MediaException.CapacityExceeded, InterruptedException;
+                       MediaException.CapacityExceeded, MediaException, InterruptedException;
     }
 
     /**
@@ -149,7 +149,7 @@ final class TextSamples {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void offer(Packet packet) throws IOException, InterruptedException {
+    void offer(Packet packet) throws IOException, MediaException, InterruptedException {
         var start = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         if (start == Packet.NO_TIMESTAMP) {
             start = codec == Codec.TTML ? position : segmenter.position();
@@ -168,7 +168,7 @@ final class TextSamples {
     /**
      * Emits the remaining samples.
      */
-    void finish() throws IOException, InterruptedException {
+    void finish() throws IOException, MediaException, InterruptedException {
         open = null;
         segmenter.finish();
     }
@@ -190,7 +190,7 @@ final class TextSamples {
      * @param start the cue start
      * @param end the cue end
      */
-    private void add(Packet packet, long start, long end) throws IOException, InterruptedException {
+    private void add(Packet packet, long start, long end) throws IOException, MediaException, InterruptedException {
         if (codec == Codec.TTML) {
             addDocument(packet, start, end);
         } else if (codec == Codec.MOV_TEXT) {
@@ -218,7 +218,8 @@ final class TextSamples {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void addDocument(Packet packet, long start, long end) throws IOException, InterruptedException {
+    private void addDocument(Packet packet, long start, long end) throws IOException, MediaException,
+            InterruptedException {
         if (start < 0) {
             throw new IllegalArgumentException("a TTML packet of track " + trackId + " starts at " + start
                     + ", before the start of the track");

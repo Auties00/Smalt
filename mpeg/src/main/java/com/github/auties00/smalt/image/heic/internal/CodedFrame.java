@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.heic.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -62,12 +63,14 @@ interface CodedFrame extends DecodedTile {
      * @param nclx the {@code nclx} color box of the alpha item or track, or {@code null}
      * @return {@code true} when the samples span the limited range and must be expanded
      */
-    boolean limitedAlpha(HeifProperty.ColorNclx nclx);
+    boolean limitedAlpha(HeifProperty.ColorNclx nclx) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded;
 
     /**
      * {@return a copy of the visible luma plane, at its depth, as a monochrome picture}
      */
-    Picture lumaPicture();
+    Picture lumaPicture() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+            MediaException.LimitExceeded;
 
     /**
      * {@return the presentation time of the sample that carried the picture, or
@@ -111,7 +114,8 @@ interface CodedFrame extends DecodedTile {
      * @param hasAlpha whether to allocate an alpha plane
      * @return the canvas
      */
-    default HeifCanvas canvas(MediaLimits limits, int width, int height, boolean wide, boolean hasAlpha) {
+    default HeifCanvas canvas(MediaLimits limits, int width, int height, boolean wide, boolean hasAlpha)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var depth = bitDepth();
         return new HeifCanvas(FORMAT, limits, width, height, format(), depth, wide && depth > 8, hasAlpha);
     }

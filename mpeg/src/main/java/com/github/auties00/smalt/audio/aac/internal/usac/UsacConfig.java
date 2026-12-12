@@ -161,7 +161,7 @@ public record UsacConfig(int samplingFrequency, int coreSbrFrameLengthIndex, int
      * @return the configuration
      * @throws MediaException.Malformed if the configuration is truncated or invalid
      */
-    public static UsacConfig parseAudioSpecificConfig(byte[] data) {
+    public static UsacConfig parseAudioSpecificConfig(byte[] data) throws MediaException.Malformed {
         var reader = new AacBitReader(data);
         var type = reader.read(5);
         if (type == 31) {
@@ -187,11 +187,11 @@ public record UsacConfig(int samplingFrequency, int coreSbrFrameLengthIndex, int
      * @return the configuration
      * @throws MediaException.Malformed if the configuration is truncated or invalid
      */
-    static UsacConfig parse(byte[] data) {
+    static UsacConfig parse(byte[] data) throws MediaException.Malformed {
         return parse(new AacBitReader(data), data, 0);
     }
 
-    private static UsacConfig parse(AacBitReader reader, byte[] data, int start) {
+    private static UsacConfig parse(AacBitReader reader, byte[] data, int start) throws MediaException.Malformed {
         var index = reader.read(5);
         int frequency;
         if (index == 0x1F) {
@@ -394,7 +394,7 @@ public record UsacConfig(int samplingFrequency, int coreSbrFrameLengthIndex, int
      * @return the {@code bsOutputChannelPos} of each channel
      * @throws MediaException.Malformed if the index is reserved
      */
-    static int[] positionsOf(int index) {
+    static int[] positionsOf(int index) throws MediaException.Malformed {
         return switch (index) {
             case 1 -> new int[]{2};
             case 2 -> new int[]{0, 1};

@@ -124,7 +124,7 @@ final class ModularTransform {
      * @return the transform
      * @throws MediaException.Malformed if the transform is unknown or a predictor is invalid
      */
-    static ModularTransform read(JxlBitReader br) {
+    static ModularTransform read(JxlBitReader br) throws MediaException.Malformed {
         var id = br.readBits(2);
         switch (id) {
             case RCT -> {
@@ -170,7 +170,7 @@ final class ModularTransform {
      * @return the new number of leading meta channels
      * @throws MediaException.Malformed if the transform does not fit the channels
      */
-    int applyForward(List<ModularChannel> channels, int nbMeta) {
+    int applyForward(List<ModularChannel> channels, int nbMeta) throws MediaException.Malformed {
         return switch (kind) {
             case RCT -> {
                 if ((long) beginC + 3 > channels.size()) {
@@ -276,7 +276,8 @@ final class ModularTransform {
      * @return the steps
      * @throws MediaException.Malformed if there is no channel to squeeze
      */
-    private static List<int[]> defaultSqueeze(List<ModularChannel> channels, int nbMeta) {
+    private static List<int[]> defaultSqueeze(List<ModularChannel> channels, int nbMeta)
+            throws MediaException.Malformed {
         var steps = new ArrayList<int[]>();
         if (nbMeta >= channels.size()) {
             throw new MediaException.Malformed("squeeze without image channels");

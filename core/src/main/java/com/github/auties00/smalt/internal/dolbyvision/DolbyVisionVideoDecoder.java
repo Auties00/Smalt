@@ -214,7 +214,8 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @param factory creates a base layer decoder for options
      */
     public DolbyVisionVideoDecoder(Codec codec, byte[] config, boolean declared, VideoDecoderOptions options,
-                                   CheckedFunction<VideoDecoderOptions, VideoDecoder, MediaException> factory) {
+                                   CheckedFunction<VideoDecoderOptions, VideoDecoder, MediaException> factory)
+            throws MediaException {
         this.options = options;
         this.factory = factory;
         this.reader = new DolbyVisionRpuReader(codec, config);
@@ -359,7 +360,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      *
      * @param packet the next packet in decoding order
      */
-    private void check(Packet packet) {
+    private void check(Packet packet) throws MediaException {
         var rpu = reader.read(packet.data());
         if (rpu != null) {
             if (!switchPending) {
@@ -384,7 +385,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @param packet the next packet in decoding order
      * @return {@code false} when neither the packet nor one before it has an RPU that applies
      */
-    private boolean enqueue(Packet packet) {
+    private boolean enqueue(Packet packet) throws MediaException {
         var rpu = reader.read(packet.data());
         if (reader.enhancementLayer()) {
             // TODO: compose an enhancement layer (ETSI GS CCM 001, clause 5.4.3) when a stream without a backward
@@ -460,7 +461,8 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @param frame the base layer frame
      * @return the reconstructed frame, or {@code null} for a frame before the first valid RPU
      */
-    private VideoFrame reconstruct(VideoFrame frame) {
+    private VideoFrame reconstruct(VideoFrame frame) throws MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.LimitExceeded {
         if (!(frame.picture() instanceof Yuv16Picture base) || base.bitDepth() != DolbyVisionComposer.BASE_DEPTH
                 || base.chromaFormat() != ChromaFormat.YUV420) {
             throw new MediaException.Unsupported.Feature("dolby vision reconstruction",

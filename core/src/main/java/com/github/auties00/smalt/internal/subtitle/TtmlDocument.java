@@ -511,7 +511,8 @@ public final class TtmlDocument {
      * @throws MediaException.Malformed if the bytes are not a well-formed TTML document
      * @throws MediaException.LimitExceeded if the document nests too deeply or holds too many elements or cues
      */
-    public static TtmlDocument parse(byte[] data, MediaLimits limits) {
+    public static TtmlDocument parse(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var length = documentLength(data);
         return parse(decode(length == data.length ? data : Arrays.copyOf(data, length)), limits);
     }
@@ -525,7 +526,8 @@ public final class TtmlDocument {
      * @throws MediaException.Malformed if the text is not a well-formed TTML document
      * @throws MediaException.LimitExceeded if the document nests too deeply or holds too many elements or cues
      */
-    public static TtmlDocument parse(String text, MediaLimits limits) {
+    public static TtmlDocument parse(String text, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var root = XmlReader.parse(text, limits);
         if (!root.name().equals("tt") || !isTtml(root.namespace())) {
             throw new MediaException.Malformed("not a TTML document: the root element is not tt");
@@ -779,7 +781,7 @@ public final class TtmlDocument {
          *
          * @return the document
          */
-        TtmlDocument run() {
+        TtmlDocument run() throws MediaException.LimitExceeded {
             readParameters();
             Map<String, String> metadata = Map.of();
             XmlReader.Element body = null;
@@ -1746,7 +1748,8 @@ public final class TtmlDocument {
          * @param computed its computed style, without a region
          * @param chain the containers from {@code body} to {@code element}
          */
-        private void walkContainers(XmlReader.Element element, Computed computed, List<XmlReader.Element> chain) {
+        private void walkContainers(XmlReader.Element element, Computed computed, List<XmlReader.Element> chain)
+                throws MediaException.LimitExceeded {
             for (var child : element.elements()) {
                 if (!isTtml(child.namespace())) {
                     continue;
@@ -1918,7 +1921,8 @@ public final class TtmlDocument {
          * @param paragraph the {@code p} element
          * @param chain the containers from {@code body} to the paragraph's parent
          */
-        private void paragraph(XmlReader.Element paragraph, List<XmlReader.Element> chain) {
+        private void paragraph(XmlReader.Element paragraph, List<XmlReader.Element> chain)
+                throws MediaException.LimitExceeded {
             var interval = intervals.get(paragraph);
             if (interval == null || interval.end() <= interval.begin()) {
                 return;

@@ -166,7 +166,7 @@ final class ObjcBridge {
      *
      * @throws IllegalStateException if the Objective-C runtime refuses the delegate class
      */
-    ObjcBridge() {
+    ObjcBridge() throws CaptureException.DeviceFailure {
         this.registry = new CallbackRegistry();
         var arena = Arena.global();
         var captureOutput = upcall("captureOutput", CAPTURE_OUTPUT, arena);
@@ -221,7 +221,7 @@ final class ObjcBridge {
      * @throws CaptureException if the runtime refuses the class, its variable or a method
      */
     private MemorySegment createDelegateClass(MemorySegment captureOutput, MemorySegment streamOutput,
-                                              MemorySegment streamStopped) {
+                                              MemorySegment streamStopped) throws CaptureException.DeviceFailure {
         loadProtocolFrameworks();
         var superclass = ObjC.objcClass("NSObject");
         var name = CLASS_PREFIX + "_" + Integer.toHexString(System.identityHashCode(this));
@@ -289,7 +289,7 @@ final class ObjcBridge {
      * @return the instance, owned by the caller
      * @throws CaptureException if the instance cannot be created
      */
-    MemorySegment newDelegate(long key) {
+    MemorySegment newDelegate(long key) throws CaptureException.DeviceFailure {
         var instance = ObjC.newInstance(delegateClass);
         if (ObjC.isNull(instance)) {
             throw new CaptureException.DeviceFailure("class_createInstance", "cannot create a delegate instance");
@@ -332,7 +332,8 @@ final class ObjcBridge {
      * @throws CaptureException if the handler is not called in time
      * @throws InterruptedException if the thread is interrupted while it waits for the handler
      */
-    BlockCompletion await(Handler handler, long timeoutMillis, String action, Consumer<MemorySegment> call) throws InterruptedException {
+    BlockCompletion await(Handler handler, long timeoutMillis, String action, Consumer<MemorySegment> call)
+            throws CaptureException.DeviceFailure, InterruptedException {
         var completion = new BlockCompletion();
         var key = registry.register(completion);
         try {

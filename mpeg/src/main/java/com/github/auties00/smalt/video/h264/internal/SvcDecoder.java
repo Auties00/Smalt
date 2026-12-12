@@ -292,7 +292,8 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * @throws MediaException.Malformed if the access unit cannot be decoded
      * @throws MediaException.Unsupported if a layer uses a coding the decoder does not support
      */
-    void endAccessUnit() {
+    void endAccessUnit() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         if (pending.isEmpty()) {
             return;
         }
@@ -347,7 +348,8 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
     /**
      * Decodes the access unit held in {@link #pending}.
      */
-    private void decodeAccessUnit() {
+    private void decodeAccessUnit() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         // TODO: decode on the worker threads of the decoder, as the single-layer path does; the layers of an
         // access unit and its macroblocks are decoded one after the other on the calling thread
         var maxDq = -1;
@@ -664,7 +666,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * @param rep the layer representation
      * @throws MediaException.Unsupported if the layer is not a 4:2:0 8-bit layer
      */
-    private static void checkSupported(SvcRepresentation rep) {
+    private static void checkSupported(SvcRepresentation rep) throws MediaException.Unsupported.Feature {
         var sps = rep.sps;
         if (sps.chromaFormatIdc != 1 || sps.bitDepthLuma != 8 || sps.bitDepthChroma != 8) {
             throw new MediaException.Unsupported.Feature("h264 svc format", "scalable layers other than 4:2:0 with 8-bit samples");
@@ -683,7 +685,8 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * @param busy2 arrays in use that must not be returned, or {@code null}
      * @return the arrays
      */
-    private SvcLayer layer(int widthMbs, int heightMbs, SvcLayer busy0, SvcLayer busy1, SvcLayer busy2) {
+    private SvcLayer layer(int widthMbs, int heightMbs, SvcLayer busy0, SvcLayer busy1, SvcLayer busy2)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         for (var candidate : layers) {
             if (candidate.fits(widthMbs, heightMbs) && candidate != busy0 && candidate != busy1
                     && candidate != busy2) {
@@ -780,7 +783,8 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * @param structure the structure of the current picture
      * @return the frame
      */
-    private DecoderFrame samplesOf(SvcPicture picture, SvcLayer vars, H264Sps sps, int structure) {
+    private DecoderFrame samplesOf(SvcPicture picture, SvcLayer vars, H264Sps sps, int structure)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var frameHeightMbs = sps.frameHeightInMbs;
         var frame = picture.frame;
         if (frame == null) {
@@ -837,7 +841,8 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * @param heightMbs the frame height in macroblocks
      * @return the frame
      */
-    private DecoderFrame obtainFrame(int widthMbs, int heightMbs) {
+    private DecoderFrame obtainFrame(int widthMbs, int heightMbs) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         DecoderFrame frame = null;
         for (var iterator = framePool.iterator(); frame == null && iterator.hasNext(); ) {
             var candidate = iterator.next();
@@ -1205,7 +1210,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
     }
 
     @Override
-    public DecoderFrame missingFrame() {
+    public DecoderFrame missingFrame() throws MediaException.Malformed, MediaException.LimitExceeded {
         var rep = reps[dependencyIdMax << 4];
         var heightMbs = rep.sps.frameHeightInMbs;
         if (missing == null || missing.mbWidth != rep.widthMbs || missing.mbHeight != heightMbs) {

@@ -43,7 +43,7 @@ public record FlacStreamInfo(int minBlockSize, int maxBlockSize, int minFrameSiz
      * @throws MediaException.Malformed if the sample rate is zero, the sample size is below four bits or the maximum
      * block size is below 16
      */
-    public static FlacStreamInfo parse(byte[] data, int offset) {
+    public static FlacStreamInfo parse(byte[] data, int offset) throws MediaException.Malformed {
         var info = read(data, offset);
         if (info.sampleRate == 0) {
             throw new MediaException.Malformed("FLAC STREAMINFO declares a sample rate of zero");

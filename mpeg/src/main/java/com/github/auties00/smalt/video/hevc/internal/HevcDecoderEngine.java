@@ -467,7 +467,8 @@ public final class HevcDecoderEngine {
          * @return the picture, holding its samples in the format of {@code format}, or
          * {@code null} when the access unit has none
          */
-        Picture next(HevcVps.RepFormat format, int pocLsb);
+        Picture next(HevcVps.RepFormat format, int pocLsb) throws MediaException.Malformed,
+                MediaException.LimitExceeded, MediaException.Unsupported.Feature;
 
         /**
          * A decoded base layer picture.
@@ -589,7 +590,7 @@ public final class HevcDecoderEngine {
      * @throws MediaException.Unsupported if the stream uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the pictures exceed the limits
      */
-    public void decodeNal(byte[] data, int offset, int length) {
+    public void decodeNal(byte[] data, int offset, int length) throws MediaException {
         if (length < 2) {
             return;
         }
@@ -665,7 +666,8 @@ public final class HevcDecoderEngine {
      * @param length the NAL unit length in bytes
      * @throws MediaException.Unsupported if the stream carries profile 5 reference processing units
      */
-    private void checkDolbyVision(int type, byte[] data, int offset, int length) {
+    private void checkDolbyVision(int type, byte[] data, int offset, int length)
+            throws MediaException.Unsupported.Feature {
         if (dolbyVisionProfile5) {
             throw new MediaException.Unsupported.Feature("dolby vision reconstruction", PROFILE_5);
         }
@@ -733,7 +735,7 @@ public final class HevcDecoderEngine {
      *
      * @throws MediaException the kept failure
      */
-    private void throwDeferred() {
+    private void throwDeferred() throws MediaException {
         var failure = deferred;
         if (failure != null) {
             deferred = null;
@@ -774,7 +776,8 @@ public final class HevcDecoderEngine {
      * @param offset the index of the NAL unit header
      * @param length the NAL unit length in bytes
      */
-    private void decodeRbsp(int type, int layerId, int temporalId, byte[] data, int offset, int length) {
+    private void decodeRbsp(int type, int layerId, int temporalId, byte[] data, int offset, int length)
+            throws MediaException {
         var size = unescape(data, offset + 2, length - 2);
         reader.init(rbsp, 0, size);
         switch (type) {
@@ -833,7 +836,7 @@ public final class HevcDecoderEngine {
      *
      * @param size the unescaped payload size
      */
-    private void parseVps(int size) {
+    private void parseVps(int size) throws MediaException {
         HevcVps vps;
         try {
             vps = HevcVps.parse(reader);
@@ -1019,7 +1022,7 @@ public final class HevcDecoderEngine {
      * @param temporalId the temporal identifier
      * @param size the unescaped payload size in {@link #rbsp}
      */
-    private void slice(int type, int layerId, int temporalId, int size) {
+    private void slice(int type, int layerId, int temporalId, int size) throws MediaException {
         var state = layer(layerId);
         var sameLayer = current != null && currentLayer == state;
         var header = HevcSliceHeader.parse(reader, type, temporalId, ppsTable, spsTable,
@@ -1333,7 +1336,7 @@ public final class HevcDecoderEngine {
      * @param pps the picture parameter set
      * @param sps the sequence parameter set
      */
-    private void activate(HevcPps pps, HevcSps sps) {
+    private void activate(HevcPps pps, HevcSps sps) throws MediaException.Malformed {
         if (parallel && !pps.isActiveFor(sps)) {
             awaitAllJobs();
         }
@@ -1428,7 +1431,7 @@ public final class HevcDecoderEngine {
      * @param state the layer of the picture
      * @param header the header of the picture's first slice segment
      */
-    private void startPicture(LayerState state, HevcSliceHeader header) {
+    private void startPicture(LayerState state, HevcSliceHeader header) throws MediaException {
         if (multiLayer) {
             startLayerPicture(state, header);
             return;
@@ -1588,7 +1591,8 @@ public final class HevcDecoderEngine {
      * @return the picture
      */
     private HevcFrame newPicture(LayerState state, HevcSliceHeader header, HevcSps sps, int poc, boolean irap,
-                                 boolean recoveryPoint, boolean newSequence, Messages messages) {
+                                 boolean recoveryPoint, boolean newSequence, Messages messages)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var frame = obtainFrame(sps);
         frame.reset(sps.sizeInCtbs);
         frame.id = nextId++;
@@ -1695,7 +1699,7 @@ public final class HevcDecoderEngine {
      * @param state the layer of the picture
      * @param header the header of the picture's first slice segment
      */
-    private void startLayerPicture(LayerState state, HevcSliceHeader header) {
+    private void startLayerPicture(LayerState state, HevcSliceHeader header) throws MediaException {
         var vps = planVps;
         var layerId = state.id;
         var type = header.nalType;
@@ -2074,7 +2078,8 @@ public final class HevcDecoderEngine {
      * @param vps the active video parameter set
      * @param header the header of the first slice segment of the access unit's first picture
      */
-    private void provideExternalBase(HevcVps vps, HevcSliceHeader header) {
+    private void provideExternalBase(HevcVps vps, HevcSliceHeader header)
+            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
         if (externalBase == null) {
             throw new MediaException.Unsupported.Feature("hevc external base layer",
                     "the stream codes its base layer outside it, with another codec");
@@ -2150,7 +2155,8 @@ public final class HevcDecoderEngine {
      * @throws MediaException.Malformed if an active reference layer has no picture in the access
      * unit
      */
-    private void buildInterLayerSet(LayerState state, HevcSliceHeader header, HevcFrame frame) {
+    private void buildInterLayerSet(LayerState state, HevcSliceHeader header, HevcFrame frame)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var vps = planVps;
         var layerId = state.id;
         var currentView = vps.viewId[layerId];
@@ -2207,7 +2213,7 @@ public final class HevcDecoderEngine {
      * @param frame the external picture
      * @return the set
      */
-    private HevcSps baseLayerSps(HevcVps vps, HevcFrame frame) {
+    private HevcSps baseLayerSps(HevcVps vps, HevcFrame frame) throws MediaException.Malformed {
         var cached = externalSps;
         if (cached != null && cached.width == frame.width && cached.height == frame.height
                 && cached.chromaFormatIdc == frame.chromaFormat) {
@@ -2233,7 +2239,7 @@ public final class HevcDecoderEngine {
      * @param sps the sequence parameter set of the current picture
      * @return the picture
      */
-    private HevcFrame obtainInterLayerFrame(HevcSps sps) {
+    private HevcFrame obtainInterLayerFrame(HevcSps sps) throws MediaException.Malformed, MediaException.LimitExceeded {
         for (var i = interLayerPool.size() - 1; i >= 0; i--) {
             var frame = interLayerPool.remove(i);
             if (frame.fits(sps)) {
@@ -2444,7 +2450,7 @@ public final class HevcDecoderEngine {
      * its last picture, settles the {@code PicOutputFlag} of its pictures, marks those to output as
      * needed for output and outputs the pictures the reordering and latency limits release.
      */
-    private void endAccessUnitPictures() {
+    private void endAccessUnitPictures() throws MediaException {
         if (!multiLayer) {
             return;
         }
@@ -2515,7 +2521,8 @@ public final class HevcDecoderEngine {
      * @param poc {@code PicOrderCntVal} of the current picture
      * @param reset whether the picture is an IRAP picture with {@code NoRaslOutputFlag} set
      */
-    private void applyReferencePictureSet(LayerState state, HevcSliceHeader header, int poc, boolean reset) {
+    private void applyReferencePictureSet(LayerState state, HevcSliceHeader header, int poc, boolean reset)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var layerId = state.id;
         if (reset) {
             for (var frame : dpb) {
@@ -2654,7 +2661,8 @@ public final class HevcDecoderEngine {
      * @param keep the pictures the reference picture set keeps, which receives the stand-in
      * @return the stand-in picture
      */
-    private HevcFrame generate(int layerId, HevcSps sps, int poc, List<HevcFrame> keep) {
+    private HevcFrame generate(int layerId, HevcSps sps, int poc, List<HevcFrame> keep)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (layerSize(layerId) >= MAX_DPB) {
             throw new MediaException.Malformed("too many missing reference pictures");
         }
@@ -2698,7 +2706,7 @@ public final class HevcDecoderEngine {
      * @param header the slice segment header
      * @throws MediaException.Malformed if the picture has no reference pictures
      */
-    private void buildRefLists(HevcSliceHeader header) {
+    private void buildRefLists(HevcSliceHeader header) throws MediaException.Malformed {
         var self = header.pps.currPicRefEnabled;
         var total = rpsCount[0] + rpsCount[1] + rpsCount[2] + interLayerCount[0] + interLayerCount[1] + (self ? 1 : 0);
         if (total == 0) {
@@ -2750,7 +2758,7 @@ public final class HevcDecoderEngine {
      * @param sps the sequence parameter set
      * @return the picture
      */
-    private HevcFrame obtainFrame(HevcSps sps) {
+    private HevcFrame obtainFrame(HevcSps sps) throws MediaException.Malformed, MediaException.LimitExceeded {
         for (var i = pool.size() - 1; i >= 0; i--) {
             var frame = pool.remove(i);
             if (frame.fits(sps)) {
@@ -3157,7 +3165,7 @@ public final class HevcDecoderEngine {
      *
      * @throws MediaException.Malformed if a slice of the picture was corrupt or its hash mismatched
      */
-    public void finishPicture() {
+    public void finishPicture() throws MediaException {
         var frame = current;
         if (frame == null) {
             return;
@@ -3221,7 +3229,7 @@ public final class HevcDecoderEngine {
      * Finishes the current picture at the end of an access unit, for packets that each hold one
      * whole access unit.
      */
-    public void endAccessUnit() {
+    public void endAccessUnit() throws MediaException {
         try {
             finishPicture();
             endAccessUnitPictures();
@@ -3237,7 +3245,7 @@ public final class HevcDecoderEngine {
      * Finishes the current picture and outputs every picture still waiting. The SEI messages of an
      * access unit whose picture never started are forgotten.
      */
-    public void flush() {
+    public void flush() throws MediaException {
         try {
             finishPicture();
             endAccessUnitPictures();

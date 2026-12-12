@@ -264,7 +264,7 @@ final class V4l2Controls extends NativeCameraControls {
     }
 
     @Override
-    protected State read(Capability capability) {
+    protected State read(Capability capability) throws CaptureException {
         var binding = bindings.get(capability.control());
         var automatic = false;
         if (binding.autoId() != 0) {
@@ -289,7 +289,7 @@ final class V4l2Controls extends NativeCameraControls {
     }
 
     @Override
-    protected void write(Capability capability, long value) {
+    protected void write(Capability capability, long value) throws CaptureException {
         var binding = bindings.get(capability.control());
         switch (binding.kind()) {
             case BOOLEAN_AUTO -> {
@@ -317,7 +317,7 @@ final class V4l2Controls extends NativeCameraControls {
     }
 
     @Override
-    protected void writeAutomatic(Capability capability, boolean automatic) {
+    protected void writeAutomatic(Capability capability, boolean automatic) throws CaptureException {
         var binding = bindings.get(capability.control());
         switch (binding.kind()) {
             case BOOLEAN_AUTO -> setControl(binding.autoId(), automatic ? 1 : 0);
@@ -338,7 +338,7 @@ final class V4l2Controls extends NativeCameraControls {
      *
      * @throws CaptureException if the driver refuses
      */
-    private int getControl(int id) {
+    private int getControl(int id) throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var control = arena.allocate(V4l2.CONTROL);
             control.set(JAVA_INT, V4l2.CONTROL_ID, id);
@@ -355,7 +355,7 @@ final class V4l2Controls extends NativeCameraControls {
      *
      * @throws CaptureException if the driver refuses
      */
-    private void setControl(int id, int value) {
+    private void setControl(int id, int value) throws CaptureException {
         try (var arena = Arena.ofConfined()) {
             var control = arena.allocate(V4l2.CONTROL);
             control.set(JAVA_INT, V4l2.CONTROL_ID, id);

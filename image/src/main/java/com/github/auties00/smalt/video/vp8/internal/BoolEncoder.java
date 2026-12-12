@@ -290,7 +290,7 @@ final class BoolEncoder {
      * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
      */
     static byte[] assembleFrame(boolean key, int version, int width, int height, BoolEncoder first,
-                                BoolEncoder[] parts) {
+                                BoolEncoder[] parts) throws MediaException.CapacityExceeded {
         return assembleFrame(key, true, version, width, height, first, parts);
     }
 
@@ -309,7 +309,7 @@ final class BoolEncoder {
      * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
      */
     static byte[] assembleFrame(boolean key, boolean show, int version, int width, int height, BoolEncoder first,
-                                BoolEncoder[] parts) {
+                                BoolEncoder[] parts) throws MediaException.CapacityExceeded {
         var size0 = first.size();
         if (size0 >= 1 << 19) {
             throw new MediaException.CapacityExceeded("the vp8 first partition exceeds 512 KiB (" + size0 + " bytes)");

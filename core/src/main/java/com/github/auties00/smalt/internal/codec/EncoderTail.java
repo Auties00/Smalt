@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -74,7 +75,8 @@ public final class EncoderTail {
      * failures suppressed, when the registry rejects every candidate
      */
     public static AudioEncoder open(Codec codec, int rate, ChannelLayout layout, boolean fixedRate, boolean fixedLayout,
-                                    BiFunction<Integer, ChannelLayout, AudioEncoderOptions> options) {
+                                    BiFunction<Integer, ChannelLayout, AudioEncoderOptions> options)
+            throws MediaException.Unsupported {
         var candidates = new ArrayList<AudioEncoderOptions>();
         candidates.add(options.apply(rate, layout));
         if (!fixedRate && rate != FALLBACK_RATE) {

@@ -59,7 +59,8 @@ public final class FlacCuesheet {
      * @throws MediaException.Malformed if the body is truncated, a track has no index point, or the offsets
      * decrease
      */
-    public static List<Chapter> decode(byte[] data, int offset, int length, int sampleRate) {
+    public static List<Chapter> decode(byte[] data, int offset, int length, int sampleRate)
+            throws MediaException.Malformed {
         if (sampleRate <= 0) {
             return List.of();
         }

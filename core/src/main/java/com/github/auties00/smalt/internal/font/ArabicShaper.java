@@ -2,6 +2,7 @@
  * Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -71,7 +72,7 @@ final class ArabicShaper extends ComplexShaper {
     }
 
     @Override
-    void collectFeatures(ShapePlan.Builder builder) {
+    void collectFeatures(ShapePlan.Builder builder) throws MediaException.Malformed {
         builder.enable("stch", 0);
         builder.addGsubPause(null);
         builder.enable("ccmp", ShapePlan.MANUAL_ZWJ);
@@ -107,7 +108,7 @@ final class ArabicShaper extends ComplexShaper {
     }
 
     @Override
-    Object planData(ShapePlan plan) {
+    Object planData(ShapePlan plan) throws MediaException.Malformed {
         // HarfBuzz falls back when every joining feature of Arabic but the Syriac ones is missing
         var fallback = plan.script == Character.UnicodeScript.ARABIC;
         for (var feature : FEATURES) {
@@ -119,7 +120,8 @@ final class ArabicShaper extends ComplexShaper {
     /**
      * Applies the fallback presentation forms, when the plan has them.
      */
-    private static void fallback(ShapePlan plan, ShapeBuffer buffer) {
+    private static void fallback(ShapePlan plan, ShapeBuffer buffer) throws MediaException.LimitExceeded,
+            MediaException.Malformed {
         var fallback = ((Plan) plan.data).fallback();
         if (fallback != null) {
             fallback.apply(buffer, plan.rightToLeft);

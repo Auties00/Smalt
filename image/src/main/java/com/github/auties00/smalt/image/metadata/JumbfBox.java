@@ -177,7 +177,7 @@ public final class JumbfBox {
      * @return the length of the box, header included
      * @throws MediaException.Malformed if the header is truncated or declares a length past {@code end}
      */
-    static long length(byte[] data, int offset, int end) {
+    static long length(byte[] data, int offset, int end) throws MediaException.Malformed {
         return header(data, offset, end).size();
     }
 
@@ -202,7 +202,8 @@ public final class JumbfBox {
      * @param limits the bounds of the superbox
      * @return the superbox
      */
-    private static JumbfBox parse(byte[] data, Header header, int depth, int[] count, MediaLimits limits) {
+    private static JumbfBox parse(byte[] data, Header header, int depth, int[] count, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth, "JUMBF superboxes");
         if (!header.type().equals(SUPERBOX)) {
             throw new MediaException.Malformed("JUMBF superbox of type " + header.type());
@@ -280,7 +281,7 @@ public final class JumbfBox {
      * @return the header
      * @throws MediaException.Malformed if the header is truncated or the box runs past {@code end}
      */
-    private static Header header(byte[] data, int offset, int end) {
+    private static Header header(byte[] data, int offset, int end) throws MediaException.Malformed {
         if (end - offset < 8) {
             throw new MediaException.Malformed("truncated JUMBF box header at offset " + offset);
         }

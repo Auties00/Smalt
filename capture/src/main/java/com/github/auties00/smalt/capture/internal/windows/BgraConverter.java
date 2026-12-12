@@ -5,6 +5,7 @@ import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 
 import java.lang.foreign.MemorySegment;
@@ -72,7 +73,8 @@ final class BgraConverter {
      * @throws IndexOutOfBoundsException if the image does not fit in {@code memory}
      */
     boolean convert(MemorySegment memory, long origin, long pitch, int width, int height, int rotation,
-                    PointerOverlay pointer, CaptureArea area, YuvPicture out) {
+                    PointerOverlay pointer, CaptureArea area, YuvPicture out) throws MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.CapacityExceeded {
         var turned = rotation == Dxgi.ROTATE_90 || rotation == Dxgi.ROTATE_270;
         var uprightWidth = turned ? height : width;
         var uprightHeight = turned ? width : height;

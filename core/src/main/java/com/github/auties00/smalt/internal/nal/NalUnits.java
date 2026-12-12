@@ -46,7 +46,8 @@ public final class NalUnits {
          * @throws MediaException.LimitExceeded if the data exceeds the limits
          */
         void unit(byte[] data, int offset, int length)
-                throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded;
+                throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                       MediaException.Unsupported.Feature, MediaException;
     }
 
     /**
@@ -106,7 +107,7 @@ public final class NalUnits {
      * @param data the byte stream
      * @param sink receives each unit
      */
-    public static void forEachAnnexB(byte[] data, Sink sink) {
+    public static void forEachAnnexB(byte[] data, Sink sink) throws MediaException {
         var position = findStartCode(data, 0, data.length);
         while (position >= 0) {
             var start = position + 3;
@@ -147,7 +148,7 @@ public final class NalUnits {
      * @param lengthSize the prefix size, from 1 to 4 bytes
      * @return {@code true} when every prefix is complete and no unit runs past the end
      */
-    public static boolean isLengthPrefixed(byte[] data, int lengthSize) {
+    public static boolean isLengthPrefixed(byte[] data, int lengthSize) throws MediaException {
         return forEachLengthPrefixed(data, lengthSize, (_, _, _) -> {
         }) == data.length;
     }
@@ -170,7 +171,7 @@ public final class NalUnits {
      * @return {@code data.length} when every unit reached the sink, otherwise the index of the
      * prefix that broke the framing
      */
-    public static int forEachLengthPrefixed(byte[] data, int lengthSize, Sink sink) {
+    public static int forEachLengthPrefixed(byte[] data, int lengthSize, Sink sink) throws MediaException {
         var position = 0;
         while (position < data.length) {
             if (position + lengthSize > data.length) {
@@ -297,7 +298,7 @@ public final class NalUnits {
      * @return the units, each after its big-endian four-byte length; empty when {@code data} holds
      * no unit
      */
-    public static byte[] toLengthPrefixed(byte[] data) {
+    public static byte[] toLengthPrefixed(byte[] data) throws MediaException {
         var size = new long[1];
         forEachAnnexB(data, (array, offset, length) -> size[0] += 4L + length);
         var out = new byte[Math.toIntExact(size[0])];

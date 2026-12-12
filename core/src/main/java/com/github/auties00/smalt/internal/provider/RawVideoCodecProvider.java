@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.provider;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.spi.VideoCodecProvider;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -31,7 +32,7 @@ public final class RawVideoCodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) {
+    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         return new RawVideoDecoder(track, options);
     }
 

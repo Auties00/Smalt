@@ -4,6 +4,7 @@
 package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 /**
@@ -170,7 +171,7 @@ final class TemporalFilter {
      * @param mbRows the number of macroblock rows
      * @param limits the allocation limits
      */
-    TemporalFilter(int mbCols, int mbRows, MediaLimits limits) {
+    TemporalFilter(int mbCols, int mbRows, MediaLimits limits) throws MediaException.LimitExceeded {
         this.mbCols = mbCols;
         this.mbRows = mbRows;
         this.output = new FrameBuffer(mbCols, mbRows, limits);

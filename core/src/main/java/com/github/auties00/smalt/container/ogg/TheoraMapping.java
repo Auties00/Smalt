@@ -67,7 +67,8 @@ final class TheoraMapping extends OggMapping {
     }
 
     @Override
-    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata) {
+    void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata)
+            throws MediaException.Malformed {
         if (packet.length < 7 || (packet[0] & 0xFF) != 0x80 + index || !startsWith(packet, 1, "theora")) {
             throw new MediaException.Malformed("Theora header " + (index + 1) + " is invalid");
         }

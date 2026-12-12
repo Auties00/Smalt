@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.subtitle.render;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.font.GlyphPath;
@@ -176,7 +177,8 @@ public final class AssRenderer {
      * @param height the frame height, positive
      * @return a picture per drawn event, in drawing order
      */
-    public List<SubtitleBitmap> render(List<AssEvent> events, long now, int width, int height) {
+    public List<SubtitleBitmap> render(List<AssEvent> events, long now, int width, int height)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (width != placedWidth || height != placedHeight) {
             placed.clear();
             placedWidth = width;
@@ -722,7 +724,7 @@ public final class AssRenderer {
 
         // ---- the event ----
 
-        EventImages render() {
+        EventImages render() throws MediaException.Malformed, MediaException.LimitExceeded {
             initContext();
             if (!parseEvent()) {
                 return null;
@@ -1546,7 +1548,7 @@ public final class AssRenderer {
             return value <= 0 ? 400 : value;
         }
 
-        private void shape() {
+        private void shape() throws MediaException.Malformed, MediaException.LimitExceeded {
             var length = glyphs.size();
             // scripts: common and inherited characters take the script of their context
             Character.UnicodeScript last = null;
@@ -1662,7 +1664,7 @@ public final class AssRenderer {
 
         private final Map<Integer, Integer> baseLevels = new HashMap<>();
 
-        private void shapeRun(int start, int end) {
+        private void shapeRun(int start, int end) throws MediaException.Malformed, MediaException.LimitExceeded {
             var first = glyphs.get(start);
             var face = first.face;
             var rightToLeft = (first.level & 1) != 0;
@@ -1730,7 +1732,7 @@ public final class AssRenderer {
 
         // ---- outlines ----
 
-        private void retrieveGlyphs() {
+        private void retrieveGlyphs() throws MediaException.Malformed, MediaException.LimitExceeded {
             for (var index = 0; index < glyphs.size(); index++) {
                 for (var info = glyphs.get(index); info != null; info = info.next) {
                     outlineGlyph(info);
@@ -1750,7 +1752,7 @@ public final class AssRenderer {
             }
         }
 
-        private void outlineGlyph(Glyph info) {
+        private void outlineGlyph(Glyph info) throws MediaException.Malformed, MediaException.LimitExceeded {
             if (info.drawing != null) {
                 var shape = AssDrawing.parse(info.drawing, limits);
                 if (shape.isEmpty()) {
@@ -2455,7 +2457,7 @@ public final class AssRenderer {
          * @param run the run whose blur and shadow apply to the mask, or {@code null} for none
          * @return the mask, or {@code null} when nothing is covered
          */
-        private Coverage rasterize(GlyphPath path, double[] matrix, Combined run) {
+        private Coverage rasterize(GlyphPath path, double[] matrix, Combined run) throws MediaException.LimitExceeded {
             var lines = new Coverage.Lines(limits);
             path.flatten(matrix, TOLERANCE, lines);
             var marginX = run == null ? 0 : margin(run.blurX, run.be);
@@ -2480,7 +2482,7 @@ public final class AssRenderer {
             return Coverage.radius(variance) + passes + 2;
         }
 
-        private void renderAndCombineGlyphs(double deviceX, double deviceY) {
+        private void renderAndCombineGlyphs(double deviceX, double deviceY) throws MediaException.LimitExceeded {
             var newRun = true;
             Combined current = null;
             for (var root : glyphs) {
@@ -2575,7 +2577,8 @@ public final class AssRenderer {
             }
         }
 
-        private void synthBlur(Coverage mask, int be, double varianceX, double varianceY) {
+        private void synthBlur(Coverage mask, int be, double varianceX, double varianceY)
+                throws MediaException.LimitExceeded {
             if (mask == null) {
                 return;
             }
@@ -2585,7 +2588,7 @@ public final class AssRenderer {
             mask.boxBlur(be);
         }
 
-        private void glyphBitmaps(Glyph info, Combined run, int filter) {
+        private void glyphBitmaps(Glyph info, Combined run, int filter) throws MediaException.LimitExceeded {
             if (info.outline == null || info.symbol == '\n' || info.symbol == 0 || info.skip) {
                 return;
             }
@@ -2640,7 +2643,7 @@ public final class AssRenderer {
             }
         }
 
-        private void renderText(EventImages images) {
+        private void renderText(EventImages images) throws MediaException.LimitExceeded {
             for (var run : combined) {
                 if (run.shadow == null || borderStyle == 4) {
                     continue;
@@ -2685,7 +2688,7 @@ public final class AssRenderer {
             }
         }
 
-        private void addBackground(EventImages images) {
+        private void addBackground(EventImages images) throws MediaException.LimitExceeded {
             var sizeX = shadowX > 0 ? (int) Math.round(shadowX * borderScaleX) : 0;
             var sizeY = shadowY > 0 ? (int) Math.round(shadowY * borderScaleY) : 0;
             var left = Math.clamp(images.left - sizeX, 0, frameWidth);

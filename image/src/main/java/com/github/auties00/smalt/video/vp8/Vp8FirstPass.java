@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.YuvConverter;
+import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.codec.FrameClock;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -88,7 +89,7 @@ public final class Vp8FirstPass {
         if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
-        LimitChecks.checkPicture(options.limits(), width, height);
+        LimitChecks.checkPictureLimits(options.limits(), width, height);
         this.width = width;
         this.height = height;
         this.threads = options.threads() == 0 ? Math.min(64, MediaRuntime.parallelism()) : options.threads();
@@ -147,6 +148,12 @@ public final class Vp8FirstPass {
                 return yuv;
             }
         }
-        return converter.convert(picture);
+        try {
+            return converter.convert(picture);
+        } catch (MediaException.Unsupported exception) {
+            throw EncoderInput.unconvertible(exception);
+        } catch (MediaException.CapacityExceeded exception) {
+            throw EncoderInput.oversized(exception);
+        }
     }
 }

@@ -97,7 +97,7 @@ final class FadeStep implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException, MediaException,
             InterruptedException {
         var gain = Fade.gain(fades, timeBase.toMicros(time), outputMicros);
         if (gain >= 1) {
@@ -110,7 +110,7 @@ final class FadeStep implements FrameSink {
     }
 
     @Override
-    public void finish(long end) throws IOException, InterruptedException {
+    public void finish(long end) throws IOException, MediaException, InterruptedException {
         next.finish(end);
     }
 
@@ -120,7 +120,7 @@ final class FadeStep implements FrameSink {
      * @param picture the picture to change, owned by this step
      * @param weight the weight of the picture, from 0 to {@link #ONE}
      */
-    private void blend(Picture picture, int weight) {
+    private void blend(Picture picture, int weight) throws MediaException.Unsupported.Feature {
         switch (picture) {
             case YuvPicture yuv -> {
                 var color = yuvCode(yuv.color(), 8);

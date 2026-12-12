@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -55,7 +56,8 @@ final class DeepColor {
      * @param upsampling how to reconstruct subsampled chroma
      * @return the packed picture, which reports alpha when the input does
      */
-    static Rgba16Picture toRgba16(Yuv16Picture picture, ChromaUpsampling upsampling) {
+    static Rgba16Picture toRgba16(Yuv16Picture picture, ChromaUpsampling upsampling)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
         OpChecks.checkArray(4L * picture.width() * picture.height());
         var out = Rgba16Picture.allocate(picture.width(), picture.height(), picture.hasAlpha());
         toPacked(picture, upsampling, out.pixels(), null, out.stride());
@@ -69,7 +71,8 @@ final class DeepColor {
      * @param upsampling how to reconstruct subsampled chroma
      * @return the packed picture, which reports alpha when the input does
      */
-    static RgbaPicture toRgba(Yuv16Picture picture, ChromaUpsampling upsampling) {
+    static RgbaPicture toRgba(Yuv16Picture picture, ChromaUpsampling upsampling)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
         OpChecks.checkArray(4L * picture.width() * picture.height());
         var out = RgbaPicture.allocate(picture.width(), picture.height(), picture.hasAlpha());
         toPacked(picture, upsampling, null, out.pixels(), out.stride());
@@ -86,7 +89,7 @@ final class DeepColor {
      * @param stride the destination row stride in samples
      */
     private static void toPacked(Yuv16Picture picture, ChromaUpsampling upsampling, short[] shorts, byte[] bytes,
-                                 int stride) {
+                                 int stride) throws MediaException.Unsupported.Feature {
         if (CicpColor.handles(picture.color())) {
             CicpColor.toPacked(picture, upsampling, shorts, bytes, stride);
             return;
@@ -137,7 +140,8 @@ final class DeepColor {
      * @param weighted whether to weight chroma by alpha
      * @return the planar picture, with an alpha plane when the input reports alpha
      */
-    static Yuv16Picture fromPacked(Picture packed, ChromaFormat format, ColorInfo color, int bitDepth, boolean weighted) {
+    static Yuv16Picture fromPacked(Picture packed, ChromaFormat format, ColorInfo color, int bitDepth, boolean weighted)
+            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
         var width = packed.width();
         var height = packed.height();
         OpChecks.checkArray((long) width * height);
@@ -201,7 +205,8 @@ final class DeepColor {
      * @return the converted picture, or the input when nothing changes
      */
     static Yuv16Picture convert(Yuv16Picture picture, ChromaFormat format, ColorInfo color, int bitDepth,
-                                boolean weighted) {
+                                boolean weighted) throws MediaException.CapacityExceeded,
+            MediaException.Unsupported.Feature {
         var depthOnly = picture.chromaFormat() == format && picture.color().equals(color);
         if (depthOnly) {
             if (picture.bitDepth() == bitDepth) {
@@ -403,7 +408,7 @@ final class DeepColor {
      * @param rgb the color as {@code 0xRRGGBB}
      * @return the Y, Cb and Cr samples, rounded to nearest and clamped
      */
-    static long[] background(ColorInfo color, int depth, int rgb) {
+    static long[] background(ColorInfo color, int depth, int rgb) throws MediaException.Unsupported.Feature {
         if (CicpColor.handles(color)) {
             return CicpColor.background(color, depth, rgb);
         }
@@ -521,7 +526,7 @@ final class DeepColor {
          * @param picture the picture to read
          * @param upsampling how to reconstruct subsampled chroma
          */
-        YuvReader(Yuv16Picture picture, ChromaUpsampling upsampling) {
+        YuvReader(Yuv16Picture picture, ChromaUpsampling upsampling) throws MediaException.Unsupported.Feature {
             this.picture = picture;
             this.matrix = ColorMatrix.of(picture.color());
             this.quantization = Quantization.of(matrix, picture.bitDepth());
@@ -662,7 +667,7 @@ final class DeepColor {
          * @param out the destination picture
          * @param weighted whether to weight averaged chroma by alpha
          */
-        YuvWriter(Yuv16Picture out, boolean weighted) {
+        YuvWriter(Yuv16Picture out, boolean weighted) throws MediaException.Unsupported.Feature {
             this.out = out;
             this.weighted = weighted;
             this.matrix = ColorMatrix.of(out.color());

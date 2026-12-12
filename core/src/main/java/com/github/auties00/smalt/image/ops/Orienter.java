@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Orientation;
@@ -44,7 +45,7 @@ final class Orienter {
      * @param orientation the transform
      * @return the transformed picture
      */
-    static Picture orient(Picture picture, Orientation orientation) {
+    static Picture orient(Picture picture, Orientation orientation) throws MediaException.CapacityExceeded {
         return switch (picture) {
             case RgbaPicture rgba -> orientRgba(rgba, orientation);
             case YuvPicture yuv -> orientYuv(yuv, orientation);
@@ -61,7 +62,8 @@ final class Orienter {
      * @param orientation the transform
      * @return the transformed picture
      */
-    private static RgbaPicture orientRgba(RgbaPicture rgba, Orientation orientation) {
+    private static RgbaPicture orientRgba(RgbaPicture rgba, Orientation orientation)
+            throws MediaException.CapacityExceeded {
         var width = rgba.width();
         var height = rgba.height();
         var swap = orientation.swapsDimensions();

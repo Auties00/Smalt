@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
@@ -114,7 +115,8 @@ abstract class ElementaryParser {
      * @param clock the timeline
      * @param sink receives the packets completed by the section
      */
-    void section(byte[] section, long fileOffset, TsClock clock, UnitSink sink) {
+    void section(byte[] section, long fileOffset, TsClock clock, UnitSink sink) throws MediaException.LimitExceeded,
+            MediaException.Malformed {
     }
 
     /**
@@ -149,7 +151,8 @@ abstract class ElementaryParser {
      * @param clock the timeline
      * @param sink receives the packets completed by this payload
      */
-    abstract void accept(Pes pes, TsClock clock, UnitSink sink);
+    abstract void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
+            MediaException.LimitExceeded, MediaException.Unsupported.Feature;
 
     /**
      * Completes the packets still buffered at the end of the input.
@@ -157,14 +160,15 @@ abstract class ElementaryParser {
      * @param clock the timeline
      * @param sink receives the packets
      */
-    abstract void flush(TsClock clock, UnitSink sink);
+    abstract void flush(TsClock clock, UnitSink sink) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded;
 
     /**
      * Creates a parser with an empty state that describes its stream with this parser's track.
      *
      * @return the parser
      */
-    abstract ElementaryParser fresh();
+    abstract ElementaryParser fresh() throws MediaException.Malformed;
 
     /**
      * Makes the parser emit the units it would otherwise drop because no decoder can start at

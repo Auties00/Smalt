@@ -84,7 +84,8 @@ public final class JxlOutput {
      * @param highBitDepth whether to return 16-bit samples for images deeper than 8 bits
      * @return the picture and its color space
      */
-    public static Output toPicture(FrameImage canvas, ImageHeader header, byte[] icc, boolean highBitDepth) {
+    public static Output toPicture(FrameImage canvas, ImageHeader header, byte[] icc, boolean highBitDepth)
+            throws MediaException {
         var width = canvas.width;
         var height = canvas.height;
         var length = width * height;
@@ -370,7 +371,8 @@ public final class JxlOutput {
      * @return the sRGB planes
      * @throws MediaException.Unsupported if the profile cannot be applied
      */
-    private static float[][] cmykToSrgb(FrameImage canvas, ImageHeader header, byte[] icc) {
+    private static float[][] cmykToSrgb(FrameImage canvas, ImageHeader header, byte[] icc)
+            throws MediaException {
         var black = -1;
         for (var i = 0; i < header.extraChannels().size(); i++) {
             if (header.extraChannels().get(i).isBlack()) {

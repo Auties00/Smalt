@@ -71,7 +71,8 @@ final class Cbor {
      * @throws MediaException.Malformed if the data is not one well-formed item
      * @throws MediaException.LimitExceeded if arrays, maps and tags nest deeper than {@link MediaLimits#maxDepth()}
      */
-    static Object decode(byte[] data, MediaLimits limits) {
+    static Object decode(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var decoder = new Cbor(data, 0, data.length, limits);
         var value = decoder.item(1);
         if (value == BREAK) {
@@ -89,7 +90,7 @@ final class Cbor {
      * @param depth the nesting depth, 1 for the outermost item
      * @return the value, or {@link #BREAK}
      */
-    private Object item(int depth) {
+    private Object item(int depth) throws MediaException.LimitExceeded, MediaException.Malformed {
         LimitChecks.checkDepth(limits, depth, "CBOR items");
         var initial = next();
         var major = initial >>> 5;
@@ -133,7 +134,7 @@ final class Cbor {
      * @param depth the nesting depth
      * @return the value
      */
-    private Object value(int depth) {
+    private Object value(int depth) throws MediaException.Malformed, MediaException.LimitExceeded {
         var value = item(depth);
         if (value == BREAK) {
             throw new MediaException.Malformed("unexpected CBOR break code");
@@ -148,7 +149,7 @@ final class Cbor {
      * @param depth the nesting depth
      * @return the value
      */
-    private Object indefinite(int major, int depth) {
+    private Object indefinite(int major, int depth) throws MediaException.Malformed, MediaException.LimitExceeded {
         switch (major) {
             case 2, 3 -> {
                 var out = new ByteArrayOutputStream();
@@ -197,7 +198,7 @@ final class Cbor {
      * @param info the additional information of the initial byte
      * @return the value, or {@link #BREAK}
      */
-    private Object simple(int info) {
+    private Object simple(int info) throws MediaException.Malformed {
         return switch (info) {
             case 20 -> Boolean.FALSE;
             case 21 -> Boolean.TRUE;
@@ -260,7 +261,7 @@ final class Cbor {
      * @param info the additional information of the initial byte
      * @return the argument, an unsigned 64-bit value
      */
-    private long argument(int info) {
+    private long argument(int info) throws MediaException.Malformed {
         if (info < 24) {
             return info;
         }
@@ -284,7 +285,7 @@ final class Cbor {
      * @param argument the declared length
      * @return the length
      */
-    private int count(long argument) {
+    private int count(long argument) throws MediaException.Malformed {
         if (argument < 0 || argument > end - position) {
             throw new MediaException.Malformed("CBOR item of " + Long.toUnsignedString(argument) + " elements runs past "
                     + "the data");
@@ -310,7 +311,7 @@ final class Cbor {
      *
      * @return the byte, unsigned
      */
-    private int next() {
+    private int next() throws MediaException.Malformed {
         if (position >= end) {
             throw new MediaException.Malformed("CBOR data ends inside an item");
         }

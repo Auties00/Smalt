@@ -370,7 +370,7 @@ public abstract sealed class PictureExchange<P extends Picture, F> permits Frame
      * @throws CaptureException the failure the source ended with, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    public F take() throws InterruptedException {
+    public F take() throws CaptureException, InterruptedException {
         return poll(Long.MAX_VALUE);
     }
 
@@ -386,7 +386,7 @@ public abstract sealed class PictureExchange<P extends Picture, F> permits Frame
      * @throws CaptureException the failure the source ended with, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    public F poll(long timeoutNanos) throws InterruptedException {
+    public F poll(long timeoutNanos) throws CaptureException, InterruptedException {
         lock.lockInterruptibly();
         try {
             var unbounded = timeoutNanos == Long.MAX_VALUE;

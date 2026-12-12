@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.tiff.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import java.io.IOException;
 
@@ -35,7 +36,8 @@ public record TiffLayout(int samples, int photometric, int colorChannels, int al
      * truncated values
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffLayout of(TiffDirectory directory) throws IOException, InterruptedException {
+    public static TiffLayout of(TiffDirectory directory) throws IOException, MediaException.Malformed,
+            InterruptedException {
         var samples = (int) Math.clamp(directory.longValue(TiffTags.SAMPLES_PER_PIXEL, 1), 0, 0xFFFF);
         var extrasIndex = directory.find(TiffTags.EXTRA_SAMPLES);
         var extras = extrasIndex < 0 ? 0 : (int) Math.min(64, directory.valueCount(extrasIndex));

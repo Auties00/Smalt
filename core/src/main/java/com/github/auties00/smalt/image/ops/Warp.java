@@ -2,6 +2,7 @@
  * contributors, and Jeffrey A. Clark and contributors; MIT-CMU License. Modified for Smalt. */
 package com.github.auties00.smalt.image.ops;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -86,7 +87,7 @@ final class Warp {
      * @return the resampled picture
      */
     static RgbaPicture rgba(RgbaPicture src, SourceMap map, int width, int height, Interpolation interpolation,
-                            int argbBackground, boolean hasAlpha) {
+                            int argbBackground, boolean hasAlpha) throws MediaException.CapacityExceeded {
         var out = RgbaPicture.allocate(width, height, hasAlpha);
         var taps = taps(interpolation);
         var bands = ParallelBands.bands(height, TAP_WORK * taps * taps * width * height);
@@ -108,7 +109,7 @@ final class Warp {
      * @param argbBackground the background as {@code 0xAARRGGBB}
      * @return the padded pixels, {@code width + 2 * PAD} per row, red in the low byte
      */
-    static int[] pad(RgbaPicture src, int argbBackground) {
+    static int[] pad(RgbaPicture src, int argbBackground) throws MediaException.CapacityExceeded {
         var width = src.width() + 2 * PAD;
         var height = src.height() + 2 * PAD;
         OpChecks.checkArray((long) width * height);

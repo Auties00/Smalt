@@ -7,6 +7,7 @@
 package com.github.auties00.smalt.image.jxl.internal.vardct;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.image.jxl.internal.encode.EntropyEncoder;
 import com.github.auties00.smalt.image.jxl.internal.encode.JxlBitWriter;
@@ -247,7 +248,8 @@ public final class VarDctEncoder {
      * @return the encoder
      */
     public static VarDctEncoder fromXyb(float[][] xyb, int width, int height, float distance, int effort,
-                                        boolean gaborish) {
+                                        boolean gaborish) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var e = new VarDctEncoder(width, height, new int[3]);
         e.matrices = defaultMatrices();
         e.xQmScale = 3;
@@ -667,7 +669,7 @@ public final class VarDctEncoder {
      *
      * @return the matrices
      */
-    static DequantMatrices defaultMatrices() {
+    static DequantMatrices defaultMatrices() throws MediaException.Malformed, MediaException.LimitExceeded {
         return DequantMatrices.read(new JxlBitReader(new byte[]{1, 0, 0, 0, 0, 0, 0, 0}, 0, 8), 8, 1, null,
                 MediaLimits.defaults());
     }

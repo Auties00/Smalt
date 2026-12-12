@@ -199,7 +199,8 @@ final class MpegWorkloads {
      * @param profile the profile of the file preset, or {@code null} for the real-time preset
      * @return the workload
      */
-    private static TrainingWorkload h264Encode(int threads, H264EncoderSpeed speed, H264Profile profile) {
+    private static TrainingWorkload h264Encode(int threads, H264EncoderSpeed speed, H264Profile profile)
+            throws MediaException.LimitExceeded {
         var realtime = speed == null;
         var options = realtime
                 ? H264EncoderOptions.forRealtime().toBuilder().timeBase(TIME_BASE).bitrate(BITRATE).threads(threads).build()
@@ -231,7 +232,8 @@ final class MpegWorkloads {
      * @param options the encoder options
      * @return the workload
      */
-    private static TrainingWorkload hevcEncode(String name, HevcEncoderOptions options) {
+    private static TrainingWorkload hevcEncode(String name, HevcEncoderOptions options)
+            throws MediaException.LimitExceeded {
         return VideoStreams.encode(name, new HevcEncoder(WIDTH, HEIGHT, options));
     }
 
@@ -288,7 +290,8 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload heicDecode() throws IOException, InterruptedException {
+    private static TrainingWorkload heicDecode() throws IOException, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(384, 256, 1).getFirst(), true);
         var still = HeicEncoder.encode(picture, HeicEncoderOptions.defaults());
         var grid = HeicEncoder.encode(picture, HeicEncoderOptions.ofQuality(60).toBuilder().gridTileSize(64)
@@ -329,7 +332,8 @@ final class MpegWorkloads {
      * @param realtime whether the stream is coded without B pictures, as real-time streams are
      * @return the workload
      */
-    private static TrainingWorkload hevcDecode(int threads, boolean realtime) {
+    private static TrainingWorkload hevcDecode(int threads, boolean realtime)
+            throws MediaException {
         var encoder = new HevcEncoder(WIDTH, HEIGHT, hevcFileOptions(HevcEncoderSpeed.FASTEST, 2).toBuilder()
                 .bFrames(realtime ? 0 : 3).pictureHash(HevcPictureHash.MD5).build());
         var codecConfig = encoder.codecConfig();
@@ -347,7 +351,8 @@ final class MpegWorkloads {
      * @param threads the decoder threads
      * @return the workload
      */
-    private static TrainingWorkload dolbyVisionReconstruct(int threads) {
+    private static TrainingWorkload dolbyVisionReconstruct(int threads)
+            throws MediaException {
         var encoder = new HevcEncoder(WIDTH, HEIGHT, hevcFileOptions(HevcEncoderSpeed.FASTEST, 2).toBuilder()
                 .profile(HevcProfile.MAIN_10).bitDepth(10).build());
         var codecConfig = encoder.codecConfig();
@@ -365,7 +370,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264RealtimeTools() {
+    private static TrainingWorkload h264RealtimeTools() throws MediaException.LimitExceeded {
         var base = H264EncoderOptions.forRealtime().toBuilder().timeBase(TIME_BASE).bitrate(BITRATE);
         var encoders = List.of(new H264Encoder(WIDTH, HEIGHT, base.slices(2).maxSliceBytes(1200).build()),
                 new H264Encoder(WIDTH, HEIGHT, base.slices(1).noMaxSliceBytes().intraRefresh(8).build()),
@@ -384,7 +389,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264TuningEncode() {
+    private static TrainingWorkload h264TuningEncode() throws MediaException {
         var pictures = SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.ENCODED_FRAMES);
         var file = fileOptions(H264Profile.MAIN, H264EncoderSpeed.FAST, 1);
         CheckedSupplier<H264FirstPassStats, MediaException> firstPass = () -> {
@@ -472,7 +477,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264ExtendedEncode() {
+    private static TrainingWorkload h264ExtendedEncode() throws MediaException.LimitExceeded {
         var rounds = new ArrayList<TrainingRound>();
         for (var option : extendedOptions()) {
             rounds.add(VideoStreams.encodeRound(new H264Encoder(WIDTH, HEIGHT, option),
@@ -487,7 +492,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264ExtendedDecode() {
+    private static TrainingWorkload h264ExtendedDecode() throws MediaException {
         var rounds = new ArrayList<TrainingRound>();
         for (var options : extendedOptions()) {
             var stream = extendedStream(options);
@@ -528,7 +533,7 @@ final class MpegWorkloads {
      * @param options the encoder options, one of {@link #extendedOptions()}
      * @return the stream
      */
-    static ExtendedStream extendedStream(H264EncoderOptions options) {
+    static ExtendedStream extendedStream(H264EncoderOptions options) throws MediaException {
         var encoder = new H264Encoder(WIDTH, HEIGHT, options);
         var codecConfig = encoder.codecConfig().orElse(null);
         var packets = VideoStreams.encodeAll(encoder, trainingInput(options, EXTENDED_DECODED_FRAMES));
@@ -543,7 +548,7 @@ final class MpegWorkloads {
      *                    parameter sets in band
      * @return the decoder
      */
-    static H264Decoder extendedDecoder(byte[] codecConfig) {
+    static H264Decoder extendedDecoder(byte[] codecConfig) throws MediaException {
         return new H264Decoder(VideoStreams.track(Codec.H264, codecConfig),
                 H264DecoderOptions.builder().highBitDepth(true).build());
     }
@@ -571,7 +576,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264SeparatePlanesEncode() {
+    private static TrainingWorkload h264SeparatePlanesEncode() throws MediaException.LimitExceeded {
         var rounds = new ArrayList<TrainingRound>();
         for (var option : separatePlaneOptions()) {
             rounds.add(VideoStreams.encodeRound(new H264Encoder(WIDTH, HEIGHT, option),
@@ -586,7 +591,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264SeparatePlanesDecode() {
+    private static TrainingWorkload h264SeparatePlanesDecode() throws MediaException {
         var rounds = new ArrayList<TrainingRound>();
         for (var options : separatePlaneOptions()) {
             var encoder = new H264Encoder(WIDTH, HEIGHT, options);
@@ -604,7 +609,8 @@ final class MpegWorkloads {
      * @param realtime whether the decoder runs its low-delay real-time preset
      * @return the workload
      */
-    private static TrainingWorkload h264Decode(int threads, boolean realtime) {
+    private static TrainingWorkload h264Decode(int threads, boolean realtime)
+            throws MediaException {
         var encoder = new H264Encoder(WIDTH, HEIGHT, fileOptions(H264Profile.HIGH, H264EncoderSpeed.FAST, 2));
         var codecConfig = encoder.codecConfig();
         var packets = VideoStreams.encodeAll(encoder, SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.DECODED_FRAMES / 2));
@@ -631,7 +637,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264ScalableDecode() {
+    private static TrainingWorkload h264ScalableDecode() throws MediaException {
         var rounds = new ArrayList<TrainingRound>();
         for (var name : SCALABLE_STREAMS) {
             byte[] stream;
@@ -663,7 +669,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264Avc3dDecode() {
+    private static TrainingWorkload h264Avc3dDecode() throws MediaException {
         var rounds = new ArrayList<TrainingRound>();
         for (var name : List.of("syntax", "atm-tools-texture-first")) {
             byte[] stream;
@@ -698,7 +704,8 @@ final class MpegWorkloads {
      * @param threads the decoder threads
      * @return the workload
      */
-    private static TrainingWorkload h264FilmGrainDecode(int threads) {
+    private static TrainingWorkload h264FilmGrainDecode(int threads)
+            throws MediaException {
         var encoder = new H264Encoder(WIDTH, HEIGHT, fileOptions(H264Profile.HIGH, H264EncoderSpeed.FASTEST, 2));
         var codecConfig = encoder.codecConfig().orElse(null);
         // an avcC record means length-prefixed NAL units of its length size, otherwise Annex B
@@ -800,7 +807,8 @@ final class MpegWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload aacDecode(String name, boolean sbr, boolean ps, double seconds) {
+    private static TrainingWorkload aacDecode(String name, boolean sbr, boolean ps, double seconds)
+            throws MediaException {
         var rate = 44100;
         var layout = ChannelLayout.STEREO;
         var options = !sbr ? AacEncoderOptions.of(rate, layout, 128000) : AacEncoderOptions.builder()
@@ -835,7 +843,7 @@ final class MpegWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload aacLossyDecode(String name, boolean sbr, double seconds) {
+    private static TrainingWorkload aacLossyDecode(String name, boolean sbr, double seconds) throws MediaException {
         var rate = sbr ? 22050 : 44100;
         var encoder = new AacEncoder(AacEncoderOptions.of(rate, ChannelLayout.STEREO, sbr ? 48000 : 128000));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(rate, seconds), ChannelLayout.STEREO, rate);
@@ -856,7 +864,7 @@ final class MpegWorkloads {
      * @param seconds the speech coded per mode, in seconds
      * @return the workload
      */
-    private static TrainingWorkload amrLossyDecode(double seconds) {
+    private static TrainingWorkload amrLossyDecode(double seconds) throws MediaException {
         var speech = SyntheticAudio.speech(8000, seconds);
         var block = new AudioBuffer(ChannelLayout.MONO, 8000, 160);
         var encoder = new AmrEncoder(AmrEncoderOptions.narrowband());
@@ -878,7 +886,7 @@ final class MpegWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload ac3LossyDecode(double seconds) {
+    private static TrainingWorkload ac3LossyDecode(double seconds) throws MediaException {
         var encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(48000, seconds), ChannelLayout.STEREO, 48000);
         encoder.close();
@@ -902,7 +910,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload aacDynamicRangeDecode(String name, boolean sbr, AacCompression compression,
-                                                          double seconds) {
+                                                          double seconds) throws MediaException {
         var rate = sbr ? 22050 : 44100;
         var encoder = new AacEncoder(AacEncoderOptions.of(rate, ChannelLayout.STEREO, sbr ? 48000 : 128000));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(rate, seconds), ChannelLayout.STEREO, rate);
@@ -1092,7 +1100,7 @@ final class MpegWorkloads {
      * @param seconds the music coded in each file, in seconds
      * @return the workload
      */
-    private static TrainingWorkload iec61937(double seconds) {
+    private static TrainingWorkload iec61937(double seconds) throws MediaException {
         var music = SyntheticAudio.music(48000, seconds);
         var ac3 = new ArrayList<Packet>();
         var ac3Encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO).toBuilder().bitrate(192000)
@@ -1130,7 +1138,7 @@ final class MpegWorkloads {
      * @param seconds the music coded in each file, in seconds
      * @return the workload
      */
-    private static TrainingWorkload aacWave(double seconds) {
+    private static TrainingWorkload aacWave(double seconds) throws MediaException {
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(48000, seconds), ChannelLayout.STEREO, 48000);
         var config = encoder.codecConfig().orElseThrow();
@@ -1267,7 +1275,8 @@ final class MpegWorkloads {
      * @param seconds the speech decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload amrDecode(String name, Codec codec, double seconds) {
+    private static TrainingWorkload amrDecode(String name, Codec codec, double seconds)
+            throws MediaException {
         var wide = codec == Codec.AMR_WB;
         var rate = wide ? 16000 : 8000;
         var speech = SyntheticAudio.speech(rate, seconds);

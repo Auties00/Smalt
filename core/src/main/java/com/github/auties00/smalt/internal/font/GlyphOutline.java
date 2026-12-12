@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Holds the contours of a glyph as TrueType stores them: closed loops of points, each on or off
  * the curve, two off-curve points in a row implying an on-curve point midway between them.
@@ -33,7 +35,8 @@ public record GlyphOutline(double[] xs, double[] ys, boolean[] onCurve, int[] en
      * @param tolerance the largest distance from the curve to its lines, in pixels, positive
      * @param lines receives each line from {@code (x0, y0)} to {@code (x1, y1)} in pixels
      */
-    public void flatten(double scale, double shear, double originX, double originY, double tolerance, LineSink lines) {
+    public void flatten(double scale, double shear, double originX, double originY, double tolerance, LineSink lines)
+            throws MediaException.LimitExceeded {
         var first = 0;
         for (var end : ends) {
             var count = end - first;
@@ -139,7 +142,7 @@ public record GlyphOutline(double[] xs, double[] ys, boolean[] onCurve, int[] en
      * @param lines receives the lines
      */
     private static void quadratic(double x0, double y0, double cx, double cy, double x1, double y1, double tolerance,
-                                  LineSink lines) {
+                                  LineSink lines) throws MediaException.LimitExceeded {
         // the distance from a quadratic to its chord is at most a quarter of the control point's deviation
         var deviation = StrictMath.hypot(x0 - 2 * cx + x1, y0 - 2 * cy + y1) / 4;
         var segments = (int) Math.clamp(Math.ceil(Math.sqrt(deviation / tolerance)), 1, 64);
@@ -169,6 +172,6 @@ public record GlyphOutline(double[] xs, double[] ys, boolean[] onCurve, int[] en
          * @param x1 the end column
          * @param y1 the end row
          */
-        void line(double x0, double y0, double x1, double y1);
+        void line(double x0, double y0, double x1, double y1) throws MediaException.LimitExceeded;
     }
 }

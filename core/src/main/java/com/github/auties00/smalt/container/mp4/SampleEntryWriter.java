@@ -100,7 +100,8 @@ final class SampleEntryWriter {
      * @param writer the writer positioned inside the {@code stsd} box
      * @param plan the track layout
      */
-    static void write(BoxWriter writer, Mp4Muxer.TrackPlan plan) {
+    static void write(BoxWriter writer, Mp4Muxer.TrackPlan plan) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         write(writer, plan, 0);
     }
 
@@ -112,7 +113,8 @@ final class SampleEntryWriter {
      * @param index the zero-based sample description: {@code 0} for the track's own, a later one
      * for a configuration the packets changed to
      */
-    static void write(BoxWriter writer, Mp4Muxer.TrackPlan plan, int index) {
+    static void write(BoxWriter writer, Mp4Muxer.TrackPlan plan, int index) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var track = plan.track;
         var config = index == 0 ? track.config : track.extraConfigs.get(index - 1);
         var switched = index == 0 ? null : track.extraTracks.get(index - 1);
@@ -177,7 +179,7 @@ final class SampleEntryWriter {
      * @param config the configuration
      * @return the description
      */
-    static Track describe(Track track, byte[] config) {
+    static Track describe(Track track, byte[] config) throws MediaException.Unsupported.Feature {
         return switch (track) {
             case VideoTrack video -> {
                 var builder = video.toBuilder().codecConfig(config);
@@ -906,7 +908,8 @@ final class SampleEntryWriter {
      * @param audio the track
      * @param config the codec configuration of the entry
      */
-    private static void writeAudio(BoxWriter writer, Mp4Muxer.TrackPlan plan, AudioTrack audio, byte[] config) {
+    private static void writeAudio(BoxWriter writer, Mp4Muxer.TrackPlan plan, AudioTrack audio, byte[] config)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var channels = audio.layout().map(layout -> layout.channels()).orElse(0);
         var sampleRate = audio.sampleRate();
         var sampleSize = 16;

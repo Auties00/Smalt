@@ -56,7 +56,7 @@ record PngHeader(int width, int height, int bitDepth, int colorType, boolean int
      *                                  allows
      */
     static PngHeader of(long width, long height, int bitDepth, int colorType, int compression, int filter,
-                        int interlace) {
+                        int interlace) throws MediaException.Malformed {
         if (width <= 0 || height <= 0 || width > PngChunks.MAX_CHUNK_LENGTH || height > PngChunks.MAX_CHUNK_LENGTH) {
             throw new MediaException.Malformed("invalid PNG size " + width + "x" + height);
         }
