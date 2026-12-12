@@ -11,7 +11,6 @@ import com.github.auties00.smalt.internal.codec.XmpLocations;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
-import java.io.EOFException;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -274,16 +273,14 @@ public final class ImageMetadata {
      * a readable TIFF structure}
      *
      * <p>{@link #exifBytes()} returns the block as stored.
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Optional<ExifData> exif() throws IOException, InterruptedException {
+    public Optional<ExifData> exif() {
         if (exif == null) {
             return Optional.empty();
         }
         try {
             return Optional.of(ExifReader.parse(exif));
-        } catch (MediaException | EOFException exception) {
+        } catch (MediaException exception) {
             return Optional.empty();
         }
     }
@@ -397,10 +394,8 @@ public final class ImageMetadata {
      * or XMP, or place names in XMP or IPTC.
      *
      * @return {@code true} when a location is recorded
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public boolean hasLocation() throws IOException, InterruptedException {
+    public boolean hasLocation() {
         if (exif().map(ExifData::hasLocation).orElse(false)) {
             return true;
         }

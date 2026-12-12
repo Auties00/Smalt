@@ -15,11 +15,11 @@ import com.github.auties00.smalt.internal.heif.HeifSampleTransform;
 import com.github.auties00.smalt.internal.heif.HeifUncompressed;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.FourCc;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.tiff.Ifd;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
-import com.github.auties00.smalt.internal.tiff.TiffInput;
 import com.github.auties00.smalt.internal.tiff.TiffTypes;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
@@ -166,7 +166,7 @@ final class ImageHeaders {
     private static Header png(MediaSource source) throws IOException, MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
-        var reader = new SourceReader(source, 8192);
+        var reader = SourceReader.of(source, 8192);
         reader.seek(8);
         for (var step = 0; step < MAX_STEPS && reader.remaining() >= 8; step++) {
             var length = reader.u32be();
@@ -227,7 +227,7 @@ final class ImageHeaders {
     private static Header jpeg(MediaSource source) throws IOException, MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
-        var reader = new SourceReader(source, 8192);
+        var reader = SourceReader.of(source, 8192);
         reader.seek(2);
         for (var step = 0; step < MAX_STEPS && reader.remaining() >= 4; step++) {
             var lead = reader.u8();
@@ -274,7 +274,7 @@ final class ImageHeaders {
     private static Header gif(MediaSource source) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
-        var reader = new SourceReader(source, 64 * 1024);
+        var reader = SourceReader.of(source, 64 * 1024);
         reader.seek(6);
         result.width = reader.u16le();
         result.height = reader.u16le();
@@ -353,8 +353,8 @@ final class ImageHeaders {
      *
      * @param reader the reader, at the first sub-block size
      */
-    private static void skipSubBlocks(SourceReader reader) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private static void skipSubBlocks(SourceReader<IOException, InterruptedException> reader) throws IOException,
+            MediaException.Malformed, InterruptedException {
         while (reader.remaining() > 0) {
             var size = reader.u8();
             if (size == 0) {
@@ -373,7 +373,7 @@ final class ImageHeaders {
     private static Header webp(MediaSource source) throws IOException, MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var result = new Header();
-        var reader = new SourceReader(source, 64 * 1024);
+        var reader = SourceReader.of(source, 64 * 1024);
         reader.seek(12);
         var frames = 0L;
         var duration = 0L;
@@ -445,7 +445,7 @@ final class ImageHeaders {
      * @return the header, whose frame count is the number of bitmap entries of an array
      */
     private static Header bmp(MediaSource source) throws IOException, MediaException.Malformed, InterruptedException {
-        var reader = new SourceReader(source, 256);
+        var reader = SourceReader.of(source, 256);
         if (reader.u16le() != ('A' << 8 | 'B')) {
             return bmpEntry(reader, 0);
         }
@@ -482,8 +482,8 @@ final class ImageHeaders {
      * @param start the offset of the bitmap's file header
      * @return the header
      */
-    private static Header bmpEntry(SourceReader reader, long start) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private static Header bmpEntry(SourceReader<IOException, InterruptedException> reader, long start)
+            throws IOException, MediaException.Malformed, InterruptedException {
         var result = new Header();
         reader.seek(start + 14);
         var headerSize = reader.u32le();
@@ -533,7 +533,7 @@ final class ImageHeaders {
             first = ByteArrays.u32(head, 4, little);
         }
         var header = new TiffHeader(little, big, first);
-        var input = TiffInput.of(source);
+        var input = Input.of(source);
         var countSize = big ? 8 : 2;
         var pages = 0L;
         var seen = new HashSet<Long>();
@@ -559,8 +559,8 @@ final class ImageHeaders {
      * @param ifd the first directory
      * @param result the header to fill
      */
-    private static void describe(Ifd ifd, Header result) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private static void describe(Ifd<IOException, InterruptedException> ifd, Header result) throws IOException,
+            MediaException.Malformed, InterruptedException {
         for (var index = 0; index < ifd.count(); index++) {
             var tag = ifd.tag(index);
             if (tag == 338) {
@@ -595,7 +595,7 @@ final class ImageHeaders {
      */
     private static Header ico(MediaSource source) throws IOException, MediaException.Malformed, InterruptedException {
         var result = new Header();
-        var reader = new SourceReader(source, 4096);
+        var reader = SourceReader.of(source, 4096);
         reader.seek(4);
         var count = reader.u16le();
         var bestPixels = -1L;
@@ -632,8 +632,8 @@ final class ImageHeaders {
      * @param length the size of the chunk data present
      * @return the values
      */
-    private static long[] dwords(SourceReader reader, long length) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private static long[] dwords(SourceReader<IOException, InterruptedException> reader, long length)
+            throws IOException, MediaException.Malformed, InterruptedException {
         var values = new long[(int) Math.min(MAX_STEPS, Math.max(0, length) / 4)];
         for (var i = 0; i < values.length; i++) {
             values[i] = reader.u32le();

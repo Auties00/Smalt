@@ -167,7 +167,7 @@ public final class AmrDemuxer implements Demuxer {
     /**
      * The buffered reader over the frames.
      */
-    private final SourceReader reader;
+    private final SourceReader<IOException, InterruptedException> reader;
 
     /**
      * The number of samples of one frame.
@@ -313,7 +313,7 @@ public final class AmrDemuxer implements Demuxer {
         this.frameSamples = wideband ? 320 : 160;
         var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
         this.kept = new ArrayDeque<>(expectedKept(magic, read, headerSize, budget));
-        this.reader = new SourceReader(source, 4096);
+        this.reader = SourceReader.of(source, 4096);
         var frames = countFrames(headerSize, budget);
         this.track = AudioTrack.builder().codec(wideband ? Codec.AMR_WB : Codec.AMR_NB)
                 .timeBase(Rational.timeBaseOf(sampleRate))
@@ -389,7 +389,7 @@ public final class AmrDemuxer implements Demuxer {
             reader.seek(resume);
             return -1;
         }
-        var scan = new SourceReader(source, 16 * 1024);
+        var scan = SourceReader.of(source, 16 * 1024);
         scan.seek(headerSize);
         var frames = 0L;
         var used = budget > 0 ? 0L : -1L;
@@ -424,7 +424,8 @@ public final class AmrDemuxer implements Demuxer {
      * @param budget the bytes of packets that may be kept
      * @return the bytes of the budget used after keeping the block, or {@code -1} when keeping stops
      */
-    private long keep(SourceReader scan, int length, long used, long budget) throws IOException, InterruptedException {
+    private long keep(SourceReader<IOException, InterruptedException> scan, int length, long used, long budget)
+            throws IOException, InterruptedException {
         var cost = used + length + PACKET_OVERHEAD;
         if (cost > budget) {
             return -1;
@@ -447,7 +448,8 @@ public final class AmrDemuxer implements Demuxer {
      * @param reader the reader, positioned at the first frame header of the block
      * @return the block size, or {@code -1} when the end of the source cuts the block short
      */
-    private int blockLength(SourceReader reader) throws IOException, MediaException.Malformed, InterruptedException {
+    private int blockLength(SourceReader<IOException, InterruptedException> reader) throws IOException,
+            MediaException.Malformed, InterruptedException {
         var start = reader.position();
         if (!tailScanned && atTrailingTag(reader)) {
             return -1;
@@ -476,8 +478,8 @@ public final class AmrDemuxer implements Demuxer {
      * @param reader the reader, positioned at a frame boundary, where it is left
      * @return {@code true} when the bytes there are a tag signature
      */
-    private boolean atTrailingTag(SourceReader reader) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private boolean atTrailingTag(SourceReader<IOException, InterruptedException> reader) throws IOException,
+            MediaException.Malformed, InterruptedException {
         var start = reader.position();
         var available = (int) reader.remaining(TAG_PROBE);
         if (available < 3) {
@@ -561,7 +563,7 @@ public final class AmrDemuxer implements Demuxer {
         }
         if (index == null) {
             var built = new SeekIndex();
-            var scan = new SourceReader(source, 16 * 1024);
+            var scan = SourceReader.of(source, 16 * 1024);
             scan.seek(headerSize);
             var frames = 0L;
             while (true) {

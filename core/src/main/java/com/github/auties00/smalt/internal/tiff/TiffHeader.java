@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.internal.tiff;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.ByteArrays;
-import java.io.IOException;
 
 /**
  * Holds the header of a TIFF structure: its byte order, whether it is a BigTIFF, and where its
@@ -33,16 +33,18 @@ public record TiffHeader(boolean little, boolean big, long firstIfd) {
     /**
      * Reads the header at a position of an input.
      *
+     * @param <X> the exception of a failed read of the input
+     * @param <Y> the exception of an interrupted read of the input
      * @param input the bytes the header is read from
      * @param position the absolute position of the byte order mark
      * @return the header, or {@code null} when the bytes are not a TIFF header (a missing or
      * truncated byte order mark, version or offset)
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Unsupported if the header is a BigTIFF whose offsets are not 8 bytes
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static TiffHeader read(TiffInput input, long position) throws IOException,
-            MediaException.Unsupported.Feature, InterruptedException {
+    public static <X extends Exception, Y extends Exception> TiffHeader read(Input<X, Y, ?> input, long position)
+            throws X, MediaException.Unsupported.Feature, Y {
         var header = new byte[BIG_SIZE];
         var available = input.readAvailable(position, header, 0, BIG_SIZE);
         return available < SIZE ? null : parse(header, 0, available);

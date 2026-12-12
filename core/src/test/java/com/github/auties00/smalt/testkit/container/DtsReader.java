@@ -86,7 +86,7 @@ public final class DtsReader implements Demuxer {
     /**
      * The reader of the frames.
      */
-    private final SourceReader reader;
+    private final SourceReader<IOException, InterruptedException> reader;
 
     /**
      * The resource limits.
@@ -183,7 +183,7 @@ public final class DtsReader implements Demuxer {
         }
         this.repacked = null;
         try {
-            var probe = new SourceReader(source, 4096);
+            var probe = SourceReader.of(source, 4096);
             var dataStart = 0L;
             var dataEnd = source.size();
             var chunked = false;
@@ -211,7 +211,7 @@ public final class DtsReader implements Demuxer {
             }
             this.source = chunked || dataStart > 0
                     ? new SlicedSource(source, dataStart, dataEnd < 0 ? -1 : dataEnd - dataStart) : source;
-            this.reader = new SourceReader(this.source, 16 * 1024);
+            this.reader = SourceReader.of(this.source, 16 * 1024);
             var first = findUnit(0, MAX_LEADING);
             if (first < 0) {
                 throw new MediaException.Malformed("no DTS frame found");

@@ -55,8 +55,9 @@ public final class FrameDecoder {
      * @throws MediaException.LimitExceeded if the payload exceeds {@code limits}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] read(SourceReader in, WebpParser.ChunkRef ref, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    public static byte[] read(SourceReader<IOException, InterruptedException> in, WebpParser.ChunkRef ref,
+            MediaLimits limits) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         LimitChecks.checkAllocation(limits, ref.size());
         in.seek(ref.offset());
         return in.bytes(ref.size(), limits.maxBytes());
@@ -277,9 +278,9 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the frame is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static void decodeInto(SourceReader in, WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha,
-                                  int width, int height, MediaLimits limits, byte[] dst, int offset, int stride)
-            throws IOException, MediaException, InterruptedException {
+    public static void decodeInto(SourceReader<IOException, InterruptedException> in, WebpParser.ChunkRef image,
+            boolean lossless, WebpParser.ChunkRef alpha, int width, int height, MediaLimits limits, byte[] dst,
+            int offset, int stride) throws IOException, MediaException, InterruptedException {
         decodeInto(in, image, lossless, alpha, width, height, limits, dst, offset, stride, false);
     }
 
@@ -303,9 +304,9 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the frame is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static void decodeInto(SourceReader in, WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha,
-                                  int width, int height, MediaLimits limits, byte[] dst, int offset, int stride,
-                                  boolean parallel) throws IOException, MediaException, InterruptedException {
+    public static void decodeInto(SourceReader<IOException, InterruptedException> in, WebpParser.ChunkRef image,
+            boolean lossless, WebpParser.ChunkRef alpha, int width, int height, MediaLimits limits, byte[] dst,
+            int offset, int stride, boolean parallel) throws IOException, MediaException, InterruptedException {
         var payload = read(in, image, limits);
         if (lossless) {
             var header = Vp8lDecoder.decodeRgbaInto(payload, 0, payload.length, limits, dst, offset, stride);

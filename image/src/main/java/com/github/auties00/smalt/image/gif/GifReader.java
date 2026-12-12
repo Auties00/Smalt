@@ -118,7 +118,7 @@ final class GifReader {
     /**
      * The buffered cursor over the input.
      */
-    private final SourceReader in;
+    private final SourceReader<IOException, InterruptedException> in;
 
     /**
      * The limits bounding the frame data buffer.
@@ -217,7 +217,7 @@ final class GifReader {
      * @param limits the limits bounding frame data buffers
      */
     GifReader(MediaSource source, MediaLimits limits) {
-        this.in = new SourceReader(source);
+        this.in = SourceReader.of(source);
         this.limits = limits;
         this.scratch = new byte[768];
         this.globalColors = new int[256];

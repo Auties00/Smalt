@@ -3,9 +3,9 @@ package com.github.auties00.smalt.internal.tiff;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
-import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -26,12 +26,15 @@ import java.util.Arrays;
  *
  * <p>Instances are immutable; reading the values outside the directory is as thread-safe as the
  * input.
+ *
+ * @param <X> the exception of a failed read of the input, or {@link RuntimeException} for none
+ * @param <Y> the exception of an interrupted read of the input, or {@link RuntimeException} for none
  */
-public final class Ifd {
+public final class Ifd<X extends Exception, Y extends Exception> {
     /**
      * The input the directory was read from.
      */
-    private final TiffInput input;
+    private final Input<X, Y, ?> input;
 
     /**
      * The absolute position of the TIFF header the offsets are relative to.
@@ -80,7 +83,7 @@ public final class Ifd {
      * @param next the offset of the next directory, or 0
      * @param policy the policy of the reader
      */
-    private Ifd(TiffInput input, long base, TiffHeader header, long offset, byte[] entries, int count, long next,
+    private Ifd(Input<X, Y, ?> input, long base, TiffHeader header, long offset, byte[] entries, int count, long next,
                 Policy policy) {
         this.input = input;
         this.base = base;
@@ -132,8 +135,9 @@ public final class Ifd {
      * @param limits the bounds of the directory
      * @return the number of entries the directory declares
      */
-    private static int entryCount(TiffInput input, long base, TiffHeader header, long offset, MediaLimits limits)
-            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private static <X extends Exception, Y extends Exception> int entryCount(Input<X, Y, ?> input, long base,
+            TiffHeader header, long offset, MediaLimits limits) throws X, MediaException.Malformed,
+            MediaException.LimitExceeded, Y {
         var countSize = header.big() ? 8 : 2;
         var position = base + offset;
         var size = input.size();
@@ -162,13 +166,14 @@ public final class Ifd {
      * @param offset the offset of the directory, relative to {@code base}
      * @param limits the bounds of the directory
      * @return the offset of the next directory, or {@code 0} when there is none or it is truncated
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the offset is negative or points past the input, or the entries are truncated
      * @throws MediaException.LimitExceeded if the directory has more than {@link MediaLimits#maxEntries()} entries
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static long next(TiffInput input, long base, TiffHeader header, long offset, MediaLimits limits)
-            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    public static <X extends Exception, Y extends Exception> long next(Input<X, Y, ?> input, long base,
+            TiffHeader header, long offset, MediaLimits limits) throws X, MediaException.Malformed,
+            MediaException.LimitExceeded, Y {
         var count = entryCount(input, base, header, offset, limits);
         var end = base + offset + (header.big() ? 8 : 2) + (long) count * header.entrySize();
         var pointer = new byte[1 + header.fieldSize()];
@@ -191,15 +196,15 @@ public final class Ifd {
      * @param policy the policy of the reader
      * @param limits the bounds of the directory
      * @return the directory
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the offset is negative or points past the input, or the directory is
      * truncated and the policy rejects that
      * @throws MediaException.LimitExceeded if the directory has more than {@link MediaLimits#maxEntries()} entries
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static Ifd read(TiffInput input, long base, TiffHeader header, long offset, Policy policy,
-                           MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    public static <X extends Exception, Y extends Exception> Ifd<X, Y> read(Input<X, Y, ?> input, long base,
+            TiffHeader header, long offset, Policy policy, MediaLimits limits) throws X, MediaException.Malformed,
+            MediaException.LimitExceeded, Y {
         var countSize = header.big() ? 8 : 2;
         var entrySize = header.entrySize();
         var position = base + offset;
@@ -221,7 +226,7 @@ public final class Ifd {
             var at = whole * entrySize;
             next = header.big() ? int64(bytes, at, header.little()) : ByteArrays.u32(bytes, at, header.little());
         }
-        return new Ifd(input, base, header, offset, bytes, whole, next, policy);
+        return new Ifd<>(input, base, header, offset, bytes, whole, next, policy);
     }
 
     /**
@@ -364,14 +369,14 @@ public final class Ifd {
      * @param index the entry index
      * @param limits the bounds of the allocation
      * @return the value bytes, in the structure's byte order
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the entry's type is unusable, its size overflows, or its
      * values lie outside the input or are cut off
      * @throws MediaException.LimitExceeded if the values exceed the policy's maximum
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public byte[] value(int index, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    public byte[] value(int index, MediaLimits limits) throws X, MediaException.Malformed, MediaException.LimitExceeded,
+            Y {
         var length = byteLength(index);
         if (length < 0) {
             throw new MediaException.Malformed("TIFF tag " + tag(index) + " has an invalid value count");
@@ -399,14 +404,14 @@ public final class Ifd {
      * @param index the entry index
      * @param limits the bounds of the allocation
      * @return the values, signed types sign-extended
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the entry is not of an integer type or its values cannot
      * be read
      * @throws MediaException.LimitExceeded if the values exceed the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public long[] integers(int index, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    public long[] integers(int index, MediaLimits limits) throws X, MediaException.Malformed,
+            MediaException.LimitExceeded, Y {
         var type = type(index);
         if (!TiffTypes.isInteger(type)) {
             throw new MediaException.Malformed("TIFF tag " + tag(index) + " has non-integer type " + type);
@@ -431,13 +436,12 @@ public final class Ifd {
      * @param index the entry index
      * @param fallback the value returned for an entry without values
      * @return the first value, signed types sign-extended
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the entry is not of an integer type, its values lie outside the input,
      * or its first value cannot be read
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public long firstInteger(int index, long fallback) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    public long firstInteger(int index, long fallback) throws X, MediaException.Malformed, Y {
         var type = type(index);
         if (!TiffTypes.isInteger(type)) {
             throw new MediaException.Malformed("TIFF tag " + tag(index) + " has non-integer type " + type);

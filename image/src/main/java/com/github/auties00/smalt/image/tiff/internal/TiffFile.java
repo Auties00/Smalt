@@ -2,11 +2,11 @@ package com.github.auties00.smalt.image.tiff.internal;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.tiff.Ifd;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
-import com.github.auties00.smalt.internal.tiff.TiffInput;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -41,7 +41,7 @@ public final class TiffFile {
     /**
      * The input as the directory reader sees it.
      */
-    private final TiffInput input;
+    private final Input<IOException, InterruptedException, ?> input;
 
     /**
      * The size of the input in bytes, or -1 when unknown.
@@ -77,7 +77,7 @@ public final class TiffFile {
     private TiffFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
-        this.input = TiffInput.of(source);
+        this.input = Input.of(source);
         this.size = source.size();
         this.limits = limits;
         this.header = readHeader();

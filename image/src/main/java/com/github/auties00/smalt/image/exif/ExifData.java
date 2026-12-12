@@ -383,12 +383,11 @@ public record ExifData(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exi
      *
      * @param tiff the EXIF block, starting with its byte-order mark
      * @return the parsed directories
-     * @throws IOException if reading the source fails
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the block has no valid TIFF header
      * or its IFD0 offset lies outside the block
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws MediaException if the block is otherwise unreadable
      */
-    public static ExifData parse(byte[] tiff) throws IOException, MediaException, InterruptedException {
+    public static ExifData parse(byte[] tiff) throws MediaException {
         return ExifReader.parse(tiff);
     }
 

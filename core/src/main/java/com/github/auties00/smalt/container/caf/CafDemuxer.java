@@ -222,7 +222,7 @@ public final class CafDemuxer implements Demuxer {
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
-        var header = parse(new SourceReader(source, 4096), limits);
+        var header = parse(SourceReader.of(source, 4096), limits);
         this.metadata = Collections.unmodifiableMap(header.info);
         this.dataStart = header.dataStart;
         var description = header.description;
@@ -418,8 +418,9 @@ public final class CafDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @return the parsed values
      */
-    private Header parse(SourceReader reader, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+    private Header parse(SourceReader<IOException, InterruptedException> reader, MediaLimits limits) throws IOException,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         if (reader.fourCc() != 0x63616666) {
             throw new MediaException.Malformed("not a CAF file");
         }
@@ -535,8 +536,8 @@ public final class CafDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @return the description
      */
-    private static Description description(SourceReader reader, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private static Description description(SourceReader<IOException, InterruptedException> reader, MediaLimits limits)
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var rate = Double.longBitsToDouble(reader.u64be());
         var formatId = reader.fourCc();
         var flags = reader.u32be();
@@ -563,8 +564,8 @@ public final class CafDemuxer implements Demuxer {
      * @param previous the body of an earlier chunk of the kind, or {@code null}
      * @return the body, {@code previous} when there was one, or {@code null} when the chunk is too large or truncated
      */
-    private static byte[] small(SourceReader reader, long chunkSize, byte[] previous) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    private static byte[] small(SourceReader<IOException, InterruptedException> reader, long chunkSize, byte[] previous)
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (previous != null || chunkSize > MAX_SMALL_CHUNK || chunkSize > reader.remaining()) {
             return previous;
         }

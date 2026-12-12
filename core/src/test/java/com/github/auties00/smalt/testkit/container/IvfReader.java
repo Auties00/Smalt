@@ -46,7 +46,7 @@ public final class IvfReader implements Demuxer {
     /**
      * The reader positioned at the next frame header.
      */
-    private final SourceReader reader;
+    private final SourceReader<IOException, InterruptedException> reader;
 
     /**
      * The video track.
@@ -122,7 +122,7 @@ public final class IvfReader implements Demuxer {
         Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         try {
-            this.reader = new SourceReader(source, 64 * 1024);
+            this.reader = SourceReader.of(source, 64 * 1024);
             if (reader.remaining(HEADER_SIZE) < HEADER_SIZE) {
                 throw new MediaException.Malformed("truncated IVF header");
             }
@@ -317,7 +317,7 @@ public final class IvfReader implements Demuxer {
      */
     private void indexFrames() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
-        var scan = new SourceReader(reader.source(), 64 * 1024);
+        var scan = SourceReader.of(reader.source(), 64 * 1024);
         scan.seek(firstFrame);
         var offsets = new long[256];
         var times = new long[256];

@@ -302,7 +302,7 @@ public final class MatroskaDemuxer implements Demuxer {
     /**
      * The buffered reader positioned at the next element.
      */
-    private final SourceReader reader;
+    private final SourceReader<IOException, InterruptedException> reader;
 
     /**
      * The source size sampled at construction, or {@code -1} when unknown.
@@ -545,7 +545,7 @@ public final class MatroskaDemuxer implements Demuxer {
     /**
      * The reader the cluster scan and the cue loading use, allocated on first use.
      */
-    private SourceReader scanner;
+    private SourceReader<IOException, InterruptedException> scanner;
 
     /**
      * The filter trimming the packets read after a seek, or {@code null}.
@@ -643,7 +643,7 @@ public final class MatroskaDemuxer implements Demuxer {
         this.limits = Objects.requireNonNull(options.limits(), "limits");
         var keys = options.decryptionKeys();
         this.ownedSource = ownedSource;
-        this.reader = new SourceReader(source, READ_BUFFER);
+        this.reader = SourceReader.of(source, READ_BUFFER);
         this.queue = new ArrayList<>();
         this.sourceSize = source.size();
         this.docType = readEbmlHeader();
@@ -1445,7 +1445,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param reader the reader, positioned at the element ID
      * @return the identifier with its marker bits, or {@code -1} when it is longer than four bytes
      */
-    private static long readId(SourceReader reader) throws IOException, MediaException.Malformed, InterruptedException {
+    private static long readId(SourceReader<IOException, InterruptedException> reader) throws IOException,
+            MediaException.Malformed, InterruptedException {
         var first = reader.u8();
         var length = Integer.numberOfLeadingZeros(first) - 23;
         if (first == 0 || length > 4) {
@@ -1475,8 +1476,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the size, {@link EbmlCursor#UNKNOWN_SIZE} for the reserved all-ones value, or {@code -2} for an invalid
      * zero lead byte
      */
-    private static long readSize(SourceReader reader) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private static long readSize(SourceReader<IOException, InterruptedException> reader) throws IOException,
+            MediaException.Malformed, InterruptedException {
         var first = reader.u8();
         if (first == 0) {
             return -2;
@@ -2024,7 +2025,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.Unsupported.Feature if neither the reader nor the source holds the byte at
      * {@code position}
      */
-    private void requireReachable(SourceReader via, long position) throws MediaException.Unsupported.Feature {
+    private void requireReachable(SourceReader<IOException, InterruptedException> via, long position)
+            throws MediaException.Unsupported.Feature {
         // only bytes below what this demuxer released can be gone; the source may still keep the chunk they lie in
         if (!isReachable(position) && (via == null || !via.buffers(position, position + 1))
                 && !ForwardOnlySource.keeps(source, position, position + 1)) {
@@ -2068,9 +2070,9 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the reader
      */
-    private SourceReader scanner() {
+    private SourceReader<IOException, InterruptedException> scanner() {
         if (scanner == null) {
-            scanner = new SourceReader(source, 64 * 1024);
+            scanner = SourceReader.of(source, 64 * 1024);
         }
         return scanner;
     }
@@ -2315,8 +2317,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the timestamp relative to the cluster, or {@link Integer#MIN_VALUE} when the block is not a key frame of
      * the reference track
      */
-    private int keyFrameOffset(SourceReader cursor, long id, long body, long size) throws IOException,
-            MediaException.Malformed, InterruptedException {
+    private int keyFrameOffset(SourceReader<IOException, InterruptedException> cursor, long id, long body, long size)
+            throws IOException, MediaException.Malformed, InterruptedException {
         if (id == EbmlIds.SIMPLE_BLOCK) {
             return blockKeyOffset(cursor, body, size, true);
         }
@@ -2357,8 +2359,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param simple whether the block is a {@code SimpleBlock}, whose flags mark key frames
      * @return the relative timestamp, or {@link Integer#MIN_VALUE}
      */
-    private int blockKeyOffset(SourceReader cursor, long start, long size, boolean simple) throws IOException,
-            MediaException.Malformed, InterruptedException {
+    private int blockKeyOffset(SourceReader<IOException, InterruptedException> cursor, long start, long size,
+            boolean simple) throws IOException, MediaException.Malformed, InterruptedException {
         if (size < 4) {
             return Integer.MIN_VALUE;
         }

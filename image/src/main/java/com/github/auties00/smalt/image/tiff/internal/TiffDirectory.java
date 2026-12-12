@@ -26,7 +26,7 @@ public final class TiffDirectory {
     /**
      * The entries.
      */
-    private final Ifd ifd;
+    private final Ifd<IOException, InterruptedException> ifd;
 
     /**
      * Constructs a directory over the entries read from a file.
@@ -34,7 +34,7 @@ public final class TiffDirectory {
      * @param file the file the directory was read from
      * @param ifd the entries, read with the file's header at base 0
      */
-    TiffDirectory(TiffFile file, Ifd ifd) {
+    TiffDirectory(TiffFile file, Ifd<IOException, InterruptedException> ifd) {
         this.file = file;
         this.ifd = ifd;
     }

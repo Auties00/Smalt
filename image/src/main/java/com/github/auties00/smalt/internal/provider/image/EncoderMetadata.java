@@ -10,7 +10,6 @@ import com.github.auties00.smalt.image.tiff.TiffEncoderOptions;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.metadata.XmpPacket;
-import java.io.EOFException;
 import java.io.IOException;
 
 /**
@@ -30,11 +29,11 @@ final class EncoderMetadata {
      * @param tiff the block
      * @param thumbnail whether the thumbnail is kept
      */
-    static ExifData exif(byte[] tiff, boolean thumbnail) throws IOException, InterruptedException {
+    static ExifData exif(byte[] tiff, boolean thumbnail) {
         try {
             var exif = ExifData.parse(tiff);
             return thumbnail ? exif : exif.withoutThumbnail();
-        } catch (MediaException | EOFException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
