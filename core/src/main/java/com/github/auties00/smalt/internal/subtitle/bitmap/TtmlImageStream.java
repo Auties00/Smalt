@@ -126,7 +126,7 @@ public final class TtmlImageStream implements BitmapStream {
      * @return the region
      */
     private static BitmapRegion region(TtmlDocument.Image image, RgbaPicture picture, int width, int height)
-            throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var x = (int) Math.max(0, Math.round(image.x() * width));
         var y = (int) Math.max(0, Math.round(image.y() * height));
         var areaWidth = (int) Math.max(1, Math.round(image.width() * width));
@@ -146,7 +146,7 @@ public final class TtmlImageStream implements BitmapStream {
      * @return the picture, 8-bit RGBA with alpha
      */
     private RgbaPicture picture(TtmlDocument.Image image, List<byte[]> resources, Map<String, RgbaPicture> cache)
-            throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                    MediaException.LimitExceeded, InterruptedException {
         if (image.data() != null) {
             return decodePicture(image.data());
@@ -182,7 +182,7 @@ public final class TtmlImageStream implements BitmapStream {
      * @return the picture
      * @throws MediaException.Unsupported if the image is not a PNG datastream
      */
-    private RgbaPicture decodePicture(byte[] bytes) throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    private RgbaPicture decodePicture(byte[] bytes) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
         if (!SubtitlePng.isPng(bytes)) {
             throw new MediaException.Unsupported.Feature("subtitles",

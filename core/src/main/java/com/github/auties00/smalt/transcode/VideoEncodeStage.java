@@ -659,8 +659,8 @@ final class VideoEncodeStage implements Stage {
     /**
      * Writes the packets the encoder completed to the output track.
      */
-    private void writePackets() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void writePackets() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.write(packet.withTrackId(outputId));
         }
@@ -852,8 +852,8 @@ final class VideoEncodeStage implements Stage {
         }
 
         @Override
-        public void finish(long end) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        public void finish(long end) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             encoder.finish();
             writePackets();
         }

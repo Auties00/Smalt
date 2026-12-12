@@ -54,8 +54,7 @@ class DBusMessageTest {
         out.write(0);
     }
 
-    private static DBusMessage roundTrip(DBusMessage message, int... fds)
-            throws CaptureException.DeviceFailure, CaptureException {
+    private static DBusMessage roundTrip(DBusMessage message, int... fds) throws CaptureException {
         var bytes = message.encode(7);
         assertEquals(bytes.length, DBusMessage.length(bytes, 0, bytes.length));
         return DBusMessage.decode(bytes, 0, bytes.length, count -> Arrays.copyOf(fds, count));
@@ -81,7 +80,7 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("every type the portal uses survives a round trip, descriptors included")
-    void types() throws CaptureException.DeviceFailure, CaptureException {
+    void types() throws CaptureException {
         var options = new LinkedHashMap<String, DBusMessage.Variant>();
         options.put("handle_token", new DBusMessage.Variant("s", "smalt1"));
         options.put("types", new DBusMessage.Variant("u", 1L));
@@ -106,14 +105,14 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("an unsigned 32-bit value keeps its high bit")
-    void unsigned() throws CaptureException.DeviceFailure, CaptureException {
+    void unsigned() throws CaptureException {
         var decoded = roundTrip(DBusMessage.call("a.b", "/a", "a.b", "m", "u", 0xFFFF_FFF0L));
         assertEquals(0xFFFF_FFF0L, decoded.body().getFirst());
     }
 
     @Test
     @DisplayName("the portal's Start response yields its streams with their position and size")
-    void startResponse() throws CaptureException.DeviceFailure, CaptureException {
+    void startResponse() throws CaptureException {
         var properties = new LinkedHashMap<String, DBusMessage.Variant>();
         properties.put("position", new DBusMessage.Variant("(ii)", List.of(1920, 0)));
         properties.put("size", new DBusMessage.Variant("(ii)", List.of(1280, 720)));
@@ -175,7 +174,7 @@ class DBusMessageTest {
 
     @Test
     @DisplayName("corrupted messages decode or raise Malformed, and never anything else")
-    void corrupted() throws CaptureException.DeviceFailure, CaptureException {
+    void corrupted() throws CaptureException {
         var options = new LinkedHashMap<String, DBusMessage.Variant>();
         options.put("streams", new DBusMessage.Variant("a(ua{sv})", List.of(List.of(3L, Map.of("size",
                 new DBusMessage.Variant("(ii)", List.of(4, 5)))))));

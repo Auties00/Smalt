@@ -102,9 +102,9 @@ public final class Transcoder {
      * @throws NullPointerException         if an argument is {@code null}
      * @throws IllegalArgumentException     if the options select a track the input lacks, or ask
      *                                      for a codec or a stream the container cannot carry
+     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.Unsupported   if the input is not recognized, a stream must be copied
      *                                      but cannot be, or a needed decoder or encoder is missing
-     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws IOException            if reading the input or writing the output fails
      * @throws InterruptedException if the thread is interrupted while the transcode runs
@@ -128,13 +128,14 @@ public final class Transcoder {
      * @throws IllegalArgumentException     if the output extension names no container, or the
      *                                      container cannot carry the input's streams
      * @throws IOException            if reading or writing a file fails
+     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.Unsupported   if the input is not recognized or a needed codec is
      *                                      missing
-     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
-    public static TranscodeResult transcode(Path input, Path output) throws IOException, MediaException, InterruptedException {
+    public static TranscodeResult transcode(Path input, Path output) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(output, "output");
         var container = OutputContainer.forFileName(output.getFileName().toString())
                 .orElseThrow(() -> new IllegalArgumentException("no output container has the extension of " + output));
@@ -156,13 +157,14 @@ public final class Transcoder {
      * @throws IllegalArgumentException     if the options select a track the input lacks, or ask
      *                                      for a codec or a stream the container cannot carry
      * @throws IOException            if reading or writing a file fails
+     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.Unsupported   if the input is not recognized or a needed codec is
      *                                      missing
-     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
-    public static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws IOException, MediaException, InterruptedException {
+    public static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
@@ -212,9 +214,9 @@ public final class Transcoder {
      *                                      lacks, ask for a codec or a stream the container cannot carry, or a
      *                                      concatenation's files have different tracks
      * @throws IOException            if reading an input or writing the output fails
+     * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.Unsupported   if an input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
-     * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
@@ -235,9 +237,9 @@ public final class Transcoder {
      *                                      the options select a track the input lacks or ask for a codec or a stream
      *                                      the container cannot carry
      * @throws IOException            if reading the input or writing an output fails
+     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.Unsupported   if the input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
-     * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
@@ -257,9 +259,9 @@ public final class Transcoder {
      *                                      options select a track or an input the job lacks, or ask for a codec or a
      *                                      stream the container cannot carry
      * @throws IOException            if reading an input or writing an output fails
+     * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.Unsupported   if an input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
-     * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
@@ -308,9 +310,9 @@ public final class Transcoder {
      * @throws IllegalArgumentException     if the list is empty, the files have different tracks, or the options
      *                                      ask for a codec or a stream the container cannot carry
      * @throws IOException            if reading a file or writing the output fails
+     * @throws MediaException.Malformed     if a file is corrupt
      * @throws MediaException.Unsupported   if a file is not recognized, a stream must be copied but its files differ
      *                                      in codec or codec configuration, or a needed codec is missing
-     * @throws MediaException.Malformed     if a file is corrupt
      * @throws MediaException.LimitExceeded if a file exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
@@ -332,9 +334,9 @@ public final class Transcoder {
      * @throws IllegalArgumentException     if the list is empty, the files have different tracks, or the options
      *                                      ask for a codec or a stream the container cannot carry
      * @throws IOException            if reading or writing a file fails
+     * @throws MediaException.Malformed     if a file is corrupt
      * @throws MediaException.Unsupported   if a file is not recognized, a stream must be copied but its files differ
      *                                      in codec or codec configuration, or a needed codec is missing
-     * @throws MediaException.Malformed     if a file is corrupt
      * @throws MediaException.LimitExceeded if a file exceeds the limits
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */

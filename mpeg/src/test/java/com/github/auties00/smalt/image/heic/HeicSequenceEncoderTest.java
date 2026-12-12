@@ -57,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HeicSequenceEncoderTest {
     /** Writes an animation of {@code durations.length} frames; frames from {@code alphaFrom} on are transparent. */
     static byte[] animation(int width, int height, HeicEncoderOptions options, long[] durations, int alphaFrom)
-            throws IOException, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = HeicEncoder.openAnimationWriter(width, height, options, sink)) {
@@ -150,8 +150,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("independent frames of varying durations play back with their durations")
-        void intra() throws IOException, MediaException.LimitExceeded, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void intra() throws IOException, MediaException, InterruptedException {
             long[] durations = {10_000, 33_333, 50_000, 1, 70_001};
             var file = animation(48, 32, fast().interFrames(false).build(), durations, -1);
             assertFrames(play(file), 48, 32, durations, -1, 33);
@@ -159,7 +158,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("predicted frames of varying durations keep their timestamps")
-        void predictedVarying() throws IOException, MediaException.LimitExceeded, MediaException, InterruptedException {
+        void predictedVarying() throws IOException, MediaException, InterruptedException {
             long[] durations = {50_000, 60_000, 70_000, 50_000, 60_000, 70_000, 50_000};
             var frames = play(animation(48, 32, fast().build(), durations, -1));
             assertEquals(durations.length, frames.size());
@@ -172,8 +171,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("alpha that appears mid-animation plays from that frame, the earlier frames opaque")
-        void lateAlpha() throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException,
-                MediaException.Unsupported, InterruptedException {
+        void lateAlpha() throws IOException, MediaException, InterruptedException {
             var durations = constant(6, 50_000);
             var file = animation(48, 32, fast().build(), durations, 2);
             assertFrames(play(file), 48, 32, durations, 2, 30);
@@ -190,9 +188,7 @@ class HeicSequenceEncoderTest {
         @ParameterizedTest(name = "inter frames {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("premultiplied color carries a prem track reference and plays back as straight color")
-        void premultiplied(boolean interFrames) throws IOException, MediaException.Malformed,
-                MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void premultiplied(boolean interFrames) throws IOException, MediaException, InterruptedException {
             var durations = constant(3, 40_000);
             var file = animation(48, 32, fast().premultipliedAlpha(true).interFrames(interFrames).build(), durations,
                     0);
@@ -284,7 +280,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("an odd canvas is cropped back by the clean aperture of the sample entry and of the primary item")
-        void oddCanvas() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void oddCanvas() throws IOException, MediaException, InterruptedException {
             var durations = constant(4, 40_000);
             var file = animation(33, 19, fast().build(), durations, 1);
             assertFrames(play(file), 33, 19, durations, 1, 30);
@@ -298,7 +294,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("the primary image of a sequence is its first frame")
-        void primary() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void primary() throws IOException, MediaException, InterruptedException {
             var file = animation(48, 32, fast().build(), constant(3, 40_000), 0);
             var still = ImageOps.toRgba(HeicDecoder.decode(MediaSource.of(file)).picture());
             var first = ImageOps.toRgba(play(file).getFirst().picture());
@@ -309,8 +305,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("a 10-bit sequence carries the hevx and heix brands")
-        void tenBit() throws IOException, MediaException.LimitExceeded, MediaException.Malformed, MediaException,
-                MediaException.Unsupported, InterruptedException {
+        void tenBit() throws IOException, MediaException, InterruptedException {
             var file = animation(32, 32, fast().bitDepth(10).build(), constant(3, 40_000), -1);
             var heif = parse(file);
             assertEquals("heix", heif.majorBrand());
@@ -322,7 +317,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("Images writes HEIC animations with the requested loop count")
-        void registry() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void registry() throws IOException, MediaException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = Images.openAnimationWriter(ImageFormat.HEIC, 32, 24, ImageEncoderOptions.builder()
                     .loopCount(2).build(), sink)) {
@@ -345,8 +340,8 @@ class HeicSequenceEncoderTest {
     class Layout {
         @Test
         @DisplayName("the major brand is heic, as for a still image, and the compatible brands add the sequence ones")
-        void brands() throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
-                MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.CapacityExceeded,
+        void brands() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                 InterruptedException {
             var file = parse(animation(32, 32, fast().build(), constant(2, 40_000), -1));
             assertEquals("heic", file.majorBrand());
@@ -357,8 +352,8 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("predicted frames are stored with composition offsets and a sync sample table")
-        void reordered() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.CapacityExceeded,
+        void reordered() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                 InterruptedException {
             var file = animation(48, 32, fast().build(), constant(9, 40_000), -1);
             var stbl = stbl(file, 0);
@@ -374,8 +369,8 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("the color sample entry carries the color boxes of the primary item, HDR metadata and ICC included")
-        void colorBoxes() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.CapacityExceeded,
+        void colorBoxes() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                 InterruptedException {
             var mastering = new MasteringDisplay(new Chromaticity(0.708, 0.292), new Chromaticity(0.170, 0.797),
                     new Chromaticity(0.131, 0.046), new Chromaticity(0.3127, 0.3290), 1000, 0.005);
@@ -406,7 +401,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("independent frames need neither composition offsets nor a sync sample table")
-        void independent() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported,
+        void independent() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                 MediaException.CapacityExceeded, InterruptedException {
             var file = animation(48, 32, fast().interFrames(false).build(), constant(4, 40_000), -1);
             var stbl = stbl(file, 0);
@@ -420,8 +415,7 @@ class HeicSequenceEncoderTest {
     class Contract {
         @Test
         @DisplayName("frames of another size, non-positive durations, empty animations and writes or finishes after finish fail")
-        void misuse() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void misuse() throws IOException, MediaException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = HeicEncoder.openAnimationWriter(32, 32, fast().build(), sink)) {
                 assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 32, 0, false), 1000));
@@ -445,7 +439,7 @@ class HeicSequenceEncoderTest {
 
         @Test
         @DisplayName("an animation longer than the 32-bit track durations store is rejected at the frame that overflows")
-        void tooLong() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported,
+        void tooLong() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                 MediaException.CapacityExceeded, InterruptedException {
             try (var writer = HeicEncoder.openAnimationWriter(16, 16, fast().interFrames(false).build(),
                     MediaSink.memory())) {

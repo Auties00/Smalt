@@ -88,7 +88,7 @@ class PngEncoderOptionsTest {
 
     @Test
     @DisplayName("a planar picture encodes as its RGBA conversion")
-    void planar() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+    void planar() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var yuv = ImageOps.toYuv(gradient(), ChromaFormat.YUV420, ColorInfo.JPEG);
         assertArrayEquals(PngEncoder.encode(ImageOps.toRgba(yuv)), PngEncoder.encode(yuv));
     }

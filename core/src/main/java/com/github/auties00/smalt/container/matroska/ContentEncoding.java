@@ -82,7 +82,7 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
      * private data, or uses an unsupported compression algorithm
      */
     static ContentEncoding parse(EbmlCursor encoding)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var order = 0L;
         var scope = 1L;
         var type = 0L;
@@ -224,7 +224,7 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
      * @return the inflated bytes
      */
     private static byte[] inflate(byte[] data, int offset, int length, MediaLimits limits)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var inflater = new Inflater();
         try {
             inflater.setInput(data, offset, length);

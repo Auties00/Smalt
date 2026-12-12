@@ -59,8 +59,8 @@ class AvifSampleTransformTest {
 
     /** Encodes one half of the split samples losslessly; {@code msb} selects the most significant bits. */
     private static AvifStructureTest.Coded half(boolean msb, boolean color) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
-            MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         var luma = msb ? "2*X+Y" : "mod(7*X+13*Y,256)";
         var cb = msb ? "X+3*Y" : "mod(5*X+11*Y+40,256)";
         var cr = msb ? "200-X-Y" : "mod(3*X*Y,256)";
@@ -84,7 +84,7 @@ class AvifSampleTransformTest {
      */
     private static byte[] split(boolean color, byte[] payload, boolean altr, boolean primaryTransform,
                                 HeifBuilder.Property... satoProperties) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var builder = new HeifBuilder();
         var msb = still(builder, half(true, color));
@@ -112,7 +112,7 @@ class AvifSampleTransformTest {
     class Lossless {
         @Test
         @DisplayName("reconstruct every 16-bit luma sample of a monochrome image shown through its alternatives group")
-        void monochrome() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void monochrome() throws IOException, MediaException, InterruptedException {
             var data = split(false, EIGHT_EIGHT, true, false);
             var picture = assertInstanceOf(Yuv16Picture.class, AvifDecoder.decode(MediaSource.of(data), WIDE).picture());
             assertEquals(16, picture.bitDepth());
@@ -232,8 +232,8 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("reject a malformed transform the group prefers")
-        void malformed() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void malformed() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var leftover = HeifBuilder.sato(2, 1, 2);
             assertThrows(MediaException.Malformed.class,
                     () -> AvifDecoder.decode(MediaSource.of(split(false, leftover, true, false))));
@@ -259,7 +259,7 @@ class AvifSampleTransformTest {
 
         /** Re-wraps one coded item of the file as the primary item of a file of its own. */
         private static AvifReference.Planes alone(MediaSource source, HeifFile file, HeifItem item) throws IOException,
-                MediaException.Malformed, MediaException, InterruptedException {
+                MediaException, InterruptedException {
             var builder = new HeifBuilder();
             var properties = new ArrayList<HeifBuilder.Property>();
             var extent = item.property(HeifProperty.SpatialExtent.class);
@@ -272,8 +272,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("decode to 16 bits as 16 * base + hidden - 128 of its two inputs decoded on their own")
-        void handComposition() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void handComposition() throws IOException, MediaException, InterruptedException {
             var data = Files.readAllBytes(Conformance.vector(VECTOR));
             var source = MediaSource.of(data);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
@@ -303,8 +302,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("decode closer to the 16-bit PNG it was encoded from than its 12-bit base image alone")
-        void againstSource() throws IOException, MediaException, MediaException.Malformed, MediaException.Unsupported,
-                InterruptedException {
+        void againstSource() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = Files.readAllBytes(Conformance.vector(VECTOR));
             var source = MediaSource.of(data);

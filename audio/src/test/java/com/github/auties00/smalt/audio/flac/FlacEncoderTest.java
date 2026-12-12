@@ -483,7 +483,7 @@ class FlacEncoderTest {
 
         private static void muxFinal(String container, MediaSink sink, FlacEncoding.Encoded encoded)
                 throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                       MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+                       MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             try (var muxer = container.equals("ogg") ? new com.github.auties00.smalt.container.ogg.OggMuxer(sink)
                     : new MatroskaMuxer(sink)) {
                 muxer.addTrack(FlacEncoding.track(encoded.initialConfig(), 48_000));
@@ -596,7 +596,8 @@ class FlacEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("files")
         @DisplayName("ffmpeg decodes native files without error to the input samples")
-        void ffmpeg(String name, FlacEncoderOptions options, Shape shape, int channels, int bits, @TempDir Path directory) throws Exception {
+        void ffmpeg(String name, FlacEncoderOptions options, Shape shape, int channels, int bits,
+                @TempDir Path directory) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var samples = signal(shape, channels, bits, 70_001, name.hashCode());
             var file = directory.resolve("encoded.flac");
@@ -617,7 +618,8 @@ class FlacEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("files")
         @DisplayName("flac -t verifies native files, MD5 included")
-        void reference(String name, FlacEncoderOptions options, Shape shape, int channels, int bits, @TempDir Path directory) throws Exception {
+        void reference(String name, FlacEncoderOptions options, Shape shape, int channels, int bits,
+                @TempDir Path directory) throws Exception {
             Oracle.assume(Oracle.Tool.FLAC);
             var samples = signal(shape, channels, bits, 70_001, name.hashCode());
             var file = directory.resolve("encoded.flac");

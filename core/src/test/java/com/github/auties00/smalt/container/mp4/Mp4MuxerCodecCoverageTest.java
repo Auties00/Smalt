@@ -149,7 +149,7 @@ class Mp4MuxerCodecCoverageTest {
      * Demuxes a fixture with the demuxer of its container and muxes the tracks the brand carries.
      */
     static Path mux(Path input, String name, Mp4MuxerOptions.Brand brand) throws IOException, MediaException,
-            MediaException.Malformed, InterruptedException {
+            InterruptedException {
         var target = output(name);
         try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source);
              var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,

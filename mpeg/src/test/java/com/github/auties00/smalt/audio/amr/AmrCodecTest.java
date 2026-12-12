@@ -33,7 +33,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -294,8 +293,8 @@ class AmrCodecTest {
                                         }
                                     }
                                 });
-                            } catch (RuntimeException exception) {
-                                assertInstanceOf(MediaException.class, exception);
+                            } catch (MediaException rejected) {
+                                // a damaged frame may be rejected; the decoder stays usable
                             }
                         }
                     }
@@ -411,7 +410,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("is reachable through the registries, which pick the codec's own format")
-        void registries(Codec codec) throws MediaException.Unsupported, MediaException {
+        void registries(Codec codec) throws MediaException {
             assertTrue(AudioDecoders.isSupported(codec));
             assertTrue(AudioEncoders.isSupported(codec));
             try (var encoder = AudioEncoders.create(codec, AudioEncoderOptions.of(44100, ChannelLayout.STEREO).toBuilder().bitrate(7000).build())) {

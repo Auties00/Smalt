@@ -488,7 +488,7 @@ public final class HeifComponentPictures {
      */
     public static ChannelPicture toChannels(String name, HeifComponents components, boolean wide, ColorInfo color,
                                             MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var width = components.width();
         var height = components.height();
         LimitChecks.checkPicture(limits, width, height);

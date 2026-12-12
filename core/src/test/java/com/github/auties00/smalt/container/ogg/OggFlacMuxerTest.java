@@ -353,8 +353,7 @@ class OggFlacMuxerTest {
 
     @Test
     @DisplayName("rejects invalid frames and configurations, and a final configuration of another stream")
-    void rejections() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException, InterruptedException {
+    void rejections() throws IOException, MediaException, InterruptedException {
         var source = source();
         try (var muxer = new OggMuxer(MediaSink.memory())) {
             assertThrows(IllegalArgumentException.class,

@@ -619,7 +619,7 @@ public final class RawMuxer implements Muxer {
      * Writes what precedes the first packet: the FLAC marker and metadata, the ID3v2 tag of an MP3 or AMR stream,
      * and the AMR magic and, for a multichannel track, the channel description.
      */
-    private void writeHeader() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
+    private void writeHeader() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
             InterruptedException {
         started = true;
         switch (track.codec()) {
@@ -660,8 +660,8 @@ public final class RawMuxer implements Muxer {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private byte[] writtenFlacHeader(byte[] config) throws IOException, MediaException.CapacityExceeded,
-            MediaException.Malformed, InterruptedException {
+    private byte[] writtenFlacHeader(byte[] config) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, InterruptedException {
         var header = flacHeader(config);
         return tags != null ? MuxerTags.flacMetadata(header, tags) : header;
     }

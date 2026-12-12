@@ -113,8 +113,7 @@ class GifEncoderTest {
         return pixels;
     }
 
-    static RgbaPicture natural(int width, int height) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    static RgbaPicture natural(int width, int height) throws IOException, MediaException, InterruptedException {
         var png = Fixtures.testImage("png", width, height, List.of("-pix_fmt", "rgb24"));
         var picture = PngDecoder.decode(MediaSource.of(Fixtures.read(png))).picture();
         return picture instanceof RgbaPicture rgba ? rgba : ImageOps.toRgba(picture);
@@ -192,7 +191,7 @@ class GifEncoderTest {
                 "300, 9, 3, true, true", "2, 2, 4, false, true"})
         @DisplayName("palette-exact pictures round-trip exactly")
         void exact(int width, int height, int colors, boolean transparent, boolean interlaced) throws IOException,
-                MediaException.Unsupported, MediaException.CapacityExceeded, MediaException, InterruptedException {
+                MediaException, InterruptedException {
             var source = picture(width, height, palettePattern(width, height, colors, transparent, width * 7L + colors),
                     transparent);
             var gif = GifEncoder.encode(source, GifEncoderOptions.builder().interlaced(interlaced).build());
@@ -205,8 +204,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("lossless options accept exact pictures and reject what a GIF cannot hold")
-        void lossless() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void lossless() throws IOException, MediaException, InterruptedException {
             var exact = picture(16, 16, palettePattern(16, 16, 256, false, 3), false);
             RasterTesting.assertSameRgba(binary(exact), frames(GifEncoder.encode(exact, GifEncoderOptions.lossless()))
                     .getFirst().pixels(), 16, "lossless");
@@ -234,8 +232,8 @@ class GifEncoderTest {
         @ParameterizedTest(name = "{0}, {1}")
         @MethodSource("quantizations")
         @DisplayName("natural pictures quantize within an error bound and decode identically in ffmpeg")
-        void quantized(QuantizeMethod quantizer, Dithering dithering) throws IOException, MediaException.Unsupported,
-                MediaException, MediaException.CapacityExceeded, InterruptedException {
+        void quantized(QuantizeMethod quantizer, Dithering dithering) throws IOException, MediaException,
+                InterruptedException {
             var source = natural(320, 240);
             var gif = GifEncoder.encode(source, GifEncoderOptions.builder().method(quantizer).dithering(dithering)
                     .build());
@@ -249,8 +247,7 @@ class GifEncoderTest {
         @ParameterizedTest(name = "{0} colors")
         @ValueSource(ints = {2, 3, 16, 64, 255})
         @DisplayName("the palette never exceeds the requested size")
-        void maxColors(int colors) throws IOException, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void maxColors(int colors) throws IOException, MediaException, InterruptedException {
             var gif = GifEncoder.encode(natural(96, 64), GifEncoderOptions.builder().maxColors(colors).build());
             var table = globalTableSize(gif);
             assertTrue(table >= colors / 2 && table <= Math.max(2, Integer.highestOneBit(colors - 1) << 1),
@@ -261,8 +258,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("planar pictures are converted before encoding")
-        void planar() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void planar() throws IOException, MediaException, InterruptedException {
             var yuv = YuvPicture.allocate(4, 4, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
             var frames = frames(GifEncoder.encode(yuv));
             assertEquals(1, frames.size());
@@ -271,8 +267,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("fully transparent and single-color pictures encode")
-        void degenerate() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void degenerate() throws IOException, MediaException, InterruptedException {
             var empty = picture(5, 5, new int[25], true);
             RasterTesting.assertSameVisible(binary(empty), frames(GifEncoder.encode(empty)).getFirst().pixels(), 5, "empty");
             var flat = new int[40 * 30];
@@ -320,8 +315,8 @@ class GifEncoderTest {
         @ParameterizedTest(name = "holes {0}, palette {1}")
         @CsvSource({"false, AUTO", "true, AUTO", "true, LOCAL", "false, LOCAL"})
         @DisplayName("palette-exact animations round-trip frame by frame, delays and loops included")
-        void exact(boolean holes, GifEncoderOptions.PaletteMode mode) throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void exact(boolean holes, GifEncoderOptions.PaletteMode mode) throws IOException, MediaException,
+                InterruptedException {
             var source = sprites(48, 32, 12, holes);
             var encoder = new GifAnimationEncoder(48, 32, GifEncoderOptions.builder().paletteMode(mode).loopCount(3)
                     .build());
@@ -341,8 +336,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("identical frames merge their delays, up to the 16-bit limit")
-        void merges() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void merges() throws IOException, MediaException, InterruptedException {
             var a = picture(4, 4, palettePattern(4, 4, 3, false, 1), false);
             var b = picture(4, 4, palettePattern(4, 4, 3, false, 2), false);
             var encoder = new GifAnimationEncoder(4, 4);
@@ -359,8 +353,7 @@ class GifEncoderTest {
         @ParameterizedTest(name = "{0} plays")
         @ValueSource(ints = {0, 1, 2, 10, 65_536})
         @DisplayName("the loop count round-trips")
-        void loops(int plays) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void loops(int plays) throws IOException, MediaException, InterruptedException {
             var encoder = new GifAnimationEncoder(2, 2, GifEncoderOptions.builder().loopCount(plays).build());
             encoder.addFrame(picture(2, 2, new int[]{0xFF00_0000, 0xFFFF_FFFF, 0xFF00_0000, 0xFFFF_FFFF}, false), 10);
             encoder.addFrame(picture(2, 2, new int[]{0xFFFF_FFFF, 0xFF00_0000, 0xFF00_0000, 0xFFFF_FFFF}, false), 10);
@@ -369,7 +362,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("an animation of one distinct frame is a still image")
-        void collapses() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void collapses() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var frame = picture(3, 3, palettePattern(3, 3, 2, false, 5), false);
             var encoder = new GifAnimationEncoder(3, 3);
             encoder.addFrame(frame, 10);
@@ -380,8 +373,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("all-transparent frames and frames that clear everything round-trip")
-        void transparentFrames() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void transparentFrames() throws IOException, MediaException, InterruptedException {
             var opaque = picture(6, 6, palettePattern(6, 6, 5, false, 6), true);
             var clear = picture(6, 6, new int[36], true);
             var encoder = new GifAnimationEncoder(6, 6);
@@ -400,8 +392,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("natural video quantizes within an error bound and decodes identically in ffmpeg")
-        void video() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void video() throws IOException, MediaException, InterruptedException {
             var source = GifEncoderTest.video(160, 120, 20);
             var encoder = new GifAnimationEncoder(160, 120);
             for (var frame : source) {
@@ -441,7 +432,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("misuse is rejected")
-        void misuse() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void misuse() throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var encoder = new GifAnimationEncoder(2, 2);
             assertThrows(IllegalStateException.class, encoder::finish);
             assertThrows(IllegalArgumentException.class, () -> encoder.addFrame(RgbaPicture.allocate(3, 2, false), 1));
@@ -460,8 +451,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("palette modes decide where color tables go")
-        void paletteModes() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void paletteModes() throws IOException, MediaException, InterruptedException {
             var source = GifEncoderTest.video(64, 48, 8);
             var locals = new java.util.EnumMap<GifEncoderOptions.PaletteMode, Integer>(GifEncoderOptions.PaletteMode.class);
             for (var mode : GifEncoderOptions.PaletteMode.values()) {
@@ -481,8 +471,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("the global palette mode codes new colors with the first frame's palette")
-        void globalMode() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void globalMode() throws IOException, MediaException, InterruptedException {
             var source = sprites(48, 32, 6, true);
             var encoder = new GifAnimationEncoder(48, 32, GifEncoderOptions.defaults()
                     .toBuilder().paletteMode(GifEncoderOptions.PaletteMode.GLOBAL).build());
@@ -503,8 +492,7 @@ class GifEncoderTest {
     class Registry {
         @Test
         @DisplayName("Images encodes GIF with the default options, quality limiting the palette")
-        void encodes() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded, InterruptedException {
+        void encodes() throws IOException, MediaException, InterruptedException {
             var source = natural(64, 48);
             assertTrue(Images.isEncodable(ImageFormat.GIF));
             assertArrayEquals(GifEncoder.encode(source), Images.encode(source, ImageFormat.GIF));
@@ -520,8 +508,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("the animation writer rounds end times, so delays never drift")
-        void writer() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void writer() throws IOException, MediaException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = Images.openAnimationWriter(ImageFormat.GIF, 2, 1,
                     ImageEncoderOptions.builder().loopCount(5).build(), sink)) {
@@ -578,8 +565,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("an alpha threshold of 0 makes every pixel opaque")
-        void threshold() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void threshold() throws IOException, MediaException, InterruptedException {
             var source = picture(2, 1, new int[]{0x0100_00FF, 0x0000_FF00}, true);
             var shown = frames(GifEncoder.encode(source, GifEncoderOptions.builder().alphaThreshold(0).build()))
                     .getFirst().pixels();

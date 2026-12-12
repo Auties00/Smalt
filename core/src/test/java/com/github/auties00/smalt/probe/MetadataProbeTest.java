@@ -44,7 +44,7 @@ class MetadataProbeTest {
 
     @Test
     @DisplayName("reads Ogg Vorbis comment chapters and pictures and keeps them out of the tags")
-    void oggComments() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void oggComments() throws IOException, MediaException, InterruptedException {
         var cover = Fixtures.read(Fixtures.testImage("png", 64, 48, List.of()));
         var source = Fixtures.read(Fixtures.tone("opus", 440, 48_000, 1, 3, List.of("-c:a", "libopus", "-f", "ogg")));
         var comments = new LinkedHashMap<String, String>();

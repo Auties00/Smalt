@@ -59,7 +59,7 @@ public final class JpegRecompressor {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
     public static byte[] recompress(byte[] jpeg, int effort, com.github.auties00.smalt.MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var reader = JpegReader.read(jpeg, limits);
         checkQuantTables(reader);
         var jbrd = new JbrdWriter(reader);

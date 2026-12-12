@@ -193,8 +193,8 @@ class ParallelBandsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ResizeFilter.class, names = {"BILINEAR", "BICUBIC", "LANCZOS3", "AREA"})
     @DisplayName("a banded 1080p luma resize equals the sequential scalar computation")
-    void resizeLuma(ResizeFilter filter) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded {
+    void resizeLuma(ResizeFilter filter) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var yuv = ImageOps.toYuv(picture(1920, 1080, false), ChromaFormat.YUV420, ColorInfo.BT709_LIMITED);
         var resized = (YuvPicture) ImageOps.resize(yuv, 1280, 720, filter);
         assertArrayEquals(referencePlane(yuv.y(), yuv.yStride(), 1920, 1080, 1280, 720, filter),
@@ -203,7 +203,7 @@ class ParallelBandsTest {
 
     @Test
     @DisplayName("a banded 12 MP to 100 px reduction equals the sequential scalar computation")
-    void thumbnail() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+    void thumbnail() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var yuv = ImageOps.toYuv(picture(1600, 1200, false), ChromaFormat.YUV420, ColorInfo.JPEG);
         var resized = (YuvPicture) ImageOps.resize(yuv, 100, 75, ResizeFilter.LANCZOS3);
         assertArrayEquals(referencePlane(yuv.y(), yuv.yStride(), 1600, 1200, 100, 75, ResizeFilter.LANCZOS3),

@@ -66,7 +66,7 @@ class AudioWriterCodecTest {
     @MethodSource("lossy")
     @DisplayName("returns the written tone aligned and, where the container stores the trim, of the written length")
     void lossyRoundTrip(OutputContainer container, Codec codec, boolean trimmed, double minimumSnr, int ffmpegSlack)
-            throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var input = tone(2, RATE, FRAMES);
         var options = AudioWriterOptions.of(RATE, ChannelLayout.STEREO).toBuilder().codec(codec).build();
         var sink = MediaSink.memory();
@@ -120,7 +120,7 @@ class AudioWriterCodecTest {
     @MethodSource("lossless")
     @DisplayName("returns lossless integer samples bit for bit, and ffmpeg decodes the same samples")
     void losslessRoundTrip(OutputContainer container, Codec codec, int bits) throws IOException,
-            MediaException.Unsupported, MediaException, InterruptedException {
+            MediaException, InterruptedException {
         var random = new Random(bits);
         var samples = new int[2][FRAMES];
         for (var channel = 0; channel < 2; channel++) {
@@ -176,7 +176,7 @@ class AudioWriterCodecTest {
 
     @Test
     @DisplayName("codes Opus at 48 kHz from 44.1 kHz input when the rate is left free, and mono at the input layout")
-    void opusFallsBackTo48k() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void opusFallsBackTo48k() throws IOException, MediaException, InterruptedException {
         var input = tone(1, RATE, FRAMES);
         var sink = MediaSink.memory();
         try (var writer = AudioWriter.open(sink, OutputContainer.OGG, AudioWriterOptions.of(RATE, ChannelLayout.MONO))) {

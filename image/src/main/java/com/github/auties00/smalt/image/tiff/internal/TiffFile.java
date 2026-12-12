@@ -75,7 +75,7 @@ public final class TiffFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private TiffFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.input = TiffInput.of(source);
         this.size = source.size();
@@ -121,7 +121,7 @@ public final class TiffFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static TiffFile open(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         return new TiffFile(source, limits);
     }
 

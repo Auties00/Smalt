@@ -168,8 +168,6 @@ public final class IvfReader implements Demuxer {
             }
             this.firstFrame = firstFrame;
             this.declaredFrames = frames;
-        } catch (MediaException exception) {
-            throw exception;
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("invalid IVF file", exception);
         }
@@ -309,8 +307,6 @@ public final class IvfReader implements Demuxer {
             }
             reader.seek(frameOffsets[chosen]);
             finished = false;
-        } catch (MediaException exception) {
-            throw exception;
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("invalid IVF frame", exception);
         }
@@ -376,8 +372,6 @@ public final class IvfReader implements Demuxer {
             reader.readFully(data, 0, data.length);
             ForwardOnlySource.release(reader.source(), reader.position());
             return new Packet(track.id(), data, pts, pts, Packet.UNKNOWN_DURATION, keyframe(track.codec(), data));
-        } catch (MediaException exception) {
-            throw exception;
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("invalid IVF frame", exception);
         }

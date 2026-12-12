@@ -129,8 +129,8 @@ class HlsDiscontinuityTest {
     class Playlists {
         @Test
         @DisplayName("number discontinuities from EXT-X-DISCONTINUITY-SEQUENCE and place segments on the timeline, gaps included")
-        void numbering() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void numbering() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("""
                     #EXTM3U
                     #EXT-X-TARGETDURATION:4
@@ -159,7 +159,7 @@ class HlsDiscontinuityTest {
 
         @Test
         @DisplayName("date segments by EXT-X-PROGRAM-DATE-TIME, then by the durations since, in both offset forms")
-        void dates() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
+        void dates() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("""
                     #EXTM3U
                     #EXT-X-TARGETDURATION:4
@@ -192,8 +192,8 @@ class HlsDiscontinuityTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yesterday", "2026-01-01T00:00:00", "2026-13-01T00:00:00Z"})
         @DisplayName("leave a segment undated after a date in another form, until the next valid date")
-        void undatedForm(String date) throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void undatedForm(String date) throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("#EXTM3U\n#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z"
                     + "\n#EXTINF:1,\na.ts\n#EXT-X-PROGRAM-DATE-TIME:" + date + "\n#EXTINF:1,\nb.ts\n"
                     + "#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:05Z\n#EXTINF:1,\nc.ts\n", MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);

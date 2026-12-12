@@ -68,8 +68,8 @@ sealed interface ScreenGrabber extends AutoCloseable permits DuplicationGrabber,
      * @param out the picture receiving the captured area, of the session's size
      * @return the outcome; {@code out} was written only for {@link Result#CHANGED}
      */
-    Result grab(YuvPicture out) throws MediaException.LimitExceeded, MediaException.Unsupported,
-            MediaException.CapacityExceeded, CaptureException.DeviceFailure, CaptureException;
+    Result grab(YuvPicture out) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, CaptureException;
 
     /**
      * Captures the source in high dynamic range if its image changed since the last call: into a 10-bit
@@ -81,7 +81,7 @@ sealed interface ScreenGrabber extends AutoCloseable permits DuplicationGrabber,
      * @param out the picture receiving the captured area, of the session's size
      * @return the outcome; {@code out} was written only for {@link Result#CHANGED}
      */
-    default Result grabHdr(Yuv16Picture out) throws CaptureException, CaptureException.DeviceFailure {
+    default Result grabHdr(Yuv16Picture out) throws CaptureException {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " does not capture in high dynamic range");
     }
 

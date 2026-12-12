@@ -1013,7 +1013,7 @@ public final class HlsDemuxer implements Demuxer {
      */
     private static Planned readPlaylist(String uri, HlsPlaylist.Media media, DataReferenceResolver resolver,
                                         DemuxerOptions options, Map<String, String> imported) throws IOException,
-            MediaException.Unsupported, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var text = fetch(uri, resolver, options);
         var lines = HlsPlaylist.lines(text, options.limits());
         if (HlsPlaylist.isMaster(lines)) {
@@ -1032,7 +1032,7 @@ public final class HlsDemuxer implements Demuxer {
      * @return the text
      */
     static String fetch(String uri, DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
-            MediaException.Unsupported, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             return text(SourceBytes.readAll(source, options.limits(), false));
         }
@@ -1187,7 +1187,7 @@ public final class HlsDemuxer implements Demuxer {
      */
     private static boolean isWebVtt(HlsPlaylist.Segment segment, SegmentSource.Part part,
                                     DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var path = segment.uri();
         var query = path.indexOf('?');
         if (query >= 0) {
@@ -1234,8 +1234,8 @@ public final class HlsDemuxer implements Demuxer {
      * @return {@code true} when its first byte is the sync byte {@code 0x47}
      */
     private static boolean isTransportStream(SegmentSource.Part part, DataReferenceResolver resolver,
-                                             DemuxerOptions options) throws IOException, MediaException.Unsupported,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+                                             DemuxerOptions options) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         try (var source = new SegmentSource(List.of(part), resolver, options.limits())) {
             var head = new byte[1];
             return source.size() >= 188 && source.read(0, head, 0, 1) == 1 && head[0] == 0x47;
@@ -1254,7 +1254,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static byte[] keyBytes(String uri, DataReferenceResolver resolver, DemuxerOptions options)
-            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             if (source.size() != 16) {
@@ -1288,8 +1288,8 @@ public final class HlsDemuxer implements Demuxer {
      */
     private static SampleAesKey sampleAesKey(HlsPlaylist.Key key, long sequence, DataReferenceResolver resolver,
                                              DemuxerOptions options, Map<String, byte[]> fetched) throws IOException,
-            MediaException.MissingKey, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.MissingKey,
+            MediaException.LimitExceeded, InterruptedException {
         if (!key.method().equals("SAMPLE-AES")) {
             throw new MediaException.Unsupported.Feature("hls", "the key method " + key.method()
                     + " for transport stream "

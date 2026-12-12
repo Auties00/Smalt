@@ -64,8 +64,7 @@ class Mp4LateTracksTest {
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {true, false})
     @DisplayName("lists a track declared after the first packet in the movie header")
-    void lateTrack(boolean fastStart) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException, InterruptedException {
+    void lateTrack(boolean fastStart) throws IOException, MediaException, InterruptedException {
         var first = packets(1, 300, 0, 1);
         var second = packets(2, 200, 300 * 960L, 2);
         var sink = MediaSink.memory();
@@ -96,8 +95,7 @@ class Mp4LateTracksTest {
 
     @Test
     @DisplayName("lists a late track on a stream too")
-    void stream() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException, InterruptedException {
+    void stream() throws IOException, MediaException, InterruptedException {
         var first = packets(1, 50, 0, 3);
         var second = packets(2, 50, 50 * 960L, 4);
         var output = new ByteArrayOutputStream();

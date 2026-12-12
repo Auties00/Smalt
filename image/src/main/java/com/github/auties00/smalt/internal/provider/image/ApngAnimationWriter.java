@@ -123,7 +123,7 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    public void finish() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+    public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
         encoder.finish(sink);
     }

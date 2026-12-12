@@ -198,7 +198,7 @@ class Mp4SyntheticMuxTest {
 
     @Test
     @DisplayName("writes a frame duration in nanoseconds at its frame rate, so a long frame reordering keeps its composition offsets")
-    void nanosecondFrameTimeBase() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void nanosecondFrameTimeBase() throws IOException, MediaException, InterruptedException {
         // sixteen B pictures between anchors present the anchors over half a second after decoding them
         var input = Fixtures.ffmpeg("mp4", Mp4Fixtures.video(160, 120, 2, 30),
                 List.of("-c:v", "libx264", "-bf", "16", "-x264-params", "b-adapt=0:b-pyramid=none", "-pix_fmt", "yuv420p"));

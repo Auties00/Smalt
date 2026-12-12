@@ -340,8 +340,7 @@ class AvifGainMapDifferentialTest {
     @ParameterizedTest(name = "multichannel {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("write files libavif renders alike")
-    void written(boolean multichannel) throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void written(boolean multichannel) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         var base = AvifGainMapTest.sdr(72, 40);
         var gainMap = AvifGainMapTest.computed(base, multichannel);
@@ -359,8 +358,7 @@ class AvifGainMapDifferentialTest {
 
     @Test
     @DisplayName("write oriented files libavif reads and renders alike")
-    void oriented() throws IOException, MediaException.Unsupported, MediaException, MediaException.LimitExceeded,
-            InterruptedException {
+    void oriented() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         Oracle.assume(Oracle.Tool.AVIFDEC);
         var base = AvifGainMapTest.sdr(72, 40);
@@ -408,8 +406,7 @@ class AvifGainMapDifferentialTest {
     @ParameterizedTest(name = "multichannel {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("render files whose base is the HDR rendition alike at every headroom down to SDR")
-    void swappedBase(boolean multichannel) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    void swappedBase(boolean multichannel) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         var base = AvifGainMapTest.sdr(72, 40);
         var gainMap = AvifGainMapTest.computed(base, multichannel);

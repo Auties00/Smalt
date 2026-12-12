@@ -103,7 +103,7 @@ class Mp4KeyedMetadataTest {
             "2,0,00410042,AB", "23,4,7fc00000,NaN"})
     @DisplayName("reads text, integers of every width and signedness, and floats as text")
     void types(int type, int ignoredWidth, String hex, String expected)
-            throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var box = meta(false, List.of(item("com.example.value", type, HexFormat.of().parseHex(hex))));
         assertEquals(Map.of("com.example.value", List.of(expected)), decoded(box));
     }
@@ -217,7 +217,7 @@ class Mp4KeyedMetadataTest {
 
     @Test
     @DisplayName("creates a box in QuickTime form with UTF-8 text")
-    void create() throws MediaException.CapacityExceeded, MediaException.LimitExceeded {
+    void create() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var values = new LinkedHashMap<String, List<String>>();
         values.put("com.apple.quicktime.make", List.of("Apple"));
         values.put("com.apple.quicktime.model", List.of("iPhone", "second"));

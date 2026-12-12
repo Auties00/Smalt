@@ -152,7 +152,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("spot colors named by the profile's colorants join the process inks")
-    void spotChannels() throws IOException, MediaException, MediaException.Unsupported {
+    void spotChannels() throws IOException, MediaException {
         var ink5 = profile("ink5");
         var srgb = profile("lcms-srgb");
         var in = inputs8(5);
@@ -210,7 +210,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("premultiplied separations are divided by their alpha before the transform")
-    void premultiplied() throws IOException, MediaException, MediaException.Unsupported {
+    void premultiplied() throws IOException, MediaException {
         var ink5 = profile("ink5");
         var srgb = ColorProfile.srgb();
         var random = new SplittableRandom(55);
@@ -252,7 +252,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("floating-point separations convert in floating point, read by name")
-    void floatingPoint() throws IOException, MediaException, MediaException.Unsupported {
+    void floatingPoint() throws IOException, MediaException {
         var ink7 = profile("ink7");
         var srgb = ColorProfile.srgb();
         var random = new SplittableRandom(7);
@@ -279,7 +279,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("RGB pictures convert to separations named by the target's colorants")
-    void rgbToInks() throws IOException, MediaException, MediaException.Unsupported {
+    void rgbToInks() throws IOException, MediaException {
         var srgb = profile("lcms-srgb");
         var in = inputs8(3);
         var pixels = in.length / 3;
@@ -326,7 +326,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("device links between ink sets name the inks they write")
-    void deviceLink() throws IOException, MediaException, MediaException.Unsupported {
+    void deviceLink() throws IOException, MediaException {
         var link = profile("link-ink5-ink7");
         var in = inputs8(5);
         var pixels = in.length / 5;
@@ -338,7 +338,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("a device link to CMYK makes a CMYK picture")
-    void cmykLink() throws IOException, MediaException, MediaException.Unsupported {
+    void cmykLink() throws IOException, MediaException {
         var link = ColorProfile.parse(resource("advanced", "link-rgb-cmyk-v4.icc"));
         var transform = ColorTransform.create(List.of(link));
         var random = new SplittableRandom(4);
@@ -358,7 +358,7 @@ class MultiInkConversionTest {
 
     @Test
     @DisplayName("separations that do not fit their profile are rejected or left without color management")
-    void mismatches() throws IOException, MediaException, MediaException.Unsupported {
+    void mismatches() throws IOException, MediaException {
         var ink8 = profile("ink8");
         var srgb = ColorProfile.srgb();
         var five = Channel8Picture.allocate(3, 3, PixelLayout.ofInks(NAMES.subList(0, 5)));

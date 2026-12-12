@@ -63,13 +63,13 @@ interface CodedFrame extends DecodedTile {
      * @param nclx the {@code nclx} color box of the alpha item or track, or {@code null}
      * @return {@code true} when the samples span the limited range and must be expanded
      */
-    boolean limitedAlpha(HeifProperty.ColorNclx nclx) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded;
+    boolean limitedAlpha(HeifProperty.ColorNclx nclx) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded;
 
     /**
      * {@return a copy of the visible luma plane, at its depth, as a monochrome picture}
      */
-    Picture lumaPicture() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    Picture lumaPicture() throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded;
 
     /**

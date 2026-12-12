@@ -93,7 +93,7 @@ class ImageMetadataEditTest {
     class ExifBytes {
         @Test
         @DisplayName("returns a copy of the EXIF block that exif() parses, and is empty without one")
-        void copy() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void copy() throws IOException, MediaException, InterruptedException {
             var exif = new ExifData(Map.of(ExifData.ORIENTATION, ExifValue.ofShort(6)), Map.of(), Map.of());
             var picture = RgbaPicture.allocate(16, 8, false);
             java.util.Arrays.fill(picture.pixels(), (byte) 0x7F);

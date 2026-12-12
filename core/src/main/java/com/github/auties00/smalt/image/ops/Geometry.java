@@ -264,8 +264,8 @@ final class Geometry {
      * @param rgb the background as {@code 0xRRGGBB}
      * @return the opaque picture
      */
-    private static Yuv16Picture flattenYuv16(Yuv16Picture yuv, int rgb) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported.Feature {
+    private static Yuv16Picture flattenYuv16(Yuv16Picture yuv, int rgb) throws MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         var width = yuv.width();
         var height = yuv.height();
         var format = yuv.chromaFormat();

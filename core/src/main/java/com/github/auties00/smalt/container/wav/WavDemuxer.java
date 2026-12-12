@@ -653,7 +653,7 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the parsed values
      */
     private void parse(SourceReader reader, Header header) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         switch (reader.fourCc()) {
             case 0x52494646 -> {
             }
@@ -813,7 +813,7 @@ public final class WavDemuxer implements Demuxer {
      * @param chunkSize the chunk body size
      */
     private void parseFormat(SourceReader reader, Header header, long chunkSize) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         if (header.hasFormat) {
             return;
@@ -1344,8 +1344,8 @@ public final class WavDemuxer implements Demuxer {
      * @return the codec
      * @throws MediaException.Unsupported if the combination is not decodable
      */
-    private static Codec codec(int tag, int containerBytes) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed {
+    private static Codec codec(int tag, int containerBytes) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         return switch (tag) {
             case WaveFormat.PCM -> switch (containerBytes) {
                 case 1 -> Codec.PCM_U8;

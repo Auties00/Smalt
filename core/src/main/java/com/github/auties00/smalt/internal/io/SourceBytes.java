@@ -72,8 +72,8 @@ public final class SourceBytes {
      * @param once whether this is the last read of the source
      * @return the bytes
      * @throws IOException if reading fails
-     * @throws MediaException.LimitExceeded if the input is larger than {@link MediaLimits#maxBytes()}
      * @throws MediaException.Malformed if the source ends before its declared size
+     * @throws MediaException.LimitExceeded if the input is larger than {@link MediaLimits#maxBytes()}
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] readAll(MediaSource source, MediaLimits limits, boolean once) throws IOException,

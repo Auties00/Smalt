@@ -216,8 +216,7 @@ class PackagerLiveTest {
 
         @Test
         @DisplayName("write the playlists of the application's packets as they come, before the end")
-        void writer() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void writer() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("live-writer");
             var input = Presentations.video("320x240", "400k", 30, 12);
             var video = Presentations.source(input, TrackKind.VIDEO);

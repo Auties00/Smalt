@@ -571,7 +571,7 @@ final class AudioEncodeStage implements Stage {
      * @param frames the number of frames
      */
     private void encodeChained(float[][] planes, int frames) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var target = chained.planes();
         for (var channel = 0; channel < target.length; channel++) {
@@ -587,7 +587,7 @@ final class AudioEncodeStage implements Stage {
      * @param frames the number of frames
      */
     private void encodeFloats(AudioBuffer buffer, int frames) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var planes = buffer.planes();
         if (gain != 1f) {
@@ -614,8 +614,8 @@ final class AudioEncodeStage implements Stage {
      *
      * @param frames the number of frames written
      */
-    private void encodeProcessed(int frames) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void encodeProcessed(int frames) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (frames > 0) {
             processed.setFrames(frames);
             encoder.encode(processed);
@@ -627,8 +627,8 @@ final class AudioEncodeStage implements Stage {
     /**
      * Writes the packets the encoder completed to the output, one behind.
      */
-    private void writePackets() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void writePackets() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             write(tail.hold(packet));
         }
@@ -639,8 +639,8 @@ final class AudioEncodeStage implements Stage {
      *
      * @param packet the packet, or {@code null} for none
      */
-    private void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (packet != null) {
             output.write(packet);
         }
@@ -649,8 +649,8 @@ final class AudioEncodeStage implements Stage {
     /**
      * Moves every decoded integer or double sample through the trim into the encoder.
      */
-    private void drainExact() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void drainExact() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Object[] planes = integerPlanes != null ? integerPlanes : doubleBlock.planes();
         int frames;
         while (!done && (frames = integerPlanes != null ? decoder.readIntegers(integerPlanes, 0, BLOCK_FRAMES)

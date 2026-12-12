@@ -245,8 +245,7 @@ final class PackedAudioMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void writePacket(Packet packet) throws IOException, MediaException.Unsupported.Feature,
-            InterruptedException {
+    public void writePacket(Packet packet) throws IOException, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");

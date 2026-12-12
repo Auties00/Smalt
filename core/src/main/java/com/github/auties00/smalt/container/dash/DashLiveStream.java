@@ -544,8 +544,8 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
         /**
          * {@return the manifest last loaded, its segments listed at the current time}
          */
-        DashManifest.Manifest manifest() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature, MediaException, InterruptedException;
+        DashManifest.Manifest manifest() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException;
 
         /**
          * Reloads the manifest when it is due: when its {@code minimumUpdatePeriod} has passed since it was loaded,
@@ -553,8 +553,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
          *
          * @return whether the manifest was reloaded
          */
-        boolean reloadIfDue() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature, MediaException.Unsupported, MediaException, InterruptedException;
+        boolean reloadIfDue() throws IOException, MediaException, InterruptedException;
 
         /**
          * Marks the manifest expired, to be reloaded at once.

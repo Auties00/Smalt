@@ -179,7 +179,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("a running good-quality encoder changes only its bitrate, quantizers and quality level")
-        void reconfigure() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void reconfigure() throws MediaException.Unsupported, MediaException.LimitExceeded {
             try (var encoder = new Vp8Encoder(WIDTH, HEIGHT, Vp8EncoderOptions.ofBitrate(300_000))) {
                 encoder.setTargetBitrate(500_000);
                 assertEquals(500_000, encoder.options().bitrate());

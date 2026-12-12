@@ -137,8 +137,8 @@ class JpegEncoderInteropTest {
         @ParameterizedTest(name = "{0} {1}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegEncoderInteropTest#inkCases")
         @DisplayName("CMYK and YCCK files decode to the pixels Smalt decodes")
-        void inks(ColorSpace space, JpegEncoderOptions options) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void inks(ColorSpace space, JpegEncoderOptions options) throws IOException, MediaException,
+                InterruptedException {
             Oracle.assume(Oracle.Tool.DJPEG);
             var random = new Random(options.hashCode());
             var rgba = RgbaPicture.allocate(37, 21, false);

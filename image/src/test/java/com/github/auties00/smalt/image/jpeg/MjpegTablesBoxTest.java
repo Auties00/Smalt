@@ -327,8 +327,7 @@ class MjpegTablesBoxTest {
 
         @Test
         @DisplayName("writes no box for a track without tables")
-        void noBoxes() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-                MediaException.LimitExceeded, InterruptedException {
+        void noBoxes() throws IOException, MediaException, InterruptedException {
             var stream = MotionJpegTesting.demux(resource("export-512.mov"));
             var sink = MediaSink.memory();
             try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.quickTime())) {

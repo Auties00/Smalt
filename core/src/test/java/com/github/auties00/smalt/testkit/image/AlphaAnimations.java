@@ -49,8 +49,7 @@ public final class AlphaAnimations {
     }
 
     /** Returns the alpha planes of the frames of an animation as Smalt decodes it. */
-    public static List<byte[]> alphaPlanes(byte[] animation) throws IOException, MediaException,
-            MediaException.Unsupported, InterruptedException {
+    public static List<byte[]> alphaPlanes(byte[] animation) throws IOException, MediaException, InterruptedException {
         var planes = new ArrayList<byte[]>();
         try (var reader = Images.openAnimation(MediaSource.of(animation), ImageDecoderOptions.defaults())) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {

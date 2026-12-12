@@ -390,8 +390,8 @@ final class IccReader {
      * @return the pipeline
      * @throws MediaException.Malformed if the tag is invalid
      */
-    private Pipeline readLut(int tag, int at, int length) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed {
+    private Pipeline readLut(int tag, int at, int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature {
         var end = at + length;
         var type = u32(at);
         if (type == signature("mft1")) {

@@ -749,7 +749,7 @@ final class MatroskaTimeline implements AutoCloseable {
          * timeline, or {@link Long#MAX_VALUE} when none of its first {@value #MAX_KEY_SEARCH} frames is a key frame
          */
         private static long firstKey(Segment segment) throws IOException, MediaException.Malformed,
-                MediaException.LimitExceeded, MediaException.MissingKey, InterruptedException {
+                MediaException.MissingKey, MediaException.LimitExceeded, InterruptedException {
             Track video = null;
             for (var track : segment.demuxer.rawTracks()) {
                 if (track instanceof VideoTrack && segment.trackMap.containsKey(track.id())) {
@@ -909,7 +909,7 @@ final class MatroskaTimeline implements AutoCloseable {
      * segments, or {@link MediaLimits#maxBytes()} bytes when that is more, since the start or the last seek
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Packet read() throws IOException, MediaException.LimitExceeded, MediaException.Malformed, MediaException.MissingKey,
+    Packet read() throws IOException, MediaException.Malformed, MediaException.MissingKey, MediaException.LimitExceeded,
             InterruptedException {
         if (filter == null) {
             return next();
@@ -937,8 +937,8 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @return the packet, or {@code null} after the last part
      */
-    private Packet next() throws IOException, MediaException.LimitExceeded, MediaException.Malformed,
-            MediaException.MissingKey, InterruptedException {
+    private Packet next() throws IOException, MediaException.Malformed, MediaException.MissingKey,
+            MediaException.LimitExceeded, InterruptedException {
         while (true) {
             var ready = out.poll();
             if (ready != null) {

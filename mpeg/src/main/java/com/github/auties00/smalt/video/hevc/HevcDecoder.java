@@ -608,8 +608,8 @@ public final class HevcDecoder implements VideoDecoder {
      *
      * @return whether there was anything to convert
      */
-    private boolean convertNext() throws MediaException.Unsupported, MediaException.Malformed,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded {
+    private boolean convertNext() throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var picture = engine.next();
         if (picture != null) {
             convert(picture);
@@ -716,8 +716,8 @@ public final class HevcDecoder implements VideoDecoder {
      *
      * @param frame the engine's picture
      */
-    private void convert(HevcFrame frame) throws MediaException.Unsupported, MediaException.Malformed,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded {
+    private void convert(HevcFrame frame) throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var layer = layerOutput(frame.layerId);
         var sps = frame.sps;
         window(sps);
@@ -862,7 +862,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @return whether the frame has an alpha plane
      */
     private boolean prepareAlpha(LayerOutput layer, HevcFrame frame, int width, int height, int depth)
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded {
         var alpha = frame.alpha;
         if (alpha == null) {

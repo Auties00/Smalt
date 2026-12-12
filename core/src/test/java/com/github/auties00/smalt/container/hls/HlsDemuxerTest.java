@@ -78,7 +78,7 @@ class HlsDemuxerTest {
     class Playlists {
         @Test
         @DisplayName("parse attribute lists with quoted commas, and byte ranges that continue the previous one")
-        void parse() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
+        void parse() throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
             var attributes = HlsPlaylist.attributes("TYPE=AUDIO,NAME=\"a, b\",DEFAULT=YES,CHANNELS=\"2\"");
             assertEquals(Map.of("TYPE", "AUDIO", "NAME", "a, b", "DEFAULT", "YES", "CHANNELS", "2"), attributes);
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("""
@@ -138,8 +138,8 @@ class HlsDemuxerTest {
 
         @Test
         @DisplayName("apply the identity key among the key formats in force, until a key tag of its format or NONE")
-        void keyFormats() throws MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void keyFormats() throws MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("""
                     #EXTM3U
                     #EXT-X-TARGETDURATION:2

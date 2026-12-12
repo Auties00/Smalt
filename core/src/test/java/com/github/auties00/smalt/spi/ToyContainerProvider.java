@@ -94,7 +94,7 @@ public final class ToyContainerProvider implements ContainerProvider {
 
     @Override
     public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
         return new ToyDemuxer(Layout.parse(source, options.limits()), source);
     }
 
@@ -120,13 +120,13 @@ public final class ToyContainerProvider implements ContainerProvider {
 
     @Override
     public MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
         return Layout.parse(source, limits).tags();
     }
 
     @Override
     public TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
         var layout = Layout.parse(source, options.limits());
         var encoded = encodeTags(tags);
         var size = source.size();
@@ -211,7 +211,7 @@ public final class ToyContainerProvider implements ContainerProvider {
     record Layout(Track track, MediaTags tags, long tagFieldsOffset, int tagCapacity, long dataOffset,
                   long[] packets, long durationMicros) {
         static Layout parse(MediaSource source, MediaLimits limits) throws IOException,
-                MediaException.Unsupported.Feature, MediaException.Malformed, InterruptedException {
+                MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
             var size = source.size();
             if (size < 0) {
                 throw new MediaException.Unsupported.Feature("toy", "a toy file needs a sized source");

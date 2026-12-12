@@ -120,8 +120,8 @@ final class ArabicShaper extends ComplexShaper {
     /**
      * Applies the fallback presentation forms, when the plan has them.
      */
-    private static void fallback(ShapePlan plan, ShapeBuffer buffer) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    private static void fallback(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var fallback = ((Plan) plan.data).fallback();
         if (fallback != null) {
             fallback.apply(buffer, plan.rightToLeft);

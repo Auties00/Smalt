@@ -53,7 +53,7 @@ class SharedPoolCodecTest {
     private static List<RgbaPicture> frames;
 
     @BeforeAll
-    static void inputs() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    static void inputs() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var random = new SplittableRandom(7);
         packets = new ArrayList<>();
         for (var i = 0; i < 6; i++) {
@@ -88,7 +88,7 @@ class SharedPoolCodecTest {
         }
     }
 
-    private static byte[] encodeAnimation() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    private static byte[] encodeAnimation() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var encoder = new WebpAnimationEncoder(256, 256, WebpAnimationEncoderOptions.lossy(70));
         for (var frame : frames) {
             encoder.addFrame(frame, 100);

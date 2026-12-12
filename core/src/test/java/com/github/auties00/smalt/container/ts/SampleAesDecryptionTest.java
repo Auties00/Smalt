@@ -408,7 +408,7 @@ class SampleAesDecryptionTest {
         @ParameterizedTest(name = "{0} bytes")
         @ValueSource(ints = {49, 50, 63, 64, 65, 191, 192, 193, 207, 208, 209, 224, 225, 368, 369, 1000, 4096})
         @DisplayName("decrypt to the stored unit whatever its length")
-        void lengths(int length) throws MediaException.Unsupported.Feature, MediaException.Malformed {
+        void lengths(int length) throws MediaException.Malformed, MediaException.Unsupported.Feature {
             var nal = SampleAesStreams.syntheticSlices(length).getFirst();
             nal = Arrays.copyOf(nal, length);
             for (var index = 2; index < length; index++) {

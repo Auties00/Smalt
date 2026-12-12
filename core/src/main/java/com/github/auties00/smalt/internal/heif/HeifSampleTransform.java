@@ -90,11 +90,11 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
      * @param payload the item data
      * @param inputs the number of {@code dimg} references of the item, from 1 to {@value #MAX_INPUTS}
      * @return the transform
-     * @throws MediaException.Unsupported if the version is not 0 or a token is reserved, which
-     * readers ignore the item for
      * @throws MediaException.Malformed if the item has no input or more than {@value #MAX_INPUTS},
      * the payload is truncated or has trailing bytes, the expression is empty, names an input the
      * item does not reference or does not leave exactly one value on the stack
+     * @throws MediaException.Unsupported if the version is not 0 or a token is reserved, which
+     * readers ignore the item for
      */
     public static HeifSampleTransform parse(byte[] payload, int inputs)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {
@@ -362,9 +362,9 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
      * {@code nclx} color property of the item without its full range flag requires
      * @return a {@link YuvPicture} of 8 bits or a {@link Yuv16Picture} of {@code depth} bits, with
      * an alpha plane when the inputs have one
-     * @throws MediaException.Unsupported if an input is not planar or the inputs differ in alpha
      * @throws MediaException.Malformed if the number of inputs is not {@link #inputs()}, or the
      * inputs differ in size or chroma layout
+     * @throws MediaException.Unsupported if an input is not planar or the inputs differ in alpha
      */
     public Picture apply(List<Picture> inputs, int depth, ColorInfo color, boolean limited)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

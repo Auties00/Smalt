@@ -212,7 +212,7 @@ class ImageIoRoundTripTest {
     class Reader {
         @Test
         @DisplayName("a lossy image reads as the registry decodes it")
-        void lossy() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void lossy() throws IOException, MediaException, InterruptedException {
             var data = Images.encode(BufferedImagesTest.gradient(97, 61, false), ImageFormat.WEBP, ImageEncoderOptions.ofQuality(80));
             var decoded = ImageIO.read(new ByteArrayInputStream(data));
             var expected = ImageOps.toRgba(Images.decode(MediaSource.of(data)).picture());
@@ -383,8 +383,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("an APNG reads through Smalt while a still PNG stays with the JDK")
-        void apng() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-                InterruptedException {
+        void apng() throws IOException, MediaException, InterruptedException {
             var fixture = Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=0.4"),
                     List.of("-plays", "0", "-f", "apng"));
             checkFrames(Fixtures.read(fixture), "png");

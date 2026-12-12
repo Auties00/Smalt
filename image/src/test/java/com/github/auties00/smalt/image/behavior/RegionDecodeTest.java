@@ -161,8 +161,7 @@ class RegionDecodeTest {
 
     @Test
     @DisplayName("a WebP region decodes only down to its last row, under limits that bound those rows")
-    void webpRows() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-            InterruptedException {
+    void webpRows() throws IOException, MediaException, InterruptedException {
         var data = WebpEncoder.encode(picture(800, 1200, false, 8), WebpEncoderOptions.lossy(70));
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(800 * 300).build())
                 .build();
@@ -210,8 +209,7 @@ class RegionDecodeTest {
 
     @Test
     @DisplayName("every page of an icon decodes the region")
-    void iconPages() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-            InterruptedException {
+    void iconPages() throws IOException, MediaException, InterruptedException {
         var data = IcoEncoder.encode(List.of(picture(48, 48, true, 13), picture(32, 32, true, 14)),
                 IcoEncoderOptions.defaults());
         var region = new Region(3, 5, 10, 9);

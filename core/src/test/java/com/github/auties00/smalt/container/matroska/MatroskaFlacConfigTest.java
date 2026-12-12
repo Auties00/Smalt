@@ -60,8 +60,8 @@ class MatroskaFlacConfigTest {
     }
 
     static void mux(Source source, MediaSink sink, MatroskaMuxerOptions options, byte[] update, boolean early)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   MediaException.LimitExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         try (var muxer = new MatroskaMuxer(sink, options)) {
             muxer.addTrack(source.track());
             if (early) {
@@ -78,8 +78,8 @@ class MatroskaFlacConfigTest {
     }
 
     static byte[] toMemory(Source source, MatroskaMuxerOptions options, byte[] update, boolean early)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   MediaException.LimitExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         mux(source, sink, options, update, early);
         return sink.toByteArray();
@@ -148,7 +148,7 @@ class MatroskaFlacConfigTest {
 
     @Test
     @DisplayName("rewrites a longer final configuration while it fits the reserved Void, growing the size field past one Void byte")
-    void longer() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void longer() throws IOException, MediaException, InterruptedException {
         var source = source();
         var initialLength = AudioConfigs.flacContainerConfig(source.initialConfig()).length;
         var area = 2 + sizeLength(initialLength) + initialLength + 64;

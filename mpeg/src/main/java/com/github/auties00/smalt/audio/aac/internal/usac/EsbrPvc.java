@@ -76,7 +76,7 @@ final class EsbrPvc {
      * @throws MediaException.Unsupported if the frame uses the reserved mode 3
      */
     void read(AacBitReader reader, int pvcMode, boolean independent)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         mode = pvcMode;
         if (pvcMode == 3) {
             throw new MediaException.Unsupported.Feature("usac pvc mode 3",

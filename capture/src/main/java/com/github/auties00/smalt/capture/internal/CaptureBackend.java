@@ -98,8 +98,7 @@ public interface CaptureBackend {
      * @throws CaptureException if the platform's window enumeration fails
      * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    default List<CaptureDevice.Window> windows() throws CaptureException.DeviceFailure, CaptureException,
-            InterruptedException {
+    default List<CaptureDevice.Window> windows() throws CaptureException, InterruptedException {
         return List.of();
     }
 
@@ -113,8 +112,7 @@ public interface CaptureBackend {
      * @throws CaptureException if the platform's window enumeration fails
      * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    default Optional<CaptureDevice.Window> window(String id) throws CaptureException.DeviceFailure, CaptureException,
-            InterruptedException {
+    default Optional<CaptureDevice.Window> window(String id) throws CaptureException, InterruptedException {
         return windows().stream().filter(window -> window.id().equals(id)).findFirst();
     }
 
@@ -143,7 +141,7 @@ public interface CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
     CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException,
-            CaptureException.Unsupported, InterruptedException;
+            InterruptedException;
 
     /**
      * Opens a camera in a compressed mode whose frames are delivered undecoded.
@@ -155,7 +153,7 @@ public interface CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
     CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException,
-            CaptureException.Unsupported, InterruptedException;
+            InterruptedException;
 
     /**
      * Opens a screen.
@@ -168,7 +166,7 @@ public interface CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
     VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
-            throws CaptureException.Unsupported, CaptureException, InterruptedException;
+            throws CaptureException, InterruptedException;
 
     /**
      * Opens a screen in high dynamic range.
@@ -183,7 +181,7 @@ public interface CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
     default HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options)
-            throws CaptureException.Unsupported, CaptureException, InterruptedException {
+            throws CaptureException, InterruptedException {
         throw new CaptureException.Unsupported("HDR screen capture", "HDR screen capture is not available on "
                 + Platform.osName());
     }
@@ -201,7 +199,7 @@ public interface CaptureBackend {
      * @throws InterruptedException if the thread is interrupted while it waits for the window
      */
     default VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options)
-            throws CaptureException.Unsupported, CaptureException, InterruptedException {
+            throws CaptureException, InterruptedException {
         throw new CaptureException.Unsupported("window capture", "window capture is not available on " + Platform.osName());
     }
 
@@ -216,8 +214,8 @@ public interface CaptureBackend {
      * @throws CaptureException.Unsupported if the platform has no window picker
      * @throws InterruptedException if the thread is interrupted while it waits for the user to pick a window
      */
-    default VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) throws CaptureException.Unsupported,
-            CaptureException, InterruptedException {
+    default VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) throws CaptureException,
+            InterruptedException {
         throw new CaptureException.Unsupported("picked window capture",
                 "no desktop window picker is available on "
                 + Platform.osName());
@@ -231,7 +229,7 @@ public interface CaptureBackend {
      * @return the virtual cameras, in the platform's order
      * @throws CaptureException if the platform's device enumeration fails
      */
-    default List<VirtualCamera> virtualCameras() throws CaptureException.DeviceFailure, CaptureException {
+    default List<VirtualCamera> virtualCameras() throws CaptureException {
         return List.of();
     }
 
@@ -250,7 +248,7 @@ public interface CaptureBackend {
      * pictures of that size
      */
     default VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate)
-            throws CaptureException.Unsupported, CaptureException {
+            throws CaptureException {
         throw new CaptureException.Unsupported("virtual camera", "virtual cameras are not available on "
                 + Platform.osName());
     }

@@ -123,8 +123,7 @@ class WebpAnimationTest {
         @ParameterizedTest(name = "method {0}")
         @ValueSource(ints = {0, 4, 6})
         @DisplayName("round-trips lossless frames exactly")
-        void losslessRoundTrip(int method) throws IOException, MediaException.CapacityExceeded,
-                MediaException.Unsupported, MediaException, InterruptedException {
+        void losslessRoundTrip(int method) throws IOException, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 12);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .method(method).build());
@@ -195,8 +194,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("merges identical frames into the previous frame's duration")
-        void mergesDuplicates() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void mergesDuplicates() throws IOException, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 3);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.get(0), true), 40);
@@ -217,8 +215,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("keeps zero-duration frames")
-        void zeroDuration() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void zeroDuration() throws IOException, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 2);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.get(0), true), 0);
@@ -232,8 +229,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("writes a single full frame as a still image, as libwebp does")
-        void singleFrame() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void singleFrame() throws IOException, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 1);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless());
             encoder.addFrame(RgbaPicture.of(W, H, W * 4, source.getFirst(), true), 100);
@@ -244,7 +240,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("is accepted by webpmux")
-        void webpmux() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported {
+        void webpmux() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 6);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .loopCount(3).build());
@@ -295,8 +291,7 @@ class WebpAnimationTest {
         @ParameterizedTest(name = "{0} plays")
         @ValueSource(ints = {0, 1, 2, 3, 65535})
         @DisplayName("is written unchanged to ANIM and read back unchanged")
-        void roundTrip(int plays) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void roundTrip(int plays) throws IOException, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 2);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .loopCount(plays).build());
@@ -315,7 +310,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("is 1 for a still image")
-        void still() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void still() throws IOException, MediaException, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 1);
             var file = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, source.getFirst(), true),
                     WebpEncoderOptions.lossless());

@@ -110,8 +110,7 @@ class SubtitleContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ContainerFormat.class, names = {"SUBRIP", "WEBVTT"})
         @DisplayName("round-trip every cue")
-        void roundTrip(ContainerFormat format) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException, InterruptedException {
+        void roundTrip(ContainerFormat format) throws IOException, MediaException, InterruptedException {
             var sink = MediaSink.memory();
             Subtitles.write(CUES, SubtitleMarkup.SUBRIP, format, sink);
             assertEquals(CUES, read(sink.toByteArray(), SubtitleMarkup.SUBRIP));
@@ -119,8 +118,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("keep WebVTT identifiers, settings and headers")
-        void webVttDetails() throws IOException, MediaException, MediaException.Unsupported, MediaException.Malformed,
-                InterruptedException {
+        void webVttDetails() throws IOException, MediaException, InterruptedException {
             var text = "WEBVTT\n\nSTYLE\n::cue { color: lime }\n\nfirst\n00:00:01.000 --> 00:00:02.000 line:0 align:end\n"
                     + "a &lt; b\n";
             var demuxer = Containers.openDemuxer(MediaSource.of(text.getBytes(StandardCharsets.UTF_8)));
@@ -139,7 +137,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("seek to the cues still shown")
-        void seek() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void seek() throws IOException, MediaException, InterruptedException {
             var sink = MediaSink.memory();
             Subtitles.write(CUES, SubtitleMarkup.SUBRIP, ContainerFormat.SUBRIP, sink);
             try (var reader = SubtitleReader.open(MediaSource.of(sink.toByteArray()))) {
@@ -154,8 +152,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("are read by ffmpeg")
-        void ffmpeg(@TempDir Path directory) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void ffmpeg(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             for (var format : List.of(ContainerFormat.SUBRIP, ContainerFormat.WEBVTT)) {
                 var sink = MediaSink.memory();
@@ -212,7 +209,7 @@ class SubtitleContainersTest {
 
         @Test
         @DisplayName("passes ASS events and the script header through unchanged")
-        void assPassThrough() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void assPassThrough() throws IOException, MediaException, InterruptedException {
             var header = "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name\nStyle: Fancy\n\n[Events]\nFormat: Layer\n";
             var track = DataTrack.builder().id(1).codec(Codec.ASS).timeBase(com.github.auties00.smalt.track.Rational.MILLISECONDS)
                     .codecConfig(header.getBytes(StandardCharsets.UTF_8)).build();
@@ -273,8 +270,7 @@ class SubtitleContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Brand.class)
         @DisplayName("keeps the size of a 3GPP track and the anchored positions measured in it")
-        void sizedTrack(Brand brand) throws IOException, MediaException, MediaException.Malformed,
-                InterruptedException {
+        void sizedTrack(Brand brand) throws IOException, MediaException, InterruptedException {
             var track = SubtitleEncoder.track(Codec.MOV_TEXT, 1).toBuilder().size(640, 360).build();
             var cue = SubtitleCue.of(0, 1_000_000, "{\\an7\\pos(96,72)}Top left");
             var packet = new SubtitleEncoder(track).encode(cue, SubtitleMarkup.ASS);
@@ -330,8 +326,7 @@ class SubtitleContainersTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Target.class)
         @DisplayName("are read with every cue")
-        void read(Target target, @TempDir Path directory) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void read(Target target, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var sink = MediaSink.memory();
             Subtitles.write(SEQUENTIAL, SubtitleMarkup.SUBRIP, ContainerFormat.SUBRIP, sink);

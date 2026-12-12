@@ -139,8 +139,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "effort {0}")
         @ValueSource(ints = {1, 3, 5, 7, 9})
         @DisplayName("squeezes lossless frames into three passes that decode exactly in Smalt and djxl")
-        void lossless(int effort) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.Malformed, MediaException, InterruptedException {
+        void lossless(int effort) throws IOException, MediaException, InterruptedException {
             var source = photo(300, 260, true, 31);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().effort(effort)
                     .progressive(true).build());
@@ -151,8 +150,7 @@ class JxlEncoderFeaturesTest {
 
         @Test
         @DisplayName("covers several LF groups and odd sizes")
-        void largeLossless() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void largeLossless() throws IOException, MediaException, InterruptedException {
             var source = photo(2101, 301, false, 32);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().effort(3)
                     .progressive(true).build());
@@ -163,8 +161,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "{0}x{1}")
         @CsvSource({"1, 1", "9, 9", "300, 7", "7, 300", "4100, 8", "3, 5000", "2100, 40", "520, 260"})
         @DisplayName("squeezes every size, leaving out the steps a group cannot hold, in lossless and lossy frames")
-        void sizes(int width, int height) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void sizes(int width, int height) throws IOException, MediaException, InterruptedException {
             var source = photo(width, height, true, width * 31L + height);
             var lossless = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().effort(3)
                     .progressive(true).build());
@@ -181,8 +178,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "effort {0}")
         @ValueSource(ints = {3, 7})
         @DisplayName("splits VarDCT coefficients into passes that sum to the single-pass image")
-        void varDct(int effort) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.Malformed, MediaException, InterruptedException {
+        void varDct(int effort) throws IOException, MediaException, InterruptedException {
             var source = photo(320, 280, true, 33);
             var options = JxlEncoderOptions.ofDistance(1.5f).toBuilder().effort(effort).build();
             var single = JxlEncoder.encode(source, options);
@@ -199,7 +195,7 @@ class JxlEncoderFeaturesTest {
 
         @Test
         @DisplayName("lets djxl and Smalt show the first pass at a quarter of the size")
-        void firstPass() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void firstPass() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.DJXL);
             var source = photo(256, 192, false, 34);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.ofDistance(1).toBuilder().progressive(true)
@@ -224,8 +220,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "distance {0} effort {1}")
         @CsvSource({"0.5, 7", "1.0, 3", "1.0, 7", "2.0, 7", "4.0, 5"})
         @DisplayName("decodes alike in Smalt and djxl, at a quality that follows the distance")
-        void quality(float distance, int effort) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.Malformed, MediaException, InterruptedException {
+        void quality(float distance, int effort) throws IOException, MediaException, InterruptedException {
             var source = photo(256, 200, false, 41);
             var options = JxlEncoderOptions.ofDistance(distance).toBuilder().effort(effort).modular(true).build();
             var file = JxlEncoder.encode(source, options);
@@ -242,8 +237,7 @@ class JxlEncoderFeaturesTest {
 
         @Test
         @DisplayName("scores close to cjxl -m 1 at the same distance and size")
-        void againstCjxl() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-                InterruptedException {
+        void againstCjxl() throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             var source = graphics(320, 240);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.ofDistance(1).toBuilder().modular(true).build());
@@ -261,8 +255,7 @@ class JxlEncoderFeaturesTest {
 
         @Test
         @DisplayName("combines with progressive passes and lossless alpha")
-        void progressiveAlpha() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void progressiveAlpha() throws IOException, MediaException, InterruptedException {
             var source = photo(300, 220, true, 42);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.ofDistance(1).toBuilder().modular(true)
                     .progressive(true).build());
@@ -278,8 +271,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "{0} distance {1}")
         @CsvSource({"vardct, 1.0", "vardct, 3.0", "modular, 1.0", "lossless, 2.0", "progressive, 1.0"})
         @DisplayName("quantizes the alpha channel within its distance, alike in Smalt and djxl")
-        void alpha(String mode, float alphaDistance) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException, InterruptedException {
+        void alpha(String mode, float alphaDistance) throws IOException, MediaException, InterruptedException {
             var source = softAlpha(260, 230, 51);
             var builder = switch (mode) {
                 case "lossless" -> JxlEncoderOptions.lossless().toBuilder();
@@ -311,8 +303,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "{0} ISO {1}")
         @CsvSource({"vardct, 400", "vardct, 3200", "modular, 1600"})
         @DisplayName("adds the decoder-generated grain that djxl renders alike")
-        void noise(String mode, float iso) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.Malformed, MediaException, InterruptedException {
+        void noise(String mode, float iso) throws IOException, MediaException, InterruptedException {
             var source = photo(200, 150, false, 61);
             var options = JxlEncoderOptions.ofDistance(2).toBuilder().modular(mode.equals("modular"));
             var clean = JxlEncoder.encode(source, options.build());
@@ -327,8 +318,7 @@ class JxlEncoderFeaturesTest {
 
         @Test
         @DisplayName("is ignored by lossless coding")
-        void lossless() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-                InterruptedException {
+        void lossless() throws IOException, MediaException, InterruptedException {
             var source = photo(64, 64, false, 62);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().photonNoiseIso(800)
                     .build());
@@ -348,8 +338,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"vardct", "modular"})
         @DisplayName("are drawn on the image by Smalt as by djxl")
-        void drawn(String mode) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, MediaException.Malformed, InterruptedException {
+        void drawn(String mode) throws IOException, MediaException, InterruptedException {
             var source = photo(192, 144, false, 71);
             var options = JxlEncoderOptions.ofDistance(1).toBuilder().modular(mode.equals("modular"));
             var plain = decode(JxlEncoder.encode(source, options.build()));
@@ -369,8 +358,7 @@ class JxlEncoderFeaturesTest {
 
         @Test
         @DisplayName("of an image that has them are subtracted, so the image decodes back")
-        void subtracted() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-                InterruptedException {
+        void subtracted() throws IOException, MediaException, InterruptedException {
             var source = photo(192, 144, false, 72);
             var drawn = decode(JxlEncoder.encode(source, JxlEncoderOptions.ofDistance(0.3f).toBuilder()
                     .splines(STROKES).build()));
@@ -399,8 +387,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "effort {0}")
         @ValueSource(ints = {2, 7})
         @DisplayName("code repeated glyphs once in a lossless file that stays exact")
-        void lossless(int effort) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.Malformed, MediaException, InterruptedException {
+        void lossless(int effort) throws IOException, MediaException, InterruptedException {
             var source = text(400, 300);
             var options = JxlEncoderOptions.lossless().toBuilder().effort(effort);
             var without = JxlEncoder.encode(source, options.build());
@@ -415,8 +402,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"vardct", "modular"})
         @DisplayName("copy repeated glyphs onto a lossy image, alike in Smalt and djxl")
-        void lossy(String mode) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void lossy(String mode) throws IOException, MediaException, InterruptedException {
             var source = text(400, 300);
             var options = JxlEncoderOptions.ofDistance(1).toBuilder().modular(mode.equals("modular"));
             var without = JxlEncoder.encode(source, options.build());
@@ -431,7 +417,7 @@ class JxlEncoderFeaturesTest {
 
         @Test
         @DisplayName("are left out of an image without repeated pieces")
-        void none() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.Malformed,
+        void none() throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                 MediaException.CapacityExceeded {
             var source = photo(128, 96, false, 81);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().patches(true).build());
@@ -457,8 +443,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {10, 12})
         @DisplayName("keep the samples of content of that depth, in Smalt and djxl")
-        void lossless(int bits) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.Malformed, MediaException, InterruptedException {
+        void lossless(int bits) throws IOException, MediaException, InterruptedException {
             var source = deep(97, 61, bits);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().bitDepth(bits).build());
             assertEquals(bits, header(file).bitDepth().bitsPerSample());
@@ -472,8 +457,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {10, 12})
         @DisplayName("are recorded by lossy coding")
-        void lossy(int bits) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.Malformed, MediaException, InterruptedException {
+        void lossy(int bits) throws IOException, MediaException, InterruptedException {
             var source = deep(64, 64, bits);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.defaults().toBuilder().bitDepth(bits).build());
             assertEquals(bits, header(file).bitDepth().bitsPerSample());
@@ -483,8 +467,7 @@ class JxlEncoderFeaturesTest {
 
         @Test
         @DisplayName("round 8-bit samples to a lower depth and reject floating-point pictures")
-        void rounding() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, MediaException,
-                InterruptedException {
+        void rounding() throws IOException, MediaException, InterruptedException {
             var source = photo(40, 30, false, 91);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().bitDepth(4).build());
             var decoded = tight(decode(file));
@@ -505,8 +488,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "lossless {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("are written as a preview frame before the image")
-        void preview(boolean lossless) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void preview(boolean lossless) throws IOException, MediaException, InterruptedException {
             var source = photo(320, 240, true, 101);
             var small = photo(80, 60, false, 102);
             var options = (lossless ? JxlEncoderOptions.lossless() : JxlEncoderOptions.defaults()).toBuilder()
@@ -543,8 +525,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "lossless {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("composite their layers in Smalt as in djxl")
-        void composite(boolean lossless) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void composite(boolean lossless) throws IOException, MediaException, InterruptedException {
             var background = photo(200, 150, true, 111);
             var opaque = background.pixels().clone();
             for (var i = 3; i < opaque.length; i += 4) {
@@ -601,8 +582,7 @@ class JxlEncoderFeaturesTest {
         @ParameterizedTest(name = "alternate profile {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("are written in a jhgm box that decodes back")
-        void roundTrip(boolean profile) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void roundTrip(boolean profile) throws IOException, MediaException, InterruptedException {
             var source = photo(160, 120, false, 121);
             var image = JxlEncoderTest.gray(40, 30);
             var metadata = GainMapMetadata.of(0, 2.0, new GainMapChannel(0, 2.0, 1, 1.0 / 64, 1.0 / 64));

@@ -330,8 +330,7 @@ class ApeAndAppendedTagsTest {
     class WritingApe {
         @Test
         @DisplayName("updates an existing APE tag in place, updating Lyrics3 and keeping the audio bytes, and ffprobe reads it")
-        void updateExisting(@TempDir Path directory) throws IOException, MediaException, MediaException.Malformed,
-                InterruptedException {
+        void updateExisting(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var file = write(directory, "update.mp3", concat(bare, sampleApe(true), lyrics3v2(), id3v1("V1 Title")));
             assertEquals(TagWriteResult.REWRITTEN, TagEditor.write(file, TagFixtures.sample()));
@@ -362,7 +361,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("removes the APE tag and drops its binary items when unknown items are not preserved")
-        void removeAndPreserve() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void removeAndPreserve() throws IOException, MediaException, InterruptedException {
             var file = concat(bareMp3(), sampleApe(true), id3v1("V1 Title"));
             var removed = TagEditor.write(file, TagFixtures.sample(),
                     TagWriteOptions.builder().apeMode(TagWriteOptions.ApeMode.REMOVE).build());
@@ -575,7 +574,7 @@ class ApeAndAppendedTagsTest {
 
         @Test
         @DisplayName("follows a SEEK frame to a tag inside the audio and removes that tag on a rewrite")
-        void seekInsideAudio() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void seekInsideAudio() throws IOException, MediaException, InterruptedException {
             var bare = bareMp3();
             var frames = packets(bare);
             var boundary = 0;

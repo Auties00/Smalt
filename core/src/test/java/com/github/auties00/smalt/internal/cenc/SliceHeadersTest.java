@@ -73,8 +73,7 @@ class SliceHeadersTest {
     /**
      * Returns the size in bits of each slice header the parser finds, in stream order.
      */
-    private static List<Long> parsed(Path file, boolean hevc) throws IOException, MediaException,
-            MediaException.Malformed, InterruptedException {
+    private static List<Long> parsed(Path file, boolean hevc) throws IOException, MediaException, InterruptedException {
         var result = new ArrayList<Long>();
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {
             var track = demuxer.tracks().stream().filter(candidate -> candidate.codec() == (hevc ? Codec.HEVC : Codec.H264))

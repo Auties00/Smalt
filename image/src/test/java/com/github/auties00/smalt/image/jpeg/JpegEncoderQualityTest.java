@@ -189,8 +189,7 @@ class JpegEncoderQualityTest {
     @ParameterizedTest(name = "q{0}")
     @ValueSource(ints = {10, 50, 75, 92, 100})
     @DisplayName("optimized Huffman tables are smaller than the standard tables and decode to the same pixels")
-    void optimizedIsSmaller(int quality) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException, InterruptedException {
+    void optimizedIsSmaller(int quality) throws IOException, MediaException, InterruptedException {
         for (var source : sources().toList()) {
             var rgb = Files.readAllBytes(raw((String) source.get()[1], "rgb24"));
             var picture = rgba(WIDTH, HEIGHT, rgb);
@@ -207,8 +206,7 @@ class JpegEncoderQualityTest {
 
     @Test
     @DisplayName("restart intervals decode cleanly in ffmpeg and to the same pixels")
-    void restartIntervals() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException, InterruptedException {
+    void restartIntervals() throws IOException, MediaException, InterruptedException {
         var rgb = Files.readAllBytes(raw("testsrc2=size=640x480:rate=1,format=rgb24", "rgb24"));
         var picture = rgba(WIDTH, HEIGHT, rgb);
         for (var format : List.of(ChromaFormat.YUV420, ChromaFormat.YUV422, ChromaFormat.MONOCHROME)) {

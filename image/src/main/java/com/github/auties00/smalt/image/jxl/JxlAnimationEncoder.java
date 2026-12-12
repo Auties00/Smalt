@@ -201,8 +201,8 @@ public final class JxlAnimationEncoder {
         return (micros * TICKS_PER_SECOND + 500_000) / 1_000_000;
     }
 
-    private void add(Picture frame, long ticks) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded {
+    private void add(Picture frame, long ticks) throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var frameLossless = JxlEncoder.isLossless(frame, options);
         if (header == null) {
             lossless = frameLossless;

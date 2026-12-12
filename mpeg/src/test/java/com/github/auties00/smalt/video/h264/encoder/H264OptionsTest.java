@@ -191,7 +191,7 @@ class H264OptionsTest {
 
         @Test
         @DisplayName("setTargetBitrate accepts the int range and rejects constant quality")
-        void targetBitrate() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void targetBitrate() throws MediaException.Unsupported, MediaException.LimitExceeded {
             try (var encoder = new H264Encoder(32, 32, H264EncoderOptions.forRealtime())) {
                 encoder.setTargetBitrate(300_000L);
                 assertThrows(IllegalArgumentException.class, () -> encoder.setTargetBitrate(0));

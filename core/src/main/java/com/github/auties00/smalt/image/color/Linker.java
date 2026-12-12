@@ -183,9 +183,9 @@ final class Linker {
      * @param chain the nodes, at least one
      * @return the pipeline from the first node's device values (a named color index for a named color profile) to
      * the values of the space the chain ends in
+     * @throws MediaException.Malformed if a profile lacks the tags its role needs
      * @throws MediaException.Unsupported if consecutive color spaces do not match, or a named color profile does not
      * start the chain
-     * @throws MediaException.Malformed if a profile lacks the tags its role needs
      */
     static Pipeline link(List<Node> chain) throws MediaException {
         var nodes = chain.toArray(Node[]::new);
@@ -219,9 +219,9 @@ final class Linker {
      *
      * @param nodes the nodes, at least one, each with the black point compensation that applies to it
      * @return the pipeline, as {@link #link(List)} describes it
+     * @throws MediaException.Malformed if a profile lacks the tags its role needs
      * @throws MediaException.Unsupported if consecutive color spaces do not match, or a named color profile does not
      * start the chain
-     * @throws MediaException.Malformed if a profile lacks the tags its role needs
      */
     static Pipeline link(Node[] nodes) throws MediaException {
         var bpc = new boolean[nodes.length];

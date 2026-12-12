@@ -336,7 +336,7 @@ public final class HeicFiles {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static HeifGeometry geometry(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    InterruptedException {
         long width;
         long height;

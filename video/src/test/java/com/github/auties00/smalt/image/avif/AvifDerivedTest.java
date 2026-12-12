@@ -90,8 +90,7 @@ class AvifDerivedTest {
 
         @Test
         @DisplayName("apply the transformative properties of their input, and report their own orientation")
-        void transformedInput() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void transformedInput() throws IOException, MediaException, InterruptedException {
             var coded = encode("crop=96:64:0:0", 96, 64, "yuv420p");
             var builder = new HeifBuilder();
             var input = hidden(builder, coded, essential(HeifBuilder.irot(1)));
@@ -183,7 +182,7 @@ class AvifDerivedTest {
     class Overlays {
         @Test
         @DisplayName("place opaque inputs over the fill color, clipped to the canvas, at negative offsets too")
-        void opaque() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void opaque() throws IOException, MediaException, InterruptedException {
             var tiles = List.of(tile(0, 0, "yuv420p"), tile(64, 64, "yuv444p"));
             var fill = new int[]{0x1234, 0x8000, 0xFFFF, 0xC000};
             int[][] offsets = {{-10, -6}, {40, 30}};
@@ -220,8 +219,7 @@ class AvifDerivedTest {
 
         @Test
         @DisplayName("blend an input with alpha over the inputs before it, in straight alpha")
-        void blended() throws IOException, MediaException.Unsupported, MediaException, MediaException.CapacityExceeded,
-                InterruptedException {
+        void blended() throws IOException, MediaException, InterruptedException {
             var below = tile(0, 0, "yuv420p");
             var above = tile(64, 0, "yuv420p");
             var alpha = alphaPlane(64, 64);
@@ -263,7 +261,7 @@ class AvifDerivedTest {
 
         @Test
         @DisplayName("compose 10-bit inputs at 16 bits with the exact fill when the depth is kept")
-        void deep() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void deep() throws IOException, MediaException, InterruptedException {
             var coded = tile(0, 0, "yuv420p10le");
             var fill = new int[]{0x1234, 0x5678, 0x9ABC, 0xFFFF};
             var builder = new HeifBuilder();
@@ -288,8 +286,8 @@ class AvifDerivedTest {
 
         @Test
         @DisplayName("reject an overlay without inputs, with a payload of the wrong size or an empty canvas")
-        void malformed() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void malformed() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var coded = tile(0, 0, "yuv420p");
             var none = new HeifBuilder();
             var empty = none.idatItem("iovl", HeifBuilder.overlay(false, new int[4], 8, 8),
@@ -312,8 +310,8 @@ class AvifDerivedTest {
 
         @Test
         @DisplayName("stop an overlay that decodes its input over and over at four times the pixel limit")
-        void budget() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void budget() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var coded = tile(0, 0, "yuv420p");
             var builder = new HeifBuilder();
             var input = hidden(builder, coded);
@@ -369,8 +367,7 @@ class AvifDerivedTest {
 
         @Test
         @DisplayName("turn packed RGBA when an input is an overlay, converting the planar inputs on their own")
-        void packedInput() throws IOException, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void packedInput() throws IOException, MediaException, InterruptedException {
             var tiles = List.of(tile(0, 0, "yuv420p"), tile(64, 0, "yuv420p"));
             var builder = new HeifBuilder();
             var plainInput = identity(builder, hidden(builder, tiles.get(0)), plain(HeifBuilder.ispe(64, 64)));

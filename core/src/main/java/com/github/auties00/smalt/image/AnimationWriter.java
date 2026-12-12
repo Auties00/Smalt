@@ -66,8 +66,8 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void write(RgbaPicture picture, long durationMicros)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   MediaException.LimitExceeded, InterruptedException;
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Adds a frame, using its picture and duration; its timestamp is ignored, since frames are
@@ -89,7 +89,7 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     default void write(AnimationFrame frame) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         write(ImageOps.toRgba(frame.picture()), frame.durationMicros());
     }
 
@@ -104,8 +104,8 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, InterruptedException;
+    void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Releases the writer's resources; the sink is not closed, and an unfinished file is left

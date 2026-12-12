@@ -110,8 +110,8 @@ public final class JxlEncoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, JxlEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-                   MediaException.LimitExceeded, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -417,7 +417,7 @@ public final class JxlEncoder {
      * @return the codestream
      */
     static byte[] codestream(Picture picture, JxlEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var lossless = isLossless(picture, options);
         if (lossless && !options.splines().isEmpty()) {
             throw new IllegalArgumentException("splines need lossy coding");
@@ -586,7 +586,7 @@ public final class JxlEncoder {
      * @return the samples to code
      */
     static JxlImageEncoder.Source coded(JxlImageEncoder.Source source, JxlEncoderOptions options, boolean lossless)
-            throws MediaException.LimitExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.LimitExceeded {
         if (lossless || source.icc() == null) {
             return source;
         }

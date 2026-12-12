@@ -270,8 +270,8 @@ public final class JpegReconstructor {
      * hold
      * @throws MediaException.Malformed if the box header is invalid
      */
-    public static long[] metadataLengths(byte[] jbrd, MediaLimits limits) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    public static long[] metadataLengths(byte[] jbrd, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var header = new JbrdHeader(new JxlBitReader(jbrd, 0, jbrd.length), limits);
         return new long[]{header.expectedExifLength(), header.expectedXmpLength()};
     }
@@ -407,7 +407,7 @@ public final class JpegReconstructor {
      *
      * @return the file
      */
-    private byte[] write() throws MediaException.LimitExceeded, MediaException.Malformed {
+    private byte[] write() throws MediaException.Malformed, MediaException.LimitExceeded {
         out.write(0xFF);
         out.write(0xD8);
         for (var marker : header.markers) {

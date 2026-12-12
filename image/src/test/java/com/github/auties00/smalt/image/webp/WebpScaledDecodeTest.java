@@ -119,8 +119,7 @@ class WebpScaledDecodeTest {
 
     @Test
     @DisplayName("an animation ignores the hint")
-    void animationIgnoresHint() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-            MediaException, InterruptedException {
+    void animationIgnoresHint() throws IOException, MediaException, InterruptedException {
         var encoder = new WebpAnimationEncoder(64, 48);
         for (var i = 0; i < 2; i++) {
             var frame = RgbaPicture.allocate(64, 48, false);

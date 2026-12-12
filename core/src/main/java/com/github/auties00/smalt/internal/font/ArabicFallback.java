@@ -113,7 +113,7 @@ final class ArabicFallback {
      * @param buffer the glyphs
      * @param rightToLeft whether the run is right-to-left
      */
-    void apply(ShapeBuffer buffer, boolean rightToLeft) throws MediaException.LimitExceeded, MediaException.Malformed {
+    void apply(ShapeBuffer buffer, boolean rightToLeft) throws MediaException.Malformed, MediaException.LimitExceeded {
         layout.substitute(buffer, lookups, masks, rightToLeft);
     }
 

@@ -275,7 +275,7 @@ public final class BmpEncoder {
          *
          * @param sink the output
          */
-        void write(MediaSink sink) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
+        void write(MediaSink sink) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
                 InterruptedException {
             var width = picture.width();
             var height = picture.height();

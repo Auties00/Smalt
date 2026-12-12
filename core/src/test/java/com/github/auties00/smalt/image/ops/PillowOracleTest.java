@@ -134,7 +134,7 @@ class PillowOracleTest {
     }
 
     private static Picture run(Case test, RgbaPicture input) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var p = test.parameters().isEmpty() ? new String[0] : test.parameters().split(" ");
         var background = input.hasAlpha() ? 0 : 0xFF000000;
         return switch (test.operation()) {
@@ -210,8 +210,8 @@ class PillowOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches Pillow")
-    void matches(Case test) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded {
+    void matches(Case test) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var input = input(test.input());
         if (test.mode().equals("HIST")) {
             histogram(test, input);

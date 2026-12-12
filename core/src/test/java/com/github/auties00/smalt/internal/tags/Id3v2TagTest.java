@@ -222,8 +222,8 @@ class Id3v2TagTest {
         @ParameterizedTest(name = "version 2.{0}")
         @ValueSource(ints = {3, 4})
         @DisplayName("round trips text, user text, URLs, comments, lyrics, pictures, chapters and opaque frames")
-        void roundTrip(int major) throws MediaException.Malformed, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void roundTrip(int major) throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var opaque = frame(major, "PRIV", 0, "owner\0data".getBytes(StandardCharsets.ISO_8859_1));
             var parsed = Id3v2Tag.parse(tag(major, 0, opaque), MediaLimits.DEFAULT).decode();
             var tags = MediaTags.builder()

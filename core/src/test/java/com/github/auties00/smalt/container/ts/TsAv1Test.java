@@ -71,7 +71,7 @@ class TsAv1Test {
     }
 
     /** Muxes every packet of a demuxer into an MP4 held in memory. */
-    static byte[] toMp4(byte[] ts) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    static byte[] toMp4(byte[] ts) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(ts); var demuxer = new TsDemuxer(source)) {
             var sink = MediaSink.memory();
             try (var muxer = new Mp4Muxer(sink)) {

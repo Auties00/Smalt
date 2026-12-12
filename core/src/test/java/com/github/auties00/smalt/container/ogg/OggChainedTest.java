@@ -74,8 +74,8 @@ class OggChainedTest {
     }
 
     static byte[] mux(int serial, Track track, List<Packet> packets, MediaTags tags) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var bytes = new ByteArrayOutputStream();
         try (var muxer = new OggMuxer(MediaSink.of(bytes), OggMuxerOptions.builder().serial(serial).build())) {
             muxer.addTrack(track);
@@ -253,7 +253,7 @@ class OggChainedTest {
     record Chain(List<byte[]> links, byte[] file) {
     }
 
-    static Chain smallChain() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    static Chain smallChain() throws IOException, MediaException, InterruptedException {
         var first = mux(10, opusTrack(2), opusPackets(50, 0xFC, 120, 1), tags("A").toBuilder()
                 .chapters(List.of(Chapter.of(0, 500_000, "intro"), Chapter.of(500_000, 1_000_000, null))).build());
         var second = vorbisLink(20, tags("B").toBuilder().addPicture(picture("cover b")).build(), 1.0, 440);
@@ -393,7 +393,7 @@ class OggChainedTest {
 
         @Test
         @DisplayName("past the end of the shorter stream of a grouped link, neither returns it nor holds the rest")
-        void groupedShorterStream() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void groupedShorterStream() throws IOException, MediaException, InterruptedException {
             var output = new ByteArrayOutputStream();
             var shortPackets = opusPackets(50, 0xF8, 200, 11);
             var longPackets = opusPackets(1000, 0xF8, 200, 12);
@@ -776,7 +776,7 @@ class OggChainedTest {
 
     @Test
     @DisplayName("resists random mutations of a chain while describing, seeking and reading it")
-    void mutations() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void mutations() throws IOException, MediaException, InterruptedException {
         var file = smallChain().file();
         for (var variant : AudioMutations.variants(file, 11, 150)) {
             try (var demuxer = new OggDemuxer(MediaSource.of(variant))) {

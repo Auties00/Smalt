@@ -252,7 +252,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("setTargetBitrate(b) is rejected at a constant quality and applies a bitrate otherwise")
-        void targetBitrate() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void targetBitrate() throws MediaException.Unsupported, MediaException.LimitExceeded {
             try (var intra = new Av1Encoder(64, 48, Av1EncoderOptions.forIntraOnly(60));
                  var quality = new Av1Encoder(64, 48, Av1EncoderOptions.ofQuality(60));
                  var bitrate = new Av1Encoder(64, 48, Av1EncoderOptions.ofBitrate(200_000));
@@ -300,7 +300,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("a key frame requested from another thread while frames are coded is never lost")
-        void concurrentKeyframeRequests() throws MediaException.LimitExceeded, MediaException.Unsupported,
+        void concurrentKeyframeRequests() throws MediaException.Unsupported, MediaException.LimitExceeded,
                 InterruptedException {
             var pictures = Vp9TestVideo.synthesize(64, 48, 4);
             var options = Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false).noPeriodicKeyframes()

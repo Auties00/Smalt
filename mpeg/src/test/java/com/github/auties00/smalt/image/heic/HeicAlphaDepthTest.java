@@ -201,7 +201,7 @@ class HeicAlphaDepthTest {
     class Depth {
         @Test
         @DisplayName("rescales 8-bit alpha to the depth of 10-bit color, and the 8-bit decode reduces it back")
-        void eightUnderTen() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void eightUnderTen() throws IOException, MediaException, InterruptedException {
             var color = tile(0, 0, "yuv420p10le");
             var alpha = alphaPlane(32, 32, "");
             var builder = heic();
@@ -662,7 +662,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("play 10-bit frames as 16-bit RGBA under highBitDepth and as 8-bit RGBA otherwise")
-        void deepFrames() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void deepFrames() throws IOException, MediaException, InterruptedException {
             var colors = frames("yuv420p10le", 64, 64, 3);
             var alphas = frames("gray10le", 64, 64, 3);
             var data = sequence(colors, alphas);
@@ -698,7 +698,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("play a still image as one 16-bit frame under highBitDepth")
-        void still() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void still() throws IOException, MediaException, InterruptedException {
             var builder = heic();
             builder.primary(HeicStructureTest.still(builder, tile(0, 0, "yuv420p10le")));
             var data = builder.build();
@@ -800,7 +800,7 @@ class HeicAlphaDepthTest {
         @ValueSource(strings = {"L_10__29x100, 10, false", "L_12__29x100, 12, false", "RGB_12__29x100, 12, false",
                 "RGBA_12__29x100, 12, true"})
         @DisplayName("10 and 12-bit monochrome, RGB and RGBA files match ffmpeg at their depth")
-        void deep(String row) throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void deep(String row) throws IOException, MediaException, InterruptedException {
             com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
             var fields = row.split(",\\s*");
             var name = fields[0];
@@ -836,7 +836,7 @@ class HeicAlphaDepthTest {
          */
         @Test
         @DisplayName("an iPhone photo without auxiliary images lists none and decodes its grid like ffmpeg")
-        void portrait() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void portrait() throws IOException, MediaException, InterruptedException {
             com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
             var source = MediaSource.of(HeicVectors.read(Conformance.vector("mei-heic-IMG_2928.HEIC")));
             var decoded = HeicDecoder.decode(source);

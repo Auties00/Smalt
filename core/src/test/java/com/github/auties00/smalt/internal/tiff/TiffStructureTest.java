@@ -120,7 +120,7 @@ class TiffStructureTest {
         @ParameterizedTest(name = "little endian {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("reads inline and out-of-line values of every integer and numeric type")
-        void values(boolean little) throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+        void values(boolean little) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                 MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(little)
                     .entry(256, TiffTypes.SHORT, 1, little ? 640 : 640L << 16)
@@ -153,7 +153,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("the strict policy hides entries of an unknown type, the lenient one reads them as bytes")
-        void unknownTypes() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+        void unknownTypes() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                 MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(true).entry(700, 99, 3, 0x00030201L).build(1);
             var input = TiffInput.of(bytes);
@@ -169,7 +169,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("the strict policy rejects a truncated directory, the lenient one keeps its whole entries")
-        void truncated() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+        void truncated() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                 MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(true).entry(1, TiffTypes.SHORT, 1, 5).entry(2, TiffTypes.SHORT, 1, 6)
                     .entry(3, TiffTypes.SHORT, 1, 7).next(8).build(3);
@@ -186,7 +186,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("bounds the declared entry count by the limits")
-        void entryCap() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+        void entryCap() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                 MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(true).build(5000);
             var input = TiffInput.of(Arrays.copyOf(bytes, bytes.length + 5000 * 12));
@@ -202,7 +202,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("rejects directories and values outside the input and values over the byte limit")
-        void bounds() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+        void bounds() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                 MediaException.LimitExceeded, InterruptedException {
             var bytes = new Builder(false).entry(1, TiffTypes.BYTE, 100, 4000).build(1);
             var input = TiffInput.of(bytes);
@@ -229,7 +229,7 @@ class TiffStructureTest {
 
         @Test
         @DisplayName("resolves offsets against a base, as an EXIF block inside a file is read")
-        void base() throws IOException, MediaException.Unsupported.Feature, MediaException.Malformed,
+        void base() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
                 MediaException.LimitExceeded, InterruptedException {
             var structure = new Builder(true).entry(1, TiffTypes.BYTE, 6, new byte[]{1, 2, 3, 4, 5, 6}).build(1);
             var file = new byte[100 + structure.length];

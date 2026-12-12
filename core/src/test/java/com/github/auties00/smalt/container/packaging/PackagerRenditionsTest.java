@@ -278,8 +278,7 @@ class PackagerRenditionsTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"hls", "cmaf"})
         @DisplayName("package to the same bytes as the packaging of the files")
-        void sameAsFiles(String format) throws IOException, MediaException.Malformed, MediaException,
-                MediaException.Unsupported, InterruptedException {
+        void sameAsFiles(String format) throws IOException, MediaException, InterruptedException {
             // the application's tracks carry no tags, so the files' are left out too
             var options = options(format.equals("hls") ? PackagingOptions.hls() : PackagingOptions.cmaf())
                     .toBuilder().noTags().build();

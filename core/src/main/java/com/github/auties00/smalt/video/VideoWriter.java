@@ -160,7 +160,7 @@ public final class VideoWriter implements AutoCloseable {
      * @param options the settings
      */
     private VideoWriter(Muxer muxer, Codec codec, VideoWriterOptions options) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         this.muxer = muxer;
         this.codec = codec;
@@ -285,7 +285,7 @@ public final class VideoWriter implements AutoCloseable {
      * @param height the coded height
      */
     private void start(int width, int height) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var rate = options.frameRate();
         var bitrate = options.bitrate().orElseGet(() -> Math.clamp(
                 Math.round(DEFAULT_BITS_PER_PIXEL * width * height * rate.toDouble()),
@@ -523,7 +523,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private void prepare(Picture picture) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (encoder == null) {
             start(picture.width(), picture.height());
         }

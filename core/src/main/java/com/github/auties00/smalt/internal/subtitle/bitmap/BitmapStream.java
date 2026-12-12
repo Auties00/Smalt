@@ -27,9 +27,7 @@ public interface BitmapStream {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void decode(byte[] data, long micros, Sink sink) throws IOException, MediaException.LimitExceeded,
-            MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-            InterruptedException;
+    void decode(byte[] data, long micros, Sink sink) throws IOException, MediaException, InterruptedException;
 
     /**
      * Forgets the state built from earlier packets, as after a seek.

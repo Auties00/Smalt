@@ -26,7 +26,7 @@ public final class LinuxParsers {
      * @return the number of messages decoded
      * @throws CaptureException.DeviceFailure if a message is malformed
      */
-    public static int dbus(byte[] data) throws CaptureException.DeviceFailure, CaptureException {
+    public static int dbus(byte[] data) throws CaptureException {
         var offset = 0;
         var count = 0;
         while (offset < data.length) {

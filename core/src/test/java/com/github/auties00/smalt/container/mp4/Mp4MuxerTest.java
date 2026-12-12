@@ -89,7 +89,7 @@ class Mp4MuxerTest {
 
     /** Demuxes a file and muxes every track into a new file. */
     static Path remux(Path input, String name, Mp4MuxerOptions options, Throwing.Consumer<Mp4Muxer> configure)
-            throws IOException, MediaException, MediaException.Malformed, Exception, InterruptedException {
+            throws IOException, MediaException, Exception, InterruptedException {
         var target = output(name);
         try (var source = MediaSource.of(input); var demuxer = new Mp4Demuxer(source);
              var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -249,7 +249,7 @@ class Mp4MuxerTest {
 
         @Test
         @DisplayName("writes an empty but valid file without packets")
-        void empty() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void empty() throws IOException, MediaException, InterruptedException {
             var target = output("empty");
             try (var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
                     StandardOpenOption.TRUNCATE_EXISTING); var muxer = new Mp4Muxer(MediaSink.of(channel),
@@ -332,7 +332,7 @@ class Mp4MuxerTest {
 
         @Test
         @DisplayName("writes the 3gp6 file type, compatible with 3gp5, 3gp4 and isom, which the demuxer reads back")
-        void fileType() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void fileType() throws IOException, MediaException, InterruptedException {
             assertEquals(Mp4MuxerOptions.Brand.THREE_GPP, Mp4MuxerOptions.threeGpp().brand());
             assertEquals(Mp4MuxerOptions.threeGpp(), Mp4MuxerOptions.builder().brand(Mp4MuxerOptions.Brand.THREE_GPP)
                     .build());

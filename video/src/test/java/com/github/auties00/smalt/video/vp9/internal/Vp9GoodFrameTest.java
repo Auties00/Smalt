@@ -88,7 +88,7 @@ class Vp9GoodFrameTest {
     }
 
     static Coded code(int width, int height, int ssX, int ssY, int bitDepth, int speed, int qindex, int threads,
-                      boolean optimize) throws MediaException.LimitExceeded, MediaException {
+                      boolean optimize) throws MediaException {
         var enc = new Vp9RtEncoder(width, height, ssX, ssY, bitDepth, 1, 0, threads, MediaLimits.DEFAULT);
         enc.good = true;
         enc.optimizeCoefficients = optimize;
@@ -143,10 +143,10 @@ class Vp9GoodFrameTest {
         return new Coded(packets, recon.toByteArray(), psnrSum / shown, sub8x8[0], sub8x8[1]);
     }
 
-    static void decodeStep(Vp9FrameDecoder decoder, byte[] data, int step) throws MediaException {
+    static void decodeStep(Vp9FrameDecoder decoder, byte[] data, int step) {
         try {
             decoder.decodePacket(data, 0, data.length);
-        } catch (RuntimeException e) {
+        } catch (MediaException | RuntimeException e) {
             throw new AssertionError("coding step " + step + " (" + data.length + " bytes) fails to decode", e);
         }
     }

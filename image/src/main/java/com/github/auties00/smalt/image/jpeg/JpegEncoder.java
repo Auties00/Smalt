@@ -99,7 +99,7 @@ public final class JpegEncoder {
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      * @see #encode(Picture, JpegEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encode(picture, JpegEncoderOptions.defaults());
     }
 
@@ -120,7 +120,7 @@ public final class JpegEncoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, JpegEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -139,8 +139,8 @@ public final class JpegEncoder {
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments
      * @see #encode(Picture, GainMap, JpegEncoderOptions, JpegEncoderOptions)
      */
-    public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return encode(picture, gainMap, JpegEncoderOptions.defaults(), JpegEncoderOptions.ofQuality(95));
     }
 
@@ -164,7 +164,7 @@ public final class JpegEncoder {
      */
     public static void encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
                               JpegEncoderOptions gainMapOptions, MediaSink sink)
-            throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, gainMap, options, gainMapOptions));
     }

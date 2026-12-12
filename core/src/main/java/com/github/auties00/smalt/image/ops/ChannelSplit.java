@@ -195,7 +195,7 @@ final class ChannelSplit {
      * @throws MediaException.Unsupported if the picture is a channel picture with premultiplied alpha
      */
     static Picture putAlpha(Picture picture, Values alpha)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var width = picture.width();
         var height = picture.height();
         if (picture instanceof ChannelPicture channels) {

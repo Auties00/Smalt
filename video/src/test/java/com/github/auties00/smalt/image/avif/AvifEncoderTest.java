@@ -159,7 +159,7 @@ class AvifEncoderTest {
 
         @Test
         @DisplayName("a lossless RGB picture decodes exactly")
-        void losslessRgb() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void losslessRgb() throws IOException, MediaException, InterruptedException {
             var picture = rgba(97, 61, false);
             var file = AvifEncoder.encode(picture, AvifEncoderOptions.lossless());
             var decoded = ImageOps.toRgba(AvifDecoder.decode(MediaSource.of(file)).picture());
@@ -175,7 +175,7 @@ class AvifEncoderTest {
 
         @Test
         @DisplayName("transparency becomes a lossless alpha item")
-        void alpha() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void alpha() throws IOException, MediaException, InterruptedException {
             var picture = rgba(200, 120, true);
             var file = AvifEncoder.encode(picture, AvifEncoderOptions.lossy(70));
             var decoded = ImageOps.toRgba(AvifDecoder.decode(MediaSource.of(file)).picture());
@@ -215,8 +215,7 @@ class AvifEncoderTest {
         @ParameterizedTest(name = "{0} at {1} bits")
         @DisplayName("deep pictures keep their depth and format")
         @CsvSource({"YUV420, 10", "YUV444, 10", "YUV422, 12", "MONOCHROME, 10"})
-        void deep(ChromaFormat format, int depth) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void deep(ChromaFormat format, int depth) throws IOException, MediaException, InterruptedException {
             var planes = StillTesting.convert(StillTesting.foreman(0), SequenceHeader.layoutOf(format), depth);
             var builder = Yuv16Picture.builder().size(352, 288).chromaFormat(format).bitDepth(depth)
                     .color(ColorInfo.BT709_LIMITED).luma(planes.data()[0], planes.strides()[0]);
@@ -246,8 +245,7 @@ class AvifEncoderTest {
         @ParameterizedTest
         @DisplayName("the orientation survives the round trip")
         @EnumSource(Orientation.class)
-        void orientation(Orientation orientation) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void orientation(Orientation orientation) throws IOException, MediaException, InterruptedException {
             var file = AvifEncoder.encode(rgba(64, 48, false), AvifEncoderOptions.lossy(50).toBuilder()
                     .orientation(orientation).build());
             assertEquals(orientation, AvifDecoder.decode(MediaSource.of(file)).orientation());
@@ -264,7 +262,7 @@ class AvifEncoderTest {
 
         @Test
         @DisplayName("the ICC profile and the Exif block are embedded")
-        void metadata() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void metadata() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.displayP3();
             var exif = new byte[]{'E', 'x', 'i', 'f', 0, 0, 'I', 'I', 42, 0, 8, 0, 0, 0, 0, 0};
             var file = AvifEncoder.encode(rgba(64, 48, false), AvifEncoderOptions.lossy(50).toBuilder()
@@ -277,7 +275,7 @@ class AvifEncoderTest {
 
         @Test
         @DisplayName("an HDR profile is embedded in its ICC form and decodes back as high dynamic range")
-        void hdrProfile() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void hdrProfile() throws IOException, MediaException, InterruptedException {
             var profile = ColorProfile.of(new ColorInfo(com.github.auties00.smalt.image.MatrixCoefficients.BT2020_NCL,
                     com.github.auties00.smalt.image.ColorRange.LIMITED, com.github.auties00.smalt.image.ColorPrimaries.BT2020,
                     com.github.auties00.smalt.image.TransferCharacteristics.PQ));
@@ -430,7 +428,7 @@ class AvifEncoderTest {
 
         @Test
         @DisplayName("a failure of the sink reaches the caller unchanged")
-        void sinkFailure() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported,
+        void sinkFailure() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                 MediaException.CapacityExceeded, InterruptedException {
             var sink = MediaSink.of(new OutputStream() {
                 @Override

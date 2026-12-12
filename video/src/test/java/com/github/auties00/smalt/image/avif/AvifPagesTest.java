@@ -54,7 +54,7 @@ class AvifPagesTest {
     private static final ImageDecoderOptions WIDE = ImageDecoderOptions.builder().highBitDepth(true).build();
 
     private static Coded content(int index) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         return tile((index % 2) * 64, (index / 2) * 64, "yuv420p");
     }
@@ -223,8 +223,8 @@ class AvifPagesTest {
          * entity is undecodable, a grid of hidden tiles, a thumbnail of the first, a stereo pair and a burst.
          */
         private static byte[] collection(List<Coded> coded, List<Coded> tiles, Coded alpha) throws IOException,
-                MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
-                MediaException.Unsupported, InterruptedException {
+                MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var builder = new HeifBuilder();
             var a = still(builder, coded.get(0));
             var b = still(builder, coded.get(1));
@@ -302,8 +302,8 @@ class AvifPagesTest {
 
         @Test
         @DisplayName("a grid whose second tile is HEVC-coded is AVIF and names smalt-mpeg for that tile here")
-        void foreignTile() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void foreignTile() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var builder = new HeifBuilder();
             var first = still(builder, content(0));
@@ -359,8 +359,8 @@ class AvifPagesTest {
 
         @Test
         @DisplayName("count the pages against the frame limit when opening")
-        void frameLimit() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void frameLimit() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = collection(List.of(content(0), content(1), content(2), content(3)),
                     List.of(content(0), content(1), content(2), content(3)), alphaPlane(64, 64));

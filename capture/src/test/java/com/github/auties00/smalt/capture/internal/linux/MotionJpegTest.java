@@ -234,7 +234,7 @@ class MotionJpegTest {
     @ParameterizedTest(name = "{0}, restart interval {1}")
     @MethodSource("layouts")
     @DisplayName("a frame without tables decodes exactly like the frame with its tables and the completed frame")
-    void tableless(ChromaFormat subsampling, int restartInterval) throws MediaException.Unsupported, MediaException {
+    void tableless(ChromaFormat subsampling, int restartInterval) throws MediaException {
         var original = JpegEncoder.encode(gradient(96, 64), JpegEncoderOptions.builder().quality(80).chromaFormat(subsampling).optimizeHuffman(false).restartInterval(restartInterval).build());
         var frame = stripTables(original);
         assertTrue(huffmanTables(frame).isEmpty());

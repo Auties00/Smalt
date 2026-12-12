@@ -88,7 +88,7 @@ class ExifValueTest {
 
         @Test
         @DisplayName("toBytes() writes the block ExifWriter.write writes, and parse reads it back")
-        void roundTrip() throws IOException, MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void roundTrip() throws IOException, MediaException, InterruptedException {
             var data = sample();
             assertArrayEquals(ExifWriter.write(data), data.toBytes());
             assertArrayEquals(ExifWriter.write(data, ByteOrder.LITTLE_ENDIAN), data.toBytes(ByteOrder.LITTLE_ENDIAN));

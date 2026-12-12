@@ -850,8 +850,8 @@ public final class JpegDecoder {
      * @return the picture of the {@link PixelLayout#CMYK} layout
      */
     private static Channel8Picture keptCmyk(JpegPlanes planes, JpegColorSpace colorSpace, boolean inverted,
-                                            MediaLimits limits) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded {
+                                            MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var samples = JpegOutput.toCmyk(planes, colorSpace, limits);
         if (inverted) {
             for (var i = 0; i < samples.length; i++) {

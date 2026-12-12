@@ -117,8 +117,7 @@ class AvifCicpMatrixTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("colors")
     @DisplayName("signals the matrix and decodes back to the source")
-    void roundTrip(ColorInfo color) throws IOException, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void roundTrip(ColorInfo color) throws IOException, MediaException, InterruptedException {
         var source = source();
         var options = AvifEncoderOptions.lossy(95).toBuilder().color(color).chromaFormat(ChromaFormat.YUV444)
                 .bitDepth(10).build();
@@ -135,7 +134,7 @@ class AvifCicpMatrixTest {
 
     @Test
     @DisplayName("YCgCo-Re lossless coding restores every pixel at 10 bits")
-    void ycgcoReLossless() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void ycgcoReLossless() throws IOException, MediaException, InterruptedException {
         var source = source();
         var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.LIMITED, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);
@@ -164,7 +163,7 @@ class AvifCicpMatrixTest {
 
     @Test
     @DisplayName("YCgCo-Re planar input coded at another depth keeps its R'G'B'")
-    void ycgcoRePlanarDepth() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void ycgcoRePlanarDepth() throws IOException, MediaException, InterruptedException {
         var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.FULL, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);
         var eight = ImageOps.toYuv(source(), ChromaFormat.YUV444, color);

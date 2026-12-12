@@ -115,8 +115,8 @@ abstract class ElementaryParser {
      * @param clock the timeline
      * @param sink receives the packets completed by the section
      */
-    void section(byte[] section, long fileOffset, TsClock clock, UnitSink sink) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    void section(byte[] section, long fileOffset, TsClock clock, UnitSink sink) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
     }
 
     /**
@@ -152,7 +152,7 @@ abstract class ElementaryParser {
      * @param sink receives the packets completed by this payload
      */
     abstract void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported.Feature;
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded;
 
     /**
      * Completes the packets still buffered at the end of the input.

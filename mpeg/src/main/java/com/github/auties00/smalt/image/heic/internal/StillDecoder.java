@@ -805,8 +805,8 @@ public final class StillDecoder {
      * @return the picture itself, or for a channel picture (an alpha image deeper than 16 bits) a full-range
      * 16-bit monochrome picture of its first channel, rescaled as {@link ImageOps#toChannel16(Picture)} rescales it
      */
-    private static Picture alphaPlane(Picture picture) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    private static Picture alphaPlane(Picture picture) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (!(picture instanceof ChannelPicture channels)) {
             return picture;
         }
@@ -1150,9 +1150,7 @@ public final class StillDecoder {
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         boolean accept(int index, Decoders decoders, CodedFrame frame)
-                throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                       MediaException.LimitExceeded, MediaException.Unsupported.MissingProvider,
-                MediaException.Unsupported, MediaException, MediaException.CapacityExceeded, InterruptedException ;
+                throws IOException, MediaException, InterruptedException ;
     }
 
     /**
@@ -1334,7 +1332,7 @@ public final class StillDecoder {
      * {@link ImageOps#toChannelFloat(Picture)} converts it
      */
     private static ChannelPicture widen(ChannelPicture canvas, ChannelPicture input)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return input instanceof ChannelFloatPicture ? ImageOps.toChannelFloat(canvas) : ImageOps.toChannel16(canvas);
     }
 
@@ -1352,8 +1350,8 @@ public final class StillDecoder {
      * @throws MediaException.Malformed if the input has another layout than the canvas
      */
     private static void place(HeifItem item, ChannelPicture canvas, ChannelPicture input, int x, int y, int w,
-                              int h) throws MediaException.Malformed, MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+                              int h) throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (!input.layout().equals(canvas.layout())) {
             throw new MediaException.Malformed("heic: the inputs of grid item " + item.id() + " differ in channels");
         }

@@ -49,7 +49,7 @@ class TranscodeMetadataTest {
     class Metadata {
         @Test
         @DisplayName("keeps the EXIF block without its thumbnail, with the output size and a normal orientation")
-        void keep() throws MediaException.Unsupported.Feature, MediaException {
+        void keep() throws MediaException {
             var decoded = camera(Optional.empty(), xmp());
             var options = TranscodeMetadata.of(decoded, MetadataMode.KEEP, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.ofQuality(80), ImageFormat.PNG, 320, 240);

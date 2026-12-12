@@ -208,8 +208,8 @@ final class OutputMuxer implements AutoCloseable {
      * before every track is declared
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (started) {
             muxer.writePacket(packet);
             return;

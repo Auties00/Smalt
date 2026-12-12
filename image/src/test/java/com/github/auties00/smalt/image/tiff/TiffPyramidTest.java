@@ -68,7 +68,7 @@ class TiffPyramidTest {
 
     @Test
     @DisplayName("levels in the main chain decode in libtiff to the resampled cascade, and serve Smalt's size hint")
-    void mainChain() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void mainChain() throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffcp", "tiff2rgba");
         var picture = TiffEncoderTest.picture(101, 67, false, false, 11);
         var options = TiffEncoderOptions.builder().overviews(3)
@@ -94,7 +94,7 @@ class TiffPyramidTest {
 
     @Test
     @DisplayName("levels in SubIFDs keep the main chain to the pages, and libtiff reads each sub-directory")
-    void subIfds() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void subIfds() throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffinfo");
         var first = TiffEncoderTest.picture(90, 60, true, false, 12);
         var second = TiffEncoderTest.picture(40, 40, false, true, 13);
@@ -126,7 +126,7 @@ class TiffPyramidTest {
 
     @Test
     @DisplayName("the automatic number of levels stops at the first that fits a tile, or 256 pixels for strips")
-    void automaticCount() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void automaticCount() throws IOException, MediaException, InterruptedException {
         var picture = RgbaPicture.allocate(1000, 600, false);
         var tiled = TiffEncoder.encode(picture, TiffEncoderOptions.builder().tiles(256, 256).automaticOverviews()
                 .overviewPlacement(TiffEncoderOptions.OverviewPlacement.MAIN_CHAIN).build());
@@ -151,8 +151,7 @@ class TiffPyramidTest {
     @ParameterizedTest(name = "bigTiff={0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("a Cloud Optimized GeoTIFF has GDAL's layout and decodes in libtiff level by level")
-    void cloudOptimized(boolean bigTiff) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    void cloudOptimized(boolean bigTiff) throws IOException, MediaException, InterruptedException {
         LibTiff.assume("tiffcp", "tiff2rgba", "tiffdump");
         var picture = TiffEncoderTest.picture(300, 200, false, false, 14);
         var geo = TiffDecoder.openPages(MediaSource.of(Files.readAllBytes(Conformance.vector("tiff-gdal-byte.tif"))))
@@ -207,7 +206,7 @@ class TiffPyramidTest {
 
     @Test
     @DisplayName("a cloud-optimized encoder takes one page and tiles strips at 512 pixels")
-    void cloudOptimizedOnePage() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void cloudOptimizedOnePage() throws IOException, MediaException, InterruptedException {
         var options = TiffEncoderOptions.builder().cloudOptimized(true).build();
         assertEquals(512, options.tileWidth().orElseThrow());
         assertTrue(options.overviews().isEmpty(), "automatic levels");

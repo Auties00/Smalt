@@ -89,7 +89,7 @@ class AvifRegionTest {
 
     /** Rebuilds the grid of an encoded file with other grid properties, such as a clean aperture. */
     static byte[] regrid(byte[] avif, HeifBuilder.Property... extra) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+            MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var source = MediaSource.of(avif);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT);
@@ -111,7 +111,7 @@ class AvifRegionTest {
     }
 
     private static int copy(HeifBuilder builder, MediaSource source, HeifFile file, HeifItem tile) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var extent = tile.property(HeifProperty.SpatialExtent.class);
         var config = tile.property(HeifProperty.Av1Configuration.class);
         var properties = new ArrayList<>(List.of(plain(HeifBuilder.ispe((int) extent.width(), (int) extent.height())),
@@ -126,8 +126,8 @@ class AvifRegionTest {
         return id;
     }
 
-    static Map<String, byte[]> rebuilt() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+    static Map<String, byte[]> rebuilt() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var base = AvifEncoder.encode(picture(192, 160, false, 4), fast().build());
         files.put("clap centered odd", regrid(base, essential(HeifBuilder.clap(171, 1, 137, 1, 0, 1, 0, 1))));
@@ -182,8 +182,8 @@ class AvifRegionTest {
 
     @TestFactory
     @DisplayName("a region of a grid with a clean aperture equals the crop of the whole image")
-    Stream<DynamicTest> cleanApertures() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+    Stream<DynamicTest> cleanApertures() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         return cases(rebuilt(), optionSets());
     }
 
@@ -220,8 +220,7 @@ class AvifRegionTest {
 
     @Test
     @DisplayName("a region of a grid reads only the grid images it intersects")
-    void readsIntersectingImages() throws IOException, MediaException.Unsupported, MediaException,
-            MediaException.CapacityExceeded, InterruptedException {
+    void readsIntersectingImages() throws IOException, MediaException, InterruptedException {
         var data = AvifEncoder.encode(picture(512, 512, true, 5), fast().build());
         var source = new CountingSource(data);
         var region = new Region(300, 200, 10, 10);
@@ -235,8 +234,7 @@ class AvifRegionTest {
 
     @Test
     @DisplayName("a region of a grid larger than the limits decodes under limits that bound its grid images")
-    void regionBoundsTheLimits() throws IOException, MediaException.Unsupported, MediaException,
-            MediaException.CapacityExceeded, InterruptedException {
+    void regionBoundsTheLimits() throws IOException, MediaException, InterruptedException {
         var data = AvifEncoder.encode(picture(320, 320, false, 6), fast().build());
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(200 * 200).build())
                 .build();

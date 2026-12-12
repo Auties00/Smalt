@@ -381,8 +381,8 @@ public final class ApngEncoder {
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish(MediaSink sink) throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-            InterruptedException {
+    public void finish(MediaSink sink) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }

@@ -67,8 +67,8 @@ class HeifFileTest {
     class Items {
         @Test
         @DisplayName("reads brands, items, properties, references and metadata")
-        void structure() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
+        void structure() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var data = simple();
             var file = parse(data);
             assertEquals("avif", file.majorBrand());
@@ -98,8 +98,8 @@ class HeifFileTest {
 
         @Test
         @DisplayName("reads idat items, multi-extent items and items built from other items")
-        void constructionMethods() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature, MediaException.Unsupported, InterruptedException {
+        void constructionMethods() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var builder = new HeifBuilder();
             var source = builder.idatItem("av01", "0123456789".getBytes(StandardCharsets.US_ASCII));
             var split = builder.item("av01", "abcdef".getBytes(StandardCharsets.US_ASCII));
@@ -338,7 +338,7 @@ class HeifFileTest {
     class Grids {
         @Test
         @DisplayName("parses 16- and 32-bit grids and rejects other versions, trailing bytes and empty outputs")
-        void parse() throws MediaException.Unsupported.Feature, MediaException.Malformed {
+        void parse() throws MediaException.Malformed, MediaException.Unsupported.Feature {
             assertEquals(new HeifGrid(2, 3, 300, 100), HeifGrid.parse(HeifBuilder.grid(2, 3, 300, 100)));
             assertEquals(new HeifGrid(256, 256, 70000, 5), HeifGrid.parse(HeifBuilder.grid(256, 256, 70000, 5)));
             assertThrows(MediaException.Unsupported.class, () -> HeifGrid.parse(new byte[]{1, 0, 0, 0, 0, 1, 0, 1}));

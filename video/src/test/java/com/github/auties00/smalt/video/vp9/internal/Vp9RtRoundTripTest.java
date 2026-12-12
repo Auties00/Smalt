@@ -46,7 +46,7 @@ class Vp9RtRoundTripTest {
             enc.copyReconstruction(recon);
             try {
                 decoder.decodePacket(data, 0, data.length);
-            } catch (RuntimeException exception) {
+            } catch (MediaException | RuntimeException exception) {
                 throw new AssertionError("frame " + i + " failed to decode", exception);
             }
             var frame = decoder.shownFrame();
@@ -78,7 +78,7 @@ class Vp9RtRoundTripTest {
     @ParameterizedTest(name = "{0}x{1} speed {2}")
     @CsvSource({"64, 64, 6", "352, 288, 6", "176, 144, 5", "200, 150, 7", "352, 288, 8", "352, 288, 9"})
     @DisplayName("synthetic video decodes to the reconstruction")
-    void synthetic(int width, int height, int speed) throws MediaException.LimitExceeded, MediaException {
+    void synthetic(int width, int height, int speed) throws MediaException {
         var enc = encoder(width, height, 300_000, speed, true, true);
         var packets = roundTrip(enc, Vp9TestVideo.synthesize(width, height, 30), -1);
         assertEquals(30, packets.size());
@@ -87,7 +87,7 @@ class Vp9RtRoundTripTest {
     @ParameterizedTest(name = "{0} layers")
     @CsvSource({"2", "3"})
     @DisplayName("temporal layers decode whole and without their upper layers")
-    void temporalLayers(int layers) throws MediaException.LimitExceeded, MediaException {
+    void temporalLayers(int layers) throws MediaException {
         var width = 320;
         var height = 240;
         var enc = new Vp9RtEncoder(width, height, layers, 0, 1, MediaLimits.DEFAULT);
@@ -113,7 +113,7 @@ class Vp9RtRoundTripTest {
 
     @Test
     @DisplayName("non error resilient streams use the previous frame's vectors and still decode")
-    void nonResilient() throws MediaException.LimitExceeded, MediaException {
+    void nonResilient() throws MediaException {
         var enc = encoder(320, 240, 400_000, 6, false, true);
         roundTrip(enc, Vp9TestVideo.synthesize(320, 240, 30), 12);
     }

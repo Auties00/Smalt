@@ -78,7 +78,7 @@ class JpegEncoderTest {
 
         @Test
         @DisplayName("an ICC profile of exactly 255 APP2 segments round trips")
-        void largestProfile() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void largestProfile() throws IOException, MediaException, InterruptedException {
             var profile = paddedProfile(255 * 65519);
             var file = JpegEncoder.encode(RgbaPicture.allocate(8, 8, false), JpegEncoderOptions.builder()
                     .colorProfile(profile).build());
@@ -160,8 +160,7 @@ class JpegEncoderTest {
 
         @Test
         @DisplayName("tiny and thin pictures in every layout decode cleanly in ffmpeg")
-        void tinySizes() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void tinySizes() throws IOException, MediaException, InterruptedException {
             for (var size : new int[][]{{1, 1}, {1, 17}, {17, 1}, {2, 2}, {9, 9}, {15, 17}}) {
                 for (var format : ChromaFormat.values()) {
                     var jpeg = JpegEncoder.encode(smooth(size[0], size[1], 3), JpegEncoderOptions.builder().quality(90)
@@ -188,8 +187,7 @@ class JpegEncoderTest {
     class Planar {
         @Test
         @DisplayName("codes a full-range BT.601 picture in the target layout as is")
-        void directPath() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void directPath() throws IOException, MediaException, InterruptedException {
             var source = decode(JpegEncoder.encode(smooth(96, 64, 4), JpegEncoderOptions.ofQuality(90)));
             var reencoded = decode(JpegEncoder.encode(source, JpegEncoderOptions.ofQuality(100)));
             assertEquals(ChromaFormat.YUV420, reencoded.chromaFormat());
@@ -199,8 +197,7 @@ class JpegEncoderTest {
         @ParameterizedTest
         @EnumSource(ChromaFormat.class)
         @DisplayName("resamples any layout to any other")
-        void anyLayout(ChromaFormat source) throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void anyLayout(ChromaFormat source) throws IOException, MediaException, InterruptedException {
             var picture = decode(JpegEncoder.encode(smooth(96, 64, 5), JpegEncoderOptions.builder().quality(95)
                     .chromaFormat(source).build()));
             var reference = decode(JpegEncoder.encode(smooth(96, 64, 5), JpegEncoderOptions.builder().quality(95)
@@ -230,8 +227,7 @@ class JpegEncoderTest {
 
         @Test
         @DisplayName("expands limited-range BT.601 to full range")
-        void limitedRange() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void limitedRange() throws IOException, MediaException, InterruptedException {
             var width = 32;
             var height = 16;
             var limited = YuvPicture.allocate(width, height, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
@@ -245,8 +241,7 @@ class JpegEncoderTest {
 
         @Test
         @DisplayName("converts BT.709 limited-range pictures through RGB")
-        void bt709() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void bt709() throws IOException, MediaException, InterruptedException {
             var rgb = smooth(64, 48, 6);
             var picture = YuvPicture.allocate(64, 48, ChromaFormat.YUV444, false, ColorInfo.BT709_LIMITED);
             for (var i = 0; i < 64 * 48; i++) {
@@ -271,8 +266,7 @@ class JpegEncoderTest {
         @EnumSource(value = MatrixCoefficients.class, names = {"BT2020_CL", "SMPTE2085", "CHROMA_DERIVED_NCL",
                 "CHROMA_DERIVED_CL", "ICTCP", "IPT_C2", "YCGCO_RE", "YCGCO_RO"})
         @DisplayName("codes a picture in a per-pixel matrix as its RGBA conversion, at its full depth")
-        void perPixelMatrix(MatrixCoefficients matrix) throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void perPixelMatrix(MatrixCoefficients matrix) throws IOException, MediaException, InterruptedException {
             var color = new ColorInfo(matrix, ColorRange.LIMITED, com.github.auties00.smalt.image.ColorPrimaries.BT2020,
                     com.github.auties00.smalt.image.TransferCharacteristics.PQ);
             var rgb = smooth(40, 24, 8);
@@ -302,8 +296,7 @@ class JpegEncoderTest {
 
         @Test
         @DisplayName("codes the planes the decoder hands out, whose strides exceed the width")
-        void paddedPlanes() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void paddedPlanes() throws IOException, MediaException, InterruptedException {
             var decoded = decode(JpegEncoder.encode(smooth(45, 29, 7), JpegEncoderOptions.ofQuality(90)));
             assertTrue(decoded.yStride() > decoded.width());
             var tight = JpegTestSupport.yuv(45, 29, ChromaFormat.YUV420, planar(decoded));

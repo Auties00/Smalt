@@ -157,7 +157,7 @@ final class VorbisSetup {
      * @throws MediaException.LimitExceeded if the stream exceeds the limits
      */
     static VorbisSetup parse(byte[] identification, byte[] comment, byte[] setup, AllocationBudget budget)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var reader = header(identification, 1, "identification");
         var version = reader.read(32);
         var channels = reader.read(8);
@@ -260,7 +260,7 @@ final class VorbisSetup {
      * @throws MediaException.Unsupported if the mapping type is reserved
      */
     private static Mapping readMapping(BitReader reader, int channels, int floors, int residues)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var type = reader.read(16);
         if (type != 0) {
             throw new MediaException.Unsupported.Feature("vorbis mapping type " + type, "Vorbis mapping type " + type + " is reserved");

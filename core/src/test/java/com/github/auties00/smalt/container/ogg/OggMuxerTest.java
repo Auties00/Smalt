@@ -130,8 +130,7 @@ class OggMuxerTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 2, 6})
         @DisplayName("produces a file ffmpeg decodes to exactly the same PCM as the original")
-        void identicalPcm(int channels) throws IOException, MediaException, MediaException.Malformed,
-                InterruptedException {
+        void identicalPcm(int channels) throws IOException, MediaException, InterruptedException {
             var options = new ArrayList<>(List.of("-c:a", "libopus"));
             if (channels > 2) {
                 options.addAll(List.of("-mapping_family", "1"));
@@ -161,7 +160,7 @@ class OggMuxerTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 2, 6})
         @DisplayName("remuxes ffmpeg's Ogg Vorbis to the same PCM, packets and length")
-        void vorbis(int channels) throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void vorbis(int channels) throws IOException, MediaException, InterruptedException {
             var source = Fixtures.tone("ogg", 523, 44100, channels, 2.345, List.of("-c:a", "libvorbis"));
             var original = demux(Fixtures.read(source));
             assertEquals(Codec.VORBIS, original.track().codec());
@@ -184,7 +183,7 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("writes a voice-note layout: 16 kHz mono, 40 packets per page")
-        void voiceNote() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void voiceNote() throws IOException, MediaException, InterruptedException {
             var source = Fixtures.tone("opus", 440, 16000, 1, 4.1, List.of("-c:a", "libopus", "-b:a", "24k", "-application", "voip"));
             var original = demux(Fixtures.read(source));
             var options = OggMuxerOptions.builder().vendor("voice-note").comments(Map.of()).maxPacketsPerPage(40).maxPageDurationMicros(10_000_000).serial(0x1234).build();
@@ -279,7 +278,7 @@ class OggMuxerTest {
         @ParameterizedTest(name = "{0} bytes")
         @ValueSource(ints = {1, 254, 255, 256, 510, 765, 65024, 65025, 65026, 70000, 130050})
         @DisplayName("laces packets of every size, including multiples of 255 and packets spanning pages")
-        void lacing(int size) throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void lacing(int size) throws IOException, MediaException, InterruptedException {
             var packets = List.of(packet(0, 100, 0), packet(0, size, 960), packet(0, 77, 1920));
             var bytes = mux(OggMuxerOptions.defaults(), track(0, -1), packets);
             var pages = pages(bytes);
@@ -340,7 +339,7 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("interleaves grouped streams with consecutive serial numbers")
-        void grouped() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void grouped() throws IOException, MediaException, InterruptedException {
             var bytes = new ByteArrayOutputStream();
             try (var muxer = new OggMuxer(MediaSink.of(bytes), OggMuxerOptions.builder().vendor("v").comments(Map.of())
                     .maxPacketsPerPage(10).maxPageDurationMicros(10_000_000).serial(500).build())) {
@@ -373,7 +372,7 @@ class OggMuxerTest {
 
         @Test
         @DisplayName("writes a valid empty stream when no packet arrives")
-        void empty() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void empty() throws IOException, MediaException, InterruptedException {
             var bytes = mux(OggMuxerOptions.defaults(), track(0, -1), List.of());
             var pages = pages(bytes);
             assertEquals(3, pages.size());

@@ -45,9 +45,7 @@ public final class NalUnits {
          * @throws MediaException.Unsupported if the data uses a feature that is not supported
          * @throws MediaException.LimitExceeded if the data exceeds the limits
          */
-        void unit(byte[] data, int offset, int length)
-                throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
-                       MediaException.Unsupported.Feature, MediaException;
+        void unit(byte[] data, int offset, int length) throws MediaException;
     }
 
     /**

@@ -126,8 +126,8 @@ class DolbyVisionContainerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("samples")
         @DisplayName("report the base codec, the configuration and one RPU per packet, and probe the configuration")
-        void read(String name, DolbyVision expected, int rpuProfile) throws IOException, MediaException.Malformed,
-                MediaException, InterruptedException {
+        void read(String name, DolbyVision expected, int rpuProfile) throws IOException, MediaException,
+                InterruptedException {
             var data = sample(name);
             var demuxed = MuxSupport.demux(data);
             var track = video(demuxed);

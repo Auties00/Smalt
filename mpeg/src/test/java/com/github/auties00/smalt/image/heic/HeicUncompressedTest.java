@@ -81,7 +81,7 @@ class HeicUncompressedTest {
     class Stills {
         @Test
         @DisplayName("an RGB item decodes to identity-matrix 4:4:4 planes holding its samples")
-        void rgb() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void rgb() throws IOException, MediaException, InterruptedException {
             var random = new Random(1);
             var data = new byte[24 * 10 * 3];
             random.nextBytes(data);
@@ -119,7 +119,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("a 10-bit 4:2:0 item keeps its depth, and reduces to the 8-bit decode")
-        void deep() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void deep() throws IOException, MediaException, InterruptedException {
             var random = new Random(3);
             var width = 12;
             var height = 6;

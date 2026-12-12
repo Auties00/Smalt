@@ -996,7 +996,7 @@ public final class MatroskaMuxer implements Muxer {
      * @throws MediaException.Unsupported if the packet changes the configuration of a track whose
      * codec cannot carry it in band
      */
-    private Packet inBand(TrackState state, Packet packet) throws MediaException.Unsupported, MediaException.Malformed {
+    private Packet inBand(TrackState state, Packet packet) throws MediaException.Malformed, MediaException.Unsupported {
         var codec = state.track.codec();
         var newConfig = ConfigChanges.changed(packet, state.latestConfig);
         if (newConfig != null) {

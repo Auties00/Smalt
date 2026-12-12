@@ -172,8 +172,8 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     SelfDelimitedOpusDemuxer(MediaSource source, long dataStart, long dataEnd, int channels, long inputRate,
-                             byte[] extra, MediaLimits limits) throws IOException, MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+                             byte[] extra, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         this.dataStart = dataStart;
         this.dataEnd = dataEnd < 0 ? Long.MAX_VALUE : dataEnd;

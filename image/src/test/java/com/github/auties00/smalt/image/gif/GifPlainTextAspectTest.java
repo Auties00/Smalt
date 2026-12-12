@@ -146,7 +146,7 @@ class GifPlainTextAspectTest {
 
         @Test
         @DisplayName("the encoder stores the density's aspect ratio, which the decoder and exiftool read back")
-        void encoded() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void encoded() throws IOException, MediaException, InterruptedException {
             var picture = RgbaPicture.allocate(6, 3, false);
             var wide = GifEncoder.encode(picture, GifEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(150, 300)).build());

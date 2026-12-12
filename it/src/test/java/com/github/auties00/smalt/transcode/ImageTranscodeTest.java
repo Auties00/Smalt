@@ -94,7 +94,7 @@ class ImageTranscodeTest {
     @CsvSource({"TIFF, tif", "ICO, ico"})
     @DisplayName("keeps transparency for every other output format that stores it")
     void keepsAlpha(ImageFormat format, String extension, @TempDir Path directory) throws IOException, MediaException,
-            MediaException.Unsupported, InterruptedException {
+            InterruptedException {
         var output = directory.resolve("out." + extension);
         transcode(transparent(), output, ImageTranscodeOptions.of(format).toBuilder().maxLongEdge(150).build());
         try (var source = MediaSource.of(output)) {
@@ -326,8 +326,7 @@ class ImageTranscodeTest {
 
     @Test
     @DisplayName("keeps the right frames when it drops frames of an animation at its full size")
-    void animatedBudgetKeptFrames() throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    void animatedBudgetKeptFrames() throws IOException, MediaException, InterruptedException {
         // 16x12 is already the smallest size the budget shrinks to, so the frames are dropped at full
         // size, where the kept frame is the reader's own picture until the next kept one is read
         var input = Fixtures.read(Fixtures.ffmpeg("gif", List.of("-f", "lavfi", "-i",

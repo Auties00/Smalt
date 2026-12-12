@@ -284,7 +284,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("writes IPTC data, keeping the other Photoshop resources, with a fresh digest")
-        void iptc() throws IOException, MediaException, MediaException.CapacityExceeded, InterruptedException {
+        void iptc() throws IOException, MediaException, InterruptedException {
             var image = MetadataSupport.exiftoolWrite("iptc.jpg", MetadataSupport.jpeg(), List.of("-IPTC:City=Milano",
                     "-IPTC:Keywords=church"));
             var resolution = new PhotoshopResources.Resource("8BIM", 0x03ED, new byte[0], new byte[16]);
@@ -482,7 +482,7 @@ class ImageMetadataTest {
         }
 
         static byte[] primaryItem(byte[] heif) throws IOException, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+                MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
                 InterruptedException {
             var source = MediaSource.of(heif);
             var file = com.github.auties00.smalt.internal.heif.HeifFile.parse(source, com.github.auties00.smalt.MediaLimits.DEFAULT);
@@ -537,8 +537,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("an ICC profile with a missing or repeated chunk is absent, as the decoder reads it")
-        void incompleteProfile() throws IOException, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void incompleteProfile() throws IOException, MediaException, InterruptedException {
             var plain = com.github.auties00.smalt.image.jpeg.JpegEncoder.encode(
                     com.github.auties00.smalt.image.RgbaPicture.allocate(8, 8, false));
             var profile = ColorProfile.srgb().toByteArray();
@@ -558,8 +557,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "pad byte {0}")
         @org.junit.jupiter.params.provider.ValueSource(ints = {0x00, 0xFF})
         @DisplayName("every JPEG reader takes the EXIF identifier with either pad byte")
-        void exifIdentifier(int pad) throws IOException, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void exifIdentifier(int pad) throws IOException, MediaException, InterruptedException {
             var plain = com.github.auties00.smalt.image.jpeg.JpegEncoder.encode(
                     com.github.auties00.smalt.image.RgbaPicture.allocate(8, 8, false));
             var tiff = com.github.auties00.smalt.image.exif.ExifWriter.write(new ExifData(Map.of(ExifData.ORIENTATION,
@@ -589,8 +587,7 @@ class ImageMetadataTest {
 
         @Test
         @DisplayName("Extended XMP is merged only when its chunks cover the whole packet")
-        void extendedXmpCoverage() throws IOException, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void extendedXmpCoverage() throws IOException, MediaException, InterruptedException {
             var plain = com.github.auties00.smalt.image.jpeg.JpegEncoder.encode(
                     com.github.auties00.smalt.image.RgbaPicture.allocate(8, 8, false));
             var guid = "0123456789ABCDEF0123456789ABCDEF";

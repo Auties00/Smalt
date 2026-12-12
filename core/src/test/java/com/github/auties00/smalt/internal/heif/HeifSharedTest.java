@@ -183,8 +183,8 @@ class HeifSharedTest {
 
         @Test
         @DisplayName("reads grids, refusing oversized payloads, and lists the usable alpha auxiliaries in order")
-        void gridAndAlpha() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void gridAndAlpha() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var builder = new HeifBuilder();
             var tile = builder.item("av01", new byte[4], plain(ispe(8, 8)));
             var grid = builder.item("grid", HeifBuilder.grid(1, 1, 8, 8), plain(ispe(8, 8)));

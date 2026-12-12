@@ -96,8 +96,7 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("writes the bytes of the registry's animation writer, 100 ms per frame without metadata")
-    void sameBytes() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, MediaException, InterruptedException {
+    void sameBytes() throws IOException, MediaException, InterruptedException {
         var frames = frames(true);
         var images = frames.stream().map(frame -> new IIOImage(frame, null, null)).toList();
         assertTrue(webpWriter().canWriteSequence());
@@ -115,8 +114,7 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("keeps the delays and loop count of a WebP animation read through ImageIO")
-    void smaltMetadata() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, MediaException, InterruptedException {
+    void smaltMetadata() throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = Images.openAnimationWriter(ImageFormat.WEBP, 48, 32,
                 ImageEncoderOptions.lossless().toBuilder().loopCount(3).build(), sink)) {
@@ -143,7 +141,7 @@ class ImageIoSequenceTest {
 
     @Test
     @DisplayName("takes the delays and loop count of the JDK GIF reader's metadata")
-    void gifMetadata() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void gifMetadata() throws IOException, MediaException, InterruptedException {
         var gifWriter = ImageIO.getImageWritersByFormatName("gif").next();
         var gif = new ByteArrayOutputStream();
         try (var output = ImageIO.createImageOutputStream(gif)) {

@@ -130,8 +130,8 @@ class TrueTypeFontTest {
     class Outlines {
         @Test
         @DisplayName("reads simple glyphs and resolves composites by offsets, scales and matched points")
-        void composites() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void composites() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var font = font();
             var square = font.outline(2);
             assertArrayEquals(new double[]{0, 0, 1000, 1000}, square.xs());
@@ -150,8 +150,8 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("covers an aligned square exactly, and its edge pixels by the covered fraction")
-        void squareCoverage() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void squareCoverage() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var outline = font().outline(2);
             var raster = new Rasterizer(12, 12);
             outline.flatten(0.01, 0, 1, 11, 0.05, raster);
@@ -172,8 +172,8 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("covers the areas of a triangle, a disc made of off-curve points only and a ring")
-        void areas() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void areas() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var font = font();
             assertEquals(0.5 * 50 * 50, area(font.outline(3), 0.05, 60, 2, 55), 0.5 * 50 * 50 * 0.01);
             // eight quadratic arcs through the octagon of radius 400 / cos(22.5 degrees) enclose about pi r^2
@@ -188,8 +188,8 @@ class TrueTypeFontTest {
 
         @Test
         @DisplayName("slants an outline by the shear")
-        void shear() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported.Feature {
+        void shear() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded {
             var outline = font().outline(2);
             var upright = new Rasterizer(40, 24);
             outline.flatten(0.02, 0, 2, 22, 0.05, upright);

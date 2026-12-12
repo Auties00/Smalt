@@ -168,8 +168,7 @@ public class ColdStartBenchmark {
     }
 
     // The lib's image send path: the main image and its thumbnail.
-    private static int jpegSend(byte[] jpeg) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    private static int jpegSend(byte[] jpeg) throws IOException, MediaException, InterruptedException {
         var info = JpegDecoder.probe(MediaSource.of(jpeg));
         var hint = ImageDecoderOptions.builder().minSize(1200, 1200 * info.height() / info.width()).build();
         var decoded = JpegDecoder.decode(MediaSource.of(jpeg), hint).picture();

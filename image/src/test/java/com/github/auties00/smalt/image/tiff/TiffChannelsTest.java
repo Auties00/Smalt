@@ -150,8 +150,7 @@ class TiffChannelsTest {
         @ParameterizedTest(name = "{1}")
         @MethodSource("com.github.auties00.smalt.image.tiff.TiffChannelsTest#encoderOptions")
         @DisplayName("keep every layout and sample type exactly")
-        void layouts(TiffEncoderOptions options, String name) throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void layouts(TiffEncoderOptions options, String name) throws IOException, MediaException, InterruptedException {
             var random = new SplittableRandom(name.hashCode());
             var layouts = new ArrayList<>(List.of(PixelLayout.CMYK, PixelLayout.CMYKA, INKS, RGB_EXTRAS,
                     PixelLayout.GRAY, PixelLayout.RGB, PixelLayout.GRAY_ALPHA));
@@ -177,8 +176,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("write extra channels without a TIFF meaning as unspecified samples, keeping their values")
-        void unspecifiedExtras() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void unspecifiedExtras() throws IOException, MediaException, InterruptedException {
             var random = new SplittableRandom(4);
             var depth = PixelLayout.RGB.withChannel(Channel.of(ChannelType.DEPTH))
                     .withChannel(Channel.ofSpot("Gold"));
@@ -216,8 +214,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("convert the samples first with an explicit depth")
-        void depths() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void depths() throws IOException, MediaException, InterruptedException {
             var picture = random(new SplittableRandom(2), 32, 9, 9, PixelLayout.CMYK);
             var eight = decode(TiffEncoder.encode(picture, TiffEncoderOptions.builder()
                     .depth(TiffEncoderOptions.Depth.EIGHT).build()), KEEP_WIDE).picture();
@@ -231,7 +228,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("keep a multi-page file of mixed channel pictures")
-        void pages() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void pages() throws IOException, MediaException, InterruptedException {
             var random = new SplittableRandom(3);
             var pictures = List.of(random(random, 8, 5, 5, PixelLayout.CMYK), random(random, 32, 6, 3, PixelLayout.RGB),
                     random(random, 16, 2, 7, INKS));
@@ -250,8 +247,7 @@ class TiffChannelsTest {
         @ParameterizedTest(name = "{0}-bit")
         @ValueSource(ints = {1, 2, 4, 8, 12, 16, 32})
         @DisplayName("decode CMYK samples scaled as the class documents, contiguous and planar")
-        void cmyk(int bits) throws IOException, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void cmyk(int bits) throws IOException, MediaException, InterruptedException {
             var max = (1L << bits) - 1;
             var values = TiffFiles.pattern(13, 7, 4, max, 40 + bits);
             for (var planar : new boolean[]{false, true}) {
@@ -277,8 +273,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("decode associated-alpha CMYK by dividing the inks first, as the channel conversion does")
-        void premultipliedCmyk() throws IOException, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void premultipliedCmyk() throws IOException, MediaException, InterruptedException {
             var values = TiffFiles.pattern(11, 6, 5, 255, 50);
             for (var i = 0; i < 11 * 6; i++) {
                 for (var c = 0; c < 4; c++) {
@@ -326,8 +321,7 @@ class TiffChannelsTest {
         @ParameterizedTest(name = "{0}-bit")
         @ValueSource(ints = {16, 32, 64})
         @DisplayName("decode floating-point gray and RGB samples unscaled, and convert them like the default decode")
-        void floats(int bits) throws IOException, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void floats(int bits) throws IOException, MediaException, InterruptedException {
             for (var samples : new int[]{1, 3, 4}) {
                 var random = new SplittableRandom(bits * 10 + samples);
                 var reals = new double[13 * 5 * samples];
@@ -383,8 +377,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("keep extra samples of gray and RGB pages, and decode other pages as usual")
-        void extraSamples() throws IOException, MediaException.Unsupported, MediaException,
-                MediaException.CapacityExceeded, InterruptedException {
+        void extraSamples() throws IOException, MediaException, InterruptedException {
             var values = TiffFiles.pattern(8, 4, 5, 65535, 80);
             var file = TiffFiles.of(8, 4, 5, 16).extra(2, 0).data(TiffFiles.pack(values, 8, 4, 5, 16, true)).bytes();
             var picture = (ChannelPicture) decode(file, KEEP_WIDE).picture();
@@ -426,8 +419,7 @@ class TiffChannelsTest {
         @ValueSource(strings = {"-c none", "-c lzw", "-c zip -p separate", "-c packbits -t -w 16 -l 16", "-c lzw -B",
                 "-c zip:p9 -t -w 32 -l 16"})
         @DisplayName("tiffcp rewrites the encoder's channel pages into files that decode to the same samples")
-        void tiffcp(String arguments) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void tiffcp(String arguments) throws IOException, MediaException, InterruptedException {
             LibTiff.assume("tiffcp");
             var random = new SplittableRandom(arguments.hashCode());
             var layouts = new ArrayList<>(List.of(PixelLayout.CMYK, PixelLayout.CMYKA, INKS, RGB_EXTRAS));
@@ -533,8 +525,7 @@ class TiffChannelsTest {
 
     @Test
     @DisplayName("16-bit separated pages of the libtiff test images convert to exactly the default output")
-    void flowerSeparated() throws IOException, MediaException.Unsupported, MediaException,
-            MediaException.CapacityExceeded, InterruptedException {
+    void flowerSeparated() throws IOException, MediaException, InterruptedException {
         var pics = LibTiff.pics();
         for (var name : List.of("flower-separated-contig-16.tif", "flower-separated-planar-16.tif",
                 "flower-separated-contig-08.tif", "flower-separated-planar-08.tif")) {

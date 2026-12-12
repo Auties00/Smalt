@@ -54,7 +54,7 @@ class PictureConversionTest {
     class Convert {
         @Test
         @DisplayName("converts packed RGBA like the raw transform and keeps alpha")
-        void rgba() throws MediaException, MediaException.Unsupported {
+        void rgba() throws MediaException {
             var picture = randomRgba(97, 61, true, 1);
             var transform = ColorTransform.create(ColorProfile.displayP3(), ColorProfile.srgb());
             var converted = (RgbaPicture) ImageOps.convertColor(picture, transform);
@@ -66,7 +66,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("converts planar pictures through their RGBA form")
-        void yuv() throws MediaException, MediaException.Unsupported {
+        void yuv() throws MediaException {
             var picture = randomYuv(64, 48, ColorInfo.JPEG, 2);
             var direct = (RgbaPicture) ImageOps.convertColor(picture, ColorProfile.adobeRgb(), ColorProfile.srgb());
             var viaRgba = (RgbaPicture) ImageOps.convertColor(ImageOps.toRgba(picture), ColorProfile.adobeRgb(),
@@ -76,7 +76,7 @@ class PictureConversionTest {
 
         @Test
         @DisplayName("keeps 16-bit pictures at 16 bits and agrees with 8 bits")
-        void sixteen() throws MediaException.CapacityExceeded, MediaException {
+        void sixteen() throws MediaException {
             var picture = randomRgba(40, 30, false, 3);
             var wide = ImageOps.toSixteenBit(picture);
             var converted = ImageOps.convertColor(wide, ColorProfile.proPhotoRgb(), ColorProfile.srgb());
@@ -117,7 +117,7 @@ class PictureConversionTest {
     class ToSrgb {
         @Test
         @DisplayName("leaves BT.709 and JPEG pictures as toRgba converts them")
-        void identity() throws MediaException.Unsupported, MediaException {
+        void identity() throws MediaException {
             for (var color : new ColorInfo[]{ColorInfo.BT709_LIMITED, ColorInfo.JPEG}) {
                 var picture = randomYuv(33, 21, color, 6);
                 assertArrayEquals(ImageOps.toRgba(picture).pixels(), ImageOps.toSrgb(picture).pixels());

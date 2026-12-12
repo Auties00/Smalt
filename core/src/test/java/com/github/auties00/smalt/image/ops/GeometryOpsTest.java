@@ -42,8 +42,8 @@ class GeometryOpsTest {
         @ParameterizedTest(name = "{0} degrees")
         @ValueSource(ints = {90, 180, 270, -90, 450})
         @DisplayName("by right angles equals the matching orientation, for every interpolation")
-        void rightAngles(int degrees) throws MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException.LimitExceeded {
+        void rightAngles(int degrees) throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = rgb(37, 21);
             var orientation = switch (Math.floorMod(degrees, 360)) {
                 case 90 -> Orientation.ROTATE_90;
@@ -67,8 +67,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("keeps the representation of a Y'CbCr picture on right angles")
-        void yuvRightAngle() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void yuvRightAngle() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var yuv = ImageOps.toYuv(rgb(16, 10), ChromaFormat.YUV420, ColorInfo.JPEG);
             assertInstanceOf(YuvPicture.class, ImageOps.rotate(yuv, 90));
             assertInstanceOf(RgbaPicture.class, ImageOps.rotate(yuv, 30));
@@ -156,8 +156,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("keeps 16-bit depth and agrees with the 8-bit rotation")
-        void sixteenBit() throws MediaException.CapacityExceeded, MediaException.Unsupported,
-                MediaException.LimitExceeded {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.smoothRgba(30, 24, false);
             var deep = ImageOps.rotate(ImageOps.toSixteenBit(picture), 33, Interpolation.BICUBIC, RotationCanvas.EXPAND, 0x80FF0000);
             var shallow = (RgbaPicture) ImageOps.rotate(picture, 33, Interpolation.BICUBIC, RotationCanvas.EXPAND, 0x80FF0000);
@@ -217,7 +217,7 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("a mirror scaling equals the horizontal flip")
-        void mirror() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+        void mirror() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var picture = rgb(15, 9);
             var mirrored = ImageOps.affine(picture, AffineTransform.scaling(-1, 1).then(AffineTransform.translation(15, 0)),
                     15, 9, Interpolation.BICUBIC, 0);
@@ -289,8 +289,8 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("works on 16-bit pictures")
-        void sixteenBit() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void sixteenBit() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var deep = ImageOps.toSixteenBit((RgbaPicture) ImageOps.extend(rgb(5, 5), 1, 1, 1, 1, ExtendMode.BACKGROUND, 0xFFFFFFFF));
             assertEquals(new Region(1, 1, 5, 5), ImageOps.trimBounds(deep, 0).orElseThrow());
             assertInstanceOf(Rgba16Picture.class, ImageOps.trim(deep, 0));
@@ -325,7 +325,7 @@ class GeometryOpsTest {
 
         @Test
         @DisplayName("crops without converting and pads with the background")
-        void canvas() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded {
+        void canvas() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             var yuv = ImageOps.toYuv(rgb(20, 20), ChromaFormat.YUV420, ColorInfo.JPEG);
             var cropped = ImageOps.resizeCanvas(yuv, 10, 8, Anchor.BOTTOM_RIGHT, 0);
             assertInstanceOf(YuvPicture.class, cropped);

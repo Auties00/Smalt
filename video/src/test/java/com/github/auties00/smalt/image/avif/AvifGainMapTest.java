@@ -226,8 +226,7 @@ class AvifGainMapTest {
         @ParameterizedTest(name = "multichannel {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("writes a tmap item that reads back")
-        void roundTrip(boolean multichannel) throws IOException, MediaException.Unsupported, MediaException.Malformed,
-                MediaException, InterruptedException {
+        void roundTrip(boolean multichannel) throws IOException, MediaException, InterruptedException {
             var base = sdr(80, 48);
             var gainMap = computed(base, multichannel);
             var file = AvifEncoder.encode(base, gainMap, AvifEncoderOptions.lossless(),
@@ -266,8 +265,7 @@ class AvifGainMapTest {
 
         @Test
         @DisplayName("puts the orientation on the inputs of the tmap item, never on the tmap item itself")
-        void orientation() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
-                InterruptedException {
+        void orientation() throws IOException, MediaException, InterruptedException {
             var base = sdr(48, 32);
             var gainMap = computed(base, false);
             var file = AvifEncoder.encode(base, gainMap, AvifEncoderOptions.builder()
@@ -293,7 +291,7 @@ class AvifGainMapTest {
 
         @Test
         @DisplayName("codes a lossless gain map exactly")
-        void lossless() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void lossless() throws IOException, MediaException, InterruptedException {
             var base = sdr(40, 24);
             var gainMap = computed(base, false);
             var file = AvifEncoder.encode(base, gainMap, AvifEncoderOptions.defaults(),
@@ -308,7 +306,7 @@ class AvifGainMapTest {
 
         @Test
         @DisplayName("writes a gain map metadata that reads back the same")
-        void metadata() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void metadata() throws IOException, MediaException, InterruptedException {
             var base = sdr(16, 16);
             var gainMap = computed(base, true);
             var file = AvifEncoder.encode(base, gainMap);
@@ -320,8 +318,7 @@ class AvifGainMapTest {
         @ParameterizedTest(name = "HDR base {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("reads the drafts' backward direction flag in a tmap item with an HDR base, ignoring it otherwise")
-        void backwardFlag(boolean hdrBase) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void backwardFlag(boolean hdrBase) throws IOException, MediaException, InterruptedException {
             var base = sdr(24, 16);
             var source = computed(base, false);
             var computed = source.metadata();
@@ -355,8 +352,7 @@ class AvifGainMapTest {
 
     @Test
     @DisplayName("never fails with an unchecked exception on damaged files")
-    void damaged() throws IOException, MediaException.Unsupported, MediaException, MediaException.LimitExceeded,
-            InterruptedException {
+    void damaged() throws IOException, MediaException, InterruptedException {
         var file = AvifEncoder.encode(sdr(16, 16), computed(sdr(16, 16), false));
         var random = new Random(3);
         for (var i = 0; i < 300; i++) {

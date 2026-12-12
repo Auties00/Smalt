@@ -99,7 +99,7 @@ class ImageIoDeepDifferentialTest {
 
     @Test
     @DisplayName("the 8-bit types of a 16-bit image give the decoder's default 8-bit pixels")
-    void eightBit() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void eightBit() throws IOException, MediaException, InterruptedException {
         var file = Fixtures.read(Fixtures.testImage("png", 40, 30, List.of("-pix_fmt", "rgba64be")));
         var reader = smaltReader();
         try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(file))) {

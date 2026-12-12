@@ -33,8 +33,8 @@ final class SyntheticAvif {
          *
          * @param avif the file
          */
-        static Coded of(byte[] avif) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException.Unsupported, InterruptedException {
+        static Coded of(byte[] avif) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, InterruptedException {
             var source = MediaSource.of(avif);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             var primary = file.primaryItem();

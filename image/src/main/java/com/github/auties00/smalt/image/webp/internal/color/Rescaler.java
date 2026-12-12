@@ -209,7 +209,7 @@ public final class Rescaler {
      * @throws MediaException.LimitExceeded if the output exceeds the limits
      */
     public static byte[] lossy(YuvPicture picture, int width, int height, MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (picture.chromaFormat() != ChromaFormat.YUV420) {
             throw new MediaException.Unsupported.Feature("webp " + picture.chromaFormat(),
                     "WebP lossy pictures are 4:2:0");

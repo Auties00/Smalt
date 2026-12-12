@@ -43,8 +43,7 @@ public class TiffBenchmark {
     private TiffEncoderOptions options;
 
     @Setup(Level.Trial)
-    public void setup() throws IOException, MediaException, MediaException.CapacityExceeded, MediaException.Unsupported,
-            InterruptedException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         var png = Files.readAllBytes(RasterBenchmarkInputs.png("rgb-noise"));
         var full = PngDecoder.decode(MediaSource.of(png), ImageDecoderOptions.defaults()).picture();
         picture = (RgbaPicture) ImageOps.crop(full, 0, 0, 2048, 1536);

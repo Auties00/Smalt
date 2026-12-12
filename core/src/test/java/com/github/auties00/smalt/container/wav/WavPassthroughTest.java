@@ -66,8 +66,7 @@ class WavPassthroughTest {
         return out.toByteArray();
     }
 
-    private static byte[] remux(byte[] file) throws IOException, MediaException, MediaException.Malformed,
-            InterruptedException {
+    private static byte[] remux(byte[] file) throws IOException, MediaException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var sink = MediaSink.memory();
             try (var muxer = new WavMuxer(sink)) {

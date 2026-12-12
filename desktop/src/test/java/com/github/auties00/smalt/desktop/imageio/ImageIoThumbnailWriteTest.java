@@ -58,7 +58,7 @@ class ImageIoThumbnailWriteTest {
      * is close to the written thumbnail.
      */
     private static void assertClose(BufferedImage expected, BufferedImage actual) throws IOException, MediaException,
-            MediaException.Unsupported, InterruptedException {
+            InterruptedException {
         var decoded = BufferedImages.toBufferedImage(Images.decode(MediaSource.of(embedded(expected))).picture());
         assertEquals(expected.getWidth(), actual.getWidth());
         assertEquals(expected.getHeight(), actual.getHeight());
@@ -94,8 +94,7 @@ class ImageIoThumbnailWriteTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"webp", "apng", "jxl", "avif", "heic"})
     @DisplayName("the first thumbnail is written into the EXIF block and read back by Smalt and exiftool")
-    void written(String name, @TempDir Path directory) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    void written(String name, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
         var writer = ImageIO.getImageWritersByFormatName(name).next();
         assertEquals(1, writer.getNumThumbnailsSupported(null, null, null, null));
         writer.dispose();

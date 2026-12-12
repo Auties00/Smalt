@@ -386,8 +386,7 @@ class PackagerPeriodsTest {
 
     @Test
     @DisplayName("adds events as a live presentation goes, in the manifest and in band")
-    void liveEvents() throws IOException, MediaException.Malformed, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    void liveEvents() throws IOException, MediaException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 6);
         var video = Presentations.source(input, TrackKind.VIDEO);
         for (var delivery : PackagingOptions.EventDelivery.values()) {

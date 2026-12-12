@@ -224,7 +224,7 @@ public final class JpegWriter {
     private JpegWriter(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, int restartInterval,
                        List<byte[]> metadataSegments, byte[] iccProfile, byte[] app0, boolean quantTables,
                        boolean huffmanTables, int threads)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         this.width = picture.width();
         this.height = picture.height();
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
@@ -309,7 +309,7 @@ public final class JpegWriter {
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     public static byte[] encode(Picture picture, int quality, ChromaFormat format, boolean optimize, int restartInterval,
-                                byte[] iccProfile) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+                                byte[] iccProfile) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encode(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, optimize, restartInterval, iccProfile,
                 JFIF);
@@ -334,8 +334,8 @@ public final class JpegWriter {
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
-                         int restartInterval, byte[] iccProfile, byte[] app0) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+                         int restartInterval, byte[] iccProfile, byte[] app0) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return encode(picture, lumaTable, chromaTable, format, optimize, restartInterval, List.of(), iccProfile, app0);
     }
 
@@ -359,7 +359,7 @@ public final class JpegWriter {
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
                          int restartInterval, List<byte[]> metadataSegments, byte[] iccProfile, byte[] app0)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return new JpegWriter(picture, lumaTable, chromaTable, format, restartInterval, metadataSegments, iccProfile,
                 app0, true, true, 0).encode(optimize);
     }
@@ -386,7 +386,7 @@ public final class JpegWriter {
      */
     public static byte[] encodeMotion(Picture picture, int quality, ChromaFormat format, boolean optimize,
                                       int restartInterval, byte[] app0, boolean huffmanTables, int threads)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return new JpegWriter(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, restartInterval, List.of(),
                 null, app0 == null ? JFIF : app0, true, huffmanTables, threads).encode(optimize);
@@ -407,8 +407,8 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      */
     public static byte[] encodeAbbreviated(Picture picture, int quality, ChromaFormat format, boolean optimize,
-                                           int restartInterval) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+                                           int restartInterval) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         return new JpegWriter(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, restartInterval, List.of(), null, null,
                 false, optimize, 0).encode(optimize);

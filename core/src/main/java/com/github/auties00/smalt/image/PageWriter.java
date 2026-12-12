@@ -41,8 +41,8 @@ public interface PageWriter extends AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void write(Picture picture)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   MediaException.LimitExceeded, InterruptedException;
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Adds a decoded page, with the metadata the format can carry: its orientation, color profile,
@@ -61,8 +61,8 @@ public interface PageWriter extends AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     default void write(DecodedImage page)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   MediaException.LimitExceeded, InterruptedException {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         write(page.picture());
     }
 
@@ -82,8 +82,8 @@ public interface PageWriter extends AutoCloseable {
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void finish() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported,
-            MediaException.LimitExceeded, InterruptedException;
+    void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Releases the writer's resources; the sink is not closed, and an unfinished file is left

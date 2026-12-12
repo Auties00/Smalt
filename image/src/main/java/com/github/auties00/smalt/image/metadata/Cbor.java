@@ -90,7 +90,7 @@ final class Cbor {
      * @param depth the nesting depth, 1 for the outermost item
      * @return the value, or {@link #BREAK}
      */
-    private Object item(int depth) throws MediaException.LimitExceeded, MediaException.Malformed {
+    private Object item(int depth) throws MediaException.Malformed, MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth, "CBOR items");
         var initial = next();
         var major = initial >>> 5;

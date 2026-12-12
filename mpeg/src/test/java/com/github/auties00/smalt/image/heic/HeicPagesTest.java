@@ -54,8 +54,7 @@ class HeicPagesTest {
     /** An essential property no decoder implements, which makes an item undecodable. */
     private static final HeifBuilder.Property UNKNOWN = essential(HeifBuilder.box("zzzz", new byte[4]));
 
-    private static Planes direct(byte[] data, int item) throws IOException, MediaException.Malformed, MediaException,
-            InterruptedException {
+    private static Planes direct(byte[] data, int item) throws IOException, MediaException, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
         return Planes.of(StillDecoder.decode(source, file, file.item(item), MediaLimits.DEFAULT, false).picture());
@@ -456,8 +455,7 @@ class HeicPagesTest {
                 "multilayer005.heic; 20003 20004; ster 0 1"
         })
         @DisplayName("list the master images the descriptions give, each equal to its item decoded on its own")
-        void pages(String name, String items, String groups) throws IOException, MediaException.Malformed,
-                MediaException, InterruptedException {
+        void pages(String name, String items, String groups) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = HeicVectors.read(HeicVectors.nokia(name));
             var ids = Arrays.stream(items.split(" ")).mapToInt(Integer::parseInt).toArray();
@@ -485,8 +483,7 @@ class HeicPagesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"C031.heic", "C032.heic"})
         @DisplayName("an image sequence without a primary image is one page, the first frame decode returns")
-        void sequenceOnly(String name) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void sequenceOnly(String name) throws IOException, MediaException, InterruptedException {
             var data = HeicVectors.read(HeicVectors.nokia(name));
             try (var reader = HeicDecoder.openPages(MediaSource.of(data))) {
                 assertEquals(1, reader.pageCount());

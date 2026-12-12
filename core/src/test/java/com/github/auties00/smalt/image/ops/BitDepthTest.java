@@ -100,7 +100,7 @@ class BitDepthTest {
 
     @Test
     @DisplayName("widens packed 8-bit pictures losslessly")
-    void widensRgba() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    void widensRgba() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var picture = Pictures.randomRgba(new SplittableRandom(7), 19, 11, true);
         var wide = ImageOps.toSixteenBit(picture);
         assertEquals((picture.pixels()[0] & 0xFF) * 257, wide.pixels()[0] & 0xFFFF);
@@ -111,7 +111,7 @@ class BitDepthTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Orientation.class)
     @DisplayName("orients 16-bit pictures exactly like their 8-bit counterparts")
-    void orients(Orientation orientation) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    void orients(Orientation orientation) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var random = new SplittableRandom(orientation.ordinal());
         for (var format : ChromaFormat.values()) {
             var picture = Pictures.randomYuv(random, 21, 13, format, true, ColorInfo.BT709_LIMITED);
@@ -128,7 +128,7 @@ class BitDepthTest {
 
     @Test
     @DisplayName("crops 16-bit pictures exactly like their 8-bit counterparts")
-    void crops() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    void crops() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var random = new SplittableRandom(3);
         for (var format : ChromaFormat.values()) {
             var picture = Pictures.randomYuv(random, 21, 13, format, true, ColorInfo.BT709_LIMITED);
@@ -144,8 +144,8 @@ class BitDepthTest {
 
     @Test
     @DisplayName("converts, resizes and flattens 16-bit pictures at their depth, close to their 8-bit counterparts")
-    void keepsDepthForOtherOperations() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded {
+    void keepsDepthForOtherOperations() throws MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var random = new SplittableRandom(11);
         var picture = Pictures.randomYuv(random, 24, 16, ChromaFormat.YUV420, true, ColorInfo.BT601_LIMITED);
         var wide = ImageOps.toBitDepth(picture, 10);

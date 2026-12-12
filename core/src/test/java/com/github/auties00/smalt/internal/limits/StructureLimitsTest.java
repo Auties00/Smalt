@@ -171,8 +171,8 @@ class StructureLimitsTest {
 
         @Test
         @DisplayName("constructed from others bound the nesting")
-        void construction() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void construction() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var first = new int[1];
             var data = chain(20, 1, first);
             var file = HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);

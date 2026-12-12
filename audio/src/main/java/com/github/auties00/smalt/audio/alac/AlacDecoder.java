@@ -780,7 +780,7 @@ public final class AlacDecoder implements AudioDecoder {
      *
      * @param channelIndex the bitstream index of the pair's first channel
      */
-    private void decodePair(int channelIndex) throws MediaException.Unsupported.Feature, MediaException.Malformed {
+    private void decodePair(int channelIndex) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var bits = reader;
         var header = elementHeader();
         var count = elementSamples;

@@ -245,7 +245,7 @@ public final class HeifPictures {
      * @throws MediaException.Malformed if the picture is not planar
      */
     public static Picture resampleAlpha(Picture alpha, int width, int height)
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded {
         if (alpha.width() == width && alpha.height() == height) {
             return alpha;

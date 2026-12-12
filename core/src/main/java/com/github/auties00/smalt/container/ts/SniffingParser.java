@@ -39,8 +39,9 @@ final class SniffingParser extends ElementaryParser {
     }
 
     @Override
-    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature {
+    void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
         if (delegate == null) {
             if (pes.length() < 4) {
                 return;

@@ -141,7 +141,7 @@ class OrientationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("applying a transform then its inverse restores the picture")
-        void inverse(Orientation orientation) throws MediaException.CapacityExceeded, MediaException.Unsupported {
+        void inverse(Orientation orientation) throws MediaException.Unsupported, MediaException.CapacityExceeded {
             var random = new SplittableRandom(orientation.ordinal());
             for (var size : SIZES) {
                 var rgba = Pictures.randomRgba(random, size[0], size[1], false);

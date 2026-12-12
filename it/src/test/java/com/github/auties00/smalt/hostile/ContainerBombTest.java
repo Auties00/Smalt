@@ -347,8 +347,8 @@ class ContainerBombTest {
     }
 
     static byte[] mux(ContainerFormat format, List<Streams.Encoded> streams) throws IOException,
-            MediaException.Unsupported, MediaException.Malformed, MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(format, sink)) {
             for (var stream : streams) {

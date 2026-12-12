@@ -270,7 +270,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("floating-point pictures convert in floating point and keep their extra channels")
-    void pictures() throws IOException, MediaException, MediaException.Unsupported {
+    void pictures() throws IOException, MediaException {
         var picture = ChannelFloatPicture.allocate(4, 2, PixelLayout.RGBA);
         var pixels = picture.pixels();
         for (var i = 0; i < 8; i++) {
@@ -297,7 +297,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("premultiplied floating-point pictures convert their straight colors and multiply them again")
-    void premultipliedPictures() throws MediaException, MediaException.Unsupported {
+    void premultipliedPictures() throws MediaException {
         var layout = PixelLayout.RGB.withChannel(Channel.of(ChannelType.PREMULTIPLIED_ALPHA));
         var picture = ChannelFloatPicture.allocate(4, 1, layout);
         var pixels = picture.pixels();

@@ -138,8 +138,8 @@ class HeifUncompressedTest {
     }
 
     static HeifComponents decode(int width, int height, byte[] data, byte[]... properties) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
-            MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
         var all = new HeifBuilder.Property[properties.length + 1];
         all[0] = plain(HeifBuilder.ispe(width, height));
@@ -176,8 +176,8 @@ class HeifUncompressedTest {
     class Layouts {
         @Test
         @DisplayName("version 1 profiles: rgb3, rgba and abgr")
-        void profiles() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void profiles() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(1);
             var r = random(random, 15, 8);
             var g = random(random, 15, 8);
@@ -214,8 +214,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("planar 4:2:0 with padded rows")
-        void planar() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void planar() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(2);
             var y = random(random, 7 * 5, 8);
             var cb = random(random, 4 * 3, 8);
@@ -235,8 +235,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("row interleaving of 16-bit little-endian components")
-        void rows() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void rows() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(3);
             var r = random(random, 12, 16);
             var g = random(random, 12, 16);
@@ -260,8 +260,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("10-bit values aligned to two bytes, in either byte order")
-        void aligned() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void aligned() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(4);
             var values = random(random, 6 * 2, 10);
             for (var little : new boolean[]{false, true}) {
@@ -280,8 +280,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("values aligned to more than eight bytes, in either byte order")
-        void wideAlignment() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void wideAlignment() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(14);
             var values = random(random, 4 * 3, 12);
             for (var little : new boolean[]{false, true}) {
@@ -303,8 +303,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("1-bit monochrome packed most significant bit first, each row on a new byte")
-        void bilevel() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void bilevel() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(5);
             var values = random(random, 11 * 3, 1);
             var data = new byte[2 * 3];
@@ -319,8 +319,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("12-bit pixels packed bit after bit and padded to their pixel size")
-        void pixelSize() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void pixelSize() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(6);
             var y = random(random, 8, 12);
             var a = random(random, 8, 12);
@@ -340,8 +340,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("blocks in every combination of byte order, padding end and value order")
-        void blocks() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void blocks() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(7);
             var r = random(random, 6, 10);
             var g = random(random, 6, 10);
@@ -371,8 +371,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("component planes of every tile, with and without tile-component interleaving")
-        void tiles() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void tiles() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(8);
             var width = 8;
             var height = 6;
@@ -410,8 +410,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("generic compression of the whole item with deflate and zlib")
-        void compressed() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void compressed() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var random = new Random(9);
             var values = random(random, 32 * 16, 8);
             var raw = new byte[values.length];
@@ -433,8 +433,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("padding components are skipped")
-        void padded() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void padded() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var data = new byte[]{1, 99, 2, 98, 3, 97, 4, 96};
             var decoded = decode(2, 2, data, uncC(Layout.of(0, 1), Comp.of(0, 8), Comp.of(1, 8)), cmpd(MONO, 12));
             assertArrayEquals(new int[]{1, 2, 3, 4}, plane(decoded, MONO));
@@ -489,8 +489,8 @@ class HeifUncompressedTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"nv12", "nv21"})
         @DisplayName("NV12 and NV21 as mixed interleaving")
-        void semiPlanar(String format) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void semiPlanar(String format) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var raw = source(format, List.of());
             var crFirst = format.equals("nv21");
             var decoded = decode(WIDTH, HEIGHT, raw, uncC(Layout.of(2, 2), Comp.of(0, 8),
@@ -501,8 +501,8 @@ class HeifUncompressedTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuyv422", "uyvy422", "yvyu422"})
         @DisplayName("YUYV, UYVY and YVYU as multi-Y interleaving")
-        void packed422(String format) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void packed422(String format) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var raw = source(format, List.of());
             var order = switch (format) {
                 case "yuyv422" -> new int[]{Y, CB, Y, CR};
@@ -519,8 +519,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("UYYVYY 4:1:1 as multi-Y interleaving")
-        void packed411() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void packed411() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             // swscale neither reads nor writes UYYVYY, so ffmpeg's 4:1:1 planes are packed here (U Y Y V Y Y)
             var planar = source("yuv411p", List.of());
             var luma = WIDTH * HEIGHT;
@@ -542,8 +542,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("v210: 10-bit 4:2:2 in reversed little-endian blocks, rows padded to 128 bytes")
-        void v210() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void v210() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var raw = source("yuv422p10le", List.of("-c:v", "v210"));
             var planar = source("yuv422p10le", List.of());
             var layout = Layout.of(1, 5).blocks(4, false, true, true).rowAlign(128);
@@ -558,8 +558,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("Y210 and P010: 10-bit values at the top of little-endian two-byte blocks")
-        void msbAligned() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void msbAligned() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var block = Layout.of(1, 5).blocks(2, true, true, false);
             var y210 = source("y210le", List.of());
             var decoded = decode(WIDTH, HEIGHT, y210, uncC(block, Comp.of(0, 10), Comp.of(1, 10), Comp.of(0, 10),
@@ -582,8 +582,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("XV30: 10-bit 4:4:4 pixels in reversed little-endian four-byte blocks padded at the top")
-        void xv30() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void xv30() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var raw = source("xv30le", List.of());
             var decoded = decode(WIDTH, HEIGHT, raw, uncC(Layout.of(0, 1).blocks(4, false, true, true), Comp.of(1, 10),
                     Comp.of(0, 10), Comp.of(2, 10)), cmpd(Y, CB, CR));
@@ -596,8 +596,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("RGB565 big-endian as pixel interleaving packed bit after bit")
-        void rgb565() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void rgb565() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var raw = source("rgb565be", List.of());
             var decoded = decode(WIDTH, HEIGHT, raw, uncC(Layout.of(0, 1), Comp.of(0, 5), Comp.of(1, 6), Comp.of(2, 5)),
                     cmpd(R, G, B));
@@ -617,8 +617,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("10-bit gray in little-endian two-byte words and 16-bit big-endian gray")
-        void gray() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void gray() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var ten = source("gray10le", List.of());
             var decoded = decode(WIDTH, HEIGHT, ten, uncC(Layout.of(0, 0).littleEndian(), new Comp(0, 10, 2)),
                     cmpd(MONO));
@@ -630,8 +630,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("I420 as component interleaving, assembled into a 4:2:0 picture")
-        void i420() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void i420() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var raw = source("yuv420p", List.of());
             var decoded = decode(WIDTH, HEIGHT, raw, uncC(Layout.of(2, 0), Comp.of(0, 8), Comp.of(1, 8), Comp.of(2, 8)),
                     cmpd(Y, CB, CR));
@@ -648,8 +648,8 @@ class HeifUncompressedTest {
     class Pictures {
         @Test
         @DisplayName("RGB becomes identity-matrix 4:4:4 planes and depths are rescaled to the deepest component")
-        void rgb() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void rgb() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var data = new byte[]{(byte) 0b11111_000, 0b000_11111, 0, 0};
             var decoded = decode(2, 1, data, uncC(Layout.of(0, 1), Comp.of(0, 5), Comp.of(1, 6), Comp.of(2, 5)),
                     cmpd(R, G, B));
@@ -666,8 +666,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("12-bit luma with alpha makes a 12-bit picture with alpha")
-        void deep() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void deep() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var data = new byte[]{(byte) 0xAB, (byte) 0xCF, (byte) 0xFF};
             var decoded = decode(1, 1, data, uncC(Layout.of(0, 1), Comp.of(0, 12), Comp.of(1, 12)), cmpd(Y, A));
             var picture = assertInstanceOf(Yuv16Picture.class,
@@ -804,7 +804,7 @@ class HeifUncompressedTest {
         private static final List<String> INTERLEAVINGS = List.of("comp", "pix", "row", "tile");
 
         private static HeifComponents read(String name) throws IOException, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+                MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
                 InterruptedException {
             byte[] bytes;
             bytes = Files.readAllBytes(Conformance.vector(name));
@@ -845,8 +845,8 @@ class HeifUncompressedTest {
          * 23001-17 the interleaving, the tiling and the padding change only where the samples are stored.
          */
         private static HeifComponents assertLayout(String layout, int... types) throws IOException,
-                MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
-                MediaException.Unsupported, InterruptedException {
+                MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, InterruptedException {
             var names = variants(layout);
             var reference = read(names.getFirst());
             assertEquals(types.length, reference.planes().size(), names.getFirst());
@@ -873,8 +873,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("every interleaving of RGB, RGxB, ABGR and padded RGB(A) decodes to the same picture")
-        void rgb() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void rgb() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var reference = assertLayout("RGB", R, G, B);
             assertEquals(30, reference.width());
             assertEquals(20, reference.height());
@@ -897,8 +897,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("16-, 7-, 6- and 5-bit RGB carry the bits of the 8-bit picture")
-        void depths() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void depths() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var reference = read(PREFIX + "comp_RGB.heif");
             for (var layout : List.of("B16R16G16", "R7G7B7", "R7G7p1B7", "R7p1G7p1B7p1", "R5G6B5")) {
                 var decoded = assertLayout(layout, R, G, B);
@@ -914,15 +914,15 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("every interleaving of monochrome decodes to the same picture")
-        void monochrome() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void monochrome() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             assertLayout("M", MONO);
         }
 
         @Test
         @DisplayName("4:4:4 YCbCr decodes alike in every interleaving and holds the full-range BT.601 luma of the RGB picture")
-        void yuv444() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void yuv444() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var yuv = assertLayout("YUV", Y, CB, CR);
             var rgb = read(PREFIX + "comp_RGB.heif");
             var r = plane(rgb, R);
@@ -953,7 +953,7 @@ class HeifUncompressedTest {
         @ValueSource(strings = {"420", "422"})
         @DisplayName("subsampled YCbCr decodes alike in every component order, interleaving and depth")
         void subsampled(String sampling) throws IOException, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+                MediaException.Unsupported, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
                 InterruptedException {
             var reference = read(PREFIX + "comp_YUV_" + sampling + ".heif");
             assertEquals(reference.width() / 2, reference.plane(CB).width());
@@ -981,8 +981,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("generic compression (brotli, deflate, zlib; whole, by row and by tile) decodes to one picture")
-        void genericCompression() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void genericCompression() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var names = List.of("brotli", "defl", "tile_deflate", "zlib", "zlib_rows", "zlib_tiled");
             var reference = read("heif-libheif-rgb_generic_compressed_" + names.getFirst() + ".heif");
             assertEquals(128, reference.width());
@@ -995,8 +995,8 @@ class HeifUncompressedTest {
 
         @Test
         @DisplayName("the cases read every libheif uncompressed vector")
-        void covered() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+        void covered() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var all = Conformance.vectors(PREFIX);
             assertEquals(79, all.size(), all.toString());
             for (var name : all) {

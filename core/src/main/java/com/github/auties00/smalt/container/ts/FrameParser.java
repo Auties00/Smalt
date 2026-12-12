@@ -191,7 +191,7 @@ abstract class FrameParser extends ElementaryParser {
      * @param corrupt whether a damaged PES packet contributed to the frame
      */
     void decrypt(byte[] data, int offset, int length, long fileOffset, boolean corrupt)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
     }
 
     /**
@@ -334,7 +334,7 @@ abstract class FrameParser extends ElementaryParser {
      * @param sink receives the packets
      */
     private void emit(byte[] data, int start, int length, boolean first, UnitSink sink)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var position = buffer.position();
         var marker = buffer.markerAt(position);
         if (marker == null) {

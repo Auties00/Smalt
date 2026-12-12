@@ -477,8 +477,8 @@ public final class HeifUncompressed {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
     public static HeifComponents decode(String name, byte[] payload, HeifItem item, int width, int height,
-                                        MediaLimits limits) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded {
+                                        MediaLimits limits) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var decoder = prepare(name, "uncompressed item " + item.id(), item.properties(), width, height, limits);
         try {
             return decoder.decodeFrame(payload, limits);
@@ -574,7 +574,7 @@ public final class HeifUncompressed {
      */
     private static HeifUncompressed prepare(String name, String subject, List<HeifProperty> properties, int width,
                                             int height, MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var config = find(properties, HeifProperty.UncompressedConfiguration.class);
         if (config == null) {
             for (var property : properties) {
@@ -887,8 +887,8 @@ public final class HeifUncompressed {
      * @throws MediaException.LimitExceeded if the decompressed data exceeds {@link MediaLimits#maxBytes()}
      * @throws DataFormatException if the excess data is corrupt
      */
-    private void discardExcess(long size, MediaLimits limits) throws MediaException.LimitExceeded,
-            MediaException.Malformed, DataFormatException {
+    private void discardExcess(long size, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded, DataFormatException {
         var total = size;
         if (total > limits.maxBytes()) {
             throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, total, limits.maxBytes(), name + ": the compressed data of " + subject
@@ -921,7 +921,7 @@ public final class HeifUncompressed {
      * @return the decompressed bytes
      */
     private byte[] decompress(String kind, byte[] payload, int offset, int length, long maxBytes)
-            throws MediaException.LimitExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (kind.equals("brot")) {
             return BrotliDecoder.decompress(payload, offset, length, Math.max(0, maxBytes));
         }

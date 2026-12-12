@@ -452,7 +452,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("a stream of converted pictures codes as the same pictures converted beforehand")
-        void convertedStream() throws MediaException.LimitExceeded, MediaException.Unsupported,
+        void convertedStream() throws MediaException.Unsupported, MediaException.LimitExceeded,
                 MediaException.CapacityExceeded {
             var bt709 = new java.util.ArrayList<YuvPicture>();
             for (var frame : Vp9TestVideo.synthesize(128, 64, 6)) {

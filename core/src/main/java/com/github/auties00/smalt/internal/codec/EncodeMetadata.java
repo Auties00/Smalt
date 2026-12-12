@@ -141,7 +141,7 @@ public final class EncodeMetadata {
      * {@link Orientation#NORMAL}
      */
     public static Picture upright(Picture picture, ImageEncoderOptions options)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         return ImageOps.orient(picture, displayOrientation(options));
     }
 
@@ -239,8 +239,8 @@ public final class EncodeMetadata {
      * {@link #checkProfile(Picture, ColorProfile)} checks
      */
     public static Prepared color(Picture picture, ImageEncoderOptions options,
-                                 BiPredicate<ColorProfile, Picture> records) throws MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, MediaException.Unsupported {
+                                 BiPredicate<ColorProfile, Picture> records) throws MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var profile = options.colorProfile().orElse(null);
         if (profile == null) {
             return new Prepared(picture, null);
@@ -271,8 +271,8 @@ public final class EncodeMetadata {
      * @return the converted picture, an RGBA picture of the input's depth, or {@code picture} itself when the
      * profile is sRGB or cannot be applied
      */
-    public static Picture toSrgb(Picture picture, ColorProfile profile) throws MediaException.CapacityExceeded,
-            MediaException.LimitExceeded, MediaException.Unsupported {
+    public static Picture toSrgb(Picture picture, ColorProfile profile) throws MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var image = new DecodedImage(picture, ImageFormat.PNG, Orientation.NORMAL, picture.width(), picture.height(),
                 Optional.empty(), Optional.empty(), Optional.of(profile));
         try {
@@ -319,7 +319,7 @@ public final class EncodeMetadata {
      * @throws MediaException.LimitExceeded if a tag of a profile exceeds the limits it was parsed under
      */
     public static ColorTransform encoderTransform(ColorProfile source, ColorProfile target)
-            throws MediaException.LimitExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.LimitExceeded {
         try {
             return ColorTransform.create(source, target);
         } catch (MediaException.Malformed exception) {

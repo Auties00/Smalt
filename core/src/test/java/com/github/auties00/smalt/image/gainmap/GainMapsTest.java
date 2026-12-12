@@ -341,7 +341,7 @@ class GainMapsTest {
 
         @Test
         @DisplayName("matches the BT.2100 HLG OETF and inverse system gamma")
-        void hlg() throws MediaException, MediaException.Unsupported.Feature {
+        void hlg() throws MediaException {
             var base = base(19, 13, 9);
             var map = gray(19, 13, 10);
             var metadata = GainMapMetadata.of(0, 2, GainMapChannel.of(0, 2));

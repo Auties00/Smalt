@@ -674,7 +674,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("the statistics serialize, reject corrupt input and must fit the encoder")
-        void statistics() throws MediaException, MediaException.LimitExceeded {
+        void statistics() throws MediaException {
             var pictures = varied().subList(0, 20);
             var stats = firstPass(options(200_000).build(), pictures);
             var bytes = stats.toByteArray();

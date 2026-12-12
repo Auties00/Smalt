@@ -78,8 +78,7 @@ class JxlFeaturesTest {
         return JxlDifferentialTest.tight((RgbaPicture) image.picture());
     }
 
-    static Rgba16Picture png16(String name) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    static Rgba16Picture png16(String name) throws IOException, MediaException, InterruptedException {
         return ImageOps.toRgba16(Images.decode(MediaSource.of(resource(name)), DEEP).picture());
     }
 
@@ -228,8 +227,7 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"spot-gray-xyb", "spot-gray"})
         @DisplayName("a gray image composites the red component of its spot color as djxl renders it")
-        void gray(String name) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-                MediaException, InterruptedException {
+        void gray(String name) throws IOException, MediaException, InterruptedException {
             var codestream = JxlCodestream.open(resource(name + ".jxl"), MediaLimits.DEFAULT);
             assertTrue(codestream.header().isGray());
             assertEquals(name.endsWith("xyb"), codestream.header().xybEncoded());
@@ -260,8 +258,7 @@ class JxlFeaturesTest {
     class GrayIcc {
         @Test
         @DisplayName("decode to their embedded gray profile, matching djxl's linear output through the curve")
-        void parametric() throws IOException, MediaException.Malformed, MediaException, MediaException.LimitExceeded,
-                InterruptedException {
+        void parametric() throws IOException, MediaException, InterruptedException {
             var image = decode("gray-icc.jxl", ImageDecoderOptions.defaults());
             var codestream = JxlCodestream.open(resource("gray-icc.jxl"), MediaLimits.DEFAULT);
             assertTrue(codestream.header().xybEncoded() && codestream.header().isGray());
@@ -283,8 +280,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("the conformance grayscale case, whose profile has a sampled curve, matches the linear reference")
-        void sampledCurve() throws IOException, MediaException, MediaException.Malformed, MediaException.Unsupported,
-                InterruptedException {
+        void sampledCurve() throws IOException, MediaException, InterruptedException {
             var test = JxlVectors.find("grayscale");
             var data = JxlVectors.read(test.input());
             var image = JxlDecoder.decode(MediaSource.of(data), DEEP);
@@ -499,7 +495,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("a stored alternate ICC profile is decompressed")
-        void alternateIcc() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void alternateIcc() throws IOException, MediaException, InterruptedException {
             var donor = resource("gray-icc.jxl");
             var stream = iccStream(donor);
             var icc = JxlCodestream.open(donor, MediaLimits.DEFAULT).icc();
@@ -709,8 +705,7 @@ class JxlFeaturesTest {
             return Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector("jxl-testdata-" + name));
         }
 
-        private static byte[] png(String name) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        private static byte[] png(String name) throws IOException, MediaException, InterruptedException {
             return com.github.auties00.smalt.testkit.image.RasterTesting.tight(ImageOps.toRgba(ImageOps.toEightBit(
                     com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(read(name)),
                             ImageDecoderOptions.defaults()).picture())));
@@ -718,7 +713,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("blends the cropped frames of cropped_traffic_light as its reference frames show")
-        void croppedFrames() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void croppedFrames() throws IOException, MediaException, InterruptedException {
             try (var reader = JxlDecoder.openAnimation(MediaSource.of(read("cropped_traffic_light.jxl")),
                     ImageDecoderOptions.defaults())) {
                 for (var index = 0; index < 4; index++) {
@@ -735,7 +730,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("draws the splines of a first frame as its reference render shows")
-        void splineOnFirstFrame() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void splineOnFirstFrame() throws IOException, MediaException, InterruptedException {
             var image = JxlDecoder.decode(MediaSource.of(read("spline_on_first_frame.jxl")));
             var ours = com.github.auties00.smalt.testkit.image.RasterTesting.tight(ImageOps.toRgba(
                     ImageOps.toEightBit(image.picture())));
@@ -758,8 +753,7 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"splines.jxl", "spline_on_first_frame.jxl", "square-extended-size-container.jxl"})
         @DisplayName("decodes splines and a container of 64-bit box sizes as djxl does")
-        void againstDjxl(String name) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void againstDjxl(String name) throws IOException, MediaException, InterruptedException {
             com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.DJXL);
             var file = read(name);
             var input = com.github.auties00.smalt.testkit.image.RasterTesting.write("testdata-" + name, file);

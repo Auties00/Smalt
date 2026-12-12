@@ -743,7 +743,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param sliceIndex the index of the slice in the frame's slice tables
      */
     private void prepare(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList,
-                         int sliceIndex) throws MediaException.Unsupported.Feature, MediaException.Malformed {
+                         int sliceIndex) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         this.frame = frame;
         this.pic = pic;
         this.header = header;

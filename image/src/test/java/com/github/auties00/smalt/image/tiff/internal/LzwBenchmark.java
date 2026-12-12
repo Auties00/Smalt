@@ -34,8 +34,8 @@ public class LzwBenchmark {
     private final BaselineLzwDecoder baseline = new BaselineLzwDecoder();
 
     @Setup(Level.Trial)
-    public void setup() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported.Feature, InterruptedException {
+    public void setup() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
         var data = Files.readAllBytes(Path.of("target", "tiff-bench", "lzw-2.tif"));
         var directory = TiffFile.open(MediaSource.of(data), MediaLimits.DEFAULT).pages().getFirst();
         var offsets = directory.longs(TiffTags.STRIP_OFFSETS);

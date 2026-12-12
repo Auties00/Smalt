@@ -219,8 +219,8 @@ class ApeTagTest {
 
         @Test
         @DisplayName("names every standard tag by its usual APE key and reads it back")
-        void standardKeys() throws MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.LimitExceeded {
+        void standardKeys() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var builder = MediaTags.builder();
             for (var tag : StandardTag.values()) {
                 builder.set(tag, "value of " + tag.key());
@@ -245,8 +245,8 @@ class ApeTagTest {
 
         @Test
         @DisplayName("leaves out keys APE cannot store and second pictures of one type")
-        void mirrorLimits() throws MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.LimitExceeded {
+        void mirrorLimits() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var tags = MediaTags.builder()
                     .set("x", "one-character key")
                     .set("ID3", "reserved")
@@ -271,8 +271,8 @@ class ApeTagTest {
 
         @Test
         @DisplayName("carries preserved items over unless a written item uses their key")
-        void preserved() throws MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.LimitExceeded {
+        void preserved() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var preserved = List.of(new ApeTag.Item("Private", 2, new byte[]{1, 2}), new ApeTag.Item("title", 2, new byte[]{3}),
                     new ApeTag.Item("Cover Art (Front)", 2, PNG), new ApeTag.Item("Link", 5, "u".getBytes(StandardCharsets.UTF_8)));
             var tags = MediaTags.builder().set(StandardTag.TITLE, "t")
@@ -288,8 +288,8 @@ class ApeTagTest {
 
         @Test
         @DisplayName("round trips tags and pictures")
-        void roundTrip() throws MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.LimitExceeded {
+        void roundTrip() throws MediaException.Malformed, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var tags = MediaTags.builder()
                     .set(StandardTag.TITLE, "Title è中")
                     .set(StandardTag.GENRE, "Rock", "Jazz")

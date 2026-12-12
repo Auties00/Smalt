@@ -387,7 +387,7 @@ public final class TagCarry {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static void apply(Muxer muxer, MediaTags tags, TagMode mode, MediaTags given) throws IOException,
-            MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (!muxer.supportsTags()) {
             return;
         }

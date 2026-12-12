@@ -66,7 +66,7 @@ public final class HeifStills {
      */
     public static HeifGrid readGrid(String format, MediaSource source, HeifFile file, HeifItem item,
                                     MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         if (item.size() > MAX_GRID_PAYLOAD) {
             throw new MediaException.Malformed(format + ": grid item " + item.id() + " holds " + item.size() + " bytes");
         }

@@ -156,7 +156,7 @@ final class TrackEncryptor {
     private int pendingClear;
 
     private TrackEncryptor(CommonEncryption options, MuxTrack track, SecureRandom random, boolean progressive)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         this.options = options;
         this.scheme = TrackEncryption.scheme(options.scheme());
         this.trackId = track.track.id();
@@ -237,7 +237,7 @@ final class TrackEncryptor {
      * @throws MediaException.Unsupported if the track is H.264 or HEVC video without its decoder configuration
      */
     static TrackEncryptor of(CommonEncryption options, MuxTrack track, SecureRandom random, boolean progressive)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         return switch (track.kind()) {
             case AUDIO, VIDEO -> new TrackEncryptor(options, track, random, progressive);
             default -> null;
@@ -283,7 +283,7 @@ final class TrackEncryptor {
      * exceeds the 255 bytes a {@code saiz} box describes
      */
     byte[] encrypt(byte[] data, int offset, int length, long micros, Encrypted result)
-            throws MediaException.CapacityExceeded, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var out = Arrays.copyOfRange(data, offset, offset + length);
         int[] map = null;
         if (lengthSize > 0) {

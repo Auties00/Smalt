@@ -487,7 +487,7 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @return the block, or {@code null} when none is left
      */
-    private AudioBuffer next() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    private AudioBuffer next() throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
         while (true) {
             var block = holdback != null ? holdback.next() : null;
@@ -534,7 +534,7 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @return the block, or {@code null} when none is left
      */
-    private AudioBuffer nextUnit() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    private AudioBuffer nextUnit() throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
         var data = unitData;
         while (position + 6 <= data.length) {
@@ -581,7 +581,7 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @return the first block that is due with it, or {@code null} when none is
      */
-    private AudioBuffer finishUnit() throws MediaException.Unsupported.Feature, MediaException.Malformed,
+    private AudioBuffer finishUnit() throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
         var offset = unitOffset;
         unitOffset = -1;
@@ -666,8 +666,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * @param extensions whether the dependent substreams of {@link #pendingDependents} were synthesized
      * @return the first block that is due, or {@code null} when none is; {@link #holdback} has the others
      */
-    private AudioBuffer output(AudioBuffer buffer, boolean extensions) throws MediaException.Unsupported.Feature,
-            MediaException.Malformed, MediaException.LimitExceeded {
+    private AudioBuffer output(AudioBuffer buffer, boolean extensions) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (objects != null) {
             return objects.process(buffer);
         }

@@ -493,7 +493,7 @@ public final class Oracle {
     }
 
     /** A tool run that outlived its timeout; it was killed. */
-    private static final class TimedOutException extends IllegalStateException {
+    private static final class TimedOutException extends IOException {
         TimedOutException(String message) {
             super(message);
         }

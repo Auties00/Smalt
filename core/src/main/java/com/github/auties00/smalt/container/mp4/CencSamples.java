@@ -435,7 +435,7 @@ final class CencSamples {
      */
     void readAuxiliaryInfo(BoxCursor saiz, BoxCursor saio, Mp4Track track, int[] runs, long base, AuxSource source,
                            CencScheme scheme) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var sizeFlags = saiz.fullBoxHeader() & 0xFFFFFF;
         if ((sizeFlags & 1) != 0 && !isCencInfo(saiz.s32(), scheme, saiz)) {
             return;
@@ -522,7 +522,7 @@ final class CencSamples {
      * @throws MediaException.Unsupported if the parameter has another value
      */
     private static boolean isCencInfo(int type, CencScheme scheme, BoxCursor box)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var parameter = box.u32();
         var cenc = type == 0 || type == scheme.fourCc() || CencScheme.of(type) != null || type == 0x70696666;
         if (cenc && parameter != 0 && parameter != 1) {
@@ -571,12 +571,12 @@ final class CencSamples {
          * @return the bytes
          * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if they lie outside the file
-         * @throws MediaException.LimitExceeded if the data exceeds the limits
          * @throws MediaException.Unsupported if the data uses a feature that is not supported
+         * @throws MediaException.LimitExceeded if the data exceeds the limits
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         byte[] read(long offset, int length)
-                throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                        InterruptedException;
     }
 }

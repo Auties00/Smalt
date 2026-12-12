@@ -291,7 +291,7 @@ class Vp9AlphaDifferentialTest {
 
         @Test
         @DisplayName("a running encoder cannot change its alpha stream")
-        void reconfigure() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void reconfigure() throws MediaException.Unsupported, MediaException.LimitExceeded {
             try (var encoder = new Vp9Encoder(32, 32, Vp9EncoderOptions.forRealtime().toBuilder().alpha(true).build())) {
                 assertThrows(IllegalArgumentException.class, () -> encoder.reconfigure(
                         encoder.options().toBuilder().alpha(false).build()));

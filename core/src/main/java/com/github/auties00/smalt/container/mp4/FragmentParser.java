@@ -119,7 +119,7 @@ final class FragmentParser {
      */
     static void parse(BoxCursor moof, long moofStart, long segmentStart, List<Mp4Track> tracks,
                       CencSamples.AuxSource aux) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var previousEnd = moofStart;
         var firstTraf = true;
         while (moof.hasBox()) {
@@ -147,7 +147,7 @@ final class FragmentParser {
      */
     private static long parseTrackFragment(BoxCursor traf, long moofStart, long segmentStart, long implicitBase,
                                            List<Mp4Track> tracks, CencSamples.AuxSource aux) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         BoxCursor tfhd = null;
         BoxCursor tfdt = null;
         BoxCursor randomAccess = null;

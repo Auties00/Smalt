@@ -66,8 +66,7 @@ class CaptionEncoderDifferentialTest {
     /**
      * Returns ten seconds of 29.97 Hz libx264 video, with the constructs of each frame in a caption SEI message.
      */
-    static Path video(List<Packet> captions, String name) throws IOException, MediaException, MediaException.Malformed,
-            InterruptedException {
+    static Path video(List<Packet> captions, String name) throws IOException, MediaException, InterruptedException {
         var raw = ClosedCaptionDifferentialTest.directory().resolve("encoder-raw.mkv");
         Oracle.assumeEncoder("libx264");
         if (!Files.exists(raw)) {

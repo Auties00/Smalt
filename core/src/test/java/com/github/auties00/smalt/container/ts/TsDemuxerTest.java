@@ -401,8 +401,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("keeps partitions B and C in the access unit of their partition A and reads its slice type only")
-        void accessUnits() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException, InterruptedException {
+        void accessUnits() throws IOException, MediaException, InterruptedException {
             // partition A of an I slice (first_mb_in_slice 0, slice_type 7); partitions B and C of slice_id 0,
             // whose second Exp-Golomb code would read as slice_type P; a recovery point SEI message
             var partitionA = new byte[]{0x62, (byte) 0x88, (byte) 0x80};
@@ -621,7 +620,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("exposes undescribed private PES streams as data")
-        void data() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void data() throws IOException, MediaException, InterruptedException {
             var demuxed = TsTesting.demux(TsMuxerTest.id3Stream());
             var data = demuxed.tracks().stream().filter(track -> track instanceof DataTrack).findFirst().orElseThrow();
             assertEquals("id3", ((DataTrack) data).handler().orElseThrow());

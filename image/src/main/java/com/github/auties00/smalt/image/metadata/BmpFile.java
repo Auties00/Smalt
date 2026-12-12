@@ -87,9 +87,8 @@ final class BmpFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    public EditPlan plan(Resolved target) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (target.exif() instanceof ImageMetadataEdit.Change.Replace || target.xmp() instanceof ImageMetadataEdit.Change.Replace
                 || target.iptc() instanceof ImageMetadataEdit.Change.Replace
                 || target.comments() instanceof ImageMetadataEdit.Change.Replace

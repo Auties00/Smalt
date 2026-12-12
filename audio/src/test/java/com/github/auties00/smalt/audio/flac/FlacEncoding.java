@@ -136,7 +136,7 @@ final class FlacEncoding {
 
     /** Writes a native FLAC file through {@link RawMuxer}, storing the final configuration. */
     static byte[] nativeFile(Encoded encoded, int rate) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new RawMuxer(sink)) {

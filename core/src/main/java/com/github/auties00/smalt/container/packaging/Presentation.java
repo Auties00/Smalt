@@ -550,7 +550,7 @@ final class Presentation implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     Presentation(List<Member> members, PackageOutput output, PackagingOptions options) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.Malformed,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
         this.members = List.copyOf(members);
         this.output = output;
@@ -715,8 +715,8 @@ final class Presentation implements AutoCloseable {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void plan(Member member) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException.Malformed, InterruptedException {
+    private void plan(Member member) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         if (!member.rendition.closedCaptions().isEmpty()
                 && (member.video == null || !ClosedCaptions.carries(member.video.codec()))) {
             throw new IllegalArgumentException("rendition " + member.name + " declares closed captions without video "
@@ -793,7 +793,7 @@ final class Presentation implements AutoCloseable {
      * @return the output
      */
     private Output tsOutput(Member member, String name, Role role, List<Track> tracks, boolean iFrames)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.Malformed,
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
         var stream = new SegmentedStream(name, member.name, tracks, ".ts", options.byteRanges(), output, files);
         var target = new Output(stream, role, member);
@@ -845,7 +845,7 @@ final class Presentation implements AutoCloseable {
      * @param track the audio track
      */
     private void packedOutput(Member member, String name, AudioTrack track) throws IOException,
-            MediaException.Unsupported, MediaException.Malformed, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, InterruptedException {
         var declared = TagCarry.withoutEmbeddedTags(withLanguage(track, member));
         var stream = new SegmentedStream(name, member.name, List.of(declared),
                 PackedAudioMuxer.extension(track.codec()), options.byteRanges(), output, files);
@@ -880,7 +880,7 @@ final class Presentation implements AutoCloseable {
      * @return the output
      */
     private Output trackOutput(Member member, String name, Role role, Track track, boolean iFrames) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.Malformed,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
         if (options.segmentFormat() == PackagingOptions.SegmentFormat.WEBM) {
             return webmOutput(member, name, role, track);
@@ -898,7 +898,7 @@ final class Presentation implements AutoCloseable {
      * @return the output
      */
     private Output webmOutput(Member member, String name, Role role, Track track) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.Malformed,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
         var declared = role == Role.AUDIO ? TagCarry.withoutEmbeddedTags(withLanguage(track, member)) : track;
         var stream = new SegmentedStream(name, member.name, List.of(declared), ".webm", options.byteRanges(), output,
@@ -933,7 +933,7 @@ final class Presentation implements AutoCloseable {
      * @return the output
      */
     private Output cmafOutput(Member member, String name, Role role, Track track, boolean iFrames) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.Malformed,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
         var declared = role == Role.AUDIO ? TagCarry.withoutEmbeddedTags(withLanguage(track, member)) : track;
         var stream = new SegmentedStream(name, member.name, List.of(declared), ".m4s", options.byteRanges(), output,
@@ -1003,8 +1003,8 @@ final class Presentation implements AutoCloseable {
      *
      * @param member the subtitle rendition
      */
-    private void textOutput(Member member) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.Malformed, InterruptedException {
+    private void textOutput(Member member) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var source = member.text;
         var passThrough = source.codec() == Codec.WEBVTT || source.codec() == Codec.TTML;
         Track declared = passThrough ? source : SubtitleEncoder.track(Codec.WEBVTT, source.id());
@@ -1708,7 +1708,7 @@ final class Presentation implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private static void declare(Muxer muxer, Track track, String rendition) throws IOException,
-            MediaException.Unsupported, MediaException.Malformed, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, InterruptedException {
         try {
             muxer.addTrack(track);
         } catch (IllegalArgumentException exception) {
@@ -1725,7 +1725,7 @@ final class Presentation implements AutoCloseable {
      * @param tracks the tracks the muxer writes, under their identifiers in the rendition
      */
     private void setTags(Muxer muxer, Member member, List<Track> tracks) throws IOException,
-            MediaException.CapacityExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var ids = new HashMap<Integer, Integer>();
         for (var track : tracks) {
             ids.put(track.id(), track.id());

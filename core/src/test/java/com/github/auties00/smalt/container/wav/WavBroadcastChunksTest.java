@@ -39,9 +39,7 @@ class WavBroadcastChunksTest {
         return Fixtures.read(Fixtures.tone("wav", 440, 48000, 1, 0.2, List.of("-c:a", "pcm_s16le")));
     }
 
-    private static byte[] mux(byte[] file, MediaTags tags) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported, MediaException, MediaException.CapacityExceeded, MediaException.LimitExceeded,
-            InterruptedException {
+    private static byte[] mux(byte[] file, MediaTags tags) throws IOException, MediaException, InterruptedException {
         var source = MuxSupport.demux(file);
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink)) {
@@ -213,8 +211,7 @@ class WavBroadcastChunksTest {
 
     @Test
     @DisplayName("writes acid fields that exiftool reads")
-    void exiftool() throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException,
-            InterruptedException {
+    void exiftool() throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var tags = MediaTags.builder().add("acid:flags", "2").add("acid:root_note", "60").add("acid:beats", "32")
                 .add("acid:meter", "3/4").add("acid:tempo", "128.5").build();

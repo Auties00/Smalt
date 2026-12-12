@@ -30,7 +30,7 @@ public final class XmpPackets {
      * @throws MediaException.Malformed if the bytes are not a well-formed packet
      * @throws MediaException.LimitExceeded if the packet exceeds the default limits
      */
-    public static XmpPacket parse(byte[] xml) throws MediaException.LimitExceeded, MediaException.Malformed {
+    public static XmpPacket parse(byte[] xml) throws MediaException.Malformed, MediaException.LimitExceeded {
         return parse(xml, MediaLimits.DEFAULT);
     }
 
@@ -43,8 +43,8 @@ public final class XmpPackets {
      * @throws MediaException.Malformed if the bytes are not a well-formed packet
      * @throws MediaException.LimitExceeded if the packet exceeds the limits
      */
-    public static XmpPacket parse(byte[] xml, MediaLimits limits) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    public static XmpPacket parse(byte[] xml, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         try {
             return XmpPacket.parse(xml, limits);
         } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
@@ -63,8 +63,8 @@ public final class XmpPackets {
      * @throws MediaException.Malformed if the text is not a well-formed packet
      * @throws MediaException.LimitExceeded if the packet exceeds the limits
      */
-    public static XmpPacket parse(String xml, MediaLimits limits) throws MediaException.LimitExceeded,
-            MediaException.Malformed {
+    public static XmpPacket parse(String xml, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         try {
             return XmpPacket.parse(xml, limits);
         } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {

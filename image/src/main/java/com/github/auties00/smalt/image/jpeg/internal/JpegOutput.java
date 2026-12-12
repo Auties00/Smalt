@@ -149,7 +149,7 @@ public final class JpegOutput {
      * @return a {@link YuvPicture} for gray and YCbCr frames, an {@link RgbaPicture} otherwise
      */
     public static Picture toPicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         return switch (colorSpace) {
             case GRAY, YCBCR -> toYuv(planes, colorSpace, limits);
             case RGB -> toRgba(planes, false, limits);
@@ -172,7 +172,7 @@ public final class JpegOutput {
      * @throws MediaException.Unsupported if the color space is another one
      */
     public static byte[] interleaved(JpegPlanes planes, JpegColorSpace colorSpace, boolean rgb, MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var width = planes.width();
         var height = planes.height();
         if (colorSpace == JpegColorSpace.GRAY) {
@@ -325,7 +325,7 @@ public final class JpegOutput {
      * @throws MediaException.Unsupported if the color space is CMYK or YCCK
      */
     public static Picture toWidePicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var width = planes.width();
         var height = planes.height();
         var frame = planes.frame();
@@ -413,7 +413,7 @@ public final class JpegOutput {
      * @throws MediaException.Unsupported if the color space is neither gray nor YCbCr
      */
     public static YuvPicture toYuv(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var width = planes.width();
         var height = planes.height();
         if (colorSpace == JpegColorSpace.GRAY) {
@@ -640,7 +640,7 @@ public final class JpegOutput {
      * @throws MediaException.Unsupported if the frame is neither CMYK nor YCCK
      */
     public static byte[] toCmyk(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (colorSpace != JpegColorSpace.CMYK && colorSpace != JpegColorSpace.YCCK) {
             throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase() + " color space",
                     "a JPEG coded as " + colorSpace + " has no CMYK form");

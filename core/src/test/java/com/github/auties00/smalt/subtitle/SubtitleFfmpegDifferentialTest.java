@@ -85,7 +85,7 @@ class SubtitleFfmpegDifferentialTest {
         @ValueSource(strings = {"cues.ass", "cues.ssa"})
         @DisplayName("ffmpeg's blocks and header equal Smalt's, and Smalt writes the script ffmpeg carried back")
         void fromFfmpeg(String sample, @TempDir Path directory) throws IOException, MediaException,
-                MediaException.Malformed, InterruptedException {
+                InterruptedException {
             var script = Files.readAllBytes(SAMPLES.resolve(sample));
             var mkv = directory.resolve("ffmpeg.mkv");
             ffmpeg(List.of("-i", SAMPLES.resolve(sample).toString(), "-c", "copy", mkv.toString()));
@@ -120,8 +120,7 @@ class SubtitleFfmpegDifferentialTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"cues.ass", "cues.ssa"})
         @DisplayName("a Matroska file Smalt writes gives ffmpeg the script back")
-        void toFfmpeg(String sample, @TempDir Path directory) throws IOException, MediaException,
-                MediaException.Malformed, InterruptedException {
+        void toFfmpeg(String sample, @TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var script = Files.readAllBytes(SAMPLES.resolve(sample));
             var sink = MediaSink.memory();
             try (var demuxer = new AssDemuxer(MediaSource.of(script)); var muxer = new MatroskaMuxer(sink)) {
@@ -143,8 +142,7 @@ class SubtitleFfmpegDifferentialTest {
     class FromFfmpeg {
         @Test
         @DisplayName("TTML documents and MP4 stpp tracks read as the cues of their SubRip source")
-        void ttml(@TempDir Path directory) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void ttml(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
             var source = directory.resolve("in.srt");
             Files.write(source, write(CUES, ContainerFormat.SUBRIP));
             var expected = srt(Files.readAllBytes(source));

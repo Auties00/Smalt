@@ -228,9 +228,9 @@ final class TiffRewriter {
      *
      * @return the plan of the whole output
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the edit adds an EXIF thumbnail
      * @throws MediaException.Malformed if IFD0 is truncated, the edit changes the C2PA manifest store and the last
      * directory is, or a page the edit rebuilds has a directory that shares bytes with data the file keeps
+     * @throws MediaException.Unsupported if the edit adds an EXIF thumbnail
      * @throws MediaException.LimitExceeded if the file has more directories to check than the frame limit allows
      * @throws MediaException.CapacityExceeded if a directory has too many entries or the output exceeds what classic
      * TIFF offsets address
@@ -928,7 +928,7 @@ final class TiffRewriter {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private EditPlan assemble(List<Table> tables) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var tail = freed.last();
         var end = tail != null && tail.getValue() == size ? tail.getKey() : size;
         for (var table : tables) {

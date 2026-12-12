@@ -68,8 +68,8 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      *
      * @param profile the profile, or {@code null} for sRGB
      * @return the primaries
-     * @throws MediaException.Unsupported if the profile is not an RGB profile
      * @throws MediaException.Malformed if the profile is damaged
+     * @throws MediaException.Unsupported if the profile is not an RGB profile
      */
     static Primaries of(ColorProfile profile) throws MediaException {
         if (profile == null || profile.isSrgb()) {

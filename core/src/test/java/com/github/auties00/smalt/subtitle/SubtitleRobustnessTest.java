@@ -31,8 +31,8 @@ class SubtitleRobustnessTest {
             SubtitleCue.of(500_000, 2_000_000, "c\nd"),
             SubtitleCue.of(3_000_000, 4_000_000, "<b>e</b>"));
 
-    static Stream<Arguments> files() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+    static Stream<Arguments> files() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var files = new ArrayList<Arguments>();
         for (var format : List.of(ContainerFormat.SUBRIP, ContainerFormat.WEBVTT)) {
             var sink = MediaSink.memory();

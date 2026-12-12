@@ -50,7 +50,7 @@ class ReducedSizeTest {
         return picture;
     }
 
-    static Stream<Arguments> inputs() throws IOException, MediaException.Unsupported, MediaException {
+    static Stream<Arguments> inputs() throws IOException, MediaException {
         var cases = new ArrayList<Arguments>();
         for (var size : new int[][]{{640, 480}, {227, 149}, {97, 31}}) {
             var picture = rgba(size[0], size[1], source(size[0], size[1]));
@@ -102,8 +102,7 @@ class ReducedSizeTest {
 
     @Test
     @DisplayName("picks the smallest scale that still covers the hint, and full size for a zero or oversized hint")
-    void scaleChoice() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-            InterruptedException {
+    void scaleChoice() throws IOException, MediaException, InterruptedException {
         var jpeg = JpegEncoder.encode(rgba(640, 480, source(640, 480)), JpegEncoderOptions.ofQuality(80));
         assertEquals(640, width(jpeg, 0, 0));
         assertEquals(640, width(jpeg, 641, 0));

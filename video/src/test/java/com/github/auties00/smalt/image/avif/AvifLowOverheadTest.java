@@ -64,8 +64,7 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("write the color and alpha images, ICC profile, orientation, Exif and XMP in a mini box")
-    void transparentWithMetadata() throws IOException, MediaException.Unsupported, MediaException.Malformed,
-            MediaException, InterruptedException {
+    void transparentWithMetadata() throws IOException, MediaException, InterruptedException {
         var options = AvifEncoderOptions.builder().quality(70).speed(9).orientation(Orientation.ROTATE_270)
                 .colorProfile(ColorProfile.displayP3()).exif(EXIF).xmp(XMP).premultipliedAlpha(true).build();
         var regular = AvifEncoder.encode(transparent(), options);
@@ -82,8 +81,7 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("write a 12-bit monochrome image and a 10-bit HDR image with explicit CICP values")
-    void depthsAndHdr() throws IOException, MediaException.Unsupported, MediaException.Malformed, MediaException,
-            InterruptedException {
+    void depthsAndHdr() throws IOException, MediaException, InterruptedException {
         var gray = AvifEncoderCompositionTest.picture(StillTesting.synthetic(120, 90, SequenceHeader.LAYOUT_I400, 12,
                 4), new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.FULL, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB));
@@ -108,7 +106,7 @@ class AvifLowOverheadTest {
 
     @Test
     @DisplayName("fall back to a meta box for what the mini box cannot describe")
-    void fallsBack() throws IOException, MediaException.Unsupported, MediaException.Malformed,
+    void fallsBack() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var picture = AvifEncoderCompositionTest.picture(StillTesting.foreman(0), ColorInfo.JPEG);
         var base = AvifEncoderOptions.builder().speed(9).lowOverhead(true);

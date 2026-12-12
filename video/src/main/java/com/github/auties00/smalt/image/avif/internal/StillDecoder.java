@@ -495,7 +495,7 @@ final class StillDecoder {
      */
     private static void writeAlphaWindow(Canvas canvas, Av1Picture frame, HeifRegions.Window window, int width,
                                          int height, MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Unsupported {
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var limited = !frame.seqHdr.colorRange;
         if (frame.w == width && frame.h == height) {
             canvas.writeAlpha(frame, window.x(), window.y(), 0, 0, canvas.width, canvas.height, limited);
@@ -520,7 +520,7 @@ final class StillDecoder {
      * @param height the region height before the picture edge crops it
      */
     private static void writeAlpha(Canvas canvas, Av1Picture frame, int x, int y, int width, int height)
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded {
         var w = Math.min(width, canvas.width - x);
         var h = Math.min(height, canvas.height - y);

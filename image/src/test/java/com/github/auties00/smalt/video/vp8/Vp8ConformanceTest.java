@@ -122,7 +122,7 @@ class Vp8ConformanceTest {
      * block.
      */
     private static Packet read(com.github.auties00.smalt.container.Demuxer demuxer, String name) throws IOException,
-            MediaException, MediaException.Malformed, InterruptedException {
+            MediaException, InterruptedException {
         try {
             return demuxer.read();
         } catch (com.github.auties00.smalt.exception.MediaException.Malformed exception) {

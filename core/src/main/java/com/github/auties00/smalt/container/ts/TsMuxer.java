@@ -1585,7 +1585,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param all whether to write every queued packet
      */
-    private void drain(boolean all) throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
+    private void drain(boolean all) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
             InterruptedException {
         while (true) {
             Stream oldest = null;
@@ -1619,8 +1619,8 @@ public final class TsMuxer implements Muxer {
      * @param stream the packet's stream
      * @param packet the packet to write
      */
-    private void emit(Stream stream, Packet packet) throws IOException, MediaException.CapacityExceeded,
-            MediaException.Malformed, InterruptedException {
+    private void emit(Stream stream, Packet packet) throws IOException, MediaException.Malformed,
+            MediaException.CapacityExceeded, InterruptedException {
         var timeBase = stream.track.timeBase();
         var pts = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         var dts = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();

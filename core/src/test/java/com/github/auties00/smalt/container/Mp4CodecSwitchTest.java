@@ -62,8 +62,7 @@ class Mp4CodecSwitchTest {
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("writes a description per codec and reads each run of samples with its codec")
-    void roundTrip(boolean fastStart) throws IOException, MediaException.Malformed, MediaException,
-            InterruptedException {
+    void roundTrip(boolean fastStart) throws IOException, MediaException, InterruptedException {
         var output = switched(Mp4MuxerOptions.builder().fastStart(fastStart).build());
         MuxSupport.save("codec-switch-" + (fastStart ? "fast-start" : "plain") + ".mp4", output);
         assertEquals(2, descriptions(output));

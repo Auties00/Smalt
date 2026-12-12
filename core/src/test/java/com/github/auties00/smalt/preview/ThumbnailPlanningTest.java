@@ -31,8 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ThumbnailPlanningTest {
     @Test
     @DisplayName("fits every picture into every box with the rounding of the box fit")
-    void sizes() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            MediaException.Malformed {
+    void sizes() throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         int[] sides = {1, 2, 3, 7, 16, 99, 100, 101, 239, 333, 641};
         int[] boxes = {0, 1, 5, 80, 160, 320, 700};
         // a box of 0 by 0 stands for full size, the only way a side is unbounded
@@ -72,8 +72,8 @@ class ThumbnailPlanningTest {
 
     @Test
     @DisplayName("converts a deep YCgCo-R picture from its own depth, whose 8-bit samples keep fewer R'G'B' bits")
-    void ycgcoR() throws MediaException.Unsupported, MediaException.CapacityExceeded, MediaException.LimitExceeded,
-            MediaException.Malformed {
+    void ycgcoR() throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var source = RgbaPicture.allocate(40, 30, false);
         for (var i = 0; i < source.pixels().length; i += 4) {
             source.pixels()[i] = (byte) (i * 7 + 1);
@@ -90,8 +90,8 @@ class ThumbnailPlanningTest {
 
     @Test
     @DisplayName("copies a picture that needs no change out of the decoder's buffer")
-    void copies() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            MediaException.Malformed {
+    void copies() throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         var picture = RgbaPicture.allocate(40, 30, true);
         picture.pixels()[5] = 42;
         var result = Thumbnails.finish(picture, Orientation.NORMAL, null, ThumbnailOptions.fullSize());
@@ -109,8 +109,8 @@ class ThumbnailPlanningTest {
             "3, 2, 1, 100, NORMAL, 0, 0, 1, 2"})
     @DisplayName("stretches anamorphic pictures to width * sample aspect ratio before fitting the box")
     void anamorphic(int width, int height, long numerator, long denominator, Orientation orientation, int boxWidth,
-                    int boxHeight, int expectedWidth, int expectedHeight) throws MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Malformed {
+                    int boxHeight, int expectedWidth, int expectedHeight) throws MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var picture = RgbaPicture.allocate(width, height, false);
         var options = boxWidth == 0 ? ThumbnailOptions.fullSize() : ThumbnailOptions.builder().maxSize(boxWidth, boxHeight)
                 .build();
@@ -121,8 +121,8 @@ class ThumbnailPlanningTest {
 
     @Test
     @DisplayName("stretches the pixels, not only the size: the left half stays left of the stretched middle")
-    void stretchedContent() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, MediaException.Malformed {
+    void stretchedContent() throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var picture = RgbaPicture.allocate(64, 8, false);
         var pixels = picture.pixels();
         for (var y = 0; y < 8; y++) {
@@ -145,8 +145,8 @@ class ThumbnailPlanningTest {
 
     @Test
     @DisplayName("rejects a stretched thumbnail beyond the limits, but not a stretch the box scales down")
-    void stretchLimit() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, MediaException.Malformed {
+    void stretchLimit() throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var picture = RgbaPicture.allocate(64, 64, false);
         var options = ThumbnailOptions.fullSize().toBuilder().limits(MediaLimits.builder().maxPixels(64 * 64 * 4).build())
                 .build();

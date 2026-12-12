@@ -58,8 +58,8 @@ class HeifWriterTest {
     class Items {
         @Test
         @DisplayName("items, their data and their shared properties parse back as written")
-        void items() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.Unsupported,
+        void items() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                 InterruptedException {
             var writer = new HeifWriter("test", "heic", List.of("mif1", "heic"));
             var first = bytes(100, 1);
@@ -90,8 +90,8 @@ class HeifWriterTest {
 
         @Test
         @DisplayName("an identical property is stored once and shared, which keeps the narrow association form")
-        void shared() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+        void shared() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var writer = new HeifWriter("test", "heic", List.of("mif1"));
             var ids = new ArrayList<Integer>();
             for (var i = 0; i < 200; i++) {
@@ -108,8 +108,8 @@ class HeifWriterTest {
 
         @Test
         @DisplayName("more than 127 distinct properties use the wide association form")
-        void wide() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+        void wide() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var writer = new HeifWriter("test", "heic", List.of("mif1"));
             for (var i = 0; i < 130; i++) {
                 writer.addItem("hvc1", bytes(4, i), true, HeifWriter.ispe(16 + 2 * i, 16));
@@ -124,8 +124,8 @@ class HeifWriterTest {
 
         @Test
         @DisplayName("the 65535th item is the last one the 16-bit identifiers number, and a reference names at most 65535 items")
-        void itemLimit() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+        void itemLimit() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var writer = new HeifWriter("test", "heic", List.of("mif1"));
             var data = new byte[1];
             var extent = HeifWriter.ispe(16, 16);
@@ -148,8 +148,8 @@ class HeifWriterTest {
 
         @Test
         @DisplayName("Exif and XMP become cdsc items of the described item, Exif with the offset of its TIFF header")
-        void metadata() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.LimitExceeded, MediaException.Unsupported.Feature, MediaException.Unsupported,
+        void metadata() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                 InterruptedException {
             var writer = new HeifWriter("test", "heic", List.of("mif1"));
             var image = writer.addItem("hvc1", bytes(8, 1), false, HeifWriter.ispe(8, 8));
@@ -175,8 +175,8 @@ class HeifWriterTest {
 
         @Test
         @DisplayName("an alternatives group is written with an identifier above every item's")
-        void alternatives() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+        void alternatives() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var writer = new HeifWriter("test", "heic", List.of("mif1"));
             var a = writer.addItem("hvc1", bytes(8, 1), false, HeifWriter.ispe(8, 8));
             var b = writer.addItem("hvc1", bytes(8, 2), false, HeifWriter.ispe(8, 8));
@@ -197,8 +197,8 @@ class HeifWriterTest {
         @CsvSource({"33, 17, 34, 18", "1, 1, 2, 2", "64, 47, 64, 48", "100, 100, 108, 104", "7, 64, 8, 64"})
         @DisplayName("a clean aperture keeps the top left of the image and is essential")
         void clap(int width, int height, int imageWidth, int imageHeight) throws IOException,
-                MediaException.CapacityExceeded, MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, InterruptedException {
+                MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded, InterruptedException {
             var writer = new HeifWriter("test", "heic", List.of("mif1"));
             var image = writer.addItem("hvc1", bytes(8, 1), false, HeifWriter.ispe(imageWidth, imageHeight),
                     HeifWriter.clap(width, height, imageWidth, imageHeight));
@@ -213,8 +213,8 @@ class HeifWriterTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("the rotation and mirroring of an orientation resolve back to that orientation")
-        void orientation(Orientation orientation) throws IOException, MediaException.CapacityExceeded,
-                MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+        void orientation(Orientation orientation) throws IOException, MediaException.Malformed,
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                 InterruptedException {
             var writer = new HeifWriter("test", "heic", List.of("mif1"));
             var properties = new ArrayList<HeifWriter.Property>();
@@ -228,8 +228,8 @@ class HeifWriterTest {
 
         @Test
         @DisplayName("the color properties carry the CICP description, the ICC profile and the HDR metadata")
-        void color() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+        void color() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var mastering = new MasteringDisplay(new Chromaticity(0.708, 0.292), new Chromaticity(0.170, 0.797),
                     new Chromaticity(0.131, 0.046), new Chromaticity(0.3127, 0.3290), 1000, 0.005);
             var color = ColorInfo.BT709_LIMITED.withMasteringDisplay(mastering)
@@ -261,8 +261,7 @@ class HeifWriterTest {
         @ParameterizedTest(name = "{0} plays")
         @CsvSource({"0", "1", "3"})
         @DisplayName("reordered samples demux in decoding order with their presentation times, sync flags and loops")
-        void reordered(int loops) throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException, InterruptedException {
+        void reordered(int loops) throws IOException, MediaException, InterruptedException {
             // decoding order I0 P3 B1 B2 P6 B4 B5 with 1000-unit frames; decoding times run one frame behind
             long[] pts = {0, 3000, 1000, 2000, 6000, 4000, 5000};
             long[] dts = {-1000, 0, 1000, 2000, 3000, 4000, 5000};
@@ -320,8 +319,8 @@ class HeifWriterTest {
 
         @Test
         @DisplayName("an auxiliary track refers to the color track with its auxi type; premultiplied color refers back")
-        void auxiliary() throws IOException, MediaException.CapacityExceeded, MediaException.Malformed,
-                MediaException.LimitExceeded, MediaException.Unsupported.Feature, InterruptedException {
+        void auxiliary() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             int[] sizes = {4, 4};
             long[] deltas = {500, 500};
             var color = new HeifTrackWriter.Track(1, 0, 2, "pict", 0, sizes, deltas, null, null, 0,

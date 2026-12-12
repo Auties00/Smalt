@@ -71,8 +71,7 @@ class SubtitleFormatsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ContainerFormat.class, names = {"ASS", "TTML"})
         @DisplayName("round-trip every cue with its styles")
-        void exact(ContainerFormat format) throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void exact(ContainerFormat format) throws IOException, MediaException, InterruptedException {
             var file = write(SEQUENTIAL, format);
             assertEquals(format, Containers.detect(MediaSource.of(file)).orElseThrow());
             assertEquals(SEQUENTIAL, read(file));
@@ -134,8 +133,7 @@ class SubtitleFormatsTest {
 
         @Test
         @DisplayName("write SSA scripts as SSA, convert them on request and carry them in Matroska as S_TEXT/SSA")
-        void ssa() throws IOException, MediaException, MediaException.Unsupported, MediaException.Malformed,
-                InterruptedException {
+        void ssa() throws IOException, MediaException, InterruptedException {
             var file = SSA.getBytes(StandardCharsets.UTF_8);
             var demuxer = new AssDemuxer(MediaSource.of(file));
             var track = demuxer.tracks().getFirst();

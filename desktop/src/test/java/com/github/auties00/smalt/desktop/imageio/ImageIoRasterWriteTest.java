@@ -63,8 +63,7 @@ class ImageIoRasterWriteTest {
         return raster;
     }
 
-    static Rgba16Picture deep(byte[] file) throws IOException, MediaException, MediaException.Unsupported,
-            InterruptedException {
+    static Rgba16Picture deep(byte[] file) throws IOException, MediaException, InterruptedException {
         return ImageOps.toRgba16(Images.decode(MediaSource.of(file), ImageDecoderOptions.builder().highBitDepth(true)
                 .build()).picture());
     }

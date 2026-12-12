@@ -388,8 +388,8 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
      * Rejects every core object type other than AAC Low Complexity.
      *
      * @param objectType the core audio object type
-     * @throws MediaException.Unsupported if the object type is another one
      * @throws MediaException.Malformed if the object type is zero or nests another extension
+     * @throws MediaException.Unsupported if the object type is another one
      */
     private static void checkObjectType(int objectType)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

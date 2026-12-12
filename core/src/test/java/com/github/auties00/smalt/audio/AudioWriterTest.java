@@ -118,8 +118,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("keeps float samples exactly in PCM_F32LE and reports the written length")
-    void floatRoundTrip() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException, InterruptedException {
+    void floatRoundTrip() throws IOException, MediaException, InterruptedException {
         var samples = tone(1, 22_050, 22_050, 1_000, 0.5f);
         var options = AudioWriterOptions.of(22_050, ChannelLayout.MONO).toBuilder().codec(Codec.PCM_F32LE).build();
         var sink = MediaSink.memory();
@@ -215,7 +214,7 @@ class AudioWriterTest {
 
     @Test
     @DisplayName("picks the profile's first encodable codec and falls back to 48 kHz stereo only when the format is free")
-    void automaticChoices() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void automaticChoices() throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var writer = AudioWriter.open(sink, OutputContainer.WAV)) {
             assertEquals(Codec.PCM_S16LE, writer.codec());

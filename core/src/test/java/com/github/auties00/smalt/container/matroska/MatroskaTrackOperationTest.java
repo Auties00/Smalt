@@ -52,7 +52,7 @@ class MatroskaTrackOperationTest {
     private record Stereo(byte[] file, MatroskaTrackOperation combined, MatroskaTrackOperation joined) {
     }
 
-    private static Stereo stereo() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    private static Stereo stereo() throws IOException, MediaException, InterruptedException {
         VideoTrack video;
         var frames = new ArrayList<Packet>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Conformance.vector(BEAR)))) {

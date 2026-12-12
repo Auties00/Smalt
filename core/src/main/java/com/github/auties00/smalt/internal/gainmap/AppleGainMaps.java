@@ -60,7 +60,7 @@ public final class AppleGainMaps {
      * is unknown
      */
     public static Optional<GainMap> convert(Picture image, byte[] exif, List<XmpPacket> xmp)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var declared = false;
         var declaredHeadroom = OptionalDouble.empty();
         for (var packet : xmp) {
@@ -99,8 +99,8 @@ public final class AppleGainMaps {
      * @param headroom the linear headroom, at least 1
      * @return the gain map
      */
-    public static GainMap convert(Picture image, double headroom) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    public static GainMap convert(Picture image, double headroom) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var stops = StrictMath.log(headroom) / StrictMath.log(2);
         var bits = image.bitDepth() <= 8 ? 8 : 16;
         var max = (1 << bits) - 1;

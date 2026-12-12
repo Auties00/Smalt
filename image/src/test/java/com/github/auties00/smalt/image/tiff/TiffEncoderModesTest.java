@@ -286,8 +286,7 @@ class TiffEncoderModesTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(TiffCompression.class)
         @DisplayName("threshold the luma under every compression that takes them")
-        void threshold(TiffCompression compression) throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void threshold(TiffCompression compression) throws IOException, MediaException, InterruptedException {
             var options = TiffEncoderOptions.builder().compression(compression).layout(TiffEncoderOptions.Layout.BILEVEL);
             TiffEncoderOptions built;
             try {
@@ -303,8 +302,7 @@ class TiffEncoderModesTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Dithering.class)
         @DisplayName("dither a gradient to its mean gray and keep pure black and white")
-        void dithering(Dithering dithering) throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void dithering(Dithering dithering) throws IOException, MediaException, InterruptedException {
             var width = 128;
             var height = 64;
             var gradient = RgbaPicture.allocate(width, height, false);
@@ -345,7 +343,7 @@ class TiffEncoderModesTest {
         @ParameterizedTest(name = "{0} colors")
         @ValueSource(ints = {1, 2, 3, 4, 5, 16, 17, 200, 256})
         @DisplayName("write the fewest bits and decode exactly, through Smalt and libtiff")
-        void exact(int count) throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void exact(int count) throws IOException, MediaException, InterruptedException {
             var source = colors(61, 17, count, false, count);
             for (var options : List.of(TiffEncoderOptions.builder().layout(TiffEncoderOptions.Layout.PALETTE).build(),
                     TiffEncoderOptions.builder().layout(TiffEncoderOptions.Layout.PALETTE).compression(TiffCompression.PACKBITS)
@@ -368,7 +366,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("quantize pictures with more colors, drop alpha and follow the quantize options")
-        void quantized() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void quantized() throws IOException, MediaException, InterruptedException {
             var source = TiffEncoderTest.picture(64, 40, true, false, 4);
             var encoded = TiffEncoder.encode(source, TiffEncoderOptions.builder().layout(TiffEncoderOptions.Layout.PALETTE)
                     .quantizeOptions(QuantizeOptions.ofColors(16)).build());
@@ -400,7 +398,7 @@ class TiffEncoderModesTest {
         @MethodSource("com.github.auties00.smalt.image.tiff.TiffEncoderModesTest#cmykCases")
         @DisplayName("separate RGB so that decoding restores it exactly")
         void exact(TiffEncoderOptions.Layout layout, TiffEncoderOptions.Depth depth) throws IOException,
-                MediaException.Unsupported, MediaException, InterruptedException {
+                MediaException, InterruptedException {
             var source = TiffEncoderTest.picture(37, 21, layout == TiffEncoderOptions.Layout.CMYK_ALPHA, false, 5);
             var options = TiffEncoderOptions.builder().layout(layout).depth(depth).build();
             var encoded = TiffEncoder.encode(source, options);
@@ -421,8 +419,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("write a channel picture as stored under the layout naming its own channels")
-        void channelsAsStored() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void channelsAsStored() throws IOException, MediaException, InterruptedException {
             var cmyk = Channel16Picture.allocate(13, 7, PixelLayout.CMYK);
             for (var i = 0; i < cmyk.pixels().length; i++) {
                 cmyk.pixels()[i] = (short) (i * 7919);
@@ -444,8 +441,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("are read by libtiff with the same inks")
-        void libtiff() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void libtiff() throws IOException, MediaException, InterruptedException {
             LibTiff.assume("tiffcp");
             var source = TiffEncoderTest.picture(37, 21, false, false, 6);
             var encoded = TiffEncoder.encode(source, TiffEncoderOptions.builder().layout(TiffEncoderOptions.Layout.CMYK)
@@ -500,7 +496,7 @@ class TiffEncoderModesTest {
         @MethodSource("cases")
         @DisplayName("apply the floating-point predictor and decode bit for bit, through Smalt and libtiff")
         void predictor(TiffCompression compression, PixelLayout layout, boolean bigEndian, boolean planar)
-                throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var source = floats(layout, 29, 11, layout.count());
             var options = TiffEncoderOptions.builder().compression(compression).predictor(TiffPredictor.FLOATING_POINT)
                     .bigEndian(bigEndian).planar(planar).strips(4).build();
@@ -520,7 +516,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("converts integer pictures with the FLOAT depth and skips predictors that do not fit")
-        void depth() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void depth() throws IOException, MediaException, InterruptedException {
             var source = TiffEncoderTest.picture(23, 9, true, false, 2);
             var encoded = TiffEncoder.encode(source, TiffEncoderOptions.builder().depth(TiffEncoderOptions.Depth.FLOAT)
                     .build());
@@ -557,7 +553,7 @@ class TiffEncoderModesTest {
         @MethodSource("cases")
         @DisplayName("hold the samples of the interleaved page, in strips and tiles")
         void samePixels(TiffCompression compression, TiffEncoderOptions.Layout layout, TiffEncoderOptions.Depth depth)
-                throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+                throws IOException, MediaException, InterruptedException {
             var source = TiffEncoderTest.picture(45, 33, true, false, 8);
             var base = TiffEncoderOptions.builder().compression(compression).layout(layout).depth(depth);
             for (var options : List.of(base.strips(5).bigEndian(false).build(), base.tiles(16, 32).bigEndian(true).build())) {
@@ -649,8 +645,8 @@ class TiffEncoderModesTest {
         @ParameterizedTest(name = "{0} {1}x{2}")
         @MethodSource("formats")
         @DisplayName("write the planes of a Y'CbCr picture as data units, read back by libtiff and Smalt alike")
-        void dataUnits(ChromaFormat format, int width, int height) throws IOException, MediaException.Unsupported,
-                MediaException, InterruptedException {
+        void dataUnits(ChromaFormat format, int width, int height) throws IOException, MediaException,
+                InterruptedException {
             var source = yuv(width, height, format, ColorInfo.JPEG, width * 7L + height);
             var options = TiffEncoderOptions.builder().compression(TiffCompression.NONE)
                     .layout(TiffEncoderOptions.Layout.YCBCR).chromaFormat(format).build();
@@ -699,8 +695,7 @@ class TiffEncoderModesTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"YUV444", "YUV422", "YUV420"})
         @DisplayName("write separate planes at their subsampled size")
-        void planar(ChromaFormat format) throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException, InterruptedException {
+        void planar(ChromaFormat format) throws IOException, MediaException, InterruptedException {
             var source = yuv(37, 21, format, ColorInfo.JPEG, 3);
             var options = TiffEncoderOptions.builder().compression(TiffCompression.NONE).planar(true)
                     .layout(TiffEncoderOptions.Layout.YCBCR).chromaFormat(format).build();
@@ -724,8 +719,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("record the matrix and range of a BT.709 limited-range picture")
-        void bt709() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void bt709() throws IOException, MediaException, InterruptedException {
             var source = yuv(32, 16, ChromaFormat.YUV444, ColorInfo.BT709_LIMITED, 5);
             var encoded = TiffEncoder.encode(source, TiffEncoderOptions.builder().layout(TiffEncoderOptions.Layout.YCBCR)
                     .chromaFormat(ChromaFormat.YUV444).build());
@@ -745,8 +739,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("convert RGB pictures to full-range BT.601")
-        void fromRgb() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void fromRgb() throws IOException, MediaException, InterruptedException {
             var source = photo(48, 30, 2);
             var full = TiffEncoder.encode(source, TiffEncoderOptions.builder().layout(TiffEncoderOptions.Layout.YCBCR)
                     .chromaFormat(ChromaFormat.YUV444).build());
@@ -806,7 +799,7 @@ class TiffEncoderModesTest {
         @MethodSource("settings")
         @DisplayName("code each strip as Smalt's JPEG encoder codes it, with the tables in JPEGTables")
         void sameScan(ChromaFormat format, boolean optimize, int quality) throws IOException,
-                MediaException.Unsupported, MediaException, InterruptedException {
+                MediaException, InterruptedException {
             var source = photo(64, 48, quality);
             var jpeg = JpegEncoderOptions.builder().chromaFormat(format).optimizeHuffman(optimize).quality(quality).build();
             var encoded = TiffEncoder.encode(source, TiffEncoderOptions.jpeg().toBuilder().jpegOptions(jpeg).strips(48)
@@ -841,7 +834,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("write tiles and several strips that libtiff and Smalt decode alike")
-        void layouts() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void layouts() throws IOException, MediaException, InterruptedException {
             var source = photo(77, 53, 7);
             for (var options : List.of(TiffEncoderOptions.jpeg(),
                     TiffEncoderOptions.jpeg().toBuilder().strips(16).bigEndian(true).build(),
@@ -958,7 +951,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("let each page of one file take its own settings")
-        void pageOptions() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+        void pageOptions() throws IOException, MediaException, InterruptedException {
             var sink = com.github.auties00.smalt.io.MediaSink.memory();
             var encoder = new TiffEncoder(TiffEncoderOptions.builder().bigEndian(true).build(), sink);
             var photo = photo(40, 24, 1);

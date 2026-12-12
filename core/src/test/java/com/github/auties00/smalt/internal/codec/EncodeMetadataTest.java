@@ -113,7 +113,7 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("turns a still picture upright and rejects a turned animation")
-        void upright() throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+        void upright() throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
             var picture = gradient(5, 3);
             var options = ImageEncoderOptions.builder().exif(exif(6)).build();
             var upright = EncodeMetadata.upright(picture, options);
@@ -133,7 +133,7 @@ class EncodeMetadataTest {
     class Color {
         @Test
         @DisplayName("records a profile the format accepts and converts the picture otherwise")
-        void decision() throws MediaException.CapacityExceeded, MediaException {
+        void decision() throws MediaException {
             var picture = gradient(16, 8);
             var p3 = ImageEncoderOptions.builder().colorProfile(ColorProfile.displayP3()).build();
             var recorded = EncodeMetadata.color(picture, p3, EncodeMetadata::rgbOnly);
@@ -167,8 +167,7 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("records an RGB profile for an animation or converts every frame through it")
-        void animation() throws IOException, MediaException.LimitExceeded, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void animation() throws IOException, MediaException, InterruptedException {
             var options = ImageEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build();
             var recorded = EncodeMetadata.animationColor(options, true);
             assertEquals(ColorProfile.adobeRgb(), recorded.profile());
@@ -213,7 +212,7 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("converts every frame as convertColor does, into one reused picture, leaving the input as is")
-        void frameConverter() throws MediaException, MediaException.Unsupported {
+        void frameConverter() throws MediaException {
             for (var profile : new ColorProfile[]{ColorProfile.displayP3(), ColorProfile.grayGamma22()}) {
                 var transform = EncodeMetadata.frameTransform(profile);
                 var converter = new EncodeMetadata.FrameConverter(transform);

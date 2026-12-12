@@ -288,8 +288,7 @@ class JxlMetadataTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"valid-grayscale.jxl", "valid-alpha-triangles.jxl", "valid-blendmodes.jxl"})
         @DisplayName("removing the ICC profile changes nothing when the codestream embeds none and is refused otherwise")
-        void iccRemoval(String name) throws IOException, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void iccRemoval(String name) throws IOException, MediaException, InterruptedException {
             var edit = ImageMetadataEdit.keepAll().toBuilder().removeIccProfile().build();
             var bare = seed(name);
             var container = concat(SIGNATURE, box("ftyp", new byte[]{'j', 'x', 'l', ' ', 0, 0, 0, 0, 'j', 'x', 'l', ' '}),

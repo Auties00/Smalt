@@ -63,8 +63,8 @@ class DashDemuxerTest {
     }
 
     /** The packets of the video segments of the template presentation, read straight from its files. */
-    private static List<Packet> videoPackets(Map<String, byte[]> files) throws IOException, MediaException.Malformed,
-            MediaException, InterruptedException {
+    private static List<Packet> videoPackets(Map<String, byte[]> files) throws IOException, MediaException,
+            InterruptedException {
         var parts = new ArrayList<SegmentSource.Part>();
         parts.add(SegmentSource.Part.of("clip_video_init.mp4"));
         for (var index = 1; files.containsKey(String.format("clip_video_%05d.m4s", index)); index++) {
@@ -84,7 +84,7 @@ class DashDemuxerTest {
 
     /** The packets of some video segments of the renamed template presentation, read straight from their files. */
     private static List<Packet> segmentPackets(Map<String, byte[]> files, int... numbers) throws IOException,
-            MediaException.Malformed, MediaException, InterruptedException {
+            MediaException, InterruptedException {
         var parts = new ArrayList<SegmentSource.Part>();
         parts.add(SegmentSource.Part.of("media/v/init.mp4"));
         for (var number : numbers) {
@@ -137,7 +137,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("read the template layout as its video, audio and stpp text tracks, the trick play left out")
-        void template() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void template() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var manifest = new String(sample.manifestBytes(), StandardCharsets.UTF_8);
             assertTrue(manifest.contains("trickmode"), manifest);
@@ -153,7 +153,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("read the window a live manifest lists")
-        void live() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void live() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("dash-live", Long.MAX_VALUE);
             var manifest = new String(sample.manifestBytes(), StandardCharsets.UTF_8);
             assertTrue(manifest.contains("type=\"dynamic\""), manifest);
@@ -221,7 +221,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("address segments by $Time$, by a $Number$ width and by a repeat to the period's end")
-        void templates() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void templates() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var times = times(sample);
             var files = renamed(sample, times);
@@ -243,7 +243,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("move each period's timestamps by its start less the presentation time offset")
-        void periods() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void periods() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var times = times(sample);
             var files = renamed(sample, times);
@@ -286,7 +286,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("list the segments of a live manifest addressed by duration up to its publish time")
-        void liveByDuration() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void liveByDuration() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var times = times(sample);
             var files = renamed(sample, times);
@@ -304,7 +304,7 @@ class DashDemuxerTest {
 
         @Test
         @DisplayName("list only the segments of a live manifest addressed by duration that its time-shift buffer holds")
-        void liveTimeShiftBuffer() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+        void liveTimeShiftBuffer() throws IOException, MediaException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var times = times(sample);
             assertTrue(times.size() >= 3, times.toString());

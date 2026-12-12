@@ -92,7 +92,7 @@ class Djpeg12ConformanceTest {
     @MethodSource("cases")
     @DisplayName("the public decoder's 16-bit output matches djpeg where it scales every component alike")
     void publicDecoder(String file, String layout, String mode, int restart, int scaleShift, String md5)
-            throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+            throws IOException, MediaException, InterruptedException {
         var data = resource(file);
         var reader = new JpegReader(data, 0, data.length, MediaLimits.DEFAULT);
         var frame = reader.readHeaders();
@@ -188,7 +188,7 @@ class Djpeg12ConformanceTest {
 
     @Test
     @DisplayName("decodes libjpeg-turbo's 12-bit monkey12.jpg as djpeg -dct int does, with its ICC profile")
-    void monkey12() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void monkey12() throws IOException, MediaException, InterruptedException {
         // libjpeg-turbo 3.2.1's testimages/monkey12.jpg: 12-bit DCT with an embedded ICC profile
         var data = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(
                 "ljt-monkey12.jpg"));

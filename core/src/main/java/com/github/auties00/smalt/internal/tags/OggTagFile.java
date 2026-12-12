@@ -216,13 +216,13 @@ final class OggTagFile implements TagFile {
      * @param source the Ogg file; not closed
      * @param limits the resource bounds
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the pages are corrupt
      * @throws MediaException.Unsupported if no link has a Vorbis, Opus or FLAC stream, or the last header packet of
      * an edited stream shares a page with audio
-     * @throws MediaException.Malformed if the pages are corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    OggTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Unsupported,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    OggTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         this.source = source;
         var found = new ArrayList<Link>();
         var start = 0L;
@@ -280,8 +280,8 @@ final class OggTagFile implements TagFile {
      * @param limits the resource bounds
      * @return the link, or {@code null} when it has no such stream
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the last header packet shares a page with audio
      * @throws MediaException.Malformed if the pages are corrupt
+     * @throws MediaException.Unsupported if the last header packet shares a page with audio
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Link parseLink(long start, long beginningsEnd, MediaLimits limits) throws IOException,
@@ -552,7 +552,7 @@ final class OggTagFile implements TagFile {
 
     @Override
     public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var base = read();
         var plan = EditPlan.builder();
         var position = 0L;
@@ -614,7 +614,7 @@ final class OggTagFile implements TagFile {
      * @return the offset up to which the plan covers the original afterwards, the end of the link
      */
     private long plan(EditPlan.Builder plan, long position, Link link, MediaTags tags, TagWriteOptions options)
-            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, MediaException.LimitExceeded,
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
         var headers = link.headers;
         var comment = headers.getFirst();

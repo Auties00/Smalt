@@ -38,8 +38,7 @@ class AiffMarkersTest {
         return Fixtures.read(Fixtures.tone("aiff", 440, RATE, 1, 2, List.of("-c:a", "pcm_s16be")));
     }
 
-    private static byte[] mux(MediaTags tags) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException, MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+    private static byte[] mux(MediaTags tags) throws IOException, MediaException, InterruptedException {
         var source = MuxSupport.demux(plain());
         var sink = MediaSink.memory();
         try (var muxer = new AiffMuxer(sink)) {

@@ -24,7 +24,7 @@ interface DelegateSink {
      *
      * @param sampleBuffer the {@code CMSampleBufferRef}, borrowed
      */
-    void sampleBuffer(MemorySegment sampleBuffer) throws MediaException.LimitExceeded, MediaException.Unsupported,
+    void sampleBuffer(MemorySegment sampleBuffer) throws MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, CaptureException.DeviceFailure;
 
     /**

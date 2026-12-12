@@ -87,7 +87,7 @@ public class GifEncoderBenchmark {
     }
 
     @Benchmark
-    public byte[] encodeAnimation() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    public byte[] encodeAnimation() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var encoder = new GifAnimationEncoder(WIDTH, HEIGHT, options);
         for (var frame : frames) {
             encoder.addFrame(frame, 7);
@@ -96,7 +96,7 @@ public class GifEncoderBenchmark {
     }
 
     @Benchmark
-    public byte[] encodeApng() throws MediaException.CapacityExceeded, MediaException.Unsupported {
+    public byte[] encodeApng() throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var encoder = new ApngEncoder(WIDTH, HEIGHT);
         for (var frame : frames) {
             encoder.addFrame(frame, 1, 15);

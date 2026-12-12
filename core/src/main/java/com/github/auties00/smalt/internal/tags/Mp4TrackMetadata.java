@@ -92,8 +92,8 @@ public final class Mp4TrackMetadata {
      * @param track the tags of the track
      * @return the boxes, possibly none
      */
-    static byte[] userDataChildren(TrackTags track) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported.Feature {
+    static byte[] userDataChildren(TrackTags track) throws MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         return userDataChildren(track, List.of());
     }
 
@@ -105,7 +105,7 @@ public final class Mp4TrackMetadata {
      * @return the boxes, possibly none
      */
     static byte[] userDataChildren(TrackTags track, List<byte[]> opaque)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         var out = new ByteWriter(256);
         var name = track.name().orElse("");
         if (!name.isEmpty()) {
@@ -137,8 +137,8 @@ public final class Mp4TrackMetadata {
      * @param track the tags of the track
      * @return the box, or an empty array when the track has no name, roles or other tags
      */
-    public static byte[] userData(TrackTags track) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported.Feature {
+    public static byte[] userData(TrackTags track) throws MediaException.Unsupported.Feature,
+            MediaException.CapacityExceeded {
         var children = userDataChildren(track);
         return children.length == 0 ? children : Mp4Boxes.box("udta", children);
     }

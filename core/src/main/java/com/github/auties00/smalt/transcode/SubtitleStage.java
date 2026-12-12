@@ -256,8 +256,8 @@ final class SubtitleStage implements Stage {
      *
      * @param packet a packet of the input track
      */
-    private void copyPacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void copyPacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var timeBase = source.timeBase();
         var time = time(packet);
         if (time == Packet.NO_TIMESTAMP) {
@@ -286,8 +286,8 @@ final class SubtitleStage implements Stage {
      *
      * @param cue the cue on the input timeline
      */
-    private void writeCue(SubtitleCue cue) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private void writeCue(SubtitleCue cue) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var end = endMicros >= 0 ? Math.min(cue.endMicros(), endMicros) : cue.endMicros();
         if (end <= startMicros && cue.durationMicros() > 0 || endMicros >= 0 && cue.startMicros() >= endMicros) {
             return;

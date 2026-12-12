@@ -37,6 +37,5 @@ public sealed interface TagFile permits CafTagFile, FlacTagFile, Id3StreamTagFil
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, MediaException.Unsupported.Feature, MediaException, InterruptedException;
+    EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException, InterruptedException;
 }

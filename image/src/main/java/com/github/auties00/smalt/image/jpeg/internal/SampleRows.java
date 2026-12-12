@@ -121,7 +121,7 @@ abstract sealed class SampleRows permits SampleRows.Ycc8, SampleRows.FromRgb, Sa
      * @return the rows
      */
     static SampleRows of(Picture picture, FrameLayout layout)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var precision = layout.precision;
         var space = layout.colorSpace;
         var gray = layout.count == 1;

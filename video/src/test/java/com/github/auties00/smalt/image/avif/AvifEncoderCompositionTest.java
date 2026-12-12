@@ -215,8 +215,7 @@ class AvifEncoderCompositionTest {
 
         @Test
         @DisplayName("write the pages of the registry's page writer, with the metadata of decoded pages")
-        void pageWriter() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void pageWriter() throws IOException, MediaException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = Images.openPageWriter(ImageFormat.AVIF, ImageEncoderOptions.defaults(), sink)) {
                 writer.write(foreman(0));
@@ -290,8 +289,7 @@ class AvifEncoderCompositionTest {
 
         @Test
         @DisplayName("give a transparent picture's thumbnails their own alpha")
-        void transparentThumbnails() throws IOException, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void transparentThumbnails() throws IOException, MediaException, InterruptedException {
             var rgba = ImageOps.toRgba(foreman(0));
             var pixels = rgba.pixels();
             var withAlpha = RgbaPicture.allocate(rgba.width(), rgba.height(), true);
@@ -368,8 +366,7 @@ class AvifEncoderCompositionTest {
 
         @Test
         @DisplayName("store the auxiliary subtype after the type, with the orientation of the picture")
-        void subtypeAndOrientation() throws IOException, MediaException.Unsupported, MediaException.Malformed,
-                MediaException, InterruptedException {
+        void subtypeAndOrientation() throws IOException, MediaException, InterruptedException {
             var subtype = new byte[]{1, 2, 3};
             var matte = synthetic(88, 72, 5);
             var data = AvifEncoder.encode(foreman(0), List.of(new AvifAuxiliaryPicture(

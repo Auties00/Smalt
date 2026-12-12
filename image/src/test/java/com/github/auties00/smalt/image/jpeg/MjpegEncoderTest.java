@@ -254,7 +254,7 @@ class MjpegEncoderTest {
         @MethodSource("pictureKinds")
         @DisplayName("code the fields of pictures of every representation as the files of those fields")
         void representations(String name, Picture picture)
-                throws MediaException.LimitExceeded, MediaException.Unsupported, MediaException.CapacityExceeded {
+                throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             for (var order : new FieldOrder[]{FieldOrder.TOP_FIRST, FieldOrder.BOTTOM_FIRST}) {
                 var options = MjpegEncoderOptions.builder().fieldOrder(order).quality(85).build();
                 var encoder = new MjpegEncoder(picture.width(), picture.height(), options);
@@ -285,7 +285,7 @@ class MjpegEncoderTest {
     class Timing {
         @Test
         @DisplayName("stamps frames without timestamps at the nominal rate and keeps given ones")
-        void timestamps() throws MediaException.LimitExceeded, MediaException.Unsupported {
+        void timestamps() throws MediaException.Unsupported, MediaException.LimitExceeded {
             var encoder = new MjpegEncoder(16, 16, MjpegEncoderOptions.builder().frameRate(new Rational(25, 1))
                     .timeBase(new Rational(1, 1000)).build());
             var picture = MotionJpegTesting.pattern(16, 16, 0);

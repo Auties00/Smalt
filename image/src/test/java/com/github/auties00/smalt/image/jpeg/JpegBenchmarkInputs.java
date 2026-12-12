@@ -22,8 +22,7 @@ final class JpegBenchmarkInputs {
         throw new AssertionError();
     }
 
-    static synchronized Path ensure(String name) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException {
+    static synchronized Path ensure(String name) throws IOException, MediaException {
         var path = JpegDecodeBenchmark.path(name);
         if (Files.isRegularFile(path)) {
             return path;

@@ -172,7 +172,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      */
     public RawAacPayloadDemuxer(ContainerFormat format, MediaSource source, long dataStart, long dataEnd,
                                 MediaLimits limits, byte[] config, int sampleRate, int channels) throws IOException,
-            MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         this.format = format;
         this.source = source;

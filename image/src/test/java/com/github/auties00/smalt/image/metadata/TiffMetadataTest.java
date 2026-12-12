@@ -882,7 +882,7 @@ class TiffMetadataTest {
                     assertOnlyMetadataChanged(result, stripped);
                     assertPagesIdentical(image, stripped);
                     assertLibtiffAgrees(image, stripped);
-                } catch (AssertionError | RuntimeException failure) {
+                } catch (AssertionError | MediaException | RuntimeException failure) {
                     throw new AssertionError(name + ": " + failure.getMessage(), failure);
                 }
             }

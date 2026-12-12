@@ -226,8 +226,8 @@ class SharedHeadersTest {
                 var data = mutate(head(random.nextInt(4), random.nextInt(65536), random.nextInt(),
                         random.nextInt(65536) - 32768, random.nextInt(3) == 0 ? 0 : random.nextInt(4), null), random);
                 var expected = formerParseOpusHead(data);
-                if (expected instanceof RuntimeException failure) {
-                    var actual = assertThrows(RuntimeException.class, () -> OpusHeader.parseLenient(data));
+                if (expected instanceof MediaException failure) {
+                    var actual = assertThrows(MediaException.class, () -> OpusHeader.parseLenient(data));
                     assertEquals(failure.getClass(), actual.getClass());
                     assertEquals(failure.getMessage(), actual.getMessage());
                 } else {

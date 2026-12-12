@@ -80,7 +80,7 @@ class HeifHighDepthTest {
     class Composition {
         @Test
         @DisplayName("a deep canvas keeps the 16-bit fill exactly and blends 16-bit inputs at 16 bits")
-        void deep() throws MediaException.Unsupported.Feature, MediaException.Unsupported, MediaException.Malformed,
+        void deep() throws MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
                 MediaException.CapacityExceeded {
             var random = new SplittableRandom(1);
             var fill = new int[]{0x1234, 0x8001, 0xFFFE, 0x7FFF};
@@ -108,8 +108,8 @@ class HeifHighDepthTest {
         @Test
         @DisplayName("an 8-bit canvas reduces the fill and blends at 8 bits")
         void eightBit()
-                throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.Unsupported,
-                       MediaException.Malformed {
+                throws MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
+                       MediaException.CapacityExceeded {
             var random = new SplittableRandom(2);
             var fill = new int[]{0x1234, 0x8001, 0xFFFE, 0x7FFF};
             var parsed = HeifOverlay.parse(overlay(fill, 6, 4, new int[]{1, 1}), 1);
@@ -142,8 +142,8 @@ class HeifHighDepthTest {
         @Test
         @DisplayName("a canvas that keeps the depth composes 8-bit inputs exactly as an 8-bit canvas does")
         void deepCanvasEightBitInputs()
-                throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.Unsupported,
-                       MediaException.Malformed {
+                throws MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
+                       MediaException.CapacityExceeded {
             var random = new SplittableRandom(3);
             var parsed = HeifOverlay.parse(overlay(new int[]{0x1234, 0, 0, 0xFFFF}, 5, 5, new int[]{1, 1}), 1);
             var input = ImageOps.toEightBit(random16(random, 3, 3, true));
@@ -158,8 +158,8 @@ class HeifHighDepthTest {
         @Test
         @DisplayName("a deep input turns the canvas to 16 bits: exact fill where untouched, widened pixels elsewhere")
         void promotion()
-                throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, MediaException.Unsupported,
-                       MediaException.Malformed {
+                throws MediaException.Malformed, MediaException.Unsupported, MediaException.Unsupported.Feature,
+                       MediaException.CapacityExceeded {
             var random = new SplittableRandom(6);
             var fill = new int[]{0x1234, 0x5678, 0x9ABC, 0xFFFF};
             // a 40x4 canvas spans three words of the changed-pixel set; the 8-bit input sits in the second and third
@@ -192,8 +192,8 @@ class HeifHighDepthTest {
 
         @Test
         @DisplayName("planar 10-bit inputs are converted at full precision and clipped to the canvas")
-        void planarInput() throws MediaException.Unsupported.Feature, MediaException.Unsupported,
-                MediaException.Malformed, MediaException.CapacityExceeded {
+        void planarInput() throws MediaException.Malformed, MediaException.Unsupported,
+                MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
             var yuv = Yuv16Picture.allocate(4, 4, ChromaFormat.YUV420, 10, false, ColorInfo.BT709_LIMITED);
             for (var i = 0; i < 16; i++) {
                 yuv.y()[i] = (short) (64 + 50 * i);

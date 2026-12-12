@@ -179,7 +179,7 @@ public final class HeifCanvas {
      * @param parallel whether to split a large region of deep samples across the helper threads
      */
     public void writeColor(DecodedTile tile, int x, int y, int w, int h, boolean parallel)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         copy(tile, 0, x + y * width, width, w, h, parallel);
         if (format.hasChroma()) {
             var chromaWidth = format.chromaWidth(width);
@@ -206,7 +206,7 @@ public final class HeifCanvas {
      * @param parallel whether to split a large narrowing across threads
      */
     private void copy(DecodedTile tile, int plane, int dstOffset, int dstStride, int w, int h, boolean parallel)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var srcOffset = tile.offset(plane);
         var srcStride = tile.stride(plane);
         if (tile.eightBit()) {
@@ -305,7 +305,7 @@ public final class HeifCanvas {
      * @param limited whether the alpha samples are limited range
      */
     public void writeAlpha(DecodedTile tile, int x, int y, int w, int h, boolean limited)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var offset = tile.offset(0);
         var stride = tile.stride(0);
         if (tile.eightBit()) {

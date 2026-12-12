@@ -67,7 +67,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("a palette of RGBA entries decodes to the entries of its indexes, alpha included")
-    void palette() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void palette() throws IOException, MediaException, InterruptedException {
         var components = List.of(Component.of(PALETTE, 2));
         var definition = UnciWriter.definition(components, R, G, B, A);
         var planes = UnciWriter.planes();
@@ -113,7 +113,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("a CMYK item decodes to RGB without color management")
-    void cmyk() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void cmyk() throws IOException, MediaException, InterruptedException {
         var components = List.of(Component.of(CYAN, 8), Component.of(MAGENTA, 8), Component.of(YELLOW, 8),
                 Component.of(BLACK, 8));
         var planes = UnciWriter.planes();
@@ -166,7 +166,7 @@ class HeicUncompressedExtensionsTest {
 
     @Test
     @DisplayName("Brotli compression in units of rows indexed by an essential icef decodes")
-    void brotliUnits() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+    void brotliUnits() throws IOException, MediaException, InterruptedException {
         var components = List.of(Component.of(R, 8), Component.of(G, 8), Component.of(B, 8));
         var planes = UnciWriter.planes();
         planes.put(R, values(12, i -> i * 20));

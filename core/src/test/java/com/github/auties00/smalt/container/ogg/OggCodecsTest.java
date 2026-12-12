@@ -126,7 +126,7 @@ class OggCodecsTest {
 
     @Test
     @DisplayName("remuxes Theora into Matroska as V_THEORA, which ffprobe reads with the same frames")
-    void theoraToMatroska() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void theoraToMatroska() throws IOException, MediaException, InterruptedException {
         var file = theora(1.5, 10);
         var output = new ByteArrayOutputStream();
         List<Packet> video;

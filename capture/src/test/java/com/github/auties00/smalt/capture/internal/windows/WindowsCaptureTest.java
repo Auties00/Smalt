@@ -51,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Windows capture on this machine")
 class WindowsCaptureTest {
     /** Reads one frame on another thread, giving up after a timeout; returns null on timeout. */
-    private static VideoCaptureSession.Frame readWithin(VideoCaptureSession session, Duration timeout) throws InterruptedException {
+    private static VideoCaptureSession.Frame readWithin(VideoCaptureSession session, Duration timeout)
+            throws CaptureException, InterruptedException {
         var result = new AtomicReference<VideoCaptureSession.Frame>();
         var failure = new AtomicReference<Throwable>();
         var reader = Thread.ofPlatform().daemon().start(() -> {
@@ -65,8 +66,10 @@ class WindowsCaptureTest {
         if (reader.isAlive()) {
             return null;
         }
-        if (failure.get() instanceof RuntimeException runtime) {
-            throw runtime;
+        switch (failure.get()) {
+            case CaptureException capture -> throw capture;
+            case RuntimeException runtime -> throw runtime;
+            case null, default -> { }
         }
         assertNull(failure.get());
         return result.get();
@@ -410,7 +413,8 @@ class WindowsCaptureTest {
             }
         }
 
-        private VideoCaptureSession.Frame frameOrSkip(VideoCaptureSession session) throws InterruptedException {
+        private VideoCaptureSession.Frame frameOrSkip(VideoCaptureSession session) throws CaptureException,
+                InterruptedException {
             var frame = readWithin(session, Duration.ofSeconds(5));
             if (frame == null) {
                 session.close();

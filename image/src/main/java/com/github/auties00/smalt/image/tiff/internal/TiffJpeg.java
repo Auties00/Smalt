@@ -275,7 +275,7 @@ public final class TiffJpeg {
      * be converted
      */
     private static Samples decodeLossless(JpegReader reader, MediaLimits limits, boolean ycbcrToRgb, boolean little)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var samples = LosslessOutput.open(reader);
         if (!samples.fullResolution()) {
             throw new MediaException.Unsupported.Feature("tiff jpeg lossless subsampled",

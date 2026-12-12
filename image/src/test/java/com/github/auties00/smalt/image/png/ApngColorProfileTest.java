@@ -44,7 +44,7 @@ class ApngColorProfileTest {
     }
 
     private static byte[] encode(List<RgbaPicture> frames, ApngEncoderOptions options)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var encoder = new ApngEncoder(48, 32, options);
         for (var frame : frames) {
             encoder.addFrame(frame, 1, 10);
@@ -66,7 +66,7 @@ class ApngColorProfileTest {
 
     @Test
     @DisplayName("writes a Display P3 iCCP before acTL in truecolor and indexed animations")
-    void iccProfile() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void iccProfile() throws IOException, MediaException, InterruptedException {
         for (var palette : new boolean[]{false, true}) {
             var frames = frames(4, palette);
             var options = ApngEncoderOptions.builder().colorProfile(ColorProfile.displayP3()).build();
@@ -99,7 +99,7 @@ class ApngColorProfileTest {
 
     @Test
     @DisplayName("keeps the profile when a single frame is written as a plain PNG")
-    void singleFrame() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void singleFrame() throws IOException, MediaException, InterruptedException {
         var frames = frames(1, false);
         var png = encode(frames, ApngEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build());
         assertFalse(types(png).contains("acTL"));
@@ -108,8 +108,7 @@ class ApngColorProfileTest {
 
     @Test
     @DisplayName("writes a PQ profile as cICP, mDCV, cLLI and iCCP before acTL")
-    void highDynamicRange() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException, InterruptedException {
+    void highDynamicRange() throws IOException, MediaException, InterruptedException {
         var color = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ)
                 .withMasteringDisplay(new MasteringDisplay(new Chromaticity(0.68, 0.32), new Chromaticity(0.265, 0.69),

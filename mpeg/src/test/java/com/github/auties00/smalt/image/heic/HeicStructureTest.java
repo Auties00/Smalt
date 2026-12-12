@@ -220,8 +220,7 @@ class HeicStructureTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuv420p", "yuv420p10le", "gray"})
         @DisplayName("stitch x265 tiles decoded in parallel and crop them to the output size")
-        void stitch(String pixelFormat) throws IOException, MediaException, MediaException.Unsupported,
-                InterruptedException {
+        void stitch(String pixelFormat) throws IOException, MediaException, InterruptedException {
             var tiles = tiles(pixelFormat);
             var builder = heic();
             builder.primary(grid(builder, tiles, 2, 120, 100));
@@ -413,7 +412,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("compose an overlay of 10-bit inputs at 16 bits, with the exact 16-bit fill")
-        void overlay() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void overlay() throws IOException, MediaException, InterruptedException {
             var tiles = List.of(tile(0, 0, "yuv420p10le"), tile(64, 64, "yuv420p10le"));
             var fill = new int[]{0x1234, 0x5678, 0x9ABC, 0xFFFF};
             int[][] offsets = {{0, 0}, {50, 30}};
@@ -472,7 +471,7 @@ class HeicStructureTest {
 
         @Test
         @DisplayName("divide premultiplied 10-bit color by its alpha at 16 bits")
-        void premultiplied() throws IOException, MediaException, MediaException.Unsupported, InterruptedException {
+        void premultiplied() throws IOException, MediaException, InterruptedException {
             var color = tile(0, 0, "yuv420p10le");
             var alpha = alphaPlane(64, 64, "");
             var straight = heic();

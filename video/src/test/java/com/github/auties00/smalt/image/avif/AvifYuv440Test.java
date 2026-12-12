@@ -34,7 +34,7 @@ class AvifYuv440Test {
 
     @Test
     @DisplayName("a 4:4:0 picture codes in 4:4:4, as its 4:4:4 conversion does")
-    void automatic() throws IOException, MediaException.Unsupported, MediaException, InterruptedException {
+    void automatic() throws IOException, MediaException, InterruptedException {
         var picture = YuvPicture.allocate(40, 26, ChromaFormat.YUV440, false, ColorInfo.BT709_LIMITED);
         for (var i = 0; i < picture.y().length; i++) {
             picture.y()[i] = (byte) (16 + (i * 13) % 200);

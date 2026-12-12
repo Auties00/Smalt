@@ -570,7 +570,7 @@ public final class BufferedImages {
      * @return {@code picture} itself when it is an {@link RgbaPicture}, otherwise a new picture
      */
     static RgbaPicture toEightBitRgba(Picture picture)
-            throws MediaException.CapacityExceeded, MediaException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return picture instanceof RgbaPicture packed ? packed : ImageOps.toRgba(ImageOps.toEightBit(picture));
     }
 

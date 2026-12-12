@@ -288,7 +288,7 @@ final class Reconstruction {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static int[] declaredSize(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException.LimitExceeded, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var current = item;
         for (var depth = 0; ; depth++) {
             LimitChecks.checkDepth(limits, depth, "derived AVIF images");
@@ -774,7 +774,7 @@ final class Reconstruction {
      */
     private static HeifSampleTransform sampleTransformOf(MediaSource source, HeifFile file, HeifItem item,
                                                          MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported, InterruptedException {
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var inputs = item.references("dimg").length;
         if (!item.isLocated() || item.size() == 0) {
             throw new MediaException.Malformed("avif: sample transform item " + item.id() + " has no data");

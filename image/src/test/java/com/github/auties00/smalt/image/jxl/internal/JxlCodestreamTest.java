@@ -32,7 +32,7 @@ class JxlCodestreamTest {
     }
 
     /** Renders the first frame of a single-frame file from its first passes, at full size. */
-    static FrameImage render(byte[] data, int passes) throws MediaException.Malformed, MediaException {
+    static FrameImage render(byte[] data, int passes) throws MediaException {
         var codestream = JxlCodestream.open(data, MediaLimits.DEFAULT);
         var header = codestream.header();
         var container = codestream.container();
@@ -63,7 +63,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("a reduction by 2 is the box average of the frame rendered from its first pass")
-    void firstPass() throws IOException, MediaException.Malformed, MediaException {
+    void firstPass() throws IOException, MediaException {
         var data = resource("progressive.jxl");
         var reduced = JxlCodestream.open(data, MediaLimits.DEFAULT).decodeReduced(2);
         assertEquals(2, reduced.factor());
@@ -75,7 +75,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("the LF image is close to the box average of the frame rendered without its passes")
-    void lfImage() throws IOException, MediaException.Malformed, MediaException {
+    void lfImage() throws IOException, MediaException {
         var data = resource("progressive.jxl");
         var reduced = JxlCodestream.open(data, MediaLimits.DEFAULT).decodeReduced(8);
         assertEquals(8, reduced.factor());
@@ -95,7 +95,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("a frame whose unsqueezed alpha channel arrives in its last pass is not reduced")
-    void incomplete() throws IOException, MediaException.Malformed, MediaException {
+    void incomplete() throws IOException, MediaException {
         var codestream = JxlCodestream.open(resource("alpha-unsqueezed.jxl"), MediaLimits.DEFAULT);
         var reduced = codestream.decodeReduced(8);
         assertEquals(1, reduced.factor());
@@ -105,7 +105,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("a modular frame stored whole in its LF global section reduces to the box average of its decode")
-    void global() throws IOException, MediaException.Malformed, MediaException {
+    void global() throws IOException, MediaException {
         var data = resource("preview-modular.jxl");
         var reduced = JxlCodestream.open(data, MediaLimits.DEFAULT).decodeReduced(8);
         assertEquals(8, reduced.factor());
@@ -118,7 +118,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("decoding the preview or a reduction leaves the frame sequence where it was")
-    void sequenceKept() throws IOException, MediaException.Malformed, MediaException {
+    void sequenceKept() throws IOException, MediaException {
         var data = resource("preview-vardct.jxl");
         var codestream = JxlCodestream.open(data, MediaLimits.DEFAULT);
         assertTrue(codestream.hasPreview());
@@ -136,7 +136,7 @@ class JxlCodestreamTest {
 
     @Test
     @DisplayName("scanFrames reports where every frame starts and the counts before it, and rewinds")
-    void scan() throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException {
+    void scan() throws IOException, MediaException {
         var codestream = JxlCodestream.open(resource("indexed.jxl"), MediaLimits.DEFAULT);
         var frames = codestream.scanFrames(100);
         assertEquals(8, frames.size());

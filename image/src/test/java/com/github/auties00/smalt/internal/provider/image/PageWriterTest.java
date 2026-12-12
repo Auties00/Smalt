@@ -83,8 +83,7 @@ class PageWriterTest {
         @ParameterizedTest(name = "{0} pages")
         @ValueSource(ints = {1, 2, 7})
         @DisplayName("writes one directory per page, read back in order with the same samples")
-        void roundTrip(int count) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException, InterruptedException {
+        void roundTrip(int count) throws IOException, MediaException, InterruptedException {
             assertTrue(Images.isPageEncodable(ImageFormat.TIFF));
             var sink = MediaSink.memory();
             var pages = pages(count);
@@ -120,8 +119,7 @@ class PageWriterTest {
 
         @Test
         @DisplayName("keeps the orientation, color profile, EXIF metadata and XMP packet of decoded pages")
-        void metadata() throws IOException, MediaException.CapacityExceeded, MediaException.Unsupported, MediaException,
-                InterruptedException {
+        void metadata() throws IOException, MediaException, InterruptedException {
             var exif = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x010F, ExifValue.ofAscii("Maker"))
                     .with(ExifData.Directory.EXIF, 0x8827, ExifValue.ofShort(100));
             var xmp = XmpPacket.empty().with(XmpPacket.DC, "title", "Second");
@@ -166,8 +164,7 @@ class PageWriterTest {
     class Ico {
         @Test
         @DisplayName("writes one entry per page and scales pages larger than 256 pixels into 256-pixel squares")
-        void entries() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, MediaException,
-                InterruptedException {
+        void entries() throws IOException, MediaException, InterruptedException {
             assertTrue(Images.isPageEncodable(ImageFormat.ICO));
             var pages = List.<Picture>of(picture(16, 16, true, 1), picture(32, 24, false, 2), picture(300, 150, true, 3),
                     picture(256, 256, true, 4));

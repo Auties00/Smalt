@@ -98,7 +98,7 @@ class AudioGapDifferentialTest {
     @ValueSource(strings = {"0,100,200,450,550,1550,1650", "0,100,1200", "0,100,200,300,700,800,1050,1150,1250",
             "0,100,200,300,400,500,600"})
     @DisplayName("fills gaps above 100 ms as ffmpeg does")
-    void matches(String starts) throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+    void matches(String starts) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var values = java.util.Arrays.stream(starts.split(",")).mapToLong(Long::parseLong).toArray();
         for (var channels : new int[]{1, 2}) {

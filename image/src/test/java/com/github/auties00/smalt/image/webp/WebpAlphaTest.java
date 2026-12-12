@@ -236,15 +236,14 @@ class WebpAlphaTest {
             "alpha_no_compression.webp", "lossy_alpha1.webp", "lossy_alpha2.webp", "lossy_alpha3.webp",
             "lossy_alpha4.webp", "big_endian_bug_393.webp"})
     @DisplayName("decodes the corpus ALPH chunks to dwebp's alpha planes")
-    void corpus(String name) throws IOException, MediaException.Malformed, MediaException {
+    void corpus(String name) throws IOException, MediaException {
         assertAlphaMatchesDwebp(LibwebpTestData.vector(name));
     }
 
     @ParameterizedTest(name = "-alpha_filter {0} -m {1} -alpha_q {2}")
     @MethodSource("cwebpSettings")
     @DisplayName("decodes cwebp's raw and lossless ALPH chunks to dwebp's alpha planes")
-    void cwebpFiles(String filter, int method, int quality) throws IOException, MediaException.Malformed,
-            MediaException {
+    void cwebpFiles(String filter, int method, int quality) throws IOException, MediaException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = stickerPng();
         var out = WebpTestSupport.scratchPath("alphd-" + filter + "-" + method + "-" + quality + ".webp");
@@ -254,8 +253,7 @@ class WebpAlphaTest {
         assertAlphaMatchesDwebp(out);
     }
 
-    static void assertAlphaMatchesDwebp(Path path) throws IOException, MediaException.Malformed, MediaException,
-            MediaException.LimitExceeded {
+    static void assertAlphaMatchesDwebp(Path path) throws IOException, MediaException {
         Oracle.assume(Oracle.Tool.DWEBP);
         var file = WebpTestSupport.readFile(path);
         var alph = chunk(file, "ALPH");

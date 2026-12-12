@@ -468,7 +468,7 @@ public final class HevcDecoderEngine {
          * {@code null} when the access unit has none
          */
         Picture next(HevcVps.RepFormat format, int pocLsb) throws MediaException.Malformed,
-                MediaException.LimitExceeded, MediaException.Unsupported.Feature;
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded;
 
         /**
          * A decoded base layer picture.
@@ -2079,7 +2079,7 @@ public final class HevcDecoderEngine {
      * @param header the header of the first slice segment of the access unit's first picture
      */
     private void provideExternalBase(HevcVps vps, HevcSliceHeader header)
-            throws MediaException.Unsupported.Feature, MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         if (externalBase == null) {
             throw new MediaException.Unsupported.Feature("hevc external base layer",
                     "the stream codes its base layer outside it, with another codec");

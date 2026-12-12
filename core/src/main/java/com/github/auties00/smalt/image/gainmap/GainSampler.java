@@ -75,8 +75,8 @@ final class GainSampler {
      * @param width the width of the image the gain map applies to
      * @param height the height of the image the gain map applies to
      */
-    GainSampler(Picture image, GainMapMetadata metadata, int width, int height) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    GainSampler(Picture image, GainMapMetadata metadata, int width, int height) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var gray = isGray(image);
         this.planes = gray && !metadata.isMultichannel() ? 1 : 3;
         this.mapWidth = image.width();
@@ -137,8 +137,8 @@ final class GainSampler {
      * @param metadata the gain map metadata
      * @param gray whether the image holds one sample per pixel
      */
-    private void fill(Picture image, GainMapMetadata metadata, boolean gray) throws MediaException.CapacityExceeded,
-            MediaException.Unsupported {
+    private void fill(Picture image, GainMapMetadata metadata, boolean gray) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (image instanceof ChannelFloatPicture floats) {
             var channels = floats.channelCount();
             var pixels = floats.pixels();

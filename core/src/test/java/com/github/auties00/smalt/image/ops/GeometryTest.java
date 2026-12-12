@@ -297,8 +297,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("coverSquare crops the centered square and resizes it")
-        void coverSquare() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void coverSquare() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var picture = Pictures.patternRgba(300, 200, false);
             var square = (RgbaPicture) ImageOps.coverSquare(picture, 100, ResizeFilter.AREA);
             assertEquals(100, square.width());
@@ -315,8 +315,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("coverSquare resamples planar chroma at its exact position for odd offsets")
-        void coverSquarePlanar() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void coverSquarePlanar() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             for (var width : new int[]{301, 303}) {
                 var rgba = Pictures.smoothRgba(width, 200, false);
                 var yuv = ImageOps.toYuv(rgba, ChromaFormat.YUV420, ColorInfo.JPEG);
@@ -371,7 +371,7 @@ class GeometryTest {
 
         @Test
         @DisplayName("outputs beyond the default limits raise LimitExceeded before allocating")
-        void limits() throws MediaException.CapacityExceeded, MediaException.Unsupported, MediaException.LimitExceeded {
+        void limits() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
             assertThrows(MediaException.LimitExceeded.class, () -> ImageOps.resize(picture, 16385, 2, ResizeFilter.AREA));
             assertThrows(MediaException.LimitExceeded.class, () -> ImageOps.resize(picture, 16384, 16384, ResizeFilter.AREA));
             assertThrows(MediaException.LimitExceeded.class, () -> ImageOps.pad(picture, 20000, 1, 0, 0, 0));
@@ -385,8 +385,8 @@ class GeometryTest {
 
         @Test
         @DisplayName("inputs are never modified")
-        void inputsUntouched() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                MediaException.LimitExceeded {
+        void inputsUntouched() throws MediaException.Unsupported, MediaException.LimitExceeded,
+                MediaException.CapacityExceeded {
             var rgba = Pictures.randomRgba(new SplittableRandom(13), 20, 10, true);
             var yuv = Pictures.randomYuv(new SplittableRandom(13), 20, 10, ChromaFormat.YUV420, true, ColorInfo.JPEG);
             var rgbaCopy = rgba.pixels().clone();

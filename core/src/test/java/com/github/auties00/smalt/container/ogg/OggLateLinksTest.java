@@ -136,7 +136,7 @@ class OggLateLinksTest {
 
     /** Three Opus links of two, one and two channels, the last grouping two streams. */
     static byte[] opusChain() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var first = firstLink();
         var second = mux(51, opusTrack(1), opusPackets(80, 0xF8, 70, 2), tags("two"));
         var third = groupedLink(61);
@@ -145,14 +145,14 @@ class OggLateLinksTest {
 
     /** The first link of {@link #opusChain()}: two-channel Opus with two chapters. */
     static byte[] firstLink() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         return mux(41, opusTrack(2), opusPackets(120, 0xFC, 90, 1), tags("one").toBuilder()
                 .chapters(List.of(Chapter.of(0, 1_000_000, "a"), Chapter.of(1_000_000, 2_400_000, "b"))).build());
     }
 
     /** A link of two Opus streams of different packet durations, interleaved in one group. */
     static byte[] groupedLink(int serial) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var output = new ByteArrayOutputStream();
         try (var muxer = new OggMuxer(MediaSink.of(output), OggMuxerOptions.builder().serial(serial).build())) {
             var left = opusTrack(1);
@@ -226,7 +226,7 @@ class OggLateLinksTest {
 
         @Test
         @DisplayName("describes the later links of a stream whose length is known but exceeds its memory budget")
-        void overBudgetChain() throws IOException, MediaException.Malformed, MediaException, InterruptedException {
+        void overBudgetChain() throws IOException, MediaException, InterruptedException {
             var parts = new ArrayList<byte[]>();
             for (var link = 0; link < 3; link++) {
                 parts.add(mux(70 + link, opusTrack(1), opusPackets(400, 0xF8, 900, 10 + link), tags("x" + link)));
@@ -253,7 +253,7 @@ class OggLateLinksTest {
         @Test
         @DisplayName("reads a chain cut anywhere in its later links as the memory read of the same bytes")
         void truncated() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var file = opusChain();
             var second = firstLink().length;
             var checked = 0;
@@ -273,7 +273,7 @@ class OggLateLinksTest {
         @Test
         @DisplayName("keeps the track list growing only by appending when later links are corrupted")
         void corrupted() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-                MediaException.CapacityExceeded, MediaException.LimitExceeded, InterruptedException {
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var file = opusChain();
             var random = new SplittableRandom(17);
             for (var round = 0; round < 60; round++) {

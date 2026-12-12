@@ -301,7 +301,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the SAMPLE-AES transport stream seeds: the committed clip encrypted, and cut in a slice")
-    void sampleAes() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void sampleAes() throws IOException, MediaException, InterruptedException {
         var key = java.util.HexFormat.of().parseHex("8899aabbccddeeff0011223344556677");
         var iv = java.util.HexFormat.of().parseHex("f0e1d2c3b4a5968778695a4b3c2d1e0f");
         var clip = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "container", "ts",
@@ -363,7 +363,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the transport stream seeds of AV1, PCM, SCTE 35, MPEG-4 Part 2, LATM and program map changes")
-    void transportStreams() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void transportStreams() throws IOException, MediaException, InterruptedException {
         copy(DemuxerFuzzTest.class, "mpegTs", "valid-lpcm.m2ts", ffmpeg("m2ts", tone(48000, 0.02), "-c:a", "pcm_bluray",
                 "-ac", "2", "-f", "mpegts", "-mpegts_m2ts_mode", "1"));
         copy(DemuxerFuzzTest.class, "mpegTs", "valid-s302m.ts", ffmpeg("ts", tone(48000, 0.02), "-c:a", "s302m",
@@ -525,8 +525,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the Ogg VP8, Skeleton and chained, and CAF FLAC, AMR, GSM, MACE and iLBC seeds")
-    void flvOggCafFormats() throws IOException, MediaException, MediaException.Malformed,
-            MediaException.CapacityExceeded, InterruptedException {
+    void flvOggCafFormats() throws IOException, MediaException, InterruptedException {
         // Ogg: a VP8 link and an Opus link, each opened by a Skeleton stream
         var vp8 = Containers.openDemuxer(MediaSource.of(ffmpeg("ogg", video(32, 32, 4), "-c:v", "libvpx",
                 "-deadline", "realtime", "-b:v", "50k", "-auto-alt-ref", "0")));
@@ -581,7 +580,7 @@ class FuzzSeedWriter {
 
     /** Writes the first track of a demuxer into a CAF file. */
     private static byte[] cafOf(com.github.auties00.smalt.container.Demuxer demuxer) throws IOException,
-            MediaException.Malformed, MediaException, InterruptedException {
+            MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new CafMuxer(sink)) {
             muxer.addTrack(demuxer.tracks().getFirst());
@@ -607,8 +606,8 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the DVB TTML seed: a TTML document of three cues cut into the segments of ETSI EN 303 560")
-    void dvbTtml() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    void dvbTtml() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var document = ("<tt xmlns=\"http://www.w3.org/ns/ttml\" xml:lang=\"en\"><body><div>"
                 + "<p begin=\"0.5s\" end=\"2s\">one</p><p begin=\"3s\" end=\"4.5s\">two</p>"
                 + "<p begin=\"6s\" end=\"7s\">three</p></div></body></tt>").getBytes(StandardCharsets.UTF_8);
@@ -1074,7 +1073,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the MP4 demuxer's event message boxes")
-    void eventMessages() throws IOException, MediaException, MediaException.Malformed, InterruptedException {
+    void eventMessages() throws IOException, MediaException, InterruptedException {
         // version 1 boxes before the moof of Smalt's fragments, each opened by a styp and a sidx
         var h264 = ffmpeg("mp4", video(64, 48, 6), "-c:v", "libx264", "-preset", "ultrafast", "-g", "2");
         var options = com.github.auties00.smalt.container.mp4.FragmentedMp4MuxerOptions.cmaf().toBuilder()
@@ -1318,8 +1317,7 @@ class FuzzSeedWriter {
     }
 
     /** Remuxes a transport stream with a component name for every track and the hearing-impaired audio type. */
-    private static byte[] namedTracks(byte[] ts) throws IOException, MediaException, MediaException.Malformed,
-            MediaException.Unsupported, InterruptedException {
+    private static byte[] namedTracks(byte[] ts) throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(ts)); var muxer = new TsMuxer(sink)) {
             var tags = MediaTags.builder();
@@ -1340,8 +1338,7 @@ class FuzzSeedWriter {
      * Remuxes a transport stream of video and audio as two programs, the video with synchronous KLV metadata in the
      * first and the audio in the second, each named in the service description table.
      */
-    static byte[] klvPrograms(byte[] ts) throws IOException, MediaException, MediaException.Malformed,
-            MediaException.CapacityExceeded, InterruptedException {
+    static byte[] klvPrograms(byte[] ts) throws IOException, MediaException, InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(ts)); var muxer = new TsMuxer(sink)) {
             var klv = com.github.auties00.smalt.track.DataTrack.builder().id(99).timeBase(Rational.timeBaseOf(90_000))
