@@ -82,9 +82,8 @@ public final class GifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = EncodeMetadata.upright(prepared.picture(), options);
         if (options.isLossless()) {
@@ -95,7 +94,7 @@ public final class GifCodecProvider implements ImageCodecProvider {
             builder.colorProfile(prepared.profile());
         }
         xmp(options).ifPresent(builder::xmp);
-        GifEncoder.encode(picture, builder.build(), sink);
+        return GifEncoder.encode(picture, builder.build());
     }
 
     @Override

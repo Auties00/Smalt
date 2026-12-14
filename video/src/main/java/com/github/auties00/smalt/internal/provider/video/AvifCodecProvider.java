@@ -13,7 +13,6 @@ import com.github.auties00.smalt.image.PageWriter;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.io.MediaSink;
-import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
@@ -54,30 +53,19 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
-            InterruptedException {
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return AvifDecoder.decode(source, options);
     }
 
-    // TODO: decode through internals generic over the input (the HEIF part of Exceptions S8), so that these two
-    // methods need no AssertionError for the failures a source in memory cannot have
     @Override
     public ImageInfo probe(MemoryMediaSource source) throws MediaException {
-        try {
-            return AvifDecoder.probe(source);
-        } catch (IOException | InterruptedException exception) {
-            throw new AssertionError("a source in memory neither fails nor waits", exception);
-        }
+        return AvifDecoder.probe(source);
     }
 
     @Override
     public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
-        try {
-            // the files a data reference names are read only through MediaSource, never from memory
-            return AvifDecoder.decode(source, options.toBuilder().dataReferences(DataReferenceResolver.none()).build());
-        } catch (IOException | InterruptedException exception) {
-            throw new AssertionError("a source in memory neither fails nor waits", exception);
-        }
+        return AvifDecoder.decode(source, options);
     }
 
     @Override
@@ -86,14 +74,14 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return Optional.of(AvifDecoder.openAnimation(source, options));
     }
 
     @Override
-    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return Optional.of(AvifDecoder.openPages(source, options));
     }
 
@@ -103,11 +91,10 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var page = page(picture, options);
-        AvifEncoder.encode(page.picture(), page.options(), sink);
+        return AvifEncoder.encode(page.picture(), page.options());
     }
 
     @Override
@@ -149,8 +136,7 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) throws MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded {
+            MediaSink sink) throws MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = metadata(settings(options).toBuilder().loopCount(options.loopCount()), options);
         if (color.profile() != null) {

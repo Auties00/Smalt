@@ -2,6 +2,8 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.io.DataReference;
+import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.MemoryMediaSource;
 
@@ -134,20 +136,55 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
     Input<X, Y, E> slice(long start, long length);
 
     /**
+     * Returns the input of the file a data reference names, as a resolver opens it, which reads and fails as this
+     * input does.
+     *
+     * <p>The input of memory resolves nothing and never asks the resolver: a decode in memory reads only the memory
+     * it is given.
+     *
+     * @param resolver the resolver of the files data references name
+     * @param reference the reference
+     * @return the input of the file, which the caller releases by closing its {@link #source()}, or {@code null}
+     * when the reference is not resolved
+     * @throws X if opening the file fails
+     * @throws Y if the thread is interrupted while it waits for the resolver
+     */
+    Input<X, Y, E> resolve(DataReferenceResolver resolver, DataReference reference) throws X, Y;
+
+    /**
+     * Runs an operation that reads the source of this input through a component that reads only a
+     * {@link MediaSource}, failing as this input does.
+     *
+     * <p>The input of a source passes its source and lets the operation's failures through. The input of memory
+     * passes its source in memory: an exact read past its end ({@link EOFException}) is
+     * {@link MediaException.Malformed}, as an exact read of this input past its end is, and any other
+     * {@link IOException}, or an {@link InterruptedException}, which reads of memory cannot cause, is an
+     * {@link AssertionError}, at the boundary of {@link InMemory}: the operation must do no I/O but reads of the
+     * source it is given.
+     *
+     * @param <T> the result type
+     * @param operation reads the source
+     * @return the result of the operation
+     * @throws X if reading the input fails
+     * @throws MediaException if the operation fails with one
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    <T> T throughSource(IoFunction<MediaSource, T, MediaException> operation) throws X, MediaException, Y;
+
+    /**
      * Reads a {@link MediaSource}.
      *
      * @param source the source
      */
     record Source(MediaSource source) implements Input<IOException, InterruptedException, EOFException> {
         @Override
-        public int read(long position, byte[] buffer, int offset, int length) throws IOException,
-                InterruptedException {
+        public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
             return source.read(position, buffer, offset, length);
         }
 
         @Override
-        public void readFully(long position, byte[] buffer, int offset, int length) throws IOException,
-                InterruptedException {
+        public void readFully(long position, byte[] buffer, int offset, int length)
+                throws IOException, InterruptedException {
             source.readFully(position, buffer, offset, length);
         }
 
@@ -157,8 +194,8 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
          * @throws IOException if reading fails, or a read returns no byte before the end of the source
          */
         @Override
-        public int readAvailable(long position, byte[] buffer, int offset, int length) throws IOException,
-                InterruptedException {
+        public int readAvailable(long position, byte[] buffer, int offset, int length)
+                throws IOException, InterruptedException {
             Objects.checkFromIndexSize(offset, length, buffer.length);
             if (position < 0) {
                 return 0;
@@ -179,8 +216,8 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
         }
 
         @Override
-        public byte[] readAll(MediaLimits limits, boolean once) throws IOException, MediaException.Malformed,
-                MediaException.LimitExceeded, InterruptedException {
+        public byte[] readAll(MediaLimits limits, boolean once)
+                throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
             return SourceBytes.readAll(source, limits, once);
         }
 
@@ -192,6 +229,21 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
                         + size);
             }
             return new Source(new SlicedSource(source, start, length));
+        }
+
+        @Override
+        public Input<IOException, InterruptedException, EOFException> resolve(DataReferenceResolver resolver,
+                                                                              DataReference reference)
+                throws IOException, InterruptedException {
+            var resolved = resolver.resolve(reference);
+            var file = resolved == null ? null : resolved.orElse(null);
+            return file == null ? null : new Source(file);
+        }
+
+        @Override
+        public <T> T throughSource(IoFunction<MediaSource, T, MediaException> operation)
+                throws IOException, MediaException, InterruptedException {
+            return operation.apply(source);
         }
     }
 
@@ -250,6 +302,17 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
                 case SegmentBacked segment -> new Memory(MediaSource.of(segment.segment().asSlice(start, count)));
                 default -> throw new AssertionError("a source in memory is backed by an array or a segment");
             };
+        }
+
+        @Override
+        public Input<RuntimeException, RuntimeException, MediaException.Malformed> resolve(
+                DataReferenceResolver resolver, DataReference reference) {
+            return null;
+        }
+
+        @Override
+        public <T> T throughSource(IoFunction<MediaSource, T, MediaException> operation) throws MediaException {
+            return InMemory.run(() -> operation.apply(source));
         }
     }
 }

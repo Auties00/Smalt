@@ -29,6 +29,7 @@ import com.github.auties00.smalt.video.h264.encoder.H264Encoder;
 import com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions;
 import com.github.auties00.smalt.video.h264.encoder.H264Profile;
 import com.github.auties00.smalt.video.h264.encoder.H264RateControl;
+import com.github.auties00.smalt.internal.io.Input;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -209,7 +210,7 @@ class HeicAvcTest {
             assertEquals("avc1", primary.type());
             var expected = HeicReference.item(source, file, primary, 1024, 512, ChromaFormat.YUV420, 8);
             // the decoder shows the layered enhancement the alternatives group prefers; the base item on its own
-            var decoded = StillDecoder.decode(source, file, primary, MediaLimits.DEFAULT, false).picture();
+            var decoded = StillDecoder.decode(Input.of(source), file, primary, MediaLimits.DEFAULT, false).picture();
             HeicStructureTest.assertPlanes(expected, planes(decoded));
         }
     }
@@ -366,7 +367,7 @@ class HeicAvcTest {
                     }
                     try {
                         HeicDecoder.decode(MediaSource.of(mutated), options);
-                    } catch (MediaException | java.io.EOFException expected) {
+                    } catch (MediaException expected) {
                         // any MediaException is a valid outcome
                     }
                 }

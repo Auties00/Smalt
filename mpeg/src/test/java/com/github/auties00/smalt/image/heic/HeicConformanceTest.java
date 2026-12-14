@@ -22,6 +22,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.image.heic.HeicReference.Planes;
 import com.github.auties00.smalt.image.heic.internal.StillDecoder;
+import com.github.auties00.smalt.internal.io.Input;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -62,7 +63,7 @@ class HeicConformanceTest {
 
     private static Picture reconstruct(MediaSource source, HeifFile file, int item) throws IOException, MediaException,
             InterruptedException {
-        return StillDecoder.decode(source, file, file.item(item), MediaLimits.DEFAULT, false).picture();
+        return StillDecoder.decode(Input.of(source), file, file.item(item), MediaLimits.DEFAULT, false).picture();
     }
 
     private static void assertPlanes(Planes expected, Planes actual, String label) {
@@ -635,7 +636,7 @@ class HeicConformanceTest {
                     .highBitDepth(true).limits(limits).build()).format());
             var file = parse(source);
             var primary = file.primaryItem();
-            var picture = StillDecoder.decode(source, file, primary, limits, true).picture();
+            var picture = StillDecoder.decode(Input.of(source), file, primary, limits, true).picture();
             switch (primary.type()) {
                 // tile by tile, so that neither the picture nor the reference is ever held whole as ints
                 case "grid" -> {
@@ -698,7 +699,7 @@ class HeicConformanceTest {
             assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
                 try {
                     HeicDecoder.decode(MediaSource.of(bytes));
-                } catch (MediaException | java.io.EOFException expected) {
+                } catch (MediaException expected) {
                     assertNotNull(expected.getMessage(), name);
                 }
             });

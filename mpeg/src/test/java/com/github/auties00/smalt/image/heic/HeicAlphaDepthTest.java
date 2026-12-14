@@ -28,6 +28,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.hevc.HevcDecoder;
 import com.github.auties00.smalt.video.hevc.HevcDecoderOptions;
+import com.github.auties00.smalt.internal.io.Input;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -809,7 +810,7 @@ class HeicAlphaDepthTest {
             var source = MediaSource.of(HeicVectors.read(HeicVectors.pillow("tests/images/heif/" + name + ".heif")));
             var file = com.github.auties00.smalt.internal.heif.HeifFile.parse(source, MediaLimits.DEFAULT, false);
             var primary = file.primaryItem();
-            var still = com.github.auties00.smalt.image.heic.internal.StillDecoder.decode(source, file, primary,
+            var still = com.github.auties00.smalt.image.heic.internal.StillDecoder.decode(Input.of(source), file, primary,
                     MediaLimits.DEFAULT, true).picture();
             var actual = Planes.of(still);
             assertEquals(depth, actual.depth(), name + " depth");
@@ -848,7 +849,7 @@ class HeicAlphaDepthTest {
                         "auxiliary type of item " + item.id());
             }
             var primary = file.primaryItem();
-            var still = com.github.auties00.smalt.image.heic.internal.StillDecoder.decode(source, file, primary,
+            var still = com.github.auties00.smalt.image.heic.internal.StillDecoder.decode(Input.of(source), file, primary,
                     MediaLimits.DEFAULT, true).picture();
             var actual = Planes.of(still);
             assertSame(HeicReference.reconstructed(source, file, primary, actual), actual, "IMG_2928");

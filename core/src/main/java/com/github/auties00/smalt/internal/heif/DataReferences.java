@@ -122,16 +122,12 @@ public final class DataReferences implements AutoCloseable {
      * @throws MediaException.Unsupported if the entry names a file the resolver does not resolve
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public MediaSource open(Entry entry, String format, String what) throws IOException, MediaException.Unsupported,
-            InterruptedException {
+    public MediaSource open(Entry entry, String format, String what)
+            throws IOException, MediaException.Unsupported, InterruptedException {
         if (entry.selfContained()) {
             return null;
         }
-        var reference = entry.reference();
-        if (reference == null) {
-            throw new MediaException.Unsupported.Feature(format, what + " is stored in another file, named by a '"
-                    + FourCc.printable(entry.type()) + "' data reference, which Smalt does not read");
-        }
+        var reference = reference(entry, format, what);
         if (opened.containsKey(reference)) {
             var source = opened.get(reference);
             if (source == null) {
@@ -177,7 +173,34 @@ public final class DataReferences implements AutoCloseable {
         }
     }
 
-    private static MediaException.Unsupported unresolved(DataReference reference, String format, String what) {
+    /**
+     * Returns the reference of an entry that is not self-contained.
+     *
+     * @param entry the entry of the {@code dref} box, not self-contained
+     * @param format the format of the failure
+     * @param what the data that uses it, for the failure
+     * @return the reference
+     * @throws MediaException.Unsupported if the entry is of a kind Smalt does not read
+     */
+    public static DataReference reference(Entry entry, String format, String what)
+            throws MediaException.Unsupported.Feature {
+        var reference = entry.reference();
+        if (reference == null) {
+            throw new MediaException.Unsupported.Feature(format, what + " is stored in another file, named by a '"
+                    + FourCc.printable(entry.type()) + "' data reference, which Smalt does not read");
+        }
+        return reference;
+    }
+
+    /**
+     * Returns the failure of a reference that is not resolved.
+     *
+     * @param reference the reference
+     * @param format the format of the failure
+     * @param what the data that uses it, for the failure
+     * @return the failure
+     */
+    public static MediaException.Unsupported unresolved(DataReference reference, String format, String what) {
         var named = reference.location().isEmpty() ? reference.name() : reference.location();
         return new MediaException.Unsupported.Feature(format,
                 what + " is stored in another file (" + reference.kind().name().toLowerCase(java.util.Locale.ROOT)

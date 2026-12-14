@@ -19,6 +19,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceLoader;
 
@@ -52,8 +53,9 @@ import java.util.ServiceLoader;
  * without holding all of it, and optionally
  * {@link #openAnimation(MediaSource, ImageDecoderOptions)} and
  * {@link #openPages(MediaSource, ImageDecoderOptions)}), the encoding pair
- * ({@link #encodes(ImageFormat)} and
- * {@link #encode(Picture, ImageFormat, ImageEncoderOptions, MediaSink)}), the animation encoding
+ * ({@link #encodes(ImageFormat)} and {@link #encode(Picture, ImageFormat, ImageEncoderOptions)}, optionally
+ * {@link #encode(Picture, ImageFormat, ImageEncoderOptions, MediaSink)} to write an image without holding all of
+ * it), the animation encoding
  * pair ({@link #encodesAnimation(ImageFormat)} and
  * {@link #openAnimationWriter(ImageFormat, int, int, ImageEncoderOptions, MediaSink)}), the page
  * encoding pair ({@link #encodesPages(ImageFormat)} and
@@ -242,7 +244,7 @@ public interface ImageCodecProvider {
     }
 
     /**
-     * Encodes a picture as a complete image of a format and writes it to a sink.
+     * Encodes a picture as a complete image of a format in memory.
      *
      * <p>Implementations must honor the metadata of the options as {@link ImageEncoderOptions} describes:
      * record the color profile, the EXIF block and the XMP packet where the format has a place for them,
@@ -253,6 +255,31 @@ public interface ImageCodecProvider {
      * provider whose {@link #encodes(ImageFormat)} accepts a format overrides it, mapping the
      * options onto the format's own configuration and converting the picture as the format
      * needs.
+     *
+     * @param picture the pixels to encode
+     * @param format the format to produce, one {@link #encodes(ImageFormat)} accepts
+     * @param options the lossless flag, the quality and the metadata
+     * @return the complete image
+     * @throws IllegalArgumentException if the color profile does not describe the picture, or the EXIF
+     * block exceeds what the format stores
+     * @throws MediaException.Unsupported if the format cannot honor the options (lossless JPEG)
+     * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
+     * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format or an array
+     * stores
+     */
+    default byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        throw new UnsupportedOperationException(getClass().getName() + " encodes no format");
+    }
+
+    /**
+     * Encodes a picture as a complete image of a format and writes it to a sink.
+     *
+     * <p>The bytes written are those {@link #encode(Picture, ImageFormat, ImageEncoderOptions)} returns.
+     *
+     * @implSpec The default implementation writes the bytes
+     * {@link #encode(Picture, ImageFormat, ImageEncoderOptions)} returns; a provider that writes the image as it
+     * encodes it, without holding all of it, overrides it.
      *
      * @param picture the pixels to encode
      * @param format the format to produce, one {@link #encodes(ImageFormat)} accepts
@@ -269,7 +296,9 @@ public interface ImageCodecProvider {
     default void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded, InterruptedException {
-        throw new UnsupportedOperationException(getClass().getName() + " encodes no format");
+        Objects.requireNonNull(sink, "sink");
+        var bytes = encode(picture, format, options);
+        sink.write(bytes, 0, bytes.length);
     }
 
     /**

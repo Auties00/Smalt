@@ -5,11 +5,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jpeg.JpegMarkerCopy;
 import com.github.auties00.smalt.image.jpeg.JpegTransformOptions;
 import com.github.auties00.smalt.internal.io.ByteArrays;
-import com.github.auties00.smalt.internal.io.IoFunction;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
-import java.io.EOFException;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,6 +24,21 @@ import java.util.regex.Pattern;
  * <p>Instances are immutable and thread-safe.
  */
 final class JpegSecondaries {
+    /**
+     * Transforms one image that follows the primary image, as a file of its own.
+     */
+    @FunctionalInterface
+    interface Transform {
+        /**
+         * Transforms an image.
+         *
+         * @param image the image
+         * @return the transformed image, or {@code null} when it cannot be carried
+         * @throws MediaException if the image cannot be transformed
+         */
+        byte[] apply(byte[] image) throws MediaException;
+    }
+
     /**
      * The RDF namespace, whose {@code li} elements are the items of the container directory.
      */
@@ -83,14 +95,11 @@ final class JpegSecondaries {
      * @param transform transforms one image, given as a file of its own, or returns {@code null} when it cannot
      * transform it as the primary image is
      * @return the transformed images, or {@code null} when the output carries none
-     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if {@link JpegTransformOptions#perfect()} is set and the transform is not
      * perfect for an image
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static JpegSecondaries transform(byte[] data, JpegTransformOptions options, IoFunction<byte[], byte[], MediaException> transform)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
-                   InterruptedException {
+    static JpegSecondaries transform(byte[] data, JpegTransformOptions options, Transform transform)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded {
         if (options.wipe().isPresent() || options.dropImage().isPresent()) {
             return null;
         }
@@ -139,7 +148,7 @@ final class JpegSecondaries {
                     throw exception;
                 }
                 return null;
-            } catch (MediaException | IllegalArgumentException | EOFException exception) {
+            } catch (MediaException | IllegalArgumentException exception) {
                 return null;
             }
         }

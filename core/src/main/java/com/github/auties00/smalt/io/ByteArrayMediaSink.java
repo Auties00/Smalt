@@ -97,6 +97,43 @@ public final class ByteArrayMediaSink implements MediaSink {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the output would exceed the largest array the sink can
+     *                               hold
+     */
+    @Override
+    public void write(byte[] data, int offset, int length) {
+        Objects.checkFromIndexSize(offset, length, data.length);
+        var end = (long) position + length;
+        if (end > MAX_CAPACITY) {
+            throw new IllegalStateException("the output exceeds " + MAX_CAPACITY + " bytes");
+        }
+        ensureCapacity((int) end);
+        System.arraycopy(data, offset, buffer, position, length);
+        position = (int) end;
+        size = Math.max(size, position);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the output would exceed the largest array the sink can
+     *                               hold
+     */
+    @Override
+    public void write(byte[] data) {
+        write(data, 0, data.length);
+    }
+
+    /**
+     * Does nothing: the bytes are in memory as they are written.
+     */
+    @Override
+    public void finish() {
+    }
+
+    /**
      * Returns the number of bytes up to the furthest position written.
      *
      * @return the size in bytes

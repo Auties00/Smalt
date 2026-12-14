@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import java.io.IOException;
@@ -279,7 +280,7 @@ class HeifAlphaMetadataTest {
         private static byte[] xmpOf(byte[] data, MediaLimits limits) throws IOException, MediaException.Malformed,
                 MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var heif = HeifFile.parse(MediaSource.of(data), limits);
-            return heif.xmpOf(MediaSource.of(data), heif.primaryItem(), limits);
+            return heif.xmpOf(Input.of(MediaSource.of(data)), heif.primaryItem(), limits);
         }
 
         private static byte[] deflate(byte[] data, boolean raw) {
@@ -380,9 +381,9 @@ class HeifAlphaMetadataTest {
                         : deflate(noise, false));
                 var heif = parse(encoded);
                 var exact = MediaLimits.builder().maxBytes(noise.length).build();
-                assertArrayEquals(noise, heif.xmpOf(MediaSource.of(encoded), heif.primaryItem(), exact), encoding);
+                assertArrayEquals(noise, heif.xmpOf(Input.of(MediaSource.of(encoded)), heif.primaryItem(), exact), encoding);
                 var under = MediaLimits.builder().maxBytes(noise.length - 1).build();
-                assertNull(heif.xmpOf(MediaSource.of(encoded), heif.primaryItem(), under), encoding);
+                assertNull(heif.xmpOf(Input.of(MediaSource.of(encoded)), heif.primaryItem(), under), encoding);
             }
         }
 

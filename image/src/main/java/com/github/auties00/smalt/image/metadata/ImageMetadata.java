@@ -144,8 +144,8 @@ public final class ImageMetadata {
      * @param comments the comments, in file order
      * @param text the other text entries
      */
-    ImageMetadata(ImageFormat format, byte[] exif, XmpPacket xmp, IptcData iptc, byte[] iccProfile, List<String> comments,
-                  Map<String, String> text) {
+    ImageMetadata(ImageFormat format, byte[] exif, XmpPacket xmp, IptcData iptc, byte[] iccProfile,
+            List<String> comments, Map<String, String> text) {
         this(format, exif, xmp, iptc, iccProfile, comments, text, List.of());
     }
 
@@ -161,8 +161,8 @@ public final class ImageMetadata {
      * @param text the other text entries
      * @param jumbf the JUMBF superboxes, in file order
      */
-    ImageMetadata(ImageFormat format, byte[] exif, XmpPacket xmp, IptcData iptc, byte[] iccProfile, List<String> comments,
-                  Map<String, String> text, List<JumbfBox> jumbf) {
+    ImageMetadata(ImageFormat format, byte[] exif, XmpPacket xmp, IptcData iptc, byte[] iccProfile,
+            List<String> comments, Map<String, String> text, List<JumbfBox> jumbf) {
         this.jumbf = List.copyOf(jumbf);
         this.format = Objects.requireNonNull(format, "format");
         this.exif = exif;
@@ -207,8 +207,8 @@ public final class ImageMetadata {
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageMetadata read(MediaSource source, MediaLimits limits) throws IOException, MediaException,
-            InterruptedException {
+    public static ImageMetadata read(MediaSource source, MediaLimits limits)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         return ImageFiles.open(source, limits).metadata();
@@ -217,17 +217,35 @@ public final class ImageMetadata {
     /**
      * Reads the metadata of an in-memory image under {@link MediaLimits#DEFAULT}.
      *
-     * @param image the complete image file
+     * @param image the complete image file; not copied, and not modified
      * @return the metadata
      * @throws NullPointerException if {@code image} is {@code null}
-     * @throws IOException if reading the source fails
-     * @throws MediaException.Malformed if the file structure is corrupt
+     * @throws MediaException.Malformed if the file structure is corrupt or ends early
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws MediaException.LimitExceeded if a metadata item exceeds the default limits
+     * @see #read(byte[], MediaLimits)
      */
-    public static ImageMetadata read(byte[] image) throws IOException, MediaException, InterruptedException {
-        return read(MediaSource.of(image));
+    public static ImageMetadata read(byte[] image) throws MediaException {
+        return read(image, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Reads the metadata of an in-memory image, as {@link #read(MediaSource, MediaLimits)} reads it.
+     *
+     * @param image the complete image file; not copied, and not modified
+     * @param limits the resource bounds
+     * @return the metadata
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws MediaException.Malformed if the file structure is corrupt or ends early
+     * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
+     * whose metadata is not read (Canon CRW, Sigma X3F)
+     * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     */
+    public static ImageMetadata read(byte[] image, MediaLimits limits) throws MediaException {
+        Objects.requireNonNull(image, "image");
+        Objects.requireNonNull(limits, "limits");
+        return ImageFiles.open(image, limits).metadata();
     }
 
     /**

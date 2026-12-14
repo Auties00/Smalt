@@ -21,6 +21,7 @@ import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -79,15 +80,44 @@ public final class IcoCodecProvider implements ImageCodecProvider {
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded, InterruptedException {
+        Objects.requireNonNull(sink, "sink");
+        var prepared = prepare(picture, options);
+        IcoEncoder.encode(prepared, settings(prepared), sink);
+    }
+
+    @Override
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        var prepared = prepare(picture, options);
+        return IcoEncoder.encode(prepared, settings(prepared));
+    }
+
+    /**
+     * Prepares a picture for the ICO encoder: its color, its orientation and its depth.
+     *
+     * @param picture the picture
+     * @param options the encoding options
+     * @return the picture to encode
+     */
+    private static Picture prepare(Picture picture, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         picture = EncodeMetadata.upright(EncodeMetadata.color(picture, options, (profile, coded) -> false).picture(),
                 options);
         if (options.isLossless()) {
             picture = LosslessDepth.fit(picture, 8, "ico");
         }
-        var settings = picture.width() > 256 || picture.height() > 256
+        return picture;
+    }
+
+    /**
+     * {@return the ICO settings of a prepared picture: one entry, scaled to 256 pixels when larger}
+     *
+     * @param picture the prepared picture
+     */
+    private static IcoEncoderOptions settings(Picture picture) {
+        return picture.width() > 256 || picture.height() > 256
                 ? IcoEncoderOptions.builder().sizes(256).build()
                 : IcoEncoderOptions.defaults();
-        IcoEncoder.encode(picture, settings, sink);
     }
 
     @Override

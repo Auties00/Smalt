@@ -34,6 +34,7 @@ import com.github.auties00.smalt.image.tiff.internal.PackBits;
 import com.github.auties00.smalt.image.tiff.internal.Predictor;
 import com.github.auties00.smalt.image.tiff.internal.TiffExifWriter;
 import com.github.auties00.smalt.image.tiff.internal.TiffTags;
+import com.github.auties00.smalt.internal.io.Output;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -232,14 +233,11 @@ public final class TiffEncoder {
      * @param picture the picture to encode
      * @return the complete file
      * @throws NullPointerException if {@code picture} is {@code null}
-     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(Picture picture) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encode(picture, TiffEncoderOptions.defaults());
     }
 
@@ -252,17 +250,13 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
-     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(Picture picture, TiffEncoderOptions options) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
-        var sink = MediaSink.memory();
-        encode(picture, options, sink);
-        return sink.toByteArray();
+    public static byte[] encode(Picture picture, TiffEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        return encode(List.of(Objects.requireNonNull(picture, "picture")), options);
     }
 
     /**
@@ -295,14 +289,12 @@ public final class TiffEncoder {
      * @return the complete file
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty
-     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(List<? extends Picture> pictures) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public static byte[] encode(List<? extends Picture> pictures)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encode(pictures, TiffEncoderOptions.defaults());
     }
 
@@ -315,16 +307,23 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument or a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
-     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(List<? extends Picture> pictures, TiffEncoderOptions options)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        Objects.requireNonNull(pictures, "pictures");
+        if (pictures.isEmpty()) {
+            throw new IllegalArgumentException("a TIFF file needs at least one page");
+        }
         var sink = MediaSink.memory();
-        encode(pictures, options, sink);
+        var out = Output.of(sink);
+        var encoder = new TiffEncoder(options, sink);
+        for (var picture : pictures) {
+            encoder.addPage(Objects.requireNonNull(picture, "picture"), encoder.options, out);
+        }
+        encoder.finish(out);
         return sink.toByteArray();
     }
 
@@ -400,6 +399,19 @@ public final class TiffEncoder {
      */
     public void addPage(Picture picture, TiffEncoderOptions pageOptions) throws IOException,
             MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        addPage(picture, pageOptions, Output.of(sink));
+    }
+
+    /**
+     * Encodes a picture as the next page with its own options, writing to an output.
+     *
+     * @param picture the picture to encode
+     * @param pageOptions the settings of this page
+     * @param out the output of the file
+     */
+    private <X extends Exception, Y extends Exception> void addPage(Picture picture, TiffEncoderOptions pageOptions,
+                                                                    Output<X, Y> out)
+            throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(pageOptions, "pageOptions");
         if (finished) {
@@ -416,9 +428,9 @@ public final class TiffEncoder {
         try (var _ = ParallelBands.operation()) {
             var levels = encodeLevels(picture, pageOptions);
             if (cloudOptimized) {
-                writeCloudOptimized(levels, pageOptions);
+                writeCloudOptimized(levels, pageOptions, out);
             } else {
-                writeLevels(levels, pageOptions);
+                writeLevels(levels, pageOptions, out);
             }
             pages++;
         }
@@ -432,6 +444,15 @@ public final class TiffEncoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public void finish() throws IOException, InterruptedException {
+        finish(Output.of(sink));
+    }
+
+    /**
+     * Writes the last page's directory to an output, completing the file.
+     *
+     * @param out the output of the file
+     */
+    private <X extends Exception, Y extends Exception> void finish(Output<X, Y> out) throws X, Y {
         if (finished) {
             throw new IllegalStateException("the TIFF file is already finished");
         }
@@ -439,7 +460,7 @@ public final class TiffEncoder {
             throw new IllegalStateException("a TIFF file needs at least one page");
         }
         if (pending != null) {
-            write(pending.write(pendingOffset, 0));
+            write(out, pending.write(pendingOffset, 0));
             pending = null;
         }
         finished = true;
@@ -556,8 +577,10 @@ public final class TiffEncoder {
      * @param levels the page, then its levels
      * @param pageOptions the settings of the page
      */
-    private void writeLevels(List<Encoded> levels, TiffEncoderOptions pageOptions) throws IOException,
-            MediaException.CapacityExceeded, InterruptedException {
+    private <X extends Exception, Y extends Exception> void writeLevels(List<Encoded> levels,
+                                                                       TiffEncoderOptions pageOptions,
+                                                                       Output<X, Y> out)
+            throws X, MediaException.CapacityExceeded, Y {
         var count = levels.size();
         var at = pending == null ? (big ? 16L : 8L) : pendingOffset + pending.size();
         var offsets = new long[count][];
@@ -593,22 +616,22 @@ public final class TiffEncoder {
         }
         checkOffset(position);
         if (pending == null) {
-            writeHeader(directoryOffsets[0]);
+            writeHeader(out, directoryOffsets[0]);
         } else {
-            write(pending.write(pendingOffset, directoryOffsets[0]));
+            write(out, pending.write(pendingOffset, directoryOffsets[0]));
         }
         for (var level : levels) {
             for (var chunk : level.chunks().data()) {
-                write(chunk);
+                write(out, chunk);
             }
         }
         if ((this.position & 1) != 0) {
-            write(new byte[1]);
+            write(out, new byte[1]);
         }
         for (var i = 0; i < count - 1; i++) {
             var index = order[i];
             var next = mainChain ? directoryOffsets[order[i + 1]] : 0;
-            write(directories[index].write(directoryOffsets[index], next));
+            write(out, directories[index].write(directoryOffsets[index], next));
         }
         var last = order[count - 1];
         pending = directories[last];
@@ -622,8 +645,10 @@ public final class TiffEncoder {
      * @param levels the page, then its levels
      * @param pageOptions the settings of the page
      */
-    private void writeCloudOptimized(List<Encoded> levels, TiffEncoderOptions pageOptions) throws IOException,
-            MediaException.CapacityExceeded, InterruptedException {
+    private <X extends Exception, Y extends Exception> void writeCloudOptimized(List<Encoded> levels,
+                                                                               TiffEncoderOptions pageOptions,
+                                                                               Output<X, Y> out)
+            throws X, MediaException.CapacityExceeded, Y {
         var count = levels.size();
         var header = big ? 16 : 8;
         var start = (header + COG_STRUCTURAL_METADATA.length + 1) & ~1L;
@@ -651,14 +676,14 @@ public final class TiffEncoder {
             }
         }
         checkOffset(position);
-        writeHeader(directoryOffsets[0]);
-        write(COG_STRUCTURAL_METADATA);
+        writeHeader(out, directoryOffsets[0]);
+        write(out, COG_STRUCTURAL_METADATA);
         if ((this.position & 1) != 0) {
-            write(new byte[1]);
+            write(out, new byte[1]);
         }
         for (var i = 0; i < count; i++) {
             var next = i + 1 < count ? directoryOffsets[i + 1] : 0;
-            write(directory(levels.get(i), offsets[i], counts[i], pageOptions).write(directoryOffsets[i], next));
+            write(out, directory(levels.get(i), offsets[i], counts[i], pageOptions).write(directoryOffsets[i], next));
         }
         for (var i = count - 1; i >= 0; i--) {
             for (var chunk : levels.get(i).chunks().data()) {
@@ -671,7 +696,7 @@ public final class TiffEncoder {
                 System.arraycopy(chunk, 0, block, COG_LEADER, size);
                 // the trailer repeats the last 4 bytes of the block, which reach into the leader for a tiny tile
                 System.arraycopy(block, COG_LEADER + size - COG_TRAILER, block, COG_LEADER + size, COG_TRAILER);
-                write(block);
+                write(out, block);
             }
         }
     }
@@ -2230,7 +2255,8 @@ public final class TiffEncoder {
      *
      * @param firstDirectory the offset of the first directory
      */
-    private void writeHeader(long firstDirectory) throws IOException, InterruptedException {
+    private <X extends Exception, Y extends Exception> void writeHeader(Output<X, Y> out, long firstDirectory)
+            throws X, Y {
         var header = new byte[big ? 16 : 8];
         header[0] = header[1] = (byte) (little ? 'I' : 'M');
         put(header, 2, big ? 43 : 42, 2);
@@ -2240,7 +2266,7 @@ public final class TiffEncoder {
         } else {
             put(header, 4, firstDirectory, 4);
         }
-        write(header);
+        write(out, header);
     }
 
     /**
@@ -2256,12 +2282,13 @@ public final class TiffEncoder {
     }
 
     /**
-     * Writes bytes to the sink.
+     * Writes bytes to the output.
      *
+     * @param out the output of the file
      * @param bytes the bytes to write
      */
-    private void write(byte[] bytes) throws IOException, InterruptedException {
-        sink.write(bytes);
+    private <X extends Exception, Y extends Exception> void write(Output<X, Y> out, byte[] bytes) throws X, Y {
+        out.write(bytes, 0, bytes.length);
         position += bytes.length;
     }
 

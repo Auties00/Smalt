@@ -58,19 +58,27 @@ class HeicDataReferenceTest {
         var file = builder.build();
 
         var options = ImageDecoderOptions.builder().dataReferences(DataReferenceResolver.directory(work)).build();
-        var decoded = HeicDecoder.decode(MediaSource.of(file), options);
+        // a source whose static type is MediaSource takes the path that asks the resolver
+        MediaSource source = MediaSource.of(file);
+        var decoded = HeicDecoder.decode(source, options);
         var want = assertInstanceOf(YuvPicture.class, expected.picture());
         var got = assertInstanceOf(YuvPicture.class, decoded.picture());
         assertEquals(want.width(), got.width());
         assertArrayEquals(want.y(), got.y(), "y");
         assertArrayEquals(want.u(), got.u(), "u");
         assertArrayEquals(want.v(), got.v(), "v");
-        var throughRegistry = Images.decode(MediaSource.of(file), options);
+        var throughRegistry = Images.decode(source, options);
         assertArrayEquals(want.y(), assertInstanceOf(YuvPicture.class, throughRegistry.picture()).y());
 
         var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> HeicDecoder.decode(MediaSource.of(file)));
         assertEquals("heif", failure.feature());
+
+        // a file in memory reads only the memory it is given: the resolver is never asked
+        var inMemory = assertThrows(MediaException.Unsupported.Feature.class,
+                () -> HeicDecoder.decode(MediaSource.of(file), options));
+        assertEquals("heif", inMemory.feature());
+        assertThrows(MediaException.Unsupported.Feature.class, () -> Images.decode(file, options));
         Files.write(work.resolve("pixels.bin"), Arrays.copyOf(referenced, 120));
-        assertThrows(MediaException.Malformed.class, () -> HeicDecoder.decode(MediaSource.of(file), options));
+        assertThrows(MediaException.Malformed.class, () -> HeicDecoder.decode(source, options));
     }
 }

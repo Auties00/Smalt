@@ -15,7 +15,6 @@ import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 
-import java.io.EOFException;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
@@ -52,31 +51,36 @@ public interface HeifImageCodec {
     /**
      * Summarizes a file as its family's decoder does.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param limits the bounds
      * @return the summary
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the file uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException;
+    <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, MediaLimits limits)
+            throws X, MediaException, Y;
 
     /**
      * Decodes the image a file shows as its family's decoder does.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param options the decoding options
      * @return the decoded image
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the file uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
-            InterruptedException;
+    <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source, ImageDecoderOptions options)
+            throws X, MediaException, Y;
 
     /**
      * Opens a file as an animation as its family's decoder does.
@@ -158,61 +162,70 @@ public interface HeifImageCodec {
      * Returns whether the decoder shows the image sequence of a file rather than its primary image.
      *
      * @param file the parsed file
-     * @return {@code true} when {@link #decode(MediaSource, ImageDecoderOptions)} decodes the sequence
+     * @return {@code true} when {@link #decode(Input, ImageDecoderOptions)} decodes the sequence
      */
     boolean showsSequence(HeifFile file);
 
     /**
      * Checks, without decoding pixels, that this codec reconstructs an image item.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param item the image item
      * @param limits the bounds of the data read
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item is inconsistent
      * @throws MediaException.Unsupported if the item uses a feature the decoder lacks
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException;
+    <X extends Exception, Y extends Exception> void requireDecodable(Input<X, Y, ?> source, HeifFile file,
+                                                                     HeifItem item, MediaLimits limits)
+            throws X, MediaException, Y;
 
     /**
-     * Summarizes an image item, as {@link #probe(MediaSource, MediaLimits)} summarizes the image a file shows.
+     * Summarizes an image item, as {@link #probe(Input, MediaLimits)} summarizes the image a file shows.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param item the image item
      * @param limits the bounds
      * @return the summary, with a frame count of 1
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item declares no valid size
      * @throws MediaException.Unsupported if the item cannot be reconstructed
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    ImageInfo probe(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException;
+    <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, HeifFile file, HeifItem item,
+                                                               MediaLimits limits)
+            throws X, MediaException, Y;
 
     /**
-     * Decodes an image item as {@link #decode(MediaSource, ImageDecoderOptions)} decodes the primary item: the
+     * Decodes an image item as {@link #decode(Input, ImageDecoderOptions)} decodes the primary item: the
      * alternative its alternatives group prefers when this codec reconstructs it, a thumbnail under a reduced-size
      * hint, with the item's own orientation, ICC profile, EXIF block and XMP packet, converted to sRGB when the
      * options ask.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param item the image item
      * @param options the decoding options
      * @return the decoded image
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item is corrupt
      * @throws MediaException.Unsupported if the item uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    DecodedImage decode(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException;
+    <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source, HeifFile file, HeifItem item,
+                                                                   ImageDecoderOptions options)
+            throws X, MediaException, Y;
 
     /**
      * Reconstructs a coded item of this family as the input of a derived image of the other family: its image
@@ -221,6 +234,8 @@ public interface HeifImageCodec {
      * <p>The reconstruction checks the item against the limits and its derived images against the nesting bound,
      * counting from {@code depth}, so that derivations that cross between the families cannot nest without end.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param item the coded image item
@@ -228,14 +243,16 @@ public interface HeifImageCodec {
      * @param highBitDepth whether a source of more than 8 bits keeps its depth
      * @param depth the number of derived images reconstructed on the way to the item
      * @return the picture: planar, or packed RGBA for an image premultiplied by its alpha
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item is corrupt or nested too deep
      * @throws MediaException.Unsupported if the item uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    Picture reconstructInput(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits, boolean highBitDepth,
-                             int depth) throws IOException, MediaException, InterruptedException;
+    <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source, HeifFile file,
+                                                                        HeifItem item, MediaLimits limits,
+                                                                        boolean highBitDepth, int depth)
+            throws X, MediaException, Y;
 
     /**
      * Returns the family of a coded item type.
@@ -289,8 +306,8 @@ public interface HeifImageCodec {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ImageFormat formatOf(MediaSource source, HeifFile file, MediaLimits limits) throws IOException,
-            InterruptedException {
+    static ImageFormat formatOf(MediaSource source, HeifFile file, MediaLimits limits)
+            throws IOException, InterruptedException {
         return formatOf(Input.of(source), file, limits);
     }
 
@@ -339,17 +356,19 @@ public interface HeifImageCodec {
      * an alpha URN, whose type is coded in a family other than {@code own}, which has data and which the codec of
      * its family accepts ({@link #requireDecodable}); an alpha image no codec at hand reconstructs is ignored.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param item the item whose alpha is wanted
      * @param limits the bounds of the data read
      * @param own the family of the decoder asking, whose own alpha images it finds itself
      * @return the first such candidate in item order, or {@code null}
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    static HeifItem foreignAlpha(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                 ImageFormat own) throws IOException, MediaException, InterruptedException {
+    static <X extends Exception, Y extends Exception> HeifItem foreignAlpha(Input<X, Y, ?> source, HeifFile file,
+            HeifItem item, MediaLimits limits, ImageFormat own) throws X, MediaException, Y {
         for (var candidate : file.auxiliariesOf(item.id())) {
             var type = candidate.property(HeifProperty.AuxiliaryType.class);
             var format = formatOf(candidate.type());
@@ -364,8 +383,7 @@ public interface HeifImageCodec {
             try {
                 codec.requireDecodable(source, file, candidate, limits);
                 return candidate;
-            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
-                     | EOFException exception) {
+            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
                 // a reader ignores an alpha image it cannot reconstruct
             }
         }

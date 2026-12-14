@@ -90,9 +90,8 @@ public final class WebpCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = prepared.picture();
         if (options.isLossless()) {
@@ -106,7 +105,7 @@ public final class WebpCodecProvider implements ImageCodecProvider {
         }
         EncodeMetadata.exif(options).ifPresent(builder::exif);
         EncodeMetadata.xmp(options).ifPresent(builder::xmp);
-        WebpEncoder.encode(picture, builder.build(), sink);
+        return WebpEncoder.encode(picture, builder.build());
     }
 
     @Override

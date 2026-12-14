@@ -20,6 +20,7 @@ import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -78,6 +79,36 @@ public final class BmpCodecProvider implements ImageCodecProvider {
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded, InterruptedException {
+        Objects.requireNonNull(sink, "sink");
+        var job = job(picture, options);
+        BmpEncoder.encode(job.picture(), job.settings(), sink);
+    }
+
+    @Override
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        var job = job(picture, options);
+        return BmpEncoder.encode(job.picture(), job.settings());
+    }
+
+    /**
+     * A picture prepared for the BMP encoder, with its settings.
+     *
+     * @param picture the picture to encode
+     * @param settings the encoder settings
+     */
+    private record Job(Picture picture, BmpEncoderOptions settings) {
+    }
+
+    /**
+     * Prepares a picture for the BMP encoder: its color, its orientation and its depth.
+     *
+     * @param picture the picture
+     * @param options the encoding options
+     * @return the picture and the settings to encode it with
+     */
+    private static Job job(Picture picture, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = EncodeMetadata.upright(prepared.picture(), options);
         if (options.isLossless()) {
@@ -87,6 +118,6 @@ public final class BmpCodecProvider implements ImageCodecProvider {
         if (prepared.profile() != null) {
             builder.colorProfile(prepared.profile());
         }
-        BmpEncoder.encode(picture, builder.build(), sink);
+        return new Job(picture, builder.build());
     }
 }

@@ -4,11 +4,10 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.bits.LsbBitReader;
 import com.github.auties00.smalt.internal.io.FourCc;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceReader;
-import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 
 /**
  * Describes a JPEG XL file from its image header (ISO/IEC 18181-1 annex A), without decoding
@@ -81,12 +80,12 @@ final class JxlHeaders {
      *
      * @param source the input
      * @return the header
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the headers are corrupt or truncated
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    static ImageHeaders.Header read(MediaSource source) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    static <X extends Exception, Y extends Exception> ImageHeaders.Header read(Input<X, Y, ?> source)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var reader = new JxlHeaders(codestream(source));
         if (reader.bits(16) != 0x0AFF) {
             throw new MediaException.Malformed("missing JPEG XL codestream signature");
@@ -99,13 +98,13 @@ final class JxlHeaders {
      *
      * @param source the input
      * @return up to {@link #HEADER_BYTES} codestream bytes
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the container is invalid or has no codestream
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static byte[] codestream(MediaSource source) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
-        var reader = SourceReader.of(source, 4096);
+    private static <X extends Exception, Y extends Exception> byte[] codestream(Input<X, Y, ?> source)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+        var reader = new SourceReader<>(source, 4096);
         var size = reader.size();
         if (reader.u8() == 0xFF) {
             reader.seek(0);

@@ -2,9 +2,8 @@ package com.github.auties00.smalt.internal.heif;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.internal.io.Input;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -53,20 +52,22 @@ public final class HeifStills {
     /**
      * Reads and parses the payload of a {@code grid} item.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param format the format name, for messages
      * @param source the file
      * @param file the parsed file
      * @param item the grid item
      * @param limits the bounds of the item read
      * @return the grid
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the payload holds more than {@value #MAX_GRID_PAYLOAD}
      * bytes or is not a valid image grid
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static HeifGrid readGrid(String format, MediaSource source, HeifFile file, HeifItem item,
-                                    MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
+    public static <X extends Exception, Y extends Exception> HeifGrid readGrid(String format, Input<X, Y, ?> source,
+            HeifFile file, HeifItem item, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, Y {
         if (item.size() > MAX_GRID_PAYLOAD) {
             throw new MediaException.Malformed(format + ": grid item " + item.id() + " holds " + item.size() + " bytes");
         }

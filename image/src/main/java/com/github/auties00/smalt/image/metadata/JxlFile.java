@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.compress.BrotliDecoder;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
@@ -41,7 +42,7 @@ import java.util.Set;
  * {@code c2pa} is the C2PA manifest store (C2PA Technical Specification 2.2, A.3.8), which a
  * change replaces in place, or writes right after {@code ftyp} when the file has none.
  */
-final class JxlFile implements ImageFile {
+final class JxlFile<X extends Exception, Y extends Exception> implements ImageFile<X, Y> {
     /**
      * The container signature box.
      */
@@ -62,7 +63,7 @@ final class JxlFile implements ImageFile {
     /**
      * The source.
      */
-    private final MediaSource source;
+    private final Input<X, Y, ?> source;
 
     /**
      * The whole file.
@@ -84,19 +85,19 @@ final class JxlFile implements ImageFile {
      *
      * @param source the JPEG XL file
      * @param limits the resource bounds
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed     if the container or the header is corrupt
      * @throws MediaException.LimitExceeded if the file exceeds the byte limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    JxlFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    JxlFile(Input<X, Y, ?> source, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         this.source = source;
         this.limits = limits;
         var size = source.size();
         LimitChecks.checkAllocation(limits, size);
         this.data = new byte[(int) size];
-        source.readFully(0, data, 0, data.length);
+        ImageFiles.readFully(source, 0, data, 0, data.length);
         this.codestream = JxlCodestream.open(data, limits);
     }
 

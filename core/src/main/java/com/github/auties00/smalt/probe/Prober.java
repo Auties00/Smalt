@@ -13,12 +13,14 @@ import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.TransferCharacteristics;
+import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.codec.CodecConfigs;
 import com.github.auties00.smalt.internal.codec.MpegVideoHeaders;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.tags.TagFiles;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -45,9 +47,9 @@ import java.util.Set;
  * image from its headers or a container from its demuxer and the codec configuration records of
  * its tracks.
  *
- * <p>{@link ProbeOptions} registers {@link #probe(MediaSource, ProbeOptions)} with
- * {@link com.github.auties00.smalt.internal.probe.ProbeAccess} when it is initialized, so the
- * facade outside this package reaches it without making it public API.
+ * <p>{@link ProbeOptions} registers {@link #probe(MediaSource, ProbeOptions)} and
+ * {@link #probe(byte[], ProbeOptions)} with {@link com.github.auties00.smalt.internal.probe.ProbeAccess} when it is
+ * initialized, so the facade outside this package reaches them without making them public API.
  */
 final class Prober {
     /**
@@ -75,23 +77,101 @@ final class Prober {
      * recognized container
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, MediaException,
-            InterruptedException {
+    static MediaInfo probe(MediaSource source, ProbeOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var size = source.size();
         var image = Images.detect(source).orElse(null);
         if (image != null) {
-            var header = ImageHeaders.read(source, image);
-            var fields = new StreamFields(0, -1, null, header.durationMicros, -1, header.frames, Map.of(), Set.of());
-            var stream = new ImageStreamInfo(fields, image, header.width, header.height, header.orientation,
-                    header.bitDepth, header.alpha, header.animated, header.loops);
-            var bitRate = size >= 0 && header.durationMicros > 0 ? size * 8_000_000L / header.durationMicros : -1;
-            return new MediaInfo(null, null, image, size, header.durationMicros, bitRate, List.of(stream), header.tags,
-                    List.of(), List.of());
+            return image(Input.of(source), image, size);
         }
-        var format = Containers.detect(source).orElseThrow(() -> new MediaException.Unsupported.Feature(
-                "unknown format", "the input is neither a recognized image nor a recognized container"));
+        if (Containers.detect(source).isEmpty()) {
+            throw unknown();
+        }
+        return container(source, size, options);
+    }
+
+    /**
+     * Describes a media file in memory.
+     *
+     * <p>The demuxer of a container reads a {@link MediaSource}: it reads the file through the boundary of the
+     * memory input, which turns the {@link IOException} or {@link InterruptedException} that a source in memory
+     * cannot raise into an {@link AssertionError}. A presentation of many files (HLS, DASH), whose demuxer reads
+     * the other files itself, is refused.
+     *
+     * @param data the file; not copied, and not modified
+     * @param options the probe options
+     * @return the description
+     * @throws MediaException.Malformed if the headers are corrupt or end early
+     * @throws MediaException.Unsupported if the input is neither a recognized image nor a recognized container, or
+     * is an HLS playlist or a DASH manifest
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(options, "options");
+        var input = Input.of(MediaSource.of(data));
+        var image = Images.detect(data).orElse(null);
+        if (image != null) {
+            return image(input, image, data.length);
+        }
+        var format = Containers.detect(data).orElseThrow(Prober::unknown);
+        if (format == ContainerFormat.HLS || format == ContainerFormat.DASH) {
+            throw new MediaException.Unsupported.Feature(format.shortName(), "an " + format + " presentation is "
+                    + "many files, which a probe of memory does not read: probe its source instead");
+        }
+        return input.throughSource(source -> container(source, data.length, options));
+    }
+
+    /**
+     * {@return the failure of an input that is neither a recognized image nor a recognized container}
+     */
+    private static MediaException.Unsupported unknown() {
+        return new MediaException.Unsupported.Feature("unknown format",
+                "the input is neither a recognized image nor a recognized container");
+    }
+
+    /**
+     * Describes an image file from its headers.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param input the file
+     * @param image the format recognized from its leading bytes
+     * @param size the file size, or {@code -1}
+     * @return the description
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the headers are corrupt
+     * @throws MediaException.Unsupported if the headers use a feature the reader lacks
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    private static <X extends Exception, Y extends Exception> MediaInfo image(Input<X, Y, ?> input, ImageFormat image,
+                                                                              long size)
+            throws X, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, Y {
+        var header = ImageHeaders.read(input, image);
+        var fields = new StreamFields(0, -1, null, header.durationMicros, -1, header.frames, Map.of(), Set.of());
+        var stream = new ImageStreamInfo(fields, image, header.width, header.height, header.orientation,
+                header.bitDepth, header.alpha, header.animated, header.loops);
+        var bitRate = size >= 0 && header.durationMicros > 0 ? size * 8_000_000L / header.durationMicros : -1;
+        return new MediaInfo(null, null, image, size, header.durationMicros, bitRate, List.of(stream), header.tags,
+                List.of(), List.of());
+    }
+
+    /**
+     * Describes a container file through its demuxer.
+     *
+     * @param source the file
+     * @param size the file size, or {@code -1}
+     * @param options the probe options
+     * @return the description
+     * @throws IOException if reading the source fails
+     * @throws MediaException if the container is corrupt, unsupported or exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     */
+    private static MediaInfo container(MediaSource source, long size, ProbeOptions options)
+            throws IOException, MediaException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build())) {
             return describe(demuxer, size, options);
         }

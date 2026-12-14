@@ -4,6 +4,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.Output;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -88,6 +90,21 @@ final class OggPages {
      * @return the page, or {@code null} when no complete page starts there
      */
     static Page read(MediaSource source, long position) throws IOException, InterruptedException {
+        return read(Input.of(source), position);
+    }
+
+    /**
+     * Reads the page that starts at an offset of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the Ogg file
+     * @param position the offset of the capture pattern
+     * @return the page, or {@code null} when no complete page starts there
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    static <X extends Exception, Y extends Exception> Page read(Input<X, Y, ?> source, long position) throws X, Y {
         var header = TagIo.readAvailable(source, position, HEADER_SIZE);
         if (header.length < HEADER_SIZE || !TagIo.matches(header, 0, "OggS") || header[4] != 0) {
             return null;
@@ -266,8 +283,9 @@ final class OggPages {
         }
 
         @Override
-        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
-                MediaException.Malformed, InterruptedException {
+        public <X extends Exception, Y extends Exception> void writeTo(Input<X, Y, ?> source, Output<X, Y> sink,
+                                                                       byte[] buffer)
+                throws X, MediaException.Malformed, Y {
             var position = start;
             var end = start + length;
             var renumbering = true;
@@ -279,7 +297,9 @@ final class OggPages {
                 }
                 if (renumbering && page.serial() == serial) {
                     var bytes = new byte[(int) page.length()];
-                    source.readFully(position, bytes, 0, bytes.length);
+                    if (source.readAvailable(position, bytes, 0, bytes.length) < bytes.length) {
+                        throw new MediaException.Malformed("an ogg page runs past the end of the input", position);
+                    }
                     renumber(bytes, 0, bytes.length, (page.sequence() + delta) & 0xFFFFFFFFL);
                     sink.write(bytes, 0, bytes.length);
                     if ((page.flags() & LAST) != 0) {

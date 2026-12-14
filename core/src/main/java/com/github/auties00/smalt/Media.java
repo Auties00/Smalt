@@ -22,6 +22,9 @@ import java.util.Objects;
  * decoded; the demuxer reads the container headers, as opening it for playback does, and the
  * codec configuration records are parsed in core, so a probe needs no codec artifact.
  *
+ * <p>{@link #probe(byte[])} describes a file in memory without declaring the {@link IOException} and
+ * {@link InterruptedException} of reading a source.
+ *
  * <p>The class is stateless and thread-safe.
  *
  * @apiNote This is the in-process replacement for running {@code ffprobe}: the field names and
@@ -71,6 +74,39 @@ public final class Media {
     public static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, MediaException,
             InterruptedException {
         return ProbeAccess.probe(source, options);
+    }
+
+    /**
+     * Describes a media file in memory with {@link ProbeOptions#defaults()}, as {@link #probe(MediaSource)} does.
+     *
+     * @param data the file; not copied, and not modified
+     * @return the description
+     * @throws MediaException.Malformed if the headers are corrupt or end early
+     * @throws MediaException.Unsupported if the input is neither a recognized image nor a recognized container, or
+     * is an HLS playlist or a DASH manifest
+     * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
+     * @see #probe(byte[], ProbeOptions)
+     */
+    public static MediaInfo probe(byte[] data) throws MediaException {
+        return probe(data, ProbeOptions.defaults());
+    }
+
+    /**
+     * Describes a media file in memory, as {@link #probe(MediaSource, ProbeOptions)} does.
+     *
+     * <p>Only the given bytes are read. An HLS playlist or a DASH manifest, a presentation whose media are other
+     * files, is {@link MediaException.Unsupported}; probe it through a {@link MediaSource} instead.
+     *
+     * @param data the file; not copied, and not modified
+     * @param options the limits and what to read beyond the headers
+     * @return the description
+     * @throws MediaException.Malformed if the headers are corrupt or end early
+     * @throws MediaException.Unsupported if the input is neither a recognized image nor a recognized container, or
+     * is an HLS playlist or a DASH manifest
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits of {@code options}
+     */
+    public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+        return ProbeAccess.probe(data, options);
     }
 
     /**

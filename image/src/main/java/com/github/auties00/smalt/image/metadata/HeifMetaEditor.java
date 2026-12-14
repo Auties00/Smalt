@@ -6,6 +6,7 @@ import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.io.FourCc;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -54,7 +55,7 @@ import java.util.function.LongUnaryOperator;
  * {@code ftyp}; the absolute offsets after the box move with the change in its size, as they do
  * for {@code meta}.
  */
-final class HeifMetaEditor {
+final class HeifMetaEditor<X extends Exception, Y extends Exception> {
     /**
      * The content type of XMP items.
      */
@@ -74,7 +75,7 @@ final class HeifMetaEditor {
     /**
      * The source.
      */
-    private final MediaSource source;
+    private final Input<X, Y, ?> source;
 
     /**
      * The offset of the {@code meta} box.
@@ -128,14 +129,14 @@ final class HeifMetaEditor {
      *
      * @param source the HEIF file
      * @param limits the resource bounds
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the boxes are corrupt or {@code meta} is missing from a
      * file without tracks
      * @throws MediaException.Unsupported if the file is an image sequence without a {@code meta}
      * box
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    HeifMetaEditor(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
+    HeifMetaEditor(Input<X, Y, ?> source, MediaLimits limits) throws X, MediaException, Y {
         this.source = source;
         this.limits = limits;
         this.tracks = new ArrayList<>();
@@ -214,8 +215,8 @@ final class HeifMetaEditor {
      * @return the superbox of the store, or {@code null} when the box is not a C2PA box of purpose
      * {@code manifest} holding a well-formed store
      */
-    static JumbfBox c2paStore(MediaSource source, long offset, long size, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException {
+    static <X extends Exception, Y extends Exception> JumbfBox c2paStore(Input<X, Y, ?> source, long offset, long size,
+            MediaLimits limits) throws X, MediaException, Y {
         var head = ImageFiles.readAvailable(source, offset, 16);
         var header = head.length >= 8 && u32(head, 0) == 1 ? 16 : 8;
         var purposeStart = header + 16 + 4;
@@ -269,17 +270,17 @@ final class HeifMetaEditor {
      * @param replaceC2pa whether the C2PA manifest store changes
      * @param store the superbox of the new store, or {@code null} to remove it
      * @return the plan
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if an item box or a track box is corrupt
      * @throws MediaException.Unsupported if the file has no primary item, or a track holds item
      * locations of its own
      * @throws MediaException.LimitExceeded if a moved offset no longer fits its field
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
     EditPlan plan(boolean replaceExif, byte[] exif, boolean replaceXmp, byte[] xmp, boolean replaceIcc, byte[] icc,
-                  boolean replaceC2pa, byte[] store) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            boolean replaceC2pa, byte[] store)
+            throws X, MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, Y {
         var iloc = Iloc.parse(child("iloc"), limits);
         var infos = parseInfos(child("iinf"), limits);
         var pitm = child("pitm");
@@ -400,8 +401,8 @@ final class HeifMetaEditor {
      * @param from the first original offset that moves
      * @param delta the shift
      */
-    private static void shift(byte[] box, long from, long delta) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
+    private static void shift(byte[] box, long from, long delta)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         if (delta != 0) {
             TrackOffsets.shift(box, from, delta);
         }
@@ -417,7 +418,8 @@ final class HeifMetaEditor {
      * @param zeros the ranges of removed items, sorted by offset
      * @param patched the patched track boxes: offset and bytes, in file order
      */
-    private static void copyPatched(EditPlan.Builder plan, long start, long end, List<long[]> zeros, List<Object[]> patched) {
+    private static void copyPatched(EditPlan.Builder plan, long start, long end, List<long[]> zeros,
+            List<Object[]> patched) {
         var position = start;
         for (var box : patched) {
             var offset = (long) box[0];
@@ -472,8 +474,8 @@ final class HeifMetaEditor {
      * @param colors the change of the primary item's ICC profile
      * @return the box
      */
-    private byte[] buildMeta(Iloc iloc, List<Info> infos, Set<Long> removed, List<Object[]> added, long primary, boolean wide,
-                             LongUnaryOperator moved, long dataStart, List<long[]> idatZeros, IccChange colors)
+    private byte[] buildMeta(Iloc iloc, List<Info> infos, Set<Long> removed, List<Object[]> added, long primary,
+            boolean wide, LongUnaryOperator moved, long dataStart, List<long[]> idatZeros, IccChange colors)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded {
         var body = new ByteWriter(meta.length + 256);
@@ -543,8 +545,8 @@ final class HeifMetaEditor {
      * @return the entries
      * @throws MediaException.Malformed if the box is missing or corrupt
      */
-    private static List<Info> parseInfos(byte[] iinf, MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+    private static List<Info> parseInfos(byte[] iinf, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         if (iinf == null || iinf.length < 14) {
             throw new MediaException.Malformed("HEIF file without an iinf box");
         }
@@ -798,7 +800,8 @@ final class HeifMetaEditor {
      * @param indexSize the size of extent index fields
      * @param items the item locations, in box order
      */
-    private record Iloc(int version, int offsetSize, int lengthSize, int baseOffsetSize, int indexSize, List<Item> items) {
+    private record Iloc(int version, int offsetSize, int lengthSize, int baseOffsetSize, int indexSize,
+            List<Item> items) {
         /**
          * Parses a box.
          *

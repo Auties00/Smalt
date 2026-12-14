@@ -17,7 +17,6 @@ import com.github.auties00.smalt.image.heic.HeicEncoderOptions;
 import com.github.auties00.smalt.internal.check.LosslessDepth;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.io.MediaSink;
-import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
@@ -51,30 +50,19 @@ public final class HeicCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
-            InterruptedException {
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return HeicDecoder.decode(source, options);
     }
 
-    // TODO: decode through internals generic over the input (the HEIF part of Exceptions S8), so that these two
-    // methods need no AssertionError for the failures a source in memory cannot have
     @Override
     public ImageInfo probe(MemoryMediaSource source) throws MediaException {
-        try {
-            return HeicDecoder.probe(source);
-        } catch (IOException | InterruptedException exception) {
-            throw new AssertionError("a source in memory neither fails nor waits", exception);
-        }
+        return HeicDecoder.probe(source);
     }
 
     @Override
     public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
-        try {
-            // the files a data reference names are read only through MediaSource, never from memory
-            return HeicDecoder.decode(source, options.toBuilder().dataReferences(DataReferenceResolver.none()).build());
-        } catch (IOException | InterruptedException exception) {
-            throw new AssertionError("a source in memory neither fails nor waits", exception);
-        }
+        return HeicDecoder.decode(source, options);
     }
 
     @Override
@@ -83,14 +71,14 @@ public final class HeicCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return Optional.of(HeicDecoder.openAnimation(source, options));
     }
 
     @Override
-    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return Optional.of(HeicDecoder.openPages(source, options));
     }
 
@@ -100,9 +88,8 @@ public final class HeicCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = prepared.picture();
         var builder = metadata(settings(options).toBuilder(), options);
@@ -115,7 +102,7 @@ public final class HeicCodecProvider implements ImageCodecProvider {
         if (prepared.profile() != null) {
             builder.colorProfile(prepared.profile());
         }
-        HeicEncoder.encode(picture, builder.build(), sink);
+        return HeicEncoder.encode(picture, builder.build());
     }
 
     @Override
@@ -125,8 +112,7 @@ public final class HeicCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) throws MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded {
+            MediaSink sink) throws MediaException.Unsupported.Feature, MediaException.LimitExceeded {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = metadata(settings(options).toBuilder().loopCount(options.loopCount()), options);
         if (color.profile() != null) {
