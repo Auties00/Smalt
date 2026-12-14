@@ -13,26 +13,26 @@ import java.io.IOException;
  * @implSpec Implementations copy the compressed pixel data unchanged and raise only
  * {@link MediaException} for corrupt input.
  */
-interface ImageFile {
+interface ImageFile<X extends Exception, Y extends Exception> {
     /**
      * Returns the metadata of the file.
      *
      * @return the metadata
      */
-    ImageMetadata metadata() throws IOException, MediaException, InterruptedException;
+    ImageMetadata metadata() throws X, MediaException, Y;
 
     /**
      * Plans the output that carries the resolved metadata.
      *
      * @param target the metadata to write
      * @return the plan of the whole output
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Unsupported   if the format cannot store the metadata or cannot be
      *                                      edited
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    EditPlan plan(Resolved target) throws IOException, MediaException, InterruptedException;
+    EditPlan plan(Resolved target) throws X, MediaException, Y;
 
     /**
      * Returns whether the format embeds a C2PA manifest store, so that an edit may add or replace one.

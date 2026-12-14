@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.plane.Narrow;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.track.Packet;
@@ -204,10 +205,10 @@ class HeifSharedTest {
             var data = builder.build();
             var source = MediaSource.of(data);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var parsed = HeifStills.readGrid("avif", source, file, file.item(grid), MediaLimits.DEFAULT);
+            var parsed = HeifStills.readGrid("avif", Input.of(source), file, file.item(grid), MediaLimits.DEFAULT);
             assertEquals(new HeifGrid(1, 1, 8, 8), parsed);
             var failure = assertThrows(MediaException.Malformed.class,
-                    () -> HeifStills.readGrid("avif", source, file, file.item(oversized), MediaLimits.DEFAULT));
+                    () -> HeifStills.readGrid("avif", Input.of(source), file, file.item(oversized), MediaLimits.DEFAULT));
             assertEquals("avif: grid item " + oversized + " holds 16 bytes", failure.getMessage());
             var supported = Set.of("ispe", "auxC", "av1C");
             var candidates = HeifStills.alphaCandidates(file, file.item(grid), supported);

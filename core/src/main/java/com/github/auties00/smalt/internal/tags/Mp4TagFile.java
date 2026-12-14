@@ -11,6 +11,8 @@ import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.Output;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -4010,8 +4012,9 @@ final class Mp4TagFile implements TagFile {
         }
 
         @Override
-        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
-                MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+        public <X extends Exception, Y extends Exception> void writeTo(Input<X, Y, ?> source, Output<X, Y> sink,
+                                                                       byte[] buffer)
+                throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
             var position = start;
             var end = start + length;
             while (position < end) {
@@ -4080,8 +4083,10 @@ final class Mp4TagFile implements TagFile {
          * @param count the number of bytes
          * @param buffer the copy buffer
          */
-        private void copySpliced(MediaSource source, MediaSink sink, long from, long count, byte[] buffer)
-                throws IOException, MediaException.Malformed, InterruptedException {
+        private <X extends Exception, Y extends Exception> void copySpliced(Input<X, Y, ?> source,
+                                                                            Output<X, Y> sink, long from, long count,
+                                                                            byte[] buffer)
+                throws X, MediaException.Malformed, Y {
             var position = from;
             for (var splice : splices) {
                 if (splice.offset() < position || splice.offset() + splice.length() > from + count) {

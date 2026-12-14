@@ -2,6 +2,8 @@ package com.github.auties00.smalt.internal.edit;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.IoFunction;
+import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.Output;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -163,18 +165,18 @@ public final class FileEdits {
      * @param original the original bytes
      * @param plan the edits to apply
      * @return the output bytes
-     * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if a copied range runs past the end of the original
+     * @throws MediaException.LimitExceeded if a transformed range exceeds the limits
      * @throws MediaException.CapacityExceeded if the output does not fit an array
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] apply(byte[] original, EditPlan plan) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    public static byte[] apply(byte[] original, EditPlan plan)
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (plan.length() > Integer.MAX_VALUE - 16) {
             throw new MediaException.CapacityExceeded("edited file of " + plan.length()
                     + " bytes does not fit an array");
         }
         var sink = MediaSink.memory();
-        plan.writeTo(MediaSource.of(original), sink);
+        plan.writeTo(Input.of(MediaSource.of(original)), Output.of(sink));
         return sink.toByteArray();
     }
 }

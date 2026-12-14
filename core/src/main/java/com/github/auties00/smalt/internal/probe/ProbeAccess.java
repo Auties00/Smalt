@@ -18,9 +18,8 @@ import java.util.Objects;
  */
 public final class ProbeAccess {
     /**
-     * Describes a media file.
+     * Describes media files.
      */
-    @FunctionalInterface
     public interface Probe {
         /**
          * Describes a media file.
@@ -34,6 +33,16 @@ public final class ProbeAccess {
          */
         MediaInfo probe(MediaSource source, ProbeOptions options)
                 throws IOException, MediaException, InterruptedException;
+
+        /**
+         * Describes a media file in memory.
+         *
+         * @param data the file
+         * @param options the probe options
+         * @return the description
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
+         */
+        MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException;
     }
 
     /**
@@ -70,5 +79,18 @@ public final class ProbeAccess {
             InterruptedException {
         Objects.requireNonNull(options, "options");
         return probe.probe(source, options);
+    }
+
+    /**
+     * Describes a media file in memory through the registered implementation.
+     *
+     * @param data the file
+     * @param options the probe options, whose class initialization registered the implementation
+     * @return the description
+     * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
+     */
+    public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+        Objects.requireNonNull(options, "options");
+        return probe.probe(data, options);
     }
 }

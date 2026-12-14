@@ -15,9 +15,11 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.image.heic.internal.HeicFiles;
 import com.github.auties00.smalt.internal.heif.HeifPages;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
 import java.util.List;
@@ -188,8 +190,25 @@ public final class HeicDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
-        Objects.requireNonNull(source, "source");
-        return guarded(() -> HeicFiles.probe(source, MediaLimits.DEFAULT));
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.probe(Input.of(Objects.requireNonNull(source, "source")), MediaLimits.DEFAULT);
+        }
+    }
+
+    /**
+     * Summarizes a HEIC file in memory without decoding pixels, as {@link #probe(MediaSource)} does.
+     *
+     * @param source the file
+     * @return the summary
+     * @throws MediaException.Malformed if the file structure is invalid or ends early
+     * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
+     * @throws MediaException.LimitExceeded if a declared size exceeds the
+     * {@linkplain MediaLimits#DEFAULT default limits}
+     */
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.probe(Input.of(Objects.requireNonNull(source, "source")), MediaLimits.DEFAULT);
+        }
     }
 
     /**
@@ -206,6 +225,21 @@ public final class HeicDecoder {
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
+        return decode(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes the image a HEIC file in memory shows with the {@linkplain ImageDecoderOptions#defaults() default}
+     * options.
+     *
+     * @param source the file
+     * @return the decoded image
+     * @throws MediaException.Malformed if the file is invalid, corrupt or ends early
+     * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @see #decode(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -230,11 +264,39 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return guarded(() -> HeicFiles.decode(source, options));
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.decode(Input.of(source), options);
+        }
+    }
+
+    /**
+     * Decodes the image a HEIC file in memory shows, as {@link #decode(MediaSource, ImageDecoderOptions)} does.
+     *
+     * <p>The file must hold the data of the image it shows: an image stored in another file, which a data
+     * reference names, is not read, and the {@linkplain ImageDecoderOptions#dataReferences() resolver} of the
+     * options is never asked.
+     *
+     * @param source the file
+     * @param options the limits, the bit depth choice, the reduced-size hint, the region and the color
+     * conversion
+     * @return the decoded image with its orientation, ICC profile, color profile, EXIF block and XMP
+     * packet
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException.Malformed if the file is invalid, corrupt or ends early
+     * @throws MediaException.Unsupported if the file uses a feature this decoder lacks, or the image is stored in
+     * another file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.decode(Input.of(source), options);
+        }
     }
 
     /**
@@ -249,8 +311,8 @@ public final class HeicDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
-    public static Optional<GainMap> decodeGainMap(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static Optional<GainMap> decodeGainMap(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -297,8 +359,8 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return auxiliaryImages(source, MediaLimits.DEFAULT);
     }
 
@@ -318,8 +380,8 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         return auxiliaryGuarded(() -> List.copyOf(HeicFiles.auxiliaryImages(source, limits)));
@@ -340,8 +402,8 @@ public final class HeicDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
-    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) throws IOException, MediaException,
-            InterruptedException {
+    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index)
+            throws IOException, MediaException, InterruptedException {
         return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
     }
 
@@ -380,7 +442,8 @@ public final class HeicDecoder {
      * @param operation the decoding to run
      * @return its result
      */
-    private static <T, X extends Exception> T auxiliaryGuarded(IoSupplier<T, X> operation) throws IOException, X, InterruptedException {
+    private static <T, X extends Exception> T auxiliaryGuarded(IoSupplier<T, X> operation)
+            throws IOException, X, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
         }
@@ -401,8 +464,8 @@ public final class HeicDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeStereoView(MediaSource, int, ImageDecoderOptions)
      */
-    public static Optional<DecodedImage> decodeStereoView(MediaSource source, int view) throws IOException,
-            MediaException, InterruptedException {
+    public static Optional<DecodedImage> decodeStereoView(MediaSource source, int view)
+            throws IOException, MediaException, InterruptedException {
         return decodeStereoView(source, view, ImageDecoderOptions.defaults());
     }
 
@@ -438,7 +501,7 @@ public final class HeicDecoder {
         if (view != 0 && view != 1) {
             throw new IllegalArgumentException("stereo view must be 0 (left) or 1 (right): " + view);
         }
-        return guarded(() -> HeicFiles.decodeStereoView(source, view, options));
+        return guarded(() -> HeicFiles.decodeStereoView(Input.of(source), view, options));
     }
 
     /**
@@ -454,8 +517,8 @@ public final class HeicDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static AnimationReader openAnimation(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -478,8 +541,8 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return guarded(() -> HeicFiles.openAnimation(source, options));
@@ -531,8 +594,8 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return guarded(() -> HeifPages.open(source, options, ImageFormat.HEIC));
@@ -545,7 +608,8 @@ public final class HeicDecoder {
      * @param <T> the type of the result
      * @return the result of the operation
      */
-    private static <T, X extends Exception> T guarded(IoSupplier<T, X> operation) throws IOException, X, InterruptedException {
+    private static <T, X extends Exception> T guarded(IoSupplier<T, X> operation)
+            throws IOException, X, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
         }

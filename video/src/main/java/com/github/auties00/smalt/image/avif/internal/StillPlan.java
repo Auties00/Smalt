@@ -9,9 +9,8 @@ import com.github.auties00.smalt.internal.heif.HeifImageCodec;
 import com.github.auties00.smalt.internal.heif.HeifItem;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifStills;
-import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.internal.io.Input;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -86,19 +85,22 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
     /**
      * Plans the reconstruction of a coded image item.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param item the item, a coded item or a grid of coded items (see {@link #isCoded})
      * @param limits the bounds of the grid payloads
      * @return the plan
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the items are inconsistent
      * @throws MediaException.Unsupported if the item is not AV1-coded or carries an essential
      * property this decoder does not implement
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    static StillPlan of(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
+    static <X extends Exception, Y extends Exception> StillPlan of(Input<X, Y, ?> source, HeifFile file, HeifItem item,
+            MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, Y {
         requireSupported(item);
         HeifGrid grid = null;
         List<HeifItem> tiles;
@@ -206,8 +208,8 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * AV1 items with data
      * @throws MediaException.Unsupported if an input carries an unsupported essential property
      */
-    private static List<HeifItem> inputs(HeifFile file, HeifItem item, HeifGrid grid) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature {
+    private static List<HeifItem> inputs(HeifFile file, HeifItem item, HeifGrid grid)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var ids = item.references("dimg");
         if (ids.length != grid.tiles()) {
             throw new MediaException.Malformed("avif: grid item " + item.id() + " has " + ids.length + " inputs for "

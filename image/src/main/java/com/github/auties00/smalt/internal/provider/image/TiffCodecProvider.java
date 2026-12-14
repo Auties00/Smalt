@@ -20,6 +20,7 @@ import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -82,9 +83,18 @@ public final class TiffCodecProvider implements ImageCodecProvider {
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded, InterruptedException {
+        Objects.requireNonNull(sink, "sink");
         var prepared = EncodeMetadata.color(picture, options, EncoderMetadata::recordsCoded);
         TiffEncoder.encode(prepared.picture(), EncoderMetadata.tiff(TiffEncoderOptions.defaults(), options, prepared),
                 sink);
+    }
+
+    @Override
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        var prepared = EncodeMetadata.color(picture, options, EncoderMetadata::recordsCoded);
+        return TiffEncoder.encode(prepared.picture(),
+                EncoderMetadata.tiff(TiffEncoderOptions.defaults(), options, prepared));
     }
 
     @Override

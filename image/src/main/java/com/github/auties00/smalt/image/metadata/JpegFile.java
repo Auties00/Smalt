@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.jpeg.internal.JpegExif;
 import com.github.auties00.smalt.image.jpeg.internal.JpegIcc;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -41,7 +42,7 @@ import java.util.TreeMap;
  * <p>The offsets of a kept {@code APP2 MPF} segment, relative to the segment itself, are corrected
  * when the bytes between it and the scan change size.
  */
-final class JpegFile implements ImageFile {
+final class JpegFile<X extends Exception, Y extends Exception> implements ImageFile<X, Y> {
     /**
      * The identifier this editor writes before the EXIF block of an {@code APP1} segment.
      */
@@ -159,7 +160,7 @@ final class JpegFile implements ImageFile {
     /**
      * The source.
      */
-    private final MediaSource source;
+    private final Input<X, Y, ?> source;
 
     /**
      * The resource bounds.
@@ -192,12 +193,12 @@ final class JpegFile implements ImageFile {
      *
      * @param source the JPEG file
      * @param limits the resource bounds
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file does not start with a start-of-image marker or a
      * segment is corrupt
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    JpegFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
+    JpegFile(Input<X, Y, ?> source, MediaLimits limits) throws X, MediaException, Y {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -477,14 +478,14 @@ final class JpegFile implements ImageFile {
     /**
      * {@inheritDoc}
      *
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file ends before a scan or an end-of-image marker, so that it holds
      * no image an edited copy could keep
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
     @Override
-    public EditPlan plan(Resolved target) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    public EditPlan plan(Resolved target)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded, Y {
         if (scanStart >= source.size()) {
             throw new MediaException.Malformed("JPEG file ends before its image data");
         }
@@ -666,8 +667,8 @@ final class JpegFile implements ImageFile {
      * @param pieces the output pieces, the MPF segment being a copied range
      * @param index the index of the MPF piece
      */
-    private void patchMultiPicture(List<Piece> pieces, int index) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    private void patchMultiPicture(List<Piece> pieces, int index)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var range = (Copy) pieces.get(index);
         var after = 0L;
         for (var i = index + 1; i < pieces.size(); i++) {

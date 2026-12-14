@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.image.avif.AvifDecoder;
@@ -59,7 +60,7 @@ public class AvifDecoderBenchmark {
     public Picture baseline() throws IOException, MediaException, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-        var plan = StillPlan.of(source, file, file.primaryItem(), MediaLimits.DEFAULT);
+        var plan = StillPlan.of(Input.of(source), file, file.primaryItem(), MediaLimits.DEFAULT);
         var decoder = new ItemDecoder(MediaLimits.DEFAULT, true);
         Canvas canvas;
         if (plan.grid() == null) {

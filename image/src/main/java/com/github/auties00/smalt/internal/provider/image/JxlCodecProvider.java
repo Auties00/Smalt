@@ -78,9 +78,8 @@ public final class JxlCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var prepared = EncodeMetadata.color(picture, options,
                 (profile, p) -> EncodeMetadata.describes(profile, EncodeMetadata.codedModel(p)));
         var builder = settings(options).toBuilder();
@@ -90,7 +89,7 @@ public final class JxlCodecProvider implements ImageCodecProvider {
         EncodeMetadata.exif(options).ifPresent(builder::exif);
         EncodeMetadata.xmp(options).ifPresent(builder::xmp);
         builder.orientation(EncodeMetadata.displayOrientation(options));
-        JxlEncoder.encode(prepared.picture(), builder.build(), sink);
+        return JxlEncoder.encode(prepared.picture(), builder.build());
     }
 
     @Override

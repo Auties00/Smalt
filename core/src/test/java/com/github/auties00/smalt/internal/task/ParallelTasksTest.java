@@ -157,7 +157,7 @@ class ParallelTasksTest {
         @DisplayName("rethrows the failures of bands that read a source as themselves")
         void ioBands() {
             var interrupted = new InterruptedException("interrupted");
-            var thrown = assertThrows(InterruptedException.class, () -> ParallelBands.<RuntimeException>runIo(4,
+            var thrown = assertThrows(InterruptedException.class, () -> ParallelBands.<IOException, InterruptedException>runInput(4,
                     band -> {
                         if (band == 1) {
                             throw interrupted;

@@ -6,11 +6,12 @@ import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.ProbeOptions;
 
-import java.io.EOFException;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -37,13 +38,39 @@ public final class TagIo {
      */
     public static byte[] read(MediaSource source, long position, long length, MediaLimits limits) throws IOException,
             MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+        return read(Input.of(source), position, length, limits);
+    }
+
+    /**
+     * Reads a range of any input into a new array after checking its size against the limits.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the input
+     * @param position the offset of the first byte
+     * @param length the number of bytes
+     * @param limits the resource bounds
+     * @return the bytes
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the input ends before the range does
+     * @throws MediaException.LimitExceeded if {@code length} exceeds the allocation limit
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> byte[] read(Input<X, Y, ?> source, long position,
+                                                                         long length, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         LimitChecks.checkAllocation(limits, length);
-        if (position < 0 || position + length > source.size()) {
+        var size = source.size();
+        if (position < 0 || position + length > size) {
             throw new MediaException.Malformed("range " + position + "+" + length + " runs past the end of the "
-                    + source.size() + " byte input");
+                    + size + " byte input");
         }
         var bytes = new byte[(int) length];
-        source.readFully(position, bytes, 0, bytes.length);
+        var read = source.readAvailable(position, bytes, 0, bytes.length);
+        if (read < bytes.length) {
+            throw new MediaException.Malformed("range " + position + "+" + length + " runs past the end of the input",
+                    position + read);
+        }
         return bytes;
     }
 
@@ -59,10 +86,29 @@ public final class TagIo {
      */
     public static byte[] readAvailable(MediaSource source, long position, int length) throws IOException,
             InterruptedException {
+        return readAvailable(Input.of(source), position, length);
+    }
+
+    /**
+     * Reads up to {@code length} bytes of any input, fewer when the input ends first.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the input
+     * @param position the offset of the first byte
+     * @param length the largest number of bytes
+     * @return the bytes read, possibly fewer than requested
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public static <X extends Exception, Y extends Exception> byte[] readAvailable(Input<X, Y, ?> source,
+                                                                                  long position, int length)
+            throws X, Y {
         var available = (int) Math.max(0, Math.min(length, source.size() - position));
         var bytes = new byte[available];
         if (available > 0) {
-            source.readFully(position, bytes, 0, available);
+            var read = source.readAvailable(position, bytes, 0, available);
+            return read == available ? bytes : Arrays.copyOf(bytes, read);
         }
         return bytes;
     }
@@ -106,13 +152,11 @@ public final class TagIo {
      *
      * @param picture the picture to describe
      * @return width, height, bits per pixel and palette size, in this order
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static int[] geometry(AttachedPicture picture) throws IOException, InterruptedException {
+    public static int[] geometry(AttachedPicture picture) {
         var data = picture.data();
         try {
-            var info = Media.probe(MediaSource.of(data), ProbeOptions.headersOnly());
+            var info = Media.probe(data, ProbeOptions.headersOnly());
             var image = info.image();
             if (image.isEmpty()) {
                 return new int[4];
@@ -121,7 +165,7 @@ public final class TagIo {
             var depth = stream.bitDepth().orElse(8);
             var channels = stream.format() == ImageFormat.GIF ? 1 : stream.hasAlpha() ? 4 : 3;
             return new int[]{stream.width(), stream.height(), depth * channels, 0};
-        } catch (MediaException | IllegalArgumentException | EOFException exception) {
+        } catch (MediaException | IllegalArgumentException exception) {
             return new int[4];
         }
     }

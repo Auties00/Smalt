@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.internal.edit.EditPlan;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -17,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Opens the {@link ImageFile} that matches the format of a source, and holds the helpers the
@@ -31,6 +33,39 @@ final class ImageFiles {
     }
 
     /**
+     * Parses the structure of an image file of a detected format.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param format the format {@code Images.detect} recognized, or empty
+     * @param source the image file
+     * @param limits the resource bounds
+     * @return the image file
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the structure is corrupt
+     * @throws MediaException.Unsupported if the format is not recognized
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    static <X extends Exception, Y extends Exception> ImageFile<X, Y> open(Optional<ImageFormat> format,
+                                                                           Input<X, Y, ?> source, MediaLimits limits)
+            throws X, MediaException, Y {
+        var detected = format.orElseThrow(() -> new MediaException.Unsupported.Feature("unknown",
+                "the input is not a recognized image"));
+        return switch (detected) {
+            case JPEG -> new JpegFile<>(source, limits);
+            case PNG -> new PngFile<>(source, limits);
+            case WEBP -> new WebpFile<>(source, limits);
+            case GIF -> new GifFile<>(source, limits);
+            case HEIC, AVIF -> new HeifImageFile<>(source, limits, detected);
+            case TIFF -> new TiffFile<>(source, limits);
+            case BMP -> new BmpFile<>(source, limits);
+            case JXL -> new JxlFile<>(source, limits);
+            default -> throw new MediaException.Unsupported.Feature(detected.name().toLowerCase(Locale.ROOT),
+                    "metadata of " + detected.name().toLowerCase(Locale.ROOT) + " files cannot be read");
+        };
+    }
+
+    /**
      * Detects the format of a source and parses its structure.
      *
      * @param source the image file
@@ -41,23 +76,47 @@ final class ImageFiles {
      * @throws MediaException.Unsupported if the format is not recognized
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ImageFile open(MediaSource source, MediaLimits limits) throws IOException, MediaException,
-            InterruptedException {
-        var format = Images.detect(source)
-                .orElseThrow(() -> new MediaException.Unsupported.Feature("unknown",
-                        "the input is not a recognized image"));
-        return switch (format) {
-            case JPEG -> new JpegFile(source, limits);
-            case PNG -> new PngFile(source, limits);
-            case WEBP -> new WebpFile(source, limits);
-            case GIF -> new GifFile(source, limits);
-            case HEIC, AVIF -> new HeifImageFile(source, limits, format);
-            case TIFF -> new TiffFile(source, limits);
-            case BMP -> new BmpFile(source, limits);
-            case JXL -> new JxlFile(source, limits);
-            default -> throw new MediaException.Unsupported.Feature(format.name().toLowerCase(Locale.ROOT),
-                    "metadata of " + format.name().toLowerCase(Locale.ROOT) + " files cannot be read");
-        };
+    static ImageFile<IOException, InterruptedException> open(MediaSource source, MediaLimits limits)
+            throws IOException, MediaException, InterruptedException {
+        return open(Images.detect(source), Input.of(source), limits);
+    }
+
+    /**
+     * Detects the format of an image in memory and parses its structure.
+     *
+     * @param image the image file
+     * @param limits the resource bounds
+     * @return the image file
+     * @throws MediaException.Malformed if the structure is corrupt
+     * @throws MediaException.Unsupported if the format is not recognized
+     */
+    static ImageFile<RuntimeException, RuntimeException> open(byte[] image, MediaLimits limits)
+            throws MediaException {
+        return open(Images.detect(image), Input.of(MediaSource.of(image)), limits);
+    }
+
+    /**
+     * Reads exactly {@code length} bytes at an offset.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the image file
+     * @param position the offset of the first byte
+     * @param buffer the destination
+     * @param offset the index in {@code buffer} of the first byte
+     * @param length the number of bytes
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the input ends before the range does
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    static <X extends Exception, Y extends Exception> void readFully(Input<X, Y, ?> source, long position,
+                                                                     byte[] buffer, int offset, int length)
+            throws X, MediaException.Malformed, Y {
+        var read = source.readAvailable(position, buffer, offset, length);
+        if (read < length) {
+            throw new MediaException.Malformed("range " + position + "+" + length + " runs past the end of the input",
+                    position + read);
+        }
     }
 
     /**
@@ -68,20 +127,21 @@ final class ImageFiles {
      * @param length the number of bytes
      * @param limits the resource bounds
      * @return the bytes
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the source ends before the range does
      * @throws MediaException.LimitExceeded if the length exceeds the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    static byte[] read(MediaSource source, long position, long length, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
+    static <X extends Exception, Y extends Exception> byte[] read(Input<X, Y, ?> source, long position, long length,
+            MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         LimitChecks.checkAllocation(limits, length);
         if (position < 0 || position + length > source.size()) {
             throw new MediaException.Malformed("range " + position + "+" + length + " runs past the end of the "
                     + source.size() + " byte input");
         }
         var bytes = new byte[(int) length];
-        source.readFully(position, bytes, 0, bytes.length);
+        readFully(source, position, bytes, 0, bytes.length);
         return bytes;
     }
 
@@ -93,12 +153,14 @@ final class ImageFiles {
      * @param length the largest number of bytes
      * @return the bytes read
      */
-    static byte[] readAvailable(MediaSource source, long position, int length) throws IOException,
-            InterruptedException {
+    static <X extends Exception, Y extends Exception> byte[] readAvailable(Input<X, Y, ?> source, long position,
+            int length)
+            throws X, Y {
         var available = (int) Math.max(0, Math.min(length, source.size() - position));
         var bytes = new byte[available];
         if (available > 0) {
-            source.readFully(position, bytes, 0, available);
+            var read = source.readAvailable(position, bytes, 0, available);
+            return read == available ? bytes : Arrays.copyOf(bytes, read);
         }
         return bytes;
     }
@@ -183,7 +245,7 @@ final class ImageFiles {
      * @return the plan that copies the file, when the edit changes nothing
      * @throws MediaException.Unsupported if the edit changes anything
      */
-    static EditPlan readOnly(ImageFormat format, MediaSource source, Resolved target)
+    static EditPlan readOnly(ImageFormat format, Input<?, ?, ?> source, Resolved target)
             throws MediaException.Unsupported.Feature {
         if (!target.keepsAll()) {
             var name = format.name().toLowerCase(Locale.ROOT);

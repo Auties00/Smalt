@@ -465,15 +465,12 @@ public final class Images {
      * @param format  the format to produce
      * @return the complete encoded image
      * @throws NullPointerException       if an argument is {@code null}
-     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the format is not encodable
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(Picture picture, ImageFormat format)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return encode(picture, format, ImageEncoderOptions.defaults());
     }
 
@@ -490,21 +487,23 @@ public final class Images {
      * @throws NullPointerException       if an argument is {@code null}
      * @throws IllegalArgumentException   if the color profile does not describe the picture, or the
      *                                    EXIF block exceeds what the format stores
-     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the format is not encodable, or cannot honor the
      *                                    options (a lossless picture with more bits per sample than
      *                                    the format holds, unless its samples are exactly those of an
      *                                    8-bit picture)
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
-        var sink = MediaSink.memory();
-        encode(picture, format, options, sink);
-        return sink.toByteArray();
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        Objects.requireNonNull(picture, "picture");
+        Objects.requireNonNull(format, "format");
+        Objects.requireNonNull(options, "options");
+        var provider = encoder(format);
+        if (provider == null) {
+            throw Artifacts.missingProvider(format, "encodable", Artifacts.imageEncoderOf(format));
+        }
+        return provider.encode(picture, format, options);
     }
 
     /**

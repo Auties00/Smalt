@@ -3,6 +3,7 @@ package com.github.auties00.smalt.metadata;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.FileEdits;
+import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.internal.tags.TagFiles;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -148,6 +149,9 @@ import java.util.Objects;
  * {@link TagWriteOptions#apeMode()} and {@link TagWriteOptions#id3v1Mode()} decide; the APE and
  * ID3v1 tags store what their format can hold.
  *
+ * <p>The methods over a {@code byte[]} read only the given bytes and return the edited copy; they declare neither
+ * {@link IOException} nor {@link InterruptedException}.
+ *
  * <p>The class is stateless and thread-safe; editing the same file from several threads at once
  * is not.
  *
@@ -229,6 +233,37 @@ public final class TagEditor {
         Objects.requireNonNull(source, "source");
         var limits = options.limits();
         return TagFiles.open(source, limits).read();
+    }
+
+    /**
+     * Reads the tags of a file in memory with {@link TagReadOptions#defaults()}.
+     *
+     * @param file the file; not copied, and not modified
+     * @return the tags, pictures and chapters
+     * @throws MediaException.Malformed if the metadata structure is corrupt or ends early
+     * @throws MediaException.Unsupported if the container is not recognized or not supported
+     * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @see #read(byte[], TagReadOptions)
+     */
+    public static MediaTags read(byte[] file) throws MediaException {
+        return read(file, TagReadOptions.defaults());
+    }
+
+    /**
+     * Reads the tags of a file in memory under the limits of {@code options}, as
+     * {@link #read(MediaSource, TagReadOptions)} reads them.
+     *
+     * @param file the file; not copied, and not modified
+     * @param options the reading options
+     * @return the tags, pictures and chapters
+     * @throws MediaException.Malformed if the metadata structure is corrupt or ends early
+     * @throws MediaException.Unsupported if the container is not recognized or not supported
+     * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     */
+    public static MediaTags read(byte[] file, TagReadOptions options) throws MediaException {
+        Objects.requireNonNull(file, "file");
+        var limits = options.limits();
+        return InMemory.run(() -> TagFiles.open(MediaSource.of(file), limits).read());
     }
 
     /**
@@ -389,20 +424,18 @@ public final class TagEditor {
      * Returns a copy of an in-memory file without the records of where it was made, as
      * {@link #stripLocation(Path, TagWriteOptions)} writes it.
      *
-     * @param file the original file
+     * @param file the original file; not modified
      * @param options how to write the tags
      * @return the edited file, or {@code file} itself when it records no location
-     * @throws IOException if reading the source fails
-     * @throws MediaException.Malformed if the metadata structure is corrupt
+     * @throws MediaException.Malformed if the metadata structure is corrupt or ends early
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws MediaException.CapacityExceeded if the edited file does not fit an array
      */
-    public static byte[] stripLocation(byte[] file, TagWriteOptions options) throws IOException, MediaException,
-            InterruptedException {
+    public static byte[] stripLocation(byte[] file, TagWriteOptions options) throws MediaException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(options, "options");
-        var tags = read(MediaSource.of(file), TagReadOptions.builder().limits(options.limits()).build());
+        var tags = read(file, TagReadOptions.builder().limits(options.limits()).build());
         if (!tags.hasLocation()) {
             return file;
         }
@@ -410,23 +443,23 @@ public final class TagEditor {
     }
 
     /**
-     * Returns a copy of an in-memory file whose tags are replaced.
+     * Returns a copy of an in-memory file whose tags are replaced, as
+     * {@link #write(MediaSource, MediaSink, MediaTags, TagWriteOptions)} writes it.
      *
-     * @param file the original file
+     * @param file the original file; not modified
      * @param tags the tags, pictures and chapters to store
      * @param options how to write them
      * @return the edited file
-     * @throws IOException if writing the sink fails
-     * @throws MediaException.Malformed if the metadata structure is corrupt
+     * @throws MediaException.Malformed if the metadata structure is corrupt or ends early
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws MediaException.CapacityExceeded if the edited file does not fit an array
      */
-    public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options) throws IOException, MediaException,
-            InterruptedException {
+    public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options) throws MediaException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
-        return FileEdits.apply(file, TagFiles.open(MediaSource.of(file), options.limits()).plan(tags, options));
+        return InMemory.run(() -> FileEdits.apply(file,
+                TagFiles.open(MediaSource.of(file), options.limits()).plan(tags, options)));
     }
 }

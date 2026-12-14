@@ -17,10 +17,8 @@ import com.github.auties00.smalt.image.gainmap.GainMapMetadata;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifItem;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
-import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.internal.io.Input;
 
-import java.io.EOFException;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -93,18 +91,20 @@ public final class HeifToneMaps {
     /**
      * Finds the tone map item of a primary image.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param primary the primary item
      * @param limits the bounds of the item data
      * @param brand whether the {@code tmap} brand is required
      * @return the tone map, or {@code null} when the file has none that counts
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the metadata of a counting item is invalid
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static ToneMap find(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits,
-                               boolean brand) throws IOException, MediaException, InterruptedException {
+    public static <X extends Exception, Y extends Exception> ToneMap find(Input<X, Y, ?> source, HeifFile file,
+            HeifItem primary, MediaLimits limits, boolean brand) throws X, MediaException, Y {
         if (brand && !file.hasBrand("tmap")) {
             return null;
         }
@@ -149,17 +149,19 @@ public final class HeifToneMaps {
      * Lists the auxiliary images of a primary image: its auxiliary items ({@code auxl} references, by their
      * {@code auxC} type), its thumbnails ({@code thmb}) and the gain map of its tone map item.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param primary the primary item
      * @param limits the bounds of the item data
      * @param brand whether the tone map needs the {@code tmap} brand
      * @return the images, auxiliary items first, then thumbnails, then the gain map, each in item order
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static List<Auxiliary> auxiliaries(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits,
-                                              boolean brand) throws IOException, MediaException, InterruptedException {
+    public static <X extends Exception, Y extends Exception> List<Auxiliary> auxiliaries(Input<X, Y, ?> source,
+            HeifFile file, HeifItem primary, MediaLimits limits, boolean brand) throws X, MediaException, Y {
         var result = new ArrayList<Auxiliary>();
         for (var item : file.auxiliariesOf(primary.id())) {
             var auxiliary = item.property(HeifProperty.AuxiliaryType.class);
@@ -172,7 +174,7 @@ public final class HeifToneMaps {
         ToneMap toneMap;
         try {
             toneMap = find(source, file, primary, limits, brand);
-        } catch (MediaException.Malformed | EOFException exception) {
+        } catch (MediaException.Malformed exception) {
             toneMap = null;
         }
         if (toneMap != null) {

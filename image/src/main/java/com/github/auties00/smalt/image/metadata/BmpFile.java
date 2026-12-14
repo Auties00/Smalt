@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.bmp.internal.BmpHeader;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -23,7 +24,7 @@ import java.util.Map;
  * header in place. OS/2 bitmap arrays, and OS/2 Huffman or RLE24 files, whose compression a V5 header
  * cannot state, are not edited.
  */
-final class BmpFile implements ImageFile {
+final class BmpFile<X extends Exception, Y extends Exception> implements ImageFile<X, Y> {
     /**
      * The size of a V5 information header.
      */
@@ -32,7 +33,7 @@ final class BmpFile implements ImageFile {
     /**
      * The source.
      */
-    private final MediaSource source;
+    private final Input<X, Y, ?> source;
 
     /**
      * The resource bounds.
@@ -54,13 +55,13 @@ final class BmpFile implements ImageFile {
      *
      * @param source the BMP file
      * @param limits the resource bounds
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the headers are invalid
      * @throws MediaException.Unsupported if the file uses an unknown compression
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    BmpFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, InterruptedException {
+    BmpFile(Input<X, Y, ?> source, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.Unsupported.Feature, Y {
         this.source = source;
         this.limits = limits;
         var head = ImageFiles.readAvailable(source, 0, 2);
@@ -69,16 +70,14 @@ final class BmpFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    public ImageMetadata metadata() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         return new ImageMetadata(ImageFormat.BMP, null, null, null, embeddedProfile(), List.of(), Map.of());
     }
 
     /**
      * {@return the embedded ICC profile, or {@code null} when there is none or it lies outside the file}
      */
-    private byte[] embeddedProfile() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private byte[] embeddedProfile() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         if (header.colorSpace() != BmpHeader.EMBEDDED || header.iccSize() <= 0
                 || header.iccOffset() + header.iccSize() > source.size()) {
             return null;
@@ -87,8 +86,9 @@ final class BmpFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    public EditPlan plan(Resolved target)
+            throws X, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, Y {
         if (target.exif() instanceof ImageMetadataEdit.Change.Replace || target.xmp() instanceof ImageMetadataEdit.Change.Replace
                 || target.iptc() instanceof ImageMetadataEdit.Change.Replace
                 || target.comments() instanceof ImageMetadataEdit.Change.Replace
@@ -171,7 +171,7 @@ final class BmpFile implements ImageFile {
     /**
      * {@return the number of bytes of color masks stored after the information header}
      */
-    private int separateMasks() throws IOException, InterruptedException {
+    private int separateMasks() throws X, Y {
         if (header.compression() != BmpHeader.BITFIELDS || header.headerSize() >= 52) {
             return 0;
         }
@@ -185,8 +185,7 @@ final class BmpFile implements ImageFile {
      * @param infoSize the size of the stored header
      * @return the header bytes, at least 124
      */
-    private byte[] copyInfo(long infoSize) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
-            InterruptedException {
+    private byte[] copyInfo(long infoSize) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var stored = ImageFiles.read(source, header.infoOffset(), infoSize, limits);
         if (stored.length >= V5) {
             return stored;
@@ -204,7 +203,7 @@ final class BmpFile implements ImageFile {
      *
      * @return the header bytes
      */
-    private byte[] buildInfo() throws IOException, InterruptedException {
+    private byte[] buildInfo() throws X, Y {
         var info = new byte[V5];
         ByteArrays.put32le(info, 0, V5);
         ByteArrays.put32le(info, 4, header.width());
@@ -247,8 +246,8 @@ final class BmpFile implements ImageFile {
      * @param entrySize the stored entry size, 3 or 4
      * @return the table
      */
-    private byte[] paletteBytes(long start, int entrySize) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    private byte[] paletteBytes(long start, int entrySize)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var count = header.bitCount() <= 8 ? header.paletteSize() : 0;
         var stored = ImageFiles.read(source, start, (long) count * entrySize, limits);
         if (entrySize == 4) {

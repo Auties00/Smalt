@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.gif.internal.GifIccExtension;
 import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
@@ -34,7 +35,7 @@ import java.util.Map;
  * Technical Specification 2.2, A.3.7), written in place of the extension it replaces or else
  * before every other block.
  */
-final class GifFile implements ImageFile {
+final class GifFile<X extends Exception, Y extends Exception> implements ImageFile<X, Y> {
     /**
      * The application identifier and authentication code of the XMP extension.
      */
@@ -64,7 +65,7 @@ final class GifFile implements ImageFile {
     /**
      * The source.
      */
-    private final MediaSource source;
+    private final Input<X, Y, ?> source;
 
     /**
      * The resource bounds.
@@ -106,13 +107,13 @@ final class GifFile implements ImageFile {
      *
      * @param source the GIF file
      * @param limits the resource bounds
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the header is invalid, a block is unknown or the file
      *                                  ends inside a block
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    GifFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    GifFile(Input<X, Y, ?> source, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         this.source = source;
         this.limits = limits;
         var header = ImageFiles.readAvailable(source, 0, 13);
@@ -155,11 +156,11 @@ final class GifFile implements ImageFile {
      *
      * @param position the offset
      * @return the byte, from 0 to 255
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file ends there
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private int byteAt(long position) throws IOException, MediaException.Malformed, InterruptedException {
+    private int byteAt(long position) throws X, MediaException.Malformed, Y {
         if (position < bufferStart || position >= bufferStart + bufferLength) {
             if (buffer == null) {
                 buffer = new byte[BUFFER];
@@ -169,7 +170,7 @@ final class GifFile implements ImageFile {
             if (bufferLength == 0) {
                 throw new MediaException.Malformed("GIF file ends inside a block at offset " + position);
             }
-            source.readFully(position, buffer, 0, bufferLength);
+            ImageFiles.readFully(source, position, buffer, 0, bufferLength);
         }
         return buffer[(int) (position - bufferStart)] & 0xFF;
     }
@@ -181,8 +182,8 @@ final class GifFile implements ImageFile {
      * @param length   the number of bytes
      * @return the bytes
      */
-    private byte[] bytes(long position, int length) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    private byte[] bytes(long position, int length)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         return ImageFiles.read(source, position, length, limits);
     }
 
@@ -192,7 +193,7 @@ final class GifFile implements ImageFile {
      * @param position the offset of the first sub-block's length byte
      * @return the offset after the block terminator
      */
-    private long skipSubBlocks(long position) throws IOException, MediaException.Malformed, InterruptedException {
+    private long skipSubBlocks(long position) throws X, MediaException.Malformed, Y {
         while (true) {
             var length = byteAt(position);
             position += 1 + length;
@@ -208,7 +209,7 @@ final class GifFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() throws IOException, MediaException, InterruptedException {
+    public ImageMetadata metadata() throws X, MediaException, Y {
         var comments = new ArrayList<String>();
         var jumbf = new ArrayList<JumbfBox>();
         XmpPacket xmp = null;
@@ -243,8 +244,8 @@ final class GifFile implements ImageFile {
      * @param end      the end of the block
      * @return the data
      */
-    private byte[] subBlockData(long position, long end) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, InterruptedException {
+    private byte[] subBlockData(long position, long end)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         var out = new ByteArrayOutputStream();
         while (position < end) {
             var length = byteAt(position);

@@ -17,7 +17,7 @@ import com.github.auties00.smalt.image.heic.internal.StillDecoder;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifImageCodec;
 import com.github.auties00.smalt.internal.heif.HeifItem;
-import com.github.auties00.smalt.internal.io.IoSupplier;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -42,38 +42,43 @@ public final class HeicImageCodec implements HeifImageCodec {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, MediaException,
-            InterruptedException {
-        return guarded(() -> HeicFiles.probe(source, limits));
+    public <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, MediaLimits limits)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.probe(source, limits);
+        }
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
-            InterruptedException {
-        return HeicDecoder.decode(source, options);
+    public <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source,
+                                                                          ImageDecoderOptions options)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.decode(source, options);
+        }
     }
 
     @Override
-    public AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return HeicDecoder.openAnimation(source, options);
     }
 
     @Override
-    public PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
-            InterruptedException {
+    public PageReader openPages(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return HeicDecoder.openPages(source, options);
     }
 
     @Override
-    public Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         return HeicDecoder.decodeGainMap(source, options);
     }
 
     @Override
-    public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException {
+    public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
+            throws IOException, MediaException, InterruptedException {
         return HeicDecoder.auxiliaryImages(source, limits);
     }
 
@@ -89,44 +94,35 @@ public final class HeicImageCodec implements HeifImageCodec {
     }
 
     @Override
-    public void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
-            throws IOException, MediaException.Unsupported.Feature, InterruptedException {
-        guarded(() -> {
-            HeicFiles.requireDecodable(item);
-            return null;
-        });
+    public <X extends Exception, Y extends Exception> void requireDecodable(Input<X, Y, ?> source, HeifFile file,
+                                                                            HeifItem item, MediaLimits limits)
+            throws MediaException.Unsupported.Feature {
+        HeicFiles.requireDecodable(item);
     }
 
     @Override
-    public ImageInfo probe(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException {
-        return guarded(() -> HeicFiles.probeItem(source, file, item, limits));
-    }
-
-    @Override
-    public DecodedImage decode(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        return guarded(() -> HeicFiles.decodeItem(source, file, item, options));
-    }
-
-    @Override
-    public Picture reconstructInput(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                    boolean highBitDepth, int depth) throws IOException, MediaException,
-            InterruptedException {
-        return StillDecoder.reconstructInput(source, file, item, limits, highBitDepth, depth);
-    }
-
-    /**
-     * Runs one operation on the shared pool.
-     *
-     * @param operation computes the result
-     * @param <T> the type of the result
-     * @return the result of the operation
-     */
-    private static <T, X extends Exception> T guarded(IoSupplier<T, X> operation) throws IOException, X,
-            InterruptedException {
+    public <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, HeifFile file,
+                                                                      HeifItem item, MediaLimits limits)
+            throws X, MediaException, Y {
         try (var _ = ParallelBands.operation()) {
-            return operation.get();
+            return HeicFiles.probeItem(source, file, item, limits);
         }
+    }
+
+    @Override
+    public <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source, HeifFile file,
+                                                                          HeifItem item, ImageDecoderOptions options)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.decodeItem(source, file, item, options);
+        }
+    }
+
+    @Override
+    public <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source, HeifFile file,
+                                                                               HeifItem item, MediaLimits limits,
+                                                                               boolean highBitDepth, int depth)
+            throws X, MediaException, Y {
+        return StillDecoder.reconstructInput(source, file, item, limits, highBitDepth, depth);
     }
 }

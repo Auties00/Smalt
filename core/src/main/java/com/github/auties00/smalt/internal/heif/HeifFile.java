@@ -9,7 +9,6 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
-import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -183,8 +182,9 @@ public final class HeifFile {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #parse(MediaSource, MediaLimits, boolean)
      */
-    public static HeifFile parse(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+    public static HeifFile parse(MediaSource source, MediaLimits limits)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                   MediaException.LimitExceeded, InterruptedException {
         return parse(source, limits, true);
     }
 
@@ -210,9 +210,9 @@ public final class HeifFile {
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
-            InterruptedException {
+    public static HeifFile parse(MediaSource source, MediaLimits limits, boolean strict)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
+                   MediaException.LimitExceeded, InterruptedException {
         return parse(source, limits, strict, DataReferenceResolver.none());
     }
 
@@ -271,10 +271,14 @@ public final class HeifFile {
      * @param limits the bounds of the {@code meta} box
      * @param strict whether to enforce the rules on essential properties, repeated inputs and the
      * entity groups
-     * @param resolver the resolver of the files the data references name
+     * @param resolver the resolver of the files the data references name; the input of memory never asks it
      * @return the parsed file
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the file is not a valid HEIF file, a box running past its end included
+     * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static <X extends Exception, Y extends Exception> HeifFile parse(Input<X, Y, ?> source,
+    public static <X extends Exception, Y extends Exception> HeifFile parse(Input<X, Y, ?> source,
                                                                              MediaLimits limits, boolean strict,
                                                                              DataReferenceResolver resolver)
             throws X, MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded, Y {
@@ -1086,9 +1090,38 @@ public final class HeifFile {
      * @throws MediaException.Unsupported if the item is stored in another file
      * @throws MediaException.LimitExceeded if the item exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #readItem(Input, HeifItem, MediaLimits)
      */
-    public byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
+    public byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   InterruptedException {
+        return readItem(Input.of(source), item, limits);
+    }
+
+    /**
+     * Reads the data of an item of any input, concatenating its extents.
+     *
+     * <p>An extent that runs past the end of the input is {@link MediaException.Malformed}, whether or not the size
+     * of the input is known in advance. An item stored in another file is read from the file the resolver of the
+     * parse supplies, which the input of memory never asks: such an item of a file in memory is
+     * {@link MediaException.Unsupported}.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the file
+     * @param item an item of this file
+     * @param limits the bound of the item size
+     * @return the data
+     * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the item has no location or an extent lies outside the
+     * file, the {@code idat} box or the referenced item
+     * @throws MediaException.Unsupported if the item is stored in another file that is not supplied
+     * @throws MediaException.LimitExceeded if the item exceeds the limits
+     * @throws Y if the thread is interrupted while it waits for the input
+     */
+    public <X extends Exception, Y extends Exception> byte[] readItem(Input<X, Y, ?> source, HeifItem item,
+                                                                      MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, Y {
         return readItem(source, item, limits, new Construction());
     }
 
@@ -1137,9 +1170,9 @@ public final class HeifFile {
      * @param construction the work done on the way to this item
      * @return the data
      */
-    private byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits, Construction construction)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
-                   InterruptedException {
+    private <X extends Exception, Y extends Exception> byte[] readItem(Input<X, Y, ?> source, HeifItem item,
+                                                                       MediaLimits limits, Construction construction)
+            throws X, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, Y {
         if (!item.located) {
             throw new MediaException.Malformed("heif: item " + item.id() + " has no location");
         }
@@ -1158,7 +1191,7 @@ public final class HeifFile {
             var offset = item.extentOffsets[e];
             var length = (int) item.extentLengths[e];
             switch (item.constructionMethod) {
-                case 0 -> source.readFully(offset, data, position, length);
+                case 0 -> readExtent(source, offset, data, position, length, item);
                 case 1 -> copyRange(idat, offset, data, position, length, item, "idat");
                 default -> {
                     var index = item.extentReferences[e];
@@ -1192,33 +1225,80 @@ public final class HeifFile {
      * @param item the item to read
      * @param limits the bound of the item size
      * @return the data
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input or the referenced file fails
      * @throws MediaException.Malformed if the index names no entry of the {@code dref} box
      * @throws MediaException.Unsupported if the item is stored in a file the resolver does not supply
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input or the resolver
      */
-    private byte[] readReferencedItem(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
+    private <X extends Exception, Y extends Exception> byte[] readReferencedItem(Input<X, Y, ?> source,
+                                                                                 HeifItem item, MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, Y {
         var index = item.dataReferenceIndex;
         var dataReferences = dataReferences();
         if (index > dataReferences.size()) {
             throw new MediaException.Malformed("heif: item " + item.id() + " names data reference " + index
                     + " of a dref box of " + dataReferences.size() + " entries");
         }
-        try (var files = new DataReferences(resolver)) {
-            var from = files.open(dataReferences.get(index - 1), "heif", "item " + item.id());
-            var data = from == null ? source : from;
-            var total = item.size();
-            LimitChecks.checkAllocation(limits, total);
-            checkExtents(data, item);
-            var bytes = new byte[(int) total];
-            var position = 0;
-            for (var e = 0; e < item.extentOffsets.length; e++) {
-                var length = (int) item.extentLengths[e];
-                data.readFully(item.extentOffsets[e], bytes, position, length);
-                position += length;
-            }
-            return bytes;
+        var entry = dataReferences.get(index - 1);
+        if (entry.selfContained()) {
+            return readExtents(source, item, limits);
+        }
+        var what = "item " + item.id();
+        var reference = DataReferences.reference(entry, "heif", what);
+        var resolved = source.resolve(resolver, reference);
+        if (resolved == null) {
+            throw DataReferences.unresolved(reference, "heif", what);
+        }
+        try {
+            return readExtents(resolved, item, limits);
+        } finally {
+            resolved.source().close();
+        }
+    }
+
+    /**
+     * Reads the extents of an item of construction method {@code 0} from the input that holds them.
+     *
+     * @param data the input holding the extents
+     * @param item the item to read
+     * @param limits the bound of the item size
+     * @return the data
+     */
+    private static <X extends Exception, Y extends Exception> byte[] readExtents(Input<X, Y, ?> data, HeifItem item,
+                                                                                 MediaLimits limits)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+        var total = item.size();
+        LimitChecks.checkAllocation(limits, total);
+        checkFileExtents(data.size(), item);
+        var bytes = new byte[(int) total];
+        var position = 0;
+        for (var e = 0; e < item.extentOffsets.length; e++) {
+            var length = (int) item.extentLengths[e];
+            readExtent(data, item.extentOffsets[e], bytes, position, length, item);
+            position += length;
+        }
+        return bytes;
+    }
+
+    /**
+     * Reads one extent stored in the file.
+     *
+     * @param source the input holding the extent
+     * @param offset the offset of the extent in the input
+     * @param target the item data
+     * @param at the index in {@code target} of the extent
+     * @param length the extent length
+     * @param item the item, for error messages
+     * @throws MediaException.Malformed if the input ends inside the extent
+     */
+    private static <X extends Exception, Y extends Exception> void readExtent(Input<X, Y, ?> source, long offset,
+                                                                              byte[] target, int at, int length,
+                                                                              HeifItem item)
+            throws X, MediaException.Malformed, Y {
+        var read = source.readAvailable(offset, target, at, length);
+        if (read < length) {
+            throw new MediaException.Malformed("heif: an extent of item " + item.id()
+                    + " runs past the end of the file", offset + read);
         }
     }
 
@@ -1251,7 +1331,7 @@ public final class HeifFile {
      * @param item the item to check
      * @throws MediaException.Malformed if an extent lies outside its source
      */
-    private void checkExtents(MediaSource source, HeifItem item) throws MediaException.Malformed {
+    private void checkExtents(Input<?, ?, ?> source, HeifItem item) throws MediaException.Malformed {
         var targets = item.constructionMethod == 2 ? item.references("iloc") : null;
         for (var e = 0; e < item.extentOffsets.length; e++) {
             long size;
@@ -1273,6 +1353,23 @@ public final class HeifFile {
     }
 
     /**
+     * Checks, before the item data is allocated, that every extent of an item stored in a file lies inside it.
+     *
+     * @param size the size of the file, or {@code -1} when it is not known in advance
+     * @param item the item to check
+     * @throws MediaException.Malformed if an extent lies outside the file
+     */
+    private static void checkFileExtents(long size, HeifItem item) throws MediaException.Malformed {
+        for (var e = 0; e < item.extentOffsets.length; e++) {
+            var offset = item.extentOffsets[e];
+            var length = item.extentLengths[e];
+            if (size >= 0 && (offset > size || length > size - offset)) {
+                throw new MediaException.Malformed("heif: an extent of item " + item.id() + " lies outside its source");
+            }
+        }
+    }
+
+    /**
      * Copies an extent out of a buffer.
      *
      * @param buffer the buffer holding the extent
@@ -1283,8 +1380,8 @@ public final class HeifFile {
      * @param item the item, for error messages
      * @param what the name of the buffer, for error messages
      */
-    private static void copyRange(byte[] buffer, long offset, byte[] target, int at, int length, HeifItem item, String what)
-            throws MediaException.Malformed {
+    private static void copyRange(byte[] buffer, long offset, byte[] target, int at, int length, HeifItem item,
+            String what) throws MediaException.Malformed {
         if (offset < 0 || offset > buffer.length || length > buffer.length - offset) {
             throw new MediaException.Malformed("heif: an extent of item " + item.id() + " lies outside " + what);
         }
@@ -1301,15 +1398,17 @@ public final class HeifFile {
      * {@code gzip}. Metadata is not needed to show the image, so a packet in another encoding, or
      * one that is corrupt or larger than the limits allow, is left out.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param item the image item
      * @param limits the bounds of the item read and of the inflated packet
      * @return the packet bytes, or {@code null} when there is none
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public byte[] xmpOf(MediaSource source, HeifItem item, MediaLimits limits) throws IOException,
-            InterruptedException {
+    public <X extends Exception, Y extends Exception> byte[] xmpOf(Input<X, Y, ?> source, HeifItem item,
+                                                                   MediaLimits limits) throws X, Y {
         for (var current : lineage(item, true, limits)) {
             for (var description : descriptionsOf(current.id())) {
                 if (!description.type().equals("mime") || !description.isLocated()
@@ -1318,8 +1417,8 @@ public final class HeifFile {
                 }
                 try {
                     return decodeContent(readItem(source, description, limits), description.contentEncoding(), limits);
-                } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
-                         | EOFException exception) {
+                } catch (MediaException.Malformed | MediaException.Unsupported
+                         | MediaException.LimitExceeded exception) {
                     return null;
                 }
             }

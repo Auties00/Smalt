@@ -11,6 +11,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HevcAccessUnit;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.internal.io.Input;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -76,7 +77,7 @@ class HeicMultilayerTest {
         void stereo() throws IOException, MediaException, InterruptedException {
             var source = MediaSource.of(HeicVectors.read(HeicVectors.nokia("multilayer005.heic")));
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var picture = StillDecoder.decode(source, file, file.item(20004), MediaLimits.DEFAULT, false).picture();
+            var picture = StillDecoder.decode(Input.of(source), file, file.item(20004), MediaLimits.DEFAULT, false).picture();
             assertEquals(512, picture.width());
             assertEquals(256, picture.height());
             assertEquals("b0f6cbae9f5d402cd0ce332ef80463e2", md5(raw(picture)));
@@ -101,7 +102,7 @@ class HeicMultilayerTest {
             var views = new int[]{leftItem, rightItem};
             var md5s = new String[2];
             for (var view = 0; view < 2; view++) {
-                var expected = StillDecoder.decode(source, file, file.item(views[view]), MediaLimits.DEFAULT, false)
+                var expected = StillDecoder.decode(Input.of(source), file, file.item(views[view]), MediaLimits.DEFAULT, false)
                         .picture();
                 var actual = HeicDecoder.decodeStereoView(source, view).orElseThrow().picture();
                 assertEquals(expected.width(), actual.width(), "view " + view);
@@ -129,7 +130,7 @@ class HeicMultilayerTest {
             var source = MediaSource.of(HeicVectors.read(HeicVectors.nokia("multilayer001.heic")));
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             var item = file.item(20003);
-            var picture = StillDecoder.decode(source, file, item, MediaLimits.DEFAULT, false).picture();
+            var picture = StillDecoder.decode(Input.of(source), file, item, MediaLimits.DEFAULT, false).picture();
             var expected = HeicReference.item(source, file, item, 1024, 512, ChromaFormat.YUV420, 8);
             HeicStructureTest.assertPlanes(expected, HeicAvcTest.planes(picture));
         }
@@ -151,7 +152,7 @@ class HeicMultilayerTest {
             assertEquals(expectedMd5("shvc-2x-ld", 1), md5(raw(picture)));
             assertEquals(128, HeicDecoder.probe(source).width());
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var basePicture = StillDecoder.decode(source, file, file.item(base), MediaLimits.DEFAULT, false).picture();
+            var basePicture = StillDecoder.decode(Input.of(source), file, file.item(base), MediaLimits.DEFAULT, false).picture();
             assertEquals(expectedMd5("shvc-2x-ld", 0), md5(raw(basePicture)));
         }
 
@@ -190,7 +191,7 @@ class HeicMultilayerTest {
             alternatives(builder, layered, base).primary(base);
             var source = MediaSource.of(builder.build());
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var picture = StillDecoder.decode(source, file, file.item(layered), MediaLimits.DEFAULT, true).picture();
+            var picture = StillDecoder.decode(Input.of(source), file, file.item(layered), MediaLimits.DEFAULT, true).picture();
             assertEquals(10, picture.bitDepth());
             assertEquals(expectedMd5("shvc-snr-8-10", 1), md5(raw(picture)));
         }
@@ -208,7 +209,7 @@ class HeicMultilayerTest {
             builder.hidden(layered).primary(base);
             var source = MediaSource.of(builder.build());
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var picture = StillDecoder.decode(source, file, file.item(layered), MediaLimits.DEFAULT, false).picture();
+            var picture = StillDecoder.decode(Input.of(source), file, file.item(layered), MediaLimits.DEFAULT, false).picture();
             assertEquals(expectedMd5("mvhevc-ld", layer), md5(raw(picture)));
         }
 
@@ -225,7 +226,7 @@ class HeicMultilayerTest {
             var source = MediaSource.of(builder.build());
             assertEquals(expectedMd5("shvc-avcbase-2x-ld", 1), md5(raw(HeicDecoder.decode(source).picture())));
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var basePicture = StillDecoder.decode(source, file, file.item(base), MediaLimits.DEFAULT, false).picture();
+            var basePicture = StillDecoder.decode(Input.of(source), file, file.item(base), MediaLimits.DEFAULT, false).picture();
             assertEquals(expectedMd5("shvc-avcbase-2x-ld", 0), md5(raw(basePicture)));
         }
 
@@ -241,7 +242,7 @@ class HeicMultilayerTest {
             var source = MediaSource.of(builder.build());
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             assertThrows(MediaException.Unsupported.class,
-                    () -> StillDecoder.decode(source, file, file.item(layered), MediaLimits.DEFAULT, false));
+                    () -> StillDecoder.decode(Input.of(source), file, file.item(layered), MediaLimits.DEFAULT, false));
             assertEquals(expectedMd5("shvc-avcbase-2x-ld", 0), md5(raw(HeicDecoder.decode(source).picture())));
         }
 
@@ -291,7 +292,7 @@ class HeicMultilayerTest {
                 var item = file.item(layered);
                 var index = i;
                 assertThrows(MediaException.class,
-                        () -> StillDecoder.decode(source, file, item, MediaLimits.DEFAULT, false), "case " + index);
+                        () -> StillDecoder.decode(Input.of(source), file, item, MediaLimits.DEFAULT, false), "case " + index);
                 assertEquals(expectedMd5("shvc-2x-ld", 0), md5(raw(HeicDecoder.decode(source).picture())),
                         "case " + i + " shows the primary item");
             }
@@ -326,7 +327,7 @@ class HeicMultilayerTest {
                 HeicDecoder.probe(MediaSource.of(data));
                 var picture = HeicDecoder.decode(MediaSource.of(data)).picture();
                 assertTrue(picture.width() > 0 && picture.height() > 0);
-            } catch (MediaException | java.io.EOFException exception) {
+            } catch (MediaException exception) {
                 // rejected, as a damaged file may be
             }
         }

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.ImageInfo;
 import com.github.auties00.smalt.image.PageGroup;
 import com.github.auties00.smalt.image.PageReader;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -53,7 +54,7 @@ public final class HeifPages implements PageReader {
     /**
      * The file.
      */
-    private final MediaSource source;
+    private final Input<IOException, InterruptedException, EOFException> source;
 
     /**
      * The parsed file.
@@ -90,8 +91,8 @@ public final class HeifPages implements PageReader {
      * @param items the item of each page after page 0
      * @param groups the groups of pages
      */
-    private HeifPages(MediaSource source, HeifFile file, ImageDecoderOptions options, HeifImageCodec shown,
-                      List<HeifItem> items, List<PageGroup> groups) {
+    private HeifPages(Input<IOException, InterruptedException, EOFException> source, HeifFile file,
+            ImageDecoderOptions options, HeifImageCodec shown, List<HeifItem> items, List<PageGroup> groups) {
         this.source = source;
         this.file = file;
         this.options = options;
@@ -117,8 +118,9 @@ public final class HeifPages implements PageReader {
     public static PageReader open(MediaSource source, ImageDecoderOptions options, ImageFormat family)
             throws IOException, MediaException, InterruptedException {
         var limits = options.limits();
-        var file = HeifFile.parse(source, limits, false, options.dataReferences());
-        var format = HeifImageCodec.formatOf(source, file, limits);
+        var input = Input.of(source);
+        var file = HeifFile.parse(input, limits, false, options.dataReferences());
+        var format = HeifImageCodec.formatOf(input, file, limits);
         var shown = HeifImageCodec.require(format == null ? family : format);
         var alternatives = new HashMap<Integer, HeifFile.EntityGroup>();
         for (var group : file.entityGroups()) {
@@ -144,8 +146,8 @@ public final class HeifPages implements PageReader {
         var inputs = new HashSet<Integer>();
         for (var item : file.items()) {
             if (COMPOSING_TYPES.contains(item.type())) {
-                for (var input : item.references("dimg")) {
-                    inputs.add(input);
+                for (var id : item.references("dimg")) {
+                    inputs.add(id);
                 }
             }
         }
@@ -163,7 +165,7 @@ public final class HeifPages implements PageReader {
             }
             var group = alternatives.get(id);
             var chosen = group == null ? id
-                    : choose(source, file, group, alternatives, masters, page, decodable, options);
+                    : choose(input, file, group, alternatives, masters, page, decodable, options);
             items.add(file.item(chosen));
             var index = items.size();
             page.put(chosen, index);
@@ -176,7 +178,7 @@ public final class HeifPages implements PageReader {
             }
         }
         LimitChecks.checkFrames(limits, items.size() + 1L);
-        return new HeifPages(source, file, options, shown, List.copyOf(items), groups(file, page));
+        return new HeifPages(input, file, options, shown, List.copyOf(items), groups(file, page));
     }
 
     /**
@@ -196,6 +198,8 @@ public final class HeifPages implements PageReader {
     /**
      * Chooses the page of an alternatives group.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param group the alternatives group
@@ -207,10 +211,10 @@ public final class HeifPages implements PageReader {
      * @return the first candidate of the group that belongs to it, is not yet shown and that a codec at hand
      * reconstructs, or else its first such candidate
      */
-    private static int choose(MediaSource source, HeifFile file, HeifFile.EntityGroup group,
-                              Map<Integer, HeifFile.EntityGroup> alternatives, Set<Integer> masters,
-                              Map<Integer, Integer> page, Map<Integer, Boolean> decodable,
-                              ImageDecoderOptions options) throws IOException, MediaException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> int choose(Input<X, Y, ?> source, HeifFile file,
+            HeifFile.EntityGroup group, Map<Integer, HeifFile.EntityGroup> alternatives, Set<Integer> masters,
+            Map<Integer, Integer> page, Map<Integer, Boolean> decodable, ImageDecoderOptions options)
+            throws X, MediaException, Y {
         var first = -1;
         for (var entity : group.entities()) {
             if (!masters.contains(entity) || page.containsKey(entity) || alternatives.get(entity) != group) {
@@ -235,16 +239,18 @@ public final class HeifPages implements PageReader {
     /**
      * Returns whether a codec at hand reconstructs an item.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param item the image item
      * @param options the decoding options
      * @return {@code true} when the codec of its family is present and accepts it
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private static boolean decodable(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
+    private static <X extends Exception, Y extends Exception> boolean decodable(Input<X, Y, ?> source, HeifFile file,
+            HeifItem item, ImageDecoderOptions options) throws X, MediaException, Y {
         var format = HeifImageCodec.formatOf(file, item);
         var codec = format == null ? null : HeifImageCodec.find(format);
         if (codec == null) {
@@ -253,8 +259,7 @@ public final class HeifPages implements PageReader {
         try {
             codec.requireDecodable(source, file, item, options.limits());
             return true;
-        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
-                 | EOFException exception) {
+        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
             return false;
         }
     }
@@ -322,8 +327,8 @@ public final class HeifPages implements PageReader {
      * @return the codec of the family of its item
      * @throws MediaException.Unsupported if the item is of no known coding or its family has no codec at hand
      */
-    private HeifImageCodec codecOf(int index) throws MediaException.Unsupported.Feature,
-            MediaException.Unsupported.MissingProvider {
+    private HeifImageCodec codecOf(int index)
+            throws MediaException.Unsupported.Feature, MediaException.Unsupported.MissingProvider {
         var item = items.get(index - 1);
         var format = HeifImageCodec.formatOf(file, item);
         if (format == null) {

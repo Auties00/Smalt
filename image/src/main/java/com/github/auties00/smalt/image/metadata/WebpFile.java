@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.webp.WebpContainer;
 import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
@@ -27,7 +28,7 @@ import java.util.Map;
  * (C2PA Technical Specification 2.2, A.3.6); a new store replaces the chunks of the old one and
  * is appended after every other chunk.
  */
-final class WebpFile implements ImageFile {
+final class WebpFile<X extends Exception, Y extends Exception> implements ImageFile<X, Y> {
     /**
      * The four-character code of the chunk of the C2PA manifest store.
      */
@@ -45,11 +46,11 @@ final class WebpFile implements ImageFile {
      *
      * @param source the WebP file
      * @param limits the resource bounds
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the RIFF structure is invalid
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    WebpFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
+    WebpFile(Input<X, Y, ?> source, MediaLimits limits) throws X, MediaException, Y {
         this.limits = limits;
         this.file = ImageFiles.read(source, 0, source.size(), limits);
         WebpContainer.parse(file);

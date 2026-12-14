@@ -31,6 +31,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.internal.io.Input;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -313,7 +314,7 @@ class HeicEncoderExtensionsTest {
                 assertTrue(tile.isHidden());
             }
             var tile = file.item(tiles[4]);
-            var actual = Planes.of(StillDecoder.decode(MediaSource.of(bytes), file, tile, MediaLimits.DEFAULT, true)
+            var actual = Planes.of(StillDecoder.decode(Input.of(MediaSource.of(bytes)), file, tile, MediaLimits.DEFAULT, true)
                     .picture());
             HeicStructureTest.assertPlanes(ffmpeg(bytes, tile, actual), actual);
             var decoded = ImageOps.toRgba(smalt(bytes));
@@ -364,7 +365,7 @@ class HeicEncoderExtensionsTest {
             assertEquals(96, hinted.picture().width());
             assertEquals(200, hinted.sourceWidth());
             var item = thumbnails.getFirst();
-            var actual = Planes.of(StillDecoder.decode(MediaSource.of(bytes), file, item, MediaLimits.DEFAULT, true)
+            var actual = Planes.of(StillDecoder.decode(Input.of(MediaSource.of(bytes)), file, item, MediaLimits.DEFAULT, true)
                     .picture());
             HeicStructureTest.assertPlanes(ffmpeg(bytes, item, actual), withoutAlpha(actual));
             var scaled = ImageOps.toRgba(ImageOps.resize(source, 96, 58,
@@ -475,7 +476,7 @@ class HeicEncoderExtensionsTest {
             assertEquals(0, nclx.matrix(), "the identity matrix");
             assertTrue(nclx.fullRange());
             assertEquals("heix", file.majorBrand(), "a 4:4:4 image needs the heix brand");
-            var actual = Planes.of(StillDecoder.decode(MediaSource.of(bytes), file, item, MediaLimits.DEFAULT, true)
+            var actual = Planes.of(StillDecoder.decode(Input.of(MediaSource.of(bytes)), file, item, MediaLimits.DEFAULT, true)
                     .picture());
             assertEquals(ChromaFormat.YUV444, actual.format());
             HeicStructureTest.assertPlanes(ffmpeg(bytes, item, actual), actual);

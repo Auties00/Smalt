@@ -63,8 +63,7 @@ final class EncoderMetadata {
      * @return the page options
      */
     static TiffEncoderOptions tiff(TiffEncoderOptions base, ImageEncoderOptions options,
-                                   EncodeMetadata.Prepared prepared) throws IOException,
-            MediaException.Unsupported.Feature, InterruptedException {
+                                   EncodeMetadata.Prepared prepared) throws MediaException.Unsupported.Feature {
         var builder = base.toBuilder();
         if (prepared.profile() != null) {
             builder.colorProfile(prepared.profile());

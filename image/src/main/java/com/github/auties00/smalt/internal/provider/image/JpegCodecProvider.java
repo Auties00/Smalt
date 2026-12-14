@@ -94,9 +94,8 @@ public final class JpegCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var lossless = options.isLossless();
         var prepared = EncodeMetadata.color(picture, options, (profile, coded) -> records(profile, coded, lossless));
         var input = prepared.picture();
@@ -118,7 +117,7 @@ public final class JpegCodecProvider implements ImageCodecProvider {
         }
         EncodeMetadata.exif(options).ifPresent(builder::exif);
         EncodeMetadata.xmp(options).filter(JpegCodecProvider::fits).ifPresent(builder::xmp);
-        JpegEncoder.encode(input, builder.build(), sink);
+        return JpegEncoder.encode(input, builder.build());
     }
 
     /**

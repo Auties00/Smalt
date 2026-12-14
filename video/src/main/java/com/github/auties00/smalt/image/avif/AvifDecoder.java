@@ -14,9 +14,11 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.internal.heif.HeifPages;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.image.avif.internal.AvifFiles;
 
 import java.io.IOException;
@@ -157,7 +159,25 @@ public final class AvifDecoder {
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
-            return AvifFiles.probe(source, MediaLimits.DEFAULT);
+            return AvifFiles.probe(Input.of(source), MediaLimits.DEFAULT);
+        }
+    }
+
+    /**
+     * Summarizes an AVIF file in memory from its headers, without decoding pixels, as {@link #probe(MediaSource)}
+     * does.
+     *
+     * @param source the file
+     * @return the summary
+     * @throws MediaException.Malformed if the file structure is invalid or ends early
+     * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
+     * @throws MediaException.LimitExceeded if a declared size exceeds the
+     * {@linkplain MediaLimits#DEFAULT default limits}
+     */
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        try (var _ = ParallelBands.operation()) {
+            return AvifFiles.probe(Input.of(source), MediaLimits.DEFAULT);
         }
     }
 
@@ -175,6 +195,20 @@ public final class AvifDecoder {
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
+        return decode(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes an AVIF image in memory under the {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the file
+     * @return the decoded image
+     * @throws MediaException.Malformed if the file is invalid, corrupt or ends early
+     * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @see #decode(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -199,12 +233,36 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return AvifFiles.decode(source, options);
+            return AvifFiles.decode(Input.of(source), options);
+        }
+    }
+
+    /**
+     * Decodes the image an AVIF file in memory shows, as {@link #decode(MediaSource, ImageDecoderOptions)} does.
+     *
+     * <p>The file must hold the data of the image it shows: an image stored in another file, which a data
+     * reference names, is not read, and the {@linkplain ImageDecoderOptions#dataReferences() resolver} of the
+     * options is never asked.
+     *
+     * @param source the file
+     * @param options the limits, the bit depth choice, the reduced-size hint, the region and the color conversion
+     * @return the decoded image with its orientation, ICC profile, EXIF block and XMP packet
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException.Malformed if the file is invalid, corrupt or ends early
+     * @throws MediaException.Unsupported if the file uses a feature this decoder lacks, or the image is stored in
+     * another file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return AvifFiles.decode(Input.of(source), options);
         }
     }
 
@@ -220,8 +278,8 @@ public final class AvifDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
-    public static Optional<GainMap> decodeGainMap(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static Optional<GainMap> decodeGainMap(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -266,8 +324,8 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return auxiliaryImages(source, MediaLimits.DEFAULT);
     }
 
@@ -287,8 +345,8 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         return auxiliaryGuarded(() -> List.copyOf(AvifFiles.auxiliaryImages(source, limits)));
@@ -309,8 +367,8 @@ public final class AvifDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
-    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) throws IOException, MediaException,
-            InterruptedException {
+    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index)
+            throws IOException, MediaException, InterruptedException {
         return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
     }
 
@@ -349,7 +407,8 @@ public final class AvifDecoder {
      * @param operation the decoding to run
      * @return its result
      */
-    private static <T, X extends Exception> T auxiliaryGuarded(IoSupplier<T, X> operation) throws IOException, X, InterruptedException {
+    private static <T, X extends Exception> T auxiliaryGuarded(IoSupplier<T, X> operation)
+            throws IOException, X, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
         }
@@ -368,8 +427,8 @@ public final class AvifDecoder {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
-            InterruptedException {
+    public static AnimationReader openAnimation(MediaSource source)
+            throws IOException, MediaException, InterruptedException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -392,8 +451,8 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -449,8 +508,8 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options)
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

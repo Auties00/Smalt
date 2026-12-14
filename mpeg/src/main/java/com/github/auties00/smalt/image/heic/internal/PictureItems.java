@@ -7,14 +7,13 @@ import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.internal.heif.HeifComponentCodec;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.internal.heif.HeifComponentPictures;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifItem;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifUncompressed;
-import com.github.auties00.smalt.io.MediaSource;
-import java.io.IOException;
 
 /**
  * Decodes the image items that are not coded with a video codec: JPEG items ({@code jpeg},
@@ -47,20 +46,22 @@ final class PictureItems {
     /**
      * Decodes an item.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param file the parsed file
      * @param item the item, of type {@code jpeg}, {@code j2k1} or {@code unci}
      * @param limits the bounds of the item data and of the picture
      * @return the decoded picture: a {@link ChannelTile} for a JPEG 2000 item whose components only a
      * channel picture represents, a {@link PictureTile} otherwise
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item data is corrupt
      * @throws MediaException.Unsupported if the item uses a feature no decoder at hand implements
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    static CodedFrame decode(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
-            MediaException, InterruptedException {
+    static <X extends Exception, Y extends Exception> CodedFrame decode(Input<X, Y, ?> source, HeifFile file,
+            HeifItem item, MediaLimits limits) throws X, MediaException, Y {
         if (!item.isLocated()) {
             throw new MediaException.Malformed(FORMAT + ": item " + item.id() + " has no data");
         }
@@ -109,8 +110,7 @@ final class PictureItems {
      * @param limits the bounds of the picture
      * @return the decoded picture
      */
-    private static PictureTile jpeg(byte[] data, HeifItem item, MediaLimits limits) throws IOException, MediaException,
-            InterruptedException {
+    private static PictureTile jpeg(byte[] data, HeifItem item, MediaLimits limits) throws MediaException {
         var configuration = item.property(HeifProperty.JpegConfiguration.class);
         if (configuration != null && configuration.prefix().length > 0) {
             var prefix = configuration.prefix();
@@ -126,7 +126,7 @@ final class PictureItems {
             throw new MediaException.Unsupported.MissingProvider(ImageFormat.JPEG,
                     "JPEG items need the smalt-image artifact", "smalt-image");
         }
-        var image = Images.decode(MediaSource.of(data), ImageDecoderOptions.builder().limits(limits)
+        var image = Images.decode(data, ImageDecoderOptions.builder().limits(limits)
                 .highBitDepth(true).build());
         return PictureTile.of(image.picture(), false);
     }

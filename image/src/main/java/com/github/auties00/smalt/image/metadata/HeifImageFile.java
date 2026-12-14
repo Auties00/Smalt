@@ -8,6 +8,8 @@ import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
@@ -24,11 +26,11 @@ import java.util.Map;
  * {@link HeifMetaEditor}, in still images and in image sequences alike, and the C2PA manifest
  * store of the top-level C2PA {@code uuid} box.
  */
-final class HeifImageFile implements ImageFile {
+final class HeifImageFile<X extends Exception, Y extends Exception> implements ImageFile<X, Y> {
     /**
      * The source.
      */
-    private final MediaSource source;
+    private final Input<X, Y, ?> source;
 
     /**
      * The resource bounds.
@@ -51,17 +53,16 @@ final class HeifImageFile implements ImageFile {
      * @param source the HEIF file
      * @param limits the resource bounds
      * @param format the format detected
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the boxes are corrupt
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    HeifImageFile(MediaSource source, MediaLimits limits, ImageFormat format) throws IOException,
-            MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
-            InterruptedException {
+    HeifImageFile(Input<X, Y, ?> source, MediaLimits limits, ImageFormat format)
+            throws X, MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded, Y {
         this.source = source;
         this.limits = limits;
         this.format = format;
-        this.file = HeifFile.parse(source, limits);
+        this.file = HeifFile.parse(source, limits, true, DataReferenceResolver.none());
     }
 
     @Override
@@ -75,7 +76,7 @@ final class HeifImageFile implements ImageFile {
      *
      * @return the superbox in a list, or an empty list when the file has none
      */
-    private List<JumbfBox> jumbf() throws IOException, MediaException, InterruptedException {
+    private List<JumbfBox> jumbf() throws X, MediaException, Y {
         var size = source.size();
         var position = 0L;
         for (var count = 0; count < limits.maxEntries() && size - position >= 8; count++) {
@@ -101,7 +102,7 @@ final class HeifImageFile implements ImageFile {
     }
 
     @Override
-    public ImageMetadata metadata() throws IOException, MediaException, InterruptedException {
+    public ImageMetadata metadata() throws X, MediaException, Y {
         var primary = file.hasMeta() ? file.primaryItem() : null;
         if (primary == null) {
             return new ImageMetadata(format, null, null, null, null, List.of(), Map.of(), jumbf());
@@ -118,7 +119,7 @@ final class HeifImageFile implements ImageFile {
                     && item.contentType() != null && item.contentType().toLowerCase(Locale.ROOT).startsWith(HeifMetaEditor.XMP_TYPE)) {
                 try {
                     xmp = XmpPackets.parse(file.readItem(source, item, limits), limits);
-                } catch (MediaException.Malformed | EOFException ignored) {
+                } catch (MediaException.Malformed ignored) {
                     // a packet that does not parse is left out
                 }
             }
@@ -129,7 +130,7 @@ final class HeifImageFile implements ImageFile {
     }
 
     @Override
-    public EditPlan plan(Resolved target) throws IOException, MediaException, InterruptedException {
+    public EditPlan plan(Resolved target) throws X, MediaException, Y {
         if ((target.iptc() instanceof ImageMetadataEdit.Change.Replace && target.iptcData() != null && !target.iptcData().isEmpty())
                 || (target.comments() instanceof ImageMetadataEdit.Change.Replace && !target.commentList().isEmpty())
                 || (target.text() instanceof ImageMetadataEdit.Change.Replace && !target.textEntries().isEmpty())) {
@@ -144,7 +145,7 @@ final class HeifImageFile implements ImageFile {
         if (!replaceExif && !replaceXmp && !replaceIcc && !target.changesC2pa()) {
             return EditPlan.builder().copy(0, source.size()).build();
         }
-        return new HeifMetaEditor(source, limits).plan(replaceExif, target.exifBytes(), replaceXmp,
+        return new HeifMetaEditor<>(source, limits).plan(replaceExif, target.exifBytes(), replaceXmp,
                 target.xmpPacket() != null ? target.xmpPacket().toBytes() : null, replaceIcc, target.iccProfile(),
                 target.changesC2pa(), target.c2paBytes());
     }

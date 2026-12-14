@@ -1,8 +1,11 @@
 package com.github.auties00.smalt.probe;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.probe.ProbeAccess;
+import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -21,7 +24,18 @@ public final class ProbeOptions {
     private static final ProbeOptions HEADERS_ONLY = new ProbeOptions(MediaLimits.DEFAULT, false, false);
 
     static {
-        ProbeAccess.register(Prober::probe);
+        ProbeAccess.register(new ProbeAccess.Probe() {
+            @Override
+            public MediaInfo probe(MediaSource source, ProbeOptions options)
+                    throws IOException, MediaException, InterruptedException {
+                return Prober.probe(source, options);
+            }
+
+            @Override
+            public MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+                return Prober.probe(data, options);
+            }
+        });
     }
 
     private final MediaLimits limits;

@@ -55,7 +55,7 @@ import java.util.function.IntPredicate;
  *
  * <p>Instances are single-use and not thread-safe.
  */
-final class TiffRewriter {
+final class TiffRewriter<X extends Exception, Y extends Exception> {
     /**
      * The tags whose integer values are offsets of directories, besides the entries of the
      * {@code IFD} and {@code IFD8} types.
@@ -124,7 +124,7 @@ final class TiffRewriter {
     /**
      * The file.
      */
-    private final TiffFile file;
+    private final TiffFile<X, Y> file;
 
     /**
      * The metadata to write.
@@ -194,7 +194,7 @@ final class TiffRewriter {
      * The directory of the main chain after IFD0 whose next-directory field the edit patches, or
      * {@code null}.
      */
-    private Ifd<IOException, InterruptedException> predecessor;
+    private Ifd<X, Y> predecessor;
 
     /**
      * The new directory the patched next-directory field points at, or {@code null} to write
@@ -214,7 +214,7 @@ final class TiffRewriter {
      * @param file the parsed file
      * @param target the metadata to write
      */
-    TiffRewriter(TiffFile file, Resolved target) {
+    TiffRewriter(TiffFile<X, Y> file, Resolved target) {
         this.file = file;
         this.target = target;
         this.little = file.header.little();
@@ -227,16 +227,16 @@ final class TiffRewriter {
      * Plans the edit.
      *
      * @return the plan of the whole output
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if IFD0 is truncated, the edit changes the C2PA manifest store and the last
      * directory is, or a page the edit rebuilds has a directory that shares bytes with data the file keeps
      * @throws MediaException.Unsupported if the edit adds an EXIF thumbnail
      * @throws MediaException.LimitExceeded if the file has more directories to check than the frame limit allows
      * @throws MediaException.CapacityExceeded if a directory has too many entries or the output exceeds what classic
      * TIFF offsets address
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    EditPlan plan() throws IOException, MediaException, InterruptedException {
+    EditPlan plan() throws X, MediaException, Y {
         if (!file.ifd0Complete) {
             throw new MediaException.Malformed("IFD0 is truncated");
         }
@@ -326,8 +326,7 @@ final class TiffRewriter {
      * @return the new directory, at the offset of the old one since it is no larger, or {@code null}
      * when the page keeps everything
      */
-    private Table rewritePage(Ifd<IOException, InterruptedException> page) throws IOException,
-            MediaException.LimitExceeded, InterruptedException {
+    private Table rewritePage(Ifd<X, Y> page) throws X, MediaException.LimitExceeded, Y {
         var exifRemoved = target.exif() instanceof Change.Remove;
         var table = new Table(page, page.next());
         var keptIndexes = new HashSet<Integer>();
@@ -396,12 +395,12 @@ final class TiffRewriter {
      * @param index the index of its Photoshop entry
      * @return the resources, empty when they cannot be read
      */
-    private List<PhotoshopResources.Resource> photoshop(Ifd<IOException, InterruptedException> page, int index)
-            throws IOException, MediaException.LimitExceeded, InterruptedException {
+    private List<PhotoshopResources.Resource> photoshop(Ifd<X, Y> page, int index)
+            throws X, MediaException.LimitExceeded, Y {
         try {
             var bytes = page.value(index, file.limits);
             return PhotoshopResources.parse(bytes, 0, bytes.length);
-        } catch (MediaException.Malformed | EOFException exception) {
+        } catch (MediaException.Malformed exception) {
             return List.of();
         }
     }
@@ -413,15 +412,14 @@ final class TiffRewriter {
      * @param offset the offset of the directory
      * @param depth the nesting depth
      */
-    private void freeTree(long offset, int depth) throws IOException, MediaException.LimitExceeded,
-            InterruptedException {
+    private void freeTree(long offset, int depth) throws X, MediaException.LimitExceeded, Y {
         if (depth > 2 || offset < file.headerSize() || offset >= size) {
             return;
         }
-        Ifd<IOException, InterruptedException> ifd;
+        Ifd<X, Y> ifd;
         try {
             ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
-        } catch (MediaException.Malformed | EOFException exception) {
+        } catch (MediaException.Malformed exception) {
             return;
         }
         free(ifd);
@@ -492,7 +490,7 @@ final class TiffRewriter {
      * @param ifd0 the new IFD0
      * @param exif the new EXIF directories
      */
-    private void addExif(List<Table> tables, Table ifd0, ExifData exif) throws IOException, InterruptedException {
+    private void addExif(List<Table> tables, Table ifd0, ExifData exif) throws X, Y {
         for (var entry : exif.ifd0().entrySet()) {
             var tag = entry.getKey();
             if (tag < 0 || tag > 0xFFFF || TiffFile.isStructural(tag) || TiffFile.isOwned(tag)
@@ -529,8 +527,7 @@ final class TiffRewriter {
      * @param computed the tags the rewriter computes, left out
      * @return the directory
      */
-    private Table values(ExifData.Directory kind, Map<Integer, ExifValue> entries, Set<Integer> computed)
-            throws IOException, InterruptedException {
+    private Table values(ExifData.Directory kind, Map<Integer, ExifValue> entries, Set<Integer> computed) throws X, Y {
         var table = new Table(file.directory(kind).ifd(), 0);
         for (var entry : entries.entrySet()) {
             var tag = entry.getKey();
@@ -546,7 +543,7 @@ final class TiffRewriter {
      *
      * @param ifd0 the new IFD0
      */
-    private void addOwned(Table ifd0) throws IOException, InterruptedException {
+    private void addOwned(Table ifd0) throws X, Y {
         var xmp = target.xmpPacket();
         if (xmp != null) {
             var type = ownedType(TiffFile.XMP, TiffTypes.BYTE, TiffTypes.UNDEFINED);
@@ -605,7 +602,7 @@ final class TiffRewriter {
      * @param bytes the value bytes
      * @return the entry
      */
-    private Entry owned(int tag, int type, byte[] bytes) throws IOException, InterruptedException {
+    private Entry owned(int tag, int type, byte[] bytes) throws X, Y {
         var entry = new Entry(tag, type, bytes.length / TiffTypes.size(type), -1, bytes, null);
         reuse(file.ifd0, entry);
         return entry;
@@ -620,7 +617,7 @@ final class TiffRewriter {
      * @param value the value to store
      * @return the entry
      */
-    private Entry value(ExifData.Directory kind, int tag, ExifValue value) throws IOException, InterruptedException {
+    private Entry value(ExifData.Directory kind, int tag, ExifValue value) throws X, Y {
         var bytes = TiffValues.encode(value, little);
         var entry = new Entry(tag, value.type().code(), bytes.length / value.type().size(), -1, bytes, null);
         var old = file.directory(kind).ifd();
@@ -637,8 +634,7 @@ final class TiffRewriter {
      * @param old the old directory
      * @param entry the new entry, updated
      */
-    private void reuse(Ifd<IOException, InterruptedException> old, Entry entry) throws IOException,
-            InterruptedException {
+    private void reuse(Ifd<X, Y> old, Entry entry) throws X, Y {
         if (entry.value.length <= file.header.fieldSize()) {
             return;
         }
@@ -672,7 +668,7 @@ final class TiffRewriter {
      *
      * @param ifd the old directory
      */
-    private void free(Ifd<IOException, InterruptedException> ifd) {
+    private void free(Ifd<X, Y> ifd) {
         freed.add(ifd.offset(), Math.min(size, file.endOf(ifd)));
         for (var index = 0; index < ifd.count(); index++) {
             var length = ifd.byteLength(index);
@@ -693,12 +689,12 @@ final class TiffRewriter {
      *
      * <p>Zero bytes between two freed ranges, fewer than the alignment, are freed with them.
      *
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.LimitExceeded if more directories are reachable than the frame limit
      * allows
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private void protect() throws IOException, MediaException.LimitExceeded, InterruptedException {
+    private void protect() throws X, MediaException.LimitExceeded, Y {
         bridge();
         reference(0, file.headerSize());
         for (var range : kept) {
@@ -719,10 +715,10 @@ final class TiffRewriter {
             var rebuilt = pageKept.get(offset);
             if (rebuilt != null) {
                 // the page's directory is rewritten in place; only the entries it keeps stay referenced
-                Ifd<IOException, InterruptedException> page;
+                Ifd<X, Y> page;
                 try {
                     page = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
-                } catch (MediaException.Malformed | EOFException exception) {
+                } catch (MediaException.Malformed exception) {
                     continue;
                 }
                 references(page, rebuilt::contains, work);
@@ -742,10 +738,10 @@ final class TiffRewriter {
                 throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, visited.size(),
                         budget, "the TIFF file has more than " + budget + " directories");
             }
-            Ifd<IOException, InterruptedException> ifd;
+            Ifd<X, Y> ifd;
             try {
                 ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
-            } catch (MediaException.Malformed | EOFException exception) {
+            } catch (MediaException.Malformed exception) {
                 continue;
             }
             reference(offset, file.endOf(ifd));
@@ -776,8 +772,8 @@ final class TiffRewriter {
      * @param include selects the entry indexes to follow
      * @param work the offsets of the directories still to visit, updated
      */
-    private void references(Ifd<IOException, InterruptedException> ifd, IntPredicate include, ArrayDeque<Long> work)
-            throws IOException, MediaException.LimitExceeded, InterruptedException {
+    private void references(Ifd<X, Y> ifd, IntPredicate include, ArrayDeque<Long> work)
+            throws X, MediaException.LimitExceeded, Y {
         for (var index = 0; index < ifd.count(); index++) {
             if (!include.test(index)) {
                 continue;
@@ -850,7 +846,7 @@ final class TiffRewriter {
      * @return the size in bytes, or the size of the counts alone when they are cut off by the
      * end of the file
      */
-    private long huffmanTableSize(long start) throws IOException, InterruptedException {
+    private long huffmanTableSize(long start) throws X, Y {
         var counts = new byte[HUFFMAN_COUNTS];
         if (file.input.readAvailable(start, counts, 0, counts.length) < counts.length) {
             return HUFFMAN_COUNTS;
@@ -883,18 +879,18 @@ final class TiffRewriter {
      * @param ifd the directory
      * @param index the entry index
      * @return the values, empty when the entry is not an integer entry or cannot be read
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.LimitExceeded if the values exceed the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private long[] integers(Ifd<IOException, InterruptedException> ifd, int index) throws IOException,
-            MediaException.LimitExceeded, InterruptedException {
+    private long[] integers(Ifd<X, Y> ifd, int index)
+            throws X, MediaException.LimitExceeded, Y {
         if (!TiffTypes.isInteger(ifd.type(index))) {
             return new long[0];
         }
         try {
             return ifd.integers(index, file.limits);
-        } catch (MediaException.Malformed | EOFException exception) {
+        } catch (MediaException.Malformed exception) {
             return new long[0];
         }
     }
@@ -902,7 +898,7 @@ final class TiffRewriter {
     /**
      * Joins freed ranges separated by fewer zero bytes than the alignment, which padding leaves.
      */
-    private void bridge() throws IOException, InterruptedException {
+    private void bridge() throws X, Y {
         var ranges = new ArrayList<long[]>();
         for (var range : freed.asMap().entrySet()) {
             ranges.add(new long[]{range.getKey(), range.getValue()});
@@ -925,13 +921,13 @@ final class TiffRewriter {
      *
      * @param tables the new directories, the rebuilt pages first, IFD0 among them
      * @return the plan
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if a rebuilt page has a directory that shares bytes with data the file keeps
      * @throws MediaException.CapacityExceeded if the output exceeds what classic TIFF offsets address
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private EditPlan assemble(List<Table> tables) throws IOException, MediaException.Malformed,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    private EditPlan assemble(List<Table> tables)
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded, Y {
         var tail = freed.last();
         var end = tail != null && tail.getValue() == size ? tail.getKey() : size;
         for (var table : tables) {
@@ -1037,7 +1033,7 @@ final class TiffRewriter {
      * @param end the byte after the last one, at most {@link #ZERO_SCAN} bytes after {@code start}
      * @return {@code true} when the range holds only freed space and zeros
      */
-    private boolean unreferencedZeros(long start, long end) throws IOException, InterruptedException {
+    private boolean unreferencedZeros(long start, long end) throws X, Y {
         var bytes = new byte[(int) (end - start)];
         if (file.input.readAvailable(start, bytes, 0, bytes.length) < bytes.length) {
             return false;
@@ -1180,7 +1176,7 @@ final class TiffRewriter {
         /**
          * The directory it replaces, or {@code null}.
          */
-        private final Ifd<IOException, InterruptedException> old;
+        private final Ifd<?, ?> old;
 
         /**
          * The offset of the next directory.
@@ -1209,7 +1205,7 @@ final class TiffRewriter {
          * @param old the directory it replaces, or {@code null}
          * @param next the offset of the next directory
          */
-        private Table(Ifd<IOException, InterruptedException> old, long next) {
+        private Table(Ifd<?, ?> old, long next) {
             this.old = old;
             this.next = next;
         }
@@ -1333,7 +1329,7 @@ final class TiffRewriter {
          * @param index the entry index
          * @return the entry
          */
-        private static Entry stored(Ifd<IOException, InterruptedException> ifd, int index) {
+        private static Entry stored(Ifd<?, ?> ifd, int index) {
             return new Entry(ifd.tag(index), ifd.type(index), ifd.valueCount(index), ifd.valueOffset(index), null, null);
         }
 

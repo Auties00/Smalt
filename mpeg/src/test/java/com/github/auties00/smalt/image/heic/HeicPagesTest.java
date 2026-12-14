@@ -17,6 +17,7 @@ import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.internal.io.Input;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -57,7 +58,7 @@ class HeicPagesTest {
     private static Planes direct(byte[] data, int item) throws IOException, MediaException, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
-        return Planes.of(StillDecoder.decode(source, file, file.item(item), MediaLimits.DEFAULT, false).picture());
+        return Planes.of(StillDecoder.decode(Input.of(source), file, file.item(item), MediaLimits.DEFAULT, false).picture());
     }
 
     private static PageReader pages(byte[] data) throws IOException, MediaException, InterruptedException {

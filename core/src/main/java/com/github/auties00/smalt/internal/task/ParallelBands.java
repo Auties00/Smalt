@@ -2,7 +2,6 @@ package com.github.auties00.smalt.internal.task;
 
 import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayDeque;
@@ -50,7 +49,7 @@ import java.util.concurrent.locks.LockSupport;
  * first failing task in index order is rethrown unchanged on the calling thread, whatever its type,
  * with the distinct failures of the later tasks added to it, in index order, as suppressed exceptions.
  * The checked exceptions a task may throw are a type parameter of its functional interface
- * ({@link Band}, {@link IoBand}, {@link Task}, {@link Action}, {@link IoAction}), and the method that
+ * ({@link Band}, {@link InputBand}, {@link Task}, {@link Action}, {@link InputAction}), and the method that
  * runs it declares the same, so a checked failure crosses threads as itself and is never wrapped.
  * Every wait of this class is uninterruptible: it is part of a bounded computation, so it returns
  * normally with the interrupt status of the thread still set.
@@ -312,25 +311,6 @@ public final class ParallelBands {
     }
 
     /**
-     * Computes one band of an operation that reads a byte source.
-     *
-     * @param <X> the checked exception, other than those of the source, the band may throw, or
-     * {@link RuntimeException} for none
-     */
-    @FunctionalInterface
-    public interface IoBand<X extends Exception> {
-        /**
-         * Computes the band.
-         *
-         * @param index the index of the band, from zero to the band count minus one
-         * @throws IOException if reading the source fails
-         * @throws X if the band fails otherwise
-         * @throws InterruptedException if the thread is interrupted while it waits for the source
-         */
-        void run(int index) throws IOException, X, InterruptedException;
-    }
-
-    /**
      * Computes a result that a helper thread may compute.
      *
      * @param <T> the result type
@@ -360,24 +340,6 @@ public final class ParallelBands {
          * @throws X if the computation fails
          */
         void run() throws X;
-    }
-
-    /**
-     * Runs a computation without a result that reads a byte source and that a helper thread may run.
-     *
-     * @param <X> the checked exception, other than those of the source, the computation may throw, or
-     * {@link RuntimeException} for none
-     */
-    @FunctionalInterface
-    public interface IoAction<X extends Exception> {
-        /**
-         * Runs the computation.
-         *
-         * @throws IOException if reading the source fails
-         * @throws X if the computation fails otherwise
-         * @throws InterruptedException if the thread is interrupted while it waits for the source
-         */
-        void run() throws IOException, X, InterruptedException;
     }
 
     /**
@@ -779,27 +741,6 @@ public final class ParallelBands {
     }
 
     /**
-     * Runs the bands of an operation that read a byte source, as {@link #run(int, Band)} does.
-     *
-     * @param bands the number of bands, positive
-     * @param band the computation of one band
-     * @param <X> the checked exception, other than those of the source, a band may throw
-     * @throws IOException if reading the source fails, and it is the failure of the first failing band
-     * @throws X if a band throws it, and it is the failure of the first failing band
-     * @throws RuntimeException the unchecked exception of the first failing band
-     * @throws Error the error of the first failing band
-     * @throws InterruptedException if a band is interrupted while it waits for the source, and that is the
-     * failure of the first failing band
-     */
-    public static <X extends Exception> void runIo(int bands, IoBand<X> band)
-            throws IOException, X, InterruptedException {
-        checkpoint();
-        Band<Exception> body = band::run;
-        var failure = bands <= 1 || HELPERS == 0 ? runInline(bands, body) : execute(new Batch(bands, body, BANDS));
-        ParallelBands.<X>rethrowIo(failure);
-    }
-
-    /**
      * Runs the bands of an operation that read an input of any kind, as {@link #run(int, Band)} does.
      *
      * @param bands the number of bands, positive
@@ -924,21 +865,6 @@ public final class ParallelBands {
     }
 
     /**
-     * Starts a computation without a result that reads a byte source, as {@link #submit(Task)} does; its
-     * failures are rethrown by {@link IoPending#join()}.
-     *
-     * @param body the computation
-     * @param <X> the checked exception, other than those of the source, the computation may throw
-     * @return the handle to wait for the computation with
-     */
-    public static <X extends Exception> IoPending<X> startIo(IoAction<? extends X> body) {
-        return new IoPending<>(ParallelBands.<Void, Exception>submit(() -> {
-            body.run();
-            return null;
-        }));
-    }
-
-    /**
      * Starts a computation without a result that reads an input of any kind, as {@link #submit(Task)} does; its
      * failures are rethrown by {@link InputPending#join()}.
      *
@@ -1017,25 +943,6 @@ public final class ParallelBands {
             case Error error -> throw error;
             // Sound: the computation's functional interface declares only X among the checked exceptions.
             default -> throw (X) failure;
-        }
-    }
-
-    /**
-     * Rethrows the failure of a computation that reads a byte source and whose other checked exceptions are
-     * {@code X}, as {@link #rethrow(Throwable)} does.
-     *
-     * @param failure the failure, or {@code null} for none
-     * @param <X> the checked exception, other than those of the source, the computation may throw
-     * @throws IOException if {@code failure} is one
-     * @throws X if {@code failure} is another checked exception
-     * @throws InterruptedException if {@code failure} is one
-     */
-    private static <X extends Exception> void rethrowIo(Throwable failure)
-            throws IOException, X, InterruptedException {
-        switch (failure) {
-            case IOException io -> throw io;
-            case InterruptedException interrupted -> throw interrupted;
-            case null, default -> ParallelBands.<X>rethrow(failure);
         }
     }
 
@@ -1912,49 +1819,6 @@ public final class ParallelBands {
             if (interrupted) {
                 Thread.currentThread().interrupt();
             }
-        }
-    }
-
-    /**
-     * A computation started by {@link #startIo(IoAction)}, which runs at most once.
-     *
-     * @param <X> the checked exception, other than those of the source, the computation may throw
-     */
-    public static final class IoPending<X extends Exception> {
-        /**
-         * The computation.
-         */
-        private final Pending<Void, Exception> pending;
-
-        /**
-         * Creates the handle of a started computation.
-         *
-         * @param pending the computation
-         */
-        private IoPending(Pending<Void, Exception> pending) {
-            this.pending = pending;
-        }
-
-        /**
-         * Waits for the computation, running it on the calling thread if no helper has started it.
-         *
-         * @throws IllegalStateException if the computation was canceled
-         * @throws IOException if the computation failed reading its source
-         * @throws X if the computation threw it
-         * @throws RuntimeException the unchecked exception the computation threw
-         * @throws Error the error the computation threw
-         * @throws InterruptedException if the computation was interrupted while it waited for its source
-         */
-        public void join() throws IOException, X, InterruptedException {
-            ParallelBands.<X>rethrowIo(pending.finish());
-        }
-
-        /**
-         * Prevents the computation from running if no thread has started it, and otherwise waits
-         * for it to finish, ignoring its failure.
-         */
-        public void cancel() {
-            pending.cancel();
         }
     }
 

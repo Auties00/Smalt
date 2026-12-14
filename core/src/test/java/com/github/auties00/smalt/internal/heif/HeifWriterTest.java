@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.ContentLightLevel;
 import com.github.auties00.smalt.image.MasteringDisplay;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.color.ColorProfile;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Packet;
 import java.io.IOException;
@@ -168,7 +169,7 @@ class HeifWriterTest {
             var xmpItem = descriptions.stream().filter(item -> item.type().equals("mime")).findFirst().orElseThrow();
             assertEquals(HeifFile.XMP_TYPE, xmpItem.contentType());
             assertArrayEquals(xmp, file.readItem(MediaSource.of(bytes), xmpItem, MediaLimits.DEFAULT));
-            assertArrayEquals(xmp, file.xmpOf(MediaSource.of(bytes), file.item(image), MediaLimits.DEFAULT));
+            assertArrayEquals(xmp, file.xmpOf(Input.of(MediaSource.of(bytes)), file.item(image), MediaLimits.DEFAULT));
             assertArrayEquals(new byte[]{0, 0, 0, 0, 1, 2}, HeifWriter.exifPayload(new byte[]{1, 2}),
                     "no TIFF header: offset 0");
         }
