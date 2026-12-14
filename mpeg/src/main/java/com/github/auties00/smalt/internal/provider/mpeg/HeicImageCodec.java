@@ -71,21 +71,31 @@ public final class HeicImageCodec implements HeifImageCodec {
     }
 
     @Override
-    public Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        return HeicDecoder.decodeGainMap(source, options);
+    public <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
+                                                                                      ImageDecoderOptions options)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.decodeGainMap(source, options);
+        }
     }
 
     @Override
-    public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
-            throws IOException, MediaException, InterruptedException {
-        return HeicDecoder.auxiliaryImages(source, limits);
+    public <X extends Exception, Y extends Exception> List<AuxiliaryImage> auxiliaryImages(Input<X, Y, ?> source,
+                                                                                           MediaLimits limits)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return List.copyOf(HeicFiles.auxiliaryImages(source, limits));
+        }
     }
 
     @Override
-    public DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        return HeicDecoder.decodeAuxiliaryImage(source, index, options);
+    public <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source,
+                                                                                        int index,
+                                                                                        ImageDecoderOptions options)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.decodeAuxiliaryImage(source, index, options);
+        }
     }
 
     @Override

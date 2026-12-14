@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.loudness;
 
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.track.Codec;
@@ -91,6 +92,57 @@ public final class Loudness {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(normalization, "normalization");
         return normalization.gainDb(measure(source));
+    }
+
+    /**
+     * Measures the first audio track of a file in memory with every measurement on.
+     *
+     * @param data the file; not copied, and not modified
+     * @return the measurements
+     * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
+     * manifest
+     * @see #measure(MediaSource)
+     */
+    public static LoudnessStats measure(byte[] data) throws MediaException {
+        return measure(data, LoudnessMeterOptions.defaults());
+    }
+
+    /**
+     * Measures the first audio track of a file in memory, as {@link #measure(MediaSource, LoudnessMeterOptions)}
+     * does.
+     *
+     * @param data the file; not copied, and not modified
+     * @param options the meter options
+     * @return the measurements
+     * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz, or the options have explicit
+     * weights for another number of channels
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
+     * manifest
+     */
+    public static LoudnessStats measure(byte[] data, LoudnessMeterOptions options) throws MediaException {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(options, "options");
+        InMemory.requireSelfContained(data, "a loudness measurement");
+        return InMemory.run(() -> measure(MediaSource.of(data), options));
+    }
+
+    /**
+     * Measures the first audio track of a file in memory and returns the gain that normalizes it.
+     *
+     * @param data the file; not copied, and not modified
+     * @param normalization the target and the true-peak ceiling
+     * @return the gain in decibels ({@link LoudnessNormalization#gainDb(LoudnessStats)})
+     * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
+     * manifest
+     */
+    public static double normalizationGainDb(byte[] data, LoudnessNormalization normalization) throws MediaException {
+        Objects.requireNonNull(normalization, "normalization");
+        return normalization.gainDb(measure(data));
     }
 
     /**
@@ -189,6 +241,40 @@ public final class Loudness {
             }
             return detector.finish();
         }
+    }
+
+    /**
+     * Finds the silences of the first audio track of a file in memory with
+     * {@link SilenceDetectorOptions#defaults()}.
+     *
+     * @param data the file; not copied, and not modified
+     * @return the silences in order, unmodifiable
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
+     * manifest
+     * @see #detectSilence(MediaSource)
+     */
+    public static List<SilenceRange> detectSilence(byte[] data) throws MediaException {
+        return detectSilence(data, SilenceDetectorOptions.defaults());
+    }
+
+    /**
+     * Finds the silences of the first audio track of a file in memory, as
+     * {@link #detectSilence(MediaSource, SilenceDetectorOptions)} does.
+     *
+     * @param data the file; not copied, and not modified
+     * @param options the threshold and the minimum duration
+     * @return the silences in order, unmodifiable
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
+     * manifest
+     */
+    public static List<SilenceRange> detectSilence(byte[] data, SilenceDetectorOptions options)
+            throws MediaException {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(options, "options");
+        InMemory.requireSelfContained(data, "a silence detection");
+        return InMemory.run(() -> detectSilence(MediaSource.of(data), options));
     }
 
     /**

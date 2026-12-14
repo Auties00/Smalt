@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioReaderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -117,6 +118,40 @@ public final class Waveform {
             }
         }
         return meter.finish();
+    }
+
+    /**
+     * Measures the waveform of the first audio track of a file in memory with {@link WaveformOptions#defaults()}.
+     *
+     * @param data the audio file or video; not copied, and not modified
+     * @return the waveform
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
+     * manifest
+     * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @see #measure(MediaSource)
+     */
+    public static Waveform measure(byte[] data) throws MediaException {
+        return measure(data, WaveformOptions.defaults());
+    }
+
+    /**
+     * Measures the waveform of the first audio track of a file in memory, as
+     * {@link #measure(MediaSource, WaveformOptions)} does.
+     *
+     * @param data the audio file or video; not copied, and not modified
+     * @param options the bucket layout, channel mode, decoding rate and limits
+     * @return the waveform
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
+     * manifest
+     * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     */
+    public static Waveform measure(byte[] data, WaveformOptions options) throws MediaException {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(options, "options");
+        InMemory.requireSelfContained(data, "a waveform measurement");
+        return InMemory.run(() -> measure(MediaSource.of(data), options));
     }
 
     /**

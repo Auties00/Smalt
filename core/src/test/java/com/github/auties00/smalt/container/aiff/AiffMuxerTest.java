@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.PcmPackets;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -120,7 +121,8 @@ class AiffMuxerTest {
         try (var muxer = new AiffMuxer(MediaSink.memory())) {
             muxer.addTrack(input.track());
             assertThrows(IllegalStateException.class, () -> muxer.addTrack(input.track()));
-            assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(0, new byte[4], 0, 0, 1, true)));
+            assertThrows(MediaException.Malformed.class,
+                    () -> muxer.writePacket(new Packet(0, new byte[4], 0, 0, 1, true)));
         }
     }
 }

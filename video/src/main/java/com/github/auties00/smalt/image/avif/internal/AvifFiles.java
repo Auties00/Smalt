@@ -666,29 +666,30 @@ public final class AvifFiles {
      * Decodes the gain map of the primary image of an AVIF file: the second input of its {@code tmap} item, with
      * the metadata of that item, as {@link HeifToneMaps} finds them.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param options the limits and the bit depth choice
      * @return the gain map, or empty when the file shows a sequence or has no tone map item that counts
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        var input = Input.of(source);
+    public static <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
+            ImageDecoderOptions options) throws X, MediaException, Y {
         var limits = options.limits();
-        var file = parse(input, limits, options.dataReferences());
-        var foreign = foreign(input, file, limits);
+        var file = parse(source, limits, options.dataReferences());
+        var foreign = foreign(source, file, limits);
         if (foreign != null) {
             return foreign.decodeGainMap(source, options);
         }
         if (showsSequence(file) || file.primaryItem() == null) {
             return Optional.empty();
         }
-        var toneMap = HeifToneMaps.find(input, file, file.primaryItem(), limits, true);
+        var toneMap = HeifToneMaps.find(source, file, file.primaryItem(), limits, true);
         if (toneMap == null) {
             return Optional.empty();
         }
-        var still = Reconstruction.decode(input, file, toneMap.gainMap(), limits, options.highBitDepth());
+        var still = Reconstruction.decode(source, file, toneMap.gainMap(), limits, options.highBitDepth());
         return Optional.of(new GainMap(toneMap.metadata(), still.picture(), toneMap.alternateProfile(),
                 toneMap.alternateLightLevel()));
     }
@@ -696,50 +697,51 @@ public final class AvifFiles {
     /**
      * Lists the auxiliary images of the primary image of an AVIF file, those this decoder reconstructs.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param limits the bounds
      * @return the images, empty for a file that shows a sequence
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
-            throws IOException, MediaException, InterruptedException {
-        var input = Input.of(source);
-        var file = parse(input, limits);
-        var foreign = foreign(input, file, limits);
+    public static <X extends Exception, Y extends Exception> List<AuxiliaryImage> auxiliaryImages(
+            Input<X, Y, ?> source, MediaLimits limits) throws X, MediaException, Y {
+        var file = parse(source, limits);
+        var foreign = foreign(source, file, limits);
         if (foreign != null) {
             return foreign.auxiliaryImages(source, limits);
         }
-        return listed(input, file, limits).stream().map(Listed::description).toList();
+        return listed(source, file, limits).stream().map(Listed::description).toList();
     }
 
     /**
      * Decodes an auxiliary image of the primary image of an AVIF file.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
-     * @param index the index of the image in the list of {@link #auxiliaryImages(MediaSource, MediaLimits)}
+     * @param index the index of the image in the list of {@link #auxiliaryImages(Input, MediaLimits)}
      * @param options the limits and the bit depth choice
      * @return the image, with the orientation of its own transformative properties and the color of its own
      * {@code colr} property, or {@code null} when the file lists no image of that index
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        var input = Input.of(source);
+    public static <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source,
+            int index, ImageDecoderOptions options) throws X, MediaException, Y {
         var limits = options.limits();
-        var file = parse(input, limits, options.dataReferences());
-        var foreign = foreign(input, file, limits);
+        var file = parse(source, limits, options.dataReferences());
+        var foreign = foreign(source, file, limits);
         if (foreign != null) {
-            return index >= 0 && index < foreign.auxiliaryImages(source, limits).size()
-                    ? foreign.decodeAuxiliaryImage(source, index, options) : null;
+            return foreign.decodeAuxiliaryImage(source, index, options);
         }
-        var listed = listed(input, file, limits);
+        var listed = listed(source, file, limits);
         if (index < 0 || index >= listed.size()) {
             return null;
         }
         var item = listed.get(index).item();
-        var still = Reconstruction.decode(input, file, item, limits, options.highBitDepth());
+        var still = Reconstruction.decode(source, file, item, limits, options.highBitDepth());
         var picture = still.picture();
         var icc = item.property(HeifProperty.ColorIcc.class);
         var profile = icc == null ? null : icc.profile();

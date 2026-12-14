@@ -202,10 +202,10 @@ public final class NalUnits {
      * @param delimiter the start-code prefixed access unit delimiter to insert, or {@code null}
      * for none
      * @return the Annex B access unit
-     * @throws IllegalArgumentException if a length prefix is cut off or a unit runs past the end
-     * of {@code data}
+     * @throws MediaException.Malformed if a length prefix is cut off or a unit runs past the end of {@code data}
      */
-    public static byte[] toAnnexB(byte[] data, int lengthSize, boolean hevc, byte[] parameterSets, byte[] delimiter) {
+    public static byte[] toAnnexB(byte[] data, int lengthSize, boolean hevc, byte[] parameterSets, byte[] delimiter)
+            throws MediaException.Malformed {
         return toAnnexB(data, lengthSize, hevc ? Codec.HEVC : Codec.H264, parameterSets, delimiter);
     }
 
@@ -228,22 +228,22 @@ public final class NalUnits {
      * @param delimiter the start-code prefixed access unit delimiter to insert, or {@code null}
      * for none
      * @return the Annex B access unit
-     * @throws IllegalArgumentException if a length prefix is cut off or a unit runs past the end
-     * of {@code data}
+     * @throws MediaException.Malformed if a length prefix is cut off or a unit runs past the end of {@code data}
      */
-    public static byte[] toAnnexB(byte[] data, int lengthSize, Codec codec, byte[] parameterSets, byte[] delimiter) {
+    public static byte[] toAnnexB(byte[] data, int lengthSize, Codec codec, byte[] parameterSets, byte[] delimiter)
+            throws MediaException.Malformed {
         var units = new int[16];
         var count = 0;
         var hasDelimiter = false;
         var hasParameterSets = false;
         for (var offset = 0; offset < data.length; ) {
             if (offset + lengthSize > data.length) {
-                throw new IllegalArgumentException("truncated NAL unit length");
+                throw new MediaException.Malformed("truncated NAL unit length");
             }
             var length = readLength(data, offset, lengthSize);
             var start = offset + lengthSize;
             if (length > data.length - start) {
-                throw new IllegalArgumentException("NAL unit of " + length + " bytes overruns its packet");
+                throw new MediaException.Malformed("NAL unit of " + length + " bytes overruns its packet");
             }
             if (length > 0) {
                 var type = type(data, start, (int) length, codec);
@@ -346,10 +346,11 @@ public final class NalUnits {
      * @param hevc whether the units have HEVC rather than H.264 headers
      * @param parameterSets the whole parameter set units to insert, or {@code null} for none
      * @return the rewritten access unit
-     * @throws IllegalArgumentException if a length prefix is cut off, a unit runs past the end of
-     * {@code data}, or a unit is too long for {@code targetSize}
+     * @throws MediaException.Malformed if a length prefix is cut off or a unit runs past the end of {@code data}
+     * @throws MediaException.CapacityExceeded if a unit is too long for {@code targetSize}
      */
-    public static byte[] relength(byte[] data, int lengthSize, int targetSize, boolean hevc, List<byte[]> parameterSets) {
+    public static byte[] relength(byte[] data, int lengthSize, int targetSize, boolean hevc, List<byte[]> parameterSets)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         return relength(data, lengthSize, targetSize, hevc ? Codec.HEVC : Codec.H264, parameterSets);
     }
 
@@ -367,20 +368,21 @@ public final class NalUnits {
      * {@link Codec#VVC}
      * @param parameterSets the whole parameter set units to insert, or {@code null} for none
      * @return the rewritten access unit
-     * @throws IllegalArgumentException if a length prefix is cut off, a unit runs past the end of
-     * {@code data}, or a unit is too long for {@code targetSize}
+     * @throws MediaException.Malformed if a length prefix is cut off or a unit runs past the end of {@code data}
+     * @throws MediaException.CapacityExceeded if a unit is too long for {@code targetSize}
      */
-    public static byte[] relength(byte[] data, int lengthSize, int targetSize, Codec codec, List<byte[]> parameterSets) {
+    public static byte[] relength(byte[] data, int lengthSize, int targetSize, Codec codec, List<byte[]> parameterSets)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var size = 0L;
         var hasParameterSets = false;
         for (var offset = 0; offset < data.length; ) {
             if (offset + lengthSize > data.length) {
-                throw new IllegalArgumentException("truncated NAL unit length");
+                throw new MediaException.Malformed("truncated NAL unit length");
             }
             var length = readLength(data, offset, lengthSize);
             var start = offset + lengthSize;
             if (length > data.length - start) {
-                throw new IllegalArgumentException("NAL unit of " + length + " bytes overruns its packet");
+                throw new MediaException.Malformed("NAL unit of " + length + " bytes overruns its packet");
             }
             if (length > 0) {
                 hasParameterSets |= isParameterSet(type(data, start, (int) length, codec), codec);
@@ -421,11 +423,12 @@ public final class NalUnits {
      * @param offset the index of the unit in {@code data}
      * @param length the unit length
      * @return the index after the unit
-     * @throws IllegalArgumentException if the length does not fit the prefix
+     * @throws MediaException.CapacityExceeded if the length does not fit the prefix
      */
-    private static int putPrefixed(byte[] out, int position, int lengthSize, byte[] data, int offset, int length) {
+    private static int putPrefixed(byte[] out, int position, int lengthSize, byte[] data, int offset, int length)
+            throws MediaException.CapacityExceeded {
         if (lengthSize < 4 && length >= 1 << (8 * lengthSize)) {
-            throw new IllegalArgumentException("NAL unit of " + length + " bytes does not fit a " + lengthSize
+            throw new MediaException.CapacityExceeded("NAL unit of " + length + " bytes does not fit a " + lengthSize
                     + "-byte length");
         }
         for (var index = 0; index < lengthSize; index++) {

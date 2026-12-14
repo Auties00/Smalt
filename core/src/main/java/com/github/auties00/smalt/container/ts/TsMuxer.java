@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.Segment;
 import com.github.auties00.smalt.container.SegmentSink;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.Latm;
 import com.github.auties00.smalt.container.internal.LatmWriter;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
@@ -544,14 +545,16 @@ public final class TsMuxer implements Muxer {
      * {@link #addTrack(Track, int)} with that number does.
      *
      * @throws IllegalArgumentException if the id is already used, the codec is not supported, the
-     * configuration an H.264, HEVC, MPEG-4 Part 2, AAC or Opus track needs is missing, an AAC configuration cannot
-     * be expressed in ADTS or LATM, a PCM track has a rate, channel count or layout no PCM carriage of a transport
-     * stream supports, or Blu-ray linear PCM and SCTE 35 would share the program
+     * configuration an H.264, HEVC, MPEG-4 Part 2, AAC or Opus track needs is missing, a PCM track has a rate,
+     * channel count or layout no PCM carriage of a transport stream supports, or Blu-ray linear PCM and SCTE 35
+     * would share the program
      * @throws IllegalStateException if a packet was already written or the muxer is finished
      * @throws MediaException.Malformed if the track's codec configuration, which the muxer reads to write it, is
-     * corrupt, such as an AV1 configuration that is not an {@code av1C} record
-     * @throws MediaException.Unsupported if the {@code OpusHead} of an Opus track has a version the muxer does not
-     * read, or a channel mapping that has no transport stream code
+     * corrupt, such as an AV1 configuration that is not an {@code av1C} record or a truncated
+     * {@code AudioSpecificConfig}
+     * @throws MediaException.Unsupported if an AAC configuration cannot be expressed in ADTS or LATM, or the
+     * {@code OpusHead} of an Opus track has a version the muxer does not read, or a channel mapping that has no
+     * transport stream code
      */
     @Override
     public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
@@ -843,7 +846,7 @@ public final class TsMuxer implements Muxer {
      * @param stream the stream to configure from its track
      * @throws IllegalArgumentException if the track's configuration is missing or unusable
      */
-    private void configure(Stream stream) throws MediaException.Malformed, MediaException.Unsupported.Feature {
+    private void configure(Stream stream) throws MediaException.Malformed, MediaException.Unsupported {
         var track = stream.track;
         var config = track.codecConfig().orElse(null);
         var video = 0;
@@ -1090,11 +1093,13 @@ public final class TsMuxer implements Muxer {
      *
      * @param stream the AAC stream
      * @param config the configuration, or {@code null} when the track has none
-     * @throws IllegalArgumentException if the configuration is missing or cannot be expressed in
-     * ADTS or LATM
+     * @throws IllegalArgumentException if the configuration is missing
+     * @throws MediaException.Malformed if the configuration is truncated
+     * @throws MediaException.Unsupported if the configuration cannot be expressed in ADTS or LATM
      */
-    private void configureAac(Stream stream, byte[] config) {
-        if (config == null || config.length < 2) {
+    private void configureAac(Stream stream, byte[] config) throws MediaException.Malformed,
+            MediaException.Unsupported {
+        if (config == null) {
             throw new IllegalArgumentException("an AAC track needs its AudioSpecificConfig");
         }
         if (options.aacFraming() == TsMuxerOptions.AacFraming.LATM) {
@@ -1260,18 +1265,19 @@ public final class TsMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the packet's track was not declared, it has no timestamp, or an H.264 or
-     * HEVC packet is not made of length-prefixed NAL units
+     * @throws IllegalArgumentException if the packet's track was not declared or it has no timestamp
      * @throws IllegalStateException if no track was declared or the muxer is finished
      * @throws IOException if writing the sink fails
-     * @throws MediaException.Malformed if a new codec configuration cannot be parsed, or a packet of a TTML track
-     * is not a TTML document
+     * @throws MediaException.Malformed if a new codec configuration cannot be parsed, an H.264, HEVC or VVC packet
+     * is not made of length-prefixed NAL units, an AV1 OBU overruns its packet, an SCTE 35 packet is not a whole
+     * {@code splice_info_section} with its {@code CRC_32}, or a packet of a TTML track is not a TTML document
      * @throws MediaException.Unsupported if the packet changes the codec configuration of a track
      * that is not H.264, HEVC, VVC, AV1, MPEG-4 Part 2, MPEG-1 or MPEG-2 video or AAC, a new AAC configuration
-     * cannot be expressed in LATM, or a packet of a TTML track holds images
+     * cannot be expressed in ADTS or LATM, or a packet of a TTML track holds images
      * @throws MediaException.LimitExceeded if a packet of a TTML track exceeds the default limits
-     * @throws MediaException.CapacityExceeded if a segment of a TTML packet does not fit a PES packet even
-     * compressed
+     * @throws MediaException.CapacityExceeded if an AAC frame does not fit an ADTS or LOAS frame, a packet does not
+     * fit a PES packet, a KLV packet does not fit a metadata access unit cell, or a segment of a TTML packet does
+     * not fit a PES packet even compressed
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -1322,13 +1328,7 @@ public final class TsMuxer implements Muxer {
                 }
                 case AAC -> {
                     if (stream.latm != null) {
-                        if (!LatmWriter.canCarry(newConfig)) {
-                            throw new MediaException.Unsupported.Feature("LATM", "the new AAC configuration of track "
-                                    + packet.trackId() + " cannot be expressed in LATM");
-                        }
-                    } else if (newConfig.length < 2) {
-                        throw new MediaException.Malformed("the new AAC configuration of track " + packet.trackId()
-                                + " is truncated");
+                        Latm.carriedConfigBits(newConfig);
                     } else {
                         AdtsHeader.fromAudioSpecificConfig(newConfig);
                     }
@@ -1536,6 +1536,11 @@ public final class TsMuxer implements Muxer {
      *
      * @throws IllegalStateException if the muxer is already finished
      * @throws IOException if writing the output fails
+     * @throws MediaException.Malformed if a packet held back for interleaving fails as
+     * {@link #writePacket(Packet)} describes
+     * @throws MediaException.LimitExceeded {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a packet held back for interleaving, or the last audio PES packet,
+     * does not fit its frame or PES packet
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -1697,7 +1702,8 @@ public final class TsMuxer implements Muxer {
      * @param packet the frame
      * @param ptsOut the frame's PES presentation time
      */
-    private void gather(Stream stream, Packet packet, long ptsOut) throws IOException, InterruptedException {
+    private void gather(Stream stream, Packet packet, long ptsOut) throws IOException,
+            MediaException.CapacityExceeded, InterruptedException {
         var frame = audioFrame(stream, packet);
         var limit = stream == stream.program.pcrStream ? Math.min(MAX_AUDIO_TICKS, options.pcrIntervalMicros() * 9 / 100)
                 : MAX_AUDIO_TICKS;
@@ -1723,7 +1729,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param stream the audio stream to flush
      */
-    private void flushAudio(Stream stream) throws IOException, InterruptedException {
+    private void flushAudio(Stream stream) throws IOException, MediaException.CapacityExceeded, InterruptedException {
         if (stream.gathered.size() == 0) {
             return;
         }
@@ -1738,11 +1744,16 @@ public final class TsMuxer implements Muxer {
      * @param stream the audio stream of the packet
      * @param packet the audio packet to frame
      * @return the bytes the PES packet carries for it
+     * @throws MediaException.CapacityExceeded if the frame does not fit an ADTS or LOAS frame
      */
-    private byte[] audioFrame(Stream stream, Packet packet) {
+    private byte[] audioFrame(Stream stream, Packet packet) throws MediaException.CapacityExceeded {
         var newConfig = ConfigChanges.acceptedChange(packet, stream.appliedConfig);
         if (newConfig != null && stream.track.codec() == Codec.AAC) {
-            configureAac(stream, newConfig);
+            try {
+                configureAac(stream, newConfig);
+            } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+                throw new AssertionError("writePacket accepted the configuration", exception);
+            }
             stream.appliedConfig = newConfig;
         }
         var data = packet.data();
@@ -1755,7 +1766,8 @@ public final class TsMuxer implements Muxer {
                 }
                 var length = AdtsHeader.SIZE + data.length;
                 if (length > AdtsHeader.MAX_FRAME_LENGTH) {
-                    throw new IllegalArgumentException("an AAC frame of " + data.length + " bytes does not fit an ADTS frame");
+                    throw new MediaException.CapacityExceeded("an AAC frame of " + data.length
+                            + " bytes does not fit an ADTS frame");
                 }
                 var frame = new byte[length];
                 stream.adts.write(frame, 0, length);
@@ -1847,7 +1859,7 @@ public final class TsMuxer implements Muxer {
      * @return the PES payload
      * @throws IllegalArgumentException if an OBU overruns the packet
      */
-    private static byte[] av1AccessUnit(Stream stream, Packet packet) {
+    private static byte[] av1AccessUnit(Stream stream, Packet packet) throws MediaException.Malformed {
         var newConfig = ConfigChanges.acceptedChange(packet, stream.appliedConfig);
         if (newConfig != null) {
             configureAv1(stream, newConfig);
@@ -1892,13 +1904,13 @@ public final class TsMuxer implements Muxer {
      * @param data the OBUs, each with its size field but the last
      * @param offset the index of the OBU header
      * @return the index after the OBU
-     * @throws IllegalArgumentException if the OBU overruns the data
+     * @throws MediaException.Malformed if the OBU overruns the data
      */
-    private static int av1ObuEnd(byte[] data, int offset) {
+    private static int av1ObuEnd(byte[] data, int offset) throws MediaException.Malformed {
         var header = data[offset] & 0xFF;
         if ((header & 0x02) == 0) {
             if (offset + ((header & 0x04) != 0 ? 2 : 1) > data.length) {
-                throw new IllegalArgumentException("an AV1 OBU header overruns the packet");
+                throw new MediaException.Malformed("an AV1 OBU header overruns the packet");
             }
             return data.length;
         }
@@ -1906,7 +1918,7 @@ public final class TsMuxer implements Muxer {
         var size = 0L;
         for (var shift = 0; ; shift += 7) {
             if (position >= data.length || shift > 49) {
-                throw new IllegalArgumentException("an AV1 OBU size overruns the packet");
+                throw new MediaException.Malformed("an AV1 OBU size overruns the packet");
             }
             var b = data[position++] & 0xFF;
             size |= (long) (b & 0x7F) << shift;
@@ -1915,7 +1927,7 @@ public final class TsMuxer implements Muxer {
             }
         }
         if (size > data.length - position) {
-            throw new IllegalArgumentException("an AV1 OBU overruns the packet");
+            throw new MediaException.Malformed("an AV1 OBU overruns the packet");
         }
         return position + (int) size;
     }
@@ -2016,7 +2028,8 @@ public final class TsMuxer implements Muxer {
      * @param packet the interleaved samples
      * @param ptsOut the PES presentation time of the packet
      */
-    private void writePcm(Stream stream, Packet packet, long ptsOut) throws IOException, InterruptedException {
+    private void writePcm(Stream stream, Packet packet, long ptsOut)
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
         var data = packet.data();
         var frameBytes = stream.pcmChannels * stream.pcmWidth;
         var frames = data.length / frameBytes;
@@ -2124,12 +2137,13 @@ public final class TsMuxer implements Muxer {
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void writeSplice(Stream stream, Packet cue) throws IOException, InterruptedException {
+    private void writeSplice(Stream stream, Packet cue)
+            throws IOException, MediaException.Malformed, InterruptedException {
         var section = cue.data();
         if (section.length < 15 || (section[0] & 0xFF) != Psi.SPLICE_INFO_TABLE
                 || 3 + ((section[1] & 0x0F) << 8 | (section[2] & 0xFF)) != section.length
                 || Crc32Mpeg.update(Crc32Mpeg.MPEG_INIT, section, 0, section.length) != 0) {
-            throw new IllegalArgumentException("an SCTE 35 packet must be a whole splice_info_section with its CRC_32");
+            throw new MediaException.Malformed("an SCTE 35 packet must be a whole splice_info_section with its CRC_32");
         }
         section = Scte35Parser.rebased(section, shift);
         var position = 0;
@@ -2158,7 +2172,8 @@ public final class TsMuxer implements Muxer {
      * @param stream the video stream, which holds the NAL length size and parameter sets
      * @param packet the access unit
      * @return the Annex B bytes
-     * @throws IllegalArgumentException if a NAL unit length overruns the packet
+     * @throws MediaException.Malformed if a new configuration cannot be parsed or a NAL unit length overruns the
+     * packet
      */
     private static byte[] annexB(Stream stream, Packet packet) throws MediaException.Malformed {
         var codec = stream.track.codec();
@@ -2208,8 +2223,8 @@ public final class TsMuxer implements Muxer {
      * @param dtsOut the PES decoding time, before the 33-bit wrap
      * @param key whether the payload starts with a random access point
      */
-    private void writePes(Stream stream, byte[] payload, long ptsOut, long dtsOut, boolean key) throws IOException,
-            InterruptedException {
+    private void writePes(Stream stream, byte[] payload, long ptsOut, long dtsOut, boolean key)
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
         var delay = options.delayMicros() * 9 / 100;
         var due = (dtsOut - delay) * 300;
         if (options.muxRate() > 0) {
@@ -2237,8 +2252,8 @@ public final class TsMuxer implements Muxer {
         var headerLength = withDts ? 10 : 5;
         var length = 3 + headerLength + payload.length;
         if (length > 0xFFFF && stream.track.kind() != TrackKind.VIDEO) {
-            throw new IllegalArgumentException("a " + stream.track.codec().displayName() + " packet of " + payload.length
-                    + " bytes does not fit a PES packet");
+            throw new MediaException.CapacityExceeded("a " + stream.track.codec().displayName() + " packet of "
+                    + payload.length + " bytes does not fit a PES packet");
         }
         var pes = new ByteWriter(payload.length + 9 + headerLength);
         pes.u8(0);
@@ -2341,10 +2356,10 @@ public final class TsMuxer implements Muxer {
      * @return the PES payload
      * @throws IllegalArgumentException if the access unit is longer than a cell holds
      */
-    private static byte[] metadataCell(Stream stream, byte[] data) {
+    private static byte[] metadataCell(Stream stream, byte[] data) throws MediaException.CapacityExceeded {
         if (data.length > 0xFFFF) {
-            throw new IllegalArgumentException("a KLV packet of " + data.length + " bytes does not fit a metadata"
-                    + " access unit cell");
+            throw new MediaException.CapacityExceeded("a KLV packet of " + data.length + " bytes does not fit a"
+                    + " metadata access unit cell");
         }
         var cell = new byte[5 + data.length];
         cell[0] = (byte) stream.metadataServiceId;

@@ -207,7 +207,7 @@ class NalFramingTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {6, 7})
         @DisplayName("converts as the TS muxer did, with delimiters and parameter sets")
-        void tsPin(int seed) {
+        void tsPin(int seed) throws MediaException {
             var random = new Random(seed);
             for (var trial = 0; trial < 2000; trial++) {
                 var hevc = random.nextBoolean();
@@ -262,14 +262,23 @@ class NalFramingTest {
         }
 
         @Test
-        @DisplayName("rejects broken framing with the muxers' messages")
+        @DisplayName("rejects broken framing as Malformed, with the muxers' messages, and a unit too long for its length"
+                + " size as CapacityExceeded")
         void errors() {
-            var truncated = assertThrows(IllegalArgumentException.class,
+            var truncated = assertThrows(MediaException.Malformed.class,
                     () -> NalUnits.toAnnexB(new byte[]{0, 0, 0}, 4, false, null, null));
             assertEquals("truncated NAL unit length", truncated.getMessage());
-            var overrun = assertThrows(IllegalArgumentException.class,
+            var overrun = assertThrows(MediaException.Malformed.class,
                     () -> NalUnits.toAnnexB(new byte[]{0, 5, 0x65}, 2, false, null, null));
             assertEquals("NAL unit of 5 bytes overruns its packet", overrun.getMessage());
+            var unit = new byte[4 + 300];
+            unit[2] = 1;
+            unit[3] = 44;
+            unit[4] = 0x65;
+            assertThrows(MediaException.CapacityExceeded.class,
+                    () -> NalUnits.relength(unit, 4, 1, false, null), "a 300-byte unit behind a 1-byte length");
+            assertThrows(MediaException.Malformed.class, () -> NalUnits.relength(new byte[]{0, 5, 0x65}, 2, 4, false,
+                    null));
         }
 
         @Test

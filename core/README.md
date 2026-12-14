@@ -43,6 +43,24 @@ info.audio().ifPresent(audio -> System.out.println(
         audio.codec() + " " + audio.sampleRate() + " Hz, " + audio.channels() + " ch"));
 ```
 
+### Work on bytes in memory
+
+Bytes already in memory need no source to open and close, and the `byte[]` methods declare neither `IOException` nor `InterruptedException`: only `MediaException`, for what the bytes hold.
+
+```java
+byte[] file = Files.readAllBytes(Path.of("song.m4a")); // or bytes from a message, a database, a cache
+try {
+    var info = Media.probe(file);
+    var tags = TagEditor.read(file);
+    byte[] retitled = TagEditor.write(file, tags.toBuilder().set(StandardTag.TITLE, "New title").build(),
+            TagWriteOptions.defaults());
+} catch (MediaException exception) {
+    // the bytes are corrupt, of a format no artifact handles, or past the limits
+}
+```
+
+`Images`, `Containers.detect`, `Loudness`, `Waveform`, `Thumbnails`, `Subtitles.read` and `Mp4Remuxer.isFastStart` take `byte[]` too. `MediaSource.of(bytes)` returns a `MemoryMediaSource`, so the codec classes' overloads that take one (`JpegDecoder.decode`, `HeicDecoder.decodeGainMap`, `JpegTransforms.rotate` and the others) are in-memory calls too. An HLS playlist or DASH manifest, and an image stored in another file, are refused in memory with `MediaException.Unsupported`: read them through a `MediaSource` of their location.
+
 ### Edit tags
 
 `TagEditor` rewrites the tags in place when they fit, or rewrites the file when they do not.
@@ -465,7 +483,7 @@ Default `MediaLimits` for untrusted input:
 | Task | Start with | Package (`com.github.auties00.` omitted) |
 |---|---|---|
 | Describe a file | `Media.probe` | `smalt` |
-| Read and write bytes in memory, files, streams or HTTP | `MediaSource.of`, `MediaSink.of` | `smalt.io` |
+| Read and write bytes in memory, files, streams or HTTP | `MediaSource.of`, `MediaSink.of`, `MemoryMediaSource` | `smalt.io` |
 | Read and write packets | `Containers.openDemuxer`, `Containers.openMuxer` | `smalt.container` |
 | Remux to MP4 | `Mp4Remuxer.remux` | `smalt.container.mp4` |
 | Convert, trim, join, speed up, fade | `Transcoder.transcode`, `Transcoder.concatFiles` | `smalt.transcode` |

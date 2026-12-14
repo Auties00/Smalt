@@ -52,6 +52,12 @@ try (var source = MediaSource.of(Path.of("photo.jpg"))) {
 }
 ```
 
+Bytes already in memory go through `MediaSource.of(bytes)`, a `MemoryMediaSource`: the transforms and the decoders take one without declaring `IOException` or `InterruptedException`, as `Images.decode(byte[])` does.
+
+```java
+byte[] rotated = JpegTransforms.rotate(MediaSource.of(jpegBytes), 90); // throws only MediaException
+```
+
 ### Strip location data from a photo
 
 `ImageMetadataEditor` rewrites the file in place and copies the image data unchanged.

@@ -935,11 +935,16 @@ public final class MatroskaMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the track was not declared, a timestamp cannot be represented in
-     * microseconds, or a new H.264, HEVC or VVC configuration cannot be parsed
+     * @throws IllegalArgumentException if the track was not declared or is virtual, a timestamp cannot be
+     * represented in microseconds, or a frame of a track whose content encoding strips a header does not start with
+     * the stripped bytes
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if a new H.264, HEVC or VVC configuration cannot be parsed, or a packet of
+     * such a track whose parameter sets it rewrites in band is not made of length-prefixed NAL units
      * @throws MediaException.Unsupported if the packet changes the codec configuration of a track
      * that is not H.264, HEVC, VVC, VP8, VP9 or AV1
+     * @throws MediaException.CapacityExceeded if a NAL unit of such a packet does not fit the NAL unit length size
+     * of its track
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -988,12 +993,14 @@ public final class MatroskaMuxer implements Muxer {
      * @param state the packet's track
      * @param packet the packet about to be queued
      * @return the packet to write
-     * @throws IllegalArgumentException if a new H.264, HEVC or VVC record cannot be parsed or a
+     * @throws MediaException.Malformed if a new H.264, HEVC or VVC record cannot be parsed or a
      * packet is not made of length-prefixed NAL units
      * @throws MediaException.Unsupported if the packet changes the configuration of a track whose
      * codec cannot carry it in band
+     * @throws MediaException.CapacityExceeded if a NAL unit does not fit the length size of the track
      */
-    private Packet inBand(TrackState state, Packet packet) throws MediaException.Malformed, MediaException.Unsupported {
+    private Packet inBand(TrackState state, Packet packet) throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         var codec = state.track.codec();
         var newConfig = ConfigChanges.changed(packet, state.latestConfig);
         if (newConfig != null) {
@@ -1002,7 +1009,7 @@ public final class MatroskaMuxer implements Muxer {
                     var parsed = parseNalConfig(codec, newConfig);
                     var declared = parseNalConfig(codec, state.codecPrivate);
                     if (parsed == null || declared == null) {
-                        throw new IllegalArgumentException("the new " + codec.displayName() + " configuration of track "
+                        throw new MediaException.Malformed("the new " + codec.displayName() + " configuration of track "
                                 + packet.trackId() + " cannot be parsed");
                     }
                     state.inBandSets = parsed.parameterSets();

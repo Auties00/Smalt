@@ -161,9 +161,12 @@ final class Iec61937Writer {
      *
      * @param track the track, of a codec {@link #supports(Codec)} accepts, with its sampling rate and layout
      * @param extensible whether the format is a {@code WAVEFORMATEXTENSIBLE_IEC61937} structure rather than PCM
-     * @throws IllegalArgumentException if the track's configuration or sampling rate cannot be carried in bursts
+     * @throws IllegalArgumentException if the track's sampling rate cannot be carried in bursts, or an AAC track has
+     * no configuration
+     * @throws MediaException.Malformed if the configuration of an AAC track is truncated
+     * @throws MediaException.Unsupported if the configuration of an AAC track cannot be carried in bursts
      */
-    Iec61937Writer(AudioTrack track, boolean extensible) throws MediaException.Malformed {
+    Iec61937Writer(AudioTrack track, boolean extensible) throws MediaException.Malformed, MediaException.Unsupported {
         this.codec = track.codec();
         this.sampleRate = track.sampleRate();
         var layout = track.layout().orElseThrow();
@@ -183,8 +186,8 @@ final class Iec61937Writer {
                         () -> new IllegalArgumentException("an AAC track needs its AudioSpecificConfig"));
                 var aac = AudioConfigs.parseAac(config);
                 if (aac.frameLength() != 1024) {
-                    throw new IllegalArgumentException("IEC 61937 carries AAC frames of 1024 samples, not "
-                            + aac.frameLength());
+                    throw new MediaException.Unsupported.Feature("IEC 61937", "IEC 61937 carries AAC frames of 1024"
+                            + " samples, not " + aac.frameLength());
                 }
                 adts = AdtsHeader.fromAudioSpecificConfig(config);
             }
@@ -280,9 +283,13 @@ final class Iec61937Writer {
      *
      * @param packet the packet, of the track
      * @return the number of bytes of the bursts, a multiple of the burst stream's sample frame
-     * @throws IllegalArgumentException if the packet does not hold whole frames of the codec or does not fit a burst
+     * @throws MediaException.Malformed if the packet does not hold whole frames of the codec, or an MP3 frame's
+     * sampling rate is not the track's
+     * @throws MediaException.Unsupported if the packet holds a free-format MP3 frame, which IEC 61937 cannot carry
+     * @throws MediaException.CapacityExceeded if the packet does not fit a burst
      */
-    int prepare(Packet packet) {
+    int prepare(Packet packet) throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         outLength = 0;
         var data = packet.data();
         var corrupt = packet.flags().contains(PacketFlag.CORRUPT);
@@ -295,7 +302,7 @@ final class Iec61937Writer {
                 case AAC -> prepareAac(data, corrupt);
                 default -> throw new IllegalStateException("not an IEC 61937 codec: " + codec);
             }
-        } catch (IllegalArgumentException exception) {
+        } catch (MediaException exception) {
             samples = counted;
             outLength = 0;
             throw exception;
@@ -335,12 +342,13 @@ final class Iec61937Writer {
      * @param data the packet
      * @param corrupt whether the packet is flagged corrupt
      */
-    private void prepareAc3(byte[] data, boolean corrupt) {
+    private void prepareAc3(byte[] data, boolean corrupt)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var offset = 0;
         while (offset < data.length) {
             var length = Ac3Configs.frameLength(data, offset, data.length - offset);
             if (length <= 0 || length > data.length - offset || (data[offset + 5] & 0xFF) >> 3 > 10) {
-                throw new IllegalArgumentException("the packet does not hold whole AC-3 sync frames");
+                throw new MediaException.Malformed("the packet does not hold whole AC-3 sync frames");
             }
             var info = Iec61937Demuxer.TYPE_AC3 | (data[offset + 5] & 7) << 8;
             burst(info, corrupt, data, offset, length, 8L * length, AC3_PERIOD);
@@ -356,13 +364,14 @@ final class Iec61937Writer {
      * @param data the access unit
      * @param corrupt whether the packet is flagged corrupt
      */
-    private void prepareEac3(byte[] data, boolean corrupt) {
+    private void prepareEac3(byte[] data, boolean corrupt)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var blocks = 0;
         var offset = 0;
         while (offset < data.length) {
             var length = Ac3Configs.frameLength(data, offset, data.length - offset);
             if (length <= 0 || length > data.length - offset || (data[offset + 5] & 0xFF) >> 3 <= 10) {
-                throw new IllegalArgumentException("the packet does not hold whole E-AC-3 sync frames");
+                throw new MediaException.Malformed("the packet does not hold whole E-AC-3 sync frames");
             }
             if (Ac3Configs.startsAccessUnit(data, offset)) {
                 var info = data[offset + 4] & 0xFF;
@@ -371,11 +380,11 @@ final class Iec61937Writer {
             offset += length;
         }
         if (blocks == 0) {
-            throw new IllegalArgumentException("the packet holds no independent E-AC-3 frame of substream 0");
+            throw new MediaException.Malformed("the packet holds no independent E-AC-3 frame of substream 0");
         }
         var capacity = EAC3_PERIOD * FRAME - PREAMBLE;
         if (data.length > capacity) {
-            throw new IllegalArgumentException("an E-AC-3 access unit of " + data.length
+            throw new MediaException.CapacityExceeded("an E-AC-3 access unit of " + data.length
                     + " bytes does not fit an IEC 61937 burst of " + capacity);
         }
         if (groupLength > 0 && (groupBlocks + blocks > EAC3_BLOCKS || groupLength + data.length > capacity)) {
@@ -398,7 +407,8 @@ final class Iec61937Writer {
      * Emits the burst of the E-AC-3 group.
      */
     private void emitGroup() {
-        burst(Iec61937Demuxer.TYPE_EAC3, pendingCorrupt, payload, 0, groupLength, groupLength, EAC3_PERIOD);
+        // a group never exceeds the capacity of its burst, which prepareEac3 checks before adding a unit
+        fill(Iec61937Demuxer.TYPE_EAC3, pendingCorrupt, payload, 0, groupLength, groupLength, EAC3_PERIOD);
         groupLength = 0;
         groupBlocks = 0;
         pendingCorrupt = false;
@@ -411,23 +421,24 @@ final class Iec61937Writer {
      * @param data the packet
      * @param corrupt whether the packet is flagged corrupt
      */
-    private void prepareMp3(byte[] data, boolean corrupt) {
+    private void prepareMp3(byte[] data, boolean corrupt)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         var offset = 0;
         while (offset < data.length) {
             var header = data.length - offset >= MpegAudioHeader.SIZE ? MpegAudioHeader.read(data, offset) : 0;
             if (!MpegAudioHeader.isValid(header) || MpegAudioHeader.layer(header) != 3) {
-                throw new IllegalArgumentException("the packet does not hold whole MP3 frames");
+                throw new MediaException.Malformed("the packet does not hold whole MP3 frames");
             }
             if (MpegAudioHeader.isFreeFormat(header)) {
-                throw new IllegalArgumentException("IEC 61937 carries no free-format MP3");
+                throw new MediaException.Unsupported.Feature("IEC 61937", "IEC 61937 carries no free-format MP3");
             }
             if (MpegAudioHeader.sampleRate(header) != sampleRate) {
-                throw new IllegalArgumentException("an MP3 frame at " + MpegAudioHeader.sampleRate(header)
+                throw new MediaException.Malformed("an MP3 frame at " + MpegAudioHeader.sampleRate(header)
                         + " Hz in a " + sampleRate + " Hz track");
             }
             var length = MpegAudioHeader.frameBytes(header, 0) + MpegAudioHeader.padding(header);
             if (length > data.length - offset) {
-                throw new IllegalArgumentException("the packet cuts an MP3 frame short");
+                throw new MediaException.Malformed("the packet cuts an MP3 frame short");
             }
             if (data.length - offset - length < MpegAudioHeader.SIZE) {
                 length = data.length - offset;
@@ -451,10 +462,11 @@ final class Iec61937Writer {
      * @param data the raw data block
      * @param corrupt whether the packet is flagged corrupt
      */
-    private void prepareAac(byte[] data, boolean corrupt) {
+    private void prepareAac(byte[] data, boolean corrupt) throws MediaException.CapacityExceeded {
         var length = AdtsHeader.SIZE + data.length;
         if (length > AdtsHeader.MAX_FRAME_LENGTH) {
-            throw new IllegalArgumentException("an AAC packet of " + data.length + " bytes does not fit an ADTS frame");
+            throw new MediaException.CapacityExceeded("an AAC packet of " + data.length
+                    + " bytes does not fit an ADTS frame");
         }
         if (payload.length < length) {
             payload = new byte[Math.max(length, 2 * payload.length)];
@@ -475,14 +487,31 @@ final class Iec61937Writer {
      * @param length the payload length, in bytes
      * @param lengthCode the {@code Pd} word
      * @param period the repetition period, in frames
-     * @throws IllegalArgumentException if the payload does not fit the repetition period
+     * @throws MediaException.CapacityExceeded if the payload does not fit the repetition period
      */
-    private void burst(int info, boolean corrupt, byte[] data, int offset, int length, long lengthCode, int period) {
+    private void burst(int info, boolean corrupt, byte[] data, int offset, int length, long lengthCode, int period)
+            throws MediaException.CapacityExceeded {
         var size = period * FRAME;
         if (PREAMBLE + length > size) {
-            throw new IllegalArgumentException("a payload of " + length + " bytes does not fit an IEC 61937 burst of "
-                    + size);
+            throw new MediaException.CapacityExceeded("a payload of " + length + " bytes does not fit an IEC 61937"
+                    + " burst of " + size);
         }
+        fill(info, corrupt, data, offset, length, lengthCode, period);
+    }
+
+    /**
+     * Appends one burst whose payload fits its repetition period to {@link #out}.
+     *
+     * @param info the {@code Pc} word without the error flag
+     * @param corrupt whether the error flag is set
+     * @param data the bytes holding the payload, in bitstream byte order
+     * @param offset the offset of the payload
+     * @param length the payload length, in bytes, at most the period's bytes less the preamble
+     * @param lengthCode the {@code Pd} word
+     * @param period the repetition period, in frames
+     */
+    private void fill(int info, boolean corrupt, byte[] data, int offset, int length, long lengthCode, int period) {
+        var size = period * FRAME;
         reserve(size);
         var at = outLength;
         word(at, 0xF872);

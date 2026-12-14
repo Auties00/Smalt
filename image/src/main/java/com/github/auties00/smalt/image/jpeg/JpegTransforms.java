@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -115,6 +116,28 @@ public final class JpegTransforms {
     }
 
     /**
+     * Transforms a JPEG image in memory, as {@link #transform(MediaSource, JpegTransformOptions)} does.
+     *
+     * @param source the JPEG file
+     * @param options the transformation
+     * @return the transformed JPEG file
+     * @throws IllegalArgumentException if the crop region neither fits the transformed image nor
+     * extends it as {@link JpegTransformOptions#crop()} allows, or the wipe region or the dropped
+     * image does not fit the image
+     * @throws MediaException.Malformed if the source or the dropped image is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source or the dropped image uses an unsupported coding
+     * feature, or the transformation is impossible for it
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] transform(MemoryMediaSource source, JpegTransformOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return JpegTranscoder.transcode(SourceBytes.readAll(source, options.limits()), options);
+        }
+    }
+
+    /**
      * Transforms a JPEG image into a sink.
      *
      * <p>Nothing is written to the sink when the transformation fails.
@@ -162,6 +185,25 @@ public final class JpegTransforms {
     }
 
     /**
+     * Rotates a JPEG image in memory clockwise by a multiple of 90 degrees, as {@link #rotate(MediaSource, int)}
+     * does.
+     *
+     * @param source the JPEG file
+     * @param degrees the angle; negative angles rotate counter-clockwise
+     * @return the rotated JPEG file
+     * @throws IllegalArgumentException if {@code degrees} is not a multiple of 90
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source uses an unsupported coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] rotate(MemoryMediaSource source, int degrees) throws MediaException {
+        if (degrees % 90 != 0) {
+            throw new IllegalArgumentException("rotation " + degrees + " is not a multiple of 90 degrees");
+        }
+        return transform(source, JpegTransformOptions.of(Orientation.ofRotation(Math.floorMod(degrees, 360), false)));
+    }
+
+    /**
      * Mirrors a JPEG image left to right, under the {@link JpegTransformOptions#defaults()}.
      *
      * @param source the JPEG file
@@ -177,6 +219,19 @@ public final class JpegTransforms {
     }
 
     /**
+     * Mirrors a JPEG image in memory left to right, as {@link #flipHorizontal(MediaSource)} does.
+     *
+     * @param source the JPEG file
+     * @return the mirrored JPEG file
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source uses an unsupported coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] flipHorizontal(MemoryMediaSource source) throws MediaException {
+        return transform(source, JpegTransformOptions.of(Orientation.FLIP_HORIZONTAL));
+    }
+
+    /**
      * Mirrors a JPEG image top to bottom, under the {@link JpegTransformOptions#defaults()}.
      *
      * @param source the JPEG file
@@ -188,6 +243,19 @@ public final class JpegTransforms {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] flipVertical(MediaSource source) throws IOException, MediaException, InterruptedException {
+        return transform(source, JpegTransformOptions.of(Orientation.FLIP_VERTICAL));
+    }
+
+    /**
+     * Mirrors a JPEG image in memory top to bottom, as {@link #flipVertical(MediaSource)} does.
+     *
+     * @param source the JPEG file
+     * @return the mirrored JPEG file
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source uses an unsupported coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] flipVertical(MemoryMediaSource source) throws MediaException {
         return transform(source, JpegTransformOptions.of(Orientation.FLIP_VERTICAL));
     }
 
@@ -216,6 +284,22 @@ public final class JpegTransforms {
     }
 
     /**
+     * Crops a JPEG image in memory losslessly, as {@link #crop(MediaSource, Region)} does.
+     *
+     * @param source the JPEG file
+     * @param crop the region to keep
+     * @return the cropped JPEG file
+     * @throws IllegalArgumentException if the region neither fits the image nor extends it
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source uses an unsupported coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] crop(MemoryMediaSource source, Region crop) throws MediaException {
+        Objects.requireNonNull(crop, "crop");
+        return transform(source, JpegTransformOptions.builder().crop(crop).build());
+    }
+
+    /**
      * Clears a region of a JPEG image to neutral gray, keeping the rest losslessly, under the
      * {@link JpegTransformOptions#defaults()}.
      *
@@ -234,6 +318,22 @@ public final class JpegTransforms {
      */
     public static byte[] wipe(MediaSource source, Region region) throws IOException, MediaException,
             InterruptedException {
+        Objects.requireNonNull(region, "region");
+        return transform(source, JpegTransformOptions.builder().wipe(region).build());
+    }
+
+    /**
+     * Clears a region of a JPEG image in memory to neutral gray, as {@link #wipe(MediaSource, Region)} does.
+     *
+     * @param source the JPEG file
+     * @param region the region to clear
+     * @return the wiped JPEG file
+     * @throws IllegalArgumentException if the region does not fit the image
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source uses an unsupported coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] wipe(MemoryMediaSource source, Region region) throws MediaException {
         Objects.requireNonNull(region, "region");
         return transform(source, JpegTransformOptions.builder().wipe(region).build());
     }
@@ -268,6 +368,28 @@ public final class JpegTransforms {
     }
 
     /**
+     * Drops (inserts) a JPEG image in memory into another JPEG image in memory losslessly, as
+     * {@link #drop(MediaSource, MediaSource, int, int)} does.
+     *
+     * @param source the JPEG file
+     * @param image the JPEG file to drop into it
+     * @param x the horizontal offset in pixels, not negative
+     * @param y the vertical offset in pixels, not negative
+     * @return the JPEG file with the image dropped in
+     * @throws IllegalArgumentException if an offset is negative or the image does not fit the source
+     * at the offset
+     * @throws MediaException.Malformed if the source or the image is not a valid JPEG stream
+     * @throws MediaException.Unsupported if either uses an unsupported coding feature, or the image's
+     * precision or sampling differs from the source's
+     * @throws MediaException.LimitExceeded if an image or an input exceeds the limits
+     */
+    public static byte[] drop(MemoryMediaSource source, MemoryMediaSource image, int x, int y) throws MediaException {
+        Objects.requireNonNull(image, "image");
+        var bytes = SourceBytes.readAll(image, JpegTransformOptions.defaults().limits());
+        return transform(source, JpegTransformOptions.builder().drop(bytes, x, y).build());
+    }
+
+    /**
      * Converts a YCbCr JPEG image to grayscale losslessly by dropping its chroma, under the
      * {@link JpegTransformOptions#defaults()}.
      *
@@ -285,6 +407,20 @@ public final class JpegTransforms {
     }
 
     /**
+     * Converts a YCbCr JPEG image in memory to grayscale losslessly, as {@link #grayscale(MediaSource)} does.
+     *
+     * @param source the JPEG file
+     * @return the grayscale JPEG file
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source is not YCbCr or gray, or uses an unsupported
+     * coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] grayscale(MemoryMediaSource source) throws MediaException {
+        return transform(source, JpegTransformOptions.builder().grayscale(true).build());
+    }
+
+    /**
      * Transcodes a JPEG image to progressive coding, losslessly, under the
      * {@link JpegTransformOptions#defaults()}.
      *
@@ -297,6 +433,20 @@ public final class JpegTransforms {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] progressive(MediaSource source) throws IOException, MediaException, InterruptedException {
+        return transform(source, JpegTransformOptions.builder().progressive(true).build());
+    }
+
+    /**
+     * Transcodes a JPEG image in memory to progressive coding, losslessly, as {@link #progressive(MediaSource)}
+     * does.
+     *
+     * @param source the JPEG file
+     * @return the progressive JPEG file
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source uses an unsupported coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] progressive(MemoryMediaSource source) throws MediaException {
         return transform(source, JpegTransformOptions.builder().progressive(true).build());
     }
 
@@ -318,6 +468,20 @@ public final class JpegTransforms {
     }
 
     /**
+     * Transcodes a JPEG image in memory to sequential coding with optimized Huffman tables, losslessly, as
+     * {@link #sequential(MediaSource)} does.
+     *
+     * @param source the JPEG file
+     * @return the sequential JPEG file
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source uses an unsupported coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] sequential(MemoryMediaSource source) throws MediaException {
+        return transform(source, JpegTransformOptions.defaults());
+    }
+
+    /**
      * Rotates or flips a JPEG image losslessly so that it displays upright without its EXIF
      * orientation, then records the normal orientation, under the
      * {@link JpegTransformOptions#defaults()}.
@@ -334,6 +498,20 @@ public final class JpegTransforms {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static byte[] autoOrient(MediaSource source) throws IOException, MediaException, InterruptedException {
+        return autoOrient(source, JpegTransformOptions.defaults());
+    }
+
+    /**
+     * Rotates or flips a JPEG image in memory losslessly so that it displays upright without its EXIF
+     * orientation, as {@link #autoOrient(MediaSource)} does.
+     *
+     * @param source the JPEG file
+     * @return the upright JPEG file
+     * @throws MediaException.Malformed if the source is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source uses an unsupported coding feature
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] autoOrient(MemoryMediaSource source) throws MediaException {
         return autoOrient(source, JpegTransformOptions.defaults());
     }
 
@@ -366,6 +544,30 @@ public final class JpegTransforms {
         try (var _ = ParallelBands.operation()) {
             return JpegTranscoder.autoOrient(
                     SourceBytes.readAll(source, options.limits(), true), options);
+        }
+    }
+
+    /**
+     * Rotates or flips a JPEG image in memory losslessly so that it displays upright without its EXIF
+     * orientation, as {@link #autoOrient(MediaSource, JpegTransformOptions)} does.
+     *
+     * @param source the JPEG file
+     * @param options the other settings of the transformation
+     * @return the upright JPEG file
+     * @throws IllegalArgumentException if the crop region neither fits the upright image nor extends
+     * it as {@link JpegTransformOptions#crop()} allows (which no image that needs a transform
+     * allows), the wipe region or the dropped image does not fit it, or the options wipe or drop into
+     * an image that is not upright
+     * @throws MediaException.Malformed if the source or the dropped image is not a valid JPEG stream
+     * @throws MediaException.Unsupported if the source or the dropped image uses an unsupported coding
+     * feature, or the transformation is impossible for it
+     * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     */
+    public static byte[] autoOrient(MemoryMediaSource source, JpegTransformOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return JpegTranscoder.autoOrient(SourceBytes.readAll(source, options.limits()), options);
         }
     }
 }

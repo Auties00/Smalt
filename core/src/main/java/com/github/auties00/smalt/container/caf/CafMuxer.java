@@ -328,9 +328,10 @@ public final class CafMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the packet belongs to another track or does not hold whole PCM frames
+     * @throws IllegalArgumentException if the packet belongs to another track
      * @throws IllegalStateException if no track was declared or the muxer is finished
      * @throws IOException {@inheritDoc}
+     * @throws MediaException.Malformed if the packet does not hold whole PCM frames
      * @throws MediaException.Unsupported if the packet changes the codec configuration
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
@@ -353,8 +354,8 @@ public final class CafMuxer implements Muxer {
         long frames;
         if (packetBytes > 0) {
             if (data.length % packetBytes != 0) {
-                throw new IllegalArgumentException("a packet of " + data.length + " bytes does not hold whole frames of "
-                        + packetBytes + " bytes");
+                throw new MediaException.Malformed("a packet of " + data.length + " bytes does not hold whole frames"
+                        + " of " + packetBytes + " bytes");
             }
             frames = (long) data.length / packetBytes * packetFrames;
         } else {

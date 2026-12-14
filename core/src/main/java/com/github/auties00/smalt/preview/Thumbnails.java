@@ -17,6 +17,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
 import com.github.auties00.smalt.internal.color.YcgcoR;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.internal.resize.SizePlan;
@@ -155,6 +156,42 @@ public final class Thumbnails {
         try (var reader = VideoReader.open(source, VideoDecoderOptions.builder().limits(options.limits()).build())) {
             return video(reader, micros, reader.durationMicros(), source, options);
         }
+    }
+
+    /**
+     * Takes the picture a video or image in memory displays at a time, with {@link ThumbnailOptions#defaults()}.
+     *
+     * @param data the video or image; not copied, and not modified
+     * @param micros the presentation time in microseconds; a negative time means the start
+     * @return the thumbnail
+     * @throws MediaException.Malformed if the input is corrupt, ends early or holds no frame
+     * @throws MediaException.Unsupported if the input is neither a video nor an image, or its codec is not decodable,
+     * or the input is an HLS playlist or a DASH manifest
+     * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @see #at(MediaSource, long)
+     */
+    public static Thumbnail at(byte[] data, long micros) throws MediaException {
+        return at(data, micros, ThumbnailOptions.defaults());
+    }
+
+    /**
+     * Takes the picture a video or image in memory displays at a time, as
+     * {@link #at(MediaSource, long, ThumbnailOptions)} does.
+     *
+     * @param data the video or image; not copied, and not modified
+     * @param micros the presentation time in microseconds; a negative time means the start
+     * @param options the box, filter, orientation and frame choice
+     * @return the thumbnail
+     * @throws MediaException.Malformed if the input is corrupt, ends early or holds no frame
+     * @throws MediaException.Unsupported if the input is neither a video nor an image, or its codec is not decodable,
+     * or the input is an HLS playlist or a DASH manifest
+     * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     */
+    public static Thumbnail at(byte[] data, long micros, ThumbnailOptions options) throws MediaException {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(options, "options");
+        InMemory.requireSelfContained(data, "a thumbnail");
+        return InMemory.run(() -> at(MediaSource.of(data), micros, options));
     }
 
     /**
@@ -326,6 +363,47 @@ public final class Thumbnails {
             }
         }
         return result;
+    }
+
+    /**
+     * Takes pictures spread evenly over a video or animation in memory, with {@link ThumbnailOptions#defaults()}.
+     *
+     * @param data the video or image; not copied, and not modified
+     * @param count the number of thumbnails, positive
+     * @return the thumbnails in time order
+     * @throws IllegalArgumentException if {@code count} is not positive
+     * @throws MediaException.Malformed if the input is corrupt, ends early or holds no frame
+     * @throws MediaException.Unsupported if the input is neither a video nor an image, or its codec is not decodable,
+     * or the input is an HLS playlist or a DASH manifest
+     * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @see #evenly(MediaSource, int)
+     */
+    public static List<Thumbnail> evenly(byte[] data, int count) throws MediaException {
+        return evenly(data, count, ThumbnailOptions.defaults());
+    }
+
+    /**
+     * Takes pictures spread evenly over a video or animation in memory, as
+     * {@link #evenly(MediaSource, int, ThumbnailOptions)} does.
+     *
+     * @param data the video or image; not copied, and not modified
+     * @param count the number of thumbnails, positive
+     * @param options the box, filter, orientation and frame choice
+     * @return the thumbnails in time order
+     * @throws IllegalArgumentException if {@code count} is not positive
+     * @throws MediaException.Malformed if the input is corrupt, ends early or holds no frame
+     * @throws MediaException.Unsupported if the input is neither a video nor an image, or its codec is not decodable,
+     * or the input is an HLS playlist or a DASH manifest
+     * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     */
+    public static List<Thumbnail> evenly(byte[] data, int count, ThumbnailOptions options) throws MediaException {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(options, "options");
+        if (count <= 0) {
+            throw new IllegalArgumentException("thumbnail count must be positive: " + count);
+        }
+        InMemory.requireSelfContained(data, "a thumbnail");
+        return InMemory.run(() -> evenly(MediaSource.of(data), count, options));
     }
 
     /**

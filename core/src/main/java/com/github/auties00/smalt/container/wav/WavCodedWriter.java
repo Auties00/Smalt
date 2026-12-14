@@ -117,8 +117,10 @@ final class WavCodedWriter {
      * @param track the track, of a codec {@link #supports(Codec)} accepts, with its sampling rate and layout
      * @throws IllegalArgumentException if the track lacks the configuration its codec needs, or its rate or channel
      * count does not fit the codec
+     * @throws MediaException.Malformed if the configuration is corrupt
+     * @throws MediaException.Unsupported if the configuration is of an AAC object type WAV does not carry
      */
-    WavCodedWriter(AudioTrack track) throws MediaException.Malformed {
+    WavCodedWriter(AudioTrack track) throws MediaException.Malformed, MediaException.Unsupported {
         this.codec = track.codec();
         var layout = track.layout().orElseThrow();
         var channels = layout.channels();
@@ -139,12 +141,13 @@ final class WavCodedWriter {
                 }
                 var aac = AudioConfigs.parseAac(config);
                 if (!AacRawBlocks.supports(aac.objectType())) {
-                    throw new IllegalArgumentException("WAV carries AAC Main, LC, SSR and LTP, alone or under SBR and"
-                            + " PS, in ADTS frames or raw data blocks, not object type " + aac.objectType());
+                    throw new MediaException.Unsupported.Feature("WAV AAC", "WAV carries AAC Main, LC, SSR and LTP,"
+                            + " alone or under SBR and PS, in ADTS frames or raw data blocks, not object type "
+                            + aac.objectType());
                 }
                 try {
                     adts = AdtsHeader.fromAudioSpecificConfig(config);
-                } catch (IllegalArgumentException exception) {
+                } catch (MediaException.Unsupported exception) {
                     // HEAACWAVEINFO: raw payload, no profile and level indication, AudioSpecificConfig follows; the
                     // format describes the core stream, without SBR or PS
                     sampleRate = aac.sampleRate();
@@ -240,26 +243,27 @@ final class WavCodedWriter {
      *
      * @param packet the packet to store, of the track
      * @return the stored size, in bytes
-     * @throws IllegalArgumentException if the packet does not start with a frame of the codec, or is not a whole number
-     * of frames where the codec's frames carry their own size
+     * @throws MediaException.Malformed if the packet does not start with a frame of the codec, or is not a whole
+     * number of frames where the codec's frames carry their own size
+     * @throws MediaException.CapacityExceeded if an AAC packet does not fit an ADTS frame
      */
-    int prepare(Packet packet) {
+    int prepare(Packet packet) throws MediaException.Malformed, MediaException.CapacityExceeded {
         var data = packet.data();
         var size = data.length;
         return switch (codec) {
             case MP3 -> {
                 if (size < MpegAudioHeader.SIZE || !MpegAudioHeader.isValid(MpegAudioHeader.read(data, 0))) {
-                    throw new IllegalArgumentException("the packet does not start with an MPEG audio frame header");
+                    throw new MediaException.Malformed("the packet does not start with an MPEG audio frame header");
                 }
                 var layer = MpegAudioHeader.layer(MpegAudioHeader.read(data, 0));
                 if (layer != 3) {
-                    throw new IllegalArgumentException("a Layer " + layer + " frame in an MP3 track");
+                    throw new MediaException.Malformed("a Layer " + layer + " frame in an MP3 track");
                 }
                 yield size;
             }
             case AC3, EAC3 -> {
                 if (Ac3Configs.frameLength(data, 0, size) <= 0) {
-                    throw new IllegalArgumentException("the packet does not start with an AC-3 or E-AC-3 sync frame");
+                    throw new MediaException.Malformed("the packet does not start with an AC-3 or E-AC-3 sync frame");
                 }
                 yield size;
             }
@@ -269,7 +273,7 @@ final class WavCodedWriter {
             }
             case FLAC -> {
                 if (AudioConfigs.flacFrameSamples(data) == 0) {
-                    throw new IllegalArgumentException("the packet does not start with a FLAC frame header");
+                    throw new MediaException.Malformed("the packet does not start with a FLAC frame header");
                 }
                 yield size;
             }
@@ -279,7 +283,7 @@ final class WavCodedWriter {
                     yield size;
                 }
                 if (size + AdtsHeader.SIZE > AdtsHeader.MAX_FRAME_LENGTH) {
-                    throw new IllegalArgumentException("an AAC packet of " + size + " bytes does not fit an ADTS frame");
+                    throw new MediaException.CapacityExceeded("an AAC packet of " + size + " bytes does not fit an ADTS frame");
                 }
                 yield size + AdtsHeader.SIZE;
             }
@@ -415,19 +419,32 @@ final class WavCodedWriter {
      *
      * @param data the packet
      * @return the frame count
-     * @throws IllegalArgumentException if the packet is not a whole number of frame-blocks
+     * @throws MediaException.Malformed if the packet is not a whole number of frame-blocks
      */
-    private int amrFrames(byte[] data) {
-        var wideband = codec == Codec.AMR_WB;
+    private int amrFrames(byte[] data) throws MediaException.Malformed {
         var frames = 0;
         var offset = 0;
         while (offset < data.length) {
-            offset += 1 + AmrConfigs.payloadSize(wideband, (data[offset] >> 3) & 0x0F);
+            offset += 1 + AmrConfigs.payloadSize(codec == Codec.AMR_WB, (data[offset] >> 3) & 0x0F);
             frames++;
         }
         if (frames == 0 || offset != data.length || frames % amrChannels != 0) {
-            throw new IllegalArgumentException("an AMR packet must hold whole frame-blocks of " + amrChannels
+            throw new MediaException.Malformed("an AMR packet must hold whole frame-blocks of " + amrChannels
                     + " frames");
+        }
+        return frames;
+    }
+
+    /**
+     * Counts the frames of an AMR packet that {@link #amrFrames(byte[])} accepted.
+     *
+     * @param data the packet
+     * @return the frame count
+     */
+    private int countedAmrFrames(byte[] data) {
+        var frames = 0;
+        for (var offset = 0; offset < data.length; frames++) {
+            offset += 1 + AmrConfigs.payloadSize(codec == Codec.AMR_WB, (data[offset] >> 3) & 0x0F);
         }
         return frames;
     }
@@ -438,16 +455,16 @@ final class WavCodedWriter {
      *
      * @param packet the packet in the standard framing
      * @return the converted length
-     * @throws IllegalArgumentException if the packet breaks the framing rules
+     * @throws MediaException.Malformed if the packet breaks the framing rules
      */
-    private int selfDelimit(byte[] packet) {
+    private int selfDelimit(byte[] packet) throws MediaException.Malformed {
         var size = packet.length;
         if (size == 0) {
-            throw new IllegalArgumentException("an empty Opus packet");
+            throw new MediaException.Malformed("an empty Opus packet");
         }
         var samples = AudioConfigs.opusPacketSamples(packet);
         if (samples == 0) {
-            throw new IllegalArgumentException("an Opus packet of zero frames or longer than 120 ms");
+            throw new MediaException.Malformed("an Opus packet of zero frames or longer than 120 ms");
         }
         int insertAt;
         long length;
@@ -458,7 +475,7 @@ final class WavCodedWriter {
             }
             case 1 -> {
                 if (((size - 1) & 1) != 0) {
-                    throw new IllegalArgumentException("a code 1 Opus packet of an odd payload size");
+                    throw new MediaException.Malformed("a code 1 Opus packet of an odd payload size");
                 }
                 insertAt = 1;
                 length = (size - 1) / 2;
@@ -471,7 +488,7 @@ final class WavCodedWriter {
             }
             default -> {
                 if (size < 2) {
-                    throw new IllegalArgumentException("a code 3 Opus packet without its frame count");
+                    throw new MediaException.Malformed("a code 3 Opus packet without its frame count");
                 }
                 var count = packet[1] & 0xFF;
                 var frames = count & 0x3F;
@@ -481,7 +498,7 @@ final class WavCodedWriter {
                     int value;
                     do {
                         if (position >= size) {
-                            throw new IllegalArgumentException("a truncated Opus padding length");
+                            throw new MediaException.Malformed("a truncated Opus padding length");
                         }
                         value = packet[position++] & 0xFF;
                         padding += value == 255 ? 254 : value;
@@ -490,7 +507,7 @@ final class WavCodedWriter {
                 if ((count & 0x80) == 0) {
                     var body = size - position - padding;
                     if (body < 0 || body % frames != 0) {
-                        throw new IllegalArgumentException("a constant-bitrate Opus packet of unequal frames");
+                        throw new MediaException.Malformed("a constant-bitrate Opus packet of unequal frames");
                     }
                     insertAt = position;
                     length = body / frames;
@@ -508,7 +525,7 @@ final class WavCodedWriter {
             }
         }
         if (length < 0) {
-            throw new IllegalArgumentException("an Opus packet shorter than its frame lengths");
+            throw new MediaException.Malformed("an Opus packet shorter than its frame lengths");
         }
         checkOpusFrame(length);
         var field = length < 252 ? 1 : 2;
@@ -534,18 +551,18 @@ final class WavCodedWriter {
      * @param packet the packet as the track carries it
      * @param offset the index of the field
      * @return the length in the low 16 bits and the field size above them
-     * @throws IllegalArgumentException if the field is cut short
+     * @throws MediaException.Malformed if the field is cut short
      */
-    private static int opusLength(byte[] packet, int offset) {
+    private static int opusLength(byte[] packet, int offset) throws MediaException.Malformed {
         if (offset >= packet.length) {
-            throw new IllegalArgumentException("a truncated Opus frame length");
+            throw new MediaException.Malformed("a truncated Opus frame length");
         }
         var first = packet[offset] & 0xFF;
         if (first < 252) {
             return 1 << 16 | first;
         }
         if (offset + 1 >= packet.length) {
-            throw new IllegalArgumentException("a truncated Opus frame length");
+            throw new MediaException.Malformed("a truncated Opus frame length");
         }
         return 2 << 16 | (first + 4 * (packet[offset + 1] & 0xFF));
     }
@@ -554,11 +571,11 @@ final class WavCodedWriter {
      * Checks an Opus frame length against RFC 6716 rule R2.
      *
      * @param length the frame length
-     * @throws IllegalArgumentException if the frame is longer than 1275 bytes
+     * @throws MediaException.Malformed if the frame is longer than 1275 bytes
      */
-    private static void checkOpusFrame(long length) {
+    private static void checkOpusFrame(long length) throws MediaException.Malformed {
         if (length > MAX_OPUS_FRAME) {
-            throw new IllegalArgumentException("an Opus frame of " + length + " bytes");
+            throw new MediaException.Malformed("an Opus frame of " + length + " bytes");
         }
     }
 
@@ -653,7 +670,8 @@ final class WavCodedWriter {
             switch (codec) {
                 case MP3 -> addMpeg(data);
                 case AC3, EAC3 -> samples += ac3Samples(data);
-                case AMR_NB, AMR_WB -> samples += (long) amrFrames(data) / amrChannels * (codec == Codec.AMR_WB ? 320 : 160);
+                case AMR_NB, AMR_WB ->
+                        samples += (long) countedAmrFrames(data) / amrChannels * (codec == Codec.AMR_WB ? 320 : 160);
                 case FLAC -> samples += AudioConfigs.flacFrameSamples(data);
                 case OPUS -> samples += AudioConfigs.opusPacketSamples(data);
                 case AAC -> samples += aacFrameLength;

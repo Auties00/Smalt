@@ -373,7 +373,7 @@ class OggFlacMuxerTest {
             assertTrue(noRate.getMessage().contains("sample rate"), noRate.getMessage());
             muxer.addTrack(source.track());
             assertThrows(MediaException.Malformed.class, () -> muxer.updateCodecConfig(source.track().id(), badLength));
-            assertThrows(IllegalArgumentException.class,
+            assertThrows(MediaException.Malformed.class,
                     () -> muxer.writePacket(new Packet(source.track().id(), new byte[]{1, 2, 3, 4, 5, 6}, 0, 0, 1, true)));
             var otherChannels = source.config().clone();
             otherChannels[20] ^= 0x02;

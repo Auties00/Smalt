@@ -793,18 +793,19 @@ public final class HeicFiles {
      * Decodes the gain map of the primary image of a HEIC file: the gain map of its tone map item, or else its
      * Apple gain map auxiliary image converted to the ISO 21496-1 model.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param options the limits and the bit depth choice
      * @return the gain map, or empty when the file shows a sequence or has none
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        var input = Input.of(source);
+    public static <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
+            ImageDecoderOptions options) throws X, MediaException, Y {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
-        var foreign = foreign(input, file, limits);
+        var foreign = foreign(source, file, limits);
         if (foreign != null) {
             return foreign.decodeGainMap(source, options);
         }
@@ -812,9 +813,9 @@ public final class HeicFiles {
             return Optional.empty();
         }
         var primary = file.primaryItem();
-        var toneMap = HeifToneMaps.find(input, file, primary, limits, false);
+        var toneMap = HeifToneMaps.find(source, file, primary, limits, false);
         if (toneMap != null) {
-            var still = StillDecoder.decode(input, file, toneMap.gainMap(), limits, options.highBitDepth());
+            var still = StillDecoder.decode(source, file, toneMap.gainMap(), limits, options.highBitDepth());
             return Optional.of(new GainMap(toneMap.metadata(), unchanneled(still.picture(), options.highBitDepth()),
                     toneMap.alternateProfile(),
                     toneMap.alternateLightLevel()));
@@ -825,11 +826,11 @@ public final class HeicFiles {
                 continue;
             }
             var xmp = new ArrayList<XmpPacket>();
-            xmp.add(packet(file.xmpOf(input, item, limits), limits));
-            xmp.add(packet(file.xmpOf(input, primary, limits), limits));
-            var still = StillDecoder.decode(input, file, item, limits, options.highBitDepth());
+            xmp.add(packet(file.xmpOf(source, item, limits), limits));
+            xmp.add(packet(file.xmpOf(source, primary, limits), limits));
+            var still = StillDecoder.decode(source, file, item, limits, options.highBitDepth());
             return AppleGainMaps.convert(unchanneled(still.picture(), options.highBitDepth()),
-                    exif(input, file, primary, limits), xmp);
+                    exif(source, file, primary, limits), xmp);
         }
         return Optional.empty();
     }
@@ -851,50 +852,51 @@ public final class HeicFiles {
     /**
      * Lists the auxiliary images of the primary image of a HEIC file, those this decoder reconstructs.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param limits the bounds
      * @return the images, empty for a file that shows a sequence
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
-            throws IOException, MediaException, InterruptedException {
-        var input = Input.of(source);
+    public static <X extends Exception, Y extends Exception> List<AuxiliaryImage> auxiliaryImages(
+            Input<X, Y, ?> source, MediaLimits limits) throws X, MediaException, Y {
         var file = HeifFile.parse(source, limits, false);
-        var foreign = foreign(input, file, limits);
+        var foreign = foreign(source, file, limits);
         if (foreign != null) {
             return foreign.auxiliaryImages(source, limits);
         }
-        return listed(input, file, limits).stream().map(Listed::description).toList();
+        return listed(source, file, limits).stream().map(Listed::description).toList();
     }
 
     /**
      * Decodes an auxiliary image of the primary image of a HEIC file.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
-     * @param index the index of the image in the list of {@link #auxiliaryImages(MediaSource, MediaLimits)}
+     * @param index the index of the image in the list of {@link #auxiliaryImages(Input, MediaLimits)}
      * @param options the limits and the bit depth choice
      * @return the image, with the orientation of its own transformative properties and the color of its own
      * {@code colr} property, or {@code null} when the file lists no image of that index
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws X if reading the input fails
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        var input = Input.of(source);
+    public static <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source,
+            int index, ImageDecoderOptions options) throws X, MediaException, Y {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
-        var foreign = foreign(input, file, limits);
+        var foreign = foreign(source, file, limits);
         if (foreign != null) {
-            return index >= 0 && index < foreign.auxiliaryImages(source, limits).size()
-                    ? foreign.decodeAuxiliaryImage(source, index, options) : null;
+            return foreign.decodeAuxiliaryImage(source, index, options);
         }
-        var listed = listed(input, file, limits);
+        var listed = listed(source, file, limits);
         if (index < 0 || index >= listed.size()) {
             return null;
         }
         var item = listed.get(index).item();
-        var still = StillDecoder.decode(input, file, item, limits, options.highBitDepth());
+        var still = StillDecoder.decode(source, file, item, limits, options.highBitDepth());
         var picture = still.picture();
         var icc = item.property(HeifProperty.ColorIcc.class);
         var profile = icc == null ? null : icc.profile();

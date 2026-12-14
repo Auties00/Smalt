@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.io;
 
+import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.EOFException;
@@ -21,6 +23,21 @@ public final class InMemory {
      */
     private InMemory() {
         throw new AssertionError();
+    }
+
+    /**
+     * Refuses an input whose demuxer reads files of its own, which an entry point over memory cannot give it.
+     *
+     * @param data the input
+     * @param operation what the entry point does, for the message
+     * @throws MediaException.Unsupported if the input is an HLS playlist or a DASH manifest
+     */
+    public static void requireSelfContained(byte[] data, String operation) throws MediaException.Unsupported {
+        var format = Containers.detect(data).orElse(null);
+        if (format == ContainerFormat.HLS || format == ContainerFormat.DASH) {
+            throw new MediaException.Unsupported.Feature(format.shortName(), "an " + format + " presentation is many"
+                    + " files, which " + operation + " of memory does not read: pass its source instead");
+        }
     }
 
     /**

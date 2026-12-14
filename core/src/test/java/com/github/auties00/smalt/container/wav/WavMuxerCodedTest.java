@@ -322,7 +322,7 @@ class WavMuxerCodedTest {
             // AAC LD (object type 23, 48 kHz stereo) has error resilient blocks, which neither ADTS nor the raw
             // payload of WAVE_FORMAT_MPEG_HEAAC delimits
             var ld = track.toBuilder().codecConfig(new byte[]{(byte) 0xB9, (byte) 0x90}).build();
-            assertThrows(IllegalArgumentException.class, () -> new WavMuxer(MediaSink.memory()).addTrack(ld));
+            assertThrows(MediaException.Unsupported.class, () -> new WavMuxer(MediaSink.memory()).addTrack(ld));
         }
 
         @Test
@@ -483,7 +483,7 @@ class WavMuxerCodedTest {
             for (var packet : bad) {
                 try (var muxer = new WavMuxer(MediaSink.memory())) {
                     muxer.addTrack(track);
-                    assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(0, packet, 0, 0, 960, true)),
+                    assertThrows(MediaException.Malformed.class, () -> muxer.writePacket(new Packet(0, packet, 0, 0, 960, true)),
                             HexFormat.of().formatHex(packet));
                 }
             }
@@ -582,7 +582,7 @@ class WavMuxerCodedTest {
             for (var entry : cases) {
                 try (var muxer = new WavMuxer(MediaSink.memory())) {
                     muxer.addTrack(entry.getKey());
-                    assertThrows(IllegalArgumentException.class,
+                    assertThrows(MediaException.Malformed.class,
                             () -> muxer.writePacket(new Packet(0, entry.getValue(), 0, 0, 1, true)),
                             entry.getKey().codec().displayName());
                 }

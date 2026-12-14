@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AmrConfigs;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.codec.CodecConfigs;
@@ -489,7 +490,8 @@ final class MuxTrack {
      * @throws IllegalArgumentException if the decoding timestamps decrease or the timestamps are
      * missing when the track needs them
      */
-    void addSample(int size, long packetPts, long packetDts, long packetDuration, boolean keyframe, byte[] data) {
+    void addSample(int size, long packetPts, long packetDts, long packetDuration, boolean keyframe, byte[] data)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         addSample(size, packetPts, packetDts, packetDuration, keyframe, data, 0);
     }
 
@@ -526,8 +528,11 @@ final class MuxTrack {
      * @param offset the index of the first sample byte in {@code data}
      * @throws IllegalArgumentException if the decoding timestamps decrease or the timestamps are
      * missing when the track needs them
+     * @throws MediaException.Malformed if a PCM sample does not hold a whole positive number of frames
+     * @throws MediaException.CapacityExceeded if a PCM track exceeds {@code 2^32 - 1} frames
      */
-    void addSample(int size, long packetPts, long packetDts, long packetDuration, boolean keyframe, byte[] data, int offset) {
+    void addSample(int size, long packetPts, long packetDts, long packetDuration, boolean keyframe, byte[] data,
+                   int offset) throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (pcmFrameBytes > 0) {
             addPcm(size, packetPts, packetDts, data, offset);
             return;
@@ -581,17 +586,19 @@ final class MuxTrack {
      * {@link Packet#NO_TIMESTAMP}
      * @param data the array holding the packet, or {@code null} when only the layout is planned
      * @param offset the index of the first packet byte in {@code data}
-     * @throws IllegalArgumentException if the packet does not hold a whole positive number of
-     * frames, or the track exceeds {@code 2^32 - 1} frames, the most a sample size table counts
+     * @throws MediaException.Malformed if the packet does not hold a whole positive number of frames
+     * @throws MediaException.CapacityExceeded if the track exceeds {@code 2^32 - 1} frames, the most a sample size
+     * table counts
      */
-    private void addPcm(int size, long packetPts, long packetDts, byte[] data, int offset) {
+    private void addPcm(int size, long packetPts, long packetDts, byte[] data, int offset)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (size <= 0 || size % pcmFrameBytes != 0) {
-            throw new IllegalArgumentException("a packet of PCM track " + track.id() + " holds " + size
+            throw new MediaException.Malformed("a packet of PCM track " + track.id() + " holds " + size
                     + " bytes, not a whole number of " + pcmFrameBytes + "-byte frames");
         }
         var frames = size / pcmFrameBytes;
         if (pcmFrames + frames > 0xFFFFFFFFL) {
-            throw new IllegalArgumentException("PCM track " + track.id() + " exceeds 2^32 - 1 frames");
+            throw new MediaException.CapacityExceeded("PCM track " + track.id() + " exceeds 2^32 - 1 frames");
         }
         long time;
         if (count == 0) {

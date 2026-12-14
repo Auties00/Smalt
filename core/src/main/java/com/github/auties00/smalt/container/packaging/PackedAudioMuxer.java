@@ -174,11 +174,13 @@ final class PackedAudioMuxer implements Muxer {
      * {@inheritDoc}
      *
      * @throws IllegalArgumentException if the track is not AAC, MP3, AC-3 or E-AC-3 audio, is MP3 under a
-     * {@code SAMPLE-AES} key, or is AAC whose configuration an ADTS header cannot express
+     * {@code SAMPLE-AES} key, or is AAC without its configuration
      * @throws IllegalStateException if a track was already declared
+     * @throws MediaException.Malformed if the configuration of an AAC track is truncated
+     * @throws MediaException.Unsupported if the configuration of an AAC track cannot be expressed in an ADTS header
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (this.track != null) {
             throw new IllegalStateException("a packed audio stream carries one track");
@@ -238,14 +240,17 @@ final class PackedAudioMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the packet belongs to another track, has no timestamp, or is an AAC frame
-     * too large for an ADTS frame or changing to a configuration ADTS cannot express
+     * @throws IllegalArgumentException if the packet belongs to another track or has no timestamp
      * @throws IllegalStateException if no track was declared or the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if an AAC packet changes to a truncated configuration
+     * @throws MediaException.Unsupported if an AAC packet changes to a configuration ADTS cannot express
+     * @throws MediaException.CapacityExceeded if an AAC frame is too large for an ADTS frame
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void writePacket(Packet packet) throws IOException, MediaException.Unsupported, InterruptedException {
+    public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -289,7 +294,8 @@ final class PackedAudioMuxer implements Muxer {
      * @param packet the packet of the track
      * @return the frame
      */
-    private byte[] frame(Packet packet) throws MediaException.Unsupported.Feature {
+    private byte[] frame(Packet packet) throws MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         if (adts == null) {
             return packet.data().clone();
         }
@@ -300,7 +306,7 @@ final class PackedAudioMuxer implements Muxer {
         }
         var length = AdtsHeader.SIZE + packet.size();
         if (length > AdtsHeader.MAX_FRAME_LENGTH) {
-            throw new IllegalArgumentException("an AAC frame of " + packet.size()
+            throw new MediaException.CapacityExceeded("an AAC frame of " + packet.size()
                     + " bytes does not fit an ADTS frame");
         }
         var frame = new byte[length];

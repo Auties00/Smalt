@@ -698,14 +698,15 @@ public final class FragmentedMp4Muxer implements Muxer {
      * presentation-timed throughout.
      *
      * @throws IllegalArgumentException if the track was not declared, its decoding timestamps
-     * decrease, a timestamp overflows the media timescale, the packet of a PCM track does not
-     * hold a whole number of frames, the packet of a TTML track starts before zero or before
+     * decrease, a timestamp overflows the media timescale, the packet of a TTML track starts before zero or before
      * the previous one ends, or the packet is the first one and the {@code timecode} tag is not a
      * valid address at the nominal rate of the first video track, or there is no video track with a
      * frame rate and the address is not a drop-frame one
      * @throws IOException if writing the sink fails
-     * @throws MediaException.Malformed if, under {@link FragmentedMp4MuxerOptions#encryption()},
-     * a NAL unit length of an H.264 or HEVC packet runs past the packet
+     * @throws MediaException.Malformed if the packet of a PCM track does not hold a whole positive number of
+     * frames, the encryption the packet carries names another scheme than the track's or has subsamples that do
+     * not cover it, or, under {@link FragmentedMp4MuxerOptions#encryption()}, a NAL unit length of an H.264 or HEVC
+     * packet runs past the packet
      * @throws MediaException.Unsupported if the packet changes the codec configuration, which the
      * initialization segment fixes, or, under {@link FragmentedMp4MuxerOptions#encryption()}, the
      * packet needs more subsamples than the 255 bytes of its auxiliary information describe (more
@@ -2247,8 +2248,9 @@ public final class FragmentedMp4Muxer implements Muxer {
          * @param packet the packet of the track
          * @return the sample
          * @throws IllegalArgumentException if the decoding timestamps decrease or overflow
+         * @throws MediaException.Malformed if a packet of a PCM track does not hold whole frames
          */
-        Sample toSample(Packet packet) {
+        Sample toSample(Packet packet) throws MediaException.Malformed {
             var pcm = media.pcmFrameBytes > 0;
             if (!seen) {
                 ptsOnly = !pcm && packet.dts() == Packet.NO_TIMESTAMP && packet.pts() != Packet.NO_TIMESTAMP;
@@ -2256,7 +2258,7 @@ public final class FragmentedMp4Muxer implements Muxer {
             long declared;
             if (pcm) {
                 if (packet.size() == 0 || packet.size() % media.pcmFrameBytes != 0) {
-                    throw new IllegalArgumentException("a packet of PCM track " + media.track.id() + " holds "
+                    throw new MediaException.Malformed("a packet of PCM track " + media.track.id() + " holds "
                             + packet.size() + " bytes, not a whole number of " + media.pcmFrameBytes + "-byte frames");
                 }
                 declared = packet.size() / media.pcmFrameBytes;

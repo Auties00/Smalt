@@ -251,8 +251,10 @@ public final class RawMuxer implements Muxer {
      * {@inheritDoc}
      *
      * @throws IllegalArgumentException if the codec has no raw form, the configuration a FLAC track needs is
-     * missing or invalid, or an AMR track has more than 15 channels
+     * missing, or an AMR track has more than 15 channels
      * @throws IllegalStateException if a track was already declared or the muxer is finished
+     * @throws MediaException.Malformed if the configuration of a FLAC track does not start with a well-formed
+     * {@code STREAMINFO} block, or a metadata block runs past its end
      */
     @Override
     public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
@@ -544,10 +546,11 @@ public final class RawMuxer implements Muxer {
      * header has the same length as the one written; other codecs have no configuration in their
      * raw form.
      *
-     * @throws IllegalArgumentException if the track was not declared, or a FLAC configuration does not start with a
-     * well-formed {@code STREAMINFO} block
+     * @throws IllegalArgumentException if the track was not declared
      * @throws IllegalStateException if the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if a FLAC configuration does not start with a well-formed {@code STREAMINFO}
+     * block, or a metadata block runs past its end
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -656,7 +659,8 @@ public final class RawMuxer implements Muxer {
      *
      * @param config the {@code STREAMINFO} configuration and any following metadata blocks
      * @return the header bytes the output starts with
-     * @throws IllegalArgumentException if the configuration does not start with a well-formed {@code STREAMINFO} block
+     * @throws MediaException.Malformed if the configuration does not start with a well-formed {@code STREAMINFO}
+     * block
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
@@ -672,20 +676,25 @@ public final class RawMuxer implements Muxer {
      *
      * @param config the {@code fLaC} marker followed by the metadata blocks
      * @return the stream header
-     * @throws IllegalArgumentException if the configuration is missing or does not start with a well-formed
-     * {@code STREAMINFO} block
+     * @throws IllegalArgumentException if the configuration is missing
+     * @throws MediaException.Malformed if the configuration does not start with a well-formed {@code STREAMINFO}
+     * block, or a metadata block runs past its end
      */
-    private static byte[] flacHeader(byte[] config) {
-        if (config == null || config.length < 42 || config[0] != 'f' || config[1] != 'L' || config[2] != 'a' || config[3] != 'C'
-                || (config[4] & 0x7F) != 0 || blockLength(config, 4) != 34) {
+    private static byte[] flacHeader(byte[] config) throws MediaException.Malformed {
+        if (config == null) {
             throw new IllegalArgumentException("a FLAC track needs its fLaC marker and STREAMINFO block");
+        }
+        if (config.length < 42 || config[0] != 'f' || config[1] != 'L' || config[2] != 'a' || config[3] != 'C'
+                || (config[4] & 0x7F) != 0 || blockLength(config, 4) != 34) {
+            throw new MediaException.Malformed("a FLAC configuration must start with its fLaC marker and a 34-byte"
+                    + " STREAMINFO block");
         }
         var header = config.clone();
         var offset = 4;
         while (offset + 4 <= header.length) {
             var end = offset + 4 + blockLength(header, offset);
             if (end > header.length) {
-                throw new IllegalArgumentException("truncated FLAC metadata block");
+                throw new MediaException.Malformed("truncated FLAC metadata block");
             }
             if (end + 4 > header.length) {
                 header[offset] |= (byte) 0x80;
@@ -694,7 +703,7 @@ public final class RawMuxer implements Muxer {
             header[offset] &= 0x7F;
             offset = end;
         }
-        throw new IllegalArgumentException("truncated FLAC metadata block");
+        throw new MediaException.Malformed("truncated FLAC metadata block");
     }
 
     /**

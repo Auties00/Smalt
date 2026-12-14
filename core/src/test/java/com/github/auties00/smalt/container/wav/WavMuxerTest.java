@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.PcmPackets;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -126,7 +127,7 @@ class WavMuxerTest {
                     .rf64Policy(WavMuxerOptions.Rf64.NEVER).build(), 3000)) {
                 muxer.addTrack(input.track());
                 muxer.writePacket(input.packets().getFirst());
-                assertThrows(IllegalStateException.class, () -> muxer.writePacket(input.packets().get(1)));
+                assertThrows(MediaException.CapacityExceeded.class, () -> muxer.writePacket(input.packets().get(1)));
             }
         }
     }
@@ -191,7 +192,7 @@ class WavMuxerTest {
         try (var muxer = new WavMuxer(MediaSink.memory())) {
             muxer.addTrack(input.track());
             assertThrows(IllegalStateException.class, () -> muxer.addTrack(input.track()));
-            assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(0, new byte[3], 0, 0, 1, true)));
+            assertThrows(MediaException.Malformed.class, () -> muxer.writePacket(new Packet(0, new byte[3], 0, 0, 1, true)));
             assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(9, new byte[4], 0, 0, 1, true)));
             muxer.finish();
             assertThrows(IllegalStateException.class, muxer::finish);

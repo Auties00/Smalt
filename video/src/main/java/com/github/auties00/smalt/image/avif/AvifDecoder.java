@@ -310,7 +310,48 @@ public final class AvifDecoder {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return auxiliaryGuarded(() -> AvifFiles.decodeGainMap(source, options));
+        return auxiliaryGuarded(() -> AvifFiles.decodeGainMap(Input.of(source), options));
+    }
+
+    /**
+     * Decodes the gain map of the primary image of a AVIF file in memory under the
+     * {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the file
+     * @return the gain map, or empty when the file has none
+     * @throws MediaException.Malformed if the file or the gain map is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the gain map image uses a feature this decoder lacks, or is stored in
+     * another file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
+        return decodeGainMap(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes the gain map of the primary image of a AVIF file in memory, as
+     * {@link #decodeGainMap(MediaSource, ImageDecoderOptions)} does.
+     *
+     * <p>An image stored in another file, which a data reference names, is not read, and the
+     * {@linkplain ImageDecoderOptions#dataReferences() resolver} of the options is never asked.
+     *
+     * @param source the file
+     * @param options the limits and the bit depth choice of the gain map image; the size hint and the color
+     * conversion are ignored
+     * @return the gain map, or empty when the file has none or shows an image sequence
+     * @throws MediaException.Malformed if the file or the gain map is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the gain map image uses a feature this decoder lacks, or is stored in
+     * another file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return AvifFiles.decodeGainMap(Input.of(source), options);
+        }
     }
 
     /**
@@ -349,7 +390,39 @@ public final class AvifDecoder {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
-        return auxiliaryGuarded(() -> List.copyOf(AvifFiles.auxiliaryImages(source, limits)));
+        return auxiliaryGuarded(() -> List.copyOf(AvifFiles.auxiliaryImages(Input.of(source), limits)));
+    }
+
+    /**
+     * Lists the auxiliary images of the primary image of a AVIF file in memory within the
+     * {@linkplain MediaLimits#DEFAULT default limits}.
+     *
+     * @param source the file
+     * @return the images, as {@link #auxiliaryImages(MediaSource, MediaLimits)} describes
+     * @throws MediaException.Malformed if the file structure is invalid or ends early
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException {
+        return auxiliaryImages(source, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Lists the auxiliary images of the primary image of a AVIF file in memory, as
+     * {@link #auxiliaryImages(MediaSource, MediaLimits)} does.
+     *
+     * @param source the file
+     * @param limits the bounds of the structure and the items
+     * @return the images, indexed from 0
+     * @throws MediaException.Malformed if the file structure is invalid or ends early
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source, MediaLimits limits)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(limits, "limits");
+        try (var _ = ParallelBands.operation()) {
+            return List.copyOf(AvifFiles.auxiliaryImages(Input.of(source), limits));
+        }
     }
 
     /**
@@ -393,7 +466,56 @@ public final class AvifDecoder {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        var image = auxiliaryGuarded(() -> AvifFiles.decodeAuxiliaryImage(source, index, options));
+        var image = auxiliaryGuarded(() -> AvifFiles.decodeAuxiliaryImage(Input.of(source), index, options));
+        if (image == null) {
+            throw new IndexOutOfBoundsException("the file lists no auxiliary image " + index);
+        }
+        return image;
+    }
+
+    /**
+     * Decodes an auxiliary image of the primary image of a AVIF file in memory under the
+     * {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the file
+     * @param index the index of the image in the list of {@link #auxiliaryImages(MemoryMediaSource)}
+     * @return the decoded image
+     * @throws IndexOutOfBoundsException if the file lists no image of that index
+     * @throws MediaException.Malformed if the file or the image is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the image uses a feature this decoder lacks, or is stored in another
+     * file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @see #decodeAuxiliaryImage(MemoryMediaSource, int, ImageDecoderOptions)
+     */
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index) throws MediaException {
+        return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes an auxiliary image of the primary image of a AVIF file in memory, as
+     * {@link #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)} does.
+     *
+     * <p>An image stored in another file, which a data reference names, is not read, and the
+     * {@linkplain ImageDecoderOptions#dataReferences() resolver} of the options is never asked.
+     *
+     * @param source the file
+     * @param index the index of the image in the list of {@link #auxiliaryImages(MemoryMediaSource, MediaLimits)}
+     * @param options the limits and the bit depth choice
+     * @return the decoded image
+     * @throws IndexOutOfBoundsException if the file lists no image of that index
+     * @throws MediaException.Malformed if the file or the image is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the image uses a feature this decoder lacks, or is stored in another
+     * file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index,
+                                                    ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        DecodedImage image;
+        try (var _ = ParallelBands.operation()) {
+            image = AvifFiles.decodeAuxiliaryImage(Input.of(source), index, options);
+        }
         if (image == null) {
             throw new IndexOutOfBoundsException("the file lists no auxiliary image " + index);
         }

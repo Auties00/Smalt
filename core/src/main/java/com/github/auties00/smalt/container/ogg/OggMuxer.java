@@ -514,14 +514,15 @@ public final class OggMuxer implements Muxer {
      * Writes one Opus, Vorbis, FLAC or VP8 packet.
      *
      * @param packet the next packet of its track
-     * @throws IllegalArgumentException if the packet's track was not declared or belongs to an ended link, or the
-     * packet is not a valid Opus or Vorbis audio packet, FLAC frame or VP8 frame, or it is a VP8 frame that is not a
-     * key frame and either opens its stream or lies more frames after the last key frame than the granule position
-     * counts
+     * @throws IllegalArgumentException if the packet's track was not declared or belongs to an ended link
      * @throws IllegalStateException if the muxer is finished or no track was declared
      * @throws IOException if writing fails
+     * @throws MediaException.Malformed if the packet is not a valid Opus or Vorbis audio packet, FLAC frame or VP8
+     * frame, or it is a VP8 frame that is not a key frame and opens its stream
      * @throws MediaException.Unsupported if the packet changes the codec configuration, which the
      * headers at the start of the stream fix
+     * @throws MediaException.CapacityExceeded if a VP8 frame lies more frames after the last key frame than the
+     * granule position counts, or the VP8 stream outgrows its frame count
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -541,30 +542,30 @@ public final class OggMuxer implements Muxer {
         if (stream.vp8) {
             var data = packet.data();
             if (data.length < 3) {
-                throw new IllegalArgumentException("invalid VP8 frame of " + data.length + " bytes");
+                throw new MediaException.Malformed("invalid VP8 frame of " + data.length + " bytes");
             }
             if ((data[0] & 0x01) != 0) {
                 if (!stream.keyframeSeen) {
-                    throw new IllegalArgumentException("a VP8 stream must start with a key frame");
+                    throw new MediaException.Malformed("a VP8 stream must start with a key frame");
                 }
                 if (stream.granule - stream.lastKeyframe >= 1L << 27) {
-                    throw new IllegalArgumentException("a VP8 frame " + (stream.granule - stream.lastKeyframe)
+                    throw new MediaException.CapacityExceeded("a VP8 frame " + (stream.granule - stream.lastKeyframe)
                             + " frames after its key frame does not fit the granule position");
                 }
             }
             if (stream.granule >= 0xFFFFFFFFL) {
-                throw new IllegalArgumentException("a VP8 stream holds at most " + 0xFFFFFFFFL + " frames");
+                throw new MediaException.CapacityExceeded("a VP8 stream holds at most " + 0xFFFFFFFFL + " frames");
             }
             samples = (data[0] >> 4) & 1;
         } else if (stream.flacParameters != null) {
             samples = AudioConfigs.flacFrameSamples(packet.data());
             if (samples <= 0) {
-                throw new IllegalArgumentException("invalid FLAC frame of " + packet.size() + " bytes");
+                throw new MediaException.Malformed("invalid FLAC frame of " + packet.size() + " bytes");
             }
         } else if (stream.vorbis != null) {
             var data = packet.data();
             if (data.length == 0 || (data[0] & 1) != 0) {
-                throw new IllegalArgumentException("invalid Vorbis audio packet of " + packet.size() + " bytes");
+                throw new MediaException.Malformed("invalid Vorbis audio packet of " + packet.size() + " bytes");
             }
             samples = stream.vorbis.packetDuration(data);
             if (!stream.audioStarted) {
@@ -574,7 +575,7 @@ public final class OggMuxer implements Muxer {
         } else {
             samples = AudioConfigs.opusPacketSamples(packet.data());
             if (samples <= 0) {
-                throw new IllegalArgumentException("invalid Opus packet of " + packet.size() + " bytes");
+                throw new MediaException.Malformed("invalid Opus packet of " + packet.size() + " bytes");
             }
         }
         start();

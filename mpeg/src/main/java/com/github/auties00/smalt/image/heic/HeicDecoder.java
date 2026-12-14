@@ -345,7 +345,48 @@ public final class HeicDecoder {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return auxiliaryGuarded(() -> HeicFiles.decodeGainMap(source, options));
+        return auxiliaryGuarded(() -> HeicFiles.decodeGainMap(Input.of(source), options));
+    }
+
+    /**
+     * Decodes the gain map of the primary image of a HEIC file in memory under the
+     * {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the file
+     * @return the gain map, or empty when the file has none
+     * @throws MediaException.Malformed if the file or the gain map is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the gain map image uses a feature this decoder lacks, or is stored in
+     * another file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
+        return decodeGainMap(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes the gain map of the primary image of a HEIC file in memory, as
+     * {@link #decodeGainMap(MediaSource, ImageDecoderOptions)} does.
+     *
+     * <p>An image stored in another file, which a data reference names, is not read, and the
+     * {@linkplain ImageDecoderOptions#dataReferences() resolver} of the options is never asked.
+     *
+     * @param source the file
+     * @param options the limits and the bit depth choice of the gain map image; the size hint and the color
+     * conversion are ignored
+     * @return the gain map, or empty when the file has none or shows an image sequence
+     * @throws MediaException.Malformed if the file or the gain map is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the gain map image uses a feature this decoder lacks, or is stored in
+     * another file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.decodeGainMap(Input.of(source), options);
+        }
     }
 
     /**
@@ -384,7 +425,39 @@ public final class HeicDecoder {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
-        return auxiliaryGuarded(() -> List.copyOf(HeicFiles.auxiliaryImages(source, limits)));
+        return auxiliaryGuarded(() -> List.copyOf(HeicFiles.auxiliaryImages(Input.of(source), limits)));
+    }
+
+    /**
+     * Lists the auxiliary images of the primary image of a HEIC file in memory within the
+     * {@linkplain MediaLimits#DEFAULT default limits}.
+     *
+     * @param source the file
+     * @return the images, as {@link #auxiliaryImages(MediaSource, MediaLimits)} describes
+     * @throws MediaException.Malformed if the file structure is invalid or ends early
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException {
+        return auxiliaryImages(source, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Lists the auxiliary images of the primary image of a HEIC file in memory, as
+     * {@link #auxiliaryImages(MediaSource, MediaLimits)} does.
+     *
+     * @param source the file
+     * @param limits the bounds of the structure and the items
+     * @return the images, indexed from 0
+     * @throws MediaException.Malformed if the file structure is invalid or ends early
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source, MediaLimits limits)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(limits, "limits");
+        try (var _ = ParallelBands.operation()) {
+            return List.copyOf(HeicFiles.auxiliaryImages(Input.of(source), limits));
+        }
     }
 
     /**
@@ -428,7 +501,56 @@ public final class HeicDecoder {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        var image = auxiliaryGuarded(() -> HeicFiles.decodeAuxiliaryImage(source, index, options));
+        var image = auxiliaryGuarded(() -> HeicFiles.decodeAuxiliaryImage(Input.of(source), index, options));
+        if (image == null) {
+            throw new IndexOutOfBoundsException("the file lists no auxiliary image " + index);
+        }
+        return image;
+    }
+
+    /**
+     * Decodes an auxiliary image of the primary image of a HEIC file in memory under the
+     * {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the file
+     * @param index the index of the image in the list of {@link #auxiliaryImages(MemoryMediaSource)}
+     * @return the decoded image
+     * @throws IndexOutOfBoundsException if the file lists no image of that index
+     * @throws MediaException.Malformed if the file or the image is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the image uses a feature this decoder lacks, or is stored in another
+     * file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @see #decodeAuxiliaryImage(MemoryMediaSource, int, ImageDecoderOptions)
+     */
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index) throws MediaException {
+        return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes an auxiliary image of the primary image of a HEIC file in memory, as
+     * {@link #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)} does.
+     *
+     * <p>An image stored in another file, which a data reference names, is not read, and the
+     * {@linkplain ImageDecoderOptions#dataReferences() resolver} of the options is never asked.
+     *
+     * @param source the file
+     * @param index the index of the image in the list of {@link #auxiliaryImages(MemoryMediaSource, MediaLimits)}
+     * @param options the limits and the bit depth choice
+     * @return the decoded image
+     * @throws IndexOutOfBoundsException if the file lists no image of that index
+     * @throws MediaException.Malformed if the file or the image is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the image uses a feature this decoder lacks, or is stored in another
+     * file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index,
+                                                    ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        DecodedImage image;
+        try (var _ = ParallelBands.operation()) {
+            image = HeicFiles.decodeAuxiliaryImage(Input.of(source), index, options);
+        }
         if (image == null) {
             throw new IndexOutOfBoundsException("the file lists no auxiliary image " + index);
         }
@@ -502,6 +624,57 @@ public final class HeicDecoder {
             throw new IllegalArgumentException("stereo view must be 0 (left) or 1 (right): " + view);
         }
         return guarded(() -> HeicFiles.decodeStereoView(Input.of(source), view, options));
+    }
+
+    /**
+     * Decodes one view of the stereo pair of a HEIC file in memory with the
+     * {@linkplain ImageDecoderOptions#defaults() default} options.
+     *
+     * @param source the file
+     * @param view 0 for the left view, 1 for the right view
+     * @return the decoded view, or empty when the image the file shows belongs to no stereo pair
+     * @throws IllegalArgumentException if {@code view} is neither 0 nor 1
+     * @throws MediaException.Malformed if the file is invalid, corrupt or ends early
+     * @throws MediaException.Unsupported if the view uses a feature this decoder lacks, or is stored in another
+     * file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @see #decodeStereoView(MemoryMediaSource, int, ImageDecoderOptions)
+     */
+    public static Optional<DecodedImage> decodeStereoView(MemoryMediaSource source, int view)
+            throws MediaException {
+        return decodeStereoView(source, view, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes one view of the stereo pair of a HEIC file in memory, as
+     * {@link #decodeStereoView(MediaSource, int, ImageDecoderOptions)} does.
+     *
+     * <p>An image stored in another file, which a data reference names, is not read, and the
+     * {@linkplain ImageDecoderOptions#dataReferences() resolver} of the options is never asked.
+     *
+     * @param source the file
+     * @param view 0 for the left view, 1 for the right view
+     * @param options the limits, the bit depth choice, the reduced-size hint, the region and the color
+     * conversion
+     * @return the decoded view with its orientation, ICC profile, color profile, EXIF block and XMP
+     * packet, or empty when the image the file shows belongs to no stereo pair
+     * @throws IllegalArgumentException if {@code view} is neither 0 nor 1, or the region does not lie inside the
+     * view
+     * @throws MediaException.Malformed if the file is invalid, corrupt or ends early
+     * @throws MediaException.Unsupported if the view uses a feature this decoder lacks, or is stored in another
+     * file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     */
+    public static Optional<DecodedImage> decodeStereoView(MemoryMediaSource source, int view,
+                                                          ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        if (view != 0 && view != 1) {
+            throw new IllegalArgumentException("stereo view must be 0 (left) or 1 (right): " + view);
+        }
+        try (var _ = ParallelBands.operation()) {
+            return HeicFiles.decodeStereoView(Input.of(source), view, options);
+        }
     }
 
     /**

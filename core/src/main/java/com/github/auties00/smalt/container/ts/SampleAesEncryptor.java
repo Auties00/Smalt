@@ -124,19 +124,19 @@ final class SampleAesEncryptor {
      * @param data the access unit, not modified
      * @param lengthSize the size of its NAL unit lengths, 1 to 4 bytes
      * @return the encrypted access unit, its NAL units behind 4-byte lengths
-     * @throws IllegalArgumentException if a NAL unit length overruns the access unit
+     * @throws MediaException.Malformed if a NAL unit length overruns the access unit
      */
     byte[] video(byte[] data, int lengthSize) throws MediaException.Malformed {
         var out = new ByteWriter(data.length + data.length / 64 + 16);
         var position = 0;
         while (position < data.length) {
             if (data.length - position < lengthSize) {
-                throw new IllegalArgumentException("a NAL unit length overruns the access unit");
+                throw new MediaException.Malformed("a NAL unit length overruns the access unit");
             }
             var size = NalUnits.readLength(data, position, lengthSize);
             var start = position + lengthSize;
             if (size < 0 || size > data.length - start) {
-                throw new IllegalArgumentException("a NAL unit of " + size + " bytes overruns the access unit");
+                throw new MediaException.Malformed("a NAL unit of " + size + " bytes overruns the access unit");
             }
             var length = (int) size;
             var type = length > 0 ? data[start] & 0x1F : 0;

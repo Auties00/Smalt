@@ -115,48 +115,56 @@ public interface HeifImageCodec {
     /**
      * Decodes the gain map of a file as its family's decoder does.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param options the decoding options
      * @return the gain map, or empty when the file has none
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the gain map uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
-            InterruptedException;
+    <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
+                                                                               ImageDecoderOptions options)
+            throws X, MediaException, Y;
 
     /**
      * Lists the auxiliary images of a file as its family's decoder does.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param limits the bounds
      * @return the images
-     * @throws IOException if reading the source fails
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException, MediaException,
-            InterruptedException;
+    <X extends Exception, Y extends Exception> List<AuxiliaryImage> auxiliaryImages(Input<X, Y, ?> source,
+                                                                                    MediaLimits limits)
+            throws X, MediaException, Y;
 
     /**
      * Decodes an auxiliary image of a file as its family's decoder does.
      *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
      * @param source the file
      * @param index the index of the image in the list of {@link #auxiliaryImages}
      * @param options the decoding options
-     * @return the image
-     * @throws IndexOutOfBoundsException if the file lists no image of that index
-     * @throws IOException if reading the source fails
+     * @return the image, or {@code null} when the file lists no image of that index
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) throws IOException,
-            MediaException, InterruptedException;
+    <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source, int index,
+                                                                                 ImageDecoderOptions options)
+            throws X, MediaException, Y;
 
     /**
      * Returns whether the decoder shows the image sequence of a file rather than its primary image.

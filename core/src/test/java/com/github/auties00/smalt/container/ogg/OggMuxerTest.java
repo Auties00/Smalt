@@ -408,7 +408,7 @@ class OggMuxerTest {
             muxer.addTrack(Structure.track(0, -1));
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(Structure.track(0, -1)));
             assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(Structure.packet(1, 10, 0)));
-            assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(0, new byte[0], 0, 0, 0, true)));
+            assertThrows(MediaException.Malformed.class, () -> muxer.writePacket(new Packet(0, new byte[0], 0, 0, 0, true)));
             muxer.writePacket(Structure.packet(0, 10, 0));
             assertThrows(IllegalStateException.class, () -> muxer.addTrack(Structure.track(1, -1)));
             muxer.finish();

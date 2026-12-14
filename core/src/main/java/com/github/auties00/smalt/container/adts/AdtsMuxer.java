@@ -91,10 +91,12 @@ public final class AdtsMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the track is not AAC, has no {@code AudioSpecificConfig}, or
-     * its configuration cannot be expressed in an ADTS header
+     * @throws IllegalArgumentException if the track is not AAC or has no {@code AudioSpecificConfig}
      * @throws IllegalStateException if a track was already declared, a packet was already written or
      * the muxer is finished
+     * @throws MediaException.Malformed if the {@code AudioSpecificConfig} is truncated or uses a reserved frequency
+     * index
+     * @throws MediaException.Unsupported if the {@code AudioSpecificConfig} cannot be expressed in an ADTS header
      */
     @Override
     public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
@@ -139,10 +141,12 @@ public final class AdtsMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the packet belongs to another track, is larger than an
-     * ADTS frame can hold, or changes to a configuration ADTS cannot express
+     * @throws IllegalArgumentException if the packet belongs to another track
      * @throws IllegalStateException if no track was declared or the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the packet changes to an {@code AudioSpecificConfig} that is truncated
+     * @throws MediaException.Unsupported if the packet changes to a configuration ADTS cannot express
+     * @throws MediaException.CapacityExceeded if the packet is larger than an ADTS frame can hold
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -166,7 +170,8 @@ public final class AdtsMuxer implements Muxer {
         }
         var length = AdtsHeader.SIZE + packet.size();
         if (length > AdtsHeader.MAX_FRAME_LENGTH) {
-            throw new IllegalArgumentException("an AAC frame of " + packet.size() + " bytes does not fit an ADTS frame");
+            throw new MediaException.CapacityExceeded("an AAC frame of " + packet.size()
+                    + " bytes does not fit an ADTS frame");
         }
         if (!started && id3.length > 0) {
             output.write(ByteBuffer.wrap(id3));

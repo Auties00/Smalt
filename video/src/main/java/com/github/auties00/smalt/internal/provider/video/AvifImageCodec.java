@@ -69,21 +69,31 @@ public final class AvifImageCodec implements HeifImageCodec {
     }
 
     @Override
-    public Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        return AvifDecoder.decodeGainMap(source, options);
+    public <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
+                                                                                      ImageDecoderOptions options)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return AvifFiles.decodeGainMap(source, options);
+        }
     }
 
     @Override
-    public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
-            throws IOException, MediaException, InterruptedException {
-        return AvifDecoder.auxiliaryImages(source, limits);
+    public <X extends Exception, Y extends Exception> List<AuxiliaryImage> auxiliaryImages(Input<X, Y, ?> source,
+                                                                                           MediaLimits limits)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return List.copyOf(AvifFiles.auxiliaryImages(source, limits));
+        }
     }
 
     @Override
-    public DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
-            throws IOException, MediaException, InterruptedException {
-        return AvifDecoder.decodeAuxiliaryImage(source, index, options);
+    public <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source,
+                                                                                        int index,
+                                                                                        ImageDecoderOptions options)
+            throws X, MediaException, Y {
+        try (var _ = ParallelBands.operation()) {
+            return AvifFiles.decodeAuxiliaryImage(source, index, options);
+        }
     }
 
     @Override

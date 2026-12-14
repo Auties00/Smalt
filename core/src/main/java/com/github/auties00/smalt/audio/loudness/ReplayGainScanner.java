@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.loudness;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -74,6 +75,23 @@ public final class ReplayGainScanner {
             }
             return addTrack(meter);
         }
+    }
+
+    /**
+     * Measures the first audio track of a file in memory and adds it to the album, as
+     * {@link #addTrack(MediaSource)} does.
+     *
+     * @param data the file; not copied, and not modified
+     * @return the track's gains, without album values
+     * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
+     * manifest
+     */
+    public ReplayGain addTrack(byte[] data) throws MediaException {
+        Objects.requireNonNull(data, "data");
+        InMemory.requireSelfContained(data, "a ReplayGain scan");
+        return InMemory.run(() -> addTrack(MediaSource.of(data)));
     }
 
     /**
