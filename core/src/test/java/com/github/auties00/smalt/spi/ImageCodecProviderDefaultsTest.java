@@ -4,10 +4,13 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
+import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.ImageInfo;
 import com.github.auties00.smalt.image.Orientation;
+import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
+import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.MemoryMediaSource;
 import org.junit.jupiter.api.DisplayName;
@@ -133,5 +136,27 @@ class ImageCodecProviderDefaultsTest {
         assertThrows(UnsupportedOperationException.class, () -> provider.probe(new Streamed(DATA, true)));
         assertThrows(UnsupportedOperationException.class,
                 () -> provider.decode(new Streamed(DATA, true), ImageDecoderOptions.defaults()));
+        var picture = RgbaPicture.allocate(1, 1, true);
+        assertThrows(UnsupportedOperationException.class,
+                () -> provider.encode(picture, ImageFormat.PNG, ImageEncoderOptions.defaults()));
+        assertThrows(UnsupportedOperationException.class,
+                () -> provider.encode(picture, ImageFormat.PNG, ImageEncoderOptions.defaults(), MediaSink.memory()));
+    }
+
+    @Test
+    @DisplayName("the sink form of encode writes the bytes of the in-memory form")
+    void encodeToSink() throws Exception {
+        var provider = new ImageCodecProvider() {
+            @Override
+            public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options) {
+                return new byte[]{1, 2, 3, (byte) picture.width()};
+            }
+        };
+        var sink = MediaSink.memory();
+        sink.write(new byte[]{9});
+        provider.encode(RgbaPicture.allocate(7, 1, true), ImageFormat.PNG, ImageEncoderOptions.defaults(), sink);
+        assertArrayEquals(new byte[]{9, 1, 2, 3, 7}, sink.toByteArray());
+        assertThrows(NullPointerException.class, () -> provider.encode(RgbaPicture.allocate(1, 1, true),
+                ImageFormat.PNG, ImageEncoderOptions.defaults(), null));
     }
 }
