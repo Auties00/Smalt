@@ -244,8 +244,8 @@ class TsScte35Test {
     void rejects() {
         var broken = spliceInsert(1, 0, 0, 0);
         broken[10] ^= 1;
-        assertThrows(IllegalArgumentException.class, () -> muxed(List.of(broken)));
-        assertThrows(IllegalArgumentException.class, () -> muxed(List.of(Arrays.copyOf(spliceInsert(1, 0, 0, 0), 20))));
+        assertThrows(MediaException.Malformed.class, () -> muxed(List.of(broken)));
+        assertThrows(MediaException.Malformed.class, () -> muxed(List.of(Arrays.copyOf(spliceInsert(1, 0, 0, 0), 20))));
     }
 
     @Test

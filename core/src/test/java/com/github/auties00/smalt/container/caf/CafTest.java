@@ -190,7 +190,7 @@ class CafTest {
             try (var muxer = new CafMuxer(MediaSink.memory())) {
                 muxer.addTrack(input.track());
                 assertThrows(IllegalStateException.class, () -> muxer.addTrack(input.track()));
-                assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(input.track().id(),
+                assertThrows(MediaException.Malformed.class, () -> muxer.writePacket(new Packet(input.track().id(),
                         new byte[5], 0, 0, 1, true)));
             }
             assertThrows(IllegalArgumentException.class, () -> new CafMuxer(MediaSink.memory())

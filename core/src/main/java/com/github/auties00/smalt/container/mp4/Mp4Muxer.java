@@ -939,13 +939,16 @@ public final class Mp4Muxer implements Muxer {
      * throughout.
      *
      * @throws IllegalArgumentException if the track was not declared, its decoding timestamps
-     * decrease, a new codec configuration is invalid, the packet of a PCM track does not hold a
-     * whole number of frames or takes the track past {@code 2^32 - 1} frames, the packet of a
-     * TTML track starts before zero or before the previous one ends
+     * decrease, a new codec configuration is invalid, the packet of a TTML track starts before zero or before the
+     * previous one ends
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the packet of a PCM track does not hold a whole positive number of frames,
+     * or the encryption the packet carries names another scheme than the track's or has subsamples that do not
+     * cover it
      * @throws MediaException.Unsupported if the packet changes the codec configuration of a text
      * track or of a codec whose sample description holds none (MP3, MP2, AMR, AC-3, E-AC-3, PCM,
      * H.263, Motion-JPEG)
+     * @throws MediaException.CapacityExceeded if the packet takes a PCM track past {@code 2^32 - 1} frames
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override

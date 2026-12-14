@@ -333,13 +333,15 @@ public final class WavMuxer implements Muxer {
      *
      * @throws IllegalArgumentException if the track is not an audio track of a codec
      * {@link #supports(Codec, WavMuxerOptions)} accepts under the options, declares no sample rate or layout, has
-     * more than 65535 channels, or lacks what its codec needs: an {@code AudioSpecificConfig} of AAC Main, LC, SSR or
-     * LTP, alone or under SBR and PS, the {@code STREAMINFO} of FLAC, the {@code OpusHead} of Opus with more than two
+     * more than 65535 channels, or lacks what its codec needs: an {@code AudioSpecificConfig}, the {@code STREAMINFO}
+     * of FLAC, the {@code OpusHead} of Opus with more than two
      * channels, and for AMR the rate of its codec (8 or 16 kHz) and at most 15 channels; in IEC 61937 bursts, AAC needs
-     * a configuration of 1024-sample frames an ADTS header can express and MP3 a rate of MPEG-1 or of MPEG-2 at half
-     * rate; a track of {@link Codec#UNKNOWN_AUDIO} or Windows Media Audio needs its
-     * format structure of at least 16 bytes as its configuration
+     * its configuration and MP3 a rate of MPEG-1 or of MPEG-2 at half rate; a track of {@link Codec#UNKNOWN_AUDIO} or
+     * Windows Media Audio needs its format structure of at least 16 bytes as its configuration
      * @throws IllegalStateException if a track was already declared or the muxer is finished
+     * @throws MediaException.Malformed if the codec configuration the muxer reads is corrupt
+     * @throws MediaException.Unsupported if an AAC configuration is not of AAC Main, LC, SSR or LTP, alone or under
+     * SBR and PS, or, in IEC 61937 bursts, not of 1024-sample frames an ADTS header can express
      */
     @Override
     public void addTrack(Track track) throws MediaException.Malformed, MediaException.Unsupported {
@@ -418,13 +420,15 @@ public final class WavMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the packet belongs to another track, does not hold whole frames of PCM, does
-     * not start with a frame of its codec, or, in IEC 61937 bursts, does not hold whole frames or does not fit a
-     * burst
-     * @throws IllegalStateException if no track was declared, the muxer is finished, or the
-     * {@link WavMuxerOptions.Rf64#NEVER} policy forbids the size the packet would reach
+     * @throws IllegalArgumentException if the packet belongs to another track
+     * @throws IllegalStateException if no track was declared or the muxer is finished
      * @throws IOException if writing the sink fails
-     * @throws MediaException.Unsupported if the packet changes the codec configuration
+     * @throws MediaException.Malformed if the packet does not hold whole frames of PCM, does not start with a frame
+     * of its codec, or, in IEC 61937 bursts, does not hold whole frames
+     * @throws MediaException.Unsupported if the packet changes the codec configuration, or holds a free-format MP3
+     * frame for IEC 61937 bursts
+     * @throws MediaException.CapacityExceeded if the {@link WavMuxerOptions.Rf64#NEVER} policy forbids the size the
+     * packet would reach, or the packet does not fit an ADTS frame or an IEC 61937 burst
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -450,7 +454,7 @@ public final class WavMuxer implements Muxer {
         } else if (opaqueFormat != null) {
             stored = packet.size();
         } else if (packet.size() % blockAlign != 0) {
-            throw new IllegalArgumentException("a packet of " + packet.size() + " bytes does not hold whole frames of "
+            throw new MediaException.Malformed("a packet of " + packet.size() + " bytes does not hold whole frames of "
                     + blockAlign + " bytes");
         } else {
             stored = packet.size();
@@ -474,11 +478,12 @@ public final class WavMuxer implements Muxer {
      * Checks that the {@link WavMuxerOptions.Rf64#NEVER} policy allows a {@code data} chunk size.
      *
      * @param end the size the chunk would reach
-     * @throws IllegalStateException if the file would reach 4 GiB under the policy
+     * @throws MediaException.CapacityExceeded if the file would reach 4 GiB under the policy
      */
-    private void checkSize(long end) {
+    private void checkSize(long end) throws MediaException.CapacityExceeded {
         if (options.rf64Policy() == WavMuxerOptions.Rf64.NEVER && headerSize - 8L + end + (end & 1) > riffLimit) {
-            throw new IllegalStateException("the WAV file would exceed 4 GiB; use an RF64 policy other than NEVER");
+            throw new MediaException.CapacityExceeded("the WAV file would exceed 4 GiB; use an RF64 policy other"
+                    + " than NEVER");
         }
     }
 
@@ -518,9 +523,10 @@ public final class WavMuxer implements Muxer {
      * <p>A muxer without packets writes a header with an empty {@code data} chunk. IEC 61937 bursts end with the
      * burst of the last E-AC-3 group, padded.
      *
-     * @throws IllegalStateException if no track was declared, the muxer is finished, or the
-     * {@link WavMuxerOptions.Rf64#NEVER} policy forbids the size the last burst would reach
+     * @throws IllegalStateException if no track was declared or the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.CapacityExceeded if the {@link WavMuxerOptions.Rf64#NEVER} policy forbids the size the
+     * last burst would reach
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override

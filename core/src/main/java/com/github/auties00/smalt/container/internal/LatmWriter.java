@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 
 /**
@@ -47,9 +48,10 @@ public final class LatmWriter {
      * Constructs a writer of the frames of a stream.
      *
      * @param config the {@code AudioSpecificConfig} of the stream
-     * @throws IllegalArgumentException if the configuration is not one LOAS can carry
+     * @throws MediaException.Malformed if the configuration is truncated
+     * @throws MediaException.Unsupported if the configuration is not one LOAS can carry
      */
-    public LatmWriter(byte[] config) {
+    public LatmWriter(byte[] config) throws MediaException.Malformed, MediaException.Unsupported {
         configure(config);
     }
 
@@ -70,14 +72,11 @@ public final class LatmWriter {
      * Takes an {@code AudioSpecificConfig} as the one in force.
      *
      * @param config the configuration
-     * @throws IllegalArgumentException if the configuration is not one LOAS can carry
+     * @throws MediaException.Malformed if the configuration is truncated
+     * @throws MediaException.Unsupported if the configuration is not one LOAS can carry
      */
-    public void configure(byte[] config) {
-        if (!canCarry(config)) {
-            throw new IllegalArgumentException("LOAS cannot carry an AudioSpecificConfig that is not of AAC Main, LC,"
-                    + " SSR or LTP, alone or under HE-AAC, or of a CELP or HVXC base layer without epConfig 1");
-        }
-        var bits = Latm.audioSpecificConfigBits(config);
+    public void configure(byte[] config) throws MediaException.Malformed, MediaException.Unsupported {
+        var bits = Latm.carriedConfigBits(config);
         var trailing = false;
         for (var bit = bits; bit < 8L * config.length; bit++) {
             if ((config[(int) (bit >>> 3)] >>> (7 - (bit & 7)) & 1) != 0) {
@@ -96,9 +95,9 @@ public final class LatmWriter {
      * @param data the access unit: a raw AAC {@code raw_data_block}, or a CELP or HVXC frame
      * @param withConfig whether the element carries the {@code StreamMuxConfig}
      * @return the frame
-     * @throws IllegalArgumentException if the access unit does not fit a frame
+     * @throws MediaException.CapacityExceeded if the access unit does not fit a frame
      */
-    public byte[] frame(byte[] data, boolean withConfig) {
+    public byte[] frame(byte[] data, boolean withConfig) throws MediaException.CapacityExceeded {
         writer.reset();
         writer.write(0, 24);
         writer.write(withConfig ? 0 : 1, 1);
@@ -122,8 +121,8 @@ public final class LatmWriter {
         var bytes = writer.toByteArray();
         var element = bytes.length - 3;
         if (element > MAX_ELEMENT) {
-            throw new IllegalArgumentException("an access unit of " + data.length + " bytes does not fit a LOAS"
-                    + " frame");
+            throw new MediaException.CapacityExceeded("an access unit of " + data.length + " bytes does not fit a"
+                    + " LOAS frame");
         }
         bytes[0] = 0x56;
         bytes[1] = (byte) (0xE0 | element >>> 8);

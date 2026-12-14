@@ -328,36 +328,32 @@ public final class SmaltImageWriter extends ImageWriter {
      */
     @Override
     public void write(IIOMetadata streamMetadata, IIOImage image, ImageWriteParam param) throws IOException {
-        try {
-            if (output == null) {
-                throw new IllegalStateException("no output set");
-            }
-            Objects.requireNonNull(image, "image");
-            clearAbortRequest();
-            processImageStarted(0);
-            var picture = picture(image, param);
-            var options = withThumbnail(withMetadata(SmaltImageWriteParam.toOptions(param), metadataOf(image), true),
-                    image);
-            if (abortRequested()) {
-                processWriteAborted();
-                return;
-            }
-            byte[] encoded;
-            try {
-                encoded = Images.encode(picture, format, options);
-            } catch (MediaException exception) {
-                throw new IIOException(exception.getMessage(), exception);
-            }
-            if (abortRequested()) {
-                processWriteAborted();
-                return;
-            }
-            ((ImageOutputStream) output).write(encoded);
-            processImageProgress(100.0f);
-            processImageComplete();
-        } catch (InterruptedException exception) {
-            throw Interruptions.restore(exception);
+        if (output == null) {
+            throw new IllegalStateException("no output set");
         }
+        Objects.requireNonNull(image, "image");
+        clearAbortRequest();
+        processImageStarted(0);
+        var picture = picture(image, param);
+        var options = withThumbnail(withMetadata(SmaltImageWriteParam.toOptions(param), metadataOf(image), true),
+                image);
+        if (abortRequested()) {
+            processWriteAborted();
+            return;
+        }
+        byte[] encoded;
+        try {
+            encoded = Images.encode(picture, format, options);
+        } catch (MediaException exception) {
+            throw new IIOException(exception.getMessage(), exception);
+        }
+        if (abortRequested()) {
+            processWriteAborted();
+            return;
+        }
+        ((ImageOutputStream) output).write(encoded);
+        processImageProgress(100.0f);
+        processImageComplete();
     }
 
     /**
@@ -647,8 +643,6 @@ public final class SmaltImageWriter extends ImageWriter {
             throw new IIOException("the thumbnail could not be encoded: " + exception.getMessage(), exception);
         } catch (IllegalArgumentException exception) {
             throw new IIOException("the EXIF block is invalid: " + exception.getMessage(), exception);
-        } catch (InterruptedException exception) {
-            throw Interruptions.restore(exception);
         }
     }
 

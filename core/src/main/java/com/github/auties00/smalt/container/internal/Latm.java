@@ -286,6 +286,32 @@ public final class Latm {
     }
 
     /**
+     * Returns the length of the syntax of an {@code AudioSpecificConfig} that LOAS can carry, as
+     * {@link #audioSpecificConfigBits(byte[])} does, failing where that method and
+     * {@link #audioSpecificConfigFrameSamples(byte[])} reject the configuration.
+     *
+     * @param config the configuration, byte aligned
+     * @return the length in bits, at most {@code 8 * config.length}
+     * @throws MediaException.Malformed if the configuration, or a program config element in it, is truncated
+     * @throws MediaException.Unsupported if the configuration is not of a General Audio object type this class
+     * reads, alone or under HE-AAC or HE-AAC v2, nor the base layer of a CELP or HVXC object
+     */
+    public static long carriedConfigBits(byte[] config) throws MediaException.Malformed,
+            MediaException.Unsupported {
+        var bits = new MsbBitReader(config);
+        var asc = readAudioSpecificConfig(bits, 0, -1);
+        if (bits.overrun()) {
+            throw new MediaException.Malformed("truncated AudioSpecificConfig");
+        }
+        if (asc == null || asc.frameSamples() == 0) {
+            throw new MediaException.Unsupported.Feature("LATM", "LOAS cannot carry an AudioSpecificConfig that is"
+                    + " not of AAC Main, LC, SSR or LTP, alone or under HE-AAC, or of a CELP or HVXC base layer"
+                    + " without epConfig 1");
+        }
+        return bits.bitPosition();
+    }
+
+    /**
      * Returns the samples one access unit of a stream codes, as the frame lengths of LATM take them.
      *
      * @param config the {@code AudioSpecificConfig}, byte aligned

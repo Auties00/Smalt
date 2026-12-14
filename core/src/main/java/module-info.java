@@ -26,7 +26,11 @@
  * so a module or class-path jar adds a codec by providing an implementation, and a container the
  * same way. Inputs are read
  * through {@code MediaSource}, from memory, files, streams or HTTP resources, and outputs written through
- * {@code MediaSink}. The {@code transcode}
+ * {@code MediaSink}. Bytes already in memory are a {@code MemoryMediaSource}, whose reads neither fail nor wait: the
+ * {@code byte[]} methods of {@code Images}, {@code Media.probe}, {@code TagEditor}, {@code Containers.detect} and the
+ * other entry points that read their whole input within the call ({@code Loudness}, {@code Waveform},
+ * {@code Thumbnails}, {@code Subtitles}), and the {@code MemoryMediaSource} overloads of the codec classes, declare
+ * neither {@code IOException} nor {@code InterruptedException}. The {@code transcode}
  * package converts files on top of them: remuxing, re-encoding, trimming, scaling and resampling;
  * the {@code container.packaging} package segments them into HLS and DASH presentations, which the
  * {@code container.hls} and {@code container.dash} demuxers read back.
@@ -178,7 +182,8 @@ module com.github.auties00.smalt {
             com.github.auties00.smalt.audio,
             com.github.auties00.smalt.video,
             com.github.auties00.smalt.mpeg,
-            com.github.auties00.smalt.capture;
+            com.github.auties00.smalt.capture,
+            com.github.auties00.smalt.desktop;
     exports com.github.auties00.smalt.internal.nal to com.github.auties00.smalt.mpeg;
     exports com.github.auties00.smalt.internal.caption to com.github.auties00.smalt.mpeg;
     exports com.github.auties00.smalt.internal.plane to

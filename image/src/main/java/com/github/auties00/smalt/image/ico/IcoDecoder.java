@@ -154,6 +154,36 @@ public final class IcoDecoder {
     }
 
     /**
+     * Lists the entries of an icon or cursor file in memory under the {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @return the entries, in directory order, at least one
+     * @throws MediaException.Malformed if the directory is invalid or ends early
+     * @throws MediaException.LimitExceeded if the entry count exceeds the default frame limit
+     * @see #entries(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static List<IcoEntry> entries(MemoryMediaSource source) throws MediaException {
+        return entries(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Lists the entries of an icon or cursor file in memory, as {@link #entries(MediaSource, ImageDecoderOptions)}
+     * does.
+     *
+     * @param source the input
+     * @param options the limits; the other options are ignored
+     * @return the entries, in directory order, at least one
+     * @throws MediaException.Malformed if the directory is invalid or ends early
+     * @throws MediaException.LimitExceeded if the entry count exceeds the frame limit
+     */
+    public static List<IcoEntry> entries(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        return Directory.read(Input.of(source), options.limits()).entries();
+    }
+
+    /**
      * Decodes the largest entry under the {@link ImageDecoderOptions#defaults()}.
      *
      * @param source the input, read from offset zero
@@ -263,9 +293,47 @@ public final class IcoDecoder {
             throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        var directory = Directory.read(Input.of(source), options.limits());
+        return decode(Input.of(source), index, options);
+    }
+
+    /**
+     * Decodes one entry of an icon or cursor file in memory, as
+     * {@link #decode(MediaSource, int, ImageDecoderOptions)} does.
+     *
+     * @param source the input
+     * @param index the entry index, from zero to the entry count minus one
+     * @param options the limits, the region (cut out of the whole entry) and the bit depth choice (for PNG
+     * entries); the size hint is ignored
+     * @return the decoded entry
+     * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IndexOutOfBoundsException if {@code index} is out of range
+     * @throws MediaException.Malformed if the file or the entry is invalid, or the file ends early
+     * @throws MediaException.Unsupported if the entry uses a feature its decoder lacks
+     * @throws MediaException.LimitExceeded if the entry exceeds the limits
+     */
+    public static DecodedImage decode(MemoryMediaSource source, int index, ImageDecoderOptions options)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        return decode(Input.of(source), index, options);
+    }
+
+    /**
+     * Decodes one entry of an icon or cursor file of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the input
+     * @param index the entry index
+     * @param options the decoding options
+     * @return the decoded entry
+     */
+    private static <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source, int index,
+                                                                                ImageDecoderOptions options)
+            throws X, MediaException, Y {
+        var directory = Directory.read(source, options.limits());
         Objects.checkIndex(index, directory.entries().size());
-        return ImageRegions.decode(options, null, whole -> directory.decode(index, whole));
+        return ImageRegions.<X, Y>decodeInput(options, null, whole -> directory.decode(index, whole));
     }
 
     /**

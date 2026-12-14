@@ -378,7 +378,7 @@ class CencPassthroughTest {
             var other = SampleEncryption.of("cenc", 0, 0, KEY_ID, new byte[8], false, List.of());
             var wrong = packet.withSideData(packet.sideData().toBuilder().encryption(other).build());
             assertThrows(IllegalArgumentException.class, () -> muxer.setEncryption(track.id() + 1, encryption));
-            assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(wrong));
+            assertThrows(MediaException.Malformed.class, () -> muxer.writePacket(wrong));
         }
         try (var muxer = new Mp4Muxer(MediaSink.memory())) {
             muxer.addTrack(track);

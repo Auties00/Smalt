@@ -510,7 +510,7 @@ class SharedHeadersTest {
     class Adts {
         @Test
         @DisplayName("writes the CRC-less header the TS and ADTS muxers wrote and parses it back")
-        void writeAndParse() {
+        void writeAndParse() throws MediaException {
             var header = AdtsHeader.fromAudioSpecificConfig(new byte[]{0x12, 0x10});
             assertEquals(1, header.profile());
             assertEquals(4, header.frequencyIndex());
@@ -526,17 +526,24 @@ class SharedHeadersTest {
         }
 
         @Test
-        @DisplayName("rejects the configurations the TS and ADTS muxers rejected, with their messages")
-        void configurationErrors() {
-            assertMessage("an AAC track needs its AudioSpecificConfig", null);
-            assertMessage("truncated AudioSpecificConfig", new byte[]{0x12});
-            assertMessage("an explicit sampling rate cannot be expressed in ADTS", new byte[]{0x17, (byte) 0x80, 0, 0, 0});
-            assertMessage("AAC object type 6 cannot be expressed in ADTS", new byte[]{0x32, 0x10});
-            assertMessage("invalid sampling frequency index 13", new byte[]{0x16, (byte) 0x90});
-            assertMessage("channel configuration 0 cannot be expressed in ADTS", new byte[]{0x12, 0x00});
-            assertMessage("channel configuration 12 cannot be expressed in ADTS", new byte[]{0x12, 0x60});
+        @DisplayName("rejects a missing configuration as an argument, a corrupt one as Malformed and one ADTS cannot"
+                + " express as Unsupported, with the messages of the TS and ADTS muxers")
+        void configurationErrors() throws MediaException {
+            assertMessage(IllegalArgumentException.class, "an AAC track needs its AudioSpecificConfig", null);
+            assertMessage(MediaException.Malformed.class, "truncated AudioSpecificConfig", new byte[]{0x12});
+            assertMessage(MediaException.Unsupported.Feature.class,
+                    "an explicit sampling rate cannot be expressed in ADTS", new byte[]{0x17, (byte) 0x80, 0, 0, 0});
+            assertMessage(MediaException.Unsupported.Feature.class, "AAC object type 6 cannot be expressed in ADTS",
+                    new byte[]{0x32, 0x10});
+            assertMessage(MediaException.Malformed.class, "reserved sampling frequency index 13",
+                    new byte[]{0x16, (byte) 0x90});
+            assertMessage(MediaException.Unsupported.Feature.class,
+                    "channel configuration 0 cannot be expressed in ADTS", new byte[]{0x12, 0x00});
+            assertMessage(MediaException.Unsupported.Feature.class,
+                    "channel configuration 12 cannot be expressed in ADTS", new byte[]{0x12, 0x60});
             // 0x14: channel configuration 2 followed by a set frameLengthFlag.
-            assertMessage("960-sample frames cannot be expressed in ADTS", new byte[]{0x12, 0x14});
+            assertMessage(MediaException.Unsupported.Feature.class, "960-sample frames cannot be expressed in ADTS",
+                    new byte[]{0x12, 0x14});
             assertEquals(1, AdtsHeader.fromAudioSpecificConfig(new byte[]{0x2A, 0x10, 0x08, 0x00}).profile());
         }
 
@@ -562,8 +569,8 @@ class SharedHeadersTest {
                     .write(new byte[7], 0, 8192));
         }
 
-        private static void assertMessage(String message, byte[] config) {
-            var failure = assertThrows(IllegalArgumentException.class, () -> AdtsHeader.fromAudioSpecificConfig(config));
+        private static void assertMessage(Class<? extends Exception> type, String message, byte[] config) {
+            var failure = assertThrows(type, () -> AdtsHeader.fromAudioSpecificConfig(config));
             assertEquals(message, failure.getMessage());
         }
 

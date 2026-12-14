@@ -5,9 +5,11 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.subtitle.Markup;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;
+import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
@@ -182,6 +184,41 @@ public final class Subtitles {
     }
 
     /**
+     * Reads every cue of the first subtitle track of a file in memory.
+     *
+     * @param data the file: a SubRip, WebVTT, SSA, ASS or TTML file, or an MP4, Matroska or MPEG transport stream
+     * file with a text subtitle or caption track; not copied, and not modified
+     * @return the cues in start order, their text in the track's markup ({@link SubtitleReader#markup()})
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input is not a recognized container or has no subtitle track, or is
+     * an HLS playlist or a DASH manifest
+     * @see #read(MediaSource)
+     */
+    public static List<SubtitleCue> read(byte[] data) throws MediaException {
+        return read(data, SubtitleReaderOptions.defaults());
+    }
+
+    /**
+     * Reads every cue of a subtitle track of a file in memory, as
+     * {@link #read(MediaSource, SubtitleReaderOptions)} does; the data reference resolver of the options is never
+     * asked.
+     *
+     * @param data the file; not copied, and not modified
+     * @param options the track to read, the markup to convert to, the text encoding and the limits
+     * @return the cues in start order
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input is not a recognized container or lacks the selected subtitle
+     * track, or is an HLS playlist or a DASH manifest
+     */
+    public static List<SubtitleCue> read(byte[] data, SubtitleReaderOptions options) throws MediaException {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(options, "options");
+        var local = options.toBuilder().dataReferences(DataReferenceResolver.none()).build();
+        InMemory.requireSelfContained(data, "a subtitle read");
+        return InMemory.run(() -> read(MediaSource.of(data), local));
+    }
+
+    /**
      * Reads every cue of the first bitmap subtitle track of a file.
      *
      * @param source the input: an MPEG transport stream file with an SCTE 27 subtitle track, or a TTML file or MP4
@@ -257,6 +294,45 @@ public final class Subtitles {
             cues.addAll(decoder.flush());
             return cues;
         }
+    }
+
+    /**
+     * Reads every cue of the first bitmap subtitle track of a file in memory.
+     *
+     * @param data the file: an MPEG transport stream file with an SCTE 27 subtitle track, or a TTML file or MP4 file
+     * with a TTML track of the IMSC image profile whose images are embedded or follow the documents in their
+     * samples; not copied, and not modified
+     * @return the cues in start order
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track,
+     * a TTML image is not in the input, or the input is an HLS playlist or a DASH manifest
+     * @throws MediaException.LimitExceeded if a picture exceeds the default limits
+     * @see #readBitmaps(MediaSource)
+     */
+    public static List<BitmapCue> readBitmaps(byte[] data) throws MediaException {
+        return readBitmaps(data, SubtitleReaderOptions.defaults());
+    }
+
+    /**
+     * Reads every cue of a bitmap subtitle track of a file in memory, as
+     * {@link #readBitmaps(MediaSource, SubtitleReaderOptions)} does, except that the data reference resolver of the
+     * options is never asked: a TTML image stored beside the document is {@link MediaException.Unsupported}.
+     *
+     * @param data the file; not copied, and not modified
+     * @param options the track to read and the limits
+     * @return the cues in start order
+     * @throws MediaException.Malformed if the input is corrupt or ends early
+     * @throws MediaException.Unsupported if the input is not a recognized container or lacks the selected bitmap
+     * subtitle track, a TTML image is not in the input or is not a PNG image, or the input is an HLS playlist or a
+     * DASH manifest
+     * @throws MediaException.LimitExceeded if a picture exceeds the limits
+     */
+    public static List<BitmapCue> readBitmaps(byte[] data, SubtitleReaderOptions options) throws MediaException {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(options, "options");
+        var local = options.toBuilder().dataReferences(DataReferenceResolver.none()).build();
+        InMemory.requireSelfContained(data, "a subtitle read");
+        return InMemory.run(() -> readBitmaps(MediaSource.of(data), local));
     }
 
     /**

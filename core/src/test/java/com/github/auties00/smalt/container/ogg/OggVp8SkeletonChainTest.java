@@ -218,9 +218,10 @@ class OggVp8SkeletonChainTest {
             assertThrows(IllegalArgumentException.class,
                     () -> muxer.addTrack(base.frameRate(new Rational(30, 1)).width(70000).build()), "too wide");
             muxer.addTrack(base.frameRate(new Rational(30, 1)).width(32).build());
-            assertThrows(IllegalArgumentException.class,
-                    () -> muxer.writePacket(new Packet(1, new byte[]{0x11, 0, 0, 1}, 0, 0, 1, false)));
-            assertThrows(IllegalArgumentException.class,
+            assertThrows(MediaException.Malformed.class,
+                    () -> muxer.writePacket(new Packet(1, new byte[]{0x11, 0, 0, 1}, 0, 0, 1, false)),
+                    "an inter frame first");
+            assertThrows(MediaException.Malformed.class,
                     () -> muxer.writePacket(new Packet(1, new byte[]{0x10, 0}, 0, 0, 1, true)), "truncated");
         }
     }

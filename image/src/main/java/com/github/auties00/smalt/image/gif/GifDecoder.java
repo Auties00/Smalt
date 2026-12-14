@@ -283,16 +283,63 @@ public final class GifDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var reader = new GifReader<>(Input.of(source), options.limits());
-            var texts = new ArrayList<GifPlainText>();
-            reader.collectPlainTexts(texts);
-            reader.readHeader();
-            var frame = new GifFrame();
-            while (reader.nextFrame(frame, false)) {
-                // the images are skipped
-            }
-            return List.copyOf(texts);
+            return plainTexts(Input.of(source), options);
         }
+    }
+
+    /**
+     * Reads the Plain Text Extensions of a GIF datastream in memory under the
+     * {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @return the extensions, in datastream order
+     * @throws MediaException.Malformed if the header is invalid
+     * @throws MediaException.LimitExceeded if the text exceeds the default limits
+     * @see #readPlainTexts(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static List<GifPlainText> readPlainTexts(MemoryMediaSource source) throws MediaException {
+        return readPlainTexts(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Reads the Plain Text Extensions of a GIF datastream in memory, as
+     * {@link #readPlainTexts(MediaSource, ImageDecoderOptions)} does.
+     *
+     * @param source the input
+     * @param options the limits, which bound the text kept; the other options are ignored
+     * @return the extensions, in datastream order, possibly empty
+     * @throws MediaException.Malformed if the header is invalid
+     * @throws MediaException.LimitExceeded if the text exceeds the limits
+     */
+    public static List<GifPlainText> readPlainTexts(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return plainTexts(Input.of(source), options);
+        }
+    }
+
+    /**
+     * Reads the Plain Text Extensions of a GIF datastream of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the input
+     * @param options the limits
+     * @return the extensions, in datastream order
+     */
+    private static <X extends Exception, Y extends Exception> List<GifPlainText> plainTexts(Input<X, Y, ?> source,
+            ImageDecoderOptions options) throws X, MediaException, Y {
+        var reader = new GifReader<>(source, options.limits());
+        var texts = new ArrayList<GifPlainText>();
+        reader.collectPlainTexts(texts);
+        reader.readHeader();
+        var frame = new GifFrame();
+        while (reader.nextFrame(frame, false)) {
+            // the images are skipped
+        }
+        return List.copyOf(texts);
     }
 
     /**

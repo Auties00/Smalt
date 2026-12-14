@@ -175,13 +175,61 @@ public final class PngDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var reader = new PngReader<>(Input.of(source), options.limits(), false);
-            var collector = new PngAncillaryChunks.Collector();
-            reader.collectAncillary(collector);
-            reader.readPrelude();
-            reader.readTrailingAncillary();
-            return collector.build();
+            return ancillaryChunks(Input.of(source), options);
         }
+    }
+
+    /**
+     * Reads the ancillary chunks of {@link PngAncillaryChunks} of a PNG datastream in memory under the
+     * {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @return the chunks
+     * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data, or ends before it
+     * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
+     * @see #readAncillaryChunks(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static PngAncillaryChunks readAncillaryChunks(MemoryMediaSource source) throws MediaException {
+        return readAncillaryChunks(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Reads the ancillary chunks of {@link PngAncillaryChunks} of a PNG datastream in memory, as
+     * {@link #readAncillaryChunks(MediaSource, ImageDecoderOptions)} does.
+     *
+     * @param source the input
+     * @param options the limits, which bound the size of each chunk read; the other options are
+     * ignored
+     * @return the chunks
+     * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data, or ends before it
+     * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
+     */
+    public static PngAncillaryChunks readAncillaryChunks(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return ancillaryChunks(Input.of(source), options);
+        }
+    }
+
+    /**
+     * Reads the ancillary chunks of {@link PngAncillaryChunks} of any input.
+     *
+     * @param <X> the exception of a failed read
+     * @param <Y> the exception of an interrupted wait
+     * @param source the input
+     * @param options the limits
+     * @return the chunks
+     */
+    private static <X extends Exception, Y extends Exception> PngAncillaryChunks ancillaryChunks(
+            Input<X, Y, ?> source, ImageDecoderOptions options) throws X, MediaException, Y {
+        var reader = new PngReader<>(source, options.limits(), false);
+        var collector = new PngAncillaryChunks.Collector();
+        reader.collectAncillary(collector);
+        reader.readPrelude();
+        reader.readTrailingAncillary();
+        return collector.build();
     }
 
     /**

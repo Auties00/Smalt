@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.image.avif;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
@@ -8,6 +10,9 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.ImageInfo;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.RgbaPicture;
+import com.github.auties00.smalt.image.gainmap.GainMap;
+import com.github.auties00.smalt.image.gainmap.GainMapChannel;
+import com.github.auties00.smalt.image.gainmap.GainMapMetadata;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.io.MediaSink;
@@ -22,6 +27,7 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 
@@ -29,10 +35,12 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers the in-memory entry points of AVIF: the {@code byte[]} methods of {@link Images} and the
- * {@link MemoryMediaSource} overloads of {@link AvifDecoder}, for a still image and for an image sequence. Each call
+ * {@link MemoryMediaSource} overloads of {@link AvifDecoder}, for a still image and for an image sequence, and its
+ * gain map and auxiliary image overloads. Each call
  * goes through a helper whose {@code throws} clause names only {@link MediaException} (or nothing), which proves at
  * compile time that the in-memory path declares neither {@link java.io.IOException} nor
  * {@link InterruptedException}; each result is compared with the one of the {@link MediaSource} path, and an input
@@ -107,6 +115,78 @@ class AvifInMemoryTest {
     private static DecodedImage decodeWithDecoder(MemoryMediaSource source, ImageDecoderOptions options)
             throws MediaException {
         return AvifDecoder.decode(source, options);
+    }
+
+    private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException {
+        return AvifDecoder.decodeGainMap(source);
+    }
+
+    private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException {
+        return AvifDecoder.decodeGainMap(source, options);
+    }
+
+    private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source) throws MediaException {
+        return AvifDecoder.auxiliaryImages(source);
+    }
+
+    private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source, MediaLimits limits)
+            throws MediaException {
+        return AvifDecoder.auxiliaryImages(source, limits);
+    }
+
+    private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index) throws MediaException {
+        return AvifDecoder.decodeAuxiliaryImage(source, index);
+    }
+
+    private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index, ImageDecoderOptions options)
+            throws MediaException {
+        return AvifDecoder.decodeAuxiliaryImage(source, index, options);
+    }
+
+    private static byte[] withGainMap() throws Exception {
+        var metadata = GainMapMetadata.of(0, 2.0, new GainMapChannel(0, 2.0, 1, 1.0 / 64, 1.0 / 64));
+        return AvifEncoder.encode(picture(7), new GainMap(metadata, picture(8)));
+    }
+
+    private static void assertSameGainMap(GainMap expected, GainMap actual) throws MediaException {
+        assertEquals(expected.metadata(), actual.metadata());
+        assertEquals(expected.alternateProfile(), actual.alternateProfile());
+        assertEquals(expected.alternateLightLevel(), actual.alternateLightLevel());
+        var width = expected.image().width();
+        assertEquals(width, actual.image().width());
+        RasterTesting.assertSameRgba(RasterTesting.tight(ImageOps.toRgba(expected.image())),
+                RasterTesting.tight(ImageOps.toRgba(actual.image())), width, "gain map pixels");
+    }
+
+    /**
+     * A call of either path.
+     */
+    private interface Call {
+        Object get() throws Exception;
+    }
+
+    /**
+     * Asserts that the memory call returns what the source call returns, or fails as it does, an exact read past the
+     * end of the source ({@link EOFException}) being {@link MediaException.Malformed} in memory.
+     */
+    private static void assertSameOutcome(Call overSource, Call inMemory, int length) {
+        Object expected;
+        try {
+            expected = overSource.get();
+        } catch (EOFException exception) {
+            assertThrows(MediaException.Malformed.class, inMemory::get, "length " + length);
+            return;
+        } catch (Exception exception) {
+            assertThrows(exception.getClass(), inMemory::get, "length " + length);
+            return;
+        }
+        try {
+            assertEquals(expected, inMemory.get(), "length " + length);
+        } catch (Exception exception) {
+            throw new AssertionError("length " + length + ": the memory path failed where the source path did not",
+                    exception);
+        }
     }
 
     private static void assertSameImage(DecodedImage expected, DecodedImage actual) throws MediaException {
@@ -213,5 +293,43 @@ class AvifInMemoryTest {
             assertThrows(MediaException.Malformed.class, () -> decodeWithDecoder(MediaSource.of(data, 0, length)),
                     "length " + length);
         }
+    }
+
+    @Test
+    @DisplayName("the gain map and auxiliary image overloads of a file in memory equal the MediaSource methods")
+    void gainMapAndAuxiliaries() throws Exception {
+        var data = withGainMap();
+        MediaSource plain = MediaSource.of(data);
+        assertSameGainMap(AvifDecoder.decodeGainMap(plain).orElseThrow(),
+                gainMapInMemory(MediaSource.of(data)).orElseThrow());
+        var deep = ImageDecoderOptions.builder().highBitDepth(true).build();
+        assertSameGainMap(AvifDecoder.decodeGainMap(plain, deep).orElseThrow(),
+                gainMapInMemory(MediaSource.of(data), deep).orElseThrow());
+        var listed = auxiliariesInMemory(MediaSource.of(data));
+        assertEquals(AvifDecoder.auxiliaryImages(plain), listed);
+        assertEquals(AvifDecoder.auxiliaryImages(plain, MediaLimits.DEFAULT),
+                auxiliariesInMemory(MediaSource.of(data), MediaLimits.DEFAULT));
+        assertTrue(listed.size() >= 2, "the alpha plane and the gain map are listed: " + listed);
+        for (var index = 0; index < listed.size(); index++) {
+            assertSameImage(AvifDecoder.decodeAuxiliaryImage(plain, index),
+                    auxiliaryInMemory(MediaSource.of(data), index));
+            assertSameImage(AvifDecoder.decodeAuxiliaryImage(plain, index, deep),
+                    auxiliaryInMemory(MediaSource.of(data), index, deep));
+        }
+        var size = listed.size();
+        assertThrows(IndexOutOfBoundsException.class, () -> auxiliaryInMemory(MediaSource.of(data), size));
+        assertTrue(gainMapInMemory(MediaSource.of(still())).isEmpty());
+        // a file cut short fails in memory as through a MediaSource, with Malformed for an exact read past the end
+        for (var length : new int[]{24, data.length / 2, data.length - 1}) {
+            var cut = Arrays.copyOf(data, length);
+            assertSameOutcome(() -> AvifDecoder.decodeGainMap((MediaSource) MediaSource.of(cut)).isPresent(),
+                    () -> gainMapInMemory(MediaSource.of(cut)).isPresent(), length);
+            assertSameOutcome(() -> AvifDecoder.auxiliaryImages((MediaSource) MediaSource.of(cut)),
+                    () -> auxiliariesInMemory(MediaSource.of(cut)), length);
+            assertSameOutcome(
+                    () -> AvifDecoder.decodeAuxiliaryImage((MediaSource) MediaSource.of(cut), 0).picture().width(),
+                    () -> auxiliaryInMemory(MediaSource.of(cut), 0).picture().width(), length);
+        }
+        assertThrows(MediaException.Malformed.class, () -> auxiliariesInMemory(MediaSource.of(data, 0, 24)));
     }
 }

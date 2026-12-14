@@ -358,34 +358,78 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var data = SourceBytes.readAll(source, options.limits(), true);
-            var secondaries = UltraHdr.secondaries(data, options.limits());
-            for (var secondary : secondaries) {
-                if (secondary.metadata() == null) {
-                    continue;
-                }
-                var image = secondary.image();
-                var decoded = JpegImages.decode(data, image.offset(), image.length(), plain(options));
-                var profile = decoded.colorProfile().filter(value -> value.colorSpace() == ProfileColorSpace.RGB);
-                return Optional.of(new GainMap(secondary.metadata(), decoded.picture(), profile,
-                        Optional.empty()));
-            }
-            for (var secondary : secondaries) {
-                if (!secondary.isApple()) {
-                    continue;
-                }
-                var image = secondary.image();
-                var decoded = JpegImages.decode(data, image.offset(), image.length(), plain(options));
-                var reader = new JpegReader(data, 0, data.length, options.limits());
-                reader.readHeaders();
-                var primaryXmp = reader.xmp(options.limits());
-                var packets = new ArrayList<XmpPacket>();
-                packets.add(secondary.xmp());
-                packets.add(primaryXmp == null ? null : parseXmp(primaryXmp, options.limits()));
-                return AppleGainMaps.convert(decoded.picture(), reader.exif(), packets);
-            }
-            return Optional.<GainMap>empty();
+            return gainMap(SourceBytes.readAll(source, options.limits(), true), options);
         }
+    }
+
+    /**
+     * Decodes the gain map of a JPEG file in memory under the {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @return the gain map, or empty when the file has none
+     * @throws MediaException.Malformed if the file or its gain map image is invalid
+     * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
+     * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
+     * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
+        return decodeGainMap(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes the gain map of a JPEG file in memory, as {@link #decodeGainMap(MediaSource, ImageDecoderOptions)}
+     * does.
+     *
+     * @param source the input
+     * @param options the limits and the bit depth choice of the gain map image; the size hint and the color
+     * conversion are ignored
+     * @return the gain map, or empty when the file has none
+     * @throws MediaException.Malformed if the file or its gain map image is invalid
+     * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
+     * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
+     */
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return gainMap(SourceBytes.readAll(source, options.limits()), options);
+        }
+    }
+
+    /**
+     * Decodes the gain map of a JPEG file read whole.
+     *
+     * @param data the file
+     * @param options the decoding settings of the gain map image
+     * @return the gain map, or empty when the file has none
+     */
+    private static Optional<GainMap> gainMap(byte[] data, ImageDecoderOptions options) throws MediaException {
+        var secondaries = UltraHdr.secondaries(data, options.limits());
+        for (var secondary : secondaries) {
+            if (secondary.metadata() == null) {
+                continue;
+            }
+            var image = secondary.image();
+            var decoded = JpegImages.decode(data, image.offset(), image.length(), plain(options));
+            var profile = decoded.colorProfile().filter(value -> value.colorSpace() == ProfileColorSpace.RGB);
+            return Optional.of(new GainMap(secondary.metadata(), decoded.picture(), profile, Optional.empty()));
+        }
+        for (var secondary : secondaries) {
+            if (!secondary.isApple()) {
+                continue;
+            }
+            var image = secondary.image();
+            var decoded = JpegImages.decode(data, image.offset(), image.length(), plain(options));
+            var reader = new JpegReader(data, 0, data.length, options.limits());
+            reader.readHeaders();
+            var primaryXmp = reader.xmp(options.limits());
+            var packets = new ArrayList<XmpPacket>();
+            packets.add(secondary.xmp());
+            packets.add(primaryXmp == null ? null : parseXmp(primaryXmp, options.limits()));
+            return AppleGainMaps.convert(decoded.picture(), reader.exif(), packets);
+        }
+        return Optional.empty();
     }
 
     /**
@@ -450,18 +494,65 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var data = SourceBytes.readAll(source, options.limits(), true);
-            var hdr = JpegXt.decode(data, options.limits());
-            if (hdr == null) {
-                return Optional.<DecodedImage>empty();
-            }
-            var reader = new JpegReader(data, 0, data.length, options.limits());
-            reader.readHeaders();
-            var exif = reader.exif();
-            var orientation = exif == null ? Orientation.NORMAL : ExifReader.orientation(exif);
-            return Optional.of(RasterOutput.finish(hdr.picture(), ImageFormat.JPEG, orientation, hdr.profile(),
-                    null, options));
+            return hdr(SourceBytes.readAll(source, options.limits(), true), options);
         }
+    }
+
+    /**
+     * Decodes the high dynamic range image of a JPEG XT file in memory under the
+     * {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @return the image, or empty when the file has no high dynamic range extension
+     * @throws MediaException.Malformed if the file or its extension layer is invalid
+     * @throws MediaException.Unsupported if the extension uses a coding feature listed on the class
+     * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
+     * @see #decodeHdr(MemoryMediaSource, ImageDecoderOptions)
+     */
+    public static Optional<DecodedImage> decodeHdr(MemoryMediaSource source) throws MediaException {
+        return decodeHdr(source, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes the high dynamic range image of a JPEG XT file in memory, as
+     * {@link #decodeHdr(MediaSource, ImageDecoderOptions)} does.
+     *
+     * @param source the input
+     * @param options the limits, the channel and bit depth choices and the color conversion; the size hint and the
+     * region are ignored
+     * @return the image, or empty when the file has no high dynamic range extension
+     * @throws MediaException.Malformed if the file or its extension layer is invalid
+     * @throws MediaException.Unsupported if the file has JPEG XT boxes of another profile or part, or a layer
+     * that is not an 8-bit DCT image of gray, Y'CbCr or (but for a JPEG-HDR residual) RGB samples
+     * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
+     */
+    public static Optional<DecodedImage> decodeHdr(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return hdr(SourceBytes.readAll(source, options.limits()), options);
+        }
+    }
+
+    /**
+     * Decodes the high dynamic range image of a JPEG XT file read whole.
+     *
+     * @param data the file
+     * @param options the decoding settings
+     * @return the image, or empty when the file has no high dynamic range extension
+     */
+    private static Optional<DecodedImage> hdr(byte[] data, ImageDecoderOptions options) throws MediaException {
+        var hdr = JpegXt.decode(data, options.limits());
+        if (hdr == null) {
+            return Optional.empty();
+        }
+        var reader = new JpegReader(data, 0, data.length, options.limits());
+        reader.readHeaders();
+        var exif = reader.exif();
+        var orientation = exif == null ? Orientation.NORMAL : ExifReader.orientation(exif);
+        return Optional.of(RasterOutput.finish(hdr.picture(), ImageFormat.JPEG, orientation, hdr.profile(), null,
+                options));
     }
 
     /**
@@ -504,9 +595,51 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         try (var _ = ParallelBands.operation()) {
-            var data = SourceBytes.readAll(source, limits, true);
-            return List.copyOf(listed(data, limits).stream().map(Listed::description).toList());
+            return auxiliaries(SourceBytes.readAll(source, limits, true), limits);
         }
+    }
+
+    /**
+     * Lists the images a JPEG file in memory holds after its primary image, within the
+     * {@linkplain MediaLimits#DEFAULT default limits}.
+     *
+     * @param source the input
+     * @return the images, as {@link #auxiliaryImages(MediaSource, MediaLimits)} describes
+     * @throws MediaException.Malformed if the input is not a JPEG stream
+     * @throws MediaException.LimitExceeded if the input exceeds the limits
+     */
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException {
+        return auxiliaryImages(source, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Lists the images a JPEG file in memory holds after its primary image, as
+     * {@link #auxiliaryImages(MediaSource, MediaLimits)} does.
+     *
+     * @param source the input
+     * @param limits the bounds of the input and of the XMP packets
+     * @return the images in file order, indexed from 0; empty for a file of one image
+     * @throws MediaException.Malformed if the input is not a JPEG stream
+     * @throws MediaException.LimitExceeded if the input exceeds the limits
+     */
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source, MediaLimits limits)
+            throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(limits, "limits");
+        try (var _ = ParallelBands.operation()) {
+            return auxiliaries(SourceBytes.readAll(source, limits), limits);
+        }
+    }
+
+    /**
+     * Lists the images a JPEG file read whole holds after its primary image.
+     *
+     * @param data the file
+     * @param limits the bounds of the XMP packets
+     * @return the images in file order
+     */
+    private static List<AuxiliaryImage> auxiliaries(byte[] data, MediaLimits limits) throws MediaException {
+        return List.copyOf(listed(data, limits).stream().map(Listed::description).toList());
     }
 
     /**
@@ -550,13 +683,63 @@ public final class JpegDecoder {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            var data = SourceBytes.readAll(source, options.limits(), true);
-            var listed = listed(data, options.limits());
-            Objects.checkIndex(index, listed.size());
-            var image = listed.get(index).image();
-            return JpegImages.decode(data, image.offset(), image.length(), options.toBuilder().wholeImage()
-                    .build());
+            return auxiliary(SourceBytes.readAll(source, options.limits(), true), index, options);
         }
+    }
+
+    /**
+     * Decodes an image a JPEG file in memory holds after its primary image under the
+     * {@link ImageDecoderOptions#defaults()}.
+     *
+     * @param source the input
+     * @param index the index of the image in the list of {@link #auxiliaryImages(MemoryMediaSource)}
+     * @return the decoded image
+     * @throws IndexOutOfBoundsException if the file lists no image of that index
+     * @throws MediaException.Malformed if the file or the image is invalid
+     * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
+     * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
+     * @see #decodeAuxiliaryImage(MemoryMediaSource, int, ImageDecoderOptions)
+     */
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index) throws MediaException {
+        return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
+    }
+
+    /**
+     * Decodes an image a JPEG file in memory holds after its primary image, as
+     * {@link #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)} does.
+     *
+     * @param source the input
+     * @param index the index of the image in the list of {@link #auxiliaryImages(MemoryMediaSource, MediaLimits)}
+     * @param options the limits, the size hint, the bit depth choice and the color conversion; the region is
+     * ignored
+     * @return the decoded image
+     * @throws IndexOutOfBoundsException if the file lists no image of that index
+     * @throws MediaException.Malformed if the file or the image is invalid
+     * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
+     * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
+     */
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index,
+                                                    ImageDecoderOptions options) throws MediaException {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        try (var _ = ParallelBands.operation()) {
+            return auxiliary(SourceBytes.readAll(source, options.limits()), index, options);
+        }
+    }
+
+    /**
+     * Decodes an image a JPEG file read whole holds after its primary image.
+     *
+     * @param data the file
+     * @param index the index of the image
+     * @param options the decoding settings
+     * @return the decoded image
+     */
+    private static DecodedImage auxiliary(byte[] data, int index, ImageDecoderOptions options) throws MediaException {
+        var listed = listed(data, options.limits());
+        Objects.checkIndex(index, listed.size());
+        var image = listed.get(index).image();
+        return JpegImages.decode(data, image.offset(), image.length(), options.toBuilder().wholeImage().build());
     }
 
     /**

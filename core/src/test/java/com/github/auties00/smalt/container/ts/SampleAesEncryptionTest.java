@@ -448,8 +448,8 @@ class SampleAesEncryptionTest {
             assertEquals(4 + split(two).getFirst().length, two.length);
             var encryptor = new SampleAesEncryptor(KEY, IV);
             var unit = accessUnit(4, nal);
-            assertThrows(IllegalArgumentException.class, () -> encryptor.video(Arrays.copyOf(unit, 300), 4));
-            assertThrows(IllegalArgumentException.class, () -> encryptor.video(new byte[]{0, 0}, 4));
+            assertThrows(MediaException.Malformed.class, () -> encryptor.video(Arrays.copyOf(unit, 300), 4));
+            assertThrows(MediaException.Malformed.class, () -> encryptor.video(new byte[]{0, 0}, 4));
         }
     }
 

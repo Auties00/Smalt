@@ -325,19 +325,20 @@ final class TrackEncryptor {
      * @param length the size of the sample
      * @param encryption the encryption of the sample, or {@code null} for a clear sample
      * @param result receives the encryption of the sample
-     * @throws IllegalArgumentException if the encryption names another scheme than the track's, its subsamples do
-     * not cover the sample
+     * @throws MediaException.Malformed if the encryption names another scheme than the track's, or its subsamples
+     * do not cover the sample
      * @throws MediaException.CapacityExceeded if its auxiliary information exceeds the 255 bytes a {@code saiz} box
      * describes
      */
-    void store(int length, SampleEncryption encryption, Encrypted result) throws MediaException.CapacityExceeded {
+    void store(int length, SampleEncryption encryption, Encrypted result) throws MediaException.Malformed,
+            MediaException.CapacityExceeded {
         if (encryption == null) {
             result.iv = new byte[0];
             result.subsamples = null;
             result.group = defaultProtected ? group(new Group(false, 0, new byte[16], null, 0, 0)) : null;
         } else {
             if (!encryption.scheme().equals(FourCc.printable(scheme.fourCc()))) {
-                throw new IllegalArgumentException("a '" + encryption.scheme() + "' sample in a '"
+                throw new MediaException.Malformed("a '" + encryption.scheme() + "' sample in a '"
                         + FourCc.printable(scheme.fourCc()) + "' track");
             }
             var sampleIv = encryption.iv();
@@ -355,7 +356,8 @@ final class TrackEncryptor {
                     covered += subsample.clearBytes() + subsample.protectedBytes();
                 }
                 if (covered != length) {
-                    throw new IllegalArgumentException("subsamples of " + covered + " bytes for a sample of " + length);
+                    throw new MediaException.Malformed("subsamples of " + covered + " bytes for a sample of "
+                            + length);
                 }
                 result.subsamples = map;
             }

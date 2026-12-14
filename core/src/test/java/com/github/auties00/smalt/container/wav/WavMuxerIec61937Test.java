@@ -501,7 +501,7 @@ class WavMuxerIec61937Test {
             // AAC LC 48 kHz stereo with an explicit sampling rate (index 15), and with 960-sample frames
             for (var config : List.of(new byte[]{0x17, (byte) 0x80, 0x5D, (byte) 0xC0, 0x10}, new byte[]{0x11, (byte) 0x94})) {
                 var aac = track(Codec.AAC, 48000, ChannelLayout.STEREO).toBuilder().codecConfig(config).build();
-                assertThrows(IllegalArgumentException.class, () -> new WavMuxer(MediaSink.memory(), iec).addTrack(aac));
+                assertThrows(MediaException.Unsupported.class, () -> new WavMuxer(MediaSink.memory(), iec).addTrack(aac));
             }
             assertThrows(IllegalArgumentException.class, () -> new WavMuxer(MediaSink.memory(), iec).addTrack(
                     track(Codec.AAC, 48000, ChannelLayout.STEREO)));
@@ -515,7 +515,8 @@ class WavMuxerIec61937Test {
                 MediaException.Unsupported {
             var muxer = new WavMuxer(MediaSink.memory(), WavMuxerOptions.forIec61937());
             muxer.addTrack(track);
-            assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(0, packet, 0, 0, 0, true)));
+            assertThrows(MediaException.class,
+                    () -> muxer.writePacket(new Packet(track.id(), packet, 0, 0, 0, true)));
         }
 
         @Test
@@ -569,8 +570,8 @@ class WavMuxerIec61937Test {
                     for (var index = 0; index < packets.size(); index++) {
                         muxer.writePacket(packets.get(index));
                         if (index == 1) {
-                            assertThrows(IllegalArgumentException.class,
-                                    () -> muxer.writePacket(new Packet(0, bad, 0, 0, 0, true)));
+                            assertThrows(MediaException.class,
+                                    () -> muxer.writePacket(new Packet(track.id(), bad, 0, 0, 0, true)));
                         }
                     }
                     muxer.finish();
@@ -580,7 +581,7 @@ class WavMuxerIec61937Test {
         }
 
         @Test
-        @DisplayName("throws only IllegalArgumentException for random packets of every codec")
+        @DisplayName("throws only MediaException for random packets of every codec")
         void randomPackets() throws IOException, MediaException.Malformed, MediaException.Unsupported,
                 MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var random = new SplittableRandom(19);
@@ -603,7 +604,7 @@ class WavMuxerIec61937Test {
                         System.arraycopy(sync, 0, data, 0, Math.min(sync.length, data.length));
                         try {
                             muxer.writePacket(new Packet(0, data, 0, 0, 0, true));
-                        } catch (IllegalArgumentException expected) {
+                        } catch (MediaException expected) {
                             // rejected packets leave the muxer usable
                         }
                     }

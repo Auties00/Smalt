@@ -25,6 +25,7 @@ import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.io.MemoryMediaSource;
 import com.github.auties00.smalt.MediaLimits;
 
 import java.io.IOException;
@@ -399,6 +400,60 @@ public final class JxlEncoder {
         try (var _ = ParallelBands.operation()) {
             var data = SourceBytes.readAll(jpeg, limits, false);
             return JpegRecompressor.recompress(data, options.effort(), limits);
+        }
+    }
+
+    /**
+     * Recompresses a JPEG file in memory losslessly with the {@link JxlEncoderOptions#defaults()}.
+     *
+     * @param jpeg the JPEG file
+     * @return the JPEG XL file
+     * @throws MediaException.Malformed if the JPEG file is invalid or truncated
+     * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
+     * cannot hold
+     * @throws MediaException.LimitExceeded if the file exceeds the default limits
+     * @see #recompressJpeg(MemoryMediaSource, JxlEncoderOptions)
+     */
+    public static byte[] recompressJpeg(MemoryMediaSource jpeg) throws MediaException {
+        return recompressJpeg(jpeg, JxlEncoderOptions.defaults());
+    }
+
+    /**
+     * Recompresses a JPEG file in memory losslessly, as {@link #recompressJpeg(MediaSource, JxlEncoderOptions)}
+     * does.
+     *
+     * @param jpeg the JPEG file
+     * @param options the encoder settings
+     * @return the JPEG XL file
+     * @throws MediaException.Malformed if the JPEG file is invalid or truncated
+     * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
+     * cannot hold
+     * @throws MediaException.LimitExceeded if the file exceeds the default limits
+     */
+    public static byte[] recompressJpeg(MemoryMediaSource jpeg, JxlEncoderOptions options) throws MediaException {
+        return recompressJpeg(jpeg, options, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Recompresses a JPEG file in memory losslessly under resource limits, as
+     * {@link #recompressJpeg(MediaSource, JxlEncoderOptions, MediaLimits)} does.
+     *
+     * @param jpeg the JPEG file
+     * @param options the encoder settings
+     * @param limits the bounds of the file size, the image size and the memory the coefficients take
+     * @return the JPEG XL file
+     * @throws MediaException.Malformed if the JPEG file is invalid or truncated
+     * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
+     * cannot hold
+     * @throws MediaException.LimitExceeded if the file or the image exceeds the limits
+     */
+    public static byte[] recompressJpeg(MemoryMediaSource jpeg, JxlEncoderOptions options, MediaLimits limits)
+            throws MediaException {
+        Objects.requireNonNull(jpeg, "jpeg");
+        Objects.requireNonNull(options, "options");
+        Objects.requireNonNull(limits, "limits");
+        try (var _ = ParallelBands.operation()) {
+            return JpegRecompressor.recompress(SourceBytes.readAll(jpeg, limits), options.effort(), limits);
         }
     }
 

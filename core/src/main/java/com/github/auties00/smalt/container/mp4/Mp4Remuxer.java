@@ -278,6 +278,24 @@ public final class Mp4Remuxer {
     }
 
     /**
+     * Returns whether a file in memory is an ISO base media file whose {@code moov} precedes its first
+     * {@code mdat}, as {@link #isFastStart(MediaSource)} does.
+     *
+     * @param data the file; not copied, and not modified
+     * @return {@code true} for a fast-start ISO base media file, {@code false} for any other file
+     */
+    public static boolean isFastStart(byte[] data) {
+        Objects.requireNonNull(data, "data");
+        try {
+            return isFastStart(MediaSource.of(data));
+        } catch (IOException | InterruptedException exception) {
+            // the one boundary of this entry point: a source in memory neither fails nor waits, and an exact read past
+            // its end is a file that is not fast start, as over any source
+            throw new AssertionError("a source in memory neither fails nor waits", exception);
+        }
+    }
+
+    /**
      * Identifies the container of an input by its first bytes.
      *
      * @param input the input, read from its start; not closed

@@ -468,7 +468,7 @@ class TsMuxerTest {
                     .timeBase(Rational.timeBaseOf(90_000)).build()));
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(VideoTrack.builder().id(6).codec(Codec.H264)
                     .timeBase(Rational.timeBaseOf(90_000)).build()));
-            assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(AudioTrack.builder().id(7).codec(Codec.AAC)
+            assertThrows(MediaException.Unsupported.class, () -> muxer.addTrack(AudioTrack.builder().id(7).codec(Codec.AAC)
                     .timeBase(Rational.timeBaseOf(48_000)).codecConfig(new byte[]{0x17, (byte) 0x80, 0, 0, 0})
                             .build()));
             muxer.addTrack(h264);

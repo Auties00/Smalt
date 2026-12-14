@@ -605,7 +605,7 @@ class Mp4MuxerCodecCoverageTest {
                 assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(AudioTrack.builder().id(9)
                         .codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(48000)).build()));
                 muxer.addTrack(track(Codec.PCM_S24LE, 48000, ChannelLayout.STEREO));
-                assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(1, new byte[7], 0, 0,
+                assertThrows(MediaException.Malformed.class, () -> muxer.writePacket(new Packet(1, new byte[7], 0, 0,
                         Packet.UNKNOWN_DURATION, true)));
             }
             assertFalse(Mp4Muxer.supports(Mp4MuxerOptions.Brand.MP4, Codec.PCM_U8));

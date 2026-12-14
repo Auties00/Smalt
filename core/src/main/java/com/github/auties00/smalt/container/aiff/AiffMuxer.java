@@ -221,11 +221,12 @@ public final class AiffMuxer implements Muxer {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalArgumentException if the packet belongs to another track or does not hold whole frames
-     * @throws IllegalStateException if no track was declared, the muxer is finished, or the file would exceed the 4 GiB
-     * an AIFF header can describe
+     * @throws IllegalArgumentException if the packet belongs to another track
+     * @throws IllegalStateException if no track was declared or the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the packet does not hold whole frames
      * @throws MediaException.Unsupported if the packet changes the codec configuration
+     * @throws MediaException.CapacityExceeded if the file would exceed the 4 GiB an AIFF header can describe
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
@@ -244,7 +245,7 @@ public final class AiffMuxer implements Muxer {
         }
         ConfigChanges.reject(packet, track.codecConfig().orElse(null), "AIFF");
         if (packet.size() % blockAlign != 0) {
-            throw new IllegalArgumentException("a packet of " + packet.size() + " bytes does not hold whole frames of "
+            throw new MediaException.Malformed("a packet of " + packet.size() + " bytes does not hold whole frames of "
                     + blockAlign + " bytes");
         }
         if (!started) {
@@ -252,7 +253,7 @@ public final class AiffMuxer implements Muxer {
         }
         var end = dataSize + packet.size();
         if (headerSize - 8L + end + (end & 1) > U32_MAX) {
-            throw new IllegalStateException("the AIFF file would exceed 4 GiB");
+            throw new MediaException.CapacityExceeded("the AIFF file would exceed 4 GiB");
         }
         output.write(ByteBuffer.wrap(packet.data()));
         dataSize = end;

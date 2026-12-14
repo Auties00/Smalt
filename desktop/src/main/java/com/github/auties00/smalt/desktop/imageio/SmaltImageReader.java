@@ -16,6 +16,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.heif.HeifImageCodec;
+import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.io.MediaSource;
 
 import javax.imageio.IIOException;
@@ -39,6 +40,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -603,8 +605,9 @@ public final class SmaltImageReader extends ImageReader {
             processThumbnailStarted(imageIndex, thumbnailIndex);
             try {
                 var picture = switch (thumbnail) {
-                    case ImageThumbnail.Item item -> HeifImageCodec.find(item.format())
-                            .decodeAuxiliaryImage(source(), item.index(), ImageDecoderOptions.defaults()).picture();
+                    case ImageThumbnail.Item item -> Objects.requireNonNull(HeifImageCodec.find(item.format())
+                            .decodeAuxiliaryImage(Input.of(source()), item.index(), ImageDecoderOptions.defaults()),
+                            "a listed thumbnail").picture();
                     case ImageThumbnail.Embedded embedded -> embedded.decode();
                 };
                 var image = BufferedImages.toBufferedImage(BufferedImages.toEightBitRgba(picture));
@@ -915,7 +918,7 @@ public final class SmaltImageReader extends ImageReader {
                     var codec = HeifImageCodec.find(format);
                     if (codec != null) {
                         try {
-                            for (var auxiliary : codec.auxiliaryImages(source(), MediaLimits.DEFAULT)) {
+                            for (var auxiliary : codec.auxiliaryImages(Input.of(source()), MediaLimits.DEFAULT)) {
                                 if (auxiliary.type() == AuxiliaryImageType.THUMBNAIL) {
                                     result.add(new ImageThumbnail.Item(format, auxiliary.index(), auxiliary.width(),
                                             auxiliary.height()));

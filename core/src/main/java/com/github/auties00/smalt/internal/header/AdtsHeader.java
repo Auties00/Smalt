@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.header;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Holds the fields of an ADTS frame header (ISO/IEC 14496-3 clause 1.A.2.2 and ISO/IEC 13818-7
  * clause 6.2), the seven bytes before each AAC frame of an ADTS stream.
@@ -74,12 +76,14 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
      *
      * @param config the configuration
      * @return the header fields, with a frame length of 0
-     * @throws IllegalArgumentException if {@code config} is {@code null} or truncated, uses an
-     * explicit sampling rate or a reserved frequency index, codes an object type other than 1 to 4,
-     * has a channel configuration outside 1 to 7, or sets the {@code frameLengthFlag} of 960-sample
-     * frames
+     * @throws IllegalArgumentException if {@code config} is {@code null}
+     * @throws MediaException.Malformed if {@code config} is truncated or uses a reserved frequency index
+     * @throws MediaException.Unsupported if {@code config} uses an explicit sampling rate, codes an object type
+     * other than 1 to 4, has a channel configuration outside 1 to 7, or sets the {@code frameLengthFlag} of
+     * 960-sample frames, which an ADTS header cannot express
      */
-    public static AdtsHeader fromAudioSpecificConfig(byte[] config) {
+    public static AdtsHeader fromAudioSpecificConfig(byte[] config)
+            throws MediaException.Malformed, MediaException.Unsupported {
         if (config == null) {
             throw new IllegalArgumentException("an AAC track needs its AudioSpecificConfig");
         }
@@ -87,7 +91,8 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
         var objectType = bits.objectType();
         var index = bits.read(4);
         if (index == 15) {
-            throw new IllegalArgumentException("an explicit sampling rate cannot be expressed in ADTS");
+            throw new MediaException.Unsupported.Feature("ADTS",
+                    "an explicit sampling rate cannot be expressed in ADTS");
         }
         var channels = bits.read(4);
         if (objectType == 5 || objectType == 29) {
@@ -97,16 +102,18 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
             objectType = bits.objectType();
         }
         if (objectType < 1 || objectType > 4) {
-            throw new IllegalArgumentException("AAC object type " + objectType + " cannot be expressed in ADTS");
+            throw new MediaException.Unsupported.Feature("ADTS", "AAC object type " + objectType
+                    + " cannot be expressed in ADTS");
         }
         if (index > 12) {
-            throw new IllegalArgumentException("invalid sampling frequency index " + index);
+            throw new MediaException.Malformed("reserved sampling frequency index " + index);
         }
         if (channels == 0 || channels > 7) {
-            throw new IllegalArgumentException("channel configuration " + channels + " cannot be expressed in ADTS");
+            throw new MediaException.Unsupported.Feature("ADTS", "channel configuration " + channels
+                    + " cannot be expressed in ADTS");
         }
         if (bits.remaining() > 0 && bits.read(1) == 1) {
-            throw new IllegalArgumentException("960-sample frames cannot be expressed in ADTS");
+            throw new MediaException.Unsupported.Feature("ADTS", "960-sample frames cannot be expressed in ADTS");
         }
         return new AdtsHeader(objectType - 1, index, channels, true, 0, 1);
     }
@@ -189,11 +196,11 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
          *
          * @param count the field width in bits, at most 24
          * @return the value
-         * @throws IllegalArgumentException if the configuration ends inside the field
+         * @throws MediaException.Malformed if the configuration ends inside the field
          */
-        private int read(int count) {
+        private int read(int count) throws MediaException.Malformed {
             if (position + count > data.length * 8L) {
-                throw new IllegalArgumentException("truncated AudioSpecificConfig");
+                throw new MediaException.Malformed("truncated AudioSpecificConfig");
             }
             var value = 0;
             for (var i = 0; i < count; i++, position++) {
@@ -214,7 +221,7 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
          *
          * @return the object type
          */
-        private int objectType() {
+        private int objectType() throws MediaException.Malformed {
             var type = read(5);
             return type == 31 ? 32 + read(6) : type;
         }
