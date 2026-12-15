@@ -467,7 +467,7 @@ class AacEncoderLayoutsTest {
                 var muxer = new AdtsMuxer(MediaSink.memory());
                 var track = AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(RATE))
                         .codecConfig(new AacEncoder(options).codecConfig().orElseThrow()).build();
-                assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(track), options.toString());
+                assertThrows(MediaException.Unsupported.class, () -> muxer.addTrack(track), options.toString());
             }
         }
     }
