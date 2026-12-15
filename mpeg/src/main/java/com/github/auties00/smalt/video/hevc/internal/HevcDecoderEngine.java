@@ -137,6 +137,12 @@ public final class HevcDecoderEngine {
     private final ArrayDeque<PictureJob> inFlight = new ArrayDeque<>();
 
     /**
+     * The retired jobs that ended with an unchecked exception or an error on another thread, oldest first, until
+     * {@link #throwDeferred()} rethrows it.
+     */
+    private final ArrayDeque<PictureJob> failedJobs = new ArrayDeque<>();
+
+    /**
      * The job of the picture receiving slices, or {@code null} between pictures.
      */
     private PictureJob currentJob;
@@ -732,7 +738,9 @@ public final class HevcDecoderEngine {
     }
 
     /**
-     * Throws the failure {@link #finishPictureDeferred()} kept, if any.
+     * Throws the failure {@link #finishPictureDeferred()} kept, if any, or else rethrows, unchanged, the unchecked
+     * exception or error of the oldest retired picture job that ended with one on another thread; called once a NAL
+     * unit, an access unit or the end of the stream is processed, when the state of the engine is consistent.
      *
      * @throws MediaException if {@link #finishPictureDeferred()} kept one
      */
@@ -741,6 +749,18 @@ public final class HevcDecoderEngine {
         if (failure != null) {
             deferred = null;
             throw failure;
+        }
+        throwJobFailure();
+    }
+
+    /**
+     * Rethrows, unchanged, the unchecked exception or error of the oldest retired picture job that ended with one on
+     * another thread.
+     */
+    private void throwJobFailure() {
+        var job = failedJobs.pollFirst();
+        if (job != null) {
+            job.join();
         }
     }
 
@@ -2868,8 +2888,16 @@ public final class HevcDecoderEngine {
      * waits for older jobs that have finished or are running on other threads.
      */
     private void joinOldest() {
-        inFlight.peekFirst().join();
-        retireFinishedJobs();
+        var job = inFlight.pollFirst();
+        var waited = false;
+        try {
+            job.await();
+            waited = true;
+        } finally {
+            // a job that ended with an unchecked exception or an error is done too; run here, its failure propagates
+            retire(job, waited);
+            retireFinishedJobs();
+        }
     }
 
     /**
@@ -2894,6 +2922,26 @@ public final class HevcDecoderEngine {
     }
 
     /**
+     * Forgets a finished job, keeping its media failure for {@link #throwDeferred()} unless an earlier one is kept, and
+     * its unchecked exception or error when it did not propagate.
+     *
+     * @param job the job, no longer in flight
+     * @param keep whether an unchecked exception or error of the job did not propagate yet
+     */
+    private void retire(PictureJob job, boolean keep) {
+        finishedJobs = job.sequence;
+        statePool.addAll(Arrays.asList(job.states));
+        recycleInterLayers(job);
+        var failure = job.error();
+        if (failure != null && deferred == null) {
+            deferred = failure;
+        }
+        if (keep && job.broken()) {
+            failedJobs.addLast(job);
+        }
+    }
+
+    /**
      * Returns the inter-layer reference pictures of a finished job to their pool.
      *
      * @param job the finished picture job whose inter-layer pictures are no longer read
@@ -2914,14 +2962,7 @@ public final class HevcDecoderEngine {
      */
     private void retireFinishedJobs() {
         while (!inFlight.isEmpty() && inFlight.peekFirst().frame.isDone()) {
-            var job = inFlight.pollFirst();
-            finishedJobs = job.sequence;
-            statePool.addAll(Arrays.asList(job.states));
-            recycleInterLayers(job);
-            var failure = job.error();
-            if (failure != null && deferred == null) {
-                deferred = failure;
-            }
+            retire(inFlight.pollFirst(), true);
         }
         for (var i = pendingRelease.size() - 1; i >= 0; i--) {
             var frame = pendingRelease.get(i);
@@ -2964,11 +3005,26 @@ public final class HevcDecoderEngine {
         while (!inFlight.isEmpty() && inFlight.peekLast().cancel()) {
             inFlight.pollLast();
         }
-        while (!inFlight.isEmpty()) {
-            inFlight.pollFirst().abandon();
-        }
         due.clear();
         lent = null;
+        joinRemaining();
+        throwJobFailure();
+    }
+
+    /**
+     * Waits for every job in flight, oldest first; the unchecked exception or error of a job propagates once the
+     * later jobs are waited for too.
+     */
+    private void joinRemaining() {
+        var job = inFlight.pollFirst();
+        if (job == null) {
+            return;
+        }
+        try {
+            job.join();
+        } finally {
+            joinRemaining();
+        }
     }
 
     /**
