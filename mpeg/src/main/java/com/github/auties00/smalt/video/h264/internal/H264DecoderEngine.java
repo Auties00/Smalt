@@ -758,6 +758,12 @@ public final class H264DecoderEngine {
     private final ArrayDeque<PictureJob> inFlight = new ArrayDeque<>();
 
     /**
+     * The retired jobs that ended with an unchecked exception or an error on another thread, oldest first, until
+     * {@link #throwJobFailure()} rethrows it.
+     */
+    private final ArrayDeque<PictureJob> failedJobs = new ArrayDeque<>();
+
+    /**
      * The slices of the current picture coded as data partitions whose partition C has not
      * arrived, in arrival order. Their partition A was processed; the partitions B and C that
      * follow attach to them by {@code slice_id} and {@code colour_plane_id}. On a single thread
@@ -1314,12 +1320,27 @@ public final class H264DecoderEngine {
         pendingPartitions.clear();
         outputs.clear();
         lent = null;
-        if (auxEngine != null) {
-            auxEngine.close();
+        try {
+            if (auxEngine != null) {
+                auxEngine.close();
+            }
+        } finally {
+            try {
+                if (depthEngine != null) {
+                    depthEngine.close();
+                }
+            } finally {
+                closeJobs();
+            }
         }
-        if (depthEngine != null) {
-            depthEngine.close();
-        }
+        throwJobFailure();
+    }
+
+    /**
+     * Waits for the pictures in progress of this engine, dropping the started pictures no thread has claimed when no
+     * claimed picture can read them.
+     */
+    private void closeJobs() {
         if (!parallel) {
             return;
         }
@@ -1330,8 +1351,22 @@ public final class H264DecoderEngine {
         while (!inFlight.isEmpty() && inFlight.peekLast().cancel()) {
             inFlight.pollLast();
         }
-        while (!inFlight.isEmpty()) {
-            inFlight.pollFirst().abandon();
+        joinRemaining();
+    }
+
+    /**
+     * Waits for every job in flight, oldest first; the unchecked exception or error of a job propagates once the
+     * later jobs are waited for too.
+     */
+    private void joinRemaining() {
+        var job = inFlight.pollFirst();
+        if (job == null) {
+            return;
+        }
+        try {
+            job.join();
+        } finally {
+            joinRemaining();
         }
     }
 
@@ -1415,6 +1450,7 @@ public final class H264DecoderEngine {
         if (error != null) {
             throw error;
         }
+        throwJobFailure();
     }
 
     /**
@@ -3794,8 +3830,51 @@ public final class H264DecoderEngine {
      * waits for older jobs that have finished or are running on other threads.
      */
     private void joinOldest() {
-        inFlight.peekFirst().join();
-        retireFinishedJobs();
+        var job = inFlight.pollFirst();
+        var waited = false;
+        try {
+            job.await();
+            waited = true;
+        } finally {
+            // a job that ended with an unchecked exception or an error is done too; run here, its failure propagates
+            retire(job, waited);
+            retireFinishedJobs();
+        }
+    }
+
+    /**
+     * Forgets a finished job, keeping it for {@link #throwJobFailure()} when it ended with an unchecked exception or
+     * an error that did not propagate.
+     *
+     * @param job the job, no longer in flight
+     * @param keep whether the failure of the job did not propagate yet
+     */
+    private void retire(PictureJob job, boolean keep) {
+        finishedJobs = job.sequence;
+        if (keep && job.broken()) {
+            failedJobs.addLast(job);
+        }
+    }
+
+    /**
+     * Rethrows, unchanged, the unchecked exception or error of the oldest retired picture job of this engine, or of
+     * its auxiliary or depth engine, that ended with one on another thread; a primary engine calls it once a packet,
+     * the end of the stream or the engine is closed, when its state is consistent.
+     */
+    private void throwJobFailure() {
+        if (auxiliary || depth) {
+            return;
+        }
+        var job = failedJobs.pollFirst();
+        if (job == null && auxEngine != null) {
+            job = auxEngine.failedJobs.pollFirst();
+        }
+        if (job == null && depthEngine != null) {
+            job = depthEngine.failedJobs.pollFirst();
+        }
+        if (job != null) {
+            job.join();
+        }
     }
 
     /**
@@ -3836,7 +3915,7 @@ public final class H264DecoderEngine {
      */
     private void retireFinishedJobs() {
         while (!inFlight.isEmpty() && inFlight.peekFirst().isDone()) {
-            finishedJobs = inFlight.pollFirst().sequence;
+            retire(inFlight.pollFirst(), true);
         }
         for (var i = pendingRelease.size() - 1; i >= 0; i--) {
             var frame = pendingRelease.get(i);
@@ -5152,6 +5231,7 @@ public final class H264DecoderEngine {
         if (error != null) {
             throw error;
         }
+        throwJobFailure();
     }
 
     /**

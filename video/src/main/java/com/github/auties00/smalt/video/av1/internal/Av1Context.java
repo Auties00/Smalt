@@ -2275,7 +2275,21 @@ public final class Av1Context {
     private void retireOldest() throws MediaException, InterruptedException {
         var job = inFlight.peekFirst();
         // an interrupted wait leaves the frame in flight, its remaining tasks queued, for the next call to resume
-        scheduler.await(job);
+        try {
+            scheduler.await(job);
+        } catch (RuntimeException | Error bug) {
+            // a task of the frame failed with a defect of the decoder: the frame is retired as corrupt, so that the
+            // failure propagates once
+            inFlight.pollFirst();
+            job.f.srCur.progress.fail();
+            for (var i = 0; i < 8; i++) {
+                if (refPic[i] == job.f.srCur) {
+                    clearSlot(i);
+                }
+            }
+            retire(job);
+            throw bug;
+        }
         inFlight.pollFirst();
         MediaException error = job.error;
         var srCur = job.f.srCur;

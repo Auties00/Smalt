@@ -121,6 +121,12 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     private volatile MediaException error;
 
     /**
+     * Whether the job ended with an unchecked exception or an error, which {@link #join()} rethrows; written before
+     * the picture is published as done.
+     */
+    private volatile boolean broken;
+
+    /**
      * Constructs a job.
      *
      * @param frame    the picture to decode into
@@ -206,6 +212,29 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     }
 
     /**
+     * Waits until the picture is decoded as {@link #join()} does, except that the unchecked exception or error of a
+     * job another thread started does not propagate from this call: {@link #join()} rethrows it later.
+     */
+    void await() {
+        if (pending != null && pending.started()) {
+            // a started computation is not canceled: this waits for it to end and ignores its failure
+            pending.cancel();
+            frame.awaitDone();
+        } else {
+            join();
+        }
+    }
+
+    /**
+     * Returns whether the job ended with an unchecked exception or an error; valid once the picture is done.
+     *
+     * @return {@code true} when {@link #join()} rethrows such a failure
+     */
+    boolean broken() {
+        return broken;
+    }
+
+    /**
      * Prevents the job from running if no thread has started it.
      *
      * @return {@code true} if the job will never run, {@code false} if a thread started it
@@ -226,13 +255,19 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     @Override
     public void run() {
         var decoder = borrow();
+        var completed = false;
         try {
             deriveInterLayers();
             error = decoder.decode(this);
+            completed = true;
         } catch (MediaException failure) {
-            frame.damaged = true;
             error = failure;
         } finally {
+            if (!completed) {
+                frame.damaged = true;
+                // an unchecked exception or an error, which join() rethrows, rather than a media failure
+                broken = error == null;
+            }
             slices.clear();
             frame.publishDone();
             release(decoder);

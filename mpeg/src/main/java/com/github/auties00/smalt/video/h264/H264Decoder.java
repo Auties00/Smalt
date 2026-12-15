@@ -584,6 +584,8 @@ public final class H264Decoder implements VideoDecoder {
     private void decodeSubmitted() throws InterruptedException {
         var packet = submitted;
         var tolerant = submittedTolerant;
+        var taken = false;
+        var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
             if (!begun) {
                 engine.beginPacket(packet.pts(), packet.duration(), submittedIncomplete);
@@ -592,7 +594,9 @@ public final class H264Decoder implements VideoDecoder {
             feed(packet.data());
             ParallelBands.checkStop();
             engine.endPacket();
+            taken = true;
         } catch (MediaException exception) {
+            taken = true;
             if (!tolerant) {
                 failure = exception;
             } else if (exception instanceof MediaException.Malformed) {
@@ -602,6 +606,17 @@ public final class H264Decoder implements VideoDecoder {
                 // a failure that is not a MediaException only damages the stream
                 failure = exception instanceof MediaException media ? media : null;
             }
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            if (!taken && !interrupted) {
+                // an unchecked exception or an error ends the packet
+                discardDue();
+                submitted = null;
+                begun = false;
+                fed = 0;
+            }
         }
         submitted = null;
         begun = false;
@@ -610,6 +625,18 @@ public final class H264Decoder implements VideoDecoder {
             lossReported = false;
             engine.noteLoss();
         }
+    }
+
+    /**
+     * Gives up the frames that became due during a call that ends with an unchecked exception or an error, so that
+     * the output stays drained and the polls after the next packet return only frames of that packet or later.
+     */
+    private void discardDue() {
+        while (engine.next() != null) {
+            // returns the frames still due to the engine
+        }
+        ready.clear();
+        failure = null;
     }
 
     /**
@@ -749,14 +776,21 @@ public final class H264Decoder implements VideoDecoder {
         ensureOpen();
         output.requireDrained();
         ParallelBands.checkStop();
+        var flushed = false;
         try (var _ = ParallelBands.operation(operation)) {
             engine.flush();
+            flushed = true;
         } catch (MediaException exception) {
+            flushed = true;
             var media = exception;
             if (tolerant && media instanceof MediaException.Malformed) {
                 engine.noteDamage();
             } else {
                 failure = media;
+            }
+        } finally {
+            if (!flushed) {
+                discardDue();
             }
         }
         finishing = true;

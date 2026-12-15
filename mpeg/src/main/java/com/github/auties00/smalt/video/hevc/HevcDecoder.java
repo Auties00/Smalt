@@ -180,7 +180,9 @@ import java.util.Objects;
  * extensions. A picture coded with separate color planes that lacks the slices of a plane raises
  * {@link MediaException.Malformed}, its missing plane mid-gray. A corrupt slice raises
  * {@link MediaException.Malformed} once its picture is finished; the rest of the picture is still
- * decoded and decoding continues with the next picture. With several threads
+ * decoded and decoding continues with the next picture. The frame of a picture whose decoding
+ * failed, or whose attached alpha picture's did, is still returned, with {@link VideoFrame#damaged()}
+ * set; the frames that predict from it are not marked. With several threads
  * ({@link HevcDecoderOptions#threads()}), a picture is decoded while later ones are parsed, so the
  * failure of a corrupt picture is raised by the polls after the packet that makes it due or after
  * {@link #finish()}.
@@ -363,6 +365,11 @@ public final class HevcDecoder implements VideoDecoder {
          * The display information of the frame of the waiting field.
          */
         FrameSideData heldSideData = FrameSideData.NONE;
+
+        /**
+         * Whether the waiting field is damaged.
+         */
+        boolean heldDamaged;
 
         /**
          * Which film grain characteristics message applies to each picture, in output order.
@@ -592,6 +599,8 @@ public final class HevcDecoder implements VideoDecoder {
      */
     private void decodeSubmitted() throws InterruptedException {
         var packet = submitted;
+        var taken = false;
+        var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
             if (!begun) {
                 engine.beginPacket(packet.pts(), packet.duration());
@@ -607,8 +616,21 @@ public final class HevcDecoder implements VideoDecoder {
             } else {
                 NalUnits.forEachAnnexB(data, this::feedNal);
             }
+            taken = true;
         } catch (MediaException exception) {
+            taken = true;
             failure = exception;
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            if (!taken && !interrupted) {
+                // an unchecked exception or an error ends the packet
+                discardDue();
+                submitted = null;
+                begun = false;
+                fed = 0;
+            }
         }
         submitted = null;
         begun = false;
@@ -656,18 +678,16 @@ public final class HevcDecoder implements VideoDecoder {
                 throw exception;
             }
         }
+        var converted = false;
         try (var _ = ParallelBands.operation(operation)) {
             while (ready.isEmpty() && convertNext()) {
                 // some pictures complete no frame, some several
             }
-        } catch (MediaException exception) {
-            while (engine.next() != null) {
-                // returns the pictures still due to the engine
+            converted = true;
+        } finally {
+            if (!converted) {
+                discardDue();
             }
-            ready.clear();
-            finishing = false;
-            failure = null;
-            throw exception;
         }
         var frame = ready.poll();
         if (frame != null) {
@@ -720,13 +740,33 @@ public final class HevcDecoder implements VideoDecoder {
         ensureOpen();
         output.requireDrained();
         ParallelBands.checkStop();
+        var flushed = false;
         try (var _ = ParallelBands.operation(operation)) {
             engine.flush();
+            flushed = true;
         } catch (MediaException exception) {
+            flushed = true;
             failure = exception;
+        } finally {
+            if (!flushed) {
+                discardDue();
+            }
         }
         finishing = true;
         output.open();
+    }
+
+    /**
+     * Gives up the frames due after a call that ends with an exception it does not keep for a poll, so that the
+     * output is drained and the polls after the next packet return only frames of that packet or later.
+     */
+    private void discardDue() {
+        while (engine.next() != null) {
+            // returns the pictures still due to the engine
+        }
+        ready.clear();
+        finishing = false;
+        failure = null;
     }
 
     @Override
@@ -815,8 +855,10 @@ public final class HevcDecoder implements VideoDecoder {
         var view = frame.layered ? layerOf(frame) : null;
         var depthOut = options.highBitDepth() && sps.pictureBitDepth() > 8 ? sps.pictureBitDepth() : 8;
         var hasAlpha = prepareAlpha(layer, frame, windowWidth, windowHeight, depthOut);
+        var damaged = frame.damaged || hasAlpha && frame.alpha != null && frame.alpha.damaged;
         if (sps.fieldSeq || isField(frame.picStruct)) {
-            convertField(layer, frame, source, keyframe, packing, orientation, viewing, metadata, view, hasAlpha);
+            convertField(layer, frame, source, keyframe, packing, orientation, viewing, metadata, view, hasAlpha,
+                    damaged);
             return;
         }
         releaseHeldField(layer);
@@ -881,7 +923,7 @@ public final class HevcDecoder implements VideoDecoder {
         var duration = frame.duration > 0 ? frame.duration : repeated(frameDuration(sps), frame.picStruct);
         var pts = resolvePts(layer, frame.pts, duration);
         ready.add(new VideoFrame(result, pts, duration > 0 ? duration : Track.UNKNOWN_DURATION, keyframe,
-                sideData));
+                sideData, damaged));
     }
 
     /**
@@ -1250,10 +1292,12 @@ public final class HevcDecoder implements VideoDecoder {
      * @param metadata the distribution metadata entries that apply to the field
      * @param view the layer the frame names, or {@code null}
      * @param hasAlpha whether the field has an alpha plane in the layer's alpha planes
+     * @param damaged whether the field is damaged, which damages its frame
      */
     private void convertField(LayerOutput layer, HevcFrame frame, Source source, boolean keyframe,
                               DisplaySei.FramePackingMessage packing, DisplaySei.OrientationMessage orientation,
-                              FrameSideData viewing, FrameSideData metadata, VideoLayer view, boolean hasAlpha)
+                              FrameSideData viewing, FrameSideData metadata, VideoLayer view, boolean hasAlpha,
+                              boolean damaged)
             throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var sps = frame.sps;
         var picStruct = frame.picStruct;
@@ -1280,7 +1324,8 @@ public final class HevcDecoder implements VideoDecoder {
                 var result = layer.held;
                 layer.held = null;
                 ready.add(new VideoFrame(finish(layer, result), layer.heldPts, frameDuration, layer.heldKeyframe,
-                        withCaptions(MetadataSei.merge(layer.heldSideData, metadata), frame.closedCaptions)));
+                        withCaptions(MetadataSei.merge(layer.heldSideData, metadata), frame.closedCaptions),
+                        layer.heldDamaged || damaged));
                 return;
             }
             releaseHeldField(layer);
@@ -1304,7 +1349,7 @@ public final class HevcDecoder implements VideoDecoder {
         if (pairedWithPrevious) {
             fillField(target, 1 - parity);
             ready.add(new VideoFrame(finish(layer, target), pts, duration > 0 ? duration : Track.UNKNOWN_DURATION,
-                    keyframe, sideData));
+                    keyframe, sideData, damaged));
             return;
         }
         layer.held = target;
@@ -1313,6 +1358,7 @@ public final class HevcDecoder implements VideoDecoder {
         layer.heldDuration = duration;
         layer.heldKeyframe = keyframe;
         layer.heldSideData = sideData;
+        layer.heldDamaged = damaged;
     }
 
     /**
@@ -1366,7 +1412,7 @@ public final class HevcDecoder implements VideoDecoder {
         fillField(frame, 1 - layer.heldParity);
         ready.add(new VideoFrame(finish(layer, frame), layer.heldPts,
                 layer.heldDuration > 0 ? layer.heldDuration : Track.UNKNOWN_DURATION, layer.heldKeyframe,
-                layer.heldSideData));
+                layer.heldSideData, layer.heldDamaged));
     }
 
     /**
