@@ -15,13 +15,18 @@ Cobalt's `cobalt-media` module and is consumed by Cobalt (`../Cobalt1`), which b
   never into a fixed path of `target` that another fork writes too.
 - Modules: `build` (`smalt-build`: metadata, plugin versions and the release profiles, inherited by
   `smalt-parent` and `smalt-bom`), `bom`, `core`, `image`, `audio`, `video`, `mpeg`, `capture`,
-  `desktop`, `aot`, `it` (JIT guard and cross-artifact tests, not published). Parent of the code modules:
+  `desktop`, `aot`, `it` (JIT guard and cross-artifact tests, not published), `kernel-lint` (the kernel lint and
+  the `@throws` doclet, build tools of this repository, not published). Parent of the code modules:
   `smalt-parent` (the root `pom.xml`), which also gives every module JUnit and JMH for its tests.
-- The test kit (`Oracle`, `Fixtures`, `Conformance`, `Skip`, `Quality`, `Tolerance`, `Ieee1180`, `Dumps`,
-  `Scratch`, `HeifBuilder`, `Bytes`, `Packets`, and the helpers in `testkit.audio`, `testkit.image`, `testkit.container`,
-  `testkit.io`, `testkit.fuzz` and `testkit.validate`) lives in core's `src/test/java` under `testkit` and reaches the
-  other modules through core's test jar (`smalt-core` with `<type>test-jar</type>`, test scope), which holds only
-  `testkit/**`; core's own tests read `java.xml` (the DASH validator's schema) through `--add-reads` in its pom.
+- The test kit (`Oracle`, `Fixtures`, `Conformance`, `Skip`, `Quality`, `Tolerance`, `Ieee1180`, `Dumps`, `Scratch`,
+  `HeifBuilder`, `Bytes`, `Packets`, `Codecs` (one call on a codec, then polls until `null` into a consumer),
+  `ScriptedVideoDecoder` (a fake that keeps the decoder contract), `Throwing` (functional interfaces that may throw),
+  `Caches` (a map filled by a loader that may throw a checked exception), `Truncation` (a truncated input is rejected
+  with `MediaException.Malformed` or `EOFException`), and the helpers in `testkit.audio`, `testkit.image`,
+  `testkit.container`, `testkit.io`, `testkit.fuzz` and `testkit.validate`) lives in core's `src/test/java` under
+  `testkit` and reaches the other modules through core's test jar (`smalt-core` with `<type>test-jar</type>`, test
+  scope), which holds only `testkit/**`; core's own tests read `java.xml` (the DASH validator's schema) through
+  `--add-reads` in its pom.
 - Every differential or conformance comparison declares its tolerance with `Tolerance` (exact, off by one, absolute,
   RMS, PSNR, SNR, ISO/IEC 11172-4, `opus_compare`; core's `ToleranceTest` enforces it for the `*DifferentialTest` and
   `*ConformanceTest` classes), and written files go through the container
@@ -29,29 +34,40 @@ Cobalt's `cobalt-media` module and is consumed by Cobalt (`../Cobalt1`), which b
   where installed): `Oracle.assertDecodesCleanly` and core's `MuxSupport` run them, and a new muxer's tests do too.
   `it`'s `ReferenceDecodeTest` and `ReferenceImageDecodeTest` decode every encoder's output with a reference decoder;
   a new encoder declares its reference there.
-- Every demuxer, reader and image decoder runs through the I/O behavior harnesses (`DemuxerAsserts`,
-  `ReaderAsserts`, `ImageDecoderAsserts`) with golden dumps under each module's `src/test/resources/dumps`
-  (`-Dsmalt.test.updateDumps=true` rewrites them); a new container or codec adds its inputs as the `testkit.io`
-  package documentation describes, over samples made by `tools/testdata/behavior` and pinned in its
+- Every demuxer, reader and image decoder runs through the I/O behavior harnesses (`DemuxerAsserts`, `ReaderAsserts`,
+  `ImageDecoderAsserts`) with golden dumps under each module's `src/test/resources/dumps`
+  (`-Dsmalt.test.updateDumps=true` rewrites them); a truncated or mutated input may be rejected with a `MediaException`
+  or, where a read reaches the end of the source, with `EOFException`, and robustness tests accept both (no other
+  exception, no `UncheckedIOException`: test helpers declare `IOException`); a new container or codec adds its inputs as
+  the `testkit.io` package documentation describes, over samples made by `tools/testdata/behavior` and pinned in its
   `samples.tsv`.
 - `tools/codegen`: the generators of the VP9, AV1 and transposition vector kernels and of the Vorbis setup data
   (edit the generator or its template, never the generated file; `python tools/codegen/check.py` fails when a
   generated file differs from its generator's output); `tools/lint`: the comment lint (section 11 of
   Documentation); `tools/notices`: the third-party notices; `tools/testdata`: the test vector manifests and
   oracle scripts; `tools/fuzz`: the fuzzing runner. Every decoder, demuxer and parser has a Jazzer `@FuzzTest`
-  target in its module's `fuzz` test package (the contract and the workflow are in `tools/fuzz/README.md`); a new
+  target in its module's `fuzz` test package (the contract, under which only `MediaException` and
+  `IOException` may escape, and the workflow are in `tools/fuzz/README.md`); a new
   one gets a target with `valid-*` seeds, and a crash a fuzzer finds gets its input saved under
   `src/test/resources/fuzz-regressions`, which every build replays.
 - `tools/bench`: the benchmarks CI runs (`benchmarks.tsv`, `bench.py`, `.github/workflows/bench.yml`), base and
   head built side by side in one job: the pull-request gate on the bytes allocated per operation (a change that
   allocates more on purpose carries the `allocation-accepted` label) and the weekly A/B timing. A new hot path joins
   `it`'s `JitWorkload` and the `hot-paths` row.
-- Tests run at the JVM's default thread stack size (no `-Xss`): a parser bounds its recursion instead. The `it`
-  module's `hostile` package checks decompression bombs (allocation metered), cyclic offsets and deep nesting
-  (on a 256 KiB stack) through every entry point, and its `property` package lossless round trips, mux/demux
-  packet identity, tag edits, seek against linear decode and thread-count invariance; a new codec or container
-  joins their tables. CI runs the fuzz replays and these tests in a 256 MiB heap (`-Dsmalt.test.jvmArgs=-Xmx256m`).
-  `-Pcoverage` (JaCoCo, `tools/coverage`), the weekly soak test and `-Pjcstress` (`it/src/jcstress`) complete it.
+- Tests run at the JVM's default thread stack size (no `-Xss`): a parser bounds its recursion instead. The `it` module's
+  `hostile` package checks decompression bombs (allocation metered), cyclic offsets and deep nesting (on a 256 KiB
+  stack) through every entry point, and its `property` package lossless round trips, mux/demux packet identity, tag
+  edits, seek against linear decode and thread-count invariance; `DecoderPullContractTest` holds every registered
+  decoder to the decode and poll contract (the drained rule, output valid until the next call, packets not read after
+  their output, exact concealment counts) on the streams of `Catalog`; a new codec or container joins their tables.
+  `ExceptionModelTest` reads every artifact's class files (desktop and aot stay off `it`'s test class path and reach it
+  through `smalt.it.classFiles`) and holds them to the exception model: public throwables only in `...exception`
+  packages, abstract sealed with subclasses and final without, none extending `RuntimeException` or `Error`, the
+  approved cases of `MediaException` and `CaptureException`, no exported method declaring `Exception` or `Throwable`
+  (but `TrainingRound.run`) or a leaf of `MediaException.Unsupported`, no codec method taking a `java.util.function`
+  callback, and no in-memory entry point declaring `IOException` or `InterruptedException`. CI runs the fuzz replays and
+  these tests in a 256 MiB heap (`-Dsmalt.test.jvmArgs=-Xmx256m`). `-Pcoverage` (JaCoCo, `tools/coverage`), the weekly
+  soak test and `-Pjcstress` (`it/src/jcstress`) complete it.
 - Tests skip only through the test kit's `Skip`, with a stable reason id (`[family:name] detail`; core's `SkipTest`
   enforces it). CI installs the oracle tools pinned in `tools/testdata/oracles.tsv` (`oracles.py install`), makes a
   missing oracle fail (`SMALT_TEST_REQUIRE_ORACLES`, `-Dsmalt.test.requireOracles=true` locally) and gates the
@@ -101,14 +117,21 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   kernels under about 2000 bytes of bytecode; no kernel reads its receiver after a vector loop (scalar tails
   in `static final` fields; a Windows AVX-512 HotSpot defect loses references live across a loop's
   safepoint poll); operators are `VectorOperators` constants; scalar operands
-  other than shift counts are broadcast first; no shift by a vector of counts; and 256-bit or wider species,
+  other than shift counts are broadcast first; no shift by a vector of counts; 256-bit or wider species,
   gathers and scatters only behind
   `Simd.WIDE` (ARM NEON has 128-bit vectors and no gathers, so prefer species that adapt to the width,
-  `Simd.WIDE ? SPECIES_256 : SPECIES_128`). A finding is accepted only by `internal.simd.KernelLintSuppress`
+  `Simd.WIDE ? SPECIES_256 : SPECIES_128`); and no exception handler and no `throw` in a `Vector*` class outside
+  constructors, class initializers and `KernelSetup` methods (`kernel-handler`, `kernel-throw`: the entry point
+  validates before the kernel runs; a `switch` expression over an enum compiles to a hidden `throw`, so a kernel
+  writes a `switch` statement with a `default`). A finding is accepted only by `internal.simd.KernelLintSuppress`
   on the method, with a reason, or a row of the shrink-only `tools/lint/kernel-baseline.tsv`. forbidden-apis
   bans, in verify, the Vector API convenience methods and `reinterpretAs*` (`tools/lint/forbidden-vector.txt`),
-  `jdk.incubator.vector` outside the `Vector*` classes, and the transcendental `java.lang.Math` methods
-  (`tools/lint/forbidden-math.txt`: use `StrictMath`, whose results do not depend on the CPU). Each module's
+  `jdk.incubator.vector` outside the `Vector*` classes, the transcendental `java.lang.Math` methods
+  (`tools/lint/forbidden-math.txt`: use `StrictMath`, whose results do not depend on the CPU),
+  `UncheckedIOException` and `CancellationException` in the main and the test code
+  (`tools/lint/forbidden-exceptions.txt`), and `Thread#interrupt()` in the main code outside the classes the root
+  pom's `thread-interrupt` execution lists, each with its reason (a new site joins the list only for one of those
+  reasons). Each module's
   `jit.*KernelGuardTest` runs every kernel family (the `Vector*` classes and the equivalence tests that call
   them) in child JVMs (`testkit.jit.KernelGuard`): after a fixed warm-up every kernel entry point must have C2
   code, allocate nothing per call, report no failed vector intrinsic and match the scalar twin, under tiered,
@@ -130,7 +153,82 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   hot spot by disabling it before optimizing it. `-Djdk.incubator.vector.VECTOR_ACCESS_OOB_CHECK=0` is an
   upper-bound experiment only, never shipped.
 - **Threads.** Codecs parallelize on the single bounded pool `internal.task.ParallelBands`
-  (`smalt.threads`); never start ad-hoc threads.
+  (`smalt.threads`); never start ad-hoc threads. A band, task or action declares its checked exceptions as the type
+  parameter of its interface (`Band<X>`, `Task<T, X>`, `Action<X>`, and `InputBand<X, Y>`/`InputAction<X, Y>`
+  (`runInput`, `startInput`) for work that reads an `internal.io.Input` whose read and wait failures are `X` and
+  `Y`), and the first failure in index order reaches the caller as itself. A wait for the module's own workers is
+  uninterruptible (`internal.task.Uninterruptible`): it returns with the interrupt status set and never throws for
+  it; so is a wait for a thread or a latch inside a release or a computation that cannot report an interrupt
+  (`Uninterruptible.join`, `await`), never a hand-written loop over `InterruptedException`. A wavefront that a
+  failing worker aborts wakes the others with its own checked stackless signal (`Aborted`), caught where the workers
+  are joined; a path that runs rows without a wavefront catches that signal as an `AssertionError`, because nothing
+  can abort it.
+- **Limits.** Every size, count and nesting level an input declares is checked against the `MediaLimits` passed down
+  to the parser, with `internal.limits.LimitChecks`, before the allocation, the list or the recursion it drives:
+  `checkAllocation` for bytes, `checkEntries` for the entries of a structure, `checkDepth` for nesting. Going past a
+  limit is `MediaException.LimitExceeded`; only a maximum the format's own specification sets is `Malformed`, and the
+  constant's comment names the specification. A structure that can multiply the work of one entry (an item built from
+  others, a composite glyph) counts the total across the recursion, and a bound that must be tighter than the limit is
+  derived from it, never a fixed constant. An entry point without a `MediaLimits` parameter uses the default limits
+  and has an overload that takes them.
+- **Codecs are pulled.** `decode(Packet)` submits and `poll()` produces the next output into one recycled buffer,
+  valid until the next call; a decoder keeps the drained rule with `internal.codec.PendingOutput` (`requireDrained`
+  before it takes a packet, `take` at the start of every poll), produces each block at its poll so that the failure of
+  block k surfaces at the k-th poll, and reports damage in `VideoFrame.damaged()`. An encoder completes owned packets
+  into an `ArrayDeque` that `poll()` empties. No codec method takes a callback, and the decode and poll path of an
+  audio decoder allocates nothing once warm.
+- **Throws clauses.** A public or SPI method declares its media failures in its `throws` clause: the root
+  `MediaException` when it reads encoded input (decode, poll, demux, seek, probe, parse, a decoder or demuxer
+  constructor), otherwise the top-level categories its operation can produce (`Images.encode`:
+  `Unsupported, LimitExceeded, CapacityExceeded`), never `Unsupported.MissingProvider` or `Unsupported.Feature`. An
+  override declares the clause of the method it overrides. Capture methods declare `CaptureException`. Internal methods
+  declare what they throw. A muxer reports what it reads from a track's configuration or a packet's bytes as a
+  `MediaException`, never an `IllegalArgumentException`: corrupt bytes `Malformed`, what the container cannot express
+  `Unsupported`, what does not fit its fields `CapacityExceeded`; `IllegalArgumentException` stays for the caller's own
+  mistakes (an undeclared track, a missing configuration, timestamps that decrease or are missing).
+- **No net.** Explicit validation is the only source of `MediaException.Malformed`: a parser checks every position,
+  length, index and count it reads before it uses it (`internal.limits.Guards.checkRange`/`checkIndex`, the
+  `LimitChecks` of the "**Limits.**" bullet, explicit depth counters). Nothing catches `RuntimeException`, an
+  `IndexOutOfBoundsException`, `OutOfMemoryError` or `StackOverflowError` to relabel it; a deliberate implicit bounds
+  check is a narrow catch of the exact JDK exception at the statement that raises it. Code that tolerates damaged
+  optional data catches `MediaException` (and `EOFException` where it reads past the end), never `RuntimeException`.
+  Private control-flow signals are checked stackless exceptions (`super(message, null, false, false)`, or an
+  `IOException` subclass with `fillInStackTrace` overridden when a sink refuses a write), caught in the class or
+  package that throws them. Functional interfaces on failing paths are Smalt's own, with exact clauses
+  (`internal.io.IoSupplier<T, X>`, `IoFunction<T, R, X>`, `internal.function.CheckedSupplier`, `CheckedFunction`,
+  `CheckedConsumer<..., X>`); `java.util.function` types take only bodies that cannot fail.
+- **I/O and interrupts.** A source or sink failure is the `IOException` it is, never wrapped; a method that reads a
+  `MediaSource`, writes a `MediaSink` or calls a SAM that does declares `IOException` and `InterruptedException`
+  (Smalt's channel sources and sinks report `ClosedByInterruptException` as `InterruptedException`). A sink is
+  committed by `finish()`; `close()` only releases, and the writer a sink is given to does neither. A wait inside a
+  bounded computation (wavefronts, worker joins) is uninterruptible and returns with the status set; only desktop's
+  JDK-SPI implementations turn an interrupt into `InterruptedIOException`. A broken bundled resource is an
+  `InternalError`. Tests declare `throws Exception` and pass throwing lambdas through the test kit's `Throwing`.
+- **Memory has no transport.** Bytes already in memory are an `io.MemoryMediaSource` (what `MediaSource.of(byte[] |
+  ByteBuffer | MemorySegment)` returns), whose reads neither fail nor wait. A parser that a source and memory both
+  feed is written once, generic over `internal.io.Input<X, Y, E>` (`X` a failed read, `Y` an interrupted wait, `E` an
+  exact read past the end): `<X extends Exception, Y extends Exception> T parse(Input<X, Y, ?> in) throws X, <media>,
+  Y`, with `SourceReader<X, Y>` for buffered reads and `internal.io.Output<X, Y>` for the writing side; over memory
+  `X` and `Y` are `RuntimeException` and a read past the end is `MediaException.Malformed`. Generic code cannot
+  `catch (EOFException)`: a parser that tolerates a short input tests what `readAvailable` returned. Every entry point
+  that reads its whole input within the call has an in-memory form that declares neither `IOException` nor
+  `InterruptedException`: a `byte[]` method on a registry (`Images`, `Media.probe`, `TagEditor`,
+  `Containers.detect`), a `MemoryMediaSource` overload on a codec class, and the `MemoryMediaSource` methods of the
+  `ImageCodecProvider` SPI, which a provider implements (its `MediaSource` methods default to them). Openers of
+  readers that keep reading after they return (demuxers, `AudioReader`, `VideoReader`, animation and page readers)
+  have none. Components that stay typed on `MediaSource`/`MediaSink` (demuxers, muxers, the tag editors built on them)
+  run under an in-memory entry point at exactly one `internal.io.InMemory.run` boundary per entry point (or
+  `Input.throughSource`), which makes `EOFException` `Malformed` and any other `IOException` or an
+  `InterruptedException` an `AssertionError`; a format that does I/O of its own (HLS, DASH, HEIF data references) is
+  refused from memory with `MediaException.Unsupported` before it reaches the boundary. A test of an in-memory form
+  calls it from a helper whose `throws` clause names only `MediaException`, compares it with the `MediaSource` form
+  (a source whose static type is `MediaSource`, so that the source overload is chosen) and cuts the input short.
+- **Capture failures.** A device failure is a `CaptureException` (`capture.exception`), never a `MediaException`, and
+  neither family is the cause of the other. A failed OS call goes through its library's classifier (`Com.failure`,
+  `Posix.failure`, `Alsa.failure`, `Pulse.failure`, `CoreAudio.failure`, `NsError.toException`), which turns the codes
+  that name a missing, busy or forbidden device into that leaf and keeps the rest as `DeviceFailure(operation, code)`.
+  A capture thread hands whatever ended it to its session (`PumpThread.failOpen`, `fail(Throwable)`), which rethrows it
+  as its own type; a method that waits for a device or a permission prompt propagates `InterruptedException`.
 
 ## Documentation
 
@@ -230,9 +328,22 @@ is a house rule, it says so.
 - `@return`: a noun phrase that includes special values (`the frame, valid until the next call, or
   {@code null} once the session is closed`).
 - `@throws`: an "if" clause stating the caller-visible condition. House order (the JDK has none): NPE (only as
-  section 4 allows), `IllegalArgumentException`, `IllegalStateException`, `IndexOutOfBoundsException`, then
-  `MediaException.Malformed`, `Unsupported`, `LimitExceeded`, `Io`. Never an implementation-tied exception
-  (`ArrayIndexOutOfBoundsException`).
+  section 4 allows), `IllegalArgumentException`, `IllegalStateException`, `IndexOutOfBoundsException`,
+  `UnsupportedOperationException`, then `IOException`, the `MediaException` categories (`Malformed`, `Unsupported`,
+  `MissingKey`, `LimitExceeded`, `CapacityExceeded`, `TargetUnreachable`), `CaptureException`,
+  `InterruptedException`. Public and SPI methods name these categories, never the leaves
+  `Unsupported.MissingProvider` and `Unsupported.Feature`. In `capture` the family is `CaptureException` in place of
+  `MediaException`: the root, then the leaves worth naming (`DeviceUnavailable`, `DeviceBusy`, `AccessDenied`,
+  `Unsupported`, `DeviceFailure`), then `InterruptedException`. Standard sentences:
+  `@throws IOException if reading the source fails` (or `writing the sink fails`) and
+  `@throws InterruptedException if the thread is interrupted while it waits for the source` (sink, device).
+  A clause that declares a family root documents the categories it expects first and the root last, as the general
+  condition (`@throws MediaException if the content cannot be handled for another reason`). A comment that documents
+  any exception documents every checked exception of the clause, with the type the clause names (an internal method
+  that declares `Unsupported.Feature` documents `Unsupported.Feature`); the exported API always does, and so does a
+  type variable (`@throws X if reading the input fails`). The condition is an "if" clause (or one with "when",
+  "while", "unless", "once" or "always"), `{@inheritDoc}`, or "as" and a link to the member whose conditions apply.
+  Never an implementation-tied exception (`ArrayIndexOutOfBoundsException`).
 - Licensing is not a tag. A ported file carries a `/* */` header above `package`, which the doclet does not
   render, and an entry in `THIRD-PARTY-NOTICES` shipped in each jar's `META-INF`:
   `/* Ports vo-amrwbenc 0.1.3 (voAMRWBEnc.c). Copyright VisualOn; Apache License 2.0. Modified for Smalt. */`
@@ -310,9 +421,10 @@ past the end makes the next {@code read()} return {@code null}.
 @implNote This implementation pre-rolls by {@link AudioStreamDecoder.Timing#prerollMicros()} and decodes from
 the start of the track when container timestamps are coarser than a sample.
 @param micros the presentation time, in microseconds
-@throws MediaException.Unsupported if the container cannot seek ({@link #isSeekable()} is {@code false})
+@throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is {@code false})
+@throws IOException if reading the source fails
 @throws MediaException.Malformed if the index needed to seek is corrupt
-@throws MediaException.Io if reading the source fails
+@throws InterruptedException if the thread is interrupted while it waits for the source
 ```
 
 **Options** (`MatroskaMuxerOptions`): accessor and Builder setter.
@@ -341,14 +453,18 @@ filter and write back in separate methods to stay under the JIT node budget.
 
 ### 11. Enforcement
 
-- **Javadoc tool** (`-Pjavadoc-check`, CI job `javadoc`). `mvn -Pjavadoc-check compile javadoc:javadoc-no-fork`
-  runs doclint `reference` on every member, private included, and fails on a `{@link}`, `@see`, `@param` or
-  `@throws` that does not resolve. `javadoc:javadoc-no-fork@doclint-all` runs doclint `all` (missing comments and
-  tags included) at protected visibility; the javadoc tool documents only unqualified-exported packages, so it
-  covers the exported API and never the `internal` packages. That run never fails the build: the comment lint
-  gates its warnings with the baseline. The profile first deletes the plugin's record of its previous run, which
-  would otherwise skip a module whose sources changed only in content. The release profile builds the javadoc
-  jars with `all,-missing` and fails on errors.
+- **Javadoc tool** (`-Pjavadoc-check`, CI job `javadoc`). `mvn -Pjavadoc-check compile javadoc:javadoc-no-fork` runs
+  doclint `reference` on every member, private included, and fails on a `{@link}`, `@see`, `@param` or `@throws` that
+  does not resolve. `javadoc:javadoc-no-fork@doclint-all` runs doclint `all` (missing comments and tags included) at
+  protected visibility; the javadoc tool documents only unqualified-exported packages, so it covers the exported API and
+  never the `internal` packages. That run never fails the build: the comment lint gates its warnings with the baseline.
+  A third run, bound to `compile` in the profile (`throws-agreement`), runs kernel-lint's `ThrowsDoclet` over every
+  module, private members and internal packages included, and fails the build when a `@throws` tag and the `throws`
+  clause disagree: a checked exception of the clause without its tag (in the exported API, and in any comment that
+  documents an exception), a tag of a checked exception the clause does not declare, or a tag without a condition
+  (section 5). The profile first deletes the plugin's record of its previous run, which would otherwise skip a module
+  whose sources changed only in content. The release profile builds the javadoc jars with `all,-missing` and fails on
+  errors.
 - **Comment lint** (`tools/lint/doclint.py`, CI job `lint`), over every `*/src/main/java` file:
   - `@param x the x` (a parameter described by its own name);
   - a `Returns X.` summary followed by `@return X`;
@@ -360,6 +476,10 @@ filter and write back in separate methods to stay under the JIT node budget.
   - `<pre>` in comments;
   - a dangling doc comment (one followed by another doc comment);
   - a package named in `tools/notices` with no file carrying a `/* Ports ... */` header;
+  - in the code (comments and literals left out), the catches of `InterruptedException`, `RuntimeException`,
+    `Throwable` and `Exception` (alternatives of a multi-catch included), and `throw new IllegalArgumentException`
+    or `IllegalStateException` in an `internal` package other than `internal.check`; their baseline is the audited
+    set of sites after the exception migration, so a new one is fixed, not accepted;
   - with `--javadoc-log <log of the doclint-all run>`, every doclint warning or error of the exported API.
 - **Baseline.** `tools/lint/baseline.tsv` lists the accepted findings per rule and file. The lint fails when a file
   has more findings of a rule than the baseline allows; `python tools/lint/doclint.py --update` lowers the counts
