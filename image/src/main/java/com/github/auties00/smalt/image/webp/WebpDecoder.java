@@ -387,7 +387,7 @@ public final class WebpDecoder {
      */
     private static <X extends Exception, Y extends Exception> RgbaPicture decodeLossless(SourceReader<X, Y> in,
             WebpParser.Layout layout, MediaLimits limits)
-                    throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+                    throws X, MediaException.Malformed, MediaException.LimitExceeded, Y, InterruptedException {
         return decodeLossless(in, layout, limits, Integer.MAX_VALUE);
     }
 
@@ -403,7 +403,7 @@ public final class WebpDecoder {
      */
     private static <X extends Exception, Y extends Exception> RgbaPicture decodeLossless(SourceReader<X, Y> in,
             WebpParser.Layout layout, MediaLimits limits, int rows)
-                    throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+                    throws X, MediaException.Malformed, MediaException.LimitExceeded, Y, InterruptedException {
         var payload = FrameDecoder.read(in, layout.image, limits);
         var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, rows);
         var hasAlpha = result.alphaHint() || YuvConverter.hasTransparency(result.rgba(), result.width() * 4,

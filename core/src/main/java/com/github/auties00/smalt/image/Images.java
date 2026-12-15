@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.provider.Providers;
 import com.github.auties00.smalt.internal.region.ImageRegions;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.MemoryMediaSource;
@@ -308,6 +309,7 @@ public final class Images {
     public static DecodedImage decode(byte[] data, ImageDecoderOptions options)
             throws MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         var source = MediaSource.of(data);
         var format = format(source);
         var provider = decoderOf(format);

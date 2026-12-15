@@ -283,6 +283,7 @@ final class PngPixelDecoder implements AutoCloseable {
         var spareBuffer = ahead;
         inflateFully(reader, buffer, 0, Math.min(batchRows, height) * lineBytes);
         for (var y = 0; y < height; ) {
+            ParallelBands.checkStop();
             var batch = Math.min(batchRows, height - y);
             var following = Math.min(batchRows, height - y - batch);
             ParallelBands.InputPending<X, Y> pending = null;

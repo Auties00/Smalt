@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoDecoder;
@@ -158,6 +159,17 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     private boolean finishing;
 
     /**
+     * The packet the decoder is still to take, or {@code null}: a packet or the end of the stream is passed on at
+     * the first poll after it, so that an interrupt of the decoder's work leaves it due for the next poll.
+     */
+    private Packet submitted;
+
+    /**
+     * Whether the end of the stream, or of the decoder being replaced, is still to be passed on to the decoder.
+     */
+    private boolean endDue;
+
+    /**
      * The reconstructed luma plane.
      */
     private short[] y = new short[0];
@@ -233,6 +245,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     @Override
     public void decode(Packet packet) throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         finishing = false;
         failure = null;
         deferred = null;
@@ -250,25 +263,27 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
         }
         if (replacing) {
             deferred = packet;
-            try {
-                decoder.finish();
-            } catch (MediaException exception) {
-                fail(exception);
-            }
+            endDue = true;
         } else {
-            decoder.decode(packet);
+            submitted = packet;
         }
         output.open();
     }
 
     @Override
     public VideoFrame poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
         }
         VideoFrame result = null;
+        var interrupted = false;
         try {
+            feed();
             result = replacing ? pollReplaced() : null;
+            if (result == null) {
+                feed();
+            }
             if (result == null) {
                 result = pollDecoder();
             }
@@ -278,8 +293,13 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
                 throw failure;
             }
             return result;
+        } catch (InterruptedException exception) {
+            // what is not passed on yet stays due, and the decoder is as it was before its call
+            interrupted = true;
+            output.open();
+            throw exception;
         } finally {
-            if (result == null && finishing) {
+            if (result == null && finishing && !interrupted) {
                 Arrays.fill(pendingWork, 0, pendingCount, null);
                 pendingCount = 0;
             }
@@ -306,11 +326,42 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
             decoder.close();
             decoder = replacement;
             replacing = false;
-            var packet = deferred;
+            submitted = deferred;
             deferred = null;
-            decoder.decode(packet);
         }
         return null;
+    }
+
+    /**
+     * Passes the end of the stream and the packet that are due on to the decoder; the end of a decoder being replaced
+     * fails only the packet in progress.
+     *
+     * @throws MediaException if the decoder rejects the packet or the end of the stream
+     * @throws InterruptedException if the thread is interrupted; what is not passed on stays due
+     */
+    private void feed() throws MediaException, InterruptedException {
+        if (endDue) {
+            try {
+                decoder.finish();
+            } catch (MediaException exception) {
+                endDue = false;
+                if (!replacing) {
+                    throw exception;
+                }
+                fail(exception);
+            }
+            endDue = false;
+        }
+        if (submitted != null) {
+            var packet = submitted;
+            try {
+                decoder.decode(packet);
+            } catch (MediaException exception) {
+                submitted = null;
+                throw exception;
+            }
+            submitted = null;
+        }
     }
 
     /**
@@ -342,10 +393,11 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     @Override
     public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         finishing = true;
         failure = null;
         deferred = null;
-        decoder.finish();
+        endDue = true;
         output.open();
     }
 

@@ -806,7 +806,9 @@ public final class Vp8FrameDecoder {
      * Decodes one compressed frame.
      *
      * <p>An empty frame is accepted and decodes nothing: it marks a dropped frame and leaves
-     * {@link #showFrame()} {@code false}.
+     * {@link #showFrame()} {@code false}. A decode stopped by an interrupt
+     * ({@link ParallelBands#checkStop()} at every macroblock row) leaves the decoder of a stream as it was before
+     * the call, so that the same frame decodes again from the same state.
      *
      * @param data   the array holding the frame
      * @param offset the index of the frame's first byte
@@ -828,11 +830,20 @@ public final class Vp8FrameDecoder {
             return;
         }
         stateChanged = false;
+        if (!keyFramesOnly) {
+            saved.save();
+        }
         try {
             swapBuffers(decodeFrame(data, offset, length));
         } catch (MediaException exception) {
             output = null;
             failed();
+            throw exception;
+        } catch (InterruptedException exception) {
+            output = null;
+            if (!keyFramesOnly) {
+                saved.restore();
+            }
             throw exception;
         } finally {
             outputRequested = false;
@@ -1127,6 +1138,163 @@ public final class Vp8FrameDecoder {
         }
         refIndex[ref] = buffer;
         refCount[buffer]++;
+    }
+
+    /**
+     * The state of a stream that a frame changes before it is complete, saved when the frame starts.
+     */
+    private final Saved saved = new Saved();
+
+    /**
+     * The state of a stream that outlives a frame, saved before each frame of a stream and put back when an
+     * interrupt stops the frame: the frame size and the buffers and per-macroblock arrays of that size, the
+     * references, the entropy, segmentation and loop filter state of the headers, and the segment map, which a frame
+     * that does not update it inherits. The rest is written by every frame before it is read.
+     */
+    private final class Saved {
+        private boolean haveReferences;
+        private int width;
+        private int height;
+        private int horizontalScale;
+        private int verticalScale;
+        private int mbCols;
+        private int mbRows;
+        private int miStride;
+        private final FrameBuffer[] buffers = new FrameBuffer[NUM_BUFFERS];
+        private final int[] refCount = new int[NUM_BUFFERS];
+        private final int[] refIndex = new int[4];
+        private final int[] signBias = new int[4];
+        private final int[] coefProbs = new int[1056];
+        private final int[] ymodeProbs = new int[4];
+        private final int[] uvModeProbs = new int[3];
+        private final int[] mvProbs = new int[38];
+        private boolean segmentationEnabled;
+        private boolean updateSegmentMap;
+        private boolean segmentAbsolute;
+        private final int[] segmentQuant = new int[4];
+        private final int[] segmentFilter = new int[4];
+        private final int[] segmentTreeProbs = new int[3];
+        private boolean simpleFilter;
+        private int filterLevel;
+        private int sharpness;
+        private boolean filterDeltasEnabled;
+        private final int[] refFilterDeltas = new int[4];
+        private final int[] modeFilterDeltas = new int[4];
+        private boolean keyFrame;
+        private int version;
+        private byte[] mbMode;
+        private byte[] mbUvMode;
+        private byte[] mbRef;
+        private byte[] mbSegment;
+        private byte[] mbSkip;
+        private byte[] mbNeedClamp;
+        private byte[] mbPartitioning;
+        private int[] mbMv;
+        private byte[] bModes;
+        private int[] bMvs;
+        private byte[] aboveContext;
+        private byte[] segments = new byte[0];
+
+        /**
+         * Saves the state before a frame.
+         */
+        void save() {
+            var decoder = Vp8FrameDecoder.this;
+            haveReferences = decoder.haveReferences;
+            width = decoder.width;
+            height = decoder.height;
+            horizontalScale = decoder.horizontalScale;
+            verticalScale = decoder.verticalScale;
+            mbCols = decoder.mbCols;
+            mbRows = decoder.mbRows;
+            miStride = decoder.miStride;
+            System.arraycopy(decoder.buffers, 0, buffers, 0, NUM_BUFFERS);
+            System.arraycopy(decoder.refCount, 0, refCount, 0, NUM_BUFFERS);
+            System.arraycopy(decoder.refIndex, 0, refIndex, 0, 4);
+            System.arraycopy(decoder.signBias, 0, signBias, 0, 4);
+            System.arraycopy(decoder.coefProbs, 0, coefProbs, 0, coefProbs.length);
+            System.arraycopy(decoder.ymodeProbs, 0, ymodeProbs, 0, 4);
+            System.arraycopy(decoder.uvModeProbs, 0, uvModeProbs, 0, 3);
+            System.arraycopy(decoder.mvProbs, 0, mvProbs, 0, 38);
+            segmentationEnabled = decoder.segmentationEnabled;
+            updateSegmentMap = decoder.updateSegmentMap;
+            segmentAbsolute = decoder.segmentAbsolute;
+            System.arraycopy(decoder.segmentQuant, 0, segmentQuant, 0, 4);
+            System.arraycopy(decoder.segmentFilter, 0, segmentFilter, 0, 4);
+            System.arraycopy(decoder.segmentTreeProbs, 0, segmentTreeProbs, 0, 3);
+            simpleFilter = decoder.simpleFilter;
+            filterLevel = decoder.filterLevel;
+            sharpness = decoder.sharpness;
+            filterDeltasEnabled = decoder.filterDeltasEnabled;
+            System.arraycopy(decoder.refFilterDeltas, 0, refFilterDeltas, 0, 4);
+            System.arraycopy(decoder.modeFilterDeltas, 0, modeFilterDeltas, 0, 4);
+            keyFrame = decoder.keyFrame;
+            version = decoder.version;
+            mbMode = decoder.mbMode;
+            mbUvMode = decoder.mbUvMode;
+            mbRef = decoder.mbRef;
+            mbSegment = decoder.mbSegment;
+            mbSkip = decoder.mbSkip;
+            mbNeedClamp = decoder.mbNeedClamp;
+            mbPartitioning = decoder.mbPartitioning;
+            mbMv = decoder.mbMv;
+            bModes = decoder.bModes;
+            bMvs = decoder.bMvs;
+            aboveContext = decoder.aboveContext;
+            if (segments.length != mbSegment.length) {
+                segments = new byte[mbSegment.length];
+            }
+            System.arraycopy(mbSegment, 0, segments, 0, mbSegment.length);
+        }
+
+        /**
+         * Puts back the state saved before the frame that was stopped.
+         */
+        void restore() {
+            var decoder = Vp8FrameDecoder.this;
+            decoder.haveReferences = haveReferences;
+            decoder.width = width;
+            decoder.height = height;
+            decoder.horizontalScale = horizontalScale;
+            decoder.verticalScale = verticalScale;
+            decoder.mbCols = mbCols;
+            decoder.mbRows = mbRows;
+            decoder.miStride = miStride;
+            System.arraycopy(buffers, 0, decoder.buffers, 0, NUM_BUFFERS);
+            System.arraycopy(refCount, 0, decoder.refCount, 0, NUM_BUFFERS);
+            System.arraycopy(refIndex, 0, decoder.refIndex, 0, 4);
+            System.arraycopy(signBias, 0, decoder.signBias, 0, 4);
+            System.arraycopy(coefProbs, 0, decoder.coefProbs, 0, coefProbs.length);
+            System.arraycopy(ymodeProbs, 0, decoder.ymodeProbs, 0, 4);
+            System.arraycopy(uvModeProbs, 0, decoder.uvModeProbs, 0, 3);
+            System.arraycopy(mvProbs, 0, decoder.mvProbs, 0, 38);
+            decoder.segmentationEnabled = segmentationEnabled;
+            decoder.updateSegmentMap = updateSegmentMap;
+            decoder.segmentAbsolute = segmentAbsolute;
+            System.arraycopy(segmentQuant, 0, decoder.segmentQuant, 0, 4);
+            System.arraycopy(segmentFilter, 0, decoder.segmentFilter, 0, 4);
+            System.arraycopy(segmentTreeProbs, 0, decoder.segmentTreeProbs, 0, 3);
+            decoder.simpleFilter = simpleFilter;
+            decoder.filterLevel = filterLevel;
+            decoder.sharpness = sharpness;
+            decoder.filterDeltasEnabled = filterDeltasEnabled;
+            System.arraycopy(refFilterDeltas, 0, decoder.refFilterDeltas, 0, 4);
+            System.arraycopy(modeFilterDeltas, 0, decoder.modeFilterDeltas, 0, 4);
+            decoder.keyFrame = keyFrame;
+            decoder.version = version;
+            decoder.mbMode = mbMode;
+            decoder.mbUvMode = mbUvMode;
+            decoder.mbRef = mbRef;
+            decoder.mbSegment = mbSegment;
+            decoder.mbSkip = mbSkip;
+            decoder.mbNeedClamp = mbNeedClamp;
+            decoder.mbPartitioning = mbPartitioning;
+            decoder.mbMv = mbMv;
+            decoder.bModes = bModes;
+            decoder.bMvs = bMvs;
+            decoder.aboveContext = aboveContext;
+            System.arraycopy(segments, 0, mbSegment, 0, mbSegment.length);
+        }
     }
 
     /**
@@ -1518,6 +1686,7 @@ public final class Vp8FrameDecoder {
         }
         var br = header;
         for (var row = 0; row < mbRows; row++) {
+            ParallelBands.checkStop();
             decodeRow(frame, br, row);
             if (filtering) {
                 if (row > 0) {
@@ -1725,6 +1894,7 @@ public final class Vp8FrameDecoder {
         var rowEnd = false;
         try {
             for (var row = 0; row < mbRows && !wave.aborted; row++) {
+                ParallelBands.checkStop();
                 var tokens = partitions[row & (numPartitions - 1)];
                 Arrays.fill(leftContext, (byte) 0);
                 mbToTopEdge = -((row * 16) << 3);
@@ -2496,6 +2666,7 @@ public final class Vp8FrameDecoder {
                 }
                 step = 4L * row * mbCols + 1;
                 try {
+                    ParallelBands.checkStop();
                     workRow(frame, extend, filtering, wave, row);
                 } catch (Throwable failure) {
                     if (failure instanceof InterruptedException) {

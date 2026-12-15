@@ -483,7 +483,7 @@ public final class ParallelBands {
     public static void checkStop() throws InterruptedException {
         var local = LOCAL.get();
         var stop = local.stop;
-        if (!local.foreign && Thread.interrupted()) {
+        if (!local.foreign && (Thread.interrupted() || local.countdown > 0 && --local.countdown == 0)) {
             if (stop != null) {
                 stop.requestRoot();
             }
@@ -492,6 +492,37 @@ public final class ParallelBands {
         if (stop != null && stop.requested()) {
             throw new InterruptedException("the computation was stopped");
         }
+    }
+
+    /**
+     * Arms the calling thread so that its {@code checks}-th following call of {@link #checkStop()} acts as if the
+     * thread had been interrupted just before it, and so throws {@link InterruptedException}: a test hook that
+     * interrupts a codec call at an exact unit of work, whatever the timing.
+     *
+     * <p>Only the calls the thread makes for its own calls count, not those of the helpers that run its work nor those
+     * it makes while it runs another call's work. Arming again replaces the count left; {@link #disarm()} ends it.
+     *
+     * @param checks the number of the call that interrupts, from 1
+     * @throws IllegalArgumentException if {@code checks} is not positive
+     */
+    public static void interruptAt(int checks) {
+        if (checks <= 0) {
+            throw new IllegalArgumentException("checks must be positive: " + checks);
+        }
+        LOCAL.get().countdown = checks;
+    }
+
+    /**
+     * Ends the count armed by {@link #interruptAt(int)} on the calling thread.
+     *
+     * @return the number of calls of {@link #checkStop()} that were still left before the interrupt, or 0 when it
+     * happened or nothing was armed
+     */
+    public static int disarm() {
+        var local = LOCAL.get();
+        var left = local.countdown;
+        local.countdown = 0;
+        return left;
     }
 
     /**
@@ -760,6 +791,12 @@ public final class ParallelBands {
         private boolean foreign;
 
         /**
+         * The number of {@link #checkStop()} calls of the thread left before the one that finds the thread
+         * interrupted, armed by {@link #interruptAt(int)}, or 0 when none is armed.
+         */
+        private int countdown;
+
+        /**
          * Creates the state of a thread outside any operation.
          */
         private Local() {
@@ -993,6 +1030,7 @@ public final class ParallelBands {
     public static <X extends Exception> void runInterruptibly(int bands, InterruptibleBand<X> band)
             throws X, InterruptedException {
         checkpoint();
+        checkStop();
         Band<Exception> body = band::run;
         if (bands <= 1 || HELPERS == 0) {
             ParallelBands.<X>rethrowInterruptibly(runInline(bands, body, true), null);
@@ -1021,6 +1059,7 @@ public final class ParallelBands {
     public static <X extends Exception, Y extends Exception> void runInput(int bands, InputBand<X, Y> band)
             throws X, MediaException, Y, InterruptedException {
         checkpoint();
+        checkStop();
         Band<Exception> body = band::run;
         if (bands <= 1 || HELPERS == 0) {
             ParallelBands.<X, Y>rethrowInput(runInline(bands, body, true), null);
@@ -1079,6 +1118,7 @@ public final class ParallelBands {
             throws X, InterruptedException {
         checkStages(stages);
         checkpoint();
+        checkStop();
         Band<Exception> body = stage::run;
         if (stages == 1 || HELPERS == 0) {
             ParallelBands.<X>rethrowInterruptibly(runInline(stages, body, true), null);
@@ -1144,6 +1184,7 @@ public final class ParallelBands {
     public static <T, X extends Exception> List<T> invokeAllInterruptibly(
             List<? extends InterruptibleTask<? extends T, ? extends X>> tasks) throws X, InterruptedException {
         checkpoint();
+        checkStop();
         var count = tasks.size();
         var results = new Object[count];
         Band<Exception> body = index -> results[index] = tasks.get(index).call();

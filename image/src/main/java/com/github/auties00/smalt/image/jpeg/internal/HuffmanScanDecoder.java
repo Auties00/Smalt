@@ -399,6 +399,7 @@ final class HuffmanScanDecoder {
         var decoded = 0L;
         var lastRow = window == null ? scan.mcusHigh : window[3];
         for (var mcuY = 0; mcuY < lastRow; mcuY++) {
+            ParallelBands.checkStop();
             for (var mcuX = 0; mcuX < scan.mcusWide; mcuX++) {
                 if (restartInterval != 0) {
                     if (left == 0) {
@@ -521,6 +522,7 @@ final class HuffmanScanDecoder {
         var done = 0L;
         var exhaustedMcu = mcus;
         while (done < totalBlocks && exhaustedMcu == mcus) {
+            ParallelBands.checkStop();
             var last = dataBits - startBit <= windowBits;
             var endBit = last ? dataBits : startBit + windowBits;
             var count = last ? (int) Math.clamp((endBit - startBit) / (MIN_RUN_BYTES * 8L), 1, runCount) : runCount;
@@ -633,7 +635,8 @@ final class HuffmanScanDecoder {
      * @param window the MCUs the planes hold, or {@code null} for every MCU
      */
     private void transformStored(JpegScan scan, int scaleShift, List<SpeculativeScanDecoder.Piece> pieces,
-                                 int[] pieceStarts, int[] dcValues, long first, int from, int to, int[] window) {
+                                 int[] pieceStarts, int[] dcValues, long first, int from, int to, int[] window)
+            throws InterruptedException {
         if (from >= to) {
             return;
         }
@@ -686,6 +689,7 @@ final class HuffmanScanDecoder {
                     if (batched) {
                         flushPending(scaleShift);
                     }
+                    ParallelBands.checkStop();
                 }
             }
         }
@@ -839,7 +843,7 @@ final class HuffmanScanDecoder {
      * @return the number of MCUs decoded entirely from data of the scan
      */
     private long decodeIntervalRange(JpegScan scan, int restartInterval, int scaleShift, int[] intervals, int first,
-                                     int last, int[] window) {
+                                     int last, int[] window) throws InterruptedException {
         var batched = scaleShift < 3;
         if (batched) {
             prepareBatches(scan);
@@ -848,6 +852,7 @@ final class HuffmanScanDecoder {
         var mcus = (long) mcusWide * scan.mcusHigh;
         var decoded = 0L;
         for (var i = first; i < last; i++) {
+            ParallelBands.checkStop();
             var k = intervals[i];
             segment = k;
             startSegment(segments.start(k), segments.end(k));

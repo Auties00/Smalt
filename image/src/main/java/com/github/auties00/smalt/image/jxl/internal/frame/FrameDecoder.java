@@ -165,7 +165,8 @@ public final class FrameDecoder {
     }
 
     /**
-     * Runs a task for every index, concurrently unless the frame has a single section.
+     * Runs a task for every index, concurrently unless the frame has a single section, checking for a stop before
+     * each.
      *
      * @param single whether the frame has a single section
      * @param count the number of indices
@@ -177,10 +178,14 @@ public final class FrameDecoder {
             throws MediaException, InterruptedException {
         if (single || count <= 1) {
             for (var i = 0; i < count; i++) {
+                ParallelBands.checkStop();
                 task.run(i);
             }
             return;
         }
-        ParallelBands.runInterruptibly(count, task);
+        ParallelBands.runInterruptibly(count, index -> {
+            ParallelBands.checkStop();
+            task.run(index);
+        });
     }
 }

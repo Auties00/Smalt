@@ -664,12 +664,11 @@ public final class SliceDecoder implements NeighborAvailability {
      * @return whether the slice segment ended with the row
      * @throws MediaException.Malformed if the substream is corrupt
      * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
-     * @throws InterruptedException if the thread is interrupted
      */
     public boolean decodeRow(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList,
                              int sliceIndex, byte[] data, int start, int end, int row, boolean first,
                              IntConsumer ctbDone, Wavefront wavefront) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature {
         prepare(frame, pic, header, refList, sliceIndex);
         var widthCtbs = sps.widthInCtbs;
         cabac.start(data, start, end);

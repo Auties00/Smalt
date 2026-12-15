@@ -232,6 +232,27 @@ public final class HevcDecoder implements VideoDecoder {
     private MediaException failure;
 
     /**
+     * The packet the engine is still to take, or {@code null}: a packet is fed to the engine at the first poll after
+     * it, so that an interrupt between two of its NAL units leaves it due for the next poll.
+     */
+    private Packet submitted;
+
+    /**
+     * Whether the engine began {@link #submitted}.
+     */
+    private boolean begun;
+
+    /**
+     * The number of NAL units of {@link #submitted} the engine has taken.
+     */
+    private int fed;
+
+    /**
+     * The number of NAL units of the packet being fed reached so far.
+     */
+    private int reached;
+
+    /**
      * Whether the stream ended and the fields waiting for their pair are due after the engine's pictures.
      */
     private boolean finishing;
@@ -553,20 +574,62 @@ public final class HevcDecoder implements VideoDecoder {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
+        ParallelBands.checkStop();
+        submitted = packet;
+        begun = false;
+        fed = 0;
+        output.open();
+    }
+
+    /**
+     * Decodes the packet that is due, keeping the failure for the poll after the frames it makes due.
+     *
+     * <p>Each NAL unit is a unit of work: the interrupt status is checked before each and before the end of the
+     * access unit, and an interrupt leaves the units not taken due, with the engine as it was after the last unit it
+     * took.
+     *
+     * @throws InterruptedException if the thread is interrupted; the rest of the packet stays due
+     */
+    private void decodeSubmitted() throws InterruptedException {
+        var packet = submitted;
         try (var _ = ParallelBands.operation(operation)) {
-            engine.beginPacket(packet.pts(), packet.duration());
+            if (!begun) {
+                engine.beginPacket(packet.pts(), packet.duration());
+                begun = true;
+            }
             var data = packet.data();
+            reached = 0;
             if (lengthSize > 0
                     && !(NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
                 feedLengthPrefixed(data);
+                ParallelBands.checkStop();
                 engine.endAccessUnit();
             } else {
-                NalUnits.forEachAnnexB(data, engine::decodeNal);
+                NalUnits.forEachAnnexB(data, this::feedNal);
             }
         } catch (MediaException exception) {
             failure = exception;
         }
-        output.open();
+        submitted = null;
+        begun = false;
+        fed = 0;
+    }
+
+    /**
+     * Feeds one NAL unit of the packet being decoded to the engine, unless the engine took it before an interrupt.
+     *
+     * @param data the packet payload
+     * @param offset the index of the unit's header byte
+     * @param length the unit length in bytes
+     * @throws InterruptedException if the thread is interrupted before the unit
+     */
+    private void feedNal(byte[] data, int offset, int length) throws MediaException, InterruptedException {
+        if (reached++ < fed) {
+            return;
+        }
+        ParallelBands.checkStop();
+        engine.decodeNal(data, offset, length);
+        fed = reached;
     }
 
     /**
@@ -581,8 +644,17 @@ public final class HevcDecoder implements VideoDecoder {
     @Override
     public VideoFrame poll() throws MediaException, InterruptedException {
         ensureOpen();
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
+        }
+        if (submitted != null) {
+            try {
+                decodeSubmitted();
+            } catch (InterruptedException exception) {
+                output.open();
+                throw exception;
+            }
         }
         try (var _ = ParallelBands.operation(operation)) {
             while (ready.isEmpty() && convertNext()) {
@@ -647,6 +719,7 @@ public final class HevcDecoder implements VideoDecoder {
     public void finish() throws MediaException, InterruptedException {
         ensureOpen();
         output.requireDrained();
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             engine.flush();
         } catch (MediaException exception) {
@@ -689,7 +762,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws InterruptedException if the thread is interrupted
      */
     private void feedLengthPrefixed(byte[] data) throws MediaException, InterruptedException {
-        var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, engine::decodeNal);
+        var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, this::feedNal);
         if (broken < data.length) {
             if (broken + lengthSize > data.length) {
                 throw new MediaException.Malformed("truncated NAL unit length prefix");

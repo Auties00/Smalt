@@ -7,6 +7,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.webp.internal.alpha.AlphaFilters;
 
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.Arrays;
 
 /**
@@ -361,9 +362,10 @@ public final class Vp8lDecoder {
      * @return the decoded image
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
+     * @throws InterruptedException if the decoding was stopped
      */
     public static Result decodeRgba(byte[] data, int offset, int length, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         return decodeRgba(data, offset, length, limits, Integer.MAX_VALUE);
     }
 
@@ -381,9 +383,10 @@ public final class Vp8lDecoder {
      * @return the decoded rows, as an image of {@code min(rows, height)} rows
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
+     * @throws InterruptedException if the decoding was stopped
      */
     public static Result decodeRgba(byte[] data, int offset, int length, MediaLimits limits, int rows)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var header = readHeader(data, offset, length);
         var shown = Math.min(rows, header[1]);
         LimitChecks.checkPicture(limits, header[0], shown);
@@ -407,10 +410,11 @@ public final class Vp8lDecoder {
      * @return {@code {width, height, alphaHint}} of the stream
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
+     * @throws InterruptedException if the decoding was stopped
      */
     public static int[] decodeRgbaInto(byte[] data, int offset, int length, MediaLimits limits,
                                        byte[] dst, int dstOffset, int dstStride) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         return decodeRgbaInto(data, offset, length, limits, dst, dstOffset, dstStride, Integer.MAX_VALUE);
     }
 
@@ -428,10 +432,11 @@ public final class Vp8lDecoder {
      * @return {@code {width, height, alphaHint}} of the stream
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
+     * @throws InterruptedException if the decoding was stopped
      */
     private static int[] decodeRgbaInto(byte[] data, int offset, int length, MediaLimits limits,
                                         byte[] dst, int dstOffset, int dstStride, int rows)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var header = readHeader(data, offset, length);
         var width = header[0];
         var height = header[1];
@@ -463,10 +468,11 @@ public final class Vp8lDecoder {
      * @param limits the resource bounds
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
+     * @throws InterruptedException if the decoding was stopped
      */
     public static void decodeAlpha(byte[] data, int offset, int length, int width, int height, int filter,
                                    byte[] out, MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         decodeAlpha(data, offset, length, width, height, filter, out, limits, height);
     }
 
@@ -485,10 +491,11 @@ public final class Vp8lDecoder {
      * @param rows the number of rows to decode, from 1 to {@code height}
      * @throws MediaException.Malformed if the stream is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds {@code limits}
+     * @throws InterruptedException if the decoding was stopped
      */
     public static void decodeAlpha(byte[] data, int offset, int length, int width, int height, int filter,
                                    byte[] out, MediaLimits limits, int rows) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         var decoder = new Vp8lDecoder(data, offset, length, limits);
         decoder.rowLimit = rows;
         decoder.alphaOut = out;
@@ -502,7 +509,8 @@ public final class Vp8lDecoder {
      * @param width the image width
      * @param height the image height
      */
-    private void decodeMain(int width, int height) throws MediaException.Malformed, MediaException.LimitExceeded {
+    private void decodeMain(int width, int height) throws MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var xsize = width;
         while (br.readBit() == 1) {
             xsize = readTransform(xsize, height);
@@ -544,7 +552,8 @@ public final class Vp8lDecoder {
      * @param ysize the sub-image height
      * @return the decoded pixels
      */
-    private int[] decodeSubImage(int xsize, int ysize) throws MediaException.Malformed, MediaException.LimitExceeded {
+    private int[] decodeSubImage(int xsize, int ysize) throws MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var cacheBits = readColorCacheBits();
         var hdr = readHuffmanCodes(xsize, ysize, cacheBits, false);
         checkNotOverrun();
@@ -561,7 +570,8 @@ public final class Vp8lDecoder {
      * @param ysize the image height
      * @return the image width after this transform (narrower for bundled color indexing)
      */
-    private int readTransform(int xsize, int ysize) throws MediaException.Malformed, MediaException.LimitExceeded {
+    private int readTransform(int xsize, int ysize) throws MediaException.Malformed, MediaException.LimitExceeded,
+            InterruptedException {
         var type = br.read(2);
         if ((transformsSeen & (1 << type)) != 0) {
             throw new MediaException.Malformed("VP8L transform " + type + " appears twice");
@@ -619,7 +629,7 @@ public final class Vp8lDecoder {
      * @return the decoding metadata
      */
     private Metadata readHuffmanCodes(int xsize, int ysize, int cacheBits, boolean allowRecursion)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var hdr = new Metadata();
         int[] huffmanImage = null;
         var numGroups = 1;
@@ -869,7 +879,7 @@ public final class Vp8lDecoder {
      * image only)
      */
     private void decodeImageData(int[] data, int width, int height, Metadata hdr, boolean processRows)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, InterruptedException {
         decodeImageData(data, width, height, hdr, processRows, height);
     }
 
@@ -886,7 +896,7 @@ public final class Vp8lDecoder {
      * @param rows the number of rows to decode, from 1 to {@code height}
      */
     private void decodeImageData(int[] data, int width, int height, Metadata hdr, boolean processRows, int rows)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, InterruptedException {
         var br = this.br;
         var tables = hdr.tables;
         var whole = (long) width * height;
@@ -1140,8 +1150,10 @@ public final class Vp8lDecoder {
      * Inverse-transforms and emits the rows decoded since the last call.
      *
      * @param row the row after the last complete decoded row
+     * @throws InterruptedException if the decoding was stopped, checked at every batch of rows
      */
-    private void processRows(int row) {
+    private void processRows(int row) throws InterruptedException {
+        ParallelBands.checkStop();
         var numRows = row - lastRow;
         if (numRows <= 0) {
             return;

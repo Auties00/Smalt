@@ -105,7 +105,7 @@ public class WebpBenchmark {
     }
 
     @Benchmark
-    public byte[] decodeAlpha512(StickerState state) throws MediaException.Malformed, MediaException.LimitExceeded {
+    public byte[] decodeAlpha512(StickerState state) throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         return AlphaDecoder.decode(state.alph, 0, state.alph.length, 512, 512, MediaLimits.DEFAULT);
     }
 

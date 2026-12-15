@@ -615,24 +615,28 @@ final class StillDecoder {
         var next = new AtomicInteger();
         ParallelBands.<X, Y>runInput(workers, worker -> {
             var decoder = new ItemDecoder(limits, true);
-            for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
-                var index = (int) indices.get(k);
-                var item = tiles.get(index);
-                var payload = file.readItem(source, item, limits);
-                var frame = decoder.decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
-                        StillPlan.operatingPoint(item), StillPlan.layer(item));
-                try {
-                    sink.accept(index, frame);
-                } finally {
-                    frame.release();
+            try {
+                for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
+                    ParallelBands.checkStop();
+                    var index = (int) indices.get(k);
+                    var item = tiles.get(index);
+                    var payload = file.readItem(source, item, limits);
+                    var frame = decoder.decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
+                            StillPlan.operatingPoint(item), StillPlan.layer(item));
+                    try {
+                        sink.accept(index, frame);
+                    } finally {
+                        frame.release();
+                    }
+                    if (index == 0) {
+                        hdr[0] = decoder.masteringDisplay();
+                        hdr[1] = decoder.contentLightLevel();
+                    }
+                    ParallelBands.checkpoint();
                 }
-                if (index == 0) {
-                    hdr[0] = decoder.masteringDisplay();
-                    hdr[1] = decoder.contentLightLevel();
-                }
-                ParallelBands.checkpoint();
+            } finally {
+                decoder.close();
             }
-            decoder.close();
         });
     }
 

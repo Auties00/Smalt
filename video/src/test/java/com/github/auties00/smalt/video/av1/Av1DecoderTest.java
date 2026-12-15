@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ContentLightLevel;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -26,6 +27,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers the {@link Av1Decoder} contracts that do not depend on conformance streams: the color
@@ -135,48 +138,75 @@ class Av1DecoderTest {
     @DisplayName("interrupts")
     class Interrupts {
         @Test
-        @DisplayName("an interrupt while frames are in flight stops the frame threads, and the next calls resume them")
+        @DisplayName("an interrupted call has no effect, also with frames in flight: retried, it decodes the same frames")
         void framesInFlightResume() throws Exception {
             var packets = encode(16, 320, 240);
             var options = Av1DecoderOptions.builder().maxFrameDelay(4).build();
-            var expected = decodeAll(packets, options, false);
-            assertEquals(16, expected.size());
-            assertEquals(expected, decodeAll(packets, options, true));
-            assertFalse(Thread.currentThread().isInterrupted());
+            var expected = decodeAll(packets, options, 0);
+            assertEquals(16, expected.frames().size());
+            var counted = decodeAll(packets, options, Integer.MAX_VALUE);
+            assertEquals(expected.frames(), counted.frames());
+            var checks = Integer.MAX_VALUE - counted.left();
+            assertTrue(checks > 2 * packets.size(), "checks at every OBU and task: " + checks);
+            for (var point = 1; point < checks; point += Math.max(1, checks / 50)) {
+                var run = decodeAll(packets, options, point);
+                assertEquals(expected.frames(), run.frames(), "interrupted at check " + point);
+            }
+            Thread.currentThread().interrupt();
+            try (var decoder = new Av1Decoder(track(Optional.empty(), 320, 240), options)) {
+                assertThrows(InterruptedException.class, () -> decoder.decode(packets.getFirst()));
+                assertFalse(Thread.currentThread().isInterrupted());
+            }
         }
 
         /**
-         * Decodes packets, each call on an interrupted thread when asked: a call that throws
-         * {@link InterruptedException} took its packet (frame threading waits only after it submits the frame) and
-         * left the frames in flight, which the next calls finish.
+         * The frames of a run and the unit checks left of the count it was armed with.
          */
-        private static List<String> decodeAll(List<Packet> packets, Av1DecoderOptions options, boolean interrupt)
-                throws Exception {
+        private record Run(List<String> frames, int left) {
+        }
+
+        /**
+         * Decodes packets, the calling thread armed to be interrupted at its {@code point}-th unit check (never when
+         * 0), calling each interrupted call again.
+         */
+        private static Run decodeAll(List<Packet> packets, Av1DecoderOptions options, int point) throws Exception {
             var frames = new ArrayList<String>();
+            int left;
             try (var decoder = new Av1Decoder(track(Optional.empty(), 320, 240), options)) {
-                for (var step = 0; step <= packets.size(); step++) {
-                    if (interrupt) {
-                        Thread.currentThread().interrupt();
-                    }
-                    try {
-                        if (step < packets.size()) {
-                            decoder.decode(packets.get(step));
-                        } else {
-                            decoder.finish();
+                ParallelBands.interruptAt(point == 0 ? Integer.MAX_VALUE : point);
+                try {
+                    for (var step = 0; step <= packets.size(); step++) {
+                        while (true) {
+                            try {
+                                if (step < packets.size()) {
+                                    decoder.decode(packets.get(step));
+                                } else {
+                                    decoder.finish();
+                                }
+                                break;
+                            } catch (InterruptedException interrupted) {
+                                assertFalse(Thread.currentThread().isInterrupted());
+                            }
                         }
-                    } catch (InterruptedException expected) {
-                        assertFalse(Thread.currentThread().isInterrupted());
-                        if (step == packets.size()) {
-                            decoder.finish();
+                        while (true) {
+                            VideoFrame frame;
+                            try {
+                                frame = decoder.poll();
+                            } catch (InterruptedException interrupted) {
+                                assertFalse(Thread.currentThread().isInterrupted());
+                                continue;
+                            }
+                            if (frame == null) {
+                                break;
+                            }
+                            frames.add(frame.pts() + ":" + Av1Streams.md5(frame.picture()));
                         }
                     }
-                    Thread.interrupted();
-                    for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
-                        frames.add(frame.pts() + ":" + Av1Streams.md5(frame.picture()));
-                    }
+                } finally {
+                    left = ParallelBands.disarm();
                 }
             }
-            return frames;
+            return new Run(frames, left);
         }
     }
 
